@@ -32,15 +32,17 @@ Specify (violet) and Basedash (orange) were considered and are **not** used.
 
 ## Git / GitHub
 
-This folder is a local Git repository. Arena has no GitHub connector in this workspace, so
-connect it manually once you've created an empty repo on github.com:
+This folder is a local Git repository connected to
+[Progressive-001/Assista-2026](https://github.com/Progressive-001/Assista-2026)
+(private, created 28 Oct 2026). To push from your own computer — Arena has no GitHub
+login, so the push must run signed in as you — download this folder, then:
 
 ```bash
 cd assista-design-system
-git remote add origin https://github.com/<your-username>/<your-repo>.git
-git branch -M main
 git push -u origin main
 ```
+
+Remote `origin` and branch `main` are already set; no `git init` needed.
 
 ## Status & next steps (only on instruction)
 
