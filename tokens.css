@@ -1,0 +1,106 @@
+/**
+ * Assista Design System — Tokens v0.1
+ * Direction: Hybrid Linear
+ *  - Staff/Admin: midnight dark precision console (Linear-inspired)
+ *  - Customer: light, high-contrast, accessible intake surfaces
+ * Accent discipline: acid-lime is the ONLY primary-action colour.
+ * Specify violet (#624de3) and Basedash orange (#c2410c) are NOT used.
+ */
+
+:root {
+  /* ── Staff (dark) surfaces ─────────────────────────────── */
+  --color-void: #08090a;        /* page canvas */
+  --color-carbon: #0f1011;      /* cards, nav */
+  --color-obsidian: #161718;    /* elevated panels */
+  --color-graphite: #23252a;    /* hairline borders, ghost outlines */
+  --color-smoke: #383b3f;       /* stronger separators */
+
+  /* ── Staff (dark) text ─────────────────────────────────── */
+  --color-paper: #ffffff;       /* headings, max emphasis */
+  --color-bone: #e5e5e6;        /* near-white fills */
+  --color-mist: #d0d6e0;        /* body on dark */
+  --color-fog: #8a8f98;         /* tertiary / placeholder */
+  --color-ash: #62666d;         /* muted metadata */
+
+  /* ── Accent (single primary action) ────────────────────── */
+  --color-acid-lime: #e4f222;   /* primary action ONLY, dark text on top */
+  --color-acid-lime-text: #08090a;
+
+  /* ── Status (functional, never decorative) ─────────────── */
+  --color-pulse-green: #27a644; /* submitted / verified */
+  --color-coral-red: #eb5757;   /* failed / error */
+  --color-signal-teal: #02b8cc; /* pending / informational */
+  --color-amber: #e8a13a;       /* needs attention */
+
+  /* ── Customer (light) surfaces ─────────────────────────── */
+  --cust-canvas: #ffffff;
+  --cust-surface: #f6f7f9;
+  --cust-border: #d8dde3;       /* visible, not hairline-thin */
+  --cust-text: #101418;         /* near-black, max contrast */
+  --cust-text-secondary: #3f4750;
+  --cust-primary: #e4f222;      /* confirm action, dark text */
+  --cust-primary-text: #08090a;
+  --cust-focus: #0b5fff;        /* focus ring on light (never lime alone) */
+
+  /* ── Typography ────────────────────────────────────────── */
+  --font-sans: "Inter Variable", Inter, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Berkeley Mono", "JetBrains Mono", ui-monospace,
+    SFMono-Regular, Menlo, monospace;
+
+  --font-weight-light: 300;
+  --font-weight-regular: 400;
+  --font-weight-medium: 510;    /* Linear-style ceiling for emphasis */
+  --font-weight-strong: 590;    /* max weight. Never 700+ on staff UI */
+
+  /* Staff type scale */
+  --text-micro: 10px;
+  --text-label: 12px;
+  --text-caption: 13px;
+  --text-body-sm: 15px;
+  --text-body: 16px;
+  --text-body-lg: 20px;
+  --text-subheading: 24px;
+  --text-heading-sm: 32px;
+  --text-heading: 48px;
+  --text-display: 64px;
+
+  /* Customer type scale (accessibility floor) */
+  --cust-text-body: 18px;       /* minimum body size, customer-facing */
+  --cust-text-large: 22px;
+  --cust-text-heading: 28px;
+  --cust-touch-min: 56px;       /* minimum touch target height (≥44px rule) */
+
+  --tracking-tight: -0.022em;   /* 48px+ display */
+  --tracking-heading: -0.012em; /* 20–32px */
+  --tracking-body: -0.011em;    /* 13–16px */
+
+  /* ── Spacing (4px base) ────────────────────────────────── */
+  --spacing-4: 4px;  --spacing-8: 8px;   --spacing-12: 12px;
+  --spacing-16: 16px; --spacing-20: 20px; --spacing-24: 24px;
+  --spacing-32: 32px; --spacing-40: 40px; --spacing-48: 48px;
+  --spacing-64: 64px; --spacing-96: 96px;
+
+  --page-max-width: 1200px;
+  --section-gap: 96px;
+  --card-padding: 24px;
+
+  /* ── Radius (three-value vocabulary) ───────────────────── */
+  --radius-buttons: 6px;
+  --radius-inputs: 6px;
+  --radius-badges: 4px;
+  --radius-cards: 12px;
+  --radius-pills: 9999px;
+  --radius-cust-buttons: 12px;  /* larger, friendlier for touch */
+
+  /* ── Elevation: borders, not shadows ───────────────────── */
+  --shadow-subtle: rgb(35, 37, 42) 0 0 0 1px inset;
+  --shadow-sm: rgba(0, 0, 0, 0.4) 0 2px 4px 0;
+  --shadow-xl: rgba(8, 9, 10, 0.6) 0 4px 32px 0;
+  --cust-shadow: rgba(16, 20, 24, 0.08) 0 1px 2px,
+    rgba(16, 20, 24, 0.06) 0 4px 12px;
+
+  /* ── Focus (accessibility) ─────────────────────────────── */
+  --focus-dark: 0 0 0 2px var(--color-void), 0 0 0 4px var(--color-mist);
+  --focus-light: 0 0 0 3px #ffffff, 0 0 0 6px var(--cust-focus);
+}
