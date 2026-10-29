@@ -1,14 +1,32 @@
-# apps/landing — Landing / Pilot Pitch Page
+# @assista/landing — Landing / Pilot Pitch Page
 
-**Status: NOT BUILT YET — build step 2, only on explicit instruction.**
+**Status: BUILT (v0.1, 28 Oct 2026) — build step 2, on our stack.**
 
-Purpose: public/pilot-facing page that pitches Assista to bank sponsors, built on the
-design-system tokens in `/design-system` (Hybrid Linear; dark hero is acceptable here,
-but primary CTA discipline — one acid-lime action — still applies).
+Vite + React + TypeScript. Shared tokens come from `@assista/design-system`
+(`design-system/`); this app must never redefine brand colours or fonts locally.
 
-Planned content sources: `docs/deliverables/03_Assista_One-Page_Executive_Summary_Bank_Pilot.pdf`
-and PRD v1.2. Do not over-promise: Nigerian Pidgin is gated (not "at launch"), pilot
-integration is the bank-approved handoff selected by the bank, and no live product
-claims until a pilot exists.
+```bash
+# from the repo root
+npm install
+npm run dev:landing -- --port 5175
+npm run build:landing      # type-check + production build
 
-This file exists so the folder is versioned. Replace it with the real app when built.
+# or, from apps/landing
+npm run dev -- --port 5175
+```
+
+## Content discipline (from PRD v1.2 — do not weaken)
+
+- It proposes a **pilot**; it never claims a live or certified banking product.
+- Pilot targets (>90%, >95%, <1%, ≥30%, 100%) are labelled **targets vs. a measured
+  baseline**, not results.
+- Languages: English is the baseline; Pidgin/Yoruba/Hausa/Igbo are **gated on evaluation**,
+  never promised "at launch".
+- Integration: the bank-approved handoff (staff-mediated / secure export / API) — the page
+  never promises an API or an export the bank has not approved.
+- BVN/NIN: only via the bank-approved secure handoff; never through AI. PIN/OTP: never
+  requested.
+- Submission honesty: "Submitted" only after bank acknowledgement; no invented references.
+- The contact form is a **demo** — it sends nothing and says so on the page.
+
+Next build step (only on instruction): `apps/staff-app/` full prototype.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Assista Design System v0.1 — Hybrid Linear</title>
+<title>Assista Design System v0.1: Hybrid Linear</title>
 <style>
 :root{
   --void:#08090a; --carbon:#0f1011; --obsidian:#161718; --graphite:#23252a; --smoke:#383b3f;
@@ -78,7 +78,7 @@ h3{color:var(--paper);font-size:16px;font-weight:510;letter-spacing:-.011em;marg
 .t-body{font-size:16px;color:var(--mist)}
 .t-cap{font-size:13px;color:var(--fog)}
 
-/* components — staff */
+/* components, staff */
 .btn{display:inline-flex;align-items:center;gap:8px;font-family:var(--sans);font-size:14px;font-weight:510;letter-spacing:-.011em;border-radius:6px;padding:10px 16px;border:1px solid transparent;cursor:pointer;transition:filter .12s, background .12s}
 .btn-primary{background:var(--lime);color:var(--void)}
 .btn-primary:hover{filter:brightness(1.07)}
@@ -107,7 +107,7 @@ table.req tr:hover td{background:rgba(255,255,255,.02)}
 .tl-body{font-size:13.5px;color:var(--mist)}
 .tl-body span{color:var(--ash);display:block;font-size:12.5px}
 
-/* components — customer (light) */
+/* components, customer (light) */
 .cust-panel{background:var(--cust-bg);border-radius:12px;padding:28px;color:var(--cust-text)}
 .cust-panel h3{color:var(--cust-text);font-size:22px}
 .cust-card{background:var(--cust-surface);border:1.5px solid var(--cust-border);border-radius:12px;padding:20px;margin-top:16px}
@@ -134,7 +134,7 @@ table.req tr:hover td{background:rgba(255,255,255,.02)}
 .do{border-top:2px solid var(--green)} .dont{border-top:2px solid var(--red)}
 ul.clean{list-style:none}
 ul.clean li{font-size:14px;color:var(--fog);padding:6px 0 6px 20px;position:relative}
-ul.clean li::before{content:"—";position:absolute;left:0;color:var(--ash)}
+ul.clean li::before{content:"•";position:absolute;left:0;color:var(--ash)}
 ul.clean li b{color:var(--mist);font-weight:510}
 
 /* code */
@@ -171,7 +171,7 @@ footer{margin-top:96px;border-top:.5px solid var(--graphite);padding:32px 0 56px
   <div class="hero">
     <div class="kicker">Hybrid Linear · Design System v0.1</div>
     <h1>A midnight console for staff.<br>A clear, calm screen for customers.</h1>
-    <p class="lede">Assista borrows Linear’s precision-instrument language for the people who operate it — and deliberately breaks from darkness where a customer must read, hear, and confirm what is being submitted in their name.</p>
+    <p class="lede">Assista borrows Linear’s precision-instrument language for the people who operate it, and deliberately breaks from darkness where a customer must read, hear, and confirm what is being submitted in their name.</p>
     <div class="hero-actions">
       <button class="btn btn-primary" onclick="document.getElementById('staff').scrollIntoView({behavior:'smooth'})">Explore staff components</button>
       <button class="btn btn-ghost" onclick="document.getElementById('tokens').scrollIntoView({behavior:'smooth'})">Get the tokens</button>
@@ -179,27 +179,27 @@ footer{margin-top:96px;border-top:.5px solid var(--graphite);padding:32px 0 56px
 
     <div class="mode-cards">
       <div class="mode-card dark">
-        <span class="tag">MODE A — STAFF / ADMIN</span>
+        <span class="tag">MODE A, STAFF / ADMIN</span>
         <h3>Linear midnight precision</h3>
-        <p>Near-black surfaces (<span class="mono">#08090a</span>), hairline borders instead of shadows, Inter at 400–510 weight, mono for references — and one acid-lime (<span class="mono">#e4f222</span>) action per view. Dense, quiet, fast to scan across a day of complaints.</p>
+        <p>Near-black surfaces (<span class="mono">#08090a</span>), hairline borders instead of shadows, Inter at 400–510 weight, mono for references, and one acid-lime (<span class="mono">#e4f222</span>) action per view. Dense, quiet, fast to scan across a day of complaints.</p>
       </div>
       <div class="mode-card light">
-        <span class="tag">MODE B — CUSTOMER INTAKE</span>
+        <span class="tag">MODE B, CUSTOMER INTAKE</span>
         <h3>Light, large, unmissable</h3>
-        <p>White surfaces, minimum 18px text, 56px touch targets, visible borders, and a blue focus ring. Built for bright branches, low vision, and low literacy — because confirming a ₦50,000 complaint correctly matters more than looking sleek.</p>
+        <p>White surfaces, minimum 18px text, 56px touch targets, visible borders, and a blue focus ring. Built for bright branches, low vision, and low literacy, because confirming a ₦50,000 complaint correctly matters more than looking sleek.</p>
       </div>
     </div>
   </div>
 
   <!-- PRINCIPLES -->
   <section id="principles">
-    <div class="kicker">01 — Principles</div>
+    <div class="kicker">01: Principles</div>
     <h2>Darkness is the staff substrate.<br>Clarity is the customer right.</h2>
     <div class="grid-3" style="margin-top:24px">
-      <div class="card"><h3>One flashlight</h3><p class="body-txt" style="font-size:14px">Acid-lime is a functional signal, not decoration. One primary action per view — <i>Start request, Confirm &amp; submit</i> — and nothing else wears it.</p></div>
+      <div class="card"><h3>One flashlight</h3><p class="body-txt" style="font-size:14px">Acid-lime is a functional signal, not decoration. One primary action per view, <i>Start request, Confirm &amp; submit</i>, and nothing else wears it.</p></div>
       <div class="card"><h3>Borders, not shadows</h3><p class="body-txt" style="font-size:14px">Staff surfaces separate with 0.5px hairlines (<span class="mono">#23252a</span>) and surface steps <span class="mono">#08090a → #0f1011 → #161718</span>. Geometry does the work shadows usually would.</p></div>
       <div class="card"><h3>Never colour alone</h3><p class="body-txt" style="font-size:14px">Every status colour travels with a text label. A customer or staff member must never need to distinguish green from red to know a complaint was submitted.</p></div>
-      <div class="card"><h3>Mono is for machines</h3><p class="body-txt" style="font-size:14px">References, IDs and times — <span class="mono">CMP-2026-001928 · 09:47</span> — use the mono face. Human sentences never do.</p></div>
+      <div class="card"><h3>Mono is for machines</h3><p class="body-txt" style="font-size:14px">References, IDs and times, <span class="mono">CMP-2026-001928 · 09:47</span>, use the mono face. Human sentences never do.</p></div>
       <div class="card"><h3>Type stays light</h3><p class="body-txt" style="font-size:14px">Staff weights cap at 590. No 700+ bold, no decorative gradients, no chromatic body text. Tight tracking (−0.022em) only at display sizes.</p></div>
       <div class="card"><h3>The customer can always stop</h3><p class="body-txt" style="font-size:14px">Every customer screen offers correction and a human alternative in the same visual weight as continuing. Declining voice is never penalised.</p></div>
     </div>
@@ -207,11 +207,11 @@ footer{margin-top:96px;border-top:.5px solid var(--graphite);padding:32px 0 56px
 
   <!-- COLOUR -->
   <section id="color">
-    <div class="kicker">02 — Colour · click a swatch to copy</div>
+    <div class="kicker">02: Colour · click a swatch to copy</div>
     <h2>Staff surfaces &amp; text</h2>
     <div class="grid-4" style="margin-top:20px">
-      <div><div class="swatch" data-hex="#08090a" style="background:#08090a"></div><div class="sw-name">Void</div><div class="sw-hex">#08090a</div><div class="sw-role">Page canvas — the default everything sits on</div></div>
-      <div><div class="swatch" data-hex="#0f1011" style="background:#0f1011"></div><div class="sw-name">Carbon</div><div class="sw-hex">#0f1011</div><div class="sw-role">Cards, nav bars — one step above canvas</div></div>
+      <div><div class="swatch" data-hex="#08090a" style="background:#08090a"></div><div class="sw-name">Void</div><div class="sw-hex">#08090a</div><div class="sw-role">Page canvas, the default everything sits on</div></div>
+      <div><div class="swatch" data-hex="#0f1011" style="background:#0f1011"></div><div class="sw-name">Carbon</div><div class="sw-hex">#0f1011</div><div class="sw-role">Cards, nav bars, one step above canvas</div></div>
       <div><div class="swatch" data-hex="#161718" style="background:#161718"></div><div class="sw-name">Obsidian</div><div class="sw-hex">#161718</div><div class="sw-role">Elevated panels, nested surfaces</div></div>
       <div><div class="swatch" data-hex="#23252a" style="background:#23252a"></div><div class="sw-name">Graphite</div><div class="sw-hex">#23252a</div><div class="sw-role">Hairline borders, ghost outlines</div></div>
       <div><div class="swatch" data-hex="#ffffff" style="background:#ffffff"></div><div class="sw-name">Paper</div><div class="sw-hex">#ffffff</div><div class="sw-role">Headings, max-contrast emphasis</div></div>
@@ -223,45 +223,45 @@ footer{margin-top:96px;border-top:.5px solid var(--graphite);padding:32px 0 56px
     <h2 style="margin-top:44px">The accent &amp; status</h2>
     <div class="grid-4" style="margin-top:20px">
       <div><div class="swatch" data-hex="#e4f222" style="background:#e4f222"></div><div class="sw-name">Acid Lime</div><div class="sw-hex">#e4f222</div><div class="sw-role"><b style="color:var(--paper)">Primary action only.</b> Dark text on top. Never decoration, never a second button.</div></div>
-      <div><div class="swatch" data-hex="#27a644" style="background:#27a644"></div><div class="sw-name">Pulse Green</div><div class="sw-hex">#27a644</div><div class="sw-role">Submitted / verified — always with its label</div></div>
-      <div><div class="swatch" data-hex="#eb5757" style="background:#eb5757"></div><div class="sw-name">Coral Red</div><div class="sw-hex">#eb5757</div><div class="sw-role">Failed / error — always with its label</div></div>
+      <div><div class="swatch" data-hex="#27a644" style="background:#27a644"></div><div class="sw-name">Pulse Green</div><div class="sw-hex">#27a644</div><div class="sw-role">Submitted / verified, always with its label</div></div>
+      <div><div class="swatch" data-hex="#eb5757" style="background:#eb5757"></div><div class="sw-name">Coral Red</div><div class="sw-hex">#eb5757</div><div class="sw-role">Failed / error, always with its label</div></div>
       <div><div class="swatch" data-hex="#02b8cc" style="background:#02b8cc"></div><div class="sw-name">Signal Teal</div><div class="sw-hex">#02b8cc</div><div class="sw-role">Pending / informational states</div></div>
     </div>
     <p class="small" style="margin-top:14px">Not in this system: Specify violet <span class="mono">#624de3</span> and Basedash orange <span class="mono">#c2410c</span> are reference brands only. Introducing either as an action colour breaks the one-flashlight rule.</p>
 
     <h2 style="margin-top:44px">Customer (light) palette</h2>
     <div class="grid-4" style="margin-top:20px">
-      <div><div class="swatch" data-hex="#ffffff" style="background:#ffffff"></div><div class="sw-name">Customer Canvas</div><div class="sw-hex">#ffffff</div><div class="sw-role">Default customer surface — readable in bright light</div></div>
+      <div><div class="swatch" data-hex="#ffffff" style="background:#ffffff"></div><div class="sw-name">Customer Canvas</div><div class="sw-hex">#ffffff</div><div class="sw-role">Default customer surface, readable in bright light</div></div>
       <div><div class="swatch" data-hex="#f6f7f9" style="background:#f6f7f9"></div><div class="sw-name">Customer Surface</div><div class="sw-hex">#f6f7f9</div><div class="sw-role">Read-back and consent cards</div></div>
-      <div><div class="swatch" data-hex="#101418" style="background:#101418"></div><div class="sw-name">Customer Text</div><div class="sw-hex">#101418</div><div class="sw-role">Body copy — 15.9:1 contrast on white</div></div>
-      <div><div class="swatch" data-hex="#0b5fff" style="background:#0b5fff"></div><div class="sw-name">Customer Focus</div><div class="sw-hex">#0b5fff</div><div class="sw-role">Focus ring on light — lime is never the only focus signal</div></div>
+      <div><div class="swatch" data-hex="#101418" style="background:#101418"></div><div class="sw-name">Customer Text</div><div class="sw-hex">#101418</div><div class="sw-role">Body copy, 15.9:1 contrast on white</div></div>
+      <div><div class="swatch" data-hex="#0b5fff" style="background:#0b5fff"></div><div class="sw-name">Customer Focus</div><div class="sw-hex">#0b5fff</div><div class="sw-role">Focus ring on light, lime is never the only focus signal</div></div>
     </div>
   </section>
 
   <!-- TYPE -->
   <section id="type">
-    <div class="kicker">03 — Typography</div>
+    <div class="kicker">03: Typography</div>
     <h2>Inter for humans. Mono for references.</h2>
-    <p class="body-txt">Staff: Inter Variable, weights 300–590, tight tracking at size. Customer: the same family, set larger and heavier — a mode change, not a new brand.</p>
+    <p class="body-txt">Staff: Inter Variable, weights 300–590, with tight tracking at size. Customer: the same family, set larger and heavier, a mode change, not a new brand.</p>
     <div style="margin-top:12px">
       <div class="type-row"><div class="type-meta">Display · 64/510 · −0.022em</div><div class="t-display">Get help, without the form.</div></div>
       <div class="type-row"><div class="type-meta">Heading · 48/510 · −0.022em</div><div class="t-h">Complaints, assisted.</div></div>
       <div class="type-row"><div class="type-meta">Subheading · 24/400 · −0.012em</div><div class="t-sub">Review what the customer said, in their own words.</div></div>
-      <div class="type-row"><div class="type-meta">Body emphasis · 20/590</div><div class="t-bodylg">₦50,000 was deducted — and the customer did not authorise it.</div></div>
+      <div class="type-row"><div class="type-meta">Body emphasis · 20/590</div><div class="t-bodylg">₦50,000 was deducted, and the customer did not authorise it.</div></div>
       <div class="type-row"><div class="type-meta">Body · 16/400</div><div class="t-body">Staff body copy sits in Mist (#d0d6e0). Nothing chromatic, nothing below 13px in a workflow screen.</div></div>
-      <div class="type-row"><div class="type-meta">Caption · 13/400</div><div class="t-cap">Caption and metadata in Fog (#8a8f98) — timestamps, branch, staff initials.</div></div>
+      <div class="type-row"><div class="type-meta">Caption · 13/400</div><div class="t-cap">Caption and metadata in Fog (#8a8f98), timestamps, branch, staff initials.</div></div>
       <div class="type-row"><div class="type-meta">Mono · reference</div><div class="mono" style="font-size:14px;color:var(--bone)">CMP-2026-001928 · LAG-IKJ-04 · 09:47:12</div></div>
     </div>
     <div class="grid-3" style="margin-top:20px">
       <div class="card subtle"><h3>Customer minimums</h3><p class="body-txt" style="font-size:14px">Body <b style="color:var(--paper)">18px</b> · Questions <b style="color:var(--paper)">22px</b> · Headings <b style="color:var(--paper)">28px</b> · Touch targets <b style="color:var(--paper)">≥56px</b> tall. No exceptions for “fitting it on one screen.”</p></div>
       <div class="card subtle"><h3>Spacing ladder</h3><p class="body-txt" style="font-size:14px">4px base: <span class="mono">4 · 8 · 12 · 16 · 24 · 32 · 48 · 96</span>. Sections breathe at 96px; elements group at 8px.</p></div>
-      <div class="card subtle"><h3>Radius vocabulary</h3><p class="body-txt" style="font-size:14px">Buttons <span class="mono">6px</span> · Cards <span class="mono">12px</span> · Pills <span class="mono">9999px</span>. Customer buttons relax to 12px — friendlier to touch.</p></div>
+      <div class="card subtle"><h3>Radius vocabulary</h3><p class="body-txt" style="font-size:14px">Buttons <span class="mono">6px</span> · Cards <span class="mono">12px</span> · Pills <span class="mono">9999px</span>. Customer buttons relax to 12px, friendlier to touch.</p></div>
     </div>
   </section>
 
   <!-- STAFF COMPONENTS -->
   <section id="staff">
-    <div class="kicker">04 — Staff Components · Mode A</div>
+    <div class="kicker">04: Staff Components · Mode A</div>
     <h2>The console staff live in all day</h2>
 
     <h3 style="margin-top:28px">Actions</h3>
@@ -273,7 +273,7 @@ footer{margin-top:96px;border-top:.5px solid var(--graphite);padding:32px 0 56px
       <button class="btn btn-pill">This week</button>
       <button class="btn btn-primary" disabled>Submit (confirm first)</button>
     </div>
-    <p class="small">Exactly one acid-lime button above: the primary action. “Submit” stays disabled — visibly — until the customer has confirmed.</p>
+    <p class="small">Exactly one acid-lime button above: the primary action. “Submit” stays disabled, visibly, until the customer has confirmed.</p>
 
     <div class="grid-2" style="margin-top:28px">
       <div class="card">
@@ -303,19 +303,19 @@ footer{margin-top:96px;border-top:.5px solid var(--graphite);padding:32px 0 56px
         <tbody>
           <tr><td class="ref">CMP-2026-001928</td><td>Unauthorised transaction</td><td>₦50,000</td><td><span class="badge b-green"><span class="dot" style="background:var(--green)"></span>Submitted</span></td><td class="mono">09:47</td><td><button class="btn btn-ghost">View</button></td></tr>
           <tr><td class="ref">CMP-2026-001929</td><td>Card not dispensing cash</td><td>₦20,000</td><td><span class="badge b-teal"><span class="dot" style="background:var(--teal)"></span>Pending bank</span></td><td class="mono">10:02</td><td><button class="btn btn-ghost">View</button></td></tr>
-          <tr><td class="ref">—</td><td>Failed transfer</td><td>₦135,500</td><td><span class="badge b-amber"><span class="dot" style="background:var(--amber)"></span>Needs confirmation</span></td><td class="mono">10:15</td><td><button class="btn btn-ghost">Resume</button></td></tr>
+          <tr><td class="ref">Not issued</td><td>Failed transfer</td><td>₦135,500</td><td><span class="badge b-amber"><span class="dot" style="background:var(--amber)"></span>Needs confirmation</span></td><td class="mono">10:15</td><td><button class="btn btn-ghost">Resume</button></td></tr>
           <tr><td class="ref">CMP-2026-001931</td><td>Double debit</td><td>₦8,200</td><td><span class="badge b-red"><span class="dot" style="background:var(--red)"></span>Submission failed</span></td><td class="mono">10:21</td><td><button class="btn btn-ghost">Retry</button></td></tr>
         </tbody>
       </table>
-      <p class="small" style="padding:12px 12px 0">Status is always word + colour. A draft has no reference — the dash is honest; Assista never invents a bank reference.</p>
+      <p class="small" style="padding:12px 12px 0">Status is always word + colour. A draft has no reference, the dash is honest; Assista never invents a bank reference.</p>
     </div>
   </section>
 
   <!-- CUSTOMER COMPONENTS -->
   <section id="customer">
-    <div class="kicker">05 — Customer Components · Mode B</div>
+    <div class="kicker">05: Customer Components · Mode B</div>
     <h2>The screens a customer must trust</h2>
-    <p class="body-txt">Light surfaces inside the same system. If a customer cannot read it in branch light, hear it read back, or tap it first try — it does not ship, however elegant it looks in dark mode.</p>
+    <p class="body-txt">Light surfaces inside the same system. If a customer cannot read it in branch light, hear it read back, or tap it first try, it does not ship, however elegant it looks in dark mode.</p>
 
     <div class="grid-2" style="margin-top:24px">
       <div class="cust-panel">
@@ -325,12 +325,12 @@ footer{margin-top:96px;border-top:.5px solid var(--graphite);padding:32px 0 56px
           <div class="mic-zone">
             <button class="mic" id="micBtn" aria-label="Tap and speak">🎙️</button>
             <div class="cust-q" id="micLabel">Tap the microphone and tell us what happened</div>
-            <p class="cust-help">Speak normally. You can stop, listen, and say it again. Please do <b>not</b> say your PIN or password — we will never ask for it.</p>
+            <p class="cust-help">Speak normally. You can stop, listen, and say it again. Please do <b>not</b> say your PIN or password, we will never ask for it.</p>
           </div>
         </div>
         <div class="cust-btn-col">
-          <button class="cust-btn cust-btn-secondary" onclick="showToast('Text mode — staff will help you type')">⌨️&nbsp; Type instead</button>
-          <button class="cust-btn cust-btn-ghost" onclick="showToast('Staff assistance — a staff member will enter it with you')">🙋&nbsp; Staff will help me</button>
+          <button class="cust-btn cust-btn-secondary" onclick="showToast('Text mode, staff will help you type')">⌨️&nbsp; Type instead</button>
+          <button class="cust-btn cust-btn-ghost" onclick="showToast('Staff assistance, a staff member will enter it with you')">🙋&nbsp; Staff will help me</button>
         </div>
       </div>
 
@@ -348,34 +348,34 @@ footer{margin-top:96px;border-top:.5px solid var(--graphite);padding:32px 0 56px
           <p class="readback" style="margin-top:14px">Nothing will be sent until you say this is correct. Tap <b>Listen</b> to hear it read aloud.</p>
         </div>
         <div class="cust-btn-col">
-          <button class="cust-btn cust-btn-confirm" onclick="showToast('Confirmed — only now can staff submit (demo)')">✓&nbsp; Yes, this is correct — send it</button>
-          <button class="cust-btn cust-btn-secondary" onclick="showToast('Correction mode — change any answer (demo)')">✎&nbsp; Something is wrong — change it</button>
+          <button class="cust-btn cust-btn-confirm" onclick="showToast('Confirmed, only now can staff submit (demo)')">✓&nbsp; Yes, this is correct, send it</button>
+          <button class="cust-btn cust-btn-secondary" onclick="showToast('Correction mode, change any answer (demo)')">✎&nbsp; Something is wrong, change it</button>
           <button class="cust-btn cust-btn-ghost" onclick="showToast('Read-back playing (demo)')">🔊&nbsp; Listen to it read aloud</button>
         </div>
       </div>
     </div>
-    <p class="small" style="margin-top:14px">Note the discipline: on customer screens the lime Confirm button is still the single primary action, but it is paired with an equally visible “Something is wrong” route — confirmation must never feel like a trap.</p>
+    <p class="small" style="margin-top:14px">Note the discipline: on customer screens the lime Confirm button is still the single primary action, but it is paired with an equally visible “Something is wrong” route, confirmation must never feel like a trap.</p>
   </section>
 
   <!-- RULES -->
   <section id="rules">
-    <div class="kicker">06 — Rules</div>
+    <div class="kicker">06: Rules</div>
     <h2>Do / Don’t</h2>
     <div class="grid-2" style="margin-top:20px">
       <div class="card do"><h3 style="color:#7ee2a0">Do</h3>
         <ul class="clean">
-          <li><b>One lime action per view</b> — the next step, nothing else</li>
+          <li><b>One lime action per view</b>, the next step, nothing else</li>
           <li><b>Hairline borders</b> (#23252a) and surface steps for staff elevation</li>
-          <li><b>Mono for references</b>, times, and IDs — always</li>
+          <li><b>Mono for references</b>, times, and IDs, always</li>
           <li><b>Label every status</b> in words beside its colour</li>
           <li><b>Customer text ≥18px</b>, targets ≥56px, focus always visible</li>
-          <li><b>Show honest states</b> — a draft shows a dash, not an invented reference</li>
+          <li><b>Show honest states</b>, a draft shows a dash, not an invented reference</li>
         </ul>
       </div>
       <div class="card dont"><h3 style="color:#ffb3b3">Don’t</h3>
         <ul class="clean">
           <li>Use lime for decoration, secondary buttons, or text highlights</li>
-          <li>Use violet (#624de3) or orange (#c2410c) — other brands’ voices</li>
+          <li>Use violet (#624de3) or orange (#c2410c), other brands’ voices</li>
           <li>Set staff type at 700+ weight, or gradients on buttons/cards</li>
           <li>Separate staff cards with heavy drop shadows</li>
           <li>Put a customer confirmation on a dark, low-contrast screen</li>
@@ -386,22 +386,22 @@ footer{margin-top:96px;border-top:.5px solid var(--graphite);padding:32px 0 56px
 
     <h2 id="tokens" style="margin-top:52px">Use the tokens</h2>
     <p class="body-txt">Tokens ship in this repo as <span class="mono">tokens.css</span> (CSS custom properties), <span class="mono">tailwind.theme.css</span> (Tailwind v4 <span class="mono">@theme</span>), and <span class="mono">tokens.json</span> (platform-neutral). Core staff tokens:</p>
-    <pre style="margin-top:16px"><span class="cm">/* Staff — midnight console (Linear-inspired) */</span>
+    <pre style="margin-top:16px"><span class="cm">/* Staff, midnight console (Linear-inspired) */</span>
 --color-void: <span class="ac">#08090a</span>;   <span class="cm">/* canvas  */</span>
 --color-carbon: <span class="ac">#0f1011</span>; <span class="cm">/* cards   */</span>
 --color-graphite: <span class="ac">#23252a</span>; <span class="cm">/* hairlines */</span>
 --color-mist: <span class="ac">#d0d6e0</span>;   <span class="cm">/* body    */</span>
 --color-acid-lime: <span class="ac">#e4f222</span>; <span class="cm">/* ONE primary action */</span>
 
-<span class="cm">/* Customer — light &amp; accessible */</span>
+<span class="cm">/* Customer, light &amp; accessible */</span>
 --cust-canvas: #ffffff;  --cust-text: #101418;
 --cust-text-body: 18px;  --cust-touch-min: 56px;</pre>
   </section>
 
   <footer>
     <p style="color:var(--paper);font-weight:510">Assista Design System v0.1</p>
-    <p class="small" style="margin-top:8px;max-width:720px">Hybrid Linear direction, agreed 28 Oct 2026. Staff/admin: Linear midnight precision. Customer intake: light, high-contrast, accessible. Next (only on instruction): landing/pilot pitch page, then the full staff-app prototype. Parked separately: offline/language/handoff deliverable alignment.</p>
-    <p class="mono" style="margin-top:16px">ASSISTA (WORKING NAME) · DESIGN TOKENS + COMPONENTS · NOT YET A PRODUCT BUILD</p>
+    <p class="small" style="margin-top:8px;max-width:720px">Hybrid Linear direction, agreed 28 Oct 2026. Staff/admin: Linear midnight precision. Customer intake: light, high-contrast, accessible. The landing page is built on these tokens; the staff app is scaffolded for a later prototype step. Offline/language/handoff deliverable alignment remains parked.</p>
+    <p class="mono" style="margin-top:16px">ASSISTA (WORKING NAME) · DESIGN TOKENS + STYLE GUIDE · APP PROTOTYPES</p>
   </footer>
 </div>
 
