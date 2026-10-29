@@ -1,7 +1,9 @@
+import { SOLUTIONS } from '../../data/solutions'
 import ArrowIcon from '../atoms/ArrowIcon'
+import Link from '../atoms/Link'
 
-// Sectors from the PRD roadmap: banking is the first pilot; the rest are later phases.
-const SECTORS = ['Insurance', 'Healthcare', 'Telecom', 'Government', 'Utilities', 'Education']
+// Banking is the first pilot; the other sectors are later roadmap phases. Each links to its page.
+const [first, ...rest] = SOLUTIONS
 
 export default function SectorsStrip() {
   return (
@@ -9,10 +11,10 @@ export default function SectorsStrip() {
       <div className="wrap sectors-in">
         <p className="sectors-label">One assisted-service layer for every institution that runs on forms</p>
         <ul className="sectors-list">
-          <li className="is-first">Banking <span>First pilot</span></li>
+          <li className="is-first"><Link to={`/solutions/${first.slug}`}>{first.name} <span>First pilot</span></Link></li>
           <li className="sectors-next" aria-hidden="true">Next <ArrowIcon /></li>
-          {SECTORS.map((sector) => (
-            <li key={sector}>{sector}</li>
+          {rest.map((sector) => (
+            <li key={sector.slug}><Link to={`/solutions/${sector.slug}`}>{sector.name}</Link></li>
           ))}
         </ul>
       </div>

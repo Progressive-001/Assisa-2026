@@ -66,7 +66,7 @@ export default function AccessibilitySection() {
   return (
     <section id="access">
       <div className="wrap">
-        <h2>Accessibility is the product.</h2>
+        <h2>Built for the customers forms leave behind.</h2>
 
         <div ref={spotRef} className="modes spot">
           <article className="mode mode-dark" {...cardProps(0)}>

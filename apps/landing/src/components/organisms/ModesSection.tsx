@@ -41,7 +41,7 @@ export default function ModesSection() {
   return (
     <section id="modes">
       <div className="wrap">
-        <h2>Dark for staff. Light for customers.</h2>
+        <h2>Staff stay in control. Customers stay at ease.</h2>
 
         <div ref={spotRef} className="modes spot">
           <article className="mode mode-dark" {...cardProps(0)}>

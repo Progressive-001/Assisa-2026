@@ -5,6 +5,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    // 5174 so it can run beside the landing site (5173); the landing "Sign in" link points here in dev.
+    port: 5174,
     host: '0.0.0.0',
     allowedHosts: true,
   },

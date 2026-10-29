@@ -3,39 +3,48 @@ import ArrowIcon from '../atoms/ArrowIcon'
 import useSpotlight from '../../hooks/useSpotlight'
 
 const FACTS = [
-  { label: 'Scope', value: '2–3 branches, one intake workflow' },
+  { label: 'Scope', value: '2–3 branches, one type of request' },
   { label: 'Duration', value: '1–2 weeks to prepare, 6–8 weeks live' },
   { label: 'Volume', value: '150–300 assisted requests' },
-  { label: 'Integration', value: 'The handoff your institution approves' },
+  { label: 'Connects to', value: 'Your existing system, the way you approve' },
 ]
 
 const PHASES = [
   {
-    when: 'Weeks 1–2 · Prepare',
-    title: 'Map, measure, train',
-    body: 'Map one intake workflow and every field it needs. Clock today’s manual time and errors. Approve notices and data flows. Train frontline staff.',
+    when: 'Weeks 1–2 · Set up',
+    title: 'We learn your process',
+    body: 'We map one type of request and every field it needs, time how long it takes today, get your approvals, and train the branch staff.',
   },
   {
-    when: 'Weeks 3–10 · Live pilot',
-    title: 'Assisted, supervised, measured',
-    body: 'Staff run assisted intake in 2–3 branches. Weekly review of completion, accuracy, AI field quality and customer understanding.',
+    when: 'Weeks 3–10 · Live',
+    title: 'Real customers, real branches',
+    body: 'Staff use Assista with real customers in 2–3 branches. Every week we review together: requests completed, accuracy, and whether customers understood.',
   },
   {
     when: 'Week 11 · Decide',
-    title: 'Continue, revise, or stop',
-    body: 'A joint written decision based on evidence, with unresolved risks named, not buried. No expansion to other workflows until this one passes.',
+    title: 'See the results, then decide',
+    body: 'A written decision made together, based on the numbers: roll out further, adjust, or stop. Nothing expands until this first workflow works.',
   },
 ]
 
-export default function PilotSection() {
+type PilotSectionProps = {
+  /** Hide the opening heading when the page already has one (the Pilot page). */
+  intro?: boolean
+}
+
+export default function PilotSection({ intro = true }: PilotSectionProps) {
   const { ref: spotRef, cardProps } = useSpotlight(PHASES.length)
 
   return (
     <>
       <section id="pilot">
         <div className="wrap">
-          <h2>A small, measured pilot, not a big-bang rollout.</h2>
-          <p className="lede" style={{ maxWidth: 780 }}>We start with banks, using the laptops and tablets their branches already have. We measure today’s manual process first, then prove whether Assista improves it.</p>
+          {intro && (
+            <>
+              <h2>Try it in a few branches first. See the results.</h2>
+              <p className="lede" style={{ maxWidth: 780 }}>No big launch and no new hardware. We start with one type of request in 2–3 branches, on the laptops and tablets they already have. We time your current process first, so you can see exactly what Assista improves.</p>
+            </>
+          )}
 
           <div className="pilot-card">
             <dl className="pilot-facts">
@@ -65,7 +74,8 @@ export default function PilotSection() {
 
       <section id="pilot-plan">
         <div className="wrap">
-          <h2>Three phases. One decision at the end.</h2>
+          <h2>How the pilot runs, week by week.</h2>
+          <p className="lede" style={{ maxWidth: 780 }}>Two weeks to set up, up to eight weeks live with real customers, then you decide: continue, change, or stop.</p>
 
           <div className="tl-bar" aria-hidden="true">
             <div className="tl-seg tl-prep"><span>Weeks 1–2</span><i /></div>

@@ -1,15 +1,16 @@
+import Link from '../atoms/Link'
 import BrandMark from '../atoms/BrandMark'
 
 type BrandLogoProps = {
-  href: string
+  to: string
   label?: string
 }
 
-export default function BrandLogo({ href, label }: BrandLogoProps) {
+export default function BrandLogo({ to, label }: BrandLogoProps) {
   return (
-    <a className="logo" href={href} aria-label={label}>
+    <Link className="logo" to={to} aria-label={label}>
       <BrandMark />
       Assista
-    </a>
+    </Link>
   )
 }

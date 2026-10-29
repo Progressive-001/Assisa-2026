@@ -74,6 +74,30 @@ export const FAQS = [
   },
 ]
 
+/** Extra answers for the full FAQ page (PRD v1.2 §9, §10, §14, §17, §21). */
+export const FAQS_MORE = [
+  {
+    q: 'Does Assista decide whether a complaint is valid?',
+    a: 'No. AI organises the information; it never decides validity, refunds, eligibility, account changes or identity results. Staff review every request and the customer confirms it before anything is sent.',
+  },
+  {
+    q: 'Which languages does Assista support?',
+    a: 'English is the starting point. Nigerian Pidgin and local languages are tested with native speakers during discovery, and each one is switched on only when it meets agreed accuracy and comprehension thresholds. Until then, a staff-assisted text and touch path is always available.',
+  },
+  {
+    q: 'Is the customer’s voice recorded?',
+    a: 'Raw audio is not kept by default. Live voice is only switched on once your institution has approved the speech-processing provider, its retention terms and the data flow. If those controls cannot be met, staff-assisted text and touch is used instead.',
+  },
+  {
+    q: 'Do we need new hardware?',
+    a: 'No. Assista is a web app that runs on the laptops, desktops and tablets your branches already use. A dedicated kiosk is only considered later, if real usage shows it is needed.',
+  },
+  {
+    q: 'What if a customer does not want to use voice?',
+    a: 'They can type, tap, or simply talk to the staff member, who enters the details for them. Declining voice is never penalised, and your normal process is always still available.',
+  },
+]
+
 export const METRICS = [
   { v: '>90%', l: 'of assisted requests completed without restarting' },
   { v: '<1%', l: 'critical-field errors after submission' },

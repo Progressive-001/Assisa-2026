@@ -528,3 +528,12 @@ section.statement{margin-top:96px;padding:clamp(80px,10vw,128px) 0;border-top:.5
 @media (min-width:641px){.hero .mock-app{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}}
 .hero .field label{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .label-tag{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-acid-lime);animation:fadeIn 300ms ease}
+
+/* Section snapping: when the visitor stops scrolling near the start of a section,
+   the page settles there, just below the sticky header. "proximity" (not "mandatory")
+   so long sections still scroll freely and the visitor is never fought. */
+html{scroll-snap-type:y proximity;scroll-padding-top:68px}
+.hero,main>section,#pilot-contact{scroll-snap-align:start}
+main>section.statement{scroll-snap-align:center}
+#pilot-contact{scroll-margin-top:40px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

@@ -8,8 +8,8 @@ export default function ProcessSection() {
   return (
     <section id="how">
       <div className="wrap">
-        <h2>One complaint. Five guided steps.</h2>
-        <p className="lede" style={{ maxWidth: 740 }}>What happens at each step, and what Assista deliberately does <i>not</i> do.</p>
+        <h2>From “I need help” to a submitted request, in five steps.</h2>
+        <p className="lede" style={{ maxWidth: 740 }}>Follow one real example, a customer reporting a debit they don’t recognise. Each step also shows what Assista will <i>never</i> do.</p>
 
         <StackedDeck
           autoplay={7000}
