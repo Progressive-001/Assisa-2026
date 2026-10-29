@@ -4,7 +4,7 @@ export default function StatementBand() {
   return (
     <section className="statement" aria-label="The question behind Assista">
       <div className="wrap">
-        <p className="statement-pre">The question is never how to make customers better at filling forms.</p>
+        <p className="statement-pre">Every form a customer struggles with costs you time, errors and trust.</p>
         <blockquote className="statement-q">
           Why should the customer have to fill <em>this form</em> at all?
         </blockquote>

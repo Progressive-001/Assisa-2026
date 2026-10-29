@@ -11,11 +11,12 @@ export default function HeroSection({ showToast }: HeroSectionProps) {
       <div className="wrap">
         <div className="hero-grid">
           <div>
-            <div className="kicker">Assisted-service infrastructure · For every institution</div>
-            <h1>People shouldn’t need to fill a form to <em>get help</em> from an institution.</h1>
+            <div className="kicker">Form-free customer service · For any institution</div>
+            <h1>Your customers just say what they need. <em>Assista fills the&nbsp;form.</em></h1>
             <p className="lede">
-              The customer explains what they need in their own words, by voice, text, or with staff help. Assista turns
-              it into the institution’s structured request, the customer confirms it, and it enters the existing workflow.
+              By voice, by text, or with a staff member beside them, customers explain their request in their own words.
+              Assista turns it into the exact form you require, reads it back for them to confirm, and sends it into the
+              system you already use.
             </p>
             <div className="hero-actions">
               <a className="btn btn-primary" href="#pilot-contact">Book a 45-minute pilot session <ArrowIcon /></a>
@@ -26,7 +27,7 @@ export default function HeroSection({ showToast }: HeroSectionProps) {
               <span className="chip"><span className="dot" />No core-system replacement</span>
               <span className="chip"><span className="dot" />Never asks for PIN or OTP</span>
             </div>
-            <p className="hero-note">Assista is a working name. This page proposes a controlled pilot, it is not a claim of a live, certified product.</p>
+            <p className="hero-note">Assista is a working name and is now preparing its first pilot.</p>
           </div>
 
           <div>

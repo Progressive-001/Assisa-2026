@@ -1,15 +1,20 @@
 import { useState } from 'react'
 import { FAQS } from '../../data/landingContent'
 
-export default function FaqSection() {
+type FaqSectionProps = {
+  items?: { q: string; a: string }[]
+  title?: string
+}
+
+export default function FaqSection({ items = FAQS, title = 'Questions institutions ask.' }: FaqSectionProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(null)
 
   return (
     <section id="faq">
       <div className="wrap">
-        <h2>Questions institutions ask.</h2>
+        <h2>{title}</h2>
         <div className="faq">
-          {FAQS.map((item, index) => (
+          {items.map((item, index) => (
             <div className={`faq-item${openFaq === index ? ' open' : ''}`} key={item.q}>
               <button
                 className="faq-q"

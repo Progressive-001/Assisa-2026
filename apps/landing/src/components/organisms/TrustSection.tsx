@@ -1,5 +1,6 @@
 import useInView from '../../hooks/useInView'
 import ArrowIcon from '../atoms/ArrowIcon'
+import Link from '../atoms/Link'
 import useSpotlight from '../../hooks/useSpotlight'
 
 export default function TrustSection() {
@@ -10,7 +11,7 @@ export default function TrustSection() {
   return (
     <section id="trust">
       <div className="wrap">
-        <h2>Built for an institution’s questions, not just a demo.</h2>
+        <h2>Designed to pass your compliance review.</h2>
 
         <div ref={spotRef} className="trust-grid spot">
           <article className="mode mode-dark trust-card" {...cardProps(0)}>
@@ -50,6 +51,7 @@ export default function TrustSection() {
             <p>No reference number is ever invented. Every value keeps its source, and every staff edit is logged for the institution’s privacy and security review.</p>
           </article>
         </div>
+        <Link className="more-link" to="/security">Read the full security &amp; privacy overview <ArrowIcon /></Link>
       </div>
     </section>
   )
