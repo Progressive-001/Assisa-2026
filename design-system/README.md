@@ -13,6 +13,10 @@ Specify (violet) and Basedash (orange) were considered and are **not** used.
 | `tailwind.theme.css` | Tailwind v4 `@theme` version of the tokens. |
 | `tokens.json` | Platform-neutral token export (for Figma / mobile later). |
 
+These exports use different formats and currently have different coverage; they are not
+generated from one another. `tokens.css` is the web source of truth. Keep the exports
+separate unless a task explicitly requires full token parity.
+
 ## The two modes
 
 - **Mode A — Staff/Admin (dark):** `#08090a` canvas, `#0f1011` cards, hairline `#23252a`
@@ -37,9 +41,8 @@ This is the `design-system/` folder of the **Assista-2026** project repo
 Push from the project root (one level up) — see the root `README.md`. Remote `origin`
 and branch `main` are already set; no `git init` needed.
 
-## Status & next steps (only on instruction)
+## Status
 
-- **Now:** design tokens + components + this style guide. ✅
-- **Later, when instructed:** (2) landing / pilot pitch page, (3) full staff-app prototype —
-  both must build on these tokens.
+- **Done:** design tokens, this style guide, and the landing page built on these tokens.
+- **Scaffolded:** staff app; its full prototype is a later build step and must use these tokens.
 - **Parked separately:** offline / language / handoff alignment of the PRD deliverables.

@@ -7,32 +7,51 @@ Staff-reviewed, customer-confirmed, accessibility-first.
 > People shouldn't have to understand how an institution works in order to get help from it.
 
 **Repo:** [Progressive-001/Assista-2026](https://github.com/Progressive-001/Assista-2026) (private)
-**Status (28 Oct 2026):** PRD v1.2 consolidated · Design System v0.1 built · No app code yet.
+**Status (28 Oct 2026):** PRD v1.2 consolidated · Design System v0.1 built · Landing page
+built · Staff app scaffolded.
 
 ## Repository map
 
 ```
 Assista-2026/
-├── README.md                  ← you are here (project home)
-├── design-system/             ← 1️⃣ DONE (v0.1): tokens + components + style guide
-│   ├── index.html                 open this for the living style guide
-│   ├── tokens.css                 CSS custom properties (source of truth)
-│   ├── tailwind.theme.css         Tailwind v4 @theme tokens
-│   └── tokens.json                platform-neutral token export
+├── README.md
+├── package.json               ← npm workspaces and app commands
+├── package-lock.json
+├── design-system/              ← shared tokens + living style guide
+│   ├── index.html
+│   ├── tokens.css
+│   ├── tailwind.theme.css
+│   ├── tokens.json
+│   └── package.json
 ├── apps/
-│   ├── landing/               ← 2️⃣ NEXT (on instruction): landing / pilot pitch page
-│   └── staff-app/             ← 3️⃣ LATER (on instruction): staff-app prototype
+│   ├── landing/                ← pilot pitch page
+│   └── staff-app/              ← scaffold for the staff prototype
 └── docs/
-    ├── prd/                       Assista_PRD_v1.2.md is the CURRENT baseline
-    └── deliverables/              Addendum, user stories/backlog, one-page pilot summary
+    ├── prd/                    Assista_PRD_v1.2.md is the current baseline
+    └── deliverables/           historical addendum, stories/backlog, pilot summary
 ```
 
 ## Build order (agreed)
 
-1. **Design system** — tokens, components, style guide. ✅ Done (Hybrid Linear: dark
-   precision staff console + light accessible customer screens).
-2. **Landing / pilot pitch page** — only when instructed; must use the design-system tokens.
-3. **Full staff-app prototype** — only when instructed; same tokens.
+1. **Design system** — tokens and style guide. ✅ Done (Hybrid Linear: dark precision staff
+   console + light accessible customer screens).
+2. **Landing / pilot pitch page** — ✅ Built; uses shared design-system tokens.
+3. **Staff-app scaffold** — ✅ Built. The full staff-app prototype remains a later step.
+
+## Development
+
+Run these commands from the repository root after `npm install`:
+
+```bash
+npm run dev:landing -- --port 5175
+npm run build:landing
+npm run dev:staff-app
+npm run build:staff-app
+```
+
+The landing app keeps its page composition in `apps/landing/src/screens/` and reusable
+UI in `apps/landing/src/components/atoms`, `molecules`, and `organisms`. App-specific
+styles remain in each app; shared design tokens live in `design-system/`.
 
 ## Parked (do not action until instructed)
 

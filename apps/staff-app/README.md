@@ -1,17 +1,28 @@
-# apps/staff-app — Staff Application Prototype
+# @assista/staff-app — Staff Application
 
-**Status: NOT BUILT YET — build step 3, only on explicit instruction.**
+**Status: SCAFFOLD ONLY (28 Oct 2026). The full prototype is build step 3, on instruction.**
 
-Purpose: interactive MVP prototype of the staff-operated complaint-intake app from PRD
-v1.2 (`docs/prd/Assista_PRD_v1.2.md`): login → dashboard → notice/consent → identity gate
-→ voice/text intake → extraction → review → customer read-back/confirmation → submission
-states (Draft / Pending / Submitted / Rejected / Failed).
+Vite + React + TypeScript shell with the Hybrid Linear staff console applied, so step 3
+starts from working tooling instead of a blank page. The scaffold deliberately uses
+placeholder counts ("—") and a disabled **New assisted request** button — it must not
+look like a working product.
 
-Hard constraints inherited from the design system and PRD:
-- Mode A staff UI: dark Linear console (tokens in `/design-system`).
-- Mode B customer screens: light, ≥18px text, ≥56px touch targets.
-- Synthetic data + mock bank/identity adapters only. Never request PIN/OTP; BVN/NIN only
-  via the bank-approved secure handoff (mocked in prototype).
-- A request is "Submitted" only after a (mock) downstream acknowledgement.
+```bash
+# from the repo root
+npm install
+npm run dev:staff-app       # http://localhost:5173 (or next free port)
+npm run build:staff-app
 
-This file exists so the folder is versioned. Replace it with the real app when built.
+# or, from apps/staff-app
+npm run dev
+npm run build
+```
+
+Step 3 will implement (PRD v1.2): mock staff login → branch dashboard → notice/choice →
+identity-gate mock → voice/text/touch intake → extraction with confidence flags → staff
+review → customer read-back/confirmation → submission states (Draft / Pending / Submitted /
+Rejected / Failed), using **synthetic data and a mock bank adapter only**. No PIN/OTP is
+ever requested; BVN/NIN appears only as a mocked bank-approved secure handoff.
+
+Backend: separate repository (Node.js + TypeScript REST API, PostgreSQL) — this frontend
+must only ever talk to it over the documented REST contract, never directly to a database.

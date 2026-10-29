@@ -1,0 +1,14 @@
+{
+  "name": "assista-2026",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "design-system"
+  ],
+  "scripts": {
+    "dev:landing": "npm run dev --workspace=@assista/landing --",
+    "build:landing": "npm run build --workspace=@assista/landing",
+    "dev:staff-app": "npm run dev --workspace=@assista/staff-app --",
+    "build:staff-app": "npm run build --workspace=@assista/staff-app"
+  }
+}
