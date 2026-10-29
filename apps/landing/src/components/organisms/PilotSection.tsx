@@ -1,5 +1,5 @@
 import { METRICS } from '../../data/landingContent'
-import ArrowIcon from '../atoms/ArrowIcon'
+import SectionHead from '../molecules/SectionHead'
 import useSpotlight from '../../hooks/useSpotlight'
 
 const FACTS = [
@@ -27,24 +27,15 @@ const PHASES = [
   },
 ]
 
-type PilotSectionProps = {
-  /** Hide the opening heading when the page already has one (the Pilot page). */
-  intro?: boolean
-}
-
-export default function PilotSection({ intro = true }: PilotSectionProps) {
+/** The full pilot facts and timeline, on the Pilot page. The home page shows PilotTeaser. */
+export default function PilotSection() {
   const { ref: spotRef, cardProps } = useSpotlight(PHASES.length)
 
   return (
     <>
-      <section id="pilot">
+      <section id="pilot" className="tight-top">
         <div className="wrap">
-          {intro && (
-            <>
-              <h2>Try it in a few branches first. See the results.</h2>
-              <p className="lede" style={{ maxWidth: 780 }}>No big launch and no new hardware. We start with one type of request in 2–3 branches, on the laptops and tablets they already have. We time your current process first, so you can see exactly what Assista improves.</p>
-            </>
-          )}
+          <SectionHead title="The pilot at a glance." lede="Small enough to run safely, large enough to prove something, measured against your current process." />
 
           <div className="pilot-card">
             <dl className="pilot-facts">
@@ -74,8 +65,7 @@ export default function PilotSection({ intro = true }: PilotSectionProps) {
 
       <section id="pilot-plan">
         <div className="wrap">
-          <h2>How the pilot runs, week by week.</h2>
-          <p className="lede" style={{ maxWidth: 780 }}>Two weeks to set up, up to eight weeks live with real customers, then you decide: continue, change, or stop.</p>
+          <SectionHead title="The 11-week timeline." lede="Two weeks to set up, up to eight weeks live with real customers, then you decide: continue, change, or stop." />
 
           <div className="tl-bar" aria-hidden="true">
             <div className="tl-seg tl-prep"><span>Weeks 1–2</span><i /></div>
@@ -93,13 +83,6 @@ export default function PilotSection({ intro = true }: PilotSectionProps) {
             ))}
           </div>
 
-          <div className="mid-cta">
-            <div>
-              <b>Ready to map your first workflow?</b>
-              <span>A 45-minute working session with your sponsor, compliance and operations leads.</span>
-            </div>
-            <a className="btn btn-primary" href="#pilot-contact">Book a pilot session <ArrowIcon /></a>
-          </div>
         </div>
       </section>
     </>

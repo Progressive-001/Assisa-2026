@@ -37,7 +37,10 @@ export default function App() {
   const path = usePathname().replace(/\/+$/, '') || '/'
   return (
     <SiteLayout>
-      <Page key={path} path={path} />
+      {/* Keyed by path so each page fades in when you arrive on it. */}
+      <div className="page-anim" key={path}>
+        <Page path={path} />
+      </div>
     </SiteLayout>
   )
 }

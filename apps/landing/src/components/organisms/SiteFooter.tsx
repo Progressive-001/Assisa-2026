@@ -8,7 +8,7 @@ const COLUMNS = [
     links: [
       { label: 'Overview', to: '/product' },
       { label: 'How it works', to: '/product#how' },
-      { label: 'Live demo', to: '/product#demo' },
+      { label: 'Live demo', to: '/' },
       { label: 'Integrations', to: '/product#connect' },
       { label: 'Security & privacy', to: '/security' },
     ],
@@ -26,6 +26,7 @@ const COLUMNS = [
   {
     title: 'Company',
     links: [
+      { label: 'Home', to: '/' },
       { label: 'About', to: '/company' },
       { label: 'Roadmap', to: '/company#roadmap' },
       { label: 'Pilot programme', to: '/pilot' },

@@ -1,38 +1,67 @@
-import CtaBand from '../components/molecules/CtaBand'
+import ArrowIcon from '../components/atoms/ArrowIcon'
+import Link from '../components/atoms/Link'
+import CardGrid, { type Card } from '../components/molecules/CardGrid'
+import PageEnd from '../components/molecules/PageEnd'
 import PageHero from '../components/molecules/PageHero'
-import useSpotlight from '../hooks/useSpotlight'
+import SectionHead from '../components/molecules/SectionHead'
 import { usePageTitle } from '../router'
 
 // Content from PRD v1.2: §14 AI responsibilities, §16 security, §17 privacy, §18 audit.
 
-const AI_MAY = [
-  'Transcribe speech, through a processing path your institution approves',
-  'Recognise what the customer is asking for',
-  'Pull ordinary details, such as amount, date and type, from their words',
-  'Notice what is missing and ask a plain-language question',
-  'Translate, only for languages that have passed evaluation',
-]
+const List = ({ items }: { items: string[] }) => <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
 
-const AI_NEVER = [
-  'Whether a complaint or request is valid',
-  'Refunds or financial outcomes',
-  'Account changes or transaction approvals',
-  'Identity verification results',
-  'Regulatory or eligibility decisions',
-]
-
-const SENSITIVE = [
+const AI_ROLE: Card[] = [
   {
+    key: 'may',
+    label: 'AI may',
+    title: 'Do limited, testable tasks',
+    tone: 'list',
+    children: (
+      <List
+        items={[
+          'Transcribe speech, through a processing path your institution approves',
+          'Recognise what the customer is asking for',
+          'Pull ordinary details, such as amount, date and type, from their words',
+          'Notice what is missing and ask a plain-language question',
+          'Translate, only for languages that have passed evaluation',
+        ]}
+      />
+    ),
+  },
+  {
+    key: 'never',
+    label: 'AI never decides',
+    title: 'Anything that affects the customer’s outcome',
+    tone: 'never',
+    children: (
+      <List
+        items={[
+          'Whether a complaint or request is valid',
+          'Refunds or financial outcomes',
+          'Account changes or transaction approvals',
+          'Identity verification results',
+          'Regulatory or eligibility decisions',
+        ]}
+      />
+    ),
+  },
+]
+
+const SENSITIVE: Card[] = [
+  {
+    key: 'secrets',
     label: 'Never requested',
     title: 'PINs, passwords and OTPs',
     body: 'Assista never asks for them. If a customer starts to say one, the flow stops, nothing is stored, and the customer is reminded never to share it.',
   },
   {
+    key: 'identity',
     label: 'A separate route',
     title: 'BVN, NIN and identity checks',
     body: 'Identity numbers never pass through the AI conversation. The customer is routed to your approved secure process, and Assista receives only the minimum result it needs to continue.',
   },
   {
+    key: 'audio',
     label: 'Not kept by default',
     title: 'Voice recordings',
     body: 'Raw audio is not retained. Live voice is switched on only after your institution approves the speech provider, its retention terms and the data flow.',
@@ -67,46 +96,32 @@ const CONTROLS = [
 
 export default function SecurityScreen() {
   usePageTitle('Security & privacy · Assista')
-  const { ref: spotRef, cardProps } = useSpotlight(SENSITIVE.length)
 
   return (
     <>
       <PageHero
-        kicker="Security & privacy"
+        crumbs={[{ label: 'Resources' }, { label: 'Security & privacy' }]}
         title={<>AI organises. <em>People decide.</em></>}
         lede="Assista is designed for your security, privacy and compliance teams from day one. Here is what it does, what it never touches, and how every request can be traced."
+        actions={
+          <>
+            <Link className="btn btn-primary" to="/contact">Book a pilot session <ArrowIcon /></Link>
+            <Link className="btn btn-ghost" to="/faq">Read the FAQ</Link>
+          </>
+        }
       />
 
       <section className="tight-top">
         <div className="wrap">
-          <div className="grid-2">
-            <article className="mode mode-dark sec-list">
-              <div className="pc-label">AI may</div>
-              <h3>Do limited, testable tasks</h3>
-              <ul>{AI_MAY.map((item) => <li key={item}>{item}</li>)}</ul>
-            </article>
-            <article className="mode mode-dark sec-list is-never">
-              <div className="pc-label">AI never decides</div>
-              <h3>Anything that affects the customer’s outcome</h3>
-              <ul>{AI_NEVER.map((item) => <li key={item}>{item}</li>)}</ul>
-            </article>
-          </div>
+          <SectionHead title="What AI can and can’t do." lede="AI assists the workflow. Staff review every request, the customer confirms it, and your institution decides." />
+          <CardGrid columns={2} items={AI_ROLE} />
         </div>
       </section>
 
       <section>
         <div className="wrap">
-          <h2>Sensitive data stays out of the conversation.</h2>
-          <p className="lede" style={{ maxWidth: 780 }}>These exclusions are built into how data moves through the system, not left to an instruction to the AI.</p>
-          <div ref={spotRef} className="grid-3 spot">
-            {SENSITIVE.map((item, index) => (
-              <article className="mode mode-dark tl-card" key={item.title} {...cardProps(index)}>
-                <div className="pc-label">{item.label}</div>
-                <h3>{item.title}</h3>
-                <p>{item.body}</p>
-              </article>
-            ))}
-          </div>
+          <SectionHead title="Sensitive data stays out." lede="These exclusions are built into how data moves through the system, not left to an instruction to the AI." />
+          <CardGrid columns={3} items={SENSITIVE} />
         </div>
       </section>
 
@@ -114,9 +129,8 @@ export default function SecurityScreen() {
         <div className="wrap">
           <div className="audit">
             <div>
-              <h2>Every request leaves a trail.</h2>
-              <p className="lede">Each step records who did what and when, and every field keeps its source, without copying sensitive values into the log.</p>
-              <ul className="pc-chips audit-sources" aria-label="Field sources">
+              <SectionHead title="Every step is logged." lede="Each step records who did what and when, and every field keeps its source, without copying sensitive values into the log." />
+              <ul className="card-chips audit-sources" aria-label="Field sources">
                 {SOURCES.map((source) => <li key={source}>{source}</li>)}
               </ul>
             </div>
@@ -134,18 +148,22 @@ export default function SecurityScreen() {
 
       <section>
         <div className="wrap">
-          <h2>Security controls, required before release.</h2>
-          <ul className="controls">
+          <SectionHead title="Security controls." lede="Each one must be in place and tested before any real customer data is used." />
+          <ul className="tile controls">
             {CONTROLS.map((control) => <li key={control}>{control}</li>)}
           </ul>
           <p className="fine-print">
-            These are the product’s release requirements. They are not a certification. Live use requires your institution’s security,
+            These are the product’s release requirements, not a certification. Live use requires your institution’s security,
             privacy and legal review, a documented data-flow assessment, and technical tests before any real customer data is processed.
           </p>
         </div>
       </section>
 
-      <CtaBand title="Bring your security team to the first session." desc="We will walk through the data flow, the identity route and the audit trail for your workflow." />
+      <PageEnd
+        next={{ title: 'Pilot programme', desc: 'Scope, timeline and what we measure.', to: '/pilot' }}
+        title="Bring your security team."
+        desc="We will walk through the data flow, the identity route and the audit trail for your workflow."
+      />
     </>
   )
 }

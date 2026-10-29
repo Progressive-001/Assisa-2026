@@ -1,15 +1,19 @@
 import { useState } from 'react'
 import { STEPS } from '../../data/landingContent'
+import SectionHead from '../molecules/SectionHead'
 import StackedDeck from '../molecules/StackedDeck'
 
+/** The full five steps, on the Product page. The home page shows the short version (HowSummary). */
 export default function ProcessSection() {
   const [step, setStep] = useState(0)
 
   return (
     <section id="how">
       <div className="wrap">
-        <h2>From “I need help” to a submitted request, in five steps.</h2>
-        <p className="lede" style={{ maxWidth: 740 }}>Follow one real example, a customer reporting a debit they don’t recognise. Each step also shows what Assista will <i>never</i> do.</p>
+        <SectionHead
+          title="How it works, in 5 steps."
+          lede={<>Follow one real example, a customer reporting a debit they don’t recognise. Each step also shows what Assista will <i>never</i> do.</>}
+        />
 
         <StackedDeck
           autoplay={7000}

@@ -1,11 +1,9 @@
 import AccessibilitySection from '../components/organisms/AccessibilitySection'
 import ContactSection from '../components/organisms/ContactSection'
-import FaqSection from '../components/organisms/FaqSection'
 import HeroSection from '../components/organisms/HeroSection'
-import ModesSection from '../components/organisms/ModesSection'
-import PilotSection from '../components/organisms/PilotSection'
+import PilotTeaser from '../components/organisms/PilotTeaser'
 import ProblemSection from '../components/organisms/ProblemSection'
-import ProcessSection from '../components/organisms/ProcessSection'
+import HowSummary from '../components/organisms/HowSummary'
 import SectorsStrip from '../components/organisms/SectorsStrip'
 import StatementBand from '../components/organisms/StatementBand'
 import TrustSection from '../components/organisms/TrustSection'
@@ -21,14 +19,12 @@ export default function LandingScreen() {
       <HeroSection showToast={showToast} />
       <SectorsStrip />
       <ProblemSection />
-      <ProcessSection />
+      <HowSummary />
       <AccessibilitySection />
-      <ModesSection />
       <TrustSection />
       <StatementBand />
-      <PilotSection />
-      <FaqSection />
-      <ContactSection showToast={showToast} />
+      <PilotTeaser />
+      <ContactSection />
     </>
   )
 }

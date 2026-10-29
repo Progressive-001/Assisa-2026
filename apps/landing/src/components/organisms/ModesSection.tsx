@@ -1,4 +1,5 @@
 import useSpotlight from '../../hooks/useSpotlight'
+import SectionHead from '../molecules/SectionHead'
 
 const STAFF_FEATURES = [
   { b: 'One clear queue', t: 'new, in-progress, pending, and failed submissions, honestly labelled' },
@@ -35,16 +36,20 @@ function FeatureList({ items }: { items: { b: string; t: string }[] }) {
   )
 }
 
-export default function ModesSection() {
+/** Staff console and customer screens, on the Product page. `tight` sits it just under the page header. */
+export default function ModesSection({ tight = false }: { tight?: boolean }) {
   const { ref: spotRef, cardProps } = useSpotlight(2)
 
   return (
-    <section id="modes">
+    <section id="modes" className={tight ? 'tight-top' : undefined}>
       <div className="wrap">
-        <h2>Staff stay in control. Customers stay at ease.</h2>
+        <SectionHead
+          title="One screen each: staff and customer."
+          lede="Two screens for one request: a precise console for staff, and a calm read-back for the customer."
+        />
 
         <div ref={spotRef} className="modes spot">
-          <article className="mode mode-dark" {...cardProps(0)}>
+          <article id="staff" className="mode mode-dark" {...cardProps(0)}>
             <div className="pc-label">Staff console · Dark</div>
             <h3>Precision for the people who operate it</h3>
 
@@ -62,7 +67,7 @@ export default function ModesSection() {
             <FeatureList items={STAFF_FEATURES} />
           </article>
 
-          <article className="mode mode-light" {...cardProps(1)}>
+          <article id="customer" className="mode mode-light" {...cardProps(1)}>
             <div className="pc-label">Customer screens · Light</div>
             <h3>Calm for the person it is about</h3>
 

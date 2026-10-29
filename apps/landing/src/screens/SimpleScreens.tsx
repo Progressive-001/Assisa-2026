@@ -1,53 +1,76 @@
 import ArrowIcon from '../components/atoms/ArrowIcon'
 import Link from '../components/atoms/Link'
-import CtaBand from '../components/molecules/CtaBand'
+import CardGrid, { type Card } from '../components/molecules/CardGrid'
+import ContactForm from '../components/molecules/ContactForm'
+import PageEnd from '../components/molecules/PageEnd'
 import PageHero from '../components/molecules/PageHero'
-import ContactSection from '../components/organisms/ContactSection'
+import SectionHead from '../components/molecules/SectionHead'
 import FaqSection from '../components/organisms/FaqSection'
-import { FAQS, FAQS_MORE } from '../data/landingContent'
+import { FAQ_GROUPS, FAQS } from '../data/landingContent'
 import { usePageTitle } from '../router'
-import { useToast } from '../toast'
 
 export function FaqScreen() {
   usePageTitle('FAQ · Assista')
   return (
     <>
       <PageHero
-        kicker="Resources · FAQ"
+        crumbs={[{ label: 'Resources' }, { label: 'FAQ' }]}
         title="Questions institutions ask."
         lede="Straight answers on scope, data, identity, languages and what a pilot asks of your team."
+        actions={
+          <>
+            <Link className="btn btn-primary" to="/contact">Book a pilot session <ArrowIcon /></Link>
+            <Link className="btn btn-ghost" to="/security">Security &amp; privacy</Link>
+          </>
+        }
       />
-      <FaqSection items={[...FAQS, ...FAQS_MORE]} title="Everything in one place." />
-      <CtaBand title="Have a question that isn’t here?" desc="Bring it to a 45-minute working session with your team." cta="Talk to us" />
+      {FAQ_GROUPS.map((group, index) => (
+        <FaqSection
+          key={group.id}
+          id={`faq-${group.id}`}
+          title={group.title}
+          lede={group.lede}
+          items={FAQS.filter((item) => item.group === group.id)}
+          tight={index === 0}
+        />
+      ))}
+      <PageEnd
+        next={{ title: 'Security & privacy', desc: 'What AI may do, and what it never touches.', to: '/security' }}
+        title="Still have a question?"
+        desc="Bring it to the working session. We would rather hear it early."
+      />
     </>
   )
 }
 
-const NEXT_STEPS = [
-  { n: '1', title: 'We agree a time', body: 'With your sponsor, compliance and operations leads.' },
-  { n: '2', title: 'We map one workflow', body: 'A 45-minute session: the request, its fields, and today’s process.' },
-  { n: '3', title: 'You get a pilot plan', body: 'Scope, branches, approvals and what success must prove.' },
+const NEXT_STEPS: Card[] = [
+  { key: '1', label: 'Step 1', title: 'We agree a time', body: 'With your sponsor, compliance and operations leads.' },
+  { key: '2', label: 'Step 2', title: 'We map one workflow', body: 'A 45-minute session: the request, its fields, and today’s process.' },
+  { key: '3', label: 'Step 3', title: 'You get a pilot plan', body: 'Scope, branches, approvals and what success must prove.' },
 ]
 
 export function ContactScreen() {
   usePageTitle('Contact · Assista')
-  const showToast = useToast()
   return (
     <>
-      <ContactSection showToast={showToast} />
+      <PageHero
+        crumbs={[{ label: 'Contact' }]}
+        title={<>Start with one workflow, <em>in one conversation.</em></>}
+        lede="Book a 45-minute working session with your sponsor, compliance and operations leads. We map one intake workflow and name what success must prove, before any code touches a real customer."
+        aside={
+          <div className="tile contact-card" id="pilot-contact">
+            <div className="pc-label">Request a pilot session</div>
+            <ContactForm />
+          </div>
+        }
+      />
       <section className="tight-top">
         <div className="wrap">
-          <ol className="next-steps">
-            {NEXT_STEPS.map((step) => (
-              <li key={step.n}>
-                <span>{step.n}</span>
-                <b>{step.title}</b>
-                <p>{step.body}</p>
-              </li>
-            ))}
-          </ol>
+          <SectionHead title="What happens next." lede="Three steps from this form to a pilot plan you can take to your leadership." />
+          <CardGrid columns={3} items={NEXT_STEPS} />
         </div>
       </section>
+      <PageEnd next={{ title: 'Back to the home page', desc: 'See the live demo again, or start from the overview.', to: '/' }} />
     </>
   )
 }
@@ -55,15 +78,16 @@ export function ContactScreen() {
 export function NotFoundScreen() {
   usePageTitle('Page not found · Assista')
   return (
-    <div className="page-hero not-found">
-      <div className="wrap">
-        <div className="kicker">404</div>
-        <h1>This page doesn’t exist.</h1>
-        <p className="lede">It may have moved, or the link may be wrong.</p>
-        <div className="hero-actions">
+    <PageHero
+      crumbs={[{ label: '404' }]}
+      title="This page doesn’t exist."
+      lede="It may have moved, or the link may be wrong."
+      actions={
+        <>
           <Link className="btn btn-primary" to="/">Go to the home page <ArrowIcon /></Link>
-        </div>
-      </div>
-    </div>
+          <Link className="btn btn-ghost" to="/contact">Contact us</Link>
+        </>
+      }
+    />
   )
 }

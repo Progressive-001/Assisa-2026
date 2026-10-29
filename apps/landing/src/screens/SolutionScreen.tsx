@@ -1,7 +1,8 @@
 import ArrowIcon from '../components/atoms/ArrowIcon'
 import Link from '../components/atoms/Link'
-import CtaBand from '../components/molecules/CtaBand'
+import PageEnd from '../components/molecules/PageEnd'
 import PageHero from '../components/molecules/PageHero'
+import SectionHead from '../components/molecules/SectionHead'
 import { SOLUTIONS, type Solution } from '../data/solutions'
 import { usePageTitle } from '../router'
 
@@ -24,103 +25,9 @@ function SaidToForm({ solution }: { solution: Solution }) {
             </div>
           ))}
         </dl>
-        <span className="s2f-foot">Read back to the customer to confirm</span>
+        <span className="s2f-foot">Read back to the customer to confirm · Synthetic example</span>
       </div>
     </div>
-  )
-}
-
-const SAFEGUARDS = [
-  { title: 'The customer confirms', body: 'Nothing is sent until the customer has seen or heard exactly what will be submitted.' },
-  { title: 'No PIN, password or OTP', body: 'Never requested. Identity numbers go only through your approved secure process.' },
-  { title: 'Submitted means submitted', body: 'Shown only after your system acknowledges it, with your own reference number.' },
-]
-
-export function SolutionScreen({ solution }: { solution: Solution }) {
-  usePageTitle(`${solution.name} · Assista`)
-  const isPilot = solution.status === 'First pilot'
-  const others = SOLUTIONS.filter((item) => item.slug !== solution.slug)
-
-  return (
-    <>
-      <PageHero
-        kicker={`Solutions · ${solution.name} · ${isPilot ? 'First pilot' : 'Planned'}`}
-        title={solution.headline}
-        lede={solution.lede}
-        actions={
-          <>
-            <Link className="btn btn-primary" to="/contact">{isPilot ? 'Book a pilot session' : 'Become an early partner'} <ArrowIcon /></Link>
-            <Link className="btn btn-ghost" to="/product#demo">See the live demo</Link>
-          </>
-        }
-        aside={<SaidToForm solution={solution} />}
-      />
-
-      {!isPilot && (
-        <div className="wrap">
-          <p className="planned-note">
-            <span className="targets-tag">Planned</span>
-            We are piloting with banks first. {solution.name} follows once the first workflow is proven. If your institution would like to shape it, talk to us.
-          </p>
-        </div>
-      )}
-
-      <section>
-        <div className="wrap">
-          <h2>Requests Assista can take{isPilot ? '' : ', once launched'}.</h2>
-          <ul className="req-grid">
-            {solution.requests.map((request) => (
-              <li key={request.title} className={request.phase === 'First pilot' ? 'is-first' : ''}>
-                <span className="req-phase">{request.phase}</span>
-                <b>{request.title}</b>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section>
-        <div className="wrap">
-          <div className="yours">
-            <div>
-              <h2>What stays yours.</h2>
-              <p className="lede">Assista improves how customers enter your process. It does not replace the process.</p>
-            </div>
-            <ul>
-              {solution.yours.map((item) => <li key={item}>{item}</li>)}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <div className="wrap">
-          <h2>The same safeguards in every sector.</h2>
-          <div className="grid-3">
-            {SAFEGUARDS.map((item) => (
-              <article className="mode mode-dark tl-card" key={item.title}>
-                <h3>{item.title}</h3>
-                <p>{item.body}</p>
-              </article>
-            ))}
-          </div>
-          <Link className="more-link" to="/security">How we handle security and privacy <ArrowIcon /></Link>
-        </div>
-      </section>
-
-      <section>
-        <div className="wrap">
-          <h2>Other sectors.</h2>
-          <SolutionCards items={others} />
-        </div>
-      </section>
-
-      <CtaBand
-        title={isPilot ? 'Map your first workflow with us.' : `Shape Assista for ${solution.name.toLowerCase()}.`}
-        desc="A 45-minute working session with your sponsor, compliance and operations leads."
-        cta={isPilot ? 'Book a pilot session' : 'Talk to us'}
-      />
-    </>
   )
 }
 
@@ -129,10 +36,10 @@ function SolutionCards({ items }: { items: Solution[] }) {
     <ul className="sol-cards">
       {items.map((item) => (
         <li key={item.slug}>
-          <Link to={`/solutions/${item.slug}`} className="sol-card">
+          <Link to={`/solutions/${item.slug}`} className="tile sol-card">
             <span className="sol-top">
               <b>{item.name}</b>
-              <em className={item.status === 'First pilot' ? 'is-first' : ''}>{item.status}</em>
+              <span className={`status-badge${item.status === 'Planned' ? ' is-planned' : ''}`}>{item.status}</span>
             </span>
             <span className="sol-blurb">{item.blurb}</span>
             <span className="sol-said">“{item.said}”</span>
@@ -144,21 +51,128 @@ function SolutionCards({ items }: { items: Solution[] }) {
   )
 }
 
+export function SolutionScreen({ solution }: { solution: Solution }) {
+  usePageTitle(`${solution.name} · Assista`)
+  const isPilot = solution.status === 'First pilot'
+  const others = SOLUTIONS.filter((item) => item.slug !== solution.slug)
+
+  return (
+    <>
+      <PageHero
+        crumbs={[{ label: 'Solutions', to: '/solutions' }, { label: solution.name }]}
+        status={solution.status}
+        title={solution.headline}
+        lede={solution.lede}
+        actions={
+          <>
+            <Link className="btn btn-primary" to="/contact">{isPilot ? 'Book a pilot session' : 'Talk to us'} <ArrowIcon /></Link>
+            <Link className="btn btn-ghost" to="/">Try the live demo</Link>
+          </>
+        }
+        note={isPilot ? undefined : `We are piloting with banks first. ${solution.name} follows once the first workflow is proven; if your institution would like to shape it, talk to us.`}
+      />
+
+      <section className="tight-top">
+        <div className="wrap">
+          <SectionHead title="Words in, form out." lede="What a customer might say, and what Assista prepares for staff to review and the customer to confirm." />
+          <SaidToForm solution={solution} />
+        </div>
+      </section>
+
+      <section>
+        <div className="wrap">
+          <SectionHead
+            title={isPilot ? 'Requests it handles.' : 'Requests it could handle.'}
+            lede={isPilot ? 'One workflow first, chosen with you. More services follow once it is proven.' : 'Examples of where Assista could help. Each one is scoped with the institution before it is built.'}
+          />
+          <ul className="req-grid">
+            {solution.requests.map((request) => (
+              <li key={request.title} className={`tile${request.phase === 'First pilot' ? ' is-first' : ''}`}>
+                <span className="req-phase">{request.phase}</span>
+                <b>{request.title}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section>
+        <div className="wrap">
+          <div className="tile yours">
+            <SectionHead title="What stays yours." lede="Assista improves how customers enter your process. It does not replace the process." />
+            <ul>
+              {solution.yours.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section className="tight-top">
+        <div className="wrap">
+          <div className="tile safeguard-line">
+            <div>
+              <div className="pc-label">The same safeguards in every sector</div>
+              <p className="tile-lede">The customer confirms before anything is sent. No PIN, password or OTP is ever requested. “Submitted” appears only when your system acknowledges it.</p>
+            </div>
+            <Link className="more-link" to="/security">Security &amp; privacy <ArrowIcon /></Link>
+          </div>
+          <nav className="sector-links" aria-label="Other sectors">
+            <span>Other sectors</span>
+            <ul>
+              {others.map((item) => (
+                <li key={item.slug}>
+                  <Link to={`/solutions/${item.slug}`}>
+                    {item.name}
+                    {item.status === 'First pilot' && <em className="status-badge">First pilot</em>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </section>
+
+      <PageEnd
+        next={
+          isPilot
+            ? { title: 'Security & privacy', desc: 'What AI may do, and what it never touches.', to: '/security' }
+            : { title: 'Banking, the first pilot', desc: 'See how the first workflow is being proven.', to: '/solutions/banking' }
+        }
+        title={isPilot ? 'Map your first workflow.' : `Shape Assista for ${solution.name.toLowerCase()}.`}
+        desc={isPilot ? 'Choose the complaint type, and we will show how Assista would handle it.' : 'Early partners help decide which workflow comes first.'}
+        cta={isPilot ? 'Book a pilot session' : 'Talk to us'}
+      />
+    </>
+  )
+}
+
 export function SolutionsIndexScreen() {
   usePageTitle('Solutions · Assista')
   return (
     <>
       <PageHero
-        kicker="Solutions"
+        crumbs={[{ label: 'Solutions' }]}
         title={<>Every institution runs on forms. <em>Assista works for all of them.</em></>}
         lede="Banks are our first pilot. The same assisted-service layer is designed for any institution where people must fill a form before they can get help."
+        actions={
+          <>
+            <Link className="btn btn-primary" to="/contact">Book a pilot session <ArrowIcon /></Link>
+            <Link className="btn btn-ghost" to="/solutions/banking">See banking</Link>
+          </>
+        }
       />
       <section className="tight-top">
         <div className="wrap">
+          <SectionHead title="Choose your sector." lede="Banking is our first pilot. The others are planned, and each will start with one workflow." />
           <SolutionCards items={SOLUTIONS} />
         </div>
       </section>
-      <CtaBand title="Don’t see your sector?" desc="If your customers fill forms to get help, the same approach applies. Tell us about your workflow." cta="Talk to us" />
+      <PageEnd
+        next={{ title: 'Banking, the first pilot', desc: 'Where Assista is being proven first.', to: '/solutions/banking' }}
+        title="Don’t see your sector?"
+        desc="If your customers fill forms to get help, the same approach applies. Tell us about your workflow."
+        cta="Talk to us"
+      />
     </>
   )
 }

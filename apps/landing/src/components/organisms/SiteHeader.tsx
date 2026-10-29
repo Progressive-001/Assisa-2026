@@ -180,6 +180,7 @@ export default function SiteHeader() {
 
         <div id="mobile-menu" className="mnav" hidden={!mobileOpen}>
           <div className="mnav-in">
+            <Link to="/" className="mnav-top" onClick={closeAll}>Home</Link>
             {NAV.map((entry) =>
               'to' in entry ? (
                 <Link key={entry.id} to={entry.to} className="mnav-top" onClick={closeAll}>{entry.label}</Link>
