@@ -1,6 +1,7 @@
 import useInView from '../../hooks/useInView'
 import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
+import SectionHead from '../molecules/SectionHead'
 import useSpotlight from '../../hooks/useSpotlight'
 
 export default function TrustSection() {
@@ -11,7 +12,10 @@ export default function TrustSection() {
   return (
     <section id="trust">
       <div className="wrap">
-        <h2>Designed to pass your compliance review.</h2>
+        <SectionHead
+          title="Safe and in your control."
+          lede="AI organises, people decide. No PIN or OTP is ever asked for, and nothing shows as submitted until your system confirms it."
+        />
 
         <div ref={spotRef} className="trust-grid spot">
           <article className="mode mode-dark trust-card" {...cardProps(0)}>

@@ -1,18 +1,38 @@
 import { useState } from 'react'
 import { FAQS } from '../../data/landingContent'
+import ArrowIcon from '../atoms/ArrowIcon'
+import Link from '../atoms/Link'
+import SectionHead from '../molecules/SectionHead'
 
 type FaqSectionProps = {
   items?: { q: string; a: string }[]
   title?: string
+  lede?: string
+  /** Link to the full FAQ page (shown on the home page). */
+  more?: boolean
+  /** Leave out the heading when the page header already says it. */
+  headless?: boolean
+  /** Section id, so several FAQ groups can sit on one page. */
+  id?: string
+  /** Less space above, for the first section under a page header. */
+  tight?: boolean
 }
 
-export default function FaqSection({ items = FAQS, title = 'Questions institutions ask.' }: FaqSectionProps) {
+export default function FaqSection({
+  items = FAQS,
+  title = 'Questions institutions ask.',
+  lede = 'Straight answers on scope, data, identity and what a pilot asks of your team.',
+  more = false,
+  headless = false,
+  id = 'faq',
+  tight = false,
+}: FaqSectionProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(null)
 
   return (
-    <section id="faq">
+    <section id={id} className={headless || tight ? 'tight-top' : undefined}>
       <div className="wrap">
-        <h2>{title}</h2>
+        {!headless && <SectionHead title={title} lede={lede} />}
         <div className="faq">
           {items.map((item, index) => (
             <div className={`faq-item${openFaq === index ? ' open' : ''}`} key={item.q}>
@@ -27,6 +47,7 @@ export default function FaqSection({ items = FAQS, title = 'Questions institutio
             </div>
           ))}
         </div>
+        {more && <Link className="more-link" to="/faq">See all questions <ArrowIcon /></Link>}
       </div>
     </section>
   )

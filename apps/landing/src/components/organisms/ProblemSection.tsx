@@ -61,7 +61,7 @@ export default function ProblemSection() {
   return (
     <section id="problem">
       <div className="wrap">
-        <h2>The form is the barrier.</h2>
+        <h2>Forms stop people getting help.</h2>
         <p className="lede" style={{ maxWidth: 760 }}>
           A customer may know exactly what they need, <i>“₦50,000 was deducted from my account and I did not authorise it”</i>,
           and still be handed a form asking for categories, dates, reference numbers and formal descriptions before anyone can help.

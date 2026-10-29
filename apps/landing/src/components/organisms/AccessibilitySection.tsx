@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import useInView from '../../hooks/useInView'
+import SectionHead from '../molecules/SectionHead'
 import useSpotlight from '../../hooks/useSpotlight'
 
 const SVG = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const }
@@ -66,7 +67,10 @@ export default function AccessibilitySection() {
   return (
     <section id="access">
       <div className="wrap">
-        <h2>Built for the customers forms leave behind.</h2>
+        <SectionHead
+          title="Works for every customer."
+          lede="Voice, text, touch or staff help: the customer chooses. Elderly customers, low literacy and disabilities are the starting point, not an afterthought."
+        />
 
         <div ref={spotRef} className="modes spot">
           <article className="mode mode-dark" {...cardProps(0)}>
