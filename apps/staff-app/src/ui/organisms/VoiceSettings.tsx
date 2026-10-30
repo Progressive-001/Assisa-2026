@@ -4,6 +4,7 @@ import { canBrowserListen } from '../../features/voice/stt/browserStt'
 import { whisperStatus } from '../../features/voice/stt/whisperClient'
 import { browserVoiceLabel, isNaturalVoice, resolveBrowserVoice, useBrowserVoices } from '../../features/voice/tts/browserTts'
 import { gpuAvailable } from '../../features/voice/gpu'
+import { GEMINI_VOICES, geminiState } from '../../features/voice/tts/geminiTts'
 import { kokoroSpeed, kokoroStatus } from '../../features/voice/tts/kokoroClient'
 import { KOKORO_VOICES } from '../../features/voice/tts/kokoroVoices'
 
@@ -21,6 +22,7 @@ export default function VoiceSettings({ onPreview, onClose }: Props) {
   const speed = useStoreValue(kokoroSpeed)
   const gpu = useStoreValue(gpuAvailable)
   const whisper = useStoreValue(whisperStatus)
+  const premium = useStoreValue(geminiState)
   const browserVoices = useBrowserVoices()
   const hasNatural = browserVoices.some(isNaturalVoice)
   const hasNigerian = browserVoices.some((v) => isNaturalVoice(v) && v.lang === 'en-NG')
@@ -39,8 +41,20 @@ export default function VoiceSettings({ onPreview, onClose }: Props) {
 
   // Exactly which voice the customer hears right now, including any fallback.
   const browserName = browserVoice ? browserVoiceLabel(browserVoice) : 'the browser voice'
+  const premiumName = GEMINI_VOICES.find((v) => v.id === settings.geminiVoice)?.name ?? settings.geminiVoice
+  const premiumNote = (() => {
+    if (premium.configured === null) return 'Checking…'
+    if (!premium.configured) return 'Not set up yet: add GEMINI_API_KEY to apps/staff-app/.env.local, then restart the app.'
+    if (premium.limited) return 'Free allowance used up for now: the browser voice speaks until it resets.'
+    const start = premium.lastStartMs !== null ? ` · last message started in ${(premium.lastStartMs / 1000).toFixed(1)}s` : ''
+    return `Ready${start}. Free tier: Google may use the text to improve its products, so made-up details only.`
+  })()
   const nowSpeaking =
-    settings.speak === 'browser'
+    settings.speak === 'gemini'
+      ? premium.configured && !premium.limited
+        ? `${premiumName} (premium, expressive)`
+        : `${browserName}, until the premium voice is ${premium.configured ? 'available again' : 'set up'}`
+      : settings.speak === 'browser'
       ? browserName
       : kokoroUsable
         ? `${KOKORO_VOICES.find((v) => v.id === settings.kokoroVoice)?.name ?? 'Kokoro'} (private, on this laptop)`
@@ -59,12 +73,24 @@ export default function VoiceSettings({ onPreview, onClose }: Props) {
 
       <fieldset className="vs-group">
         <legend>How Assisa sounds</legend>
+        <label className={`vs-option${settings.speak === 'gemini' ? ' is-on' : ''}${premium.configured === false ? ' is-off' : ''}`}>
+          <input type="radio" name="speak" disabled={premium.configured === false} checked={settings.speak === 'gemini'} onChange={() => setVoiceSettings({ speak: 'gemini' })} />
+          <span>
+            <b>Premium human voice</b> (Gemini) <em>warm · expressive · recommended</em>
+            <small>{premiumNote}</small>
+          </span>
+        </label>
+        {settings.speak === 'gemini' && premium.configured && (
+          <select className="vs-select" aria-label="Premium voice" value={settings.geminiVoice} onChange={(e) => setVoiceSettings({ geminiVoice: e.target.value })}>
+            {GEMINI_VOICES.map((v) => <option key={v.id} value={v.id}>{v.name}: {v.about}</option>)}
+          </select>
+        )}
         <label className={`vs-option${settings.speak === 'browser' ? ' is-on' : ''}`}>
           <input type="radio" name="speak" checked={settings.speak === 'browser'} onChange={() => setVoiceSettings({ speak: 'browser' })} />
           <span>
             {hasNatural ? (
               <>
-                <b>Natural voice from this browser</b> <em>recommended · instant · no download</em>
+                <b>Natural voice from this browser</b> <em>instant · no download</em>
                 <small>
                   {hasNigerian ? 'Includes Nigerian English voices (Ezinne, Abeo). ' : ''}
                   Spoken by Microsoft’s online service, so the text is sent there. Made-up details only.

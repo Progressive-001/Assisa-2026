@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
+import { ttsProxy } from './server/ttsProxy.ts'
 
 // Cross-origin isolation lets the on-device voice models use every processor core (multi-threaded
 // WebAssembly), which makes them several times faster. "credentialless" still allows downloading
@@ -10,8 +11,10 @@ const ISOLATION = {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react()],
+export default defineConfig(({ mode }) => ({
+  // The premium voice's key is read here, on the server side only (no VITE_ prefix, so it never
+  // reaches the browser). Put it in apps/staff-app/.env.local, which git ignores.
+  plugins: [react(), ttsProxy(loadEnv(mode, process.cwd(), '').GEMINI_API_KEY)],
   // The voice models run in Web Workers that load code on demand, which needs ES-module workers.
   worker: { format: 'es' },
   // Prebundling the model runtime breaks its WebAssembly loading in dev.
@@ -28,4 +31,4 @@ export default defineConfig({
     host: '0.0.0.0',
     allowedHosts: true,
   },
-})
+}))

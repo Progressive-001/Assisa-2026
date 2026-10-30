@@ -60,23 +60,27 @@ can replace `respond()` later without changing the screens.
 
 ### Voice
 
-Chosen in **Voice settings** (in the chat header), which also shows exactly which voice is speaking.
+Chosen in **Voice settings** (chat header), which also shows exactly which voice is speaking.
 Remembered on the laptop.
 
-| | Default | Alternative |
+| | Default | Alternatives |
 |---|---|---|
-| **Speaking** | **The browser's own voice.** In **Microsoft Edge** this is a free natural (neural) voice, including two in **Nigerian English: Ezinne and Abeo**. Instant, no download. Edge's natural voices are spoken by Microsoft's online service (the text is sent there), so made-up details only. Chrome has only basic voices: use Edge. | **Private voice on this laptop (Kokoro)**: open source, nothing leaves the laptop. Opt-in: it needs a strong graphics card. On a typical office laptop (tested: Core i7-6600U with Intel HD 520) it is far too slow on the processor (7–15 s a sentence) and fails to load on the graphics chip. |
-| **Listening** | **Browser listening**: the most accurate for Nigerian English and the fastest. Audio goes to Google (Chrome) or Microsoft (Edge), so made-up details only. | **Private listening (Whisper)**: open source, runs on the laptop, audio stays there. A little slower; ~80 MB once. |
+| **Speaking** | **Premium human voice (Google Gemini 3.8 Flash TTS)**: warm and expressive. Each message gets a delivery note from its content (`features/voice/tone.ts`): sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks. Six voices; "Sulafat" (warm) by default. Streams, so a message starts in about 3–4 s (covered by the typing dots), and upcoming messages are prepared while earlier ones play. Lines with no personal details are kept on the laptop and play instantly next time. | **Natural voice from this browser**: instant, no download; in **Microsoft Edge** includes Nigerian English voices (Ezinne, Abeo). Also the automatic fallback. **Private voice on this laptop (Kokoro)**: opt-in, needs a strong graphics card. |
+| **Listening** | **Browser listening**: most accurate for Nigerian English, fastest. Audio goes to Google (Chrome) or Microsoft (Edge). | **Private listening (Whisper)**: on the laptop, a little slower. |
 
-Safeguards for the private voice: the browser voice speaks while it downloads, and a **speed guard**
-hands a message to the browser voice if the first sentence isn't ready within 3.5 s, so the customer
-never waits in silence. Numbers are read the way people say them (phone and account numbers digit by
-digit in groups) and emails as "ada at gmail dot com" (`features/voice/speakable.ts`).
+**Setting up the premium voice:** put a Gemini API key (from https://aistudio.google.com/apikey) in
+`apps/staff-app/.env.local` as `GEMINI_API_KEY=…` (see `.env.example`; the file is git-ignored) and
+restart the app. The key is read only by the small server endpoint in `server/ttsProxy.ts`
+(`/api/tts`), which runs inside the dev and preview servers; it never reaches the browser.
 
-Works in **Edge or Chrome on `localhost`** (the microphone needs a secure page, so the network address
-`192.168…` won't work). The dev and preview servers send cross-origin-isolation headers so on-device
-models can use every processor core; production hosting must send the same two headers
-(`vite.config.ts`). A pilot still needs a bank-approved speech path before real customers use voice
+**Careful:** on Google's free tier, what is sent may be used to improve Google's products, so demos use
+made-up details only. No Gemini voice has a Nigerian accent yet. If the premium voice fails, is slow
+to start (over 9 s) or its free allowance runs out, the browser voice says that message instead.
+
+Numbers are read the way people say them (phone and account numbers digit by digit in groups) and
+emails as "ada at gmail dot com" (`features/voice/speakable.ts`). Works in **Edge or Chrome on
+`localhost`**. Production hosting must provide the `/api/tts` endpoint in the real backend and send the
+cross-origin-isolation headers in `vite.config.ts`. A pilot still needs a bank-approved speech service
 (PRD v1.2 §9).
 
 ## Rules it demonstrates
@@ -107,7 +111,8 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 | `data/workflow.ts` | The one workflow: fields, follow-up questions, which are critical. Also the demo staff and sample phrases. |
 | `features/assistant/agent.ts` | The assistant: greeting, questions, checks, read-back, corrections, other services. Returns a `Turn`, so a real AI service can replace it without touching the screens. |
 | `features/assistant/understand.ts` | Reads amounts, dates, phone and account numbers, emails and addresses from words. `redact()` runs first. |
-| `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `speakable.ts`, `tts/` (Kokoro worker, browser voice, audio player), `stt/` (browser listening, microphone recorder, Whisper worker). |
+| `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `tone.ts` (delivery notes), `speakable.ts`, `tts/` (Gemini premium voice, browser voice, Kokoro worker, audio player), `stt/` (browser listening, microphone recorder, Whisper worker). |
+| `server/ttsProxy.ts` | The `/api/tts` endpoint that holds the Gemini key and streams audio to the browser. |
 | `features/request/` | `requestOps.ts` (applying a turn, confirmation rules), `fields.ts` (display, needs-check, blockers). |
 | `features/bank/mockBank.ts` | Mock bank system with idempotency keys. |
 | `ui/atoms/` | `StatusBadge`, `FieldInput`. |

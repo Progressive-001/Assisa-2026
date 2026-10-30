@@ -1,5 +1,5 @@
-/** Which engine speaks: Kokoro (natural, runs on this laptop) or the browser's built-in voice. */
-export type SpeakEngine = 'kokoro' | 'browser'
+/** Which engine speaks: Gemini (premium, expressive, online), the browser's own voice, or Kokoro (private, on this laptop). */
+export type SpeakEngine = 'gemini' | 'browser' | 'kokoro'
 
 /** Which engine listens: the browser's speech service (most accurate) or Whisper (private, on this laptop). */
 export type ListenEngine = 'browser' | 'whisper'
@@ -8,6 +8,7 @@ export type VoiceSettings = {
   /** Read the assistant's messages aloud. */
   sound: boolean
   speak: SpeakEngine
+  geminiVoice: string
   kokoroVoice: string
   browserVoice: string
   listen: ListenEngine

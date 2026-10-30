@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { fieldDef, WORKFLOW } from '../../data/workflow'
-import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
+import { getVoiceSettings, setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { canListen, canSpeak, useVoice } from '../../features/voice/useVoice'
 import VoiceSettings from './VoiceSettings'
 import { awaitingCustomer, quickReplies } from '../../features/assistant/agent'
@@ -9,6 +9,13 @@ import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
 
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms))
+
+/** A message holds no personal details (no numbers, none of the customer's answers), so its audio may be kept. */
+function keepable(text: string, request: AssistedRequest) {
+  if (/\d/.test(text)) return false
+  const lower = text.toLowerCase()
+  return !Object.values(request.values).some((v) => v?.value && v.value.length >= 3 && lower.includes(v.value.toLowerCase()))
+}
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // The customer's side: a conversation with the Assisa assistant (light, large: design system Mode B).
@@ -76,6 +83,13 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
           const next = latest.current.chat.find((m) => m.from === 'assistant' && m.id > shownRef.current)
           if (!next) break
           revealedAny = true
+          // Premium voice: start preparing this and the next couple of messages now, in parallel.
+          if (soundRef.current) {
+            latest.current.chat
+              .filter((m) => m.from === 'assistant' && m.id > shownRef.current)
+              .slice(0, 3)
+              .forEach((m) => voice.prepare(m.text, { keep: keepable(m.text, latest.current) }))
+          }
           setTyping(true)
           const instant = reduceMotion()
           // A short "thinking" pause; a little longer for longer messages when there is no voice to pace them.
@@ -86,18 +100,25 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
             // on when speech ends (or after as long as it should reasonably take), so a browser with
             // no working voices never leaves the conversation stuck.
             await new Promise<void>((done) => {
-              const show = window.setTimeout(() => reveal(next.id), 2500)
-              const cap = window.setTimeout(done, 2500 + next.text.length * 90)
+              // The premium voice streams from the internet and can take a few seconds to start.
+              const startWait = getVoiceSettings().speak === 'gemini' ? 9500 : 2500
+              const show = window.setTimeout(() => reveal(next.id), startWait)
+              const cap = window.setTimeout(done, startWait + next.text.length * 90)
               const finish = () => {
                 window.clearTimeout(show)
                 window.clearTimeout(cap)
                 reveal(next.id)
                 done()
               }
-              voice.speak([next.text], finish, () => {
-                window.clearTimeout(show)
-                reveal(next.id)
-              })
+              voice.speak(
+                [next.text],
+                finish,
+                () => {
+                  window.clearTimeout(show)
+                  reveal(next.id)
+                },
+                { keep: keepable(next.text, latest.current) },
+              )
             })
           } else {
             reveal(next.id)
