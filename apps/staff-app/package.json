@@ -10,9 +10,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@assista/design-system": "0.1.0",
+    "@huggingface/transformers": "^3.8.1",
+    "kokoro-js": "^1.2.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "@assista/design-system": "0.1.0"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
@@ -23,5 +25,5 @@
     "typescript": "~7.0.2",
     "vite": "^8.3.5"
   },
-  "description": "Assisa staff application \u2014 Vite + React + TypeScript. Clickable prototype on synthetic data and a mock bank system."
+  "description": "Assisa staff application — Vite + React + TypeScript. Clickable prototype on synthetic data and a mock bank system."
 }

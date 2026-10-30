@@ -1,0 +1,179 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { probeGpu } from './gpu'
+import { getVoiceSettings, useVoiceSettings } from './settings'
+import { speakable } from './speakable'
+import { canBrowserListen, listenWithBrowser } from './stt/browserStt'
+import { canRecord, recordAnswer } from './stt/micRecorder'
+import { loadWhisper, transcribe, whisperStatus } from './stt/whisperClient'
+import { canBrowserSpeak, speakWithBrowser, stopBrowserSpeech } from './tts/browserTts'
+import { cancelAll, generate, kokoroStatus, loadKokoro, noteSlow } from './tts/kokoroClient'
+import { playChunk, stopPlayback } from './tts/player'
+
+// One hook for the assistant's voice and ears. Which engines it uses comes from the voice settings:
+// - speaking: Kokoro (natural, on this laptop) or the browser's voice. While Kokoro downloads, the
+//   browser's voice fills in, so the assistant is never silent.
+// - listening: the browser's speech service (most accurate) or Whisper (private, on this laptop).
+
+export const canSpeak = canBrowserSpeak || typeof AudioContext !== 'undefined'
+export const canListen = canBrowserListen || canRecord
+
+/** One sentence at a time: natural pauses, and long messages are never cut off. */
+const sentencesOf = (texts: string[]) =>
+  texts
+    .flatMap((t) => speakable(t).match(/[^.?!]+[.?!]+["”’)]*\s*|[^.?!]+$/g) ?? [t])
+    .map((s) => s.trim())
+    .filter(Boolean)
+
+/** If the natural voice can't produce the first sentence within this time, the browser voice says the message instead. */
+const SLOW_MS = 3500
+
+/** Whisper sometimes "hears" sound effects in silence, like "[BLANK_AUDIO]" or "(music)". */
+const cleanTranscript = (text: string) => text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
+
+export function useVoice() {
+  const [listening, setListening] = useState(false)
+  const [speaking, setSpeaking] = useState(false)
+  const [interim, setInterim] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const run = useRef(0) // bumps on every new speech or stop, so stale audio is ignored
+  const stopEars = useRef<(() => void) | null>(null)
+
+  const hush = useCallback(() => {
+    run.current++
+    stopPlayback()
+    cancelAll()
+    stopBrowserSpeech()
+    setSpeaking(false)
+  }, [])
+
+  const speak = useCallback(
+    async (texts: string[], onDone?: () => void) => {
+      hush()
+      const token = run.current
+      const sentences = sentencesOf(texts)
+      const settings = getVoiceSettings()
+      const finished = () => {
+        if (run.current !== token) return
+        setSpeaking(false)
+        onDone?.()
+      }
+      if (!sentences.length) return finished()
+
+      if (settings.speak === 'kokoro' && kokoroStatus.get().state === 'ready') {
+        // Ask for every sentence at once (the worker makes them in order) and play each as soon as it's ready.
+        const pending = sentences.map((s) => generate(s, settings.kokoroVoice))
+        pending.forEach((p) => p.catch(() => {}))
+        try {
+          // Speed guard: a customer shouldn't wait in silence. If the first sentence isn't ready in
+          // time, drop the natural voice for this message and let the browser voice say it.
+          const first = await Promise.race([pending[0], new Promise<'slow'>((r) => window.setTimeout(() => r('slow'), SLOW_MS))])
+          if (run.current !== token) return
+          if (first === 'slow') {
+            cancelAll()
+            noteSlow()
+            throw new Error('slow')
+          }
+          let last: Promise<void> = Promise.resolve()
+          for (const p of pending) {
+            const audio = await p
+            if (run.current !== token) return
+            setSpeaking(true)
+            last = playChunk(audio.samples, audio.rate)
+          }
+          await last
+          return finished()
+        } catch {
+          if (run.current !== token) return // stopped on purpose
+          // The natural voice failed or was too slow: fall back to the browser's voice below.
+        }
+      }
+      if (settings.speak === 'kokoro') loadKokoro()
+      await speakWithBrowser(sentences, settings.browserVoice, () => {
+        if (run.current === token) setSpeaking(true)
+      })
+      finished()
+    },
+    [hush],
+  )
+
+  const stop = useCallback(() => stopEars.current?.(), [])
+
+  const listen = useCallback(
+    (onFinal: (text: string) => void) => {
+      hush() // never listen to ourselves
+      stopEars.current?.()
+      setError(null)
+      setInterim('')
+      const settings = getVoiceSettings()
+
+      if (settings.listen === 'browser' && canBrowserListen) {
+        setListening(true)
+        stopEars.current = listenWithBrowser({
+          onInterim: setInterim,
+          onFinal,
+          onError: setError,
+          onEnd: () => {
+            setListening(false)
+            setInterim('')
+            stopEars.current = null
+          },
+        })
+        return
+      }
+
+      // Private listening with Whisper.
+      const status = whisperStatus.get()
+      if (status.state !== 'ready') {
+        loadWhisper()
+        setError(
+          status.state === 'loading'
+            ? `Private listening is still downloading (${Math.round(status.progress * 100)}%). Please type for now.`
+            : 'Private listening is getting ready. Please type for now, or try the microphone again in a moment.',
+        )
+        return
+      }
+      const recording = recordAnswer({ onSpeechStart: () => setInterim('Listening…') })
+      setListening(true)
+      stopEars.current = recording.stop
+      recording.done
+        .then(async (audio) => {
+          stopEars.current = null
+          if (!audio) return
+          setInterim('Understanding…')
+          const text = cleanTranscript(await transcribe(audio))
+          if (text) onFinal(text)
+          else setError('Sorry, I didn’t catch that. Please try again, or type.')
+        })
+        .catch(() => setError('Microphone access is blocked, or the recording failed. Allow the microphone, or type instead.'))
+        .finally(() => {
+          setListening(false)
+          setInterim('')
+        })
+    },
+    [hush],
+  )
+
+  // Stop everything when the screen goes away.
+  useEffect(
+    () => () => {
+      run.current++
+      stopPlayback()
+      cancelAll()
+      stopBrowserSpeech()
+      stopEars.current?.()
+    },
+    [],
+  )
+
+  return { listening, speaking, interim, error, listen, stop, speak, hush }
+}
+
+/** Start downloading the chosen on-device models in the background, so they're ready when needed. */
+export function useVoicePreload() {
+  const settings = useVoiceSettings()
+  useEffect(() => {
+    void probeGpu()
+    if (settings.speak === 'kokoro') loadKokoro()
+    if (settings.listen === 'whisper') loadWhisper()
+  }, [settings.speak, settings.listen])
+}

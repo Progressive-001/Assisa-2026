@@ -36,7 +36,7 @@ Assista-2026/
 ├─ design-system/      @assista/design-system: tokens.css, tokens.json, tailwind.theme.css ("Hybrid Linear" style)
 ├─ apps/
 │  ├─ landing/         Marketing site: Vite + React 19 + TypeScript  ← where the work is
-│  └─ staff-app/       Staff console prototype (dev port 5174)
+│  └─ staff-app/       Staff console prototype (dev port 5174): app/ · features/ · ui/{atoms,molecules,organisms,screens} · styles/
 └─ docs/
    ├─ prd/             PRD v1.2 (current), v1.1 (history)
    └─ deliverables/    PRD addendum, user stories, Jira backlog, one-page bank pilot summary
@@ -151,7 +151,7 @@ npx tsc -b && npx oxlint src && npx vite build
    - **Form upload:** institutions add their forms by upload, and a person approves the field mapping.
 
    It also lists the business-model questions and a discovery checklist. A self-serve public version is parked.
-3. **Staff app prototype: built.** One complete flow on synthetic data (see `apps/staff-app/README.md`). Next: use it in demos and usability sessions, then decide what a real backend needs.
+3. **Staff app prototype: built, with a conversational assistant and natural voice.** The customer talks with Assisa (voice, text or tap); staff watch the bank's form fill in. Speaking: Kokoro (free, on-device, needs a graphics card) or the browser voice; listening: the browser's service or Whisper (private). See `apps/staff-app/README.md`. Next: demos and usability sessions, then decide what a real backend needs.
 4. **Contact form:** it's a demo only and shows a toast. It needs a real endpoint before launch.
 5. **Bring `docs/deliverables/` in line with PRD v1.2**, which is on hold until requested.
 6. **Deployment:** decide on hosting and set `VITE_STAFF_APP_URL` for each environment (see `apps/landing/.env.example`).

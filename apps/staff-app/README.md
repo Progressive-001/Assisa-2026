@@ -41,7 +41,7 @@ sections Nigerian banks and the CBN ask for: A. customer details (name, account 
 home address), B. complaint details (tick boxes for what happened and where, date, amount, transaction
 reference, the customer's own words), C. what the customer wants, D. declaration, and "for bank use".
 Staff click any box to correct it. The printout is the same form on one A4 page
-(`src/components/ComplaintForm.tsx`).
+(`ui/organisms/ComplaintForm.tsx`).
 
 ### Other requests
 
@@ -52,7 +52,7 @@ If an answer isn't understood twice, it stops repeating itself and offers the bu
 
 ### The assistant (free, no AI service)
 
-`src/lib/agent.ts` is an on-device conversation engine: no API key, no server, no cost. It understands
+`features/assistant/agent.ts` is an on-device conversation engine: no API key, no server, no cost. It understands
 amounts ("₦50,000", "50k", "fifty thousand naira"), dates ("yesterday", "last Monday", "3 October"),
 places, and what the customer wants, and it never invents a value. Every message is redacted
 **before** anything reads it. It returns a `Turn` (what to say, what changed), so a real AI service
@@ -60,11 +60,24 @@ can replace `respond()` later without changing the screens.
 
 ### Voice
 
-Uses the browser's built-in speech: it reads the assistant's messages aloud and, if the customer chose
-to speak, listens again after each question. Works in **Chrome or Edge on `localhost`** (the microphone
-needs a secure page, so the network address `192.168…` won't work). Chrome sends the audio to Google's
-speech service, so this is for demos with made-up details only; the screen says so. A pilot needs a
-bank-approved speech service (PRD v1.2 §9).
+Two engines each for speaking and listening, chosen in **Voice settings** (in the chat header) and
+remembered on the laptop:
+
+| | Default | Alternative |
+|---|---|---|
+| **Speaking** | **Natural voice (Kokoro)**: open-source, free, runs on the laptop; audio never leaves it. Needs a graphics card (WebGPU) to keep up with a conversation; the model (~330 MB on GPU, ~90 MB on CPU) downloads once. Six voices to choose from. | **Browser voice**: no download. Sounds best in Microsoft Edge, which has free natural voices. |
+| **Listening** | **Browser listening**: the most accurate for Nigerian English and the fastest. Audio goes to Google (Chrome) or Microsoft (Edge), so made-up details only. | **Private listening (Whisper)**: open-source, runs on the laptop, audio stays there. A little slower; ~80 MB once. |
+
+Safeguards: the browser voice speaks while the natural voice is still downloading, and a **speed
+guard** hands a message to the browser voice if the natural voice can't produce the first sentence
+within 3.5 s, so the customer never waits in silence. On a laptop without a graphics card the default
+is the browser voice. Numbers are read the way people say them (phone and account numbers digit by
+digit in groups), and emails as "ada at gmail dot com" (`features/voice/speakable.ts`).
+
+Works in **Chrome or Edge on `localhost`** (the microphone needs a secure page, so the network address
+`192.168…` won't work). The dev and preview servers send cross-origin-isolation headers so the models
+can use every processor core; production hosting must send the same two headers (see `vite.config.ts`).
+A pilot still needs a bank-approved speech path before real customers use voice (PRD v1.2 §9).
 
 ## Rules it demonstrates
 
@@ -86,19 +99,22 @@ bank-approved speech service (PRD v1.2 §9).
 
 ## Code map
 
+Feature code lives in `features/`; what the screen shows lives in `ui/`, in atomic-design layers.
+
 | Path | What it is |
 |---|---|
-| `src/data/workflow.ts` | The one workflow: its fields, follow-up questions, which fields are critical, and how each is handled (`ai` or `staff-only`). Also the demo staff and sample phrases. |
-| `src/lib/agent.ts` | The assistant: notice, questions, checks, read-back, corrections. |
-| `src/lib/understand.ts` | Reads amounts, dates and details from words. `redact()` runs first. |
-| `src/hooks/useVoice.ts` | Browser speech: listen and speak. |
-| `src/components/ChatPanel.tsx`, `StaffPanel.tsx` | The two sides of the request screen. |
-| `src/lib/mockBank.ts` | Mock bank system with idempotency keys. |
-| `src/lib/fields.ts` | Field helpers: display, needs-check, blockers. |
-| `src/store.ts`, `src/StoreProvider.tsx` | In-memory state, audit trail, branch scoping, inactivity timeout. |
-| `src/screens/RequestScreen.tsx` | The one-screen assisted request. |
-| `src/components/SendPanel.tsx` | Sending and status. Used by the request screen and the request details page. |
-| `src/components/PrintSheet.tsx` | The printable form. |
+| `app/App.tsx`, `app/store/` | Screen switching; in-memory state, audit trail, branch scoping, inactivity timeout. |
+| `data/workflow.ts` | The one workflow: fields, follow-up questions, which are critical. Also the demo staff and sample phrases. |
+| `features/assistant/agent.ts` | The assistant: greeting, questions, checks, read-back, corrections, other services. Returns a `Turn`, so a real AI service can replace it without touching the screens. |
+| `features/assistant/understand.ts` | Reads amounts, dates, phone and account numbers, emails and addresses from words. `redact()` runs first. |
+| `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `speakable.ts`, `tts/` (Kokoro worker, browser voice, audio player), `stt/` (browser listening, microphone recorder, Whisper worker). |
+| `features/request/` | `requestOps.ts` (applying a turn, confirmation rules), `fields.ts` (display, needs-check, blockers). |
+| `features/bank/mockBank.ts` | Mock bank system with idempotency keys. |
+| `ui/atoms/` | `StatusBadge`, `FieldInput`. |
+| `ui/molecules/` | `EditField`, `FieldList`. |
+| `ui/organisms/` | `Shell` (page frame), `ChatPanel`, `VoiceSettings`, `StaffPanel`, `ComplaintForm` (live and print), `SendPanel`, `PrintSheet`, `RequestTable`. |
+| `ui/screens/` | Login, Dashboard, Requests, Request (the assisted request), RequestDetail. |
+| `styles/index.css` | All styles, on the design-system tokens. |
 
 ## Before real use
 

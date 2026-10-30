@@ -1,0 +1,110 @@
+import { SAMPLES, WORKFLOW } from '../../data/workflow'
+import { awaitingCustomer } from '../../features/assistant/agent'
+import { blockers, needsCheck, opaqueRef } from '../../features/request/fields'
+import { useStore } from '../../app/store'
+import type { AssistedRequest, IdentityState } from '../../types'
+import ComplaintForm from './ComplaintForm'
+import SendPanel from './SendPanel'
+
+const ID_RESULTS: { state: IdentityState; label: string }[] = [
+  { state: 'verified', label: 'Verified' },
+  { state: 'not-verified', label: 'Not verified' },
+  { state: 'unavailable', label: 'Check unavailable' },
+]
+
+// The staff side: run the identity check, watch the form fill in, correct anything, send.
+export default function StaffPanel({ request }: { request: AssistedRequest }) {
+  const { identity, setValue, resume, readBack, converse, discard } = useStore()
+  const fields = WORKFLOW.fields.filter((f) => f.key !== 'description')
+  const { missing, unsure } = blockers(request)
+  const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version
+  const filled = fields.filter((f) => (request.values[f.key]?.value || request.values[f.key]?.skipped) && !needsCheck(f, request.values[f.key])).length
+  // After the customer says something is wrong, staff can fix it and hand back for the read-back.
+  const canReadBack = missing.length === 0 && unsure.length === 0 && (request.phase === 'staff' || request.phase === 'correct')
+
+  const steps = [
+    { label: 'Notice', done: !!request.notice },
+    { label: 'Identity', done: request.identity.state === 'verified' },
+    { label: `Details ${filled}/${fields.length}`, done: filled === fields.length },
+    { label: 'Customer check', done: confirmed },
+    { label: 'Sent', done: request.status !== 'draft' },
+  ]
+
+  return (
+    <aside className="staff" aria-label="Staff panel">
+      <ol className="progress">
+        {steps.map((s) => <li key={s.label} className={s.done ? 'is-done' : ''}>{s.done ? '✓ ' : ''}{s.label}</li>)}
+      </ol>
+
+      {/* 1. Identity: the bank's own check, never in the conversation. */}
+      {request.phase === 'identity' ? (
+        <section className="sp-block sp-now">
+          <h3>Check the customer’s identity</h3>
+          <p className="small">{WORKFLOW.identityReason} Use the bank’s own system. Never type a BVN or NIN into Assisa.</p>
+          <p className="small muted">Demo: the bank’s check returned…</p>
+          <div className="send-row">
+            {ID_RESULTS.map((r) => (
+              <button
+                key={r.state}
+                type="button"
+                className={r.state === 'verified' ? 'primary' : 'ghost'}
+                onClick={() => identity(request.id, r.state, r.state === 'verified' ? opaqueRef() : undefined)}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : request.identity.state !== 'not-checked' && (
+        <p className="sp-line">
+          Identity: {request.identity.state === 'verified' ? 'verified by the bank’s check' : 'not verified'}
+          {request.identity.ref && <span className="mono-ref small"> {request.identity.ref}</span>}
+        </p>
+      )}
+
+      {request.phase === 'closed' && request.status === 'draft' && (
+        <section className="sp-block">
+          <h3>Use the bank’s usual process</h3>
+          <p className="small">
+            {request.otherService ? `The customer would like to ${request.otherService.replace(/\byour\b/g, 'their')}. Please help them with that.` : 'Assisa won’t continue with this request.'}
+          </p>
+          <button type="button" className="secondary" onClick={() => discard(request.id)}>Close request</button>
+        </section>
+      )}
+
+      {/* Send, once the customer has confirmed this exact version. */}
+      {(request.phase === 'confirmed' || request.status !== 'draft') && (
+        <section className="sp-block sp-now">
+          <h3>Send to the bank</h3>
+          <SendPanel request={request} />
+        </section>
+      )}
+
+      {/* The bank's form, filling in live as the customer talks. Click any box to correct it. */}
+      <ComplaintForm
+        request={request}
+        mode="live"
+        onEdit={(key, value) => {
+          setValue(request.id, key, { value, source: 'staff' })
+          resume(request.id)
+        }}
+      />
+      {(request.phase === 'staff' || request.phase === 'correct') && (
+        <button type="button" className="primary sp-cta" disabled={!canReadBack} onClick={() => readBack(request.id)}>
+          Read it back to the customer
+        </button>
+      )}
+
+      {request.status === 'draft' && awaitingCustomer(request.phase) && (
+        <details className="demo">
+          <summary>Demo: say something for the customer</summary>
+          <div className="replies">
+            {SAMPLES.map((s) => (
+              <button key={s.label} type="button" className="chip" onClick={() => converse(request.id, s.text)}>{s.label}</button>
+            ))}
+          </div>
+        </details>
+      )}
+    </aside>
+  )
+}
