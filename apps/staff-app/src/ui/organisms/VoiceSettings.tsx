@@ -2,7 +2,7 @@ import { describeStatus, useStoreValue } from '../../features/voice/modelStatus'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { canBrowserListen } from '../../features/voice/stt/browserStt'
 import { whisperStatus } from '../../features/voice/stt/whisperClient'
-import { browserVoiceLabel, useBrowserVoices } from '../../features/voice/tts/browserTts'
+import { browserVoiceLabel, isNaturalVoice, resolveBrowserVoice, useBrowserVoices } from '../../features/voice/tts/browserTts'
 import { gpuAvailable } from '../../features/voice/gpu'
 import { kokoroSpeed, kokoroStatus } from '../../features/voice/tts/kokoroClient'
 import { KOKORO_VOICES } from '../../features/voice/tts/kokoroVoices'
@@ -22,6 +22,11 @@ export default function VoiceSettings({ onPreview, onClose }: Props) {
   const gpu = useStoreValue(gpuAvailable)
   const whisper = useStoreValue(whisperStatus)
   const browserVoices = useBrowserVoices()
+  const hasNatural = browserVoices.some(isNaturalVoice)
+  const hasNigerian = browserVoices.some((v) => isNaturalVoice(v) && v.lang === 'en-NG')
+  // Recomputed whenever the voice list loads, so the menu and the "now speaking" line agree.
+  const browserVoice = browserVoices.length ? resolveBrowserVoice(settings.browserVoice) : undefined
+  const kokoroUsable = kokoro.state === 'ready' && speed.slowCount < 2
 
   // What to tell staff about the natural voice on this laptop.
   const kokoroNote = (() => {
@@ -32,6 +37,15 @@ export default function VoiceSettings({ onPreview, onClose }: Props) {
     return speed.device === 'gpu' ? 'Ready · using the graphics card' : 'Ready · using the processor (may be slow)'
   })()
 
+  // Exactly which voice the customer hears right now, including any fallback.
+  const browserName = browserVoice ? browserVoiceLabel(browserVoice) : 'the browser voice'
+  const nowSpeaking =
+    settings.speak === 'browser'
+      ? browserName
+      : kokoroUsable
+        ? `${KOKORO_VOICES.find((v) => v.id === settings.kokoroVoice)?.name ?? 'Kokoro'} (private, on this laptop)`
+        : `${browserName}, until the private voice is ${kokoro.state === 'ready' ? 'fast enough' : 'ready'}`
+
   return (
     <div className="vs" role="dialog" aria-label="Voice settings">
       <div className="vs-head">
@@ -39,30 +53,46 @@ export default function VoiceSettings({ onPreview, onClose }: Props) {
         <button type="button" className="vs-close" onClick={onClose} aria-label="Close voice settings">✕</button>
       </div>
 
+      <p className="vs-now" aria-live="polite">
+        Now speaking with: <b>{nowSpeaking}</b>
+      </p>
+
       <fieldset className="vs-group">
         <legend>How Assisa sounds</legend>
+        <label className={`vs-option${settings.speak === 'browser' ? ' is-on' : ''}`}>
+          <input type="radio" name="speak" checked={settings.speak === 'browser'} onChange={() => setVoiceSettings({ speak: 'browser' })} />
+          <span>
+            {hasNatural ? (
+              <>
+                <b>Natural voice from this browser</b> <em>recommended · instant · no download</em>
+                <small>
+                  {hasNigerian ? 'Includes Nigerian English voices (Ezinne, Abeo). ' : ''}
+                  Spoken by Microsoft’s online service, so the text is sent there. Made-up details only.
+                </small>
+              </>
+            ) : (
+              <>
+                <b>Browser voice</b> <em>no download</em>
+                <small>This browser only has basic voices. For a natural Nigerian voice, open Assisa in Microsoft Edge.</small>
+              </>
+            )}
+          </span>
+        </label>
+        {settings.speak === 'browser' && browserVoices.length > 0 && (
+          <select className="vs-select" aria-label="Browser voice" value={browserVoice?.name ?? ''} onChange={(e) => setVoiceSettings({ browserVoice: e.target.value })}>
+            {browserVoices.map((v) => <option key={v.name} value={v.name}>{browserVoiceLabel(v)}</option>)}
+          </select>
+        )}
         <label className={`vs-option${settings.speak === 'kokoro' ? ' is-on' : ''}`}>
           <input type="radio" name="speak" checked={settings.speak === 'kokoro'} onChange={() => setVoiceSettings({ speak: 'kokoro' })} />
           <span>
-            <b>Natural voice</b> (Kokoro) <em>free · runs on this laptop</em>
+            <b>Private voice on this laptop</b> (Kokoro) <em>nothing leaves the laptop · needs a strong graphics card</em>
             <small>{kokoroNote}</small>
           </span>
         </label>
         {settings.speak === 'kokoro' && (
-          <select className="vs-select" aria-label="Natural voice" value={settings.kokoroVoice} onChange={(e) => setVoiceSettings({ kokoroVoice: e.target.value })}>
+          <select className="vs-select" aria-label="Private voice" value={settings.kokoroVoice} onChange={(e) => setVoiceSettings({ kokoroVoice: e.target.value })}>
             {KOKORO_VOICES.map((v) => <option key={v.id} value={v.id}>{v.name}: {v.about}</option>)}
-          </select>
-        )}
-        <label className={`vs-option${settings.speak === 'browser' ? ' is-on' : ''}`}>
-          <input type="radio" name="speak" checked={settings.speak === 'browser'} onChange={() => setVoiceSettings({ speak: 'browser' })} />
-          <span>
-            <b>Browser voice</b> <em>no download</em>
-            <small>Sounds best in Microsoft Edge, which has free natural voices.</small>
-          </span>
-        </label>
-        {settings.speak === 'browser' && browserVoices.length > 0 && (
-          <select className="vs-select" aria-label="Browser voice" value={settings.browserVoice || browserVoices[0].name} onChange={(e) => setVoiceSettings({ browserVoice: e.target.value })}>
-            {browserVoices.map((v) => <option key={v.name} value={v.name}>{browserVoiceLabel(v)}</option>)}
           </select>
         )}
         <button type="button" className="vs-preview" onClick={() => onPreview(SAMPLE)}>▶ Hear a sample</button>

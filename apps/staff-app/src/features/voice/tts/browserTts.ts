@@ -1,16 +1,29 @@
 import { useEffect, useState } from 'react'
 
-// The browser's built-in voice: the fallback while the natural voice downloads, or by choice.
+// The browser's own voices. In Microsoft Edge these include free natural (neural) voices, among them
+// two in Nigerian English, Ezinne and Abeo: fast, no download, and the best choice on most laptops.
+// Edge's natural voices are spoken by Microsoft's online service (the text is sent there), so the
+// prototype uses made-up details only.
 
 export const canBrowserSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
 
 const NATURAL = /natural|online|neural/i
 
-/** How natural a voice sounds, best first. Neural "Natural"/"Online" voices (free in Edge) beat the old robotic ones. */
+/** How natural a voice sounds, best first. Neural "Natural"/"Online" voices (free in Edge) beat the old robotic ones;
+ *  among them Nigerian English comes first, and a warm female voice (Ezinne) before the male one (Abeo). */
 function score(v: SpeechSynthesisVoice) {
   const natural = NATURAL.test(v.name) ? 100 : /google/i.test(v.name) ? 40 : 0
   const accent = v.lang === 'en-NG' ? 50 : v.lang === 'en-GB' ? 20 : v.lang === 'en-ZA' || v.lang === 'en-KE' ? 15 : v.lang === 'en-US' ? 10 : 0
-  return natural + accent
+  const preferred = /ezinne/i.test(v.name) ? 2 : /abeo/i.test(v.name) ? 1 : 0
+  return natural + accent + preferred
+}
+
+export const isNaturalVoice = (v: SpeechSynthesisVoice) => NATURAL.test(v.name)
+
+/** The voice the browser engine will use for this setting: the chosen one, or else the best. */
+export function resolveBrowserVoice(name: string): SpeechSynthesisVoice | undefined {
+  const voices = browserVoices()
+  return voices.find((v) => v.name === name) ?? voices[0]
 }
 
 /** English voices this browser offers, most natural first. Incomplete entries (a known Edge glitch) are skipped. */
@@ -43,7 +56,7 @@ export function browserVoiceLabel(v: SpeechSynthesisVoice) {
 }
 
 /** Wait (briefly) for the voice list, so the very first message isn't lost. */
-function voicesReady(): Promise<void> {
+export function voicesReady(): Promise<void> {
   if (!canBrowserSpeak || window.speechSynthesis.getVoices().length) return Promise.resolve()
   return new Promise((resolve) => {
     const done = () => {
@@ -61,8 +74,7 @@ export async function speakWithBrowser(sentences: string[], voiceName: string, o
   const synth = window.speechSynthesis
   synth.cancel()
   await voicesReady()
-  const voices = browserVoices()
-  const voice = voices.find((v) => v.name === voiceName) ?? voices[0]
+  const voice = resolveBrowserVoice(voiceName)
   // Speaking straight after cancel() is sometimes dropped by Chrome; a short pause avoids it.
   await new Promise((r) => window.setTimeout(r, 60))
   await new Promise<void>((resolve) => {

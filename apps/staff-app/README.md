@@ -60,24 +60,24 @@ can replace `respond()` later without changing the screens.
 
 ### Voice
 
-Two engines each for speaking and listening, chosen in **Voice settings** (in the chat header) and
-remembered on the laptop:
+Chosen in **Voice settings** (in the chat header), which also shows exactly which voice is speaking.
+Remembered on the laptop.
 
 | | Default | Alternative |
 |---|---|---|
-| **Speaking** | **Natural voice (Kokoro)**: open-source, free, runs on the laptop; audio never leaves it. Needs a graphics card (WebGPU) to keep up with a conversation; the model (~330 MB on GPU, ~90 MB on CPU) downloads once. Six voices to choose from. | **Browser voice**: no download. Sounds best in Microsoft Edge, which has free natural voices. |
-| **Listening** | **Browser listening**: the most accurate for Nigerian English and the fastest. Audio goes to Google (Chrome) or Microsoft (Edge), so made-up details only. | **Private listening (Whisper)**: open-source, runs on the laptop, audio stays there. A little slower; ~80 MB once. |
+| **Speaking** | **The browser's own voice.** In **Microsoft Edge** this is a free natural (neural) voice, including two in **Nigerian English: Ezinne and Abeo**. Instant, no download. Edge's natural voices are spoken by Microsoft's online service (the text is sent there), so made-up details only. Chrome has only basic voices: use Edge. | **Private voice on this laptop (Kokoro)**: open source, nothing leaves the laptop. Opt-in: it needs a strong graphics card. On a typical office laptop (tested: Core i7-6600U with Intel HD 520) it is far too slow on the processor (7–15 s a sentence) and fails to load on the graphics chip. |
+| **Listening** | **Browser listening**: the most accurate for Nigerian English and the fastest. Audio goes to Google (Chrome) or Microsoft (Edge), so made-up details only. | **Private listening (Whisper)**: open source, runs on the laptop, audio stays there. A little slower; ~80 MB once. |
 
-Safeguards: the browser voice speaks while the natural voice is still downloading, and a **speed
-guard** hands a message to the browser voice if the natural voice can't produce the first sentence
-within 3.5 s, so the customer never waits in silence. On a laptop without a graphics card the default
-is the browser voice. Numbers are read the way people say them (phone and account numbers digit by
-digit in groups), and emails as "ada at gmail dot com" (`features/voice/speakable.ts`).
+Safeguards for the private voice: the browser voice speaks while it downloads, and a **speed guard**
+hands a message to the browser voice if the first sentence isn't ready within 3.5 s, so the customer
+never waits in silence. Numbers are read the way people say them (phone and account numbers digit by
+digit in groups) and emails as "ada at gmail dot com" (`features/voice/speakable.ts`).
 
-Works in **Chrome or Edge on `localhost`** (the microphone needs a secure page, so the network address
-`192.168…` won't work). The dev and preview servers send cross-origin-isolation headers so the models
-can use every processor core; production hosting must send the same two headers (see `vite.config.ts`).
-A pilot still needs a bank-approved speech path before real customers use voice (PRD v1.2 §9).
+Works in **Edge or Chrome on `localhost`** (the microphone needs a secure page, so the network address
+`192.168…` won't work). The dev and preview servers send cross-origin-isolation headers so on-device
+models can use every processor core; production hosting must send the same two headers
+(`vite.config.ts`). A pilot still needs a bank-approved speech path before real customers use voice
+(PRD v1.2 §9).
 
 ## Rules it demonstrates
 

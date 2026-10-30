@@ -1,34 +1,35 @@
 import { useSyncExternalStore } from 'react'
-import { probeGpu } from './gpu'
 import { canBrowserListen } from './stt/browserStt'
 import type { VoiceSettings } from './types'
 
 // Voice settings are a device preference (not request data), so they may be remembered in
 // localStorage. Every read and write is guarded: storage can be blocked.
 
-const KEY = 'assisa.voice.v2'
+// v3: the default is now the browser's own voice (in Edge: natural Nigerian English voices), so
+// everyone gets it once. Earlier saved choices were made before that was the default.
+const KEY = 'assisa.voice.v3'
 
 const DEFAULTS: VoiceSettings = {
   sound: true,
-  // The natural voice needs a usable graphics card to keep up with a conversation. Until that is
-  // confirmed (below), start with the browser voice.
+  // The browser's voice: instant, no download, and natural in Microsoft Edge (Ezinne, Abeo).
+  // The private on-device voice (Kokoro) is opt-in: it needs a strong graphics card, and on a
+  // typical office laptop it is either too slow or fails to load.
   speak: 'browser',
   kokoroVoice: 'af_heart',
   browserVoice: '',
   listen: canBrowserListen ? 'browser' : 'whisper',
 }
 
-function read(): { settings: VoiceSettings; saved: boolean } {
+function read(): VoiceSettings {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? { settings: { ...DEFAULTS, ...(JSON.parse(raw) as Partial<VoiceSettings>) }, saved: true } : { settings: DEFAULTS, saved: false }
+    return raw ? { ...DEFAULTS, ...(JSON.parse(raw) as Partial<VoiceSettings>) } : DEFAULTS
   } catch {
-    return { settings: DEFAULTS, saved: false }
+    return DEFAULTS
   }
 }
 
-const initial = read()
-let current = initial.settings
+let current = read()
 const listeners = new Set<() => void>()
 
 export function getVoiceSettings() {
@@ -43,13 +44,6 @@ export function setVoiceSettings(change: Partial<VoiceSettings>) {
     // Storage blocked: the choice lasts for this visit only.
   }
   listeners.forEach((l) => l())
-}
-
-// First visit on this laptop: prefer the natural voice if the graphics card really works.
-if (!initial.saved && typeof window !== 'undefined') {
-  void probeGpu().then((ok) => {
-    if (ok && current.speak === 'browser') setVoiceSettings({ speak: 'kokoro' })
-  })
 }
 
 export function useVoiceSettings(): VoiceSettings {

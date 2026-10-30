@@ -208,6 +208,8 @@ textarea.input{resize:vertical;line-height:1.5}
 .vs-option small{display:block;margin-top:2px;font-size:13px;color:var(--cust-text-secondary)}
 .vs-select{width:100%;font-size:15px;padding:9px 10px;border-radius:10px;border:0;background:var(--cust-surface);color:var(--cust-text);box-shadow:inset 0 0 0 1.5px var(--cust-border)}
 .vs-preview{justify-self:start;font-size:15px;padding:8px 14px;border-radius:10px;color:var(--cust-text);box-shadow:inset 0 0 0 1.5px var(--cust-text)}
+.vs-now{font-size:15px;padding:10px 12px;border-radius:12px;background:var(--cust-surface)}
+.vs-now b{font-weight:590}
 .vs-note{font-size:13px;color:var(--cust-text-secondary)}
 .chat-sound{font-size:14px;padding:8px 12px;border-radius:10px;color:var(--cust-text);box-shadow:inset 0 0 0 1.5px var(--cust-border)}
 .chat-sound[aria-pressed=false]{color:var(--cust-text-secondary)}
