@@ -9,6 +9,7 @@ import type { VoiceSettings } from './types'
 const KEY = 'assisa.voice.v2'
 
 const DEFAULTS: VoiceSettings = {
+  sound: true,
   // The natural voice needs a usable graphics card to keep up with a conversation. Until that is
   // confirmed (below), start with the browser voice.
   speak: 'browser',

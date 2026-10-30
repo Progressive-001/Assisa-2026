@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { fieldDef, WORKFLOW } from '../../data/workflow'
-import { useVoiceSettings } from '../../features/voice/settings'
+import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { canListen, canSpeak, useVoice } from '../../features/voice/useVoice'
 import VoiceSettings from './VoiceSettings'
 import { awaitingCustomer, quickReplies } from '../../features/assistant/agent'
@@ -8,23 +8,41 @@ import { display } from '../../features/request/fields'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
 
+const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms))
+const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
 // The customer's side: a conversation with the Assisa assistant (light, large: design system Mode B).
+// Assistant messages arrive one at a time, each after a short "typing" pause, like a person.
+// With sound on, a bubble appears the moment Assisa starts saying it.
 export default function ChatPanel({ request }: { request: AssistedRequest }) {
   const { converse } = useStore()
   const voice = useVoice()
   const voiceSettings = useVoiceSettings()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [text, setText] = useState('')
-  const [sound, setSound] = useState(canSpeak)
-  // On reopening a draft, only what came after the customer's last words is read out again.
-  const spokenUpTo = useRef(request.chat.filter((m) => m.from === 'customer').at(-1)?.id ?? 0)
+  // Sound on/off is remembered on this laptop, like the other voice settings.
+  const sound = canSpeak && voiceSettings.sound
   const list = useRef<HTMLOListElement>(null)
+
+  // Assistant messages up to this id are shown. On reopening a draft, what came after the
+  // customer's last words is revealed (and read out) again.
+  const [shownUpTo, setShownUpTo] = useState(() => request.chat.filter((m) => m.from === 'customer').at(-1)?.id ?? 0)
+  const [typing, setTyping] = useState(false)
+  const shownRef = useRef(shownUpTo)
+  const latest = useRef(request)
+  latest.current = request
+  const soundRef = useRef(sound)
+  soundRef.current = sound
+  const alive = useRef(true)
+  const revealing = useRef(false)
 
   const waiting = awaitingCustomer(request.phase)
   const choseVoice = request.notice?.choice === 'voice-or-text'
   // The mic is offered while choosing, and afterwards only if the customer chose to speak.
   const micOffered = canListen && waiting && (request.phase === 'greet' || choseVoice)
-  const replies = quickReplies(request)
+  const lastAssistantId = request.chat.filter((m) => m.from === 'assistant').at(-1)?.id ?? 0
+  const allShown = shownUpTo >= lastAssistantId
+  const replies = allShown ? quickReplies(request) : []
   const typingLabel = request.notice?.choice === 'staff-assisted' ? 'Staff typing for the customer' : 'Type your answer'
 
   const send = (value: string) => {
@@ -35,35 +53,81 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
     setText('')
   }
 
-  const listenNow = () => voice.listen((heard) => converse(request.id, heard))
+  const listenNow = () => voice.listen((heard) => converse(latest.current.id, heard))
 
-  // Read new assistant messages aloud, then listen again if the customer chose to speak.
+  const reveal = (id: number) => {
+    if (id <= shownRef.current) return
+    shownRef.current = id
+    setShownUpTo(id)
+    setTyping(false)
+  }
+
+  // Reveal queued assistant messages one by one. The loop reads the latest request each time
+  // round, so messages that arrive while it runs are picked up without restarting it.
   const lastId = request.chat.at(-1)?.id ?? 0
   useEffect(() => {
-    const fresh = request.chat.filter((m) => m.id > spokenUpTo.current && m.from === 'assistant')
-    if (!fresh.length) {
-      spokenUpTo.current = lastId
-      return
+    alive.current = true
+    const run = async () => {
+      if (revealing.current) return
+      revealing.current = true
+      let revealedAny = false
+      try {
+        while (alive.current) {
+          const next = latest.current.chat.find((m) => m.from === 'assistant' && m.id > shownRef.current)
+          if (!next) break
+          revealedAny = true
+          setTyping(true)
+          const instant = reduceMotion()
+          // A short "thinking" pause; a little longer for longer messages when there is no voice to pace them.
+          await sleep(instant ? 0 : soundRef.current ? 350 : Math.min(1600, 450 + next.text.length * 16))
+          if (!alive.current) break
+          if (soundRef.current) {
+            // The bubble appears when speech starts (or after 2.5 s if it can't), and the loop moves
+            // on when speech ends (or after as long as it should reasonably take), so a browser with
+            // no working voices never leaves the conversation stuck.
+            await new Promise<void>((done) => {
+              const show = window.setTimeout(() => reveal(next.id), 2500)
+              const cap = window.setTimeout(done, 2500 + next.text.length * 90)
+              const finish = () => {
+                window.clearTimeout(show)
+                window.clearTimeout(cap)
+                reveal(next.id)
+                done()
+              }
+              voice.speak([next.text], finish, () => {
+                window.clearTimeout(show)
+                reveal(next.id)
+              })
+            })
+          } else {
+            reveal(next.id)
+          }
+          if (!alive.current) break
+          if (!instant) await sleep(soundRef.current ? 150 : 380)
+        }
+        // Then, if the customer chose to speak, listen for their answer.
+        const r = latest.current
+        if (alive.current && revealedAny && r.notice?.choice === 'voice-or-text' && canListen && awaitingCustomer(r.phase)) listenNow()
+      } finally {
+        revealing.current = false
+        if (alive.current) setTyping(false)
+      }
     }
-    // A short delay, and the messages count as spoken only once speaking starts: React may start
-    // this screen twice in development, and the first start's speech would be cancelled.
-    const timer = window.setTimeout(() => {
-      spokenUpTo.current = lastId
-      const autoListen = choseVoice && canListen && awaitingCustomer(request.phase)
-      if (sound) voice.speak(fresh.map((m) => m.text), autoListen ? listenNow : undefined)
-      else if (autoListen) listenNow()
-    }, 150)
-    return () => window.clearTimeout(timer)
-    // Only when a new message arrives.
+    void run()
+    return () => {
+      alive.current = false
+    }
+    // Kick the loop when a message arrives or sound is toggled; it reads everything else live.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastId])
+  }, [lastId, sound])
 
   // Keep the newest message in view.
   useEffect(() => {
-    list.current?.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'smooth' })
-  }, [lastId, voice.interim])
+    list.current?.lastElementChild?.scrollIntoView({ block: 'end', behavior: reduceMotion() ? 'auto' : 'smooth' })
+  }, [shownUpTo, typing, lastId, voice.interim])
 
   const lastReadback = [...request.chat].reverse().find((m) => m.readback)?.id
+  const visible = request.chat.filter((m) => m.from === 'customer' || m.id <= shownUpTo)
 
   return (
     <section className="chat" aria-label="Conversation with the customer">
@@ -72,7 +136,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
           <span className="chat-avatar" aria-hidden="true">A</span>
           <div>
             <b>Assisa assistant</b>
-            <span>{voice.speaking ? 'Speaking…' : voice.listening ? 'Listening…' : 'Here to help with your complaint'}</span>
+            <span>{voice.speaking ? 'Speaking…' : voice.listening ? 'Listening…' : typing ? 'Typing…' : 'Here to help with your complaint'}</span>
           </div>
         </div>
         {canSpeak && (
@@ -86,7 +150,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
               aria-pressed={sound}
               onClick={() => {
                 if (sound) voice.hush()
-                setSound(!sound)
+                setVoiceSettings({ sound: !sound })
               }}
             >
               {sound ? 'Sound on' : 'Sound off'}
@@ -98,7 +162,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
       {settingsOpen && <VoiceSettings onPreview={(sample) => voice.speak([sample])} onClose={() => setSettingsOpen(false)} />}
 
       <ol className="chat-list" ref={list} aria-live="polite">
-        {request.chat.map((m) =>
+        {visible.map((m) =>
           m.readback && m.id === lastReadback ? (
             <li key={m.id} className="msg msg-assistant msg-card">
               <p className="card-title">Please check your complaint</p>
@@ -119,6 +183,11 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
               {m.text}
             </li>
           ),
+        )}
+        {typing && (
+          <li className="msg msg-assistant msg-typing" aria-label="Assisa is typing">
+            <i /><i /><i />
+          </li>
         )}
         {voice.listening && (
           <li className="msg msg-customer msg-live">{voice.interim || 'Listening…'}</li>

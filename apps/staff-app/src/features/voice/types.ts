@@ -5,6 +5,8 @@ export type SpeakEngine = 'kokoro' | 'browser'
 export type ListenEngine = 'browser' | 'whisper'
 
 export type VoiceSettings = {
+  /** Read the assistant's messages aloud. */
+  sound: boolean
   speak: SpeakEngine
   kokoroVoice: string
   browserVoice: string

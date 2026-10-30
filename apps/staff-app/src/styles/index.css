@@ -216,6 +216,14 @@ textarea.input{resize:vertical;line-height:1.5}
 .msg-assistant{align-self:flex-start;background:#fff;box-shadow:inset 0 0 0 1px var(--cust-border);border-bottom-left-radius:6px}
 .msg-customer{align-self:flex-end;background:var(--cust-text);color:#fff;border-bottom-right-radius:6px}
 .msg-live{opacity:.65;font-style:italic}
+/* Messages arrive one at a time, with a soft rise, and a typing indicator while the next is composed. */
+.msg{animation:msgIn .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes msgIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+.msg-typing{display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:0 18px}
+.msg-typing i{width:7px;height:7px;border-radius:99px;background:var(--cust-text-secondary);opacity:.35;animation:typingDot 1.25s ease-in-out infinite}
+.msg-typing i:nth-child(2){animation-delay:.16s}
+.msg-typing i:nth-child(3){animation-delay:.32s}
+@keyframes typingDot{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 .msg-card{max-width:92%;width:100%;padding:16px 18px;box-shadow:inset 0 0 0 2px var(--cust-text)}
 .msg-card .card-title{font-weight:590;font-size:var(--cust-text-large)}
 .msg-card dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:12px 0}
@@ -354,4 +362,4 @@ button.cf-tick:hover i{background:#eef0f3}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   .handoffs{grid-template-columns:1fr}
 }
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.mic.is-on{animation:none}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.mic.is-on{animation:none}.msg{animation:none}.msg-typing i{animation:none;opacity:.6}}

@@ -36,6 +36,7 @@ export function useVoice() {
   const [interim, setInterim] = useState('')
   const [error, setError] = useState<string | null>(null)
   const run = useRef(0) // bumps on every new speech or stop, so stale audio is ignored
+  const pendingDone = useRef<(() => void) | null>(null) // the current speech's "finished" callback
   const stopEars = useRef<(() => void) | null>(null)
 
   const hush = useCallback(() => {
@@ -44,18 +45,34 @@ export function useVoice() {
     cancelAll()
     stopBrowserSpeech()
     setSpeaking(false)
+    // Whoever was waiting for this speech to end gets told now, so nothing stays stuck.
+    const done = pendingDone.current
+    pendingDone.current = null
+    done?.()
   }, [])
 
   const speak = useCallback(
-    async (texts: string[], onDone?: () => void) => {
+    async (texts: string[], onDone?: () => void, onStart?: () => void) => {
       hush()
       const token = run.current
       const sentences = sentencesOf(texts)
       const settings = getVoiceSettings()
+      let started = false
+      const begin = () => {
+        if (run.current !== token || started) return
+        started = true
+        setSpeaking(true)
+        onStart?.()
+      }
+      const settle = () => {
+        pendingDone.current = null
+        onDone?.()
+      }
+      pendingDone.current = settle
       const finished = () => {
         if (run.current !== token) return
         setSpeaking(false)
-        onDone?.()
+        settle()
       }
       if (!sentences.length) return finished()
 
@@ -77,7 +94,7 @@ export function useVoice() {
           for (const p of pending) {
             const audio = await p
             if (run.current !== token) return
-            setSpeaking(true)
+            begin()
             last = playChunk(audio.samples, audio.rate)
           }
           await last
@@ -88,9 +105,7 @@ export function useVoice() {
         }
       }
       if (settings.speak === 'kokoro') loadKokoro()
-      await speakWithBrowser(sentences, settings.browserVoice, () => {
-        if (run.current === token) setSpeaking(true)
-      })
+      await speakWithBrowser(sentences, settings.browserVoice, begin)
       finished()
     },
     [hush],
