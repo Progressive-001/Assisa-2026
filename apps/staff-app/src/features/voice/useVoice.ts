@@ -5,6 +5,7 @@ import { canBrowserListen, listenWithBrowser } from './stt/browserStt'
 import { ListeningUnavailable, transcribeCloud } from './stt/cloudStt'
 import { canRecord, recordAnswer } from './stt/micRecorder'
 import { loadWhisper, transcribe, whisperStatus } from './stt/whisperClient'
+import { pronunciationGuide } from '../language/nigerian'
 import { styleFor } from './tone'
 import { canUse, playSpeech, prepareSpeech, probeVoice, voiceState, type Provider } from './tts/cloudTts'
 import { stopPlayback } from './tts/player'
@@ -22,8 +23,12 @@ export const canListen = canBrowserListen || canRecord
 /** The voice streams from the internet; a few seconds to start is normal (the typing dots cover it). */
 const START_WAIT_MS = 9000
 
-/** Options for one message. `keep`: it holds no personal details, so its audio may be kept on this laptop. */
-export type SpeakOptions = { keep?: boolean }
+/** Options for one message. `keep`: it holds no personal details, so its audio may be kept on this laptop.
+ *  `names`: the customer's name, so the voice says it the Nigerian way. */
+export type SpeakOptions = { keep?: boolean; names?: string[] }
+
+/** What the customer is about to say: listening waits longer for spelled details and is primed for them. */
+export type ListenOptions = { expect: string; patient: boolean; names: string[] }
 
 /** Whisper sometimes "hears" sound effects in silence, like "[BLANK_AUDIO]" or "(music)". */
 const cleanTranscript = (text: string) => text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
@@ -83,7 +88,7 @@ export function useVoice() {
       if (!canUse(settings.provider)) return finished() // shown as text only
 
       // One clip per message, so the voice can carry its feeling across the whole message.
-      const clip = prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep)
+      const clip = prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []))
       const result = await playSpeech(clip, () => run.current === token, begin, START_WAIT_MS)
       if (result !== 'stopped') finished()
     },
@@ -94,7 +99,7 @@ export function useVoice() {
   const prepare = useCallback((text: string, options: SpeakOptions = {}) => {
     const settings = getVoiceSettings()
     if (!canUse(settings.provider)) return
-    prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep)
+    prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []))
   }, [])
 
   const stop = useCallback(() => stopEars.current?.(), [])
@@ -116,8 +121,9 @@ export function useVoice() {
 
   /** Record one answer from the microphone, then turn it into text with `toText`. */
   const listenRecorded = useCallback(
-    (onFinal: (text: string) => void, toText: (audio: Float32Array) => Promise<string>, onUnavailable?: () => void) => {
-      const recording = recordAnswer({ onSpeechStart: () => setInterim('Listening…') })
+    (onFinal: (text: string) => void, toText: (audio: Float32Array) => Promise<string>, onUnavailable?: () => void, patient = false) => {
+      // Spelled details (emails, digits) come with pauses: wait longer before deciding the customer has finished.
+      const recording = recordAnswer({ onSpeechStart: () => setInterim('Listening…'), silenceMs: patient ? 2400 : 1100, maxMs: patient ? 30000 : 20000 })
       setListening(true)
       stopEars.current = recording.stop
       recording.done
@@ -142,7 +148,7 @@ export function useVoice() {
   )
 
   const listen = useCallback(
-    (onFinal: (text: string) => void) => {
+    (onFinal: (text: string) => void, hint?: ListenOptions) => {
       hush() // never listen to ourselves
       stopEars.current?.()
       setError(null)
@@ -152,10 +158,15 @@ export function useVoice() {
       if (settings.listen === 'openai') {
         const resting = Date.now() - openaiListenRestingAt < OPENAI_LISTEN_REST_MS
         if (voiceState.get().configured?.openai && canRecord && !resting) {
-          return listenRecorded(onFinal, transcribeCloud, () => {
-            openaiListenRestingAt = Date.now()
-            setError('OpenAI listening isn’t available right now (check the credit). Tap the microphone again to use the browser’s listening, or type.')
-          })
+          return listenRecorded(
+            onFinal,
+            (audio) => transcribeCloud(audio, hint),
+            () => {
+              openaiListenRestingAt = Date.now()
+              setError('OpenAI listening isn’t available right now (check the credit). Tap the microphone again to use the browser’s listening, or type.')
+            },
+            !!hint?.patient,
+          )
         }
         // Not set up: the browser's listening instead.
         if (canBrowserListen) return listenBrowser(onFinal)
@@ -174,7 +185,7 @@ export function useVoice() {
         )
         return
       }
-      listenRecorded(onFinal, transcribe)
+      listenRecorded(onFinal, transcribe, undefined, !!hint?.patient)
     },
     [hush, listenBrowser, listenRecorded],
   )

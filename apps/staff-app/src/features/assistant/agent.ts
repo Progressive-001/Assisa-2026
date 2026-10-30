@@ -162,7 +162,7 @@ const OPTION_WORDS: Record<string, RegExp> = {
   'Mobile or online banking': /\bapp\b|online|mobile|internet/,
   USSD: /ussd|\bcode\b|\*\d+#/,
   'Not sure': /not sure|don'?t know|no idea|unsure|can'?t remember/,
-  'Refund or reverse it': /refund|reverse|reversal|money back|return|give me (back )?my money/,
+  'Refund or reverse it': /refund|reverse|reversal|money back|return|give me (back )?my money|make (dem|una|you) (return|give me|send back)/,
   'Investigate and explain': /investigat|explain|find out|look into|check (it|what)/,
   'Block my card and investigate': /block|freeze|cancel (the|my) card|stop (the|my) card/,
 }
@@ -175,8 +175,9 @@ export function matchOption(def: FieldDef, text: string): string | undefined {
 
 export function yesNo(text: string): 'yes' | 'no' | undefined {
   const t = norm(text)
-  if (/^(no|nope|nah)\b|\b(not (right|correct)|wrong|incorrect|that'?s not)\b/.test(t)) return 'no'
-  if (/\b(yes|yeah|yep|yup|correct|right|exactly|sure|ok|okay|that'?s it|true|confirm)\b/.test(t)) return 'yes'
+  // Also Nigerian Pidgin: "no be so", "e no correct" / "na so", "e correct", "yes o", "oya".
+  if (/^(no|nope|nah)\b|\b(not (right|correct)|wrong|incorrect|that'?s not|no be so|no be am|e no (correct|right))\b/.test(t)) return 'no'
+  if (/\b(yes|yeah|yep|yup|correct|right|exactly|sure|ok|okay|that'?s it|true|confirm|na so|na am|e (dey )?correct|yes o|oya)\b/.test(t)) return 'yes'
   return undefined
 }
 
@@ -268,9 +269,9 @@ export function respond(request: AssistedRequest, raw: string): Turn {
     case 'greet': {
       if (/paper/.test(t)) return { ...base, say: [...pre, 'No problem at all. The staff member will give you the paper form.'], phase: 'closed' }
       const choice: NoticeChoice | undefined =
-        /staff|help me|you fill|fill it|someone|type for me/.test(t) ? 'staff-assisted' :
+        /staff|help me|you fill|fill it|someone|type for me|una help me|make (dem|una|you) (help|fill)/.test(t) ? 'staff-assisted' :
         /type|write|text|tap/.test(t) ? 'text-touch' :
-        /speak|talk|voice|say|mic/.test(t) ? 'voice-or-text' : undefined
+        /speak|talk|voice|say|mic|i wan talk|make i talk/.test(t) ? 'voice-or-text' : undefined
       if (!choice) return { ...base, say: [...pre, 'Would you like to speak with me, type, or have the staff member type for you?'], phase: 'greet' }
       const next = afterChoice(choice)
       return { ...base, notice: choice, say: [...pre, ...next.say], phase: next.phase }
@@ -435,6 +436,31 @@ const CORRECTABLE: { label: string }[] = [
 function affirmed(text: string): string {
   const kept = text.replace(/\b(?:and\s+)?not\s+[^,.;!?]+/gi, ' ').replace(/\s+/g, ' ').trim()
   return kept.length >= 2 ? kept : text
+}
+
+/** What the customer is about to say, so listening can be patient (spelled details) and well primed. */
+export type Expect = 'email' | 'phone' | 'account' | 'name' | 'address' | 'reference' | 'general'
+export type ListenHint = { expect: Expect; patient: boolean; names: string[] }
+
+const EXPECT_FOR: Record<string, Expect> = {
+  email: 'email',
+  phone: 'phone',
+  accountNumber: 'account',
+  customerName: 'name',
+  address: 'address',
+  txnRef: 'reference',
+}
+
+export function listeningHint(request: AssistedRequest): ListenHint {
+  const key = request.phase === 'name' ? 'customerName' : request.phase === 'ask' ? request.asking?.key : undefined
+  const expect = (key && EXPECT_FOR[key]) || 'general'
+  return {
+    expect,
+    // People pause while spelling an email or reading out digits: wait longer before stopping.
+    patient: expect !== 'general' && expect !== 'name',
+    // Emails often contain the customer's name, and the name helps the transcriber spell it.
+    names: request.values.customerName?.value ? [request.values.customerName.value] : [],
+  }
 }
 
 /** Quick replies the customer can tap, for the current question. */

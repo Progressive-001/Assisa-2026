@@ -5,7 +5,7 @@ import { setVoiceSettings, useVoiceSettings } from '../../features/voice/setting
 import { isResting, PROVIDER_NAMES, voiceState } from '../../features/voice/tts/cloudTts'
 import { canListen, canSpeak, useVoice } from '../../features/voice/useVoice'
 import VoiceSettings from './VoiceSettings'
-import { awaitingCustomer, quickReplies } from '../../features/assistant/agent'
+import { awaitingCustomer, listeningHint, quickReplies } from '../../features/assistant/agent'
 import { display } from '../../features/request/fields'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
@@ -76,7 +76,9 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
     setText('')
   }
 
-  const listenNow = () => voice.listen((heard) => converse(latest.current.id, heard))
+  // Listening knows what is coming (an email, a phone number…) so it waits for spelled details.
+  const listenNow = () => voice.listen((heard) => converse(latest.current.id, heard), listeningHint(latest.current))
+  const namesOf = (r: AssistedRequest) => (r.values.customerName?.value ? [r.values.customerName.value] : [])
 
   const reveal = (id: number) => {
     if (id <= shownRef.current) return
@@ -104,7 +106,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
             latest.current.chat
               .filter((m) => m.from === 'assistant' && m.id > shownRef.current)
               .slice(0, 3)
-              .forEach((m) => voice.prepare(m.text, { keep: keepable(m.text, latest.current) }))
+              .forEach((m) => voice.prepare(m.text, { keep: keepable(m.text, latest.current), names: namesOf(latest.current) }))
           }
           setTyping(true)
           const instant = reduceMotion()
@@ -134,7 +136,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
                   window.clearTimeout(show)
                   reveal(next.id)
                 },
-                { keep: keepable(next.text, latest.current) },
+                { keep: keepable(next.text, latest.current), names: namesOf(latest.current) },
               )
             })
           } else {

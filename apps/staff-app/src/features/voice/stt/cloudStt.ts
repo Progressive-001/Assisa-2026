@@ -29,8 +29,11 @@ export function toWav(samples: Float32Array, rate = 16000): Blob {
 export class ListeningUnavailable extends Error {}
 
 /** Turn one recorded answer into text. Throws ListeningUnavailable if the service refuses (e.g. no credit). */
-export async function transcribeCloud(samples: Float32Array): Promise<string> {
-  const res = await fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: toWav(samples) })
+export async function transcribeCloud(samples: Float32Array, hint?: { expect: string; names: string[] }): Promise<string> {
+  // Tell the service what is coming ("an email address", "a phone number") and the customer's name.
+  const q = new URLSearchParams({ expect: hint?.expect ?? 'general' })
+  if (hint?.names.length) q.set('names', hint.names.join(',').slice(0, 120))
+  const res = await fetch(`/api/stt?${q}`, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: toWav(samples) })
   if (!res.ok) {
     // 429: no credit left or rate-limited; 503: not set up.
     if (res.status === 429 || res.status === 503) throw new ListeningUnavailable(String(res.status))

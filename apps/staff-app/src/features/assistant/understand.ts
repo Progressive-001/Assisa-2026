@@ -79,8 +79,12 @@ const TYPES: { re: RegExp; value: string; confidence: number }[] = [
   { re: /\batm\b.*\b(did ?n[o']?t|didn’t|never|no)\b.*\b(pay|dispense|give|bring out|cash)\b|\bno cash\b/i, value: 'ATM debited, no cash', confidence: 0.9 },
   { re: /\b(never|not|did ?n[o']?t|didn’t|hasn'?t|hasn’t|has not|yet to)\b.*\b(receive[ds]?|reach(ed)?|arrive[ds]?|get|got|gotten|come|came|enter(ed)?|land(ed)?)\b/i, value: 'Transfer not received', confidence: 0.88 },
   { re: /\b(did ?n[o']?t|didn’t|never)\s+(authori[sz]e|approve|make|do)\b|\bunauthori[sz]ed\b|\bnot me\b|\bwithout my\b/i, value: 'Unrecognised debit', confidence: 0.93 },
+  // Nigerian Pidgin: "dem remove my money", "money comot for my account", "I no do am".
+  { re: /\b(dem|they|bank)\b.*\b(remove|comot|take|collect|chop|deduct)\b.*\bmoney\b|\bmoney\b.*\b(comot|disappear|vanish|don go)\b|\bi (no|never) (do|send|authori[sz]e)\b/i, value: 'Unrecognised debit', confidence: 0.86 },
+  { re: /\b(e|it|money|the money)\s+(no|never|neva)\s+(reach|enter|land|show)\b/i, value: 'Transfer not received', confidence: 0.86 },
+  { re: /\batm\b.*\b(no|never|neva)\s+(pay|bring|give|release)\b|\batm\b.*\b(chop|swallow)\b.*\bmoney\b/i, value: 'ATM debited, no cash', confidence: 0.86 },
   // Inferred, not said outright: lower confidence, so staff check it.
-  { re: /\b(don'?t|don’t|do not) know (why|what)\b|\b(strange|unknown) (debit|charge)\b/i, value: 'Unrecognised debit', confidence: 0.72 },
+  { re: /\b(don'?t|don’t|do not) know (why|what)\b|\b(strange|unknown) (debit|charge)\b|\bi no know (why|wetin)\b/i, value: 'Unrecognised debit', confidence: 0.72 },
 ]
 
 const CHANNELS: { re: RegExp; value: string }[] = [
@@ -231,18 +235,72 @@ export const describe = (key: string, value: string) =>
   key === 'amount' ? formatMoney(value) : key === 'txnDate' ? formatDate(value) : value
 
 /** An email address, including spoken ones: "ada eze at gmail dot com". */
+/** Email providers people in Nigeria commonly use, and how a speech service may mishear them. */
+const EMAIL_PROVIDERS: { re: RegExp; domain: string }[] = [
+  { re: /^(g ?mail|gee ?mail|jee ?mail|g-mail|jmail|gmai|gmal|gmial)$/, domain: 'gmail' },
+  { re: /^(yahoo|yahu|yaho|ya hoo)$/, domain: 'yahoo' },
+  { re: /^(hotmail|hot mail)$/, domain: 'hotmail' },
+  { re: /^(outlook|out look)$/, domain: 'outlook' },
+  { re: /^(icloud|i cloud)$/, domain: 'icloud' },
+  { re: /^(ymail|why mail)$/, domain: 'ymail' },
+  { re: /^(live|aol|proton|protonmail)$/, domain: '' },
+]
+
+/** Digits said as words inside an email ("three zero one seven", "double three"), without touching
+ *  the letter "o", which people spell out. */
+function emailDigits(text: string) {
+  const word: Record<string, string> = { zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9' }
+  return text
+    .replace(/\b(double|triple) (zero|one|two|three|four|five|six|seven|eight|nine|\d)\b/g, (_, n: string, d: string) => (word[d] ?? d).repeat(n === 'double' ? 2 : 3))
+    .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine)\b/g, (w) => word[w])
+}
+
+/**
+ * An email address from what was said or typed, e.g.
+ * "emmanuel tosin three zero one seven at gmail dot com" → "emmanueltosin3017@gmail.com",
+ * "e m m a underscore t at the rate yahoo dot com" → "emma_t@yahoo.com",
+ * "tosin3017 gmail.com" (the "at" was lost) → "tosin3017@gmail.com".
+ */
 export function emailIn(text: string): string | undefined {
-  const t = text
-    .toLowerCase()
-    .replace(/^.*?\b(my email( address)? is|email is|it's|it’s|it is)\s+/, '')
-    .replace(/\s+at\s+/g, '@')
-    .replace(/\s+dot\s+/g, '.')
-    .replace(/\s*@\s*/g, '@')
-    .replace(/\s*\.\s*(?=[a-z])/g, '.')
-  // Spoken local parts often come with spaces ("ada eze@…"): join the words right before the @.
-  const m = t.match(/([a-z0-9._%+-]+(?:\s[a-z0-9._%+-]+)?)@([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})/)
-  if (!m) return undefined
-  return `${m[1].replace(/\s/g, '')}@${m[2]}`
+  let t = emailDigits(
+    text
+      .toLowerCase()
+      .replace(/[’']/g, '')
+      .replace(/^.*?\b(my e-?mail( address)? is|e-?mail( address)? is|it is|its|it s)\s+/, '')
+      .replace(/[,;!?]+/g, ' ')
+      .replace(/\.$/, ''),
+  )
+    .replace(/\b(at the rate( of)?|at sign|at symbol|at)\b/g, ' @ ')
+    .replace(/\b(dot|full ?stop|period|point)\b/g, ' . ')
+    .replace(/\b(underscore|under score)\b/g, ' _ ')
+    .replace(/\b(dash|hyphen|minus)\b/g, ' - ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  let local: string
+  let domain: string
+  const at = t.lastIndexOf('@')
+  if (at >= 0) {
+    local = t.slice(0, at)
+    domain = t.slice(at + 1)
+  } else {
+    // No "at" heard: split before a known provider name ("tosin gmail.com").
+    const words = t.split(' ')
+    const p = words.findIndex((w, i) => i > 0 && EMAIL_PROVIDERS.some((e) => e.re.test(w.replace(/\..*$/, ''))))
+    if (p < 0) return undefined
+    local = words.slice(0, p).join(' ')
+    domain = words.slice(p).join(' ')
+  }
+  local = local.replace(/[^a-z0-9._%+-]/g, '') // spoken local parts come with spaces: join them
+  domain = domain.replace(/\s+/g, '').replace(/[^a-z0-9.-]/g, '').replace(/^\.+|\.+$/g, '')
+  // Fix misheard provider names, and add ".com" when only the provider was said ("at gmail").
+  const [name, ...rest] = domain.split('.')
+  const known = EMAIL_PROVIDERS.find((e) => e.re.test(name))
+  if (known?.domain) domain = [known.domain, ...rest].join('.')
+  if (!domain.includes('.') && known) domain = `${domain}.com`
+  if (!/^[a-z0-9._%+-]+$/.test(local) || /^[._-]|[._-]$/.test(local)) return undefined
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(domain)) return undefined
+  return `${local}@${domain}`
 }
 
 /** A home address: what the customer said, minus "my address is". */
@@ -264,7 +322,7 @@ export function referenceIn(text: string): string | undefined {
 
 /** "No", "I don't have one", "skip": for optional details. */
 export const declines = (text: string) =>
-  /^(no|nope|none|nil|skip|not really|i don'?t have( one| it| any)?|don'?t have( one| it| any)?|i have none|no email|no reference|not available|i don'?t know)\b/i.test(
+  /^(no|nope|none|nil|skip|not really|i don'?t have( one| it| any)?|don'?t have( one| it| any)?|i have none|no email|no reference|not available|i don'?t know|i no (get|have|know)( am| one)?|no get)\b/i.test(
     text.replace(/[’]/g, "'").trim(),
   )
 

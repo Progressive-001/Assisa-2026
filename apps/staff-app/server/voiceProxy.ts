@@ -37,7 +37,28 @@ const GEMINI_VOICES = new Set(['Sulafat', 'Vindemiatrix', 'Achernar', 'Callirrho
 
 /** Words customers in a Nigerian branch are likely to say, so listening spells them right. */
 const KEYWORDS = ['naira', 'POS', 'ATM', 'USSD', 'BVN', 'NIN', 'Ikoyi', 'Yaba', 'Lagos', 'Abeokuta', 'Ogun', 'transfer', 'debit', 'reversal']
-const STT_CONTEXT = 'A customer at a Nigerian bank branch describing a complaint about a transaction: amounts in naira, dates, phone and account numbers, names and addresses.'
+/** Common Yoruba, Igbo and Hausa names and surnames, so they aren't misheard as English words ("Emmanuel" → "Manual"). */
+const NIGERIAN_NAMES = [
+  'Adebayo', 'Adewale', 'Ayodele', 'Babatunde', 'Bolaji', 'Folake', 'Funmilayo', 'Kehinde', 'Taiwo', 'Tosin', 'Tunde', 'Yetunde', 'Olumide', 'Oluwaseun', 'Oyerinde', 'Adeyemi', 'Balogun',
+  'Chiamaka', 'Chidi', 'Chinedu', 'Chukwuemeka', 'Emeka', 'Ifeoma', 'Ikechukwu', 'Ngozi', 'Nkechi', 'Obinna', 'Uche', 'Okafor', 'Okonkwo', 'Eze', 'Nwosu',
+  'Aminu', 'Abubakar', 'Fatima', 'Ibrahim', 'Musa', 'Bello', 'Hauwa', 'Zainab', 'Emmanuel',
+]
+const EMAIL_WORDS = ['gmail', 'yahoo', 'hotmail', 'outlook', 'dot com']
+const STT_CONTEXT = 'A customer at a Nigerian bank branch describing a complaint about a transaction, in Nigerian English or Nigerian Pidgin: amounts in naira, dates, phone and account numbers, Yoruba, Igbo and Hausa names, and addresses.'
+
+/** What the customer is about to say, in the transcriber's own terms. */
+const EXPECT_CONTEXT: Record<string, string> = {
+  email: 'The customer is now saying their email address. They may spell it letter by letter, say digits as words, and say "at" for @, "dot" for a full stop and "underscore" for _. Write it as an email address, without spaces.',
+  phone: 'The customer is now saying a Nigerian phone number, digit by digit (for example 0803 123 4567). Write the digits.',
+  account: 'The customer is now saying their 10-digit bank account number. Write the digits.',
+  name: 'The customer is now saying their name. It is probably a Yoruba, Igbo, Hausa or English name. Spell it as Nigerians do.',
+  address: 'The customer is now saying their home address in Nigeria: house number, street, area, city and state.',
+  reference: 'The customer is now reading a transaction reference or session ID: letters and digits.',
+}
+
+/** Timings only, never what was said: logs must not hold customer details (PRD v1.2 §11). */
+const log = (what: string, status: number | string, started: number, extra = '') =>
+  console.info(`[voice] ${what} ${status} in ${Date.now() - started} ms${extra ? ` (${extra})` : ''}`)
 
 // ── Helpers ──
 
@@ -87,12 +108,14 @@ async function pipe(body: ReadableStream<Uint8Array>, req: IncomingMessage, res:
 
 // ── Speaking: OpenAI ──
 
-async function speakOpenAI(key: string, text: string, style: string, voice: string, req: IncomingMessage, res: ServerResponse) {
+async function speakOpenAI(key: string, text: string, style: string, voice: string, pronounce: string, req: IncomingMessage, res: ServerResponse) {
+  const started = Date.now()
   // The voice's direction: tone from the message (tone.ts), plus a steady accent and pace.
   const instructions = [
     style && `Tone: ${style}.`,
     'Accent: warm, natural Nigerian English.',
     'Pace: calm and unhurried, with natural pauses. Read numbers clearly, digit by digit where they are written that way.',
+    pronounce && `Pronunciation: ${pronounce}`,
   ]
     .filter(Boolean)
     .join(' ')
@@ -104,9 +127,11 @@ async function speakOpenAI(key: string, text: string, style: string, voice: stri
   if (!upstream?.ok || !upstream.body) {
     const status = upstream?.status ?? 0
     const detail = upstream ? (await upstream.text().catch(() => '')).slice(0, 400) : 'network error'
+    log('openai speech', status, started)
     // 429 = rate limit or no credit left; 401 = bad key.
     return json(res, status === 429 ? 429 : 502, { error: 'Voice service unavailable', status, detail })
   }
+  log('openai speech', 200, started, 'first audio on its way')
   startAudio(res, OPENAI_TTS_MODEL)
   await pipe(upstream.body, req, res)
 }
@@ -210,7 +235,7 @@ function mockSpeech(text: string): Buffer {
 // ── Endpoints ──
 
 async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
-  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown }
+  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown }
   try {
     input = JSON.parse((await readBody(req, 20_000)).toString('utf8'))
   } catch {
@@ -221,6 +246,7 @@ async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
   const style = typeof input.style === 'string' ? input.style.slice(0, 300) : ''
   const voice = typeof input.voice === 'string' ? input.voice : ''
   const provider = input.provider === 'gemini' ? 'gemini' : 'openai'
+  const pronounce = typeof input.pronounce === 'string' ? input.pronounce.slice(0, 400) : ''
 
   if (keys.mock) {
     startAudio(res, 'practice-mode')
@@ -228,13 +254,21 @@ async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
   }
   if (provider === 'openai') {
     if (!keys.openai) return json(res, 503, { error: 'OPENAI_API_KEY is not set in apps/staff-app/.env.local' })
-    return speakOpenAI(keys.openai, text, style, voice, req, res)
+    return speakOpenAI(keys.openai, text, style, voice, pronounce, req, res)
   }
   if (!keys.gemini) return json(res, 503, { error: 'GEMINI_API_KEY is not set in apps/staff-app/.env.local' })
   return speakGemini(keys.gemini, text, style, voice, req, res)
 }
 
 async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
+  const started = Date.now()
+  const query = new URL(req.url ?? '', 'http://local').searchParams
+  const expect = query.get('expect') ?? 'general'
+  const names = (query.get('names') ?? '')
+    .split(',')
+    .flatMap((n) => n.trim().split(/\s+/))
+    .filter((n) => /^[\p{L}'’-]{2,30}$/u.test(n))
+    .slice(0, 6)
   let audio: Buffer
   try {
     audio = await readBody(req, MAX_AUDIO)
@@ -249,10 +283,13 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
     const form = new FormData()
     form.append('model', OPENAI_STT_MODEL)
     form.append('file', new Blob([new Uint8Array(audio)], { type: 'audio/wav' }), 'answer.wav')
-    form.append('prompt', STT_CONTEXT)
+    form.append('prompt', [STT_CONTEXT, EXPECT_CONTEXT[expect]].filter(Boolean).join(' '))
     if (withHints) {
       form.append('languages[]', 'en')
-      for (const k of KEYWORDS) form.append('keywords[]', k)
+      const words = [...names, ...KEYWORDS]
+      if (expect === 'name' || expect === 'email' || expect === 'general') words.push(...NIGERIAN_NAMES)
+      if (expect === 'email') words.push(...EMAIL_WORDS)
+      for (const k of [...new Set(words)]) form.append('keywords[]', k)
     }
     return fetch(OPENAI_STT, { method: 'POST', headers: { Authorization: `Bearer ${keys.openai}` }, body: form }).catch(() => null)
   }
@@ -262,10 +299,13 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
   if (!upstream?.ok) {
     const status = upstream?.status ?? 0
     const detail = upstream ? (await upstream.text().catch(() => '')).slice(0, 400) : 'network error'
+    log('openai listening', status, started, expect)
     return json(res, status === 429 ? 429 : 502, { error: 'Listening service unavailable', status, detail })
   }
   const data = (await upstream.json().catch(() => ({}))) as { text?: string }
-  return json(res, 200, { text: (data.text ?? '').trim() })
+  const text = (data.text ?? '').trim()
+  log('openai listening', 200, started, `${expect}, ${(audio.length / 32000).toFixed(1)} s audio, ${text.length} characters`)
+  return json(res, 200, { text })
 }
 
 /** Vite plugin: serves the voice endpoints from the dev and preview servers. */

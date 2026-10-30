@@ -67,6 +67,16 @@ Set in **Voice settings** (chat header), remembered on the laptop.
 | **Speaking** | **OpenAI voice** (`gpt-4o-mini-tts`): expressive, follows written instructions. Each message gets a delivery note from its content (`features/voice/tone.ts`: sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks), plus "warm, natural Nigerian English accent; calm, unhurried pace". Voice "marin" by default (OpenAI's recommended best quality). Paid per use, roughly a few US cents a conversation. | **Google Gemini voice**: warm and expressive, but its free tier allows only a few messages a day; the server works through four Gemini models as allowances run out. |
 | **Listening** | **OpenAI listening** (`gpt-transcribe`): records one answer (stops when the customer pauses), sends it as a short WAV with hints for local words (naira, POS, BVN, Ikoyi…). About half a US cent a minute. | **Browser listening** (free; audio goes to Google or Microsoft), **private listening** with Whisper (on the laptop, slower). |
 
+**Nigerian names, emails and Pidgin.** `features/language/nigerian.ts` holds the sound rules of
+Yorùbá, Igbo and Hausa (pure vowels; ẹ, ọ, ṣ; letter pairs like ch, gb, kp, nw; Hausa c = "ch";
+a syllabic n/m) and turns a name into a respelling for the voice ("Oyerinde" → "oh-yeh-reen-deh",
+"Chukwuemeka" → "choo-kwoo-eh-meh-kah"), so it says names the Nigerian way. Listening is told what is
+coming (an email, a phone number, a name…), gets the customer's name and common Nigerian names as
+hints, and waits through longer pauses while details are spelled out. The email reader understands
+"at", "at the rate", "dot", "full stop", "underscore", "dash", spelled letters and digits said as
+words. Common Nigerian Pidgin phrases are understood ("dem remove my money", "e no reach", "na so",
+"no be so", "I no get").
+
 **No fallback voice.** If the chosen voice can't speak (not set up, offline, no credit or allowance
 left), Assisa's messages appear as text at once and the chat says why. If OpenAI listening refuses,
 the browser's listening stands in.
@@ -118,6 +128,7 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 | `features/assistant/understand.ts` | Reads amounts, dates, phone and account numbers, emails and addresses from words. `redact()` runs first. |
 | `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `tone.ts` (delivery notes), `speakable.ts`, `tts/cloudTts.ts` (OpenAI and Gemini voices, streaming, caching), `tts/player.ts`, `stt/` (OpenAI listening, browser listening, microphone recorder, Whisper worker). |
 | `server/voiceProxy.ts` | The voice endpoints: hold the API keys, stream speech from OpenAI or Gemini, transcribe answers with OpenAI, and practice mode for tests. |
+| `features/language/nigerian.ts` | Yorùbá, Igbo and Hausa sound rules: respells Nigerian names for the voice. |
 | `features/request/` | `requestOps.ts` (applying a turn, confirmation rules), `fields.ts` (display, needs-check, blockers). |
 | `features/bank/mockBank.ts` | Mock bank system with idempotency keys. |
 | `ui/atoms/` | `StatusBadge`, `FieldInput`. |
