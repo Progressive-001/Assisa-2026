@@ -60,28 +60,34 @@ can replace `respond()` later without changing the screens.
 
 ### Voice
 
-Chosen in **Voice settings** (chat header), which also shows exactly which voice is speaking.
-Remembered on the laptop.
+**Speaking: Google Gemini only** (warm, expressive). There is no other voice: if Gemini can't speak
+(not set up, offline, or its allowance is used up), Assisa's messages appear as text and the chat says
+so. Each message gets a delivery note from its content (`features/voice/tone.ts`): sympathetic for
+problems, welcoming for greetings, reassuring for good news, attentive for checks. Six voices in
+**Voice settings**; "Sulafat" (warm) by default. Audio streams, so a message starts in about 3–5 s
+(covered by the typing dots); upcoming messages are prepared while earlier ones play; lines with no
+personal details are kept on the laptop and play instantly next time.
 
-| | Default | Alternatives |
-|---|---|---|
-| **Speaking** | **Premium human voice (Google Gemini 3.8 Flash TTS)**: warm and expressive. Each message gets a delivery note from its content (`features/voice/tone.ts`): sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks. Six voices; "Sulafat" (warm) by default. Streams, so a message starts in about 3–4 s (covered by the typing dots), and upcoming messages are prepared while earlier ones play. Lines with no personal details are kept on the laptop and play instantly next time. | **Natural voice from this browser**: instant, no download; in **Microsoft Edge** includes Nigerian English voices (Ezinne, Abeo). Also the automatic fallback. **Private voice on this laptop (Kokoro)**: opt-in, needs a strong graphics card. |
-| **Listening** | **Browser listening**: most accurate for Nigerian English, fastest. Audio goes to Google (Chrome) or Microsoft (Edge). | **Private listening (Whisper)**: on the laptop, a little slower. |
+**Listening:** browser listening (most accurate for Nigerian English; audio goes to Google in Chrome or
+Microsoft in Edge) or private listening with Whisper (on the laptop, a little slower).
 
-**Setting up the premium voice:** put a Gemini API key (from https://aistudio.google.com/apikey) in
-`apps/staff-app/.env.local` as `GEMINI_API_KEY=…` (see `.env.example`; the file is git-ignored) and
-restart the app. The key is read only by the small server endpoint in `server/ttsProxy.ts`
-(`/api/tts`), which runs inside the dev and preview servers; it never reaches the browser.
+**Free-tier limits:** Google's free tier allows only a few voice requests a day per model
+(`gemini-3.8-flash-tts`: 10 a day), and each spoken message is one request. The server
+(`server/ttsProxy.ts`) therefore works through four Gemini voice models, best first, moving to the next
+when one's allowance runs out: that is roughly enough for one or two demo conversations a day. For
+regular demos or a pilot, enable billing on the Google key (pay as you go: roughly a few US cents per
+conversation; set a budget in Google Cloud). On the free tier Google may use what is sent to improve its
+products, so demos use made-up details only. No Gemini voice has a Nigerian accent yet.
 
-**Careful:** on Google's free tier, what is sent may be used to improve Google's products, so demos use
-made-up details only. No Gemini voice has a Nigerian accent yet. If the premium voice fails, is slow
-to start (over 9 s) or its free allowance runs out, the browser voice says that message instead.
+**Setting up:** put a Gemini API key (https://aistudio.google.com/apikey) in `apps/staff-app/.env.local`
+as `GEMINI_API_KEY=…` (see `.env.example`; the file is git-ignored) and restart the app. The key is read
+only by the `/api/tts` endpoint in `server/ttsProxy.ts`, inside the dev and preview servers; it never
+reaches the browser. Production needs the same endpoint in the real backend, and the cross-origin
+isolation headers in `vite.config.ts` (used by private listening). A pilot still needs a bank-approved
+speech service (PRD v1.2 §9).
 
 Numbers are read the way people say them (phone and account numbers digit by digit in groups) and
-emails as "ada at gmail dot com" (`features/voice/speakable.ts`). Works in **Edge or Chrome on
-`localhost`**. Production hosting must provide the `/api/tts` endpoint in the real backend and send the
-cross-origin-isolation headers in `vite.config.ts`. A pilot still needs a bank-approved speech service
-(PRD v1.2 §9).
+emails as "ada at gmail dot com" (`features/voice/speakable.ts`).
 
 ## Rules it demonstrates
 
@@ -111,8 +117,8 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 | `data/workflow.ts` | The one workflow: fields, follow-up questions, which are critical. Also the demo staff and sample phrases. |
 | `features/assistant/agent.ts` | The assistant: greeting, questions, checks, read-back, corrections, other services. Returns a `Turn`, so a real AI service can replace it without touching the screens. |
 | `features/assistant/understand.ts` | Reads amounts, dates, phone and account numbers, emails and addresses from words. `redact()` runs first. |
-| `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `tone.ts` (delivery notes), `speakable.ts`, `tts/` (Gemini premium voice, browser voice, Kokoro worker, audio player), `stt/` (browser listening, microphone recorder, Whisper worker). |
-| `server/ttsProxy.ts` | The `/api/tts` endpoint that holds the Gemini key and streams audio to the browser. |
+| `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `tone.ts` (delivery notes), `speakable.ts`, `tts/` (Gemini voice, audio player), `stt/` (browser listening, microphone recorder, Whisper worker). |
+| `server/ttsProxy.ts` | The `/api/tts` endpoint: holds the Gemini key, streams audio to the browser, and switches model when a free allowance runs out. |
 | `features/request/` | `requestOps.ts` (applying a turn, confirmation rules), `fields.ts` (display, needs-check, blockers). |
 | `features/bank/mockBank.ts` | Mock bank system with idempotency keys. |
 | `ui/atoms/` | `StatusBadge`, `FieldInput`. |

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { fieldDef, WORKFLOW } from '../../data/workflow'
-import { getVoiceSettings, setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
+import { useStoreValue } from '../../features/voice/modelStatus'
+import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
+import { geminiState } from '../../features/voice/tts/geminiTts'
 import { canListen, canSpeak, useVoice } from '../../features/voice/useVoice'
 import VoiceSettings from './VoiceSettings'
 import { awaitingCustomer, quickReplies } from '../../features/assistant/agent'
@@ -25,10 +27,21 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
   const { converse } = useStore()
   const voice = useVoice()
   const voiceSettings = useVoiceSettings()
+  const premium = useStoreValue(geminiState)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [text, setText] = useState('')
   // Sound on/off is remembered on this laptop, like the other voice settings.
   const sound = canSpeak && voiceSettings.sound
+  // With no fallback voice, say plainly when Assisa can't speak, so nobody wonders why it went quiet.
+  const voiceNotice = !sound
+    ? null
+    : premium.configured === false
+      ? 'Voice isn’t set up on this laptop, so Assisa’s messages are shown as text.'
+      : premium.limited
+        ? 'Voice is resting (free allowance used up), so Assisa’s messages are shown as text for now.'
+        : premium.lastFailed
+          ? 'Couldn’t reach the voice service, so that message was shown as text.'
+          : null
   const list = useRef<HTMLOListElement>(null)
 
   // Assistant messages up to this id are shown. On reopening a draft, what came after the
@@ -100,8 +113,9 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
             // on when speech ends (or after as long as it should reasonably take), so a browser with
             // no working voices never leaves the conversation stuck.
             await new Promise<void>((done) => {
-              // The premium voice streams from the internet and can take a few seconds to start.
-              const startWait = getVoiceSettings().speak === 'gemini' ? 9500 : 2500
+              // The voice streams from the internet and can take a few seconds to start. If it can't
+              // speak at all, speak() finishes at once and the message simply appears.
+              const startWait = 9500
               const show = window.setTimeout(() => reveal(next.id), startWait)
               const cap = window.setTimeout(done, startWait + next.text.length * 90)
               const finish = () => {
@@ -217,6 +231,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
 
       <footer className="chat-foot">
         {voice.error && <p className="chat-error" role="alert">{voice.error}</p>}
+        {voiceNotice && <p className="chat-notice" role="status">{voiceNotice}</p>}
         {waiting && replies.length > 0 && (
           <div className="replies" role="group" aria-label="Quick answers">
             {replies.map((r) => (

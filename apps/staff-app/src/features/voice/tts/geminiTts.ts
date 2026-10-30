@@ -20,23 +20,29 @@ const RATE = 24000
 export type GeminiState = {
   /** null until the server has been asked. */
   configured: boolean | null
-  /** The free allowance ran out (HTTP 429); the browser voice fills in. */
+  /** The free allowance ran out (HTTP 429): messages are shown as text until it resets. */
   limited: boolean
+  /** When `limited` was last seen, so the voice is tried again after a while. */
+  limitedAt: number
+  /** The last attempt failed (e.g. offline): that message was shown as text only. */
+  lastFailed: boolean
   failures: number
   /** How long the last message took to start speaking. */
   lastStartMs: number | null
 }
-export const geminiState = createStore<GeminiState>({ configured: null, limited: false, failures: 0, lastStartMs: null })
+export const geminiState = createStore<GeminiState>({ configured: null, limited: false, limitedAt: 0, lastFailed: false, failures: 0, lastStartMs: null })
 
 let probe: Promise<boolean> | null = null
 /** Ask the server whether the premium voice is set up (an API key is present). */
 export function probeGemini(): Promise<boolean> {
   probe ??= fetch('/api/tts/status')
-    .then((r) => (r.ok ? (r.json() as Promise<{ configured?: boolean }>) : { configured: false }))
-    .then((d) => !!d.configured)
-    .catch(() => false)
-    .then((configured) => {
-      geminiState.set({ ...geminiState.get(), configured })
+    .then((r) => (r.ok ? (r.json() as Promise<{ configured?: boolean; available?: number }>) : { configured: false }))
+    .catch(() => ({ configured: false, available: 0 }))
+    .then((d) => {
+      const configured = !!d.configured
+      // Every voice model's free allowance is used up for now.
+      const limited = configured && d.available === 0
+      geminiState.set({ ...geminiState.get(), configured, limited, limitedAt: limited ? Date.now() : 0 })
       return configured
     })
   return probe
@@ -104,10 +110,10 @@ async function fill(clip: Clip, id: string, text: string, style: string, voice: 
     }
     const res = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, style, voice }) })
     if (!res.ok || !res.body) {
-      if (res.status === 429) geminiState.set({ ...geminiState.get(), limited: true })
+      if (res.status === 429) geminiState.set({ ...geminiState.get(), limited: true, limitedAt: Date.now() })
       throw new Error(`voice service ${res.status}`)
     }
-    if (geminiState.get().limited) geminiState.set({ ...geminiState.get(), limited: false })
+    if (geminiState.get().limited || geminiState.get().lastFailed) geminiState.set({ ...geminiState.get(), limited: false, lastFailed: false })
     const reader = res.body.getReader()
     let carry: Uint8Array | null = null // an odd byte left over between network chunks
     for (;;) {
@@ -134,7 +140,7 @@ async function fill(clip: Clip, id: string, text: string, style: string, voice: 
     clip.failed = true
     clip.done = true
     clips.delete(id) // let a later attempt try again
-    geminiState.set({ ...geminiState.get(), failures: geminiState.get().failures + 1 })
+    geminiState.set({ ...geminiState.get(), lastFailed: true, failures: geminiState.get().failures + 1 })
     wake()
   }
 }

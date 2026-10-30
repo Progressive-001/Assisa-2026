@@ -1,41 +1,40 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { probeGpu } from './gpu'
 import { getVoiceSettings, useVoiceSettings } from './settings'
 import { speakable } from './speakable'
 import { canBrowserListen, listenWithBrowser } from './stt/browserStt'
 import { canRecord, recordAnswer } from './stt/micRecorder'
 import { loadWhisper, transcribe, whisperStatus } from './stt/whisperClient'
-import { canBrowserSpeak, speakWithBrowser, stopBrowserSpeech } from './tts/browserTts'
-import { geminiState, prepareGemini, playGemini, probeGemini } from './tts/geminiTts'
-import { cancelAll, generate, kokoroStatus, loadKokoro, noteSlow } from './tts/kokoroClient'
 import { styleFor } from './tone'
-import { playChunk, stopPlayback } from './tts/player'
+import { geminiState, prepareGemini, playGemini, probeGemini } from './tts/geminiTts'
+import { stopPlayback } from './tts/player'
 
-// One hook for the assistant's voice and ears. Which engines it uses comes from the voice settings:
-// - speaking: Kokoro (natural, on this laptop) or the browser's voice. While Kokoro downloads, the
-//   browser's voice fills in, so the assistant is never silent.
-// - listening: the browser's speech service (most accurate) or Whisper (private, on this laptop).
+// One hook for the assistant's voice and ears.
+// - Speaking: Gemini only. If it can't speak (not set up, offline, free allowance used up), the
+//   message is simply shown as text; the chat says the voice is unavailable.
+// - Listening: the browser's speech service (most accurate) or Whisper (private, on this laptop).
 
-export const canSpeak = canBrowserSpeak || typeof AudioContext !== 'undefined'
+export const canSpeak = typeof window !== 'undefined' && typeof AudioContext !== 'undefined'
 export const canListen = canBrowserListen || canRecord
 
-/** One sentence at a time: natural pauses, and long messages are never cut off. */
-const sentencesOf = (texts: string[]) =>
-  texts
-    .flatMap((t) => speakable(t).match(/[^.?!]+[.?!]+["”’)]*\s*|[^.?!]+$/g) ?? [t])
-    .map((s) => s.trim())
-    .filter(Boolean)
-
-/** If the private voice can't produce the first sentence within this time, the browser voice says the message instead. */
-const SLOW_MS = 3500
-/** The premium voice streams from the internet; a few seconds to start is normal (the typing dots cover it). */
-const PREMIUM_WAIT_MS = 9000
+/** The voice streams from the internet; a few seconds to start is normal (the typing dots cover it). */
+const START_WAIT_MS = 9000
 
 /** Options for one message. `keep`: it holds no personal details, so its audio may be kept on this laptop. */
 export type SpeakOptions = { keep?: boolean }
 
 /** Whisper sometimes "hears" sound effects in silence, like "[BLANK_AUDIO]" or "(music)". */
 const cleanTranscript = (text: string) => text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
+
+/** While the free allowance is used up, try again every few minutes (it may have reset). */
+const RETRY_LIMITED_MS = 5 * 60_000
+
+/** Gemini can speak right now. */
+const voiceAvailable = () => {
+  const s = geminiState.get()
+  if (s.limited && Date.now() - s.limitedAt > RETRY_LIMITED_MS) geminiState.set({ ...s, limited: false })
+  const now = geminiState.get()
+  return !!now.configured && !now.limited
+}
 
 export function useVoice() {
   const [listening, setListening] = useState(false)
@@ -49,8 +48,6 @@ export function useVoice() {
   const hush = useCallback(() => {
     run.current++
     stopPlayback()
-    cancelAll()
-    stopBrowserSpeech()
     setSpeaking(false)
     // Whoever was waiting for this speech to end gets told now, so nothing stays stuck.
     const done = pendingDone.current
@@ -58,12 +55,12 @@ export function useVoice() {
     done?.()
   }, [])
 
+  /** Speak one message. `onStart` fires when the voice begins; `onDone` when it ends, or at once if it can't speak. */
   const speak = useCallback(
     async (texts: string[], onDone?: () => void, onStart?: () => void, options: SpeakOptions = {}) => {
       hush()
       const token = run.current
-      const sentences = sentencesOf(texts)
-      const settings = getVoiceSettings()
+      const text = texts.join(' ').trim()
       let started = false
       const begin = () => {
         if (run.current !== token || started) return
@@ -81,52 +78,25 @@ export function useVoice() {
         setSpeaking(false)
         settle()
       }
-      if (!sentences.length) return finished()
+      if (!text) return finished()
+      if (geminiState.get().configured === null) await probeGemini()
+      if (run.current !== token) return
+      if (!voiceAvailable()) return finished() // shown as text only
 
-      if (settings.speak === 'gemini' && geminiState.get().configured && !geminiState.get().limited) {
-        // One clip per message, so the voice can carry its feeling across the whole message.
-        const text = texts.join(' ')
-        const clip = prepareGemini(speakable(text), styleFor(text), settings.geminiVoice, !!options.keep)
-        const result = await playGemini(clip, () => run.current === token, begin, PREMIUM_WAIT_MS)
-        if (result === 'stopped') return
-        if (result === 'done') return finished()
-        // 'failed' or 'slow': the browser voice says this message instead (below).
-      }
-
-      if (settings.speak === 'kokoro' && kokoroStatus.get().state === 'ready') {
-        // Ask for every sentence at once (the worker makes them in order) and play each as soon as it's ready.
-        const pending = sentences.map((s) => generate(s, settings.kokoroVoice))
-        pending.forEach((p) => p.catch(() => {}))
-        try {
-          // Speed guard: a customer shouldn't wait in silence. If the first sentence isn't ready in
-          // time, drop the natural voice for this message and let the browser voice say it.
-          const first = await Promise.race([pending[0], new Promise<'slow'>((r) => window.setTimeout(() => r('slow'), SLOW_MS))])
-          if (run.current !== token) return
-          if (first === 'slow') {
-            cancelAll()
-            noteSlow()
-            throw new Error('slow')
-          }
-          let last: Promise<void> = Promise.resolve()
-          for (const p of pending) {
-            const audio = await p
-            if (run.current !== token) return
-            begin()
-            last = playChunk(audio.samples, audio.rate)
-          }
-          await last
-          return finished()
-        } catch {
-          if (run.current !== token) return // stopped on purpose
-          // The natural voice failed or was too slow: fall back to the browser's voice below.
-        }
-      }
-      if (settings.speak === 'kokoro') loadKokoro()
-      await speakWithBrowser(sentences, settings.browserVoice, begin)
-      finished()
+      // One clip per message, so the voice can carry its feeling across the whole message.
+      const settings = getVoiceSettings()
+      const clip = prepareGemini(speakable(text), styleFor(text), settings.geminiVoice, !!options.keep)
+      const result = await playGemini(clip, () => run.current === token, begin, START_WAIT_MS)
+      if (result !== 'stopped') finished()
     },
     [hush],
   )
+
+  /** Start preparing a message's audio before it is spoken, so it plays sooner. */
+  const prepare = useCallback((text: string, options: SpeakOptions = {}) => {
+    if (!voiceAvailable()) return
+    prepareGemini(speakable(text), styleFor(text), getVoiceSettings().geminiVoice, !!options.keep)
+  }, [])
 
   const stop = useCallback(() => stopEars.current?.(), [])
 
@@ -190,30 +160,19 @@ export function useVoice() {
     () => () => {
       run.current++
       stopPlayback()
-      cancelAll()
-      stopBrowserSpeech()
       stopEars.current?.()
     },
     [],
   )
 
-  /** Start preparing messages' audio before they are spoken (premium voice only), so they play sooner. */
-  const prepare = useCallback((text: string, options: SpeakOptions = {}) => {
-    const settings = getVoiceSettings()
-    if (settings.speak !== 'gemini' || !geminiState.get().configured || geminiState.get().limited) return
-    prepareGemini(speakable(text), styleFor(text), settings.geminiVoice, !!options.keep)
-  }, [])
-
   return { listening, speaking, interim, error, listen, stop, speak, hush, prepare }
 }
 
-/** Start downloading the chosen on-device models in the background, so they're ready when needed. */
+/** Check the voice is set up, and start downloading private listening if chosen, as soon as staff sign in. */
 export function useVoicePreload() {
   const settings = useVoiceSettings()
   useEffect(() => {
     void probeGemini()
-    void probeGpu()
-    if (settings.speak === 'kokoro') loadKokoro()
     if (settings.listen === 'whisper') loadWhisper()
-  }, [settings.speak, settings.listen])
+  }, [settings.listen])
 }
