@@ -7,8 +7,8 @@ Staff-reviewed, customer-confirmed, accessibility-first.
 > People shouldn't have to understand how an institution works in order to get help from it.
 
 **Repo:** [Progressive-001/Assista-2026](https://github.com/Progressive-001/Assista-2026) (private)
-**Status (28 Oct 2026):** PRD v1.2 consolidated · Design System v0.1 built · Landing page
-built · Staff app scaffolded.
+**Status (30 Oct 2026):** PRD v1.2 consolidated · Design System v0.1 built · Landing site
+built · Staff app prototype built (synthetic data, mock bank).
 
 ## Repository map
 
@@ -25,7 +25,7 @@ Assista-2026/
 │   └── package.json
 ├── apps/
 │   ├── landing/                ← pilot pitch page
-│   └── staff-app/              ← scaffold for the staff prototype
+│   └── staff-app/              ← staff prototype (synthetic data, mock bank)
 └── docs/
     ├── prd/                    Assista_PRD_v1.2.md is the current baseline
     └── deliverables/           historical addendum, stories/backlog, pilot summary
@@ -36,7 +36,8 @@ Assista-2026/
 1. **Design system** — tokens and style guide. ✅ Done (Hybrid Linear: dark precision staff
    console + light accessible customer screens).
 2. **Landing / pilot pitch page** — ✅ Built; uses shared design-system tokens.
-3. **Staff-app scaffold** — ✅ Built. The full staff-app prototype remains a later step.
+3. **Staff-app prototype** — ✅ Built: one complete assisted complaint flow on synthetic data,
+   with a mock bank system and a printable form. See `apps/staff-app/README.md`.
 
 ## Development
 
