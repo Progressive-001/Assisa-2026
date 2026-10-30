@@ -60,34 +60,33 @@ can replace `respond()` later without changing the screens.
 
 ### Voice
 
-**Speaking: Google Gemini only** (warm, expressive). There is no other voice: if Gemini can't speak
-(not set up, offline, or its allowance is used up), Assisa's messages appear as text and the chat says
-so. Each message gets a delivery note from its content (`features/voice/tone.ts`): sympathetic for
-problems, welcoming for greetings, reassuring for good news, attentive for checks. Six voices in
-**Voice settings**; "Sulafat" (warm) by default. Audio streams, so a message starts in about 3–5 s
-(covered by the typing dots); upcoming messages are prepared while earlier ones play; lines with no
-personal details are kept on the laptop and play instantly next time.
+Set in **Voice settings** (chat header), remembered on the laptop.
 
-**Listening:** browser listening (most accurate for Nigerian English; audio goes to Google in Chrome or
-Microsoft in Edge) or private listening with Whisper (on the laptop, a little slower).
+| | Default | Alternatives |
+|---|---|---|
+| **Speaking** | **OpenAI voice** (`gpt-4o-mini-tts`): expressive, follows written instructions. Each message gets a delivery note from its content (`features/voice/tone.ts`: sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks), plus "warm, natural Nigerian English accent; calm, unhurried pace". Voice "marin" by default (OpenAI's recommended best quality). Paid per use, roughly a few US cents a conversation. | **Google Gemini voice**: warm and expressive, but its free tier allows only a few messages a day; the server works through four Gemini models as allowances run out. |
+| **Listening** | **OpenAI listening** (`gpt-transcribe`): records one answer (stops when the customer pauses), sends it as a short WAV with hints for local words (naira, POS, BVN, Ikoyi…). About half a US cent a minute. | **Browser listening** (free; audio goes to Google or Microsoft), **private listening** with Whisper (on the laptop, slower). |
 
-**Free-tier limits:** Google's free tier allows only a few voice requests a day per model
-(`gemini-3.8-flash-tts`: 10 a day), and each spoken message is one request. The server
-(`server/ttsProxy.ts`) therefore works through four Gemini voice models, best first, moving to the next
-when one's allowance runs out: that is roughly enough for one or two demo conversations a day. For
-regular demos or a pilot, enable billing on the Google key (pay as you go: roughly a few US cents per
-conversation; set a budget in Google Cloud). On the free tier Google may use what is sent to improve its
-products, so demos use made-up details only. No Gemini voice has a Nigerian accent yet.
+**No fallback voice.** If the chosen voice can't speak (not set up, offline, no credit or allowance
+left), Assisa's messages appear as text at once and the chat says why. If OpenAI listening refuses,
+the browser's listening stands in.
 
-**Setting up:** put a Gemini API key (https://aistudio.google.com/apikey) in `apps/staff-app/.env.local`
-as `GEMINI_API_KEY=…` (see `.env.example`; the file is git-ignored) and restart the app. The key is read
-only by the `/api/tts` endpoint in `server/ttsProxy.ts`, inside the dev and preview servers; it never
-reaches the browser. Production needs the same endpoint in the real backend, and the cross-origin
-isolation headers in `vite.config.ts` (used by private listening). A pilot still needs a bank-approved
-speech service (PRD v1.2 §9).
+**Saving credit.** Messages stream, so speech starts quickly; upcoming messages are prepared while
+earlier ones play; standard lines with no personal details (greeting, questions) are kept on the
+laptop and never paid for twice. Automated tests run with sound off, and **practice mode**
+(`VOICE_MOCK=1`) answers every voice and listening call with a stand-in, so testing spends nothing.
 
-Numbers are read the way people say them (phone and account numbers digit by digit in groups) and
-emails as "ada at gmail dot com" (`features/voice/speakable.ts`).
+**Setting up.** Put the keys in `apps/staff-app/.env.local` (git-ignored; see `.env.example`):
+`OPENAI_API_KEY=sk-…` and optionally `GEMINI_API_KEY=…`, then restart the app. They are read only by
+the server endpoints in `server/voiceProxy.ts` (`/api/voice/status`, `/api/tts`, `/api/stt`), inside
+the dev and preview servers; they never reach the browser. OpenAI doesn't train on API data by
+default (it keeps it up to 30 days for abuse checks). **Note:** OpenAI retires `gpt-4o-mini-tts` on
+6 January 2027 (replacement: its realtime models); switch before then.
+
+Production needs the same endpoints in the real backend, and the cross-origin-isolation headers in
+`vite.config.ts` (used by private listening). A pilot still needs a bank-approved speech service (PRD
+v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail dot com"
+(`features/voice/speakable.ts`).
 
 ## Rules it demonstrates
 
@@ -117,8 +116,8 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 | `data/workflow.ts` | The one workflow: fields, follow-up questions, which are critical. Also the demo staff and sample phrases. |
 | `features/assistant/agent.ts` | The assistant: greeting, questions, checks, read-back, corrections, other services. Returns a `Turn`, so a real AI service can replace it without touching the screens. |
 | `features/assistant/understand.ts` | Reads amounts, dates, phone and account numbers, emails and addresses from words. `redact()` runs first. |
-| `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `tone.ts` (delivery notes), `speakable.ts`, `tts/` (Gemini voice, audio player), `stt/` (browser listening, microphone recorder, Whisper worker). |
-| `server/ttsProxy.ts` | The `/api/tts` endpoint: holds the Gemini key, streams audio to the browser, and switches model when a free allowance runs out. |
+| `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `tone.ts` (delivery notes), `speakable.ts`, `tts/cloudTts.ts` (OpenAI and Gemini voices, streaming, caching), `tts/player.ts`, `stt/` (OpenAI listening, browser listening, microphone recorder, Whisper worker). |
+| `server/voiceProxy.ts` | The voice endpoints: hold the API keys, stream speech from OpenAI or Gemini, transcribe answers with OpenAI, and practice mode for tests. |
 | `features/request/` | `requestOps.ts` (applying a turn, confirmation rules), `fields.ts` (display, needs-check, blockers). |
 | `features/bank/mockBank.ts` | Mock bank system with idempotency keys. |
 | `ui/atoms/` | `StatusBadge`, `FieldInput`. |

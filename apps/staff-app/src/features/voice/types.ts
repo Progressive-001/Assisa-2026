@@ -1,10 +1,14 @@
-/** Which engine listens: the browser's speech service (most accurate) or Whisper (private, on this laptop). */
-export type ListenEngine = 'browser' | 'whisper'
+import type { Provider } from './tts/cloudTts'
+
+/** Which engine listens: OpenAI (accurate, paid), the browser's speech service, or Whisper (private, on this laptop). */
+export type ListenEngine = 'openai' | 'browser' | 'whisper'
 
 export type VoiceSettings = {
-  /** Read the assistant's messages aloud (always with the premium voice, Gemini). */
+  /** Read the assistant's messages aloud. */
   sound: boolean
-  /** Which Gemini voice speaks. */
+  /** Which service's voice speaks. There is no fallback voice: if it can't speak, messages show as text. */
+  provider: Provider
+  openaiVoice: string
   geminiVoice: string
   listen: ListenEngine
 }

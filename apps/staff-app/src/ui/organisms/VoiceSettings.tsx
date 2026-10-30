@@ -2,7 +2,7 @@ import { describeStatus, useStoreValue } from '../../features/voice/modelStatus'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { canBrowserListen } from '../../features/voice/stt/browserStt'
 import { whisperStatus } from '../../features/voice/stt/whisperClient'
-import { GEMINI_VOICES, geminiState } from '../../features/voice/tts/geminiTts'
+import { isResting, PROVIDER_NAMES, VOICES, voiceState, type Provider } from '../../features/voice/tts/cloudTts'
 
 type Props = {
   onPreview: (text: string) => void
@@ -11,22 +11,38 @@ type Props = {
 
 const SAMPLE = 'Good morning, and welcome. I’m Assisa, and I’m here to help you with your complaint.'
 
+const ABOUT: Record<Provider, { title: string; tag: string; note: string }> = {
+  openai: {
+    title: 'OpenAI voice',
+    tag: 'expressive · follows tone and accent · recommended',
+    note: 'Paid per use (a few cents a conversation). Not used to train OpenAI’s models.',
+  },
+  gemini: {
+    title: 'Google Gemini voice',
+    tag: 'warm · expressive · free but limited',
+    note: 'Free tier: only a few messages a day, and Google may use the text to improve its products.',
+  },
+}
+
 // Voice settings for this laptop: which voice Assisa speaks with, and how it listens.
 export default function VoiceSettings({ onPreview, onClose }: Props) {
   const settings = useVoiceSettings()
-  const premium = useStoreValue(geminiState)
+  const service = useStoreValue(voiceState)
   const whisper = useStoreValue(whisperStatus)
 
-  // The voice's state, in plain words.
-  const status = (() => {
-    if (premium.configured === null) return 'Checking the voice service…'
-    if (!premium.configured) return 'Not set up yet: add GEMINI_API_KEY to apps/staff-app/.env.local, then restart the app. Until then, messages are shown as text only.'
-    if (premium.limited) return 'Resting: the free allowance is used up for now. Messages are shown as text only until it resets.'
-    if (premium.lastFailed) return 'Couldn’t reach the voice service just now (check the internet). The last message was shown as text only.'
-    const start = premium.lastStartMs !== null ? ` Last message started in ${(premium.lastStartMs / 1000).toFixed(1)}s.` : ''
-    return `Ready.${start}`
-  })()
-  const ready = !!premium.configured && !premium.limited
+  // A provider's state, in plain words.
+  const statusOf = (p: Provider) => {
+    if (service.configured === null) return 'Checking…'
+    if (!service.configured[p]) return `Not set up: add ${p === 'openai' ? 'OPENAI_API_KEY' : 'GEMINI_API_KEY'} to apps/staff-app/.env.local, then restart the app.`
+    if (isResting(p)) return p === 'openai' ? 'Refused just now (check the credit). Messages show as text; it’s tried again in a few minutes.' : 'Free allowance used up for now. Messages show as text until it resets.'
+    if (service.mock) return 'Practice mode: a stand-in sound, no credit used.'
+    return 'Ready.'
+  }
+
+  const chosen = settings.provider
+  const ready = !!service.configured?.[chosen] && !isResting(chosen)
+  const voiceKey = chosen === 'openai' ? 'openaiVoice' : 'geminiVoice'
+  const openaiListening = !!service.configured?.openai
 
   return (
     <div className="vs" role="dialog" aria-label="Voice settings">
@@ -37,43 +53,58 @@ export default function VoiceSettings({ onPreview, onClose }: Props) {
 
       <fieldset className="vs-group">
         <legend>How Assisa sounds</legend>
-        <p className={`vs-now${ready ? '' : ' is-warn'}`} aria-live="polite">
-          <b>Premium human voice</b> (Google Gemini): warm and expressive.
-          <br />
-          {status}
-        </p>
+        {(['openai', 'gemini'] as Provider[]).map((p) => (
+          <label key={p} className={`vs-option${chosen === p ? ' is-on' : ''}${service.configured?.[p] === false ? ' is-off' : ''}`}>
+            <input type="radio" name="speak" disabled={service.configured?.[p] === false} checked={chosen === p} onChange={() => setVoiceSettings({ provider: p })} />
+            <span>
+              <b>{ABOUT[p].title}</b> <em>{ABOUT[p].tag}</em>
+              <small>{statusOf(p)} {ABOUT[p].note}</small>
+            </span>
+          </label>
+        ))}
         <select
           className="vs-select"
-          aria-label="Voice"
-          value={settings.geminiVoice}
-          disabled={!premium.configured}
-          onChange={(e) => setVoiceSettings({ geminiVoice: e.target.value })}
+          aria-label={`${PROVIDER_NAMES[chosen]} voice`}
+          value={settings[voiceKey]}
+          disabled={!service.configured?.[chosen]}
+          onChange={(e) => setVoiceSettings({ [voiceKey]: e.target.value })}
         >
-          {GEMINI_VOICES.map((v) => <option key={v.id} value={v.id}>{v.name}: {v.about}</option>)}
+          {VOICES[chosen].map((v) => <option key={v.id} value={v.id}>{v.name}: {v.about}</option>)}
         </select>
         <button type="button" className="vs-preview" disabled={!ready} onClick={() => onPreview(SAMPLE)}>▶ Hear a sample</button>
-        <p className="vs-note">Free tier: Google may use the text to improve its products, so use made-up details only.</p>
+        <p className="vs-note">No fallback voice: if the chosen voice can’t speak, Assisa’s messages appear as text.</p>
       </fieldset>
 
       <fieldset className="vs-group">
         <legend>How Assisa listens</legend>
+        <label className={`vs-option${settings.listen === 'openai' ? ' is-on' : ''}${service.configured?.openai === false ? ' is-off' : ''}`}>
+          <input type="radio" name="listen" disabled={service.configured?.openai === false} checked={settings.listen === 'openai'} onChange={() => setVoiceSettings({ listen: 'openai' })} />
+          <span>
+            <b>OpenAI listening</b> <em>most accurate · knows local words · recommended</em>
+            <small>
+              {openaiListening
+                ? 'About half a US cent per minute. Hints for naira, POS, BVN, Ikoyi and similar words.'
+                : 'Not set up: add OPENAI_API_KEY to apps/staff-app/.env.local. Until then the browser’s listening is used.'}
+            </small>
+          </span>
+        </label>
         <label className={`vs-option${settings.listen === 'browser' ? ' is-on' : ''}${canBrowserListen ? '' : ' is-off'}`}>
           <input type="radio" name="listen" disabled={!canBrowserListen} checked={settings.listen === 'browser'} onChange={() => setVoiceSettings({ listen: 'browser' })} />
           <span>
-            <b>Browser listening</b> <em>most accurate · fastest</em>
+            <b>Browser listening</b> <em>free · fast</em>
             <small>{canBrowserListen ? 'Audio goes to Google (Chrome) or Microsoft (Edge). Made-up details only.' : 'Not available in this browser. Use Chrome or Edge.'}</small>
           </span>
         </label>
         <label className={`vs-option${settings.listen === 'whisper' ? ' is-on' : ''}`}>
           <input type="radio" name="listen" checked={settings.listen === 'whisper'} onChange={() => setVoiceSettings({ listen: 'whisper' })} />
           <span>
-            <b>Private listening</b> (Whisper) <em>audio stays on this laptop · a little slower</em>
+            <b>Private listening</b> (Whisper) <em>audio stays on this laptop · slower</em>
             <small>{describeStatus(whisper, 'Ready')}</small>
           </span>
         </label>
       </fieldset>
 
-      <p className="vs-note">Downloads happen once and are kept by the browser. Nothing about the customer is stored.</p>
+      <p className="vs-note">Nothing about the customer is stored. Standard lines (greeting, questions) are kept on this laptop so they don’t cost anything again.</p>
     </div>
   )
 }

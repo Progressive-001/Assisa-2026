@@ -1,17 +1,19 @@
 import { useSyncExternalStore } from 'react'
-import { canBrowserListen } from './stt/browserStt'
 import type { VoiceSettings } from './types'
 
 // Voice settings are a device preference (not request data), so they may be remembered in
 // localStorage. Every read and write is guarded: storage can be blocked.
 
-// v5: Gemini is now the only speaking voice.
-const KEY = 'assisa.voice.v5'
+// v6: OpenAI is now the default voice and listening (Gemini stays as a second voice).
+const KEY = 'assisa.voice.v6'
 
 const DEFAULTS: VoiceSettings = {
   sound: true,
+  provider: 'openai',
+  openaiVoice: 'marin',
   geminiVoice: 'Sulafat',
-  listen: canBrowserListen ? 'browser' : 'whisper',
+  // OpenAI listening when it is set up (checked when listening starts); otherwise the browser's.
+  listen: 'openai',
 }
 
 function read(): VoiceSettings {

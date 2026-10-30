@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { fieldDef, WORKFLOW } from '../../data/workflow'
 import { useStoreValue } from '../../features/voice/modelStatus'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
-import { geminiState } from '../../features/voice/tts/geminiTts'
+import { isResting, PROVIDER_NAMES, voiceState } from '../../features/voice/tts/cloudTts'
 import { canListen, canSpeak, useVoice } from '../../features/voice/useVoice'
 import VoiceSettings from './VoiceSettings'
 import { awaitingCustomer, quickReplies } from '../../features/assistant/agent'
@@ -27,19 +27,22 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
   const { converse } = useStore()
   const voice = useVoice()
   const voiceSettings = useVoiceSettings()
-  const premium = useStoreValue(geminiState)
+  const service = useStoreValue(voiceState)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [text, setText] = useState('')
   // Sound on/off is remembered on this laptop, like the other voice settings.
   const sound = canSpeak && voiceSettings.sound
   // With no fallback voice, say plainly when Assisa can't speak, so nobody wonders why it went quiet.
-  const voiceNotice = !sound
+  const provider = voiceSettings.provider
+  const voiceNotice = !sound || !service.configured
     ? null
-    : premium.configured === false
-      ? 'Voice isn’t set up on this laptop, so Assisa’s messages are shown as text.'
-      : premium.limited
-        ? 'Voice is resting (free allowance used up), so Assisa’s messages are shown as text for now.'
-        : premium.lastFailed
+    : !service.configured[provider]
+      ? `The ${PROVIDER_NAMES[provider]} voice isn’t set up on this laptop, so Assisa’s messages are shown as text.`
+      : isResting(provider)
+        ? provider === 'openai'
+          ? 'The voice is unavailable (check the OpenAI credit), so Assisa’s messages are shown as text for now.'
+          : 'The voice is resting (free allowance used up), so Assisa’s messages are shown as text for now.'
+        : service.lastFailed
           ? 'Couldn’t reach the voice service, so that message was shown as text.'
           : null
   const list = useRef<HTMLOListElement>(null)
@@ -266,7 +269,9 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
           <p className="chat-note">
             {voiceSettings.listen === 'whisper'
               ? 'Listening runs privately on this laptop. Made-up details only in this prototype.'
-              : 'Listening uses your browser’s speech service (Google or Microsoft). Made-up details only, never a real customer.'}
+              : voiceSettings.listen === 'openai' && service.configured?.openai
+                ? 'Listening and voice use OpenAI. Made-up details only, never a real customer.'
+                : 'Listening uses your browser’s speech service (Google or Microsoft). Made-up details only, never a real customer.'}
           </p>
         )}
       </footer>

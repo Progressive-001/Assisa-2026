@@ -2,16 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getVoiceSettings, useVoiceSettings } from './settings'
 import { speakable } from './speakable'
 import { canBrowserListen, listenWithBrowser } from './stt/browserStt'
+import { ListeningUnavailable, transcribeCloud } from './stt/cloudStt'
 import { canRecord, recordAnswer } from './stt/micRecorder'
 import { loadWhisper, transcribe, whisperStatus } from './stt/whisperClient'
 import { styleFor } from './tone'
-import { geminiState, prepareGemini, playGemini, probeGemini } from './tts/geminiTts'
+import { canUse, playSpeech, prepareSpeech, probeVoice, voiceState, type Provider } from './tts/cloudTts'
 import { stopPlayback } from './tts/player'
+import type { VoiceSettings } from './types'
 
 // One hook for the assistant's voice and ears.
-// - Speaking: Gemini only. If it can't speak (not set up, offline, free allowance used up), the
-//   message is simply shown as text; the chat says the voice is unavailable.
-// - Listening: the browser's speech service (most accurate) or Whisper (private, on this laptop).
+// - Speaking: the chosen cloud voice (OpenAI or Gemini). There is no fallback voice: if it can't speak
+//   (not set up, offline, no credit or allowance left), the message is simply shown as text, and the
+//   chat says why.
+// - Listening: OpenAI (accurate), the browser's speech service, or Whisper (private, on this laptop).
 
 export const canSpeak = typeof window !== 'undefined' && typeof AudioContext !== 'undefined'
 export const canListen = canBrowserListen || canRecord
@@ -25,16 +28,11 @@ export type SpeakOptions = { keep?: boolean }
 /** Whisper sometimes "hears" sound effects in silence, like "[BLANK_AUDIO]" or "(music)". */
 const cleanTranscript = (text: string) => text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
 
-/** While the free allowance is used up, try again every few minutes (it may have reset). */
-const RETRY_LIMITED_MS = 5 * 60_000
+const voiceFor = (s: VoiceSettings, p: Provider) => (p === 'openai' ? s.openaiVoice : s.geminiVoice)
 
-/** Gemini can speak right now. */
-const voiceAvailable = () => {
-  const s = geminiState.get()
-  if (s.limited && Date.now() - s.limitedAt > RETRY_LIMITED_MS) geminiState.set({ ...s, limited: false })
-  const now = geminiState.get()
-  return !!now.configured && !now.limited
-}
+/** When OpenAI listening last refused (no credit, not set up); the browser's listening stands in for a while. */
+let openaiListenRestingAt = 0
+const OPENAI_LISTEN_REST_MS = 5 * 60_000
 
 export function useVoice() {
   const [listening, setListening] = useState(false)
@@ -79,14 +77,14 @@ export function useVoice() {
         settle()
       }
       if (!text) return finished()
-      if (geminiState.get().configured === null) await probeGemini()
+      if (voiceState.get().configured === null) await probeVoice()
       if (run.current !== token) return
-      if (!voiceAvailable()) return finished() // shown as text only
+      const settings = getVoiceSettings()
+      if (!canUse(settings.provider)) return finished() // shown as text only
 
       // One clip per message, so the voice can carry its feeling across the whole message.
-      const settings = getVoiceSettings()
-      const clip = prepareGemini(speakable(text), styleFor(text), settings.geminiVoice, !!options.keep)
-      const result = await playGemini(clip, () => run.current === token, begin, START_WAIT_MS)
+      const clip = prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep)
+      const result = await playSpeech(clip, () => run.current === token, begin, START_WAIT_MS)
       if (result !== 'stopped') finished()
     },
     [hush],
@@ -94,11 +92,54 @@ export function useVoice() {
 
   /** Start preparing a message's audio before it is spoken, so it plays sooner. */
   const prepare = useCallback((text: string, options: SpeakOptions = {}) => {
-    if (!voiceAvailable()) return
-    prepareGemini(speakable(text), styleFor(text), getVoiceSettings().geminiVoice, !!options.keep)
+    const settings = getVoiceSettings()
+    if (!canUse(settings.provider)) return
+    prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep)
   }, [])
 
   const stop = useCallback(() => stopEars.current?.(), [])
+
+  /** Listen with the browser's speech service (also the stand-in when OpenAI listening is unavailable). */
+  const listenBrowser = useCallback((onFinal: (text: string) => void) => {
+    setListening(true)
+    stopEars.current = listenWithBrowser({
+      onInterim: setInterim,
+      onFinal,
+      onError: setError,
+      onEnd: () => {
+        setListening(false)
+        setInterim('')
+        stopEars.current = null
+      },
+    })
+  }, [])
+
+  /** Record one answer from the microphone, then turn it into text with `toText`. */
+  const listenRecorded = useCallback(
+    (onFinal: (text: string) => void, toText: (audio: Float32Array) => Promise<string>, onUnavailable?: () => void) => {
+      const recording = recordAnswer({ onSpeechStart: () => setInterim('Listening…') })
+      setListening(true)
+      stopEars.current = recording.stop
+      recording.done
+        .then(async (audio) => {
+          stopEars.current = null
+          if (!audio) return
+          setInterim('Understanding…')
+          const text = cleanTranscript(await toText(audio))
+          if (text) onFinal(text)
+          else setError('Sorry, I didn’t catch that. Please try again, or type.')
+        })
+        .catch((e: unknown) => {
+          if (e instanceof ListeningUnavailable && onUnavailable) return onUnavailable()
+          setError('Microphone access is blocked, or the recording failed. Allow the microphone, or type instead.')
+        })
+        .finally(() => {
+          setListening(false)
+          setInterim('')
+        })
+    },
+    [],
+  )
 
   const listen = useCallback(
     (onFinal: (text: string) => void) => {
@@ -108,20 +149,19 @@ export function useVoice() {
       setInterim('')
       const settings = getVoiceSettings()
 
-      if (settings.listen === 'browser' && canBrowserListen) {
-        setListening(true)
-        stopEars.current = listenWithBrowser({
-          onInterim: setInterim,
-          onFinal,
-          onError: setError,
-          onEnd: () => {
-            setListening(false)
-            setInterim('')
-            stopEars.current = null
-          },
-        })
-        return
+      if (settings.listen === 'openai') {
+        const resting = Date.now() - openaiListenRestingAt < OPENAI_LISTEN_REST_MS
+        if (voiceState.get().configured?.openai && canRecord && !resting) {
+          return listenRecorded(onFinal, transcribeCloud, () => {
+            openaiListenRestingAt = Date.now()
+            setError('OpenAI listening isn’t available right now (check the credit). Tap the microphone again to use the browser’s listening, or type.')
+          })
+        }
+        // Not set up: the browser's listening instead.
+        if (canBrowserListen) return listenBrowser(onFinal)
       }
+
+      if (settings.listen === 'browser' && canBrowserListen) return listenBrowser(onFinal)
 
       // Private listening with Whisper.
       const status = whisperStatus.get()
@@ -134,25 +174,9 @@ export function useVoice() {
         )
         return
       }
-      const recording = recordAnswer({ onSpeechStart: () => setInterim('Listening…') })
-      setListening(true)
-      stopEars.current = recording.stop
-      recording.done
-        .then(async (audio) => {
-          stopEars.current = null
-          if (!audio) return
-          setInterim('Understanding…')
-          const text = cleanTranscript(await transcribe(audio))
-          if (text) onFinal(text)
-          else setError('Sorry, I didn’t catch that. Please try again, or type.')
-        })
-        .catch(() => setError('Microphone access is blocked, or the recording failed. Allow the microphone, or type instead.'))
-        .finally(() => {
-          setListening(false)
-          setInterim('')
-        })
+      listenRecorded(onFinal, transcribe)
     },
-    [hush],
+    [hush, listenBrowser, listenRecorded],
   )
 
   // Stop everything when the screen goes away.
@@ -168,11 +192,11 @@ export function useVoice() {
   return { listening, speaking, interim, error, listen, stop, speak, hush, prepare }
 }
 
-/** Check the voice is set up, and start downloading private listening if chosen, as soon as staff sign in. */
+/** Check which voice services are set up, and start downloading private listening if chosen, as soon as staff sign in. */
 export function useVoicePreload() {
   const settings = useVoiceSettings()
   useEffect(() => {
-    void probeGemini()
+    void probeVoice()
     if (settings.listen === 'whisper') loadWhisper()
   }, [settings.listen])
 }

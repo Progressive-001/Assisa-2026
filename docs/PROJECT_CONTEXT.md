@@ -151,7 +151,7 @@ npx tsc -b && npx oxlint src && npx vite build
    - **Form upload:** institutions add their forms by upload, and a person approves the field mapping.
 
    It also lists the business-model questions and a discovery checklist. A self-serve public version is parked.
-3. **Staff app prototype: built, with a conversational assistant and natural voice.** The customer talks with Assisa (voice, text or tap); staff watch the bank's form fill in. Speaking: Google Gemini only (warm, expressive; free tier allows only a few requests a day, so the server rotates through four Gemini voice models; billing recommended for regular demos); listening: the browser's service or Whisper (private). See `apps/staff-app/README.md`. Next: demos and usability sessions, then decide what a real backend needs.
+3. **Staff app prototype: built, with a conversational assistant and natural voice.** The customer talks with Assisa (voice, text or tap); staff watch the bank's form fill in. Speaking: OpenAI's expressive voice (default; paid per use, instructions for tone and a Nigerian English accent) or Google Gemini (free but only a few messages a day), no fallback voice; listening: OpenAI's gpt-transcribe (default), the browser's service, or Whisper (private). Automated tests never spend API credit (sound off, or VOICE_MOCK=1 practice mode). See `apps/staff-app/README.md`. Next: demos and usability sessions, then decide what a real backend needs.
 4. **Contact form:** it's a demo only and shows a toast. It needs a real endpoint before launch.
 5. **Bring `docs/deliverables/` in line with PRD v1.2**, which is on hold until requested.
 6. **Deployment:** decide on hosting and set `VITE_STAFF_APP_URL` for each environment (see `apps/landing/.env.example`).
