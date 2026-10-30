@@ -59,7 +59,7 @@ export function accountIn(text: string): string | undefined {
 /** A person's name from "My name is Ada Eze", "I'm Ada Eze" or just "Ada Eze". */
 export function nameIn(text: string): string | undefined {
   const t = text
-    .replace(/^.*?\b(my name is|my name's|name is|i am|i'm|i’m|it's|it’s|this is|call me)\s+/i, '')
+    .replace(/^.*?\b(my name is|my name's|name is|name should be|should be|change (?:it|my name) to|is actually|i am|i'm|i’m|it's|it’s|it is|this is|call me)\s+/i, '')
     .replace(/[.!?,]+$/g, '')
     .trim()
   if (!/^\p{L}[\p{L} .'’-]{1,60}$/u.test(t) || t.split(/\s+/).length > 5) return undefined

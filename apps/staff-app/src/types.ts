@@ -70,7 +70,8 @@ export type AuditEvent = { at: number; actor: string; action: string; detail?: s
 export type Phase = 'greet' | 'name' | 'identity' | 'other' | 'story' | 'ask' | 'staff' | 'readback' | 'correct' | 'confirmed' | 'closed'
 
 /** `ask` = the value is missing. `check` = the assistant is unsure and asks the customer to confirm it. */
-export type Asking = { key: string; mode: 'ask' | 'check'; tries?: number }
+/** `fix`: asked while correcting the read-back, so the answer goes straight back to the read-back. */
+export type Asking = { key: string; mode: 'ask' | 'check'; tries?: number; fix?: boolean }
 
 export type ChatMessage = {
   id: number

@@ -181,6 +181,15 @@ export function yesNo(text: string): 'yes' | 'no' | undefined {
 }
 
 const NOT_A_NAME = /^(hi|hello|hey|yes|no|ok|okay|good (morning|afternoon|evening)|thank you|thanks|speak|type)$/i
+/** Words that describe a name rather than being one: "my name is wrong" must not become "Wrong". */
+const NAME_TALK = /^(name|my|the|is|it|wrong|incorrect|correct|not|please|change|fix|check|spelt|spelled|misspelt|misspelled|to|be|should|actually)$/i
+
+/** A person's name from an answer, or nothing if the answer only talks about the name. */
+function nameFrom(text: string): string | undefined {
+  const name = nameIn(text)
+  if (!name || NOT_A_NAME.test(name)) return undefined
+  return name.split(/\s+/).every((w) => NAME_TALK.test(w)) ? undefined : name
+}
 
 function parseAnswer(def: FieldDef, text: string): string | undefined {
   if (def.kind === 'money') return amountIn(text, true)?.value
@@ -194,10 +203,7 @@ function parseAnswer(def: FieldDef, text: string): string | undefined {
   if (def.kind === 'email') return emailIn(text)
   if (def.kind === 'address') return addressIn(text)
   if (def.kind === 'reference') return referenceIn(text)
-  if (def.key === 'customerName') {
-    const name = nameIn(text)
-    return name && !NOT_A_NAME.test(name) ? name : undefined
-  }
+  if (def.key === 'customerName') return nameFrom(text)
   return undefined
 }
 
@@ -339,6 +345,11 @@ export function respond(request: AssistedRequest, raw: string): Turn {
       updates.push(...guessesToUpdates(understand(text), (key) => key !== def.key && !request.values[key]))
       const merged = merge(request.values, updates)
       const next = nextStep(merged)
+      if (asking.fix) {
+        // A correction from the read-back: go straight back to it.
+        const again = readback(merged)
+        return { ...base, values: updates, say: [...pre, 'Thank you, I’ve updated that.', ...again.say], phase: 'readback', asking: null, readback: true }
+      }
       return { ...base, values: updates, say: [...pre, said, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
     }
 
@@ -363,30 +374,67 @@ export function respond(request: AssistedRequest, raw: string): Turn {
     }
 
     case 'correct': {
+      // 1. Which details is the customer talking about? ("my name…", "the amount…", "Name" tapped)
+      const targets = WORKFLOW.fields.filter((f) => FIELD_WORDS[f.key]?.test(t))
+      // 2. Their new value, ignoring the wrong one: "Emmanuel, not Manual" → "Emmanuel".
+      const said = affirmed(text)
       const updates: ValueUpdate[] = []
-      for (const def of WORKFLOW.fields) {
-        let value: string | undefined
-        if (def.kind === 'money' && /amount|naira|₦|\bn\d|\d\s*k\b|hundred|thousand|million/.test(t)) value = amountIn(text, true)?.value
-        else if (def.kind === 'date' && /date|day|yesterday|today|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d+\/\d+/.test(t)) value = parseAnswer(def, text)
-        else if (def.kind === 'choice') value = matchOption(def, text)
-        else if (def.kind === 'phone' && /phone|mobile|line/.test(t)) value = phoneIn(text)
-        else if (def.kind === 'account' && /account/.test(t)) value = accountIn(text)
-        else if (def.key === 'customerName' && /\bname\b/.test(t)) value = nameIn(text)
-        else if (def.kind === 'email' && /email|@| at /.test(t)) value = emailIn(text)
-        else if (def.kind === 'address' && /address|i live/.test(t)) value = addressIn(text)
-        else if (def.kind === 'reference' && /reference|session/.test(t)) value = referenceIn(text)
+      // Details named explicitly, plus ones only a value can belong to (a phone, an email, a 10-digit account).
+      const candidates = targets.length ? targets : WORKFLOW.fields.filter((f) => ['phone', 'email', 'account'].includes(f.kind) || f.kind === 'choice')
+      for (const def of candidates) {
+        const value = def.key === 'customerName' ? nameFrom(said.replace(/\b(check|change|correct|fix)\b.*?\bname\b/i, 'name')) : parseAnswer(def, said)
         if (value && value !== request.values[def.key]?.value) updates.push({ key: def.key, value: { value, source: 'customer' } })
       }
-      if (!updates.length) {
-        return { ...base, say: [...pre, 'Sorry, I couldn’t tell what to change. You can say, for example, “the amount is 20,000”. The staff member can also correct it on their screen.'], phase: 'correct' }
+      if (updates.length) {
+        const again = readback(merge(request.values, updates))
+        return { ...base, values: updates, say: [...pre, 'Thank you, I’ve updated that.', ...again.say], phase: 'readback', readback: true }
       }
-      const again = readback(merge(request.values, updates))
-      return { ...base, values: updates, say: [...pre, 'Thank you, I’ve updated that.', ...again.say], phase: 'readback', readback: true }
+      // 3. They named one detail but its new value wasn't caught: ask for just that detail.
+      if (targets.length === 1) {
+        const def = targets[0]
+        return { ...base, say: [...pre, `Of course. What is the correct ${def.label.toLowerCase()}?`, hint(def)].filter(Boolean), phase: 'ask', asking: { key: def.key, mode: 'ask', fix: true } }
+      }
+      // 4. Not clear which detail: ask, with buttons.
+      return { ...base, say: [...pre, 'Of course. Which detail should I change? You can tap it below, or say it, for example “my name” or “the amount”.'], phase: 'correct' }
     }
 
     default:
       return { ...base, say: [...pre, 'Please bear with me a moment. The staff member is just finishing a step.'], phase: request.phase, asking: request.asking }
   }
+}
+
+/** Words that point at each detail when the customer asks for a correction. */
+const FIELD_WORDS: Record<string, RegExp> = {
+  customerName: /\bname\b|\bcall(?:ed)? me\b|\bspell/,
+  phone: /\bphone\b|\bmobile\b|\bline\b|\bcall me on\b/,
+  accountNumber: /\baccount\b/,
+  email: /e-?mail|@/,
+  address: /\baddress\b|\bi live\b|\bhouse\b|\bstreet\b/,
+  amount: /\bamount\b|naira|₦|\bmoney\b|\d\s*k\b|\bthousand\b|\bmillion\b|\bhundred\b/,
+  txnDate: /\bdate\b|\bday\b|yesterday|today|\bweek\b|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\d+\/\d+/,
+  channel: /\bwhere\b|\batm\b|\bpos\b|\bapp\b|\bonline\b|\bussd\b|\bchannel\b/,
+  resolution: /\bwant\b|\brefund\b|\breverse\b|\binvestigat|\bexplain\b|\bblock\b/,
+  complaintType: /what happened|\bcomplaint\b|\btype\b|unrecogni|\btwice\b|not received|no cash/,
+  txnRef: /\breference\b|\bsession\b/,
+}
+
+/** Buttons offered when the customer says something is wrong. Tapping one says its label. */
+const CORRECTABLE: { label: string }[] = [
+  { label: 'Name' },
+  { label: 'Phone number' },
+  { label: 'Account number' },
+  { label: 'Amount' },
+  { label: 'Date' },
+  { label: 'Address' },
+  { label: 'Email' },
+  { label: 'What happened' },
+]
+
+/** Keep what the customer affirms, drop what they deny: "Emmanuel, not Manual" → "Emmanuel";
+ *  "not 50,000, it's 45,000" → "it's 45,000". */
+function affirmed(text: string): string {
+  const kept = text.replace(/\b(?:and\s+)?not\s+[^,.;!?]+/gi, ' ').replace(/\s+/g, ' ').trim()
+  return kept.length >= 2 ? kept : text
 }
 
 /** Quick replies the customer can tap, for the current question. */
@@ -396,6 +444,8 @@ export function quickReplies(request: AssistedRequest): string[] {
       return ['Speak', 'Type', 'Staff will type for me', 'I’d rather use the paper form']
     case 'readback':
       return ['Yes, that’s correct', 'No, something is wrong']
+    case 'correct':
+      return CORRECTABLE.map((c) => c.label)
     case 'other':
       return ['Yes, I have a complaint', 'No, that’s all']
     case 'ask': {
