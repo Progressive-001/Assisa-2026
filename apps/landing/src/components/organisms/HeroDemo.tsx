@@ -255,10 +255,10 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
 
   return (
     <div className="hero-demo">
-      <div ref={ref} className="mock-shell" aria-label="Interactive illustration of the Assista staff and customer screens">
+      <div ref={ref} className="mock-shell" aria-label="Interactive illustration of the Assisa staff and customer screens">
         <div className="mock-top">
           <i /><i /><i />
-          <span className="mono" style={{ marginLeft: 8 }}>assista · new assisted request</span>
+          <span className="mono" style={{ marginLeft: 8 }}>assisa · new assisted request</span>
           <span className="mock-phase" data-phase={phase.key} aria-hidden="true"><span />{phase.label}</span>
           {!reducedMotion && (
             <button

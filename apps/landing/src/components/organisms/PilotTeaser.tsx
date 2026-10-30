@@ -64,7 +64,7 @@ export default function PilotTeaser() {
           </div>
 
           <div className="pt-foot">
-            <p>Measured against your current process. If Assista does not beat it, we revise or stop.</p>
+            <p>Measured against your current process. If Assisa does not beat it, we revise or stop.</p>
             <Link className="pt-link" to="/pilot">See the full pilot programme <ArrowIcon /></Link>
           </div>
         </div>

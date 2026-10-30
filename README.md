@@ -1,6 +1,6 @@
 # Assista-2026
 
-**Assista** (working name) — an assisted-service platform that lets bank customers explain
+**Assisa** (working name) — an assisted-service platform that lets bank customers explain
 complaints naturally by voice, text, or staff help instead of filling complex forms.
 Staff-reviewed, customer-confirmed, accessibility-first.
 

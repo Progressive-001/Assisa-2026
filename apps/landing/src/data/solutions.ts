@@ -12,7 +12,7 @@ export type Solution = {
   lede: string
   /** What a customer might say, in their own words. */
   said: string
-  /** What Assista would turn it into (synthetic example). */
+  /** What Assisa would turn it into (synthetic example). */
   fields: { label: string; value: string; check?: boolean }[]
   requests: { title: string; phase: string }[]
   /** What stays with the institution. */
@@ -26,7 +26,7 @@ export const SOLUTIONS: Solution[] = [
     status: 'First pilot',
     blurb: 'Complaints and service requests at the branch',
     headline: 'Branch service without the paperwork.',
-    lede: 'Customers explain the problem to a staff member in their own words. Assista builds the complaint your bank requires, the customer confirms it, and it goes into your existing complaint system.',
+    lede: 'Customers explain the problem to a staff member in their own words. Assisa builds the complaint your bank requires, the customer confirms it, and it goes into your existing complaint system.',
     said: '₦50,000 left my account yesterday and I did not authorise it.',
     fields: [
       { label: 'Complaint', value: 'Unauthorised debit' },
@@ -53,7 +53,7 @@ export const SOLUTIONS: Solution[] = [
     status: 'Planned',
     blurb: 'Claims and policy requests',
     headline: 'Claims that start with a conversation.',
-    lede: 'A policyholder describes what happened. Assista builds the claim notification your process needs, asks only for what is missing, and the policyholder confirms it before it is sent.',
+    lede: 'A policyholder describes what happened. Assisa builds the claim notification your process needs, asks only for what is missing, and the policyholder confirms it before it is sent.',
     said: 'Someone hit my car in the market car park on Saturday.',
     fields: [
       { label: 'Claim type', value: 'Motor, collision' },
@@ -74,7 +74,7 @@ export const SOLUTIONS: Solution[] = [
     status: 'Planned',
     blurb: 'Front-desk registration and appointments',
     headline: 'Patient registration without the clipboard.',
-    lede: 'At the front desk, a patient or carer explains what they need. Assista prepares the registration or appointment request for staff to review and the patient to confirm.',
+    lede: 'At the front desk, a patient or carer explains what they need. Assisa prepares the registration or appointment request for staff to review and the patient to confirm.',
     said: 'I want to book an appointment for my mother. She is 74 and cannot read the form.',
     fields: [
       { label: 'Request', value: 'New appointment' },
@@ -95,7 +95,7 @@ export const SOLUTIONS: Solution[] = [
     status: 'Planned',
     blurb: 'Billing disputes and service complaints',
     headline: 'Service complaints, sorted in one conversation.',
-    lede: 'A subscriber explains the issue at a service centre. Assista turns it into the complaint or service request your team needs, confirmed by the subscriber before it is logged.',
+    lede: 'A subscriber explains the issue at a service centre. Assisa turns it into the complaint or service request your team needs, confirmed by the subscriber before it is logged.',
     said: 'I was charged for data I did not use last week.',
     fields: [
       { label: 'Request', value: 'Billing dispute' },
@@ -116,7 +116,7 @@ export const SOLUTIONS: Solution[] = [
     status: 'Planned',
     blurb: 'Applications, certificates and public complaints',
     headline: 'Public services, without the forms in the way.',
-    lede: 'A citizen explains what they need at a service counter. Assista prepares the application or request in the agency’s required format, read back for the citizen to confirm.',
+    lede: 'A citizen explains what they need at a service counter. Assisa prepares the application or request in the agency’s required format, read back for the citizen to confirm.',
     said: 'I need a copy of my birth certificate for my daughter’s school.',
     fields: [
       { label: 'Request', value: 'Certified copy' },
@@ -137,7 +137,7 @@ export const SOLUTIONS: Solution[] = [
     status: 'Planned',
     blurb: 'Billing disputes and fault reports',
     headline: 'Fault reports and billing disputes, in plain words.',
-    lede: 'A customer explains the problem at a customer-care centre. Assista builds the fault report or billing dispute your team needs, and the customer confirms it before it is raised.',
+    lede: 'A customer explains the problem at a customer-care centre. Assisa builds the fault report or billing dispute your team needs, and the customer confirms it before it is raised.',
     said: 'My bill doubled this month and nothing changed at home.',
     fields: [
       { label: 'Request', value: 'Billing dispute' },
@@ -158,7 +158,7 @@ export const SOLUTIONS: Solution[] = [
     status: 'Planned',
     blurb: 'Admissions, fees and records',
     headline: 'Admissions help for every parent.',
-    lede: 'A parent or student explains what they need at the admissions or bursary office. Assista prepares the enquiry or application for staff to review and the family to confirm.',
+    lede: 'A parent or student explains what they need at the admissions or bursary office. Assisa prepares the enquiry or application for staff to review and the family to confirm.',
     said: 'I want to apply for my son but I do not understand the admission form.',
     fields: [
       { label: 'Request', value: 'New admission' },

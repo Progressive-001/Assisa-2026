@@ -1,6 +1,6 @@
 # docs/
 
-Product documentation for Assista. The current baseline is
+Product documentation for Assisa. The current baseline is
 [`prd/Assista_PRD_v1.2.md`](prd/Assista_PRD_v1.2.md) — build and review against that
 version. Earlier PRDs are kept for history and are superseded.
 

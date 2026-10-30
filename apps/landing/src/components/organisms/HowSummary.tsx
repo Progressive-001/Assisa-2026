@@ -13,8 +13,8 @@ const STEPS: Card[] = [
   },
   {
     key: 'fill',
-    label: 'Step 2 · Assista fills',
-    title: 'Assista fills your form',
+    label: 'Step 2 · Assisa fills',
+    title: 'Assisa fills your form',
     body: 'It pulls out the details your process needs and asks only for what is missing. Staff check every field.',
   },
   {
@@ -32,10 +32,10 @@ export default function HowSummary() {
       <div className="wrap">
         <SectionHead
           title="How it works, in 3 steps."
-          lede="The customer talks. Assista fills the form. The customer confirms. Your process stays exactly as it is."
+          lede="The customer talks. Assisa fills the form. The customer confirms. Your process stays exactly as it is."
         />
         <CardGrid columns={3} items={STEPS} />
-        <Link className="more-link" to="/product#how">See all five steps, and what Assista never does <ArrowIcon /></Link>
+        <Link className="more-link" to="/product#how">See all five steps, and what Assisa never does <ArrowIcon /></Link>
       </div>
     </section>
   )

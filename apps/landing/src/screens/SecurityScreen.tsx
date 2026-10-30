@@ -52,13 +52,13 @@ const SENSITIVE: Card[] = [
     key: 'secrets',
     label: 'Never requested',
     title: 'PINs, passwords and OTPs',
-    body: 'Assista never asks for them. If a customer starts to say one, the flow stops, nothing is stored, and the customer is reminded never to share it.',
+    body: 'Assisa never asks for them. If a customer starts to say one, the flow stops, nothing is stored, and the customer is reminded never to share it.',
   },
   {
     key: 'identity',
     label: 'A separate route',
     title: 'BVN, NIN and identity checks',
-    body: 'Identity numbers never pass through the AI conversation. The customer is routed to your approved secure process, and Assista receives only the minimum result it needs to continue.',
+    body: 'Identity numbers never pass through the AI conversation. The customer is routed to your approved secure process, and Assisa receives only the minimum result it needs to continue.',
   },
   {
     key: 'audio',
@@ -95,14 +95,14 @@ const CONTROLS = [
 ]
 
 export default function SecurityScreen() {
-  usePageTitle('Security & privacy · Assista')
+  usePageTitle('Security & privacy · Assisa')
 
   return (
     <>
       <PageHero
         crumbs={[{ label: 'Resources' }, { label: 'Security & privacy' }]}
         title={<>AI organises. <em>People decide.</em></>}
-        lede="Assista is designed for your security, privacy and compliance teams from day one. Here is what it does, what it never touches, and how every request can be traced."
+        lede="Assisa is designed for your security, privacy and compliance teams from day one. Here is what it does, what it never touches, and how every request can be traced."
         actions={
           <>
             <Link className="btn btn-primary" to="/contact">Book a pilot session <ArrowIcon /></Link>

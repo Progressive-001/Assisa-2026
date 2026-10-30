@@ -18,7 +18,7 @@ const PHASES = [
   {
     when: 'Weeks 3–10 · Live',
     title: 'Real customers, real branches',
-    body: 'Staff use Assista with real customers in 2–3 branches. Every week we review together: requests completed, accuracy, and whether customers understood.',
+    body: 'Staff use Assisa with real customers in 2–3 branches. Every week we review together: requests completed, accuracy, and whether customers understood.',
   },
   {
     when: 'Week 11 · Decide',
@@ -57,7 +57,7 @@ export default function PilotSection() {
                   <li key={metric.l}><b>{metric.v}</b><span>{metric.l}</span></li>
                 ))}
               </ul>
-              <p>Measured against your current manual process. If Assista does not beat it, we revise or stop.</p>
+              <p>Measured against your current manual process. If Assisa does not beat it, we revise or stop.</p>
             </div>
           </div>
         </div>

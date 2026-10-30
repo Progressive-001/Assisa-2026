@@ -6,7 +6,7 @@ import SectionHead from '../components/molecules/SectionHead'
 import { SOLUTIONS, type Solution } from '../data/solutions'
 import { usePageTitle } from '../router'
 
-/** "What the customer said" → "what Assista fills in", for one sector (synthetic). */
+/** "What the customer said" → "what Assisa fills in", for one sector (synthetic). */
 function SaidToForm({ solution }: { solution: Solution }) {
   return (
     <div className="s2f" aria-label="Example: the customer’s words turned into form fields (synthetic data)">
@@ -16,7 +16,7 @@ function SaidToForm({ solution }: { solution: Solution }) {
       </div>
       <div className="s2f-arrow" aria-hidden="true"><ArrowIcon /></div>
       <div className="s2f-form">
-        <span className="s2f-tag">Assista fills</span>
+        <span className="s2f-tag">Assisa fills</span>
         <dl>
           {solution.fields.map((field) => (
             <div key={field.label}>
@@ -52,7 +52,7 @@ function SolutionCards({ items }: { items: Solution[] }) {
 }
 
 export function SolutionScreen({ solution }: { solution: Solution }) {
-  usePageTitle(`${solution.name} · Assista`)
+  usePageTitle(`${solution.name} · Assisa`)
   const isPilot = solution.status === 'First pilot'
   const others = SOLUTIONS.filter((item) => item.slug !== solution.slug)
 
@@ -74,7 +74,7 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
 
       <section className="tight-top">
         <div className="wrap">
-          <SectionHead title="Words in, form out." lede="What a customer might say, and what Assista prepares for staff to review and the customer to confirm." />
+          <SectionHead title="Words in, form out." lede="What a customer might say, and what Assisa prepares for staff to review and the customer to confirm." />
           <SaidToForm solution={solution} />
         </div>
       </section>
@@ -83,7 +83,7 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
         <div className="wrap">
           <SectionHead
             title={isPilot ? 'Requests it handles.' : 'Requests it could handle.'}
-            lede={isPilot ? 'One workflow first, chosen with you. More services follow once it is proven.' : 'Examples of where Assista could help. Each one is scoped with the institution before it is built.'}
+            lede={isPilot ? 'One workflow first, chosen with you. More services follow once it is proven.' : 'Examples of where Assisa could help. Each one is scoped with the institution before it is built.'}
           />
           <ul className="req-grid">
             {solution.requests.map((request) => (
@@ -99,7 +99,7 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
       <section>
         <div className="wrap">
           <div className="tile yours">
-            <SectionHead title="What stays yours." lede="Assista improves how customers enter your process. It does not replace the process." />
+            <SectionHead title="What stays yours." lede="Assisa improves how customers enter your process. It does not replace the process." />
             <ul>
               {solution.yours.map((item) => <li key={item}>{item}</li>)}
             </ul>
@@ -138,8 +138,8 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
             ? { title: 'Security & privacy', desc: 'What AI may do, and what it never touches.', to: '/security' }
             : { title: 'Banking, the first pilot', desc: 'See how the first workflow is being proven.', to: '/solutions/banking' }
         }
-        title={isPilot ? 'Map your first workflow.' : `Shape Assista for ${solution.name.toLowerCase()}.`}
-        desc={isPilot ? 'Choose the complaint type, and we will show how Assista would handle it.' : 'Early partners help decide which workflow comes first.'}
+        title={isPilot ? 'Map your first workflow.' : `Shape Assisa for ${solution.name.toLowerCase()}.`}
+        desc={isPilot ? 'Choose the complaint type, and we will show how Assisa would handle it.' : 'Early partners help decide which workflow comes first.'}
         cta={isPilot ? 'Book a pilot session' : 'Talk to us'}
       />
     </>
@@ -147,12 +147,12 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
 }
 
 export function SolutionsIndexScreen() {
-  usePageTitle('Solutions · Assista')
+  usePageTitle('Solutions · Assisa')
   return (
     <>
       <PageHero
         crumbs={[{ label: 'Solutions' }]}
-        title={<>Every institution runs on forms. <em>Assista works for all of them.</em></>}
+        title={<>Every institution runs on forms. <em>Assisa works for all of them.</em></>}
         lede="Banks are our first pilot. The same assisted-service layer is designed for any institution where people must fill a form before they can get help."
         actions={
           <>
@@ -168,7 +168,7 @@ export function SolutionsIndexScreen() {
         </div>
       </section>
       <PageEnd
-        next={{ title: 'Banking, the first pilot', desc: 'Where Assista is being proven first.', to: '/solutions/banking' }}
+        next={{ title: 'Banking, the first pilot', desc: 'Where Assisa is being proven first.', to: '/solutions/banking' }}
         title="Don’t see your sector?"
         desc="If your customers fill forms to get help, the same approach applies. Tell us about your workflow."
         cta="Talk to us"

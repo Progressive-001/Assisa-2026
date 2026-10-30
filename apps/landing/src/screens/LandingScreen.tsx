@@ -11,7 +11,7 @@ import { usePageTitle } from '../router'
 import { useToast } from '../toast'
 
 export default function LandingScreen() {
-  usePageTitle('Assista: Help without the form')
+  usePageTitle('Assisa: Help without the form')
   const showToast = useToast()
 
   return (

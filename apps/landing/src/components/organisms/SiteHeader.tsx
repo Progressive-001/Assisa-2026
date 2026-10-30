@@ -94,7 +94,7 @@ export default function SiteHeader() {
       <a className="skip" href="#main">Skip to content</a>
       <header className={`nav${open ? ' has-open' : ''}`} ref={headerRef}>
         <div className="nav-in">
-          <BrandLogo to="/" label="Assista home" />
+          <BrandLogo to="/" label="Assisa home" />
 
           <nav className="nav-menu" aria-label="Main">
             <ul>

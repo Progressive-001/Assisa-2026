@@ -23,5 +23,5 @@
     "typescript": "~7.0.2",
     "vite": "^8.3.5"
   },
-  "description": "Assista landing / pilot pitch page \u2014 Vite + React + TypeScript, built on @assista/design-system."
+  "description": "Assisa landing / pilot pitch page \u2014 Vite + React + TypeScript, built on @assista/design-system."
 }

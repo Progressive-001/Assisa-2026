@@ -43,7 +43,7 @@ export default function SiteFooter() {
         <div className="foot">
           <div className="foot-brand">
             <BrandLogo to="/" />
-            <p>An accessibility layer between people and institutions. The institution defines what is required; the customer explains what they need; Assista translates between the two.</p>
+            <p>An accessibility layer between people and institutions. The institution defines what is required; the customer explains what they need; Assisa translates between the two.</p>
             <a className="foot-signin" href={STAFF_APP_URL}>Staff sign in</a>
           </div>
 
@@ -60,7 +60,7 @@ export default function SiteFooter() {
         </div>
 
         <div className="foot-bottom">
-          <span>Assista · working name, final brand to be decided</span>
+          <span>Assisa · working name, final brand to be decided</span>
           <p>This site describes a product preparing for its first pilot. It does not constitute legal, regulatory, or security advice or certification.</p>
         </div>
       </div>

@@ -23,14 +23,14 @@ const ROADMAP: Card[] = [
 ]
 
 export default function CompanyScreen() {
-  usePageTitle('Company · Assista')
+  usePageTitle('Company · Assisa')
 
   return (
     <>
       <PageHero
         crumbs={[{ label: 'Company' }]}
         title={<>People shouldn’t have to understand how an institution works <em>to get help from it.</em></>}
-        lede="Assista is building an accessibility layer between people and institutions. The institution defines the information it needs. The customer explains what they need. Assista translates between the two."
+        lede="Assisa is building an accessibility layer between people and institutions. The institution defines the information it needs. The customer explains what they need. Assisa translates between the two."
         actions={
           <>
             <Link className="btn btn-primary" to="/contact">Book a pilot session <ArrowIcon /></Link>
@@ -56,7 +56,7 @@ export default function CompanyScreen() {
       <section>
         <div className="wrap">
           <div className="tile about-note">
-            <SectionHead title="Who we are." lede="Assista is a working name; the final brand will be decided later. The product is led by Emmanuel, Product Owner, and is preparing its first bank pilot." />
+            <SectionHead title="Who we are." lede="Assisa is a working name; the final brand will be decided later. The product is led by Emmanuel, Product Owner, and is preparing its first bank pilot." />
             <Link className="btn btn-ghost" to="/contact">Contact us <ArrowIcon /></Link>
           </div>
         </div>

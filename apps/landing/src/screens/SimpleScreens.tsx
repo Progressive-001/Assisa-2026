@@ -10,7 +10,7 @@ import { FAQ_GROUPS, FAQS } from '../data/landingContent'
 import { usePageTitle } from '../router'
 
 export function FaqScreen() {
-  usePageTitle('FAQ · Assista')
+  usePageTitle('FAQ · Assisa')
   return (
     <>
       <PageHero
@@ -50,7 +50,7 @@ const NEXT_STEPS: Card[] = [
 ]
 
 export function ContactScreen() {
-  usePageTitle('Contact · Assista')
+  usePageTitle('Contact · Assisa')
   return (
     <>
       <PageHero
@@ -76,7 +76,7 @@ export function ContactScreen() {
 }
 
 export function NotFoundScreen() {
-  usePageTitle('Page not found · Assista')
+  usePageTitle('Page not found · Assisa')
   return (
     <PageHero
       crumbs={[{ label: '404' }]}
