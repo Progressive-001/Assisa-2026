@@ -4,7 +4,7 @@ export type Step = {
   tabText: string
   title: string
   body: string
-  /** What Assista deliberately does not do at this step (taken from the body copy). */
+  /** What Assisa deliberately does not do at this step (taken from the body copy). */
   never: string
 }
 
@@ -30,7 +30,7 @@ export const STEPS: Step[] = [
     tab: 'Extract & complete',
     tabText: 'AI pulls out amount, date and issue; asks only what is missing.',
     title: 'Extract & complete, ask only what is missing',
-    body: 'Assista pulls out the complaint type, amount, and date, and turns “yesterday” into an exact date to check. Anything unclear is asked again or entered by staff.',
+    body: 'Assisa pulls out the complaint type, amount, and date, and turns “yesterday” into an exact date to check. Anything unclear is asked again or entered by staff.',
     never: 'Guess a low-confidence critical value and present it as fact.',
   },
   {
@@ -56,7 +56,7 @@ export type FaqGroup = 'pilot' | 'product' | 'data' | 'customers'
 /** Each group is one section on the FAQ page, in this order. The Pilot page shows only "pilot". */
 export const FAQ_GROUPS: { id: FaqGroup; title: string; lede: string }[] = [
   { id: 'pilot', title: 'The pilot.', lede: 'What a pilot asks of your team, and what it does not.' },
-  { id: 'product', title: 'Your systems.', lede: 'How Assista fits beside what you already run.' },
+  { id: 'product', title: 'Your systems.', lede: 'How Assisa fits beside what you already run.' },
   { id: 'data', title: 'AI, data and security.', lede: 'What the AI may do, and what it never touches.' },
   { id: 'customers', title: 'Customers and languages.', lede: 'How every customer can take part.' },
 ]
@@ -65,23 +65,23 @@ export const FAQ_GROUPS: { id: FaqGroup; title: string; lede: string }[] = [
 export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'product',
-    q: 'Does Assista replace our core or case-management system?',
-    a: 'No. Assista is the entry layer at the front desk. Your workflow, case system and reference numbers remain yours. The pilot uses the handoff your institution approves, staff-mediated entry, secure structured export, or an authorised API when your team is ready.',
+    q: 'Does Assisa replace our core or case-management system?',
+    a: 'No. Assisa is the entry layer at the front desk. Your workflow, case system and reference numbers remain yours. The pilot uses the handoff your institution approves: a printed copy of your own form, staff-mediated entry, a secure structured export, or an authorised API when your team is ready.',
   },
   {
     group: 'data',
     q: 'What about national ID numbers, PINs and passwords?',
-    a: 'PINs, passwords and OTPs are never requested or stored, with a guardrail if a customer starts to say one. National ID numbers such as NIN or BVN are not collected in the conversation or sent to AI processing. If a workflow requires identity verification, the customer is routed to the institution-approved secure interface or staff-controlled process, and Assista receives only the minimum result or reference the institution approves.',
+    a: 'PINs, passwords and OTPs are never requested or stored, with a guardrail if a customer starts to say one. National ID numbers such as NIN or BVN are not collected in the conversation or sent to AI processing. If a workflow requires identity verification, the customer is routed to the institution-approved secure interface or staff-controlled process, and Assisa receives only the minimum result or reference the institution approves.',
   },
   {
     group: 'pilot',
     q: 'What if we have no API ready?',
-    a: 'Then the pilot does not wait for one. The default pilot modes include staff-mediated transfer into your existing system or an approved secure export. An API is a later step, behind the same honest submission states.',
+    a: 'Then the pilot does not wait for one. The default pilot modes are a printed, signed copy of your own form, staff-mediated transfer into your existing system, or an approved secure export. An API is a later step, behind the same honest submission states.',
   },
   {
     group: 'product',
     q: 'What happens if the network or our system goes down?',
-    a: 'The MVP is online for submission and fails honestly: the request is shown as not submitted, duplicate submission is prevented, and staff fall back to your existing process. Assista will never show a customer a success screen your system has not acknowledged.',
+    a: 'The MVP is online for submission and fails honestly: the request is shown as not submitted, duplicate submission is prevented, and staff fall back to your existing process. Assisa will never show a customer a success screen your system has not acknowledged.',
   },
   {
     group: 'pilot',
@@ -90,12 +90,12 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   },
   {
     group: 'data',
-    q: 'Does Assista decide whether a complaint is valid?',
+    q: 'Does Assisa decide whether a complaint is valid?',
     a: 'No. AI organises the information; it never decides validity, refunds, eligibility, account changes or identity results. Staff review every request and the customer confirms it before anything is sent.',
   },
   {
     group: 'customers',
-    q: 'Which languages does Assista support?',
+    q: 'Which languages does Assisa support?',
     a: 'English is the starting point. Nigerian Pidgin and local languages are tested with native speakers during discovery, and each one is switched on only when it meets agreed accuracy and comprehension thresholds. Until then, a staff-assisted text and touch path is always available.',
   },
   {
@@ -106,7 +106,7 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'pilot',
     q: 'Do we need new hardware?',
-    a: 'No. Assista is a web app that runs on the laptops, desktops and tablets your branches already use. A dedicated kiosk is only considered later, if real usage shows it is needed.',
+    a: 'No. Assisa is a web app that runs on the laptops, desktops and tablets your branches already use. A dedicated kiosk is only considered later, if real usage shows it is needed.',
   },
   {
     group: 'customers',

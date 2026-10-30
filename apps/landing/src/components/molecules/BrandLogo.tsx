@@ -10,7 +10,7 @@ export default function BrandLogo({ to, label }: BrandLogoProps) {
   return (
     <Link className="logo" to={to} aria-label={label}>
       <BrandMark />
-      Assista
+      Assisa
     </Link>
   )
 }

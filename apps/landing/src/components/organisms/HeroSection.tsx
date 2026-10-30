@@ -12,10 +12,10 @@ export default function HeroSection({ showToast }: HeroSectionProps) {
         <div className="hero-grid">
           <div>
             <div className="kicker">Form-free customer service · For any institution</div>
-            <h1>Your customers just say what they need. <em>Assista fills the&nbsp;form.</em></h1>
+            <h1>Your customers just say what they need. <em>Assisa fills the&nbsp;form.</em></h1>
             <p className="lede">
               By voice, by text, or with a staff member beside them, customers explain their request in their own words.
-              Assista turns it into the exact form you require, reads it back for them to confirm, and sends it into the
+              Assisa turns it into the exact form you require, reads it back for them to confirm, and sends it into the
               system you already use.
             </p>
             <div className="hero-actions">
@@ -27,7 +27,7 @@ export default function HeroSection({ showToast }: HeroSectionProps) {
               <span className="chip"><span className="dot" />No core-system replacement</span>
               <span className="chip"><span className="dot" />Never asks for PIN or OTP</span>
             </div>
-            <p className="hero-note">Assista is a working name and is now preparing its first pilot.</p>
+            <p className="hero-note">Assisa is a working name and is now preparing its first pilot.</p>
           </div>
 
           <div>

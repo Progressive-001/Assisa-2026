@@ -37,20 +37,26 @@ const MORE_PARTS: Card[] = [
 
 const HANDOFFS: Card[] = [
   {
-    key: 'staff',
+    key: 'print',
     label: 'Option 1 · No integration',
+    title: 'Printable form',
+    body: 'Assisa fills your own form, ready to print. The customer signs it by hand and it joins your paper process. It shows as Submitted only once staff record your reference.',
+  },
+  {
+    key: 'staff',
+    label: 'Option 2 · No integration',
     title: 'Staff-mediated handoff',
-    body: 'Staff review the confirmed request and enter it into your existing system. Nothing leaves your control, and the pilot can start without any integration.',
+    body: 'Staff review the confirmed request and enter it into your existing system. Nothing leaves your control.',
   },
   {
     key: 'export',
-    label: 'Option 2 · File',
+    label: 'Option 3 · File',
     title: 'Approved secure export',
     body: 'A structured file in the format, encryption, transfer channel and deletion procedure your institution approves.',
   },
   {
     key: 'api',
-    label: 'Option 3 · Direct',
+    label: 'Option 4 · Direct',
     title: 'Authorised API',
     body: 'A direct connection, only after your team grants access, validates the integration and approves the environment.',
   },
@@ -63,14 +69,14 @@ const FACTS = [
 ]
 
 export default function ProductScreen() {
-  usePageTitle('Product · Assista')
+  usePageTitle('Product · Assisa')
 
   return (
     <>
       <PageHero
         crumbs={[{ label: 'Product' }]}
         title={<>One conversation in. <em>The right form out.</em></>}
-        lede="Assista sits between your customers and your forms. Staff guide the request, customers explain it in their own words, and Assista turns it into the exact information your process requires, confirmed before it is sent."
+        lede="Assisa sits between your customers and your forms. Staff guide the request, customers explain it in their own words, and Assisa turns it into the exact information your process requires, confirmed before it is sent."
         actions={
           <>
             <Link className="btn btn-primary" to="/contact">Book a pilot session <ArrowIcon /></Link>
@@ -96,7 +102,7 @@ export default function ProductScreen() {
             title="Works with your systems."
             lede="No core-system replacement. Before the pilot, your institution chooses one approved way for confirmed requests to reach your system."
           />
-          <CardGrid columns={3} items={HANDOFFS} />
+          <CardGrid columns={4} items={HANDOFFS} />
 
           <div className="tile states">
             <div className="pc-label">Honest status, every time</div>
@@ -116,9 +122,9 @@ export default function ProductScreen() {
       </section>
 
       <PageEnd
-        next={{ title: 'Solutions', desc: 'Where Assista fits, starting with banking.', to: '/solutions/banking' }}
+        next={{ title: 'Solutions', desc: 'Where Assisa fits, starting with banking.', to: '/solutions/banking' }}
         title="Try it on your workflow."
-        desc="Bring one intake form, and we will show how Assista would fill it."
+        desc="Bring one intake form, and we will show how Assisa would fill it."
       />
     </>
   )

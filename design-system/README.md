@@ -1,4 +1,4 @@
-# Assista Design System v0.1 — Hybrid Linear
+# Assisa Design System v0.1 — Hybrid Linear
 
 **Direction (agreed 28 Oct 2026):** Linear-style midnight precision for the staff/admin
 console, with a deliberately light, high-contrast mode for customer-facing intake screens.

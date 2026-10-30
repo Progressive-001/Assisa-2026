@@ -28,7 +28,7 @@ export default function ContactForm() {
         <input id="email" name="email" type="email" autoComplete="email" placeholder="you@institution.example" required />
       </div>
       <button className="btn btn-primary" type="submit" style={{ width: '100%' }}>Request the pilot session <ArrowIcon /></button>
-      <p className="small" style={{ textAlign: 'center' }}>Demo form on this prototype site: submitting shows a confirmation here and sends nothing. Contact: Emmanuel, Product Owner, Assista (working name).</p>
+      <p className="small" style={{ textAlign: 'center' }}>Demo form on this prototype site: submitting shows a confirmation here and sends nothing. Contact: Emmanuel, Product Owner, Assisa (working name).</p>
     </form>
   )
 }

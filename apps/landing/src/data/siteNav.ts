@@ -45,7 +45,7 @@ export const NAV: NavEntry[] = [
     ],
     feature: {
       title: 'Watch the agent at work',
-      desc: 'A live, interactive demo: a customer explains, Assista fills the form.',
+      desc: 'A live, interactive demo: a customer explains, Assisa fills the form.',
       to: '/',
       cta: 'Try the demo',
     },

@@ -2,7 +2,7 @@ export default function StaffDashboardScreen() {
   return (
     <div className="shell">
       <aside className="side">
-        <div className="logo"><span className="logo-mark">A</span>Assista</div>
+        <div className="logo"><span className="logo-mark">A</span>Assisa</div>
         <nav aria-label="Staff">
           <a className="active" href="#">Dashboard</a>
           <a href="#">New assisted request</a>

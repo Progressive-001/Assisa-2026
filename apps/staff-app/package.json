@@ -23,5 +23,5 @@
     "typescript": "~7.0.2",
     "vite": "^8.3.5"
   },
-  "description": "Assista staff application \u2014 Vite + React + TypeScript. Scaffold only; full prototype is build step 3."
+  "description": "Assisa staff application \u2014 Vite + React + TypeScript. Scaffold only; full prototype is build step 3."
 }

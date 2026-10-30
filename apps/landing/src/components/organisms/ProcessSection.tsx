@@ -12,12 +12,12 @@ export default function ProcessSection() {
       <div className="wrap">
         <SectionHead
           title="How it works, in 5 steps."
-          lede={<>Follow one real example, a customer reporting a debit they don’t recognise. Each step also shows what Assista will <i>never</i> do.</>}
+          lede={<>Follow one real example, a customer reporting a debit they don’t recognise. Each step also shows what Assisa will <i>never</i> do.</>}
         />
 
         <StackedDeck
           autoplay={7000}
-          label="How Assista works"
+          label="How Assisa works"
           className="deck-premium deck-steps"
           active={step}
           onChange={setStep}
@@ -31,7 +31,7 @@ export default function ProcessSection() {
                 <p>{item.body}</p>
                 <div className="pc-detail">
                   <div className="pc-never">
-                    <span>Assista never</span>
+                    <span>Assisa never</span>
                     <p>{item.never}</p>
                   </div>
                 </div>
