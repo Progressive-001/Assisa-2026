@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { METRICS } from '../../data/landingContent'
-import useInView from '../../hooks/useInView'
+import useInView from '../../lib/hooks/useInView'
 import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
 import SectionHead from '../molecules/SectionHead'

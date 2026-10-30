@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ToastContext } from '../../toast'
+import { ToastContext } from '../../app/toast'
 import DemoToast from '../atoms/DemoToast'
 import SiteFooter from './SiteFooter'
 import SiteHeader from './SiteHeader'

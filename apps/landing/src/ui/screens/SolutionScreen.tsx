@@ -1,10 +1,10 @@
-import ArrowIcon from '../components/atoms/ArrowIcon'
-import Link from '../components/atoms/Link'
-import PageEnd from '../components/molecules/PageEnd'
-import PageHero from '../components/molecules/PageHero'
-import SectionHead from '../components/molecules/SectionHead'
-import { SOLUTIONS, type Solution } from '../data/solutions'
-import { usePageTitle } from '../router'
+import ArrowIcon from '../atoms/ArrowIcon'
+import Link from '../atoms/Link'
+import PageEnd from '../molecules/PageEnd'
+import PageHero from '../molecules/PageHero'
+import SectionHead from '../molecules/SectionHead'
+import { SOLUTIONS, type Solution } from '../../data/solutions'
+import { usePageTitle } from '../../app/router'
 
 /** "What the customer said" → "what Assisa fills in", for one sector (synthetic). */
 function SaidToForm({ solution }: { solution: Solution }) {

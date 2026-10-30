@@ -1,13 +1,13 @@
-import SiteLayout from './components/organisms/SiteLayout'
-import { findSolution } from './data/solutions'
+import SiteLayout from '../ui/organisms/SiteLayout'
+import { findSolution } from '../data/solutions'
 import { usePathname } from './router'
-import CompanyScreen from './screens/CompanyScreen'
-import LandingScreen from './screens/LandingScreen'
-import PilotScreen from './screens/PilotScreen'
-import ProductScreen from './screens/ProductScreen'
-import SecurityScreen from './screens/SecurityScreen'
-import { ContactScreen, FaqScreen, NotFoundScreen } from './screens/SimpleScreens'
-import { SolutionScreen, SolutionsIndexScreen } from './screens/SolutionScreen'
+import CompanyScreen from '../ui/screens/CompanyScreen'
+import LandingScreen from '../ui/screens/LandingScreen'
+import PilotScreen from '../ui/screens/PilotScreen'
+import ProductScreen from '../ui/screens/ProductScreen'
+import SecurityScreen from '../ui/screens/SecurityScreen'
+import { ContactScreen, FaqScreen, NotFoundScreen } from '../ui/screens/SimpleScreens'
+import { SolutionScreen, SolutionsIndexScreen } from '../ui/screens/SolutionScreen'
 
 function Page({ path }: { path: string }) {
   switch (path) {

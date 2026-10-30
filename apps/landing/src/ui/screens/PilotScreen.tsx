@@ -1,13 +1,13 @@
-import ArrowIcon from '../components/atoms/ArrowIcon'
-import Link from '../components/atoms/Link'
-import CardGrid, { type Card } from '../components/molecules/CardGrid'
-import PageEnd from '../components/molecules/PageEnd'
-import PageHero from '../components/molecules/PageHero'
-import SectionHead from '../components/molecules/SectionHead'
-import FaqSection from '../components/organisms/FaqSection'
-import PilotSection from '../components/organisms/PilotSection'
-import { FAQS } from '../data/landingContent'
-import { usePageTitle } from '../router'
+import ArrowIcon from '../atoms/ArrowIcon'
+import Link from '../atoms/Link'
+import CardGrid, { type Card } from '../molecules/CardGrid'
+import PageEnd from '../molecules/PageEnd'
+import PageHero from '../molecules/PageHero'
+import SectionHead from '../molecules/SectionHead'
+import FaqSection from '../organisms/FaqSection'
+import PilotSection from '../organisms/PilotSection'
+import { FAQS } from '../../data/landingContent'
+import { usePageTitle } from '../../app/router'
 
 const List = ({ items }: { items: string[] }) => <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import useSpotlight from '../../hooks/useSpotlight'
+import useSpotlight from '../../lib/hooks/useSpotlight'
 
 export type Card = {
   key: string

@@ -1,10 +1,10 @@
-import ArrowIcon from '../components/atoms/ArrowIcon'
-import Link from '../components/atoms/Link'
-import CardGrid, { type Card } from '../components/molecules/CardGrid'
-import PageEnd from '../components/molecules/PageEnd'
-import PageHero from '../components/molecules/PageHero'
-import SectionHead from '../components/molecules/SectionHead'
-import { usePageTitle } from '../router'
+import ArrowIcon from '../atoms/ArrowIcon'
+import Link from '../atoms/Link'
+import CardGrid, { type Card } from '../molecules/CardGrid'
+import PageEnd from '../molecules/PageEnd'
+import PageHero from '../molecules/PageHero'
+import SectionHead from '../molecules/SectionHead'
+import { usePageTitle } from '../../app/router'
 
 // Vision, principles and roadmap from PRD v1.2: §1, §6, §30, §31 and §33.
 

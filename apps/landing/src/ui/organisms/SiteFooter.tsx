@@ -1,4 +1,4 @@
-import { STAFF_APP_URL } from '../../config'
+import { STAFF_APP_URL } from '../../app/config'
 import Link from '../atoms/Link'
 import BrandLogo from '../molecules/BrandLogo'
 

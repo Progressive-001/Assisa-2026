@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react'
-import { useToast } from '../../toast'
+import { useToast } from '../../app/toast'
 import ArrowIcon from '../atoms/ArrowIcon'
 
 /** The pilot-session request form, shared by the home page and the Contact page. */

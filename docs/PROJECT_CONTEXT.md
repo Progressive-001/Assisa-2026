@@ -64,13 +64,13 @@ npx tsc -b && npx oxlint src && npx vite build
 
 | Area | Files |
 |---|---|
-| Routing | `router.ts`: a small hand-written router. It has `usePathname`, `navigate()` (scrolls to `#hash`, focuses `#main`) and `usePageTitle`. `components/atoms/Link.tsx` handles clicks. `App.tsx` maps each path to a screen, inside `<div className="page-anim" key={path}>`, which gives an opacity-only fade. |
-| Layout | `components/organisms/SiteLayout.tsx` (header, main, footer, toast provider), `SiteHeader.tsx` (mega-menu and phone menu), `SiteFooter.tsx` |
+| Routing | `app/router.ts`: a small hand-written router. It has `usePathname`, `navigate()` (scrolls to `#hash`, focuses `#main`) and `usePageTitle`. `ui/atoms/Link.tsx` handles clicks. `app/App.tsx` maps each path to a screen, inside `<div className="page-anim" key={path}>`, which gives an opacity-only fade. |
+| Layout | `ui/organisms/SiteLayout.tsx` (header, main, footer, toast provider), `SiteHeader.tsx` (mega-menu and phone menu), `SiteFooter.tsx` |
 | Nav data | `data/siteNav.ts`: Product, Solutions, Pilot, Resources, Company. "Sign in" goes to the staff app via `config.ts` → `STAFF_APP_URL`. |
 | Content data | `data/landingContent.ts` (FAQs in 4 groups, metrics, steps…), `data/solutions.ts` (7 sectors) |
-| Pages | `screens/`: Landing (`/`), Product, Solution (`/solutions`, `/solutions/:sector`), Security, Pilot, Company, and SimpleScreens (FAQ, Contact, 404) |
-| Styles | `index.css` (base, home, scroll snap), `site.css` (nav, mega-menu, inner-page system, status flow) |
-| Components | Atomic folders: `atoms/`, `molecules/`, `organisms/` |
+| Pages | `ui/screens/`: Landing (`/`), Product, Solution (`/solutions`, `/solutions/:sector`), Security, Pilot, Company, and SimpleScreens (FAQ, Contact, 404) |
+| Styles | `styles/index.css` (base, home, scroll snap), `styles/site.css` (nav, mega-menu, inner-page system, status flow) |
+| Components | Atomic design under `ui/`: `atoms/`, `molecules/`, `organisms/`, `screens/`. Hooks in `lib/hooks/`. Same layout as the staff app. |
 
 **Routes:** `/`, `/product`, `/solutions`, `/solutions/banking` (plus the other sectors), `/security`, `/pilot`, `/company`, `/faq`, `/contact`, and a 404 page.
 

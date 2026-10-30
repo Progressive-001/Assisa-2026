@@ -1,13 +1,13 @@
-import ArrowIcon from '../components/atoms/ArrowIcon'
-import Link from '../components/atoms/Link'
-import CardGrid, { type Card } from '../components/molecules/CardGrid'
-import ContactForm from '../components/molecules/ContactForm'
-import PageEnd from '../components/molecules/PageEnd'
-import PageHero from '../components/molecules/PageHero'
-import SectionHead from '../components/molecules/SectionHead'
-import FaqSection from '../components/organisms/FaqSection'
-import { FAQ_GROUPS, FAQS } from '../data/landingContent'
-import { usePageTitle } from '../router'
+import ArrowIcon from '../atoms/ArrowIcon'
+import Link from '../atoms/Link'
+import CardGrid, { type Card } from '../molecules/CardGrid'
+import ContactForm from '../molecules/ContactForm'
+import PageEnd from '../molecules/PageEnd'
+import PageHero from '../molecules/PageHero'
+import SectionHead from '../molecules/SectionHead'
+import FaqSection from '../organisms/FaqSection'
+import { FAQ_GROUPS, FAQS } from '../../data/landingContent'
+import { usePageTitle } from '../../app/router'
 
 export function FaqScreen() {
   usePageTitle('FAQ · Assisa')

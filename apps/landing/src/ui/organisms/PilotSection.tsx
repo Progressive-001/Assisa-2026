@@ -1,6 +1,6 @@
 import { METRICS } from '../../data/landingContent'
 import SectionHead from '../molecules/SectionHead'
-import useSpotlight from '../../hooks/useSpotlight'
+import useSpotlight from '../../lib/hooks/useSpotlight'
 
 const FACTS = [
   { label: 'Scope', value: '2–3 branches, one type of request' },

@@ -1,4 +1,4 @@
-import useSpotlight from '../../hooks/useSpotlight'
+import useSpotlight from '../../lib/hooks/useSpotlight'
 import SectionHead from '../molecules/SectionHead'
 
 const STAFF_FEATURES = [

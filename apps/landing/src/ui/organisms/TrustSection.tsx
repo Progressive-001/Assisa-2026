@@ -1,8 +1,8 @@
-import useInView from '../../hooks/useInView'
+import useInView from '../../lib/hooks/useInView'
 import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
 import SectionHead from '../molecules/SectionHead'
-import useSpotlight from '../../hooks/useSpotlight'
+import useSpotlight from '../../lib/hooks/useSpotlight'
 
 export default function TrustSection() {
   // Play the status animation only while the strip is on screen.

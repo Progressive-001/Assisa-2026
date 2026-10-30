@@ -1,6 +1,6 @@
 import { useRef, useState, type AnimationEvent, type CSSProperties, type KeyboardEvent, type ReactNode, type TouchEvent } from 'react'
-import useInView from '../../hooks/useInView'
-import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion'
+import useInView from '../../lib/hooks/useInView'
+import usePrefersReducedMotion from '../../lib/hooks/usePrefersReducedMotion'
 
 export type DeckItem = {
   id: string

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
-import useInView from '../../hooks/useInView'
+import useInView from '../../lib/hooks/useInView'
 import SectionHead from '../molecules/SectionHead'
-import useSpotlight from '../../hooks/useSpotlight'
+import useSpotlight from '../../lib/hooks/useSpotlight'
 
 const SVG = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const }
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import ArrowIcon from '../atoms/ArrowIcon'
-import useInView from '../../hooks/useInView'
-import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion'
+import useInView from '../../lib/hooks/useInView'
+import usePrefersReducedMotion from '../../lib/hooks/usePrefersReducedMotion'
 
 // Illustrative, synthetic requests. One loop:
 // customer input -> understanding (intent) -> extracting -> staff check -> customer confirms -> awaiting bank -> submitted.

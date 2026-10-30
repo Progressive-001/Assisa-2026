@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import useInView from '../../hooks/useInView'
+import useInView from '../../lib/hooks/useInView'
 import ArrowIcon from '../atoms/ArrowIcon'
 
 // How a request's status moves, per PRD v1.2 §8 (steps 7–8, failure and fallback), §11 and §22.
