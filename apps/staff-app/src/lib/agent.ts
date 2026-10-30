@@ -1,0 +1,427 @@
+// The Assisa assistant: a free, on-device conversation engine (no AI service, no API key).
+// It talks like a polite member of staff helping someone fill in a form: it greets the
+// customer, asks their name, uses it, asks one question at a time, checks anything it is
+// unsure of, and reads everything back. It never invents a value.
+// Every input is redacted FIRST, so a BVN/NIN, card number, PIN or OTP never reaches the rest
+// of this file.
+//
+// It returns a `Turn` (what to say and what changed), so a real AI service could replace
+// `respond()` later without touching the screens.
+
+import { fieldDef, LOW_CONFIDENCE, WORKFLOW } from '../data/workflow'
+import type { AssistedRequest, Asking, FieldDef, FieldValue, IdentityState, NoticeChoice, Phase } from '../types'
+import { display, needsCheck } from './fields'
+import { formatDate } from './format'
+import {
+  accountIn,
+  addressIn,
+  amountIn,
+  date,
+  declines,
+  emailIn,
+  nameIn,
+  otherService,
+  phoneIn,
+  redact,
+  referenceIn,
+  understand,
+  type Understanding,
+} from './understand'
+
+export type ValueUpdate = { key: string; value: Omit<FieldValue, 'at' | 'by'> }
+
+export type Turn = {
+  /** The customer's words, after redaction, to show in the chat. */
+  customerText?: string
+  /** What the assistant says, in order. */
+  say: string[]
+  phase: Phase
+  asking?: Asking | null
+  values?: ValueUpdate[]
+  narrative?: string
+  removed?: { count: number; kinds: string[] }
+  notice?: NoticeChoice
+  confirm?: boolean
+  /** The last message is the read-back card. */
+  readback?: boolean
+  /** The customer asked for a service this workflow doesn't cover. */
+  otherService?: string
+}
+
+type Values = AssistedRequest['values']
+
+/** The details the assistant asks for after the customer's story, in this order. */
+const ORDER = ['customerName', 'complaintType', 'amount', 'txnDate', 'channel', 'txnRef', 'resolution', 'phone', 'email', 'address', 'accountNumber']
+
+const norm = (text: string) => text.toLowerCase().replace(/[’‘]/g, "'").trim()
+
+// ── Manners ───────────────────────────────────────────────────────────
+
+export const partOfDay = (now = new Date()) => {
+  const h = now.getHours()
+  return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'
+}
+
+const TITLES = /^(mr|mrs|miss|ms|dr|chief|alhaji|alhaja|pastor|prof|engr|barr|madam|sir|hajia|mallam|evangelist|deacon|deaconess|rev)\.?$/i
+
+/** How to address the customer: "Emmanuel", or "Mrs Okafor" when they give a title. */
+export function callName(values: Values): string {
+  const name = values.customerName?.value?.trim()
+  if (!name) return ''
+  const parts = name.split(/\s+/)
+  if (parts.length > 1 && TITLES.test(parts[0])) return `${parts[0]} ${parts[parts.length - 1]}`
+  return parts[0]
+}
+
+/** "Thank you, Emmanuel." or "Thank you." when the name is not known yet. */
+const named = (text: string, values: Values) => {
+  const name = callName(values)
+  return name ? text.replace('{name}', `, ${name}`) : text.replace('{name}', '')
+}
+
+// ── Script ────────────────────────────────────────────────────────────
+
+export function opening(): Turn {
+  return {
+    say: [
+      `Good ${partOfDay()}, and welcome. I’m Assisa, and I’m here to help you with your complaint, so you won’t need to fill in any form yourself.`,
+      'Before we start: I only use what you tell me to fill in the bank’s form, and you’ll check everything before it’s sent. Please never tell me your PIN, password, OTP, BVN or NIN.',
+      'Would you like to speak with me, type, or have the staff member type for you?',
+    ],
+    phase: 'greet',
+  }
+}
+
+function afterChoice(choice: NoticeChoice): Pick<Turn, 'say' | 'phase'> {
+  const how =
+    choice === 'voice-or-text' ? 'Lovely, you can just speak to me. Tap the microphone whenever you’re ready.' :
+    choice === 'text-touch' ? 'Lovely, you can type your answers, or tap the ones I suggest.' :
+    'Of course. Just tell the staff member, and they’ll type it in for you.'
+  return { say: [how, 'May I have your name, please?'], phase: 'name' }
+}
+
+function afterName(values: Values): Pick<Turn, 'say' | 'phase'> {
+  const hello = named(`Good ${partOfDay()}{name}. It’s a pleasure to help you today.`, values)
+  if (WORKFLOW.identityRequired) {
+    return { say: [hello, 'Before we begin, the staff member will quickly confirm your identity using the bank’s own system. It only takes a moment.'], phase: 'identity' }
+  }
+  return { say: [hello, 'How can I help you today? Please tell me what happened, in your own words.'], phase: 'story' }
+}
+
+export function afterIdentity(state: IdentityState, values: Values): Turn {
+  if (state === 'verified') {
+    return { say: [named('Thank you for waiting{name}. How can I help you today? Please tell me what happened, in your own words. Take your time.', values)], phase: 'story' }
+  }
+  return { say: [named('I’m sorry{name}, we can’t continue here today. The staff member will help you with the bank’s usual process.', values)], phase: 'closed' }
+}
+
+function checkQuestion(def: FieldDef, v: FieldValue) {
+  if (def.kind === 'date') return v.heard ? `Just to be sure: you said “${v.heard}”. Do you mean ${formatDate(v.value)}?` : `Just to be sure, was it on ${formatDate(v.value)}?`
+  if (def.key === 'complaintType') return `Just to be sure, is this about: ${v.value.toLowerCase()}?`
+  return `Just to be sure, is the ${def.label.toLowerCase()} ${display(def, v)}?`
+}
+
+/** The next thing to ask, or the read-back once everything is there. */
+export function nextStep(values: Values): Pick<Turn, 'say' | 'phase' | 'asking' | 'readback'> {
+  for (const key of ORDER) {
+    const def = fieldDef(key)
+    const v = values[key]
+    // Optional details are asked once; "I don't have one" is a fine answer.
+    if (!v?.value && !(v?.skipped && !def.required)) return { say: [def.question ?? `What is the ${def.label.toLowerCase()}?`], phase: 'ask', asking: { key, mode: 'ask' } }
+    if (needsCheck(def, v)) return { say: [checkQuestion(def, v)], phase: 'ask', asking: { key, mode: 'check' } }
+  }
+  const back = readback(values)
+  return { say: [named('Thank you{name}, that’s everything I need.', values), ...back.say], phase: 'readback', asking: null, readback: true }
+}
+
+export function readback(values: Values): Turn {
+  const v = (key: string) => display(fieldDef(key), values[key])
+  return {
+    say: [
+      `Let me read it back to you. ${v('complaintType')}: ${v('amount')}, on ${v('txnDate')}, ${v('channel').toLowerCase()}. You’d like the bank to ${v('resolution').toLowerCase()}. Name: ${v('customerName')}. Phone: ${v('phone')}. Address: ${v('address')}. Account number: ${v('accountNumber')}. Is everything correct?`,
+    ],
+    phase: 'readback',
+    readback: true,
+  }
+}
+
+/** Words for the end of the conversation, used after the bank has the request. */
+export const goodbye = (values: Values) => named('Thank you for your patience{name}. Have a lovely day.', values)
+
+// ── Understanding answers ─────────────────────────────────────────────
+
+const OPTION_WORDS: Record<string, RegExp> = {
+  'Unrecognised debit': /unrecogni[sz]|don'?t recogni[sz]e|unauthori[sz]|didn'?t (authori[sz]e|make|do)|not me|strange|unknown|fraud/,
+  'Debited twice': /twice|two times|double/,
+  'Transfer not received': /transfer|not received|didn'?t (receive|arrive|get)|never (received|arrived|got)/,
+  'ATM debited, no cash': /\batm\b|no cash|didn'?t (pay|dispense)/,
+  'Something else': /something else|\bother\b|none of (these|them)/,
+  ATM: /\batm\b|cash machine/,
+  'POS terminal': /\bpos\b|shop|store|terminal|card machine|supermarket/,
+  Transfer: /transfer|\bsent\b/,
+  'Mobile or online banking': /\bapp\b|online|mobile|internet/,
+  USSD: /ussd|\bcode\b|\*\d+#/,
+  'Not sure': /not sure|don'?t know|no idea|unsure|can'?t remember/,
+  'Refund or reverse it': /refund|reverse|reversal|money back|return|give me (back )?my money/,
+  'Investigate and explain': /investigat|explain|find out|look into|check (it|what)/,
+  'Block my card and investigate': /block|freeze|cancel (the|my) card|stop (the|my) card/,
+}
+
+export function matchOption(def: FieldDef, text: string): string | undefined {
+  const t = norm(text)
+  const options = def.options ?? []
+  return options.find((o) => norm(o) === t) ?? options.find((o) => OPTION_WORDS[o]?.test(t))
+}
+
+export function yesNo(text: string): 'yes' | 'no' | undefined {
+  const t = norm(text)
+  if (/^(no|nope|nah)\b|\b(not (right|correct)|wrong|incorrect|that'?s not)\b/.test(t)) return 'no'
+  if (/\b(yes|yeah|yep|yup|correct|right|exactly|sure|ok|okay|that'?s it|true|confirm)\b/.test(t)) return 'yes'
+  return undefined
+}
+
+const NOT_A_NAME = /^(hi|hello|hey|yes|no|ok|okay|good (morning|afternoon|evening)|thank you|thanks|speak|type)$/i
+
+function parseAnswer(def: FieldDef, text: string): string | undefined {
+  if (def.kind === 'money') return amountIn(text, true)?.value
+  if (def.kind === 'date') {
+    const d = date(text)
+    return d && d.confidence >= 0.5 ? d.value : undefined
+  }
+  if (def.kind === 'choice') return matchOption(def, text)
+  if (def.kind === 'phone') return phoneIn(text)
+  if (def.kind === 'account') return accountIn(text)
+  if (def.kind === 'email') return emailIn(text)
+  if (def.kind === 'address') return addressIn(text)
+  if (def.kind === 'reference') return referenceIn(text)
+  if (def.key === 'customerName') {
+    const name = nameIn(text)
+    return name && !NOT_A_NAME.test(name) ? name : undefined
+  }
+  return undefined
+}
+
+function hint(def: FieldDef) {
+  if (def.kind === 'money') return 'For example, “50,000 naira”.'
+  if (def.kind === 'date') return 'For example, “yesterday” or “3 October”.'
+  if (def.kind === 'phone') return 'For example, “0803 123 4567”.'
+  if (def.kind === 'account') return 'It’s the 10-digit number for your account.'
+  if (def.kind === 'email') return 'For example, “ada at gmail dot com”, or just say no.'
+  if (def.kind === 'address') return 'For example, “12 Allen Avenue, Ikeja, Lagos”.'
+  if (def.kind === 'reference') return 'It’s on your receipt or alert, for example “FT2345678”. Or just say you don’t have one.'
+  if (def.key === 'customerName') return 'For example, “Ada Eze”.'
+  if (def.options) return `You can say: ${def.options.join(', ')}.`
+  return ''
+}
+
+/** A short, varied acknowledgement, so it does not sound like a machine. */
+function echo(def: FieldDef, value: string, turnNo: number) {
+  const shown = display(def, { value, source: 'customer', at: 0 })
+  if (def.key === 'resolution') return `Of course. I’ll note that you’d like the bank to ${shown.toLowerCase()}.`
+  if (def.kind === 'phone' || def.kind === 'account' || def.kind === 'email' || def.kind === 'reference') return `Thank you, I’ve noted ${shown}.`
+  if (def.kind === 'address') return 'Thank you, I’ve noted your address.'
+  const lines = [`Thank you, that’s ${shown}.`, `Got it: ${shown}.`, `Noted, ${shown}.`]
+  return lines[turnNo % lines.length]
+}
+
+function guessesToUpdates(g: Understanding, keep: (key: string) => boolean): ValueUpdate[] {
+  return Object.entries(g)
+    .filter(([key]) => keep(key))
+    .map(([key, guess]) => ({ key, value: { value: guess.value, source: 'ai-inferred' as const, confidence: guess.confidence, heard: guess.heard } }))
+}
+
+function merge(values: Values, updates: ValueUpdate[]) {
+  const out = { ...values }
+  for (const u of updates) out[u.key] = { ...u.value, at: 0 }
+  return out
+}
+
+/** Repeat back only what the assistant is sure of; anything unsure is asked about next anyway. */
+function acknowledge(g: Understanding, values: Values) {
+  const sure = (guess?: { confidence: number }) => !!guess && guess.confidence >= LOW_CONFIDENCE
+  const parts: string[] = []
+  if (sure(g.complaintType)) parts.push(g.complaintType!.value.toLowerCase())
+  if (sure(g.amount)) parts.push(display(fieldDef('amount'), { value: g.amount!.value, source: 'ai-inferred', at: 0 }))
+  if (sure(g.txnDate)) parts.push(`on ${formatDate(g.txnDate!.value)}`)
+  if (parts.length) return named(`I’m sorry to hear that{name}. Here’s what I have so far: ${parts.join(', ')}.`, values)
+  return named('Thank you for explaining{name}. I’m sorry you’re dealing with this.', values)
+}
+
+const SENSITIVE_REPLY = 'Please don’t share numbers like that with me. I’ve removed it to keep you safe. If the bank needs to check who you are, the staff member will use the bank’s own system.'
+
+/** One customer turn. */
+export function respond(request: AssistedRequest, raw: string): Turn {
+  const clean = redact(raw)
+  const text = clean.text
+  const base: Partial<Turn> = { customerText: text, removed: clean.removed ? { count: clean.removed, kinds: clean.kinds } : undefined }
+  const pre = clean.removed ? [SENSITIVE_REPLY] : []
+  const t = norm(text)
+  const turnNo = request.chat.length
+
+  switch (request.phase) {
+    case 'greet': {
+      if (/paper/.test(t)) return { ...base, say: [...pre, 'No problem at all. The staff member will give you the paper form.'], phase: 'closed' }
+      const choice: NoticeChoice | undefined =
+        /staff|help me|you fill|fill it|someone|type for me/.test(t) ? 'staff-assisted' :
+        /type|write|text|tap/.test(t) ? 'text-touch' :
+        /speak|talk|voice|say|mic/.test(t) ? 'voice-or-text' : undefined
+      if (!choice) return { ...base, say: [...pre, 'Would you like to speak with me, type, or have the staff member type for you?'], phase: 'greet' }
+      const next = afterChoice(choice)
+      return { ...base, notice: choice, say: [...pre, ...next.say], phase: next.phase }
+    }
+
+    case 'name': {
+      const name = parseAnswer(fieldDef('customerName'), text)
+      if (!name) return { ...base, say: [...pre, 'Sorry, I didn’t quite catch your name. Could you tell me again?'], phase: 'name' }
+      const updates: ValueUpdate[] = [{ key: 'customerName', value: { value: name, source: 'customer' } }]
+      const next = afterName(merge(request.values, updates))
+      return { ...base, values: updates, say: [...pre, ...next.say], phase: next.phase }
+    }
+
+    case 'story': {
+      const other = otherService(text)
+      if (other) return { ...base, ...offerOther(other, request.values) }
+      const g = understand(text)
+      const updates = guessesToUpdates(g, (key) => !request.values[key] || request.values[key].source === 'ai-inferred')
+      updates.push({ key: 'description', value: { value: text, source: 'customer' } })
+      const merged = merge(request.values, updates)
+      const next = nextStep(merged)
+      return { ...base, narrative: text, values: updates, say: [...pre, acknowledge(g, merged), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+    }
+
+    case 'ask': {
+      const asking = request.asking
+      if (!asking) return { ...base, ...nextStep(request.values) }
+      const def = fieldDef(asking.key)
+      if (def.key === 'complaintType') {
+        const other = otherService(text)
+        if (other) return { ...base, ...offerOther(other, request.values) }
+      }
+      const direct = parseAnswer(def, text)
+      const updates: ValueUpdate[] = []
+      let said = 'Thank you.'
+
+      // An optional detail the customer doesn't have.
+      if (!def.required && asking.mode === 'ask' && !direct && declines(text)) {
+        updates.push({ key: def.key, value: { value: '', source: 'customer', skipped: true } })
+        const next = nextStep(merge(request.values, updates))
+        return { ...base, values: updates, say: [...pre, 'No problem at all.', ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+      }
+
+      if (asking.mode === 'check') {
+        const answer = yesNo(text)
+        if (direct && answer !== 'yes') {
+          updates.push({ key: def.key, value: { value: direct, source: 'customer' } })
+          said = `Thank you for correcting me. I’ve changed it to ${display(def, { value: direct, source: 'customer', at: 0 })}.`
+        } else if (answer === 'yes') {
+          updates.push({ key: def.key, value: { ...request.values[def.key], checked: true } })
+          said = 'Thank you for confirming.'
+        } else if (answer === 'no') {
+          return { ...base, say: [...pre, `I’m sorry about that. What is the right ${def.label.toLowerCase()}?`, hint(def)].filter(Boolean), phase: 'ask', asking: { key: def.key, mode: 'ask' } }
+        } else {
+          return { ...base, say: [...pre, 'Sorry, could you say yes or no?'], phase: 'ask', asking }
+        }
+      } else {
+        if (!direct) {
+          const tries = (asking.tries ?? 0) + 1
+          // Don't repeat the same thing: the second time, offer the buttons and the staff member.
+          const again =
+            tries === 1
+              ? `Sorry, I didn’t quite catch that. ${def.question ?? ''} ${hint(def)}`
+              : `I’m sorry, I’m having trouble with this one. ${def.options ? 'You can tap one of the answers below, or' : 'You can type it, or'} the staff member can fill it in for you.`
+          return { ...base, say: [...pre, again.replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
+        }
+        updates.push({ key: def.key, value: { value: direct, source: 'customer' } })
+        said = echo(def, direct, turnNo)
+      }
+
+      // Keep anything else the customer volunteered for details still missing.
+      updates.push(...guessesToUpdates(understand(text), (key) => key !== def.key && !request.values[key]))
+      const merged = merge(request.values, updates)
+      const next = nextStep(merged)
+      return { ...base, values: updates, say: [...pre, said, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+    }
+
+    case 'other': {
+      const answer = yesNo(text)
+      if (answer === 'yes' || /complain|transaction|debit|transfer|atm/.test(t)) {
+        return { ...base, say: [...pre, 'Of course. Please tell me what happened, in your own words.'], phase: 'story' }
+      }
+      if (answer === 'no' || /that'?s all|nothing/.test(t)) {
+        return { ...base, say: [...pre, named('No problem{name}. The staff member will help you with that now. Thank you for coming in, and have a lovely day.', request.values)], phase: 'closed' }
+      }
+      return { ...base, say: [...pre, 'Is there a complaint about a transaction I can help you with today? Please say yes or no.'], phase: 'other' }
+    }
+
+    case 'readback': {
+      const answer = yesNo(text)
+      if (answer === 'yes') {
+        return { ...base, say: [...pre, named('Thank you for confirming{name}. The staff member will now send your complaint to the bank for you.', request.values)], phase: 'confirmed', confirm: true }
+      }
+      if (answer === 'no') return { ...base, say: [...pre, 'No problem. What would you like me to change? For example, “the amount is 20,000” or “it was on Monday”.'], phase: 'correct' }
+      return { ...base, say: [...pre, 'Please say yes if everything is correct, or no if something needs changing.'], phase: 'readback' }
+    }
+
+    case 'correct': {
+      const updates: ValueUpdate[] = []
+      for (const def of WORKFLOW.fields) {
+        let value: string | undefined
+        if (def.kind === 'money' && /amount|naira|₦|\bn\d|\d\s*k\b|hundred|thousand|million/.test(t)) value = amountIn(text, true)?.value
+        else if (def.kind === 'date' && /date|day|yesterday|today|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d+\/\d+/.test(t)) value = parseAnswer(def, text)
+        else if (def.kind === 'choice') value = matchOption(def, text)
+        else if (def.kind === 'phone' && /phone|mobile|line/.test(t)) value = phoneIn(text)
+        else if (def.kind === 'account' && /account/.test(t)) value = accountIn(text)
+        else if (def.key === 'customerName' && /\bname\b/.test(t)) value = nameIn(text)
+        else if (def.kind === 'email' && /email|@| at /.test(t)) value = emailIn(text)
+        else if (def.kind === 'address' && /address|i live/.test(t)) value = addressIn(text)
+        else if (def.kind === 'reference' && /reference|session/.test(t)) value = referenceIn(text)
+        if (value && value !== request.values[def.key]?.value) updates.push({ key: def.key, value: { value, source: 'customer' } })
+      }
+      if (!updates.length) {
+        return { ...base, say: [...pre, 'Sorry, I couldn’t tell what to change. You can say, for example, “the amount is 20,000”. The staff member can also correct it on their screen.'], phase: 'correct' }
+      }
+      const again = readback(merge(request.values, updates))
+      return { ...base, values: updates, say: [...pre, 'Thank you, I’ve updated that.', ...again.say], phase: 'readback', readback: true }
+    }
+
+    default:
+      return { ...base, say: [...pre, 'Please bear with me a moment. The staff member is just finishing a step.'], phase: request.phase, asking: request.asking }
+  }
+}
+
+/** Quick replies the customer can tap, for the current question. */
+export function quickReplies(request: AssistedRequest): string[] {
+  switch (request.phase) {
+    case 'greet':
+      return ['Speak', 'Type', 'Staff will type for me', 'I’d rather use the paper form']
+    case 'readback':
+      return ['Yes, that’s correct', 'No, something is wrong']
+    case 'other':
+      return ['Yes, I have a complaint', 'No, that’s all']
+    case 'ask': {
+      if (!request.asking) return []
+      if (request.asking.mode === 'check') return ['Yes', 'No']
+      const def = fieldDef(request.asking.key)
+      if (def.options) return def.options
+      return def.required ? [] : ['I don’t have one']
+    }
+    default:
+      return []
+  }
+}
+
+/** The customer's turn is expected (so the mic can listen and the input is enabled). */
+export const awaitingCustomer = (phase: Phase) => ['greet', 'name', 'story', 'ask', 'other', 'readback', 'correct'].includes(phase)
+
+/** The customer wants something this workflow doesn't cover: say so kindly, and offer the complaint. */
+function offerOther(label: string, values: Values): Pick<Turn, 'say' | 'phase' | 'otherService' | 'asking'> {
+  return {
+    say: [
+      named(`I understand you’d like to ${label}{name}. I can only help with complaints about transactions for now, but the staff member will gladly help you with that.`, values),
+      'Is there also a complaint about a transaction I can help you with today?',
+    ],
+    phase: 'other',
+    asking: null,
+    otherService: label,
+  }
+}

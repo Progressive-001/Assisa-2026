@@ -1,0 +1,119 @@
+// Shared types for the staff prototype. Everything here is synthetic (PRD v1.2 §11).
+
+/** Where a value came from. Shown next to every field (PRD v1.2 §11, assisted intake). */
+export type Source = 'customer' | 'ai-inferred' | 'staff' | 'system'
+
+/**
+ * How a field may be processed.
+ * - `ai`: ordinary complaint detail, may be understood from the customer's words.
+ * - `staff-only`: typed by staff from bank records, never sent to AI processing.
+ */
+export type Route = 'ai' | 'staff-only'
+
+export type FieldKind = 'choice' | 'money' | 'date' | 'text' | 'longtext' | 'phone' | 'account' | 'email' | 'address' | 'reference'
+
+export type FieldDef = {
+  key: string
+  label: string
+  kind: FieldKind
+  route: Route
+  required: boolean
+  /** Critical fields need explicit customer confirmation (PRD v1.2 §8 step 5). */
+  critical: boolean
+  /** Plain-language follow-up question, asked only when the value is missing. */
+  question?: string
+  options?: string[]
+  hint?: string
+}
+
+export type Workflow = {
+  id: string
+  name: string
+  summary: string
+  /** Set by the bank's service definition (PRD v1.2 §8 step 1). */
+  identityRequired: boolean
+  identityReason: string
+  fields: FieldDef[]
+}
+
+export type FieldValue = {
+  value: string
+  source: Source
+  /** 0–1, only for AI-inferred values. */
+  confidence?: number
+  /** The customer's own words the value came from, e.g. "yesterday". */
+  heard?: string
+  /** Staff confirmed a low-confidence value with the customer. */
+  checked?: boolean
+  /** An optional detail the customer chose not to give. */
+  skipped?: boolean
+  by?: string
+  at: number
+}
+
+export type Status = 'draft' | 'pending' | 'submitted' | 'rejected' | 'failed' | 'printed'
+
+export type IdentityState = 'not-checked' | 'verified' | 'not-verified' | 'unavailable'
+
+export type NoticeChoice = 'voice-or-text' | 'text-touch' | 'staff-assisted'
+
+export type Handoff = 'sandbox' | 'print'
+
+export type AuditEvent = { at: number; actor: string; action: string; detail?: string }
+
+/**
+ * The conversation, start to finish:
+ * greet (notice and choice) → name → identity (bank's own check) → story (customer explains) →
+ * ask (one question at a time) → staff (bank-record details) → readback → correct? → confirmed.
+ * `other` = the customer asked for a different service; `closed` = staff take over with the bank's usual process.
+ */
+export type Phase = 'greet' | 'name' | 'identity' | 'other' | 'story' | 'ask' | 'staff' | 'readback' | 'correct' | 'confirmed' | 'closed'
+
+/** `ask` = the value is missing. `check` = the assistant is unsure and asks the customer to confirm it. */
+export type Asking = { key: string; mode: 'ask' | 'check'; tries?: number }
+
+export type ChatMessage = {
+  id: number
+  from: 'assistant' | 'customer'
+  text: string
+  at: number
+  /** The read-back card. */
+  readback?: boolean
+}
+
+export type Staff ={ id: string; name: string; role: string; branch: string }
+
+export type AssistedRequest = {
+  /** Assisa's own draft ID. Never shown as, or mistaken for, a bank reference. */
+  id: string
+  workflowId: string
+  branch: string
+  staffName: string
+  createdAt: number
+  status: Status
+  /** Where the conversation is. */
+  phase: Phase
+  /** The question the assistant is waiting on, if any. */
+  asking: Asking | null
+  /** The conversation, with sensitive values already removed. */
+  chat: ChatMessage[]
+  /** Something the customer asked for that isn't a transaction complaint (handed to staff). */
+  otherService?: string
+  notice: { choice: NoticeChoice; at: number } | null
+  identity: { state: IdentityState; ref?: string; at?: number }
+  /** The customer's words, after sensitive values were removed. */
+  narrative: string
+  quarantined: number
+  values: Record<string, FieldValue>
+  /** Bumped on every change to a value. */
+  version: number
+  /** The version the customer confirmed. Cleared when a critical field changes. */
+  confirmedVersion: number | null
+  handoff: Handoff
+  idempotencyKey: string
+  /** Reference issued by the receiving system, or recorded by staff from the paper process. */
+  reference?: string
+  referenceSource?: 'sandbox' | 'staff'
+  reason?: string
+  audit: AuditEvent[]
+}
