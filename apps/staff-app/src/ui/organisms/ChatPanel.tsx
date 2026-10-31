@@ -68,10 +68,19 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
   const replies = allShown ? quickReplies(request) : []
   const typingLabel = request.notice?.choice === 'staff-assisted' ? 'Staff typing for the customer' : 'Type your answer'
 
+  // Assistant messages up to this id are shown without being spoken: the customer cut in.
+  const silentUpTo = useRef(0)
+  /** The customer cut in (spoke, typed or tapped): stop talking, like a person would, and show the rest as text. */
+  const cutIn = () => {
+    silentUpTo.current = latest.current.chat.filter((m) => m.from === 'assistant').at(-1)?.id ?? 0
+    voice.hush()
+  }
+
   const send = (value: string) => {
     const clean = value.trim()
     if (!clean || !waiting) return
-    voice.hush()
+    cutIn()
+    voice.stop()
     converse(request.id, clean)
     setText('')
   }
@@ -96,11 +105,24 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
       if (revealing.current) return
       revealing.current = true
       let revealedAny = false
+      // With OpenAI or private listening, the customer can cut in while Assisa is talking.
+      const listenAlong = () => {
+        const r = latest.current
+        if (!soundRef.current || r.notice?.choice !== 'voice-or-text' || !awaitingCustomer(r.phase) || voice.earsOpen()) return
+        voice.listenAlong((heard) => converse(latest.current.id, heard), listeningHint(r), {
+          talking: () => revealing.current,
+          onCutIn: () => {
+            if (revealing.current) cutIn()
+          },
+        })
+      }
       try {
         while (alive.current) {
           const next = latest.current.chat.find((m) => m.from === 'assistant' && m.id > shownRef.current)
           if (!next) break
           revealedAny = true
+          listenAlong()
+          const silent = !soundRef.current || next.id <= silentUpTo.current
           // Premium voice: start preparing this and the next couple of messages now, in parallel.
           if (soundRef.current) {
             latest.current.chat
@@ -111,9 +133,9 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
           setTyping(true)
           const instant = reduceMotion()
           // A short "thinking" pause; a little longer for longer messages when there is no voice to pace them.
-          await sleep(instant ? 0 : soundRef.current ? 350 : Math.min(1600, 450 + next.text.length * 16))
+          await sleep(instant || next.id <= silentUpTo.current ? 0 : soundRef.current ? 350 : Math.min(1600, 450 + next.text.length * 16))
           if (!alive.current) break
-          if (soundRef.current) {
+          if (!silent && next.id > silentUpTo.current) {
             // The bubble appears when speech starts (or after 2.5 s if it can't), and the loop moves
             // on when speech ends (or after as long as it should reasonably take), so a browser with
             // no working voices never leaves the conversation stuck.
@@ -143,11 +165,11 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
             reveal(next.id)
           }
           if (!alive.current) break
-          if (!instant) await sleep(soundRef.current ? 150 : 380)
+          if (!instant && next.id > silentUpTo.current) await sleep(soundRef.current ? 150 : 380)
         }
         // Then, if the customer chose to speak, listen for their answer.
         const r = latest.current
-        if (alive.current && revealedAny && r.notice?.choice === 'voice-or-text' && canListen && awaitingCustomer(r.phase)) listenNow()
+        if (alive.current && revealedAny && r.notice?.choice === 'voice-or-text' && canListen && awaitingCustomer(r.phase) && !voice.earsOpen()) listenNow()
       } finally {
         revealing.current = false
         if (alive.current) setTyping(false)
@@ -176,7 +198,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
           <span className="chat-avatar" aria-hidden="true">A</span>
           <div>
             <b>Assisa assistant</b>
-            <span>{voice.speaking ? 'Speaking…' : voice.listening ? 'Listening…' : typing ? 'Typing…' : 'Here to help with your complaint'}</span>
+            <span>{voice.speaking ? 'Speaking…' : typing ? 'Typing…' : voice.listening ? 'Listening…' : 'Here to help with your complaint'}</span>
           </div>
         </div>
         {canSpeak && (
@@ -229,7 +251,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
             <i /><i /><i />
           </li>
         )}
-        {voice.listening && (
+        {voice.listening && (voice.interim || (!typing && !voice.speaking)) && (
           <li className="msg msg-customer msg-live">{voice.interim || 'Listening…'}</li>
         )}
       </ol>
@@ -249,7 +271,11 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
             <button
               type="button"
               className={`mic${voice.listening ? ' is-on' : ''}`}
-              onClick={() => (voice.listening ? voice.stop() : listenNow())}
+              onClick={() => {
+                if (voice.listening && !voice.speaking && !typing) return voice.stop()
+                cutIn()
+                listenNow()
+              }}
               aria-label={voice.listening ? 'Stop listening' : 'Tap to speak'}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" fill="currentColor" /></svg>

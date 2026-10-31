@@ -16,13 +16,14 @@ npm run build:staff-app
 The customer talks with the **Assisa assistant** on the left (light, large text). Staff watch the
 form fill in on the right (dark) and can step in at any time.
 
-1. **Greeting and notice.** "Good morning, and welcome. I'm Assisa…" The assistant explains what it
-   does and what never to share, then asks: speak, type, or have staff type. The customer can also
+1. **Greeting and notice.** Three short lines: "Good morning, welcome! I'm Assisa, the bank's digital
+   assistant. I'll fill the form for you." / "You'll check it before it's sent. Please never tell me
+   your PIN, password, OTP, BVN or NIN." / "Would you like to talk, type, or have the staff member type?" The customer can also
    choose the paper form.
-2. **Name.** "May I have your name, please?" Then "Good morning, Emmanuel. It's a pleasure to help you
-   today." (morning, afternoon or evening by the clock). Titles are respected: "Mrs Okafor".
+2. **Name.** "May I know your name, please?" Then "Nice to meet you, Emmanuel." (The greeting says
+   good morning, afternoon or evening by the clock.) Titles are respected: "Mrs Okafor".
 3. **Identity.** Staff run the bank's own check (simulated). Assisa never asks for a BVN or NIN.
-4. **"How can I help you today?"** The customer explains in their own words. The assistant is
+4. **"So, what happened?"** The customer explains in their own words. The assistant is
    sympathetic, fills what it understood, then asks politely, **one question at a time**, for what's
    missing (including a phone number and account number), and checks anything it's unsure of
    ("Just to be sure: you said Monday. Do you mean Mon 26 Oct?"). Anything the customer already
@@ -50,6 +51,22 @@ account, a statement, updating details, a PIN reset, a loan), the assistant says
 help with a complaint instead, and otherwise hands over to staff, who see what the customer wanted.
 If an answer isn't understood twice, it stops repeating itself and offers the buttons or staff help.
 
+### Cutting in and correcting, like with a person
+
+The customer can put something right at any moment, not only at the read-back: during the identity
+check, while telling their story, or while another question is being asked. "No, my name is Emmanuel
+Oyerinde Oluwatosin", "sorry, it's Oluwatosin, not Tosin", "it's R, not Y", "wait, I made a mistake,
+the amount is 45,000". Assisa fixes that detail ("Sorry about that. I've changed your name to …") and
+carries on where she was. If they only say a detail is wrong, she asks for the right one; if a
+spelled letter appears more than once, she asks for the whole detail rather than guess. Only details
+already given can be corrected, so a story that starts with "No, I didn't make this transfer" stays a
+story (`correctionIn` in `features/assistant/agent.ts`).
+
+With OpenAI (or private) listening, the microphone stays open while Assisa talks, so the customer can
+**cut in by voice**: she stops mid-sentence, shows the rest as text, and listens. While she is talking,
+it takes about a quarter of a second of clear speech, louder than her own voice from the speakers, to
+count as cutting in (`stt/micRecorder.ts`). Typing, tapping an answer or the microphone also cuts in.
+
 ### The assistant (free, no AI service)
 
 `features/assistant/agent.ts` is an on-device conversation engine: no API key, no server, no cost. It understands
@@ -64,7 +81,7 @@ Set in **Voice settings** (chat header), remembered on the laptop.
 
 | | Default | Alternatives |
 |---|---|---|
-| **Speaking** | **OpenAI voice** (`gpt-4o-mini-tts`): expressive, follows written instructions. Each message gets a delivery note from its content (`features/voice/tone.ts`: sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks), plus "warm, natural Nigerian English accent; calm, unhurried pace". Voice "marin" by default (OpenAI's recommended best quality). Paid per use, roughly a few US cents a conversation. | **Google Gemini voice**: warm and expressive, but its free tier allows only a few messages a day; the server works through four Gemini models as allowances run out. |
+| **Speaking** | **OpenAI voice** (`gpt-4o-mini-tts`): expressive, follows written instructions. Each message gets a delivery note from its content (`features/voice/tone.ts`: sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks), plus a standing direction: an experienced customer-care officer talking face to face across the counter, relaxed and kind, with a smile in the voice, natural breaths and pauses, slowing a little for amounts, dates and numbers, in warm Nigerian English. Assisa's lines are written to be spoken: short, with contractions and natural acknowledgements ("Okay", "Alright", "Sorry about that"). Voice "marin" by default (OpenAI's recommended best quality). Paid per use, roughly a few US cents a conversation. | **Google Gemini voice**: warm and expressive, but its free tier allows only a few messages a day; the server works through four Gemini models as allowances run out. |
 | **Listening** | **OpenAI listening** (`gpt-transcribe`): records one answer (stops when the customer pauses), sends it as a short WAV with hints for local words (naira, POS, BVN, Ikoyi…). About half a US cent a minute. | **Browser listening** (free; audio goes to Google or Microsoft), **private listening** with Whisper (on the laptop, slower). |
 
 **Nigerian names, emails and Pidgin.** `features/language/nigerian.ts` holds the sound rules of
@@ -83,7 +100,7 @@ the browser's listening stands in.
 
 **Saving credit.** Messages stream, so speech starts quickly; upcoming messages are prepared while
 earlier ones play; standard lines with no personal details (greeting, questions) are kept on the
-laptop and never paid for twice. Automated tests run with sound off, and **practice mode**
+laptop and never paid for twice. Automated tests run against a separate practice-mode server with no keys, and **practice mode**
 (`VOICE_MOCK=1`) answers every voice and listening call with a stand-in, so testing spends nothing.
 
 **Setting up.** Put the keys in `apps/staff-app/.env.local` (git-ignored; see `.env.example`):

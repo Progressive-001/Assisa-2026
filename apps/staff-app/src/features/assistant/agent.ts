@@ -84,9 +84,9 @@ const named = (text: string, values: Values) => {
 export function opening(): Turn {
   return {
     say: [
-      `Good ${partOfDay()}, and welcome. I’m Assisa, and I’m here to help you with your complaint, so you won’t need to fill in any form yourself.`,
-      'Before we start: I only use what you tell me to fill in the bank’s form, and you’ll check everything before it’s sent. Please never tell me your PIN, password, OTP, BVN or NIN.',
-      'Would you like to speak with me, type, or have the staff member type for you?',
+      `Good ${partOfDay()}, welcome! I’m Assisa, the bank’s digital assistant. I’ll fill the form for you.`,
+      'You’ll check it before it’s sent. Please never tell me your PIN, password, OTP, BVN or NIN.',
+      'Would you like to talk, type, or have the staff member type?',
     ],
     phase: 'greet',
   }
@@ -94,30 +94,30 @@ export function opening(): Turn {
 
 function afterChoice(choice: NoticeChoice): Pick<Turn, 'say' | 'phase'> {
   const how =
-    choice === 'voice-or-text' ? 'Lovely, you can just speak to me. Tap the microphone whenever you’re ready.' :
-    choice === 'text-touch' ? 'Lovely, you can type your answers, or tap the ones I suggest.' :
-    'Of course. Just tell the staff member, and they’ll type it in for you.'
-  return { say: [how, 'May I have your name, please?'], phase: 'name' }
+    choice === 'voice-or-text' ? 'Alright, just talk to me. You can cut in any time.' :
+    choice === 'text-touch' ? 'Okay, type your answers, or tap one I suggest.' :
+    'No problem. Just tell the staff member, and they’ll type it.'
+  return { say: [how, 'May I know your name, please?'], phase: 'name' }
 }
 
 function afterName(values: Values): Pick<Turn, 'say' | 'phase'> {
-  const hello = named(`Good ${partOfDay()}{name}. It’s a pleasure to help you today.`, values)
+  const hello = named(`Nice to meet you{name}.`, values)
   if (WORKFLOW.identityRequired) {
-    return { say: [hello, 'Before we begin, the staff member will quickly confirm your identity using the bank’s own system. It only takes a moment.'], phase: 'identity' }
+    return { say: [hello, 'The staff member will quickly confirm your details on the bank’s system.'], phase: 'identity' }
   }
-  return { say: [hello, 'How can I help you today? Please tell me what happened, in your own words.'], phase: 'story' }
+  return { say: [hello, 'So, what happened? Tell me in your own words.'], phase: 'story' }
 }
 
 export function afterIdentity(state: IdentityState, values: Values): Turn {
   if (state === 'verified') {
-    return { say: [named('Thank you for waiting{name}. How can I help you today? Please tell me what happened, in your own words. Take your time.', values)], phase: 'story' }
+    return { say: [named('Thank you{name}. So, what happened? Tell me in your own words.', values)], phase: 'story' }
   }
-  return { say: [named('I’m sorry{name}, we can’t continue here today. The staff member will help you with the bank’s usual process.', values)], phase: 'closed' }
+  return { say: [named('I’m so sorry{name}, we can’t continue here today. The staff member will help you the usual way.', values)], phase: 'closed' }
 }
 
 function checkQuestion(def: FieldDef, v: FieldValue) {
-  if (def.kind === 'date') return v.heard ? `Just to be sure: you said “${v.heard}”. Do you mean ${formatDate(v.value)}?` : `Just to be sure, was it on ${formatDate(v.value)}?`
-  if (def.key === 'complaintType') return `Just to be sure, is this about: ${v.value.toLowerCase()}?`
+  if (def.kind === 'date') return v.heard ? `Just to be sure, you said “${v.heard}”. Do you mean ${formatDate(v.value)}?` : `Just to be sure, was it on ${formatDate(v.value)}?`
+  if (def.key === 'complaintType') return `Just to be sure, is this about ${v.value.toLowerCase()}?`
   return `Just to be sure, is the ${def.label.toLowerCase()} ${display(def, v)}?`
 }
 
@@ -131,14 +131,14 @@ export function nextStep(values: Values): Pick<Turn, 'say' | 'phase' | 'asking' 
     if (needsCheck(def, v)) return { say: [checkQuestion(def, v)], phase: 'ask', asking: { key, mode: 'check' } }
   }
   const back = readback(values)
-  return { say: [named('Thank you{name}, that’s everything I need.', values), ...back.say], phase: 'readback', asking: null, readback: true }
+  return { say: [named('Thank you{name}, that’s everything. Let me read it back.', values), ...back.say], phase: 'readback', asking: null, readback: true }
 }
 
 export function readback(values: Values): Turn {
   const v = (key: string) => display(fieldDef(key), values[key])
   return {
     say: [
-      `Let me read it back to you. ${v('complaintType')}: ${v('amount')}, on ${v('txnDate')}, ${v('channel').toLowerCase()}. You’d like the bank to ${v('resolution').toLowerCase()}. Name: ${v('customerName')}. Phone: ${v('phone')}. Address: ${v('address')}. Account number: ${v('accountNumber')}. Is everything correct?`,
+      `${v('complaintType')}: ${v('amount')}, on ${v('txnDate')}, ${v('channel').toLowerCase()}. You’d like the bank to ${v('resolution').toLowerCase()}. Your name is ${v('customerName')}, your phone number is ${v('phone')}, your address is ${v('address')}, and your account number is ${v('accountNumber')}. Is everything correct?`,
     ],
     phase: 'readback',
     readback: true,
@@ -146,7 +146,7 @@ export function readback(values: Values): Turn {
 }
 
 /** Words for the end of the conversation, used after the bank has the request. */
-export const goodbye = (values: Values) => named('Thank you for your patience{name}. Have a lovely day.', values)
+export const goodbye = (values: Values) => named('Thank you so much for your patience{name}. Have a lovely day!', values)
 
 // ── Understanding answers ─────────────────────────────────────────────
 
@@ -225,9 +225,9 @@ function hint(def: FieldDef) {
 function echo(def: FieldDef, value: string, turnNo: number) {
   const shown = display(def, { value, source: 'customer', at: 0 })
   if (def.key === 'resolution') return `Of course. I’ll note that you’d like the bank to ${shown.toLowerCase()}.`
-  if (def.kind === 'phone' || def.kind === 'account' || def.kind === 'email' || def.kind === 'reference') return `Thank you, I’ve noted ${shown}.`
-  if (def.kind === 'address') return 'Thank you, I’ve noted your address.'
-  const lines = [`Thank you, that’s ${shown}.`, `Got it: ${shown}.`, `Noted, ${shown}.`]
+  if (def.kind === 'phone' || def.kind === 'account' || def.kind === 'email' || def.kind === 'reference') return `Okay, I’ve noted ${shown}.`
+  if (def.kind === 'address') return 'Okay, I’ve noted your address. Thank you.'
+  const lines = [`Okay, ${shown}.`, `Alright, got it: ${shown}.`, `Noted, ${shown}. Thank you.`]
   return lines[turnNo % lines.length]
 }
 
@@ -250,11 +250,11 @@ function acknowledge(g: Understanding, values: Values) {
   if (sure(g.complaintType)) parts.push(g.complaintType!.value.toLowerCase())
   if (sure(g.amount)) parts.push(display(fieldDef('amount'), { value: g.amount!.value, source: 'ai-inferred', at: 0 }))
   if (sure(g.txnDate)) parts.push(`on ${formatDate(g.txnDate!.value)}`)
-  if (parts.length) return named(`I’m sorry to hear that{name}. Here’s what I have so far: ${parts.join(', ')}.`, values)
-  return named('Thank you for explaining{name}. I’m sorry you’re dealing with this.', values)
+  if (parts.length) return named(`Oh, I’m sorry to hear that{name}. Okay, so far I have: ${parts.join(', ')}.`, values)
+  return named('I’m sorry you’re going through this{name}. Let’s sort it out.', values)
 }
 
-const SENSITIVE_REPLY = 'Please don’t share numbers like that with me. I’ve removed it to keep you safe. If the bank needs to check who you are, the staff member will use the bank’s own system.'
+const SENSITIVE_REPLY = 'Please don’t share numbers like that with me. I’ve removed it to keep you safe.'
 
 /** One customer turn. */
 export function respond(request: AssistedRequest, raw: string): Turn {
@@ -265,6 +265,15 @@ export function respond(request: AssistedRequest, raw: string): Turn {
   const t = norm(text)
   const turnNo = request.chat.length
 
+  /** Fix a detail the customer corrected, then carry on with `after`; or ask for the right value. */
+  const applyCorrection = (fix: Correction, after: (merged: Values) => Pick<Turn, 'say' | 'phase'> & Partial<Turn>, askAs: Partial<Asking>): Turn => {
+    if ('ask' in fix) {
+      return { ...base, say: [...pre, `Sorry about that. What’s the correct ${fix.ask.key === 'customerName' ? 'name' : fix.ask.label.toLowerCase()}?`, hint(fix.ask)].filter(Boolean), phase: 'ask', asking: { key: fix.ask.key, mode: 'ask', ...askAs } }
+    }
+    const next = after(merge(request.values, [fix.update]))
+    return { ...base, values: [fix.update], ...next, say: [...pre, correctedLine(fix.def, fix.update.value.value), ...next.say] }
+  }
+
   switch (request.phase) {
     case 'greet': {
       if (/paper/.test(t)) return { ...base, say: [...pre, 'No problem at all. The staff member will give you the paper form.'], phase: 'closed' }
@@ -272,22 +281,30 @@ export function respond(request: AssistedRequest, raw: string): Turn {
         /staff|help me|you fill|fill it|someone|type for me|una help me|make (dem|una|you) (help|fill)/.test(t) ? 'staff-assisted' :
         /type|write|text|tap/.test(t) ? 'text-touch' :
         /speak|talk|voice|say|mic|i wan talk|make i talk/.test(t) ? 'voice-or-text' : undefined
-      if (!choice) return { ...base, say: [...pre, 'Would you like to speak with me, type, or have the staff member type for you?'], phase: 'greet' }
+      if (!choice) return { ...base, say: [...pre, 'Sorry, would you like to talk to me, type, or have the staff member type for you?'], phase: 'greet' }
       const next = afterChoice(choice)
       return { ...base, notice: choice, say: [...pre, ...next.say], phase: next.phase }
     }
 
     case 'name': {
       const name = parseAnswer(fieldDef('customerName'), text)
-      if (!name) return { ...base, say: [...pre, 'Sorry, I didn’t quite catch your name. Could you tell me again?'], phase: 'name' }
+      if (!name) return { ...base, say: [...pre, 'Sorry, I didn’t quite catch your name. Could you say it again for me?'], phase: 'name' }
       const updates: ValueUpdate[] = [{ key: 'customerName', value: { value: name, source: 'customer' } }]
       const next = afterName(merge(request.values, updates))
       return { ...base, values: updates, say: [...pre, ...next.say], phase: next.phase }
     }
 
+    case 'identity': {
+      const fix = correctionIn(request.values, text)
+      if (fix) return applyCorrection(fix, () => ({ say: ['The staff member is just confirming your details.'], phase: 'identity' }), { resume: 'story' })
+      return { ...base, say: [...pre, 'Please bear with me a moment. The staff member is just confirming your details.'], phase: 'identity' }
+    }
+
     case 'story': {
       const other = otherService(text)
       if (other) return { ...base, ...offerOther(other, request.values) }
+      const fix = correctionIn(request.values, text)
+      if (fix) return applyCorrection(fix, () => ({ say: ['Now, tell me what happened.'], phase: 'story' }), { resume: 'story' })
       const g = understand(text)
       const updates = guessesToUpdates(g, (key) => !request.values[key] || request.values[key].source === 'ai-inferred')
       updates.push({ key: 'description', value: { value: text, source: 'customer' } })
@@ -303,6 +320,18 @@ export function respond(request: AssistedRequest, raw: string): Turn {
       if (def.key === 'complaintType') {
         const other = otherService(text)
         if (other) return { ...base, ...offerOther(other, request.values) }
+      }
+      // The customer cut in to put an earlier detail right: fix it, then ask this question again.
+      const fix = correctionIn(request.values, text, def.key)
+      if (fix) {
+        return applyCorrection(
+          fix,
+          (merged) =>
+            asking.fix ? { ...readback(merged), asking: null }
+            : asking.mode === 'check' && merged[def.key] ? { say: [checkQuestion(def, merged[def.key])], phase: 'ask', asking }
+            : { say: [def.question ?? `What is the ${def.label.toLowerCase()}?`], phase: 'ask', asking: { ...asking, tries: 0 } },
+          { resume: asking.resume, fix: asking.fix },
+        )
       }
       const direct = parseAnswer(def, text)
       const updates: ValueUpdate[] = []
@@ -322,11 +351,11 @@ export function respond(request: AssistedRequest, raw: string): Turn {
           said = `Thank you for correcting me. I’ve changed it to ${display(def, { value: direct, source: 'customer', at: 0 })}.`
         } else if (answer === 'yes') {
           updates.push({ key: def.key, value: { ...request.values[def.key], checked: true } })
-          said = 'Thank you for confirming.'
+          said = 'Okay, thank you.'
         } else if (answer === 'no') {
-          return { ...base, say: [...pre, `I’m sorry about that. What is the right ${def.label.toLowerCase()}?`, hint(def)].filter(Boolean), phase: 'ask', asking: { key: def.key, mode: 'ask' } }
+          return { ...base, say: [...pre, `Ah, sorry about that. What’s the right ${def.label.toLowerCase()}?`, hint(def)].filter(Boolean), phase: 'ask', asking: { key: def.key, mode: 'ask' } }
         } else {
-          return { ...base, say: [...pre, 'Sorry, could you say yes or no?'], phase: 'ask', asking }
+          return { ...base, say: [...pre, 'Sorry, is that a yes or a no?'], phase: 'ask', asking }
         }
       } else {
         if (!direct) {
@@ -334,7 +363,7 @@ export function respond(request: AssistedRequest, raw: string): Turn {
           // Don't repeat the same thing: the second time, offer the buttons and the staff member.
           const again =
             tries === 1
-              ? `Sorry, I didn’t quite catch that. ${def.question ?? ''} ${hint(def)}`
+              ? `Sorry, I didn’t quite get that. ${def.question ?? ''} ${hint(def)}`
               : `I’m sorry, I’m having trouble with this one. ${def.options ? 'You can tap one of the answers below, or' : 'You can type it, or'} the staff member can fill it in for you.`
           return { ...base, say: [...pre, again.replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
         }
@@ -346,6 +375,10 @@ export function respond(request: AssistedRequest, raw: string): Turn {
       updates.push(...guessesToUpdates(understand(text), (key) => key !== def.key && !request.values[key]))
       const merged = merge(request.values, updates)
       const next = nextStep(merged)
+      if (asking.resume === 'story') {
+        // Asked because the customer corrected it before telling their story: back to the story.
+        return { ...base, values: updates, say: [...pre, said, 'Now, tell me what happened.'], phase: 'story', asking: null }
+      }
       if (asking.fix) {
         // A correction from the read-back: go straight back to it.
         const again = readback(merged)
@@ -357,20 +390,22 @@ export function respond(request: AssistedRequest, raw: string): Turn {
     case 'other': {
       const answer = yesNo(text)
       if (answer === 'yes' || /complain|transaction|debit|transfer|atm/.test(t)) {
-        return { ...base, say: [...pre, 'Of course. Please tell me what happened, in your own words.'], phase: 'story' }
+        return { ...base, say: [...pre, 'Of course. Just tell me what happened, in your own words.'], phase: 'story' }
       }
       if (answer === 'no' || /that'?s all|nothing/.test(t)) {
-        return { ...base, say: [...pre, named('No problem{name}. The staff member will help you with that now. Thank you for coming in, and have a lovely day.', request.values)], phase: 'closed' }
+        return { ...base, say: [...pre, named('No problem{name}. The staff member will help you with that now. Have a lovely day!', request.values)], phase: 'closed' }
       }
-      return { ...base, say: [...pre, 'Is there a complaint about a transaction I can help you with today? Please say yes or no.'], phase: 'other' }
+      return { ...base, say: [...pre, 'Do you have a complaint about a transaction? Please say yes or no.'], phase: 'other' }
     }
 
     case 'readback': {
       const answer = yesNo(text)
       if (answer === 'yes') {
-        return { ...base, say: [...pre, named('Thank you for confirming{name}. The staff member will now send your complaint to the bank for you.', request.values)], phase: 'confirmed', confirm: true }
+        return { ...base, say: [...pre, named('Perfect, thank you for confirming{name}. The staff member will now send this to the bank for you.', request.values)], phase: 'confirmed', confirm: true }
       }
-      if (answer === 'no') return { ...base, say: [...pre, 'No problem. What would you like me to change? For example, “the amount is 20,000” or “it was on Monday”.'], phase: 'correct' }
+      const fix = correctionIn(request.values, text)
+      if (fix) return applyCorrection(fix, (merged) => readback(merged), { fix: true })
+      if (answer === 'no') return { ...base, say: [...pre, 'No problem. What should I change? For example, “my name is…” or “the amount is 20,000”.'], phase: 'correct' }
       return { ...base, say: [...pre, 'Please say yes if everything is correct, or no if something needs changing.'], phase: 'readback' }
     }
 
@@ -393,10 +428,10 @@ export function respond(request: AssistedRequest, raw: string): Turn {
       // 3. They named one detail but its new value wasn't caught: ask for just that detail.
       if (targets.length === 1) {
         const def = targets[0]
-        return { ...base, say: [...pre, `Of course. What is the correct ${def.label.toLowerCase()}?`, hint(def)].filter(Boolean), phase: 'ask', asking: { key: def.key, mode: 'ask', fix: true } }
+        return { ...base, say: [...pre, `Of course. What’s the correct ${def.label.toLowerCase()}?`, hint(def)].filter(Boolean), phase: 'ask', asking: { key: def.key, mode: 'ask', fix: true } }
       }
       // 4. Not clear which detail: ask, with buttons.
-      return { ...base, say: [...pre, 'Of course. Which detail should I change? You can tap it below, or say it, for example “my name” or “the amount”.'], phase: 'correct' }
+      return { ...base, say: [...pre, 'Of course. Which detail should I change? Tap it below, or say it, like “my name”.'], phase: 'correct' }
     }
 
     default:
@@ -436,6 +471,89 @@ const CORRECTABLE: { label: string }[] = [
 function affirmed(text: string): string {
   const kept = text.replace(/\b(?:and\s+)?not\s+[^,.;!?]+/gi, ' ').replace(/\s+/g, ' ').trim()
   return kept.length >= 2 ? kept : text
+}
+
+// ── Corrections at any moment ─────────────────────────────────────────
+// Like with a person, the customer can cut in at any point: "No, my name is Emmanuel Oyerinde
+// Oluwatosin", "sorry, it's Oluwatosin, not Tosin", "it's R, not Y". Assisa fixes that detail and
+// carries on where she was.
+
+/** The customer is putting something right ("no…", "sorry…", "I made a mistake", Pidgin "no be so"). */
+const CORRECTING = /^(no|nope|sorry|wait|actually|oops|abeg)\b|\b(mistake|wrong|not right|incorrect|i meant|i mean|should be|supposed to be|correct (that|it|this|my)|change (that|it|this|my)|no be so|no be am)\b/
+/** Stronger: they clearly say a detail is wrong, even without giving the right one yet. */
+const SAYS_WRONG = /\b(mistake|wrong|not right|incorrect|correct (that|it|this|my)|change (that|it|this|my)|fix|no be so|no be am)\b/
+const WORD = "[\\p{L}\\d][\\p{L}\\d'’-]*"
+const FILLER = /^(no|nope|sorry|wait|it|is|that|this|the|a|an|and|but|oh)$/i
+
+/** "it's Oluwatosin, not Tosin", "R not Y", "not Tosin, Oluwatosin": the right and the wrong part. */
+export function swapPair(text: string): { good: string; bad: string } | undefined {
+  const t = text.replace(/[“”"]/g, '').replace(/\bthe letter\s+/gi, '')
+  const a = t.match(new RegExp(`(?:^|[,.;!?]\\s*|\\s)(?:an?\\s+)?(${WORD})\\s*,?\\s+(?:and\\s+)?not\\s+(?:an?\\s+)?(${WORD})`, 'iu'))
+  if (a && !FILLER.test(a[1]) && !FILLER.test(a[2])) return { good: a[1], bad: a[2] }
+  const b = t.match(new RegExp(`\\bnot\\s+(?:an?\\s+)?(${WORD})\\s*,?\\s+(?:but\\s+|it'?s\\s+|it is\\s+)?(?:an?\\s+)?(${WORD})`, 'iu'))
+  if (b && !FILLER.test(b[1]) && !FILLER.test(b[2])) return { good: b[2], bad: b[1] }
+  return undefined
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const sameCase = (model: string, word: string) =>
+  model === model.toUpperCase() && /\p{L}/u.test(model) ? word.toUpperCase() : model[0] === model[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1).toLowerCase() : word.toLowerCase()
+
+/** Put the right part in place of the wrong one, or nothing if the wrong part isn't in this value. */
+function applySwap(value: string, { good, bad }: { good: string; bad: string }, letters: boolean): string | undefined {
+  if (bad.length === 1 && good.length === 1) {
+    // A letter: "it's R, not Y" changes that letter (only for the detail just given).
+    // If that letter appears more than once, don't guess which one: the caller asks instead.
+    if (!letters || (value.match(new RegExp(escapeRe(bad), 'gi')) ?? []).length !== 1) return undefined
+    return value.replace(new RegExp(escapeRe(bad), 'i'), (x) => sameCase(x, good))
+  }
+  const re = new RegExp(`(^|[^\\p{L}\\d])(${escapeRe(bad)})(?=$|[^\\p{L}\\d])`, 'iu')
+  if (!re.test(value)) return undefined
+  return value.replace(re, (_, pre: string, found: string) => pre + sameCase(found, good))
+}
+
+/** The details the customer has given, most recent first. */
+function givenRecently(values: Values, except?: string) {
+  return ORDER.filter((k) => k !== except && values[k]?.value && !values[k].skipped).sort((a, b) => (values[b].at ?? 0) - (values[a].at ?? 0))
+}
+
+type Correction = { update: ValueUpdate; def: FieldDef } | { ask: FieldDef }
+
+/** If the customer is correcting an earlier detail (not the one being asked now), what to change. */
+export function correctionIn(values: Values, text: string, current?: string): Correction | undefined {
+  const t = norm(text)
+  const swap = swapPair(text)
+  if (!CORRECTING.test(t) && !swap) return undefined
+  const change = (def: FieldDef, value: string): Correction => ({ def, update: { key: def.key, value: { value, source: 'customer' } } })
+  const said = affirmed(text).replace(/^((no|nope|sorry|wait|actually|oops|abeg|oh)\b[\s,.!]*)+/i, '')
+
+  // 1. A detail they name: "no, my name is Emmanuel Oyerinde Oluwatosin", "the amount was 45,000".
+  const named = WORKFLOW.fields.filter((f) => f.key !== current && ORDER.includes(f.key) && FIELD_WORDS[f.key]?.test(t))
+  for (const def of named) {
+    const old = values[def.key]?.value ?? ''
+    if (!old) continue // only details already given can be corrected
+    const fresh = (swap && old && applySwap(old, swap, true)) || (def.key === 'customerName' ? nameFrom(said) : parseAnswer(def, said))
+    if (fresh && fresh !== old) return change(def, fresh)
+  }
+  // 2. "It's Oluwatosin, not Tosin": the detail that holds the wrong word, starting with the latest.
+  if (swap) {
+    const recent = givenRecently(values, current)
+    for (const [i, key] of recent.entries()) {
+      const fresh = applySwap(values[key].value, swap, i === 0)
+      if (fresh && fresh !== values[key].value) return change(fieldDef(key), fresh)
+    }
+    // A letter that appears more than once in the latest detail: ask for that detail again.
+    if (swap.bad.length === 1 && recent[0]) return { ask: fieldDef(recent[0]) }
+  }
+  // 3. They clearly say a detail is wrong but not what it should be: ask for it.
+  if (named.length === 1 && values[named[0].key]?.value && SAYS_WRONG.test(t)) return { ask: named[0] }
+  return undefined
+}
+
+/** What Assisa says once a detail is corrected. */
+function correctedLine(def: FieldDef, value: string) {
+  const shown = display(def, { value, source: 'customer', at: 0 })
+  return def.key === 'customerName' ? `Sorry about that. I’ve changed your name to ${shown}.` : `Sorry about that. I’ve changed the ${def.label.toLowerCase()} to ${shown}.`
 }
 
 /** What the customer is about to say, so listening can be patient (spelled details) and well primed. */
@@ -487,14 +605,14 @@ export function quickReplies(request: AssistedRequest): string[] {
 }
 
 /** The customer's turn is expected (so the mic can listen and the input is enabled). */
-export const awaitingCustomer = (phase: Phase) => ['greet', 'name', 'story', 'ask', 'other', 'readback', 'correct'].includes(phase)
+export const awaitingCustomer = (phase: Phase) => ['greet', 'name', 'identity', 'story', 'ask', 'other', 'readback', 'correct'].includes(phase)
 
 /** The customer wants something this workflow doesn't cover: say so kindly, and offer the complaint. */
 function offerOther(label: string, values: Values): Pick<Turn, 'say' | 'phase' | 'otherService' | 'asking'> {
   return {
     say: [
-      named(`I understand you’d like to ${label}{name}. I can only help with complaints about transactions for now, but the staff member will gladly help you with that.`, values),
-      'Is there also a complaint about a transaction I can help you with today?',
+      named(`I understand you’d like to ${label}{name}. I can only help with transaction complaints for now, but the staff member will help you with that.`, values),
+      'Do you also have a complaint about a transaction?',
     ],
     phase: 'other',
     asking: null,

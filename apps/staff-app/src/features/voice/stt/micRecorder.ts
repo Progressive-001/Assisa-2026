@@ -14,11 +14,15 @@ type Options = {
   maxMs?: number
   /** Give up if nobody starts speaking within this time. */
   waitMs?: number
+  /** True while the assistant is still talking: the customer may cut in, so speech must be clearly
+   *  louder and steadier than the assistant's voice leaking from the speakers, and the waiting time
+   *  only starts once the assistant has finished. */
+  hold?: () => boolean
 }
 
 export const canRecord = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
-export function recordAnswer({ onSpeechStart, silenceMs = 1100, maxMs = 20000, waitMs = 9000 }: Options = {}): Recording {
+export function recordAnswer({ onSpeechStart, silenceMs = 1100, maxMs = 20000, waitMs = 9000, hold }: Options = {}): Recording {
   let finish: () => void = () => {}
   const done = new Promise<Float32Array | null>((resolve, reject) => {
     navigator.mediaDevices
@@ -30,8 +34,9 @@ export function recordAnswer({ onSpeechStart, silenceMs = 1100, maxMs = 20000, w
         const node = ctx.createScriptProcessor(2048, 1, 1)
         const chunks: Float32Array[] = []
         const preRoll: Float32Array[] = [] // keep ~0.4 s before speech starts, so first syllables aren't cut
-        const started = performance.now()
+        let started = performance.now()
         let speaking = false
+        let loudFrames = 0 // in a row
         let lastVoice = 0
         let noiseFloor = 0.008
         let frames = 0
@@ -54,12 +59,15 @@ export function recordAnswer({ onSpeechStart, silenceMs = 1100, maxMs = 20000, w
           for (let i = 0; i < data.length; i++) sum += data[i] * data[i]
           const rms = Math.sqrt(sum / data.length)
           const now = performance.now()
-          frames++
-          // Learn the room's background level during the first moments, then speech is anything well above it.
-          if (!speaking && frames < 6) noiseFloor = Math.max(noiseFloor, rms)
-          const threshold = Math.max(0.015, noiseFloor * 2.5)
+          const held = !speaking && !!hold?.()
+          // Learn the room's background level during the first quiet moments (not while the assistant talks),
+          // then speech is anything well above it.
+          if (!speaking && !held && frames++ < 6) noiseFloor = Math.max(noiseFloor, Math.min(rms, 0.02)) // capped: the customer may already be talking
+          const threshold = held ? Math.max(0.045, noiseFloor * 4) : Math.max(0.015, noiseFloor * 2.5)
+          loudFrames = rms > threshold ? loudFrames + 1 : 0
 
-          if (rms > threshold) {
+          // While the assistant talks, about a quarter of a second of clear speech counts as cutting in.
+          if (loudFrames >= (held ? 2 : 1) || (speaking && rms > threshold)) {
             if (!speaking) {
               speaking = true
               chunks.push(...preRoll)
@@ -73,6 +81,7 @@ export function recordAnswer({ onSpeechStart, silenceMs = 1100, maxMs = 20000, w
             if (preRoll.length > 3) preRoll.shift()
           }
 
+          if (held) started = now // the wait for an answer starts when the assistant stops
           if (speaking && now - lastVoice > silenceMs) close(join(chunks))
           else if (speaking && now - started > maxMs) close(join(chunks))
           else if (!speaking && now - started > waitMs) close(null)

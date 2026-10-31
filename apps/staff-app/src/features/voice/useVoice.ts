@@ -30,6 +30,9 @@ export type SpeakOptions = { keep?: boolean; names?: string[] }
 /** What the customer is about to say: listening waits longer for spelled details and is primed for them. */
 export type ListenOptions = { expect: string; patient: boolean; names: string[] }
 
+/** Listening while the assistant talks: `talking` says whether it still is; `onCutIn` runs when the customer starts speaking. */
+type Along = { talking: () => boolean; onCutIn: () => void }
+
 /** Whisper sometimes "hears" sound effects in silence, like "[BLANK_AUDIO]" or "(music)". */
 const cleanTranscript = (text: string) => text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
 
@@ -121,14 +124,22 @@ export function useVoice() {
 
   /** Record one answer from the microphone, then turn it into text with `toText`. */
   const listenRecorded = useCallback(
-    (onFinal: (text: string) => void, toText: (audio: Float32Array) => Promise<string>, onUnavailable?: () => void, patient = false) => {
+    (onFinal: (text: string) => void, toText: (audio: Float32Array) => Promise<string>, onUnavailable?: () => void, patient = false, along?: Along) => {
       // Spelled details (emails, digits) come with pauses: wait longer before deciding the customer has finished.
-      const recording = recordAnswer({ onSpeechStart: () => setInterim('Listening…'), silenceMs: patient ? 2400 : 1100, maxMs: patient ? 30000 : 20000 })
+      const recording = recordAnswer({
+        onSpeechStart: () => {
+          setInterim('Listening…')
+          along?.onCutIn()
+        },
+        silenceMs: patient ? 2400 : 1100,
+        maxMs: patient ? 30000 : 20000,
+        hold: along?.talking,
+      })
       setListening(true)
       stopEars.current = recording.stop
       recording.done
         .then(async (audio) => {
-          stopEars.current = null
+          if (stopEars.current === recording.stop) stopEars.current = null
           if (!audio) return
           setInterim('Understanding…')
           const text = cleanTranscript(await toText(audio))
@@ -140,12 +151,56 @@ export function useVoice() {
           setError('Microphone access is blocked, or the recording failed. Allow the microphone, or type instead.')
         })
         .finally(() => {
+          // A newer recording may already be listening (the customer can answer, then cut in again).
+          if (stopEars.current) return
           setListening(false)
           setInterim('')
         })
     },
     [],
   )
+
+  /** How OpenAI (or private) listening would turn speech into text now, or null if it can't. */
+  const recordedListening = useCallback((hint?: ListenOptions) => {
+    const settings = getVoiceSettings()
+    if (!canRecord) return null
+    if (settings.listen === 'openai') {
+      const resting = Date.now() - openaiListenRestingAt < OPENAI_LISTEN_REST_MS
+      return voiceState.get().configured?.openai && !resting ? (audio: Float32Array) => transcribeCloud(audio, hint) : null
+    }
+    if (settings.listen === 'whisper') return whisperStatus.get().state === 'ready' ? transcribe : null
+    return null
+  }, [])
+
+  /**
+   * Listen while the assistant is still talking, so the customer can cut in like with a person.
+   * When they start speaking, `onCutIn` runs (the chat stops the voice) and their words are heard.
+   * Only with OpenAI or private listening (the browser's listening would hear the assistant itself).
+   * Returns false when that isn't possible; the chat then listens after the assistant finishes.
+   */
+  const listenAlong = useCallback(
+    (onFinal: (text: string) => void, hint: ListenOptions, along: Along) => {
+      const toText = recordedListening(hint)
+      if (!toText || stopEars.current) return false
+      setError(null)
+      setInterim('')
+      listenRecorded(
+        onFinal,
+        toText,
+        () => {
+          openaiListenRestingAt = Date.now()
+          setError('OpenAI listening isn’t available right now (check the credit). Tap the microphone to use the browser’s listening, or type.')
+        },
+        hint.patient,
+        along,
+      )
+      return true
+    },
+    [listenRecorded, recordedListening],
+  )
+
+  /** The microphone is open (listening, or waiting for the customer to cut in). */
+  const earsOpen = useCallback(() => !!stopEars.current, [])
 
   const listen = useCallback(
     (onFinal: (text: string) => void, hint?: ListenOptions) => {
@@ -200,7 +255,7 @@ export function useVoice() {
     [],
   )
 
-  return { listening, speaking, interim, error, listen, stop, speak, hush, prepare }
+  return { listening, speaking, interim, error, listen, listenAlong, earsOpen, stop, speak, hush, prepare }
 }
 
 /** Check which voice services are set up, and start downloading private listening if chosen, as soon as staff sign in. */
