@@ -7,7 +7,7 @@ import { WORKFLOW } from '../../data/workflow'
 import type { AssistedRequest } from '../../types'
 import { getVoiceSettings } from '../voice/settings'
 import { voiceState } from '../voice/tts/cloudTts'
-import { redact } from './understand'
+import { digitWords, redact } from './understand'
 
 export type Intent = 'answer' | 'correction' | 'add_detail' | 'story' | 'decline' | 'yes' | 'no' | 'other_service' | 'question' | 'smalltalk' | 'unclear'
 
@@ -55,23 +55,38 @@ const isInterpretation = (x: unknown): x is Interpretation => {
   return !!i && typeof i.intent === 'string' && Array.isArray(i.details) && Array.isArray(i.ask_for) && Array.isArray(i.declined)
 }
 
-export async function interpret(request: AssistedRequest, raw: string): Promise<Interpretation | undefined> {
-  // Redacted here too, before anything leaves the laptop.
-  const text = redact(raw).text
+// ── What the AI is allowed to see (data minimisation) ──
+// It needs the meaning of the message, not the customer's numbers. Long runs of digits (phone and
+// account numbers, references) are hidden from it: Assisa's own rules read those on the laptop.
+// It sees the name (to fix a spelling) and the complaint details, and only that the other personal
+// details have been given, never what they are.
+const NUMBER = /(?:\+?\d[\s-]?){7,}\d/g
+export const hideNumbers = (text: string) => digitWords(text).replace(NUMBER, '[number]')
+const PRIVATE_KEYS = new Set(['phone', 'accountNumber', 'email', 'address', 'txnRef'])
+
+/** Exactly what is sent to the AI for this message (exported for tests). */
+export function aiPayload(request: AssistedRequest, raw: string) {
+  // Redacted here too, before anything leaves the laptop; then numbers hidden.
+  const text = hideNumbers(redact(raw).text)
   const known: Record<string, string> = {}
   for (const [key, v] of Object.entries(request.values)) {
     if (key === 'description') continue
     if (v.skipped) known[key] = '(not provided)'
-    else if (v.value) known[key] = v.value
+    else if (v.value) known[key] = PRIVATE_KEYS.has(key) ? '(given)' : v.value
   }
   const context = {
     phase: request.phase,
     asking: request.asking ? { key: request.asking.key, mode: request.asking.mode } : null,
-    assistant: request.chat.filter((m) => m.from === 'assistant' && !m.readback).slice(-3).map((m) => m.text),
+    assistant: request.chat.filter((m) => m.from === 'assistant' && !m.readback).slice(-3).map((m) => hideNumbers(m.text)),
     known,
     story: request.values.description?.value ?? '',
     fields: WORKFLOW.fields.map((f) => ({ key: f.key, label: f.label, kind: f.kind, options: f.options, required: f.required })),
   }
+  return { context, text }
+}
+
+export async function interpret(request: AssistedRequest, raw: string): Promise<Interpretation | undefined> {
+  const { context, text } = aiPayload(request, raw)
   try {
     const res = await fetch('/api/understand', {
       method: 'POST',

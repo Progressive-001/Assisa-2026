@@ -5,20 +5,15 @@ import { setVoiceSettings, useVoiceSettings } from '../../features/voice/setting
 import { isResting, PROVIDER_NAMES, voiceState } from '../../features/voice/tts/cloudTts'
 import { canListen, canSpeak, useVoice } from '../../features/voice/useVoice'
 import VoiceSettings from './VoiceSettings'
-import { awaitingCustomer, listeningHint, quickReplies } from '../../features/assistant/agent'
+import { awaitingCustomer, listeningHint, micAllowed, quickReplies } from '../../features/assistant/agent'
 import { useAIStatus } from '../../features/assistant/interpret'
+import { keepable } from '../../features/voice/keepable'
 import { display } from '../../features/request/fields'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
 
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms))
 
-/** A message holds no personal details (no numbers, none of the customer's answers), so its audio may be kept. */
-function keepable(text: string, request: AssistedRequest) {
-  if (/\d/.test(text)) return false
-  const lower = text.toLowerCase()
-  return !Object.values(request.values).some((v) => v?.value && v.value.length >= 3 && lower.includes(v.value.toLowerCase()))
-}
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // The customer's side: a conversation with the Assisa assistant (light, large: design system Mode B).
@@ -64,7 +59,12 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
   const waiting = awaitingCustomer(request.phase)
   const choseVoice = request.notice?.choice === 'voice-or-text'
   // The mic is offered while choosing, and afterwards only if the customer chose to speak.
-  const micOffered = canListen && waiting && (request.phase === 'greet' || choseVoice)
+  const micOffered = canListen && micAllowed(request.phase) && (request.phase === 'greet' || choseVoice)
+  // Stop listening as soon as the identity check starts.
+  const stopEars = voice.stop
+  useEffect(() => {
+    if (request.phase === 'identity') stopEars()
+  }, [request.phase, stopEars])
   const lastAssistantId = request.chat.filter((m) => m.from === 'assistant').at(-1)?.id ?? 0
   const allShown = shownUpTo >= lastAssistantId
   const replies = allShown ? quickReplies(request) : []
@@ -110,7 +110,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
       // With OpenAI or private listening, the customer can cut in while Assisa is talking.
       const listenAlong = () => {
         const r = latest.current
-        if (!soundRef.current || r.notice?.choice !== 'voice-or-text' || !awaitingCustomer(r.phase) || voice.earsOpen()) return
+        if (!soundRef.current || r.notice?.choice !== 'voice-or-text' || !micAllowed(r.phase) || voice.earsOpen()) return
         voice.listenAlong((heard) => converse(latest.current.id, heard), listeningHint(r), {
           talking: () => revealing.current,
           onCutIn: () => {
@@ -119,7 +119,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
           // It heard only noise: quietly listen again for their answer, without an error.
           onNothing: () => {
             const now = latest.current
-            if (alive.current && !revealing.current && !now.pending && awaitingCustomer(now.phase) && !voice.earsOpen()) listenNow()
+            if (alive.current && !revealing.current && !now.pending && micAllowed(now.phase) && !voice.earsOpen()) listenNow()
           },
         })
       }
@@ -176,7 +176,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
         }
         // Then, if the customer chose to speak, listen for their answer.
         const r = latest.current
-        if (alive.current && revealedAny && r.notice?.choice === 'voice-or-text' && canListen && awaitingCustomer(r.phase) && !voice.earsOpen()) listenNow()
+        if (alive.current && revealedAny && r.notice?.choice === 'voice-or-text' && canListen && micAllowed(r.phase) && !voice.earsOpen()) listenNow()
       } finally {
         revealing.current = false
         if (alive.current) setTyping(false)

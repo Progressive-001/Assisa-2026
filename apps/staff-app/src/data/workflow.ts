@@ -53,10 +53,10 @@ export const WORKFLOW: Workflow = {
       options: ['Refund or reverse it', 'Investigate and explain', 'Block my card and investigate'],
     },
     { key: 'description', label: "What happened, in the customer's words", kind: 'longtext', route: 'ai', required: true, critical: false },
-    { key: 'phone', label: 'Phone number', kind: 'phone', route: 'ai', required: true, critical: false, question: 'What’s the best phone number to reach you on, for updates?' },
+    { key: 'phone', spoken: 'masked', label: 'Phone number', kind: 'phone', route: 'ai', required: true, critical: false, question: 'What’s the best phone number to reach you on, for updates?' },
     { key: 'email', label: 'Email address', kind: 'email', route: 'ai', required: false, critical: false, question: 'Do you have an email address we can use? It’s fine if you don’t.' },
-    { key: 'address', label: 'Home address', kind: 'address', route: 'ai', required: true, critical: false, question: 'And what’s your home address?' },
-    { key: 'accountNumber', label: 'Account number', kind: 'account', route: 'ai', required: true, critical: true, question: 'Finally, what’s your account number?' },
+    { key: 'address', spoken: 'omit', label: 'Home address', kind: 'address', route: 'ai', required: true, critical: false, question: 'And what’s your home address?' },
+    { key: 'accountNumber', spoken: 'masked', label: 'Account number', kind: 'account', route: 'ai', required: true, critical: true, question: 'Finally, what’s your account number?' },
   ],
 }
 

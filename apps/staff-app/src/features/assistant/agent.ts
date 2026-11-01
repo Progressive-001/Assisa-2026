@@ -120,9 +120,20 @@ export function afterIdentity(state: IdentityState, values: Values): Turn {
   return { say: [named('I’m so sorry{name}, we can’t continue here today. The staff member will help you the usual way.', values)], phase: 'closed' }
 }
 
+/** A detail as Assisa says it, following the workflow's read-back policy (`spoken`): in full,
+ *  "ending in 4302", or nothing (it stays on screen only). */
+function sayValue(def: FieldDef, value: string): string | undefined {
+  if (def.spoken === 'omit') return undefined
+  if (def.spoken === 'masked') return `ending in ${value.replace(/\D/g, '').slice(-4)}`
+  return display(def, { value, source: 'customer', at: 0 })
+}
+
 function checkQuestion(def: FieldDef, v: FieldValue) {
   if (def.kind === 'date') return v.heard ? `Just to be sure, you said “${v.heard}”. Do you mean ${formatDate(v.value)}?` : `Just to be sure, was it on ${formatDate(v.value)}?`
   if (def.key === 'complaintType') return `Just to be sure, is this about ${v.value.toLowerCase()}?`
+  if (def.kind === 'choice') return `Just to be sure, did you mean “${v.value}”?`
+  if (def.spoken === 'masked') return `Just to be sure, does your ${def.label.toLowerCase()} end in ${v.value.replace(/\D/g, '').slice(-4)}?`
+  if (def.spoken === 'omit') return `Just to be sure, is the ${def.label.toLowerCase()} on the screen right?`
   return `Just to be sure, is the ${def.label.toLowerCase()} ${display(def, v)}?`
 }
 
@@ -141,9 +152,19 @@ export function nextStep(values: Values): Pick<Turn, 'say' | 'phase' | 'asking' 
 
 export function readback(values: Values): Turn {
   const v = (key: string) => display(fieldDef(key), values[key])
+  // Said aloud in a branch, so private details follow the read-back policy: masked, or left on the
+  // screen card (which shows everything in full for the customer to check).
+  const about = ['phone', 'accountNumber']
+    .map((key) => {
+      const def = fieldDef(key)
+      const said = values[key]?.value ? sayValue(def, values[key].value) : undefined
+      return said ? `your ${def.label.toLowerCase()} ${def.spoken === 'masked' ? 'ends in ' + said.replace(/^ending in /, '') : 'is ' + said}` : undefined
+    })
+    .filter(Boolean)
+  const onScreen = WORKFLOW.fields.filter((f) => f.spoken === 'omit' && values[f.key]?.value).map((f) => `your ${f.label.toLowerCase()}`)
   return {
     say: [
-      `${v('complaintType')}: ${v('amount')}, on ${v('txnDate')}, ${v('channel').toLowerCase()}. You’d like the bank to ${v('resolution').toLowerCase()}. Your name is ${v('customerName')}, your phone number is ${v('phone')}, your address is ${v('address')}, and your account number is ${v('accountNumber')}. Is everything correct?`,
+      `${v('complaintType')}: ${v('amount')}, on ${v('txnDate')}, ${v('channel').toLowerCase()}. You’d like the bank to ${v('resolution').toLowerCase()}. Your name is ${v('customerName')}${about.length ? `, ${about.join(' and ')}` : ''}.${onScreen.length ? ` Please check ${onScreen.join(' and ')} on the screen.` : ''} Is everything correct?`,
     ],
     phase: 'readback',
     readback: true,
@@ -230,6 +251,7 @@ function hint(def: FieldDef) {
 function echo(def: FieldDef, value: string, turnNo: number) {
   const shown = display(def, { value, source: 'customer', at: 0 })
   if (def.key === 'resolution') return `Of course. I’ll note that you’d like the bank to ${shown.toLowerCase()}.`
+  if (def.spoken === 'masked') return `Okay, I’ve noted your ${def.label.toLowerCase()}, ${sayValue(def, value)}.`
   if (def.kind === 'phone' || def.kind === 'account' || def.kind === 'email' || def.kind === 'reference') return `Okay, I’ve noted ${shown}.`
   if (def.kind === 'address') return 'Okay, I’ve noted your address. Thank you.'
   const lines = [`Okay, ${shown}.`, `Alright, got it: ${shown}.`, `Noted, ${shown}. Thank you.`]
@@ -282,7 +304,9 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
   }
   /** The AI's fuller account of what happened, if this message added to it. */
   const storyUpdate = (): ValueUpdate[] =>
-    read?.story && read.story !== request.values.description?.value ? [{ key: 'description', value: { value: read.story, source: 'ai-inferred', confidence: 0.9 } }] : []
+    read?.story && read.story !== request.values.description?.value
+      ? [{ key: 'description', value: { value: read.story, source: 'ai-inferred', heard: [request.values.description?.heard ?? request.values.description?.value, text].filter(Boolean).join(' ') } }]
+      : []
 
   /** Fix a detail the customer corrected, then carry on with `after`; or ask for the right value. */
   const applyCorrection = (fix: Correction, after: (merged: Values) => Pick<Turn, 'say' | 'phase'> & Partial<Turn>, askAs: Partial<Asking>): Turn => {
@@ -346,14 +370,15 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
       const g = understand(story)
       // The AI's checked values for this story take the place of the rules' guesses.
       for (const [key, value] of read?.values ?? []) {
-        if (key in GUESSABLE) g[key as keyof Understanding] = { value, confidence: 0.9, heard: read?.heard.get(key) }
+        if (key in GUESSABLE) g[key as keyof Understanding] = { value, confidence: read?.evidence.get(key) ?? UNCONFIRMED, heard: read?.heard.get(key) }
       }
       const updates = [...fixed.map((c) => c.update), ...guessesToUpdates(g, (key) => !fixed.some((c) => c.def.key === key) && (!before[key] || before[key].source === 'ai-inferred'))]
       // Anything else they said outright in the story (an email, say), for details still empty.
       for (const [key, value] of read?.values ?? []) {
-        if (!(key in GUESSABLE) && !before[key]?.value && !updates.some((u) => u.key === key)) updates.push({ key, value: { value, source: 'customer' } })
+        if (!(key in GUESSABLE) && !before[key]?.value && !updates.some((u) => u.key === key) && (read?.evidence.get(key) ?? 0) >= LOW_CONFIDENCE) updates.push({ key, value: { value, source: 'customer' } })
       }
-      updates.push({ key: 'description', value: read?.story ? { value: story, source: 'ai-inferred', confidence: 0.9 } : { value: story, source: 'customer' } })
+      // The AI's tidied account is marked as AI; the customer's exact words are kept beside it.
+      updates.push({ key: 'description', value: read?.story ? { value: story, source: 'ai-inferred', heard: text } : { value: story, source: 'customer' } })
       const merged = merge(request.values, updates)
       const next = nextStep(merged)
       const fixedSay = fixed.map((c, i) => changeLine(c.def, c.update.value.value, !!c.adding, i > 0))
@@ -406,7 +431,8 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
         const answer = read?.intent === 'yes' ? 'yes' : read?.intent === 'no' ? 'no' : yesNo(text)
         if (direct && answer !== 'yes') {
           updates.push({ key: def.key, value: { value: direct, source: 'customer' } })
-          said = `Thank you for correcting me. I’ve changed it to ${display(def, { value: direct, source: 'customer', at: 0 })}.`
+          const now = sayValue(def, direct)
+          said = now ? `Thank you for correcting me. I’ve changed it to ${now}.` : 'Thank you for correcting me. I’ve changed it.'
         } else if (answer === 'yes') {
           updates.push({ key: def.key, value: { ...request.values[def.key], checked: true } })
           said = 'Okay, thank you.'
@@ -425,13 +451,21 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
               : `I’m sorry, I’m having trouble with this one. ${def.options ? 'You can tap one of the answers below, or' : 'You can type it, or'} the staff member can fill it in for you.`
           return { ...base, say: [...pre, again.replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
         }
+        const evidence = fromAI && direct === fromAI ? (read?.evidence.get(def.key) ?? UNCONFIRMED) : 1
+        if (evidence < LOW_CONFIDENCE) {
+          // Only the AI reads it this way: ask the customer before it counts.
+          const v: FieldValue = { value: direct, source: 'ai-inferred', confidence: evidence, heard: read?.heard.get(def.key), at: 0 }
+          return { ...base, values: [{ key: def.key, value: v }], say: [...pre, checkQuestion(def, v)], phase: 'ask', asking: { ...asking, mode: 'check', tries: 0 } }
+        }
         updates.push({ key: def.key, value: { value: direct, source: 'customer' } })
         said = echo(def, direct, turnNo)
       }
 
       // Keep anything else the customer volunteered for details still missing.
       if (read) {
-        for (const [key, value] of read.values) if (key !== def.key && !request.values[key]?.value) updates.push({ key, value: { value, source: 'customer' } })
+        for (const [key, value] of read.values) {
+          if (key !== def.key && !request.values[key]?.value && (read.evidence.get(key) ?? 0) >= LOW_CONFIDENCE) updates.push({ key, value: { value, source: 'customer' } })
+        }
         updates.push(...storyUpdate())
       } else {
         updates.push(...guessesToUpdates(understand(text), (key) => key !== def.key && !request.values[key]))
@@ -669,6 +703,8 @@ type AIRead = {
   values: Map<string, string>
   /** The customer's own words for each value (shown in "you said …" checks). */
   heard: Map<string, string>
+  /** How strongly the customer's words support each value (see evidenceFor). */
+  evidence: Map<string, number>
   correcting: Set<string>
   askFor: FieldDef[]
   declined: Set<string>
@@ -712,8 +748,6 @@ function grounded(def: FieldDef, value: string, text: string, old?: string): boo
     const n = Number(value)
     return numbers.some((x) => n === x || n === x * 1000 || n === x * 1_000_000)
   }
-  // A day in the customer's own words is read by the engine; a choice is one of the form's options.
-  if (def.kind === 'date' || def.kind === 'choice') return true
   const said = new Set(wordsOf(text))
   const had = wordsOf(old ?? '')
   const words = wordsOf(value)
@@ -721,16 +755,38 @@ function grounded(def: FieldDef, value: string, text: string, old?: string): boo
   return def.kind === 'address' ? ok.length >= Math.ceil(words.length * 0.6) : ok.length === words.length
 }
 
+/** An AI value with no evidence from the rules: kept only as unconfirmed, to be checked with the customer. */
+export const UNCONFIRMED = 0
+
+/** How strongly what the customer said supports this value: a confidence from the rules' own
+ *  reading (1 when it is plainly there), UNCONFIRMED when only the AI reads it that way, or
+ *  undefined when it isn't supported at all (refused). */
+function evidenceFor(def: FieldDef, value: string, heard: string, text: string, old?: string): number | undefined {
+  if (def.kind === 'date') {
+    const fromText = date(text)
+    if (fromText?.value === value) return fromText.confidence
+    // The AI's words for the day must be the customer's own words, read by the same date reader.
+    const said = new Set(wordsOf(digitWords(text)))
+    if (!wordsOf(digitWords(heard)).every((w) => said.has(w))) return undefined
+    return date(heard)?.confidence
+  }
+  if (def.kind === 'choice') return matchOption(def, text) === value ? 1 : UNCONFIRMED
+  return grounded(def, value, text, old) ? 1 : undefined
+}
+
 /** The AI's interpretation, with every value checked; nothing if it couldn't tell. */
 export function readAI(ai: Interpretation | undefined, values: Values, text: string): AIRead | undefined {
   if (!ai || ai.intent === 'unclear') return undefined
-  const read: AIRead = { intent: ai.intent, values: new Map(), heard: new Map(), correcting: new Set(), askFor: [], declined: new Set() }
+  const read: AIRead = { intent: ai.intent, values: new Map(), heard: new Map(), evidence: new Map(), correcting: new Set(), askFor: [], declined: new Set() }
   for (const d of ai.details) {
     if (!ORDER.includes(d.field) || typeof d.value !== 'string') continue
     const def = fieldDef(d.field)
     const value = def.key === 'customerName' ? nameFrom(d.value) : parseAnswer(def, d.value)
-    if (!value || !grounded(def, value, text, values[def.key]?.value)) continue
+    if (!value) continue
+    const evidence = evidenceFor(def, value, d.value, text, values[def.key]?.value)
+    if (evidence === undefined) continue
     read.values.set(def.key, value)
+    read.evidence.set(def.key, evidence)
     read.heard.set(def.key, d.value)
     if (d.is_correction) read.correcting.add(def.key)
   }
@@ -750,6 +806,12 @@ function aiChanges(read: AIRead, values: Values, current: string | undefined, in
     const old = values[key]
     if (old?.value && old.value.toLowerCase() === value.toLowerCase()) continue
     if (!old?.value && !old?.skipped && !includeNew) continue
+    // A detail the customer gave is changed only when they mean to change it, and with clear
+    // evidence; a different value the AI happens to read is not enough. (A guess from the story
+    // may be replaced by what they say outright.)
+    const evidence = read.evidence.get(key) ?? UNCONFIRMED
+    if (evidence < LOW_CONFIDENCE) continue
+    if (old?.value && old.source !== 'ai-inferred' && !(read.correcting.has(key) || read.intent === 'correction')) continue
     changes.push({ def: fieldDef(key), update: { key, value: { value, source: 'customer' } }, adding: !old?.value })
   }
   if (changes.length) return { ...changes[0], also: changes.slice(1) }
@@ -812,17 +874,22 @@ export function correctionIn(values: Values, text: string, current?: string): Co
 
 /** What Assisa says once a detail is changed or added; `more` for the second one in a sentence. */
 function changeLine(def: FieldDef, value: string, adding: boolean, more: boolean) {
-  const shown = display(def, { value, source: 'customer', at: 0 })
+  const shown = sayValue(def, value)
   const what = def.key === 'customerName' ? 'your name' : `your ${def.label.toLowerCase()}`
-  if (more) return adding ? `I’ve also noted ${what}: ${shown}.` : `I’ve also changed ${what} to ${shown}.`
-  if (adding) return def.key === 'customerName' ? `Thank you, ${shown}.` : `Okay, I’ve added ${what}: ${shown}.`
+  const tail = shown ? (def.spoken === 'masked' ? `, ${shown}` : `: ${shown}`) : ''
+  if (more) return adding ? `I’ve also noted ${what}${tail}.` : `I’ve also changed ${what}${tail ? (def.spoken === 'masked' ? tail : ` to ${shown}`) : ''}.`
+  if (adding) return def.key === 'customerName' ? `Thank you, ${shown}.` : `Okay, I’ve added ${what}${tail}.`
   return correctedLine(def, value)
 }
 
 /** What Assisa says once a detail is corrected. */
 function correctedLine(def: FieldDef, value: string) {
-  const shown = display(def, { value, source: 'customer', at: 0 })
-  return def.key === 'customerName' ? `Sorry about that. I’ve changed your name to ${shown}.` : `Sorry about that. I’ve changed the ${def.label.toLowerCase()} to ${shown}.`
+  const shown = sayValue(def, value)
+  if (def.key === 'customerName') return `Sorry about that. I’ve changed your name to ${shown}.`
+  const what = `the ${def.label.toLowerCase()}`
+  if (!shown) return `Sorry about that. I’ve changed ${what}. Please check it on the screen.`
+  if (def.spoken === 'masked') return `Sorry about that. I’ve changed ${what}. It now ends in ${shown.replace(/^ending in /, '')}.`
+  return `Sorry about that. I’ve changed ${what} to ${shown}.`
 }
 
 /** What the customer is about to say, so listening can be patient (spelled details) and well primed. */
@@ -873,8 +940,12 @@ export function quickReplies(request: AssistedRequest): string[] {
   }
 }
 
-/** The customer's turn is expected (so the mic can listen and the input is enabled). */
+/** The customer's turn is expected (so the input is enabled). */
 export const awaitingCustomer = (phase: Phase) => ['greet', 'name', 'identity', 'story', 'ask', 'other', 'readback', 'correct'].includes(phase)
+
+/** The microphone may listen. Never during the bank's identity check: that is the bank's secure
+ *  process, and nothing said at the counter then should be recorded. The customer can still type. */
+export const micAllowed = (phase: Phase) => awaitingCustomer(phase) && phase !== 'identity'
 
 /** The customer wants something this workflow doesn't cover: say so kindly, and offer the complaint. */
 function offerOther(label: string, values: Values): Pick<Turn, 'say' | 'phase' | 'otherService' | 'asking'> {

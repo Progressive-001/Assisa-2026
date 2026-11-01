@@ -24,6 +24,10 @@ export type FieldDef = {
   question?: string
   options?: string[]
   hint?: string
+  /** How Assisa says this detail aloud and in her lines, in a public branch: in full (default),
+   *  masked to its last 4 digits, or not at all. The read-back card and the staff form show it in
+   *  full, on screen, for checking. Set by the bank's read-back policy. */
+  spoken?: 'full' | 'masked' | 'omit'
 }
 
 export type Workflow = {
