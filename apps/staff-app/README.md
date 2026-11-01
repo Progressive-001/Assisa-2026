@@ -145,6 +145,31 @@ Production needs the same endpoints in the real backend, and the cross-origin-is
 v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail dot com"
 (`features/voice/speakable.ts`).
 
+## Privacy and evidence safeguards
+
+- **Redaction first.** BVN/NIN, card numbers, PINs, OTPs and passwords are removed before anything
+  reads the message, including when they are said as words ("two two one …"). The AI copy is
+  redacted in the browser before it is sent.
+- **The AI sees as little as possible.** Long numbers in the message become "[number]" (Assisa's
+  rules read them on the laptop). Phone, account, email, address and reference are sent only as
+  "(given)"; the name and the complaint details are sent so it can follow the conversation.
+- **Evidence, not trust.** An AI value is used only if the customer's words support it: numbers
+  and names must be in what was said, a day must be in their own words, and a choice only the AI
+  reads that way is checked with the customer ("Just to be sure…"). A detail already given changes
+  only when the customer means to correct it.
+- **Said aloud in a branch.** Each field has a read-back policy (`spoken` in `data/workflow.ts`):
+  the phone and account numbers are said as "ending in 4302", the address is left on the screen.
+  The read-back card and the staff form show everything in full for checking.
+- **No listening during the identity check** (`micAllowed`); the customer can still type.
+- **Nothing personal is cached.** Voice lines saved on the laptop never contain any part of the
+  customer's name or details (`features/voice/keepable.ts`).
+- **Still to decide with the bank:** listening sends the raw audio to OpenAI before any redaction,
+  so a number said aloud reaches the speech service. A pilot needs a bank-approved speech service,
+  or on-device listening (private listening, Whisper), before real customers.
+
+Tests: `npm test --workspace=@assista/staff-app` runs the conversation scenarios
+(`src/**/*.test.ts`, Vitest). They call no services and spend nothing.
+
 ## Rules it demonstrates
 
 - **Honest status:**

@@ -53,7 +53,8 @@ details: every field value the message contains, for any field, including the on
 - txnDate: the customer's own words for the day ("yesterday", "last Monday", "3 October"); never convert to a date.
 - choice fields: exactly one of the listed options, only if the message clearly means it.
 - phone, accountNumber, txnRef: the digits and letters as said; email: written as an email address.
-- is_correction: true when the field already has a different value in "known".
+- is_correction: true when the customer is changing a detail Assisa already has (in "known"), or says it was wrong.
+- For privacy, long numbers in the message appear as "[number]" and private details in "known" as "(given)". Never return "[number]" or "(given)" as a value: leave such a field out (Assisa reads numbers herself), but still give the right intent.
 
 ask_for: fields Assisa should ask for because the customer says one is wrong without giving the right value ("my name is wrong"), or wants to give one but hasn't said it yet ("I have an email address", "I'd like to add my email").
 declined: optional fields the customer says they don't have.

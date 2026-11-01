@@ -25,6 +25,18 @@ const PHONE = /(?:\+?234\s?|\b0)[789][01](?:[\s-]?\d){8}\b/g
  * 070/080/081/090/091, so they are kept.
  */
 export function redact(input: string): Redaction {
+  const first = redactDigits(input)
+  // Numbers said as words ("two two one …", "double six") can hide a BVN, NIN, card number or PIN
+  // just as well: check them as digits too, and if that finds more, use that version.
+  const spoken = digitWords(input)
+  if (spoken !== input) {
+    const second = redactDigits(spoken)
+    if (second.removed > first.removed) return second
+  }
+  return first
+}
+
+function redactDigits(input: string): Redaction {
   const kept: string[] = []
   // Phone numbers are swapped for a placeholder the rules below cannot match, then restored.
   let text = input.replace(PHONE, (m) => `⟦phone${kept.push(m) - 1}⟧`)
