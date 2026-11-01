@@ -310,6 +310,10 @@ export function addressIn(text: string): string | undefined {
     .replace(/[.!]+$/g, '')
     .trim()
   if (t.length < 8 || !/\p{L}{3,}/u.test(t)) return undefined
+  // "I have an email address", "my phone number…": about another detail, not a home address.
+  if (/e-?mail|phone|account|\bnumber\b/i.test(t) && !/\d/.test(t)) return undefined
+  // A sentence about themselves ("I have…", "I said…"), not a place.
+  if (/^(i|i'm|i’m|you|we)\b/i.test(t) && !/\d/.test(t)) return undefined
   return t[0].toUpperCase() + t.slice(1)
 }
 

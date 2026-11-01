@@ -16,14 +16,14 @@ npm run build:staff-app
 The customer talks with the **Assisa assistant** on the left (light, large text). Staff watch the
 form fill in on the right (dark) and can step in at any time.
 
-1. **Greeting and notice.** Three short lines: "Good morning, welcome! I'm Assisa, the bank's digital
-   assistant. I'll fill the form for you." / "You'll check it before it's sent. Please never tell me
-   your PIN, password, OTP, BVN or NIN." / "Would you like to talk, type, or have the staff member type?" The customer can also
-   choose the paper form.
-2. **Name.** "May I know your name, please?" Then "Nice to meet you, Emmanuel." (The greeting says
-   good morning, afternoon or evening by the clock.) Titles are respected: "Mrs Okafor".
+1. **Greeting.** One message: "Good afternoon. I'm Assisa, the bank's digital assistant, and I'm here
+   to make this easier. You can speak, type, or have a staff member help. How would you like to
+   continue?" (Morning, afternoon or evening by the clock.) The customer can also choose the paper form.
+2. **Safety notice, then name.** "Before we begin, never share your PIN, password, OTP, BVN or NIN
+   with me. If the bank needs to confirm who you are, the staff member will do it securely." Then
+   "May I know your name, please?" and "Nice to meet you, Emmanuel." Titles are respected: "Mrs Okafor".
 3. **Identity.** Staff run the bank's own check (simulated). Assisa never asks for a BVN or NIN.
-4. **"So, what happened?"** The customer explains in their own words. The assistant is
+4. **"What can I help you with today?"** The customer explains in their own words. The assistant is
    sympathetic, fills what it understood, then asks politely, **one question at a time**, for what's
    missing (including a phone number and account number), and checks anything it's unsure of
    ("Just to be sure: you said Monday. Do you mean Mon 26 Oct?"). Anything the customer already
@@ -60,7 +60,18 @@ the amount is 45,000". Assisa fixes that detail ("Sorry about that. I've changed
 carries on where she was. If they only say a detail is wrong, she asks for the right one; if a
 spelled letter appears more than once, she asks for the whole detail rather than guess. Only details
 already given can be corrected, so a story that starts with "No, I didn't make this transfer" stays a
-story (`correctionIn` in `features/assistant/agent.ts`).
+story (`correctionIn` in `features/assistant/agent.ts`). A customer who skipped an optional detail can
+change their mind later ("I have an email address after all", "you're mistaken, I'd like to fill in my
+email"): Assisa apologises, asks for it, then carries on. An answer that is clearly about something
+else ("I have an email address" when asked for a home address) is never saved as that answer.
+
+Every message is checked against what it says, not just where the chat is. A detail stated outright
+("my name is …", "my phone number is …", "my account number is …", "my email is …", "I live at …")
+is compared with what Assisa has: different means she corrects it, missing means she notes it, the
+same means nothing changes. This works at any step, even with no "no" or "wrong", and with several
+details in one sentence. Only what's left is taken as the story, and only if it reads like one
+(money, a transfer, a card, a debit…): "My name is Oyebamide Boluwatife Ezekiel" or "Hello" during
+the story is never written into the form as the complaint (`statedDetails`, `looksLikeStory`).
 
 With OpenAI (or private) listening, the microphone stays open while Assisa talks, so the customer can
 **cut in by voice**: she stops mid-sentence, shows the rest as text, and listens. While she is talking,

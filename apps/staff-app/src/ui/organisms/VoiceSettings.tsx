@@ -9,7 +9,7 @@ type Props = {
   onClose: () => void
 }
 
-const SAMPLE = 'Good morning, and welcome. I’m Assisa, and I’m here to help you with your complaint.'
+const SAMPLE = 'Good morning. I’m Assisa, the bank’s digital assistant, and I’m here to make this easier.'
 
 const ABOUT: Record<Provider, { title: string; tag: string; note: string }> = {
   openai: {

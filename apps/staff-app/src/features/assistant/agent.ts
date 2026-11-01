@@ -84,20 +84,22 @@ const named = (text: string, values: Values) => {
 export function opening(): Turn {
   return {
     say: [
-      `Good ${partOfDay()}, welcome! I’m Assisa, the bank’s digital assistant. I’ll fill the form for you.`,
-      'You’ll check it before it’s sent. Please never tell me your PIN, password, OTP, BVN or NIN.',
-      'Would you like to talk, type, or have the staff member type?',
+      // One short, warm opening. It still says plainly that Assisa is a digital assistant.
+      `Good ${partOfDay()}. I’m Assisa, the bank’s digital assistant, and I’m here to make this easier. You can speak, type, or have a staff member help. How would you like to continue?`,
     ],
     phase: 'greet',
   }
 }
+
+/** The safety notice, once the customer has chosen how to continue. */
+const SAFETY = 'Before we begin, never share your PIN, password, OTP, BVN or NIN with me. If the bank needs to confirm who you are, the staff member will do it securely.'
 
 function afterChoice(choice: NoticeChoice): Pick<Turn, 'say' | 'phase'> {
   const how =
     choice === 'voice-or-text' ? 'Alright, just talk to me. You can cut in any time.' :
     choice === 'text-touch' ? 'Okay, type your answers, or tap one I suggest.' :
     'No problem. Just tell the staff member, and they’ll type it.'
-  return { say: [how, 'May I know your name, please?'], phase: 'name' }
+  return { say: [how, SAFETY, 'May I know your name, please?'], phase: 'name' }
 }
 
 function afterName(values: Values): Pick<Turn, 'say' | 'phase'> {
@@ -105,12 +107,12 @@ function afterName(values: Values): Pick<Turn, 'say' | 'phase'> {
   if (WORKFLOW.identityRequired) {
     return { say: [hello, 'The staff member will quickly confirm your details on the bank’s system.'], phase: 'identity' }
   }
-  return { say: [hello, 'So, what happened? Tell me in your own words.'], phase: 'story' }
+  return { say: [hello, 'What can I help you with today?'], phase: 'story' }
 }
 
 export function afterIdentity(state: IdentityState, values: Values): Turn {
   if (state === 'verified') {
-    return { say: [named('Thank you{name}. So, what happened? Tell me in your own words.', values)], phase: 'story' }
+    return { say: [named('Thank you{name}. What can I help you with today?', values)], phase: 'story' }
   }
   return { say: [named('I’m so sorry{name}, we can’t continue here today. The staff member will help you the usual way.', values)], phase: 'closed' }
 }
@@ -268,10 +270,15 @@ export function respond(request: AssistedRequest, raw: string): Turn {
   /** Fix a detail the customer corrected, then carry on with `after`; or ask for the right value. */
   const applyCorrection = (fix: Correction, after: (merged: Values) => Pick<Turn, 'say' | 'phase'> & Partial<Turn>, askAs: Partial<Asking>): Turn => {
     if ('ask' in fix) {
-      return { ...base, say: [...pre, `Sorry about that. What’s the correct ${fix.ask.key === 'customerName' ? 'name' : fix.ask.label.toLowerCase()}?`, hint(fix.ask)].filter(Boolean), phase: 'ask', asking: { key: fix.ask.key, mode: 'ask', ...askAs } }
+      const what = fix.ask.key === 'customerName' ? 'name' : fix.ask.label.toLowerCase()
+      const line = fix.adding ? `Oh, sorry about that. Of course, what’s your ${what}?` : `Sorry about that. What’s the correct ${what}?`
+      return { ...base, say: [...pre, line, hint(fix.ask)].filter(Boolean), phase: 'ask', asking: { key: fix.ask.key, mode: 'ask', ...askAs } }
     }
-    const next = after(merge(request.values, [fix.update]))
-    return { ...base, values: [fix.update], ...next, say: [...pre, correctedLine(fix.def, fix.update.value.value), ...next.say] }
+    const all = [fix, ...(fix.also ?? [])].filter((c): c is Extract<Correction, { update: ValueUpdate }> => 'update' in c)
+    const updates = all.map((c) => c.update)
+    const next = after(merge(request.values, updates))
+    const lines = all.map((c, i) => changeLine(c.def, c.update.value.value, !!c.adding, i > 0))
+    return { ...base, values: updates, ...next, say: [...pre, lines.join(' '), ...next.say] }
   }
 
   switch (request.phase) {
@@ -287,7 +294,7 @@ export function respond(request: AssistedRequest, raw: string): Turn {
     }
 
     case 'name': {
-      const name = parseAnswer(fieldDef('customerName'), text)
+      const name = statedDetails(text).find((s) => s.def.key === 'customerName')?.value ?? parseAnswer(fieldDef('customerName'), text)
       if (!name) return { ...base, say: [...pre, 'Sorry, I didn’t quite catch your name. Could you say it again for me?'], phase: 'name' }
       const updates: ValueUpdate[] = [{ key: 'customerName', value: { value: name, source: 'customer' } }]
       const next = afterName(merge(request.values, updates))
@@ -303,14 +310,27 @@ export function respond(request: AssistedRequest, raw: string): Turn {
     case 'story': {
       const other = otherService(text)
       if (other) return { ...base, ...offerOther(other, request.values) }
+      // Take out "my name is …" and the like first: only what's left can be their story.
+      const stated = statedDetails(text)
+      const story = withoutStatements(text, stated)
       const fix = correctionIn(request.values, text)
-      if (fix) return applyCorrection(fix, () => ({ say: ['Now, tell me what happened.'], phase: 'story' }), { resume: 'story' })
-      const g = understand(text)
-      const updates = guessesToUpdates(g, (key) => !request.values[key] || request.values[key].source === 'ai-inferred')
-      updates.push({ key: 'description', value: { value: text, source: 'customer' } })
+      const isStory = looksLikeStory(story)
+      if (fix && !('update' in fix && isStory)) return applyCorrection(fix, () => ({ say: ['Now, tell me what happened.'], phase: 'story' }), { resume: 'story' })
+      if (!isStory) {
+        // Not a story: they repeated a detail we have, said something short, or something unrelated.
+        const lead = stated.length ? 'Thank you, I have that.' : 'Sorry, I didn’t quite follow.'
+        return { ...base, say: [...pre, `${lead} Please tell me what happened with your money or account. For example, “I sent 20,000 naira and it didn’t arrive.”`], phase: 'story' }
+      }
+      // A correction and a story in one breath: fix the detail, then take the story.
+      const fixed = fix && 'update' in fix ? [fix, ...(fix.also ?? [])].filter((c): c is Extract<Correction, { update: ValueUpdate }> => 'update' in c) : []
+      const before = merge(request.values, fixed.map((c) => c.update))
+      const g = understand(story)
+      const updates = [...fixed.map((c) => c.update), ...guessesToUpdates(g, (key) => !fixed.some((c) => c.def.key === key) && (!before[key] || before[key].source === 'ai-inferred'))]
+      updates.push({ key: 'description', value: { value: story, source: 'customer' } })
       const merged = merge(request.values, updates)
       const next = nextStep(merged)
-      return { ...base, narrative: text, values: updates, say: [...pre, acknowledge(g, merged), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+      const fixedSay = fixed.map((c, i) => changeLine(c.def, c.update.value.value, !!c.adding, i > 0))
+      return { ...base, narrative: story, values: updates, say: [...pre, ...fixedSay, acknowledge(g, merged), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
     }
 
     case 'ask': {
@@ -445,7 +465,7 @@ const FIELD_WORDS: Record<string, RegExp> = {
   phone: /\bphone\b|\bmobile\b|\bline\b|\bcall me on\b/,
   accountNumber: /\baccount\b/,
   email: /e-?mail|@/,
-  address: /\baddress\b|\bi live\b|\bhouse\b|\bstreet\b/,
+  address: /(?<!e-?mail )\baddress\b|\bi live\b|\bhouse\b|\bstreet\b/,
   amount: /\bamount\b|naira|₦|\bmoney\b|\d\s*k\b|\bthousand\b|\bmillion\b|\bhundred\b/,
   txnDate: /\bdate\b|\bday\b|yesterday|today|\bweek\b|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\d+\/\d+/,
   channel: /\bwhere\b|\batm\b|\bpos\b|\bapp\b|\bonline\b|\bussd\b|\bchannel\b/,
@@ -479,9 +499,11 @@ function affirmed(text: string): string {
 // carries on where she was.
 
 /** The customer is putting something right ("no…", "sorry…", "I made a mistake", Pidgin "no be so"). */
-const CORRECTING = /^(no|nope|sorry|wait|actually|oops|abeg)\b|\b(mistake|wrong|not right|incorrect|i meant|i mean|should be|supposed to be|correct (that|it|this|my)|change (that|it|this|my)|no be so|no be am)\b/
+const CORRECTING = /^(no|nope|sorry|wait|actually|oops|abeg)\b|\b(mistaken?|wrong|not right|incorrect|i meant|i mean|should be|supposed to be|correct (that|it|this|my)|change (that|it|this|my)|no be so|no be am)\b/
 /** Stronger: they clearly say a detail is wrong, even without giving the right one yet. */
-const SAYS_WRONG = /\b(mistake|wrong|not right|incorrect|correct (that|it|this|my)|change (that|it|this|my)|fix|no be so|no be am)\b/
+const SAYS_WRONG = /\b(mistaken?|wrong|not right|incorrect|correct (that|it|this|my)|change (that|it|this|my)|fix|no be so|no be am)\b/
+/** They now want to give a detail they skipped: "I have an email address", "I'd like to add my email". */
+const OFFERING = /\bi (do |actually |now |also )?(have|get) (an? |my |one\b)|\b(i would|i'd|i want to|i wan|let me|can i|make i) (like to )?(add|give|fill|put|provide|share|enter)\b/
 const WORD = "[\\p{L}\\d][\\p{L}\\d'’-]*"
 const FILLER = /^(no|nope|sorry|wait|it|is|that|this|the|a|an|and|but|oh)$/i
 
@@ -517,15 +539,94 @@ function givenRecently(values: Values, except?: string) {
   return ORDER.filter((k) => k !== except && values[k]?.value && !values[k].skipped).sort((a, b) => (values[b].at ?? 0) - (values[a].at ?? 0))
 }
 
-type Correction = { update: ValueUpdate; def: FieldDef } | { ask: FieldDef }
+/** `adding`: a detail not given before (or skipped) that they now give. `also`: more details stated
+ *  in the same sentence ("my name is …, my phone number is …"). */
+type Correction = { update: ValueUpdate; def: FieldDef; adding?: boolean; also?: Correction[] } | { ask: FieldDef; adding?: boolean }
+
+// ── Details stated outright ───────────────────────────────────────────
+// "My name is …", "my phone number is …", "my account number is …" always mean that detail, at
+// any point in the chat, whatever was being asked. Like a person, Assisa compares it with what she
+// has: different means a correction, missing means a new detail, the same means nothing to change.
+
+const STATEMENTS: { key: string; re: RegExp }[] = [
+  { key: 'customerName', re: /\b(?:my (?:full |real |correct )?name(?: is|'s| na)|na my name be|call me|i am called|i'm called)\s+/gi },
+  { key: 'phone', re: /\bmy (?:phone|mobile|phone number|mobile number|line|number) (?:is|na)\s+/gi },
+  { key: 'accountNumber', re: /\bmy account(?: number)? (?:is|na)\s+/gi },
+  { key: 'email', re: /\bmy e-?mail(?: address)? (?:is|na)\s+/gi },
+  { key: 'address', re: /\b(?:my (?:home )?address (?:is|na)|i live (?:at|in))\s+/gi },
+]
+/** Where the stated value ends: the end of the sentence, ", not …", ", and my …", "and someone…". */
+const CLAUSE_END = /[;!?]|\.(?=\s|$)|,?\s+not\b|,\s*(?:and|but|so|please|my|i|it|they|someone)\b|\s+(?:and|but|so)\s+(?:my|i|the|someone|they|he|she|it|we)\b/i
+
+type Stated = { def: FieldDef; value: string; start: number; end: number }
+
+/** Every detail the customer states outright in this message. */
+export function statedDetails(text: string): Stated[] {
+  const out: Stated[] = []
+  for (const { key, re } of STATEMENTS) {
+    for (const m of text.matchAll(re)) {
+      const from = m.index + m[0].length
+      const rest = text.slice(from)
+      const stop = rest.search(CLAUSE_END)
+      const clause = (stop < 0 ? rest : rest.slice(0, stop)).trim()
+      const def = fieldDef(key)
+      const value = key === 'customerName' ? nameFrom(clause) : parseAnswer(def, clause)
+      if (value) out.push({ def, value, start: m.index, end: from + (stop < 0 ? rest.length : stop) })
+    }
+  }
+  return out
+}
+
+/** The message without its "my name is …" statements: what's left may still be their story. */
+function withoutStatements(text: string, stated: Stated[]) {
+  let out = text
+  for (const s of [...stated].sort((a, b) => b.start - a.start)) out = out.slice(0, s.start) + ' ' + out.slice(s.end)
+  return out.replace(/^[\s,.;!?-]*(?:\b(?:and|but|so|not)\b[\s,.;!?-]*)*/i, '').replace(/\s+/g, ' ').trim()
+}
+
+/** Stated details that change something, as corrections (the first one leads). */
+function statedChanges(values: Values, text: string, current?: string): Correction | undefined {
+  const changes: Correction[] = []
+  for (const s of statedDetails(text)) {
+    if (s.def.key === current || changes.some((c) => 'def' in c && c.def.key === s.def.key)) continue
+    const old = values[s.def.key]
+    if (old?.value && old.value.toLowerCase() === s.value.toLowerCase()) continue
+    changes.push({ def: s.def, update: { key: s.def.key, value: { value: s.value, source: 'customer' } }, adding: !old?.value })
+  }
+  return changes.length ? { ...(changes[0] as Extract<Correction, { update: ValueUpdate }>), also: changes.slice(1) } : undefined
+}
+
+/** Words that belong to a complaint about money or an account. */
+const STORY_WORDS = /money|naira|₦|\d|debit|credit|transfer|sent|send|receiv|took|take|deduct|charg|withdr|\batm\b|\bpos\b|card|account|bank|alert|transaction|fraud|scam|stol|steal|missing|fail|revers|refund|paid|\bpay|cash|balance|problem|issue|complain|twice|happen|collect|chop|remove|buy|bought|airtime|app|ussd|wallet|block|hack/i
+
+/** Does this read like the customer explaining what happened (not a name, a greeting, or noise)? */
+export function looksLikeStory(text: string): boolean {
+  const words = text.split(/\s+/).filter(Boolean)
+  if (words.length < 3) return false
+  return STORY_WORDS.test(text) || Object.keys(understand(text)).length > 0
+}
 
 /** If the customer is correcting an earlier detail (not the one being asked now), what to change. */
 export function correctionIn(values: Values, text: string, current?: string): Correction | undefined {
   const t = norm(text)
   const swap = swapPair(text)
-  if (!CORRECTING.test(t) && !swap) return undefined
+  // "My name is …", "my phone number is …": said outright, so compare with what we have.
+  // ("My name is Oluwatosin, not Tosin" is a one-word swap inside the name, handled below.)
+  const stated = statedChanges(values, text, current)
+  if (stated && 'update' in stated && !(swap && stated.update.value.value.toLowerCase() === swap.good.toLowerCase())) return stated
+  const correcting = CORRECTING.test(t) || !!swap
+  if (!correcting && !OFFERING.test(t)) return undefined
   const change = (def: FieldDef, value: string): Correction => ({ def, update: { key: def.key, value: { value, source: 'customer' } } })
   const said = affirmed(text).replace(/^((no|nope|sorry|wait|actually|oops|abeg|oh)\b[\s,.!]*)+/i, '')
+
+  // 0. A detail they skipped and now want to give: "I have an email address", "you are mistaken,
+  //    I'd like to fill in my email". Take it if they said it, otherwise ask for it.
+  const skipped = WORKFLOW.fields.find((f) => f.key !== current && values[f.key]?.skipped && FIELD_WORDS[f.key]?.test(t))
+  if (skipped) {
+    const given = parseAnswer(skipped, said)
+    return given ? { ...change(skipped, given), adding: true } : { ask: skipped, adding: true }
+  }
+  if (!correcting) return undefined
 
   // 1. A detail they name: "no, my name is Emmanuel Oyerinde Oluwatosin", "the amount was 45,000".
   const named = WORKFLOW.fields.filter((f) => f.key !== current && ORDER.includes(f.key) && FIELD_WORDS[f.key]?.test(t))
@@ -548,6 +649,15 @@ export function correctionIn(values: Values, text: string, current?: string): Co
   // 3. They clearly say a detail is wrong but not what it should be: ask for it.
   if (named.length === 1 && values[named[0].key]?.value && SAYS_WRONG.test(t)) return { ask: named[0] }
   return undefined
+}
+
+/** What Assisa says once a detail is changed or added; `more` for the second one in a sentence. */
+function changeLine(def: FieldDef, value: string, adding: boolean, more: boolean) {
+  const shown = display(def, { value, source: 'customer', at: 0 })
+  const what = def.key === 'customerName' ? 'your name' : `your ${def.label.toLowerCase()}`
+  if (more) return adding ? `I’ve also noted ${what}: ${shown}.` : `I’ve also changed ${what} to ${shown}.`
+  if (adding) return def.key === 'customerName' ? `Thank you, ${shown}.` : `Okay, I’ve added ${what}: ${shown}.`
+  return correctedLine(def, value)
 }
 
 /** What Assisa says once a detail is corrected. */
