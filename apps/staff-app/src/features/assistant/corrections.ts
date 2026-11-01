@@ -4,7 +4,7 @@
 import { fieldDef, WORKFLOW } from '../../data/workflow'
 import type { FieldDef } from '../../types'
 import { nameFrom, norm, ORDER, parseAnswer, sayValue, type Values, type ValueUpdate } from './answers'
-import { understand } from './understand'
+import { declines, digitWords, understand } from './understand'
 
 /** Words that point at each detail when the customer asks for a correction. */
 export const FIELD_WORDS: Record<string, RegExp> = {
@@ -81,7 +81,9 @@ export function givenRecently(values: Values, except?: string) {
 
 /** `adding`: a detail not given before (or skipped) that they now give. `also`: more details stated
  *  in the same sentence ("my name is …, my phone number is …"). */
-export type Correction = { update: ValueUpdate; def: FieldDef; adding?: boolean; also?: Correction[] } | { ask: FieldDef; adding?: boolean }
+export type Correction =
+  | { update: ValueUpdate; def: FieldDef; adding?: boolean; also?: Correction[]; /** A detail also said to be wrong, with no new value yet: ask for it next. */ then?: FieldDef }
+  | { ask: FieldDef; adding?: boolean }
 
 // ── Details stated outright ───────────────────────────────────────────
 // "My name is …", "my phone number is …", "my account number is …" always mean that detail, at
@@ -155,17 +157,100 @@ export function looksLikeStory(text: string): boolean {
   return STORY_WORDS.test(text) || Object.keys(understand(text)).length > 0
 }
 
-/** If the customer is correcting an earlier detail (not the one being asked now), what to change. */
-export function correctionIn(values: Values, text: string, current?: string): Correction | undefined {
+// ── Finding the detail being corrected ────────────────────────────────
+// A correction can come at any point, for any detail, several at once, while Assisa asks about
+// something else. Each detail the customer names gets its own part of the message, and the new
+// value is read from that part. If no detail is named and none can be told from the value, the
+// caller asks which detail; it never guesses.
+
+/** Plain ways of naming each detail ("my phone number", "the email", "the amount"). Narrower than
+ *  FIELD_WORDS, so an ordinary answer ("money left my account") isn't taken as naming a detail. */
+export const MENTION: Record<string, RegExp> = {
+  customerName: /\b(?:full |first |last |middle |third |sur)?name\b/gi,
+  phone: /\b(?:phone|mobile)(?: number)?\b/gi,
+  accountNumber: /\baccount (?:number|no\.?)(?=\W|$)/gi,
+  email: /\be-?mail(?: address)?\b/gi,
+  address: /(?<!e-?mail )\b(?:home )?address\b/gi,
+  amount: /\bamount\b/gi,
+  txnDate: /\b(?:the )?date\b|\bthe day\b/gi,
+  channel: /\bchannel\b|\bwhere it happened\b/gi,
+  txnRef: /\breference\b|\bsession id\b/gi,
+  complaintType: /\bwhat happened\b|\bcomplaint type\b/gi,
+  resolution: /\bwhat i want\b|\bwhat the customer wants\b|\bresolution\b/gi,
+}
+/** "The name is correct": that detail is fine, not being corrected. */
+const FINE = /\b(?:is|are|was)\s+(?:all\s+)?(?:correct|right|fine|ok(?:ay)?|good)\b|\bnothing wrong\b/i
+
+type Mention = { def: FieldDef; at: number; end: number; part: string }
+
+/** The details named in the message, each with its own part of it, in order. */
+export function mentionsIn(text: string, except?: string): Mention[] {
+  const found: { def: FieldDef; at: number }[] = []
+  for (const key of ORDER) {
+    if (key === except || !MENTION[key]) continue
+    for (const m of text.matchAll(MENTION[key])) found.push({ def: fieldDef(key), at: m.index })
+  }
+  found.sort((a, b) => a.at - b.at)
+  // One mention per detail (the first), each running to the next detail named.
+  const firsts = found.filter((f, i) => found.findIndex((g) => g.def.key === f.def.key) === i)
+  return firsts.map((f, i) => {
+    const end = firsts[i + 1]?.at ?? text.length
+    return { def: f.def, at: f.at, end, part: text.slice(f.at, end) }
+  })
+}
+
+/** The part of the message before it starts talking about other details: the answer to the
+ *  question being asked ("123 Main Street. Also, my phone number is wrong." → "123 Main Street."). */
+export function answerPart(text: string, current: string): string {
+  const first = mentionsIn(text, current)[0]
+  if (!first) return text
+  const before = text.slice(0, first.at)
+  const cut = Math.max(before.search(/[.;!?][^.;!?]*$/), before.search(/,\s*(?:and|but|also|plus)\b[^,]*$/i))
+  return (cut >= 0 ? before.slice(0, cut + 1) : '').replace(/[\s,;]+(?:and|but|also|plus)?[\s,;]*$/i, '').trim()
+}
+
+const DIGIT_GAPS = /(\d)\s+(?=\d)/g
+/** "not five four, it is four four" → { bad: "54", good: "44" }: digits put right inside a number. */
+export function digitSwap(text: string): { good: string; bad: string } | undefined {
+  const t = digitWords(text).replace(DIGIT_GAPS, '$1')
+  const m = t.match(/\bnot\s+(\d{2,6})(?![\d,])\s*[,.;]?\s*(?:it(?:'|’)?s|it is|it was|but|rather|it should be)?\s*(\d{2,6})(?![\d,])/i)
+  return m && m[1].length === m[2].length && m[1] !== m[2] ? { bad: m[1], good: m[2] } : undefined
+}
+
+/** The new value for one detail, from its own part of the message. */
+function valueFrom(def: FieldDef, part: string, old?: string): string | undefined {
+  // "It should end in 5044": the end of a number put right.
+  if ((def.kind === 'phone' || def.kind === 'account') && old) {
+    const end = digitWords(part).replace(DIGIT_GAPS, '$1').match(/\bend(?:s|ing)?\s+(?:in|with)\s+(\d{2,6})\b/i)?.[1]
+    if (end) {
+      const digits = old.replace(/\D/g, '')
+      return parseAnswer(def, digits.slice(0, digits.length - end.length) + end)
+    }
+  }
+  const after = part.match(/\b(?:should be|should read|it(?:'|’)?s|it is|it was|is now|change (?:it|that) to|to be)\s+(?!wrong|incorrect|not right|correct|right|fine)(.+)$/i)?.[1]
+  const said = (s: string) => affirmed(s).replace(/^((no|nope|sorry|wait|actually|oops|abeg|oh)\b[\s,.!]*)+/i, '')
+  for (const candidate of [after && said(after), said(part)]) {
+    if (!candidate) continue
+    const value = def.key === 'customerName' ? nameFrom(candidate) : parseAnswer(def, candidate)
+    if (value) return value
+  }
+  return undefined
+}
+
+type Opts = { /** Every message is a correction (after "something is wrong" at the read-back). */ assume?: boolean }
+
+/** If the customer is correcting details (any, not only the one asked now), what to change. */
+export function correctionIn(values: Values, text: string, current?: string, opts: Opts = {}): Correction | undefined {
   const t = norm(text)
   const swap = swapPair(text)
+  const digits = digitSwap(text)
   // "My name is …", "my phone number is …": said outright, so compare with what we have.
   // ("My name is Oluwatosin, not Tosin" is a one-word swap inside the name, handled below.)
   const stated = statedChanges(values, text, current)
   if (stated && 'update' in stated && !(swap && stated.update.value.value.toLowerCase() === swap.good.toLowerCase())) return stated
-  const correcting = CORRECTING.test(t) || !!swap
+  const correcting = opts.assume || CORRECTING.test(t) || !!swap || !!digits
   if (!correcting && !OFFERING.test(t)) return undefined
-  const change = (def: FieldDef, value: string): Correction => ({ def, update: { key: def.key, value: { value, source: 'customer' } } })
+  const change = (def: FieldDef, value: string, adding = false) => ({ def, update: { key: def.key, value: { value, source: 'customer' as const } }, adding })
   const said = affirmed(text).replace(/^((no|nope|sorry|wait|actually|oops|abeg|oh)\b[\s,.!]*)+/i, '')
 
   // 0. A detail they skipped and now want to give: "I have an email address", "you are mistaken,
@@ -173,21 +258,38 @@ export function correctionIn(values: Values, text: string, current?: string): Co
   const skipped = WORKFLOW.fields.find((f) => f.key !== current && values[f.key]?.skipped && FIELD_WORDS[f.key]?.test(t))
   if (skipped) {
     const given = parseAnswer(skipped, said)
-    return given ? { ...change(skipped, given), adding: true } : { ask: skipped, adding: true }
+    return given ? change(skipped, given, true) : { ask: skipped, adding: true }
   }
   if (!correcting) return undefined
 
-  // 1. A detail they name: "no, my name is Emmanuel Oyerinde Oluwatosin", "the amount was 45,000".
-  const named = WORKFLOW.fields.filter((f) => f.key !== current && ORDER.includes(f.key) && FIELD_WORDS[f.key]?.test(t))
-  for (const def of named) {
-    const old = values[def.key]?.value ?? ''
-    if (!old) continue // only details already given can be corrected
-    const fresh = (swap && old && applySwap(old, swap, true)) || (def.key === 'customerName' ? nameFrom(said) : parseAnswer(def, said))
-    if (fresh && fresh !== old) return change(def, fresh)
+  // 1. The details they name, each read from its own part: "my phone number is wrong. It should
+  //    end in 5044, and the email should be …". A detail said to be fine is left alone.
+  const updates: ReturnType<typeof change>[] = []
+  const asks: FieldDef[] = []
+  for (const m of mentionsIn(text, current)) {
+    if (FINE.test(m.part) && !SAYS_WRONG.test(m.part)) continue
+    const old = values[m.def.key]?.value
+    const fresh = (swap && old && applySwap(old, swap, true)) || valueFrom(m.def, m.part, old)
+    if (fresh && fresh !== old) updates.push(change(m.def, fresh, !old))
+    else if (!fresh) asks.push(m.def)
   }
-  // 2. "It's Oluwatosin, not Tosin": the detail that holds the wrong word, starting with the latest.
+  if (updates.length) return { ...updates[0], also: updates.slice(1), then: asks[0] }
+  if (asks.length) return { ask: asks[0] }
+
+  // 2. No detail named. Digits put right inside a number: "not five four, it is four four".
+  const recent = givenRecently(values, current)
+  if (digits) {
+    for (const key of recent) {
+      const def = fieldDef(key)
+      if (!['phone', 'account', 'reference'].includes(def.kind)) continue
+      const now = values[key].value.replace(/\W/g, '')
+      if (now.split(digits.bad).length !== 2) continue
+      const fresh = parseAnswer(def, now.replace(digits.bad, digits.good))
+      if (fresh && fresh !== values[key].value) return change(def, fresh)
+    }
+  }
+  // 3. "It's Oluwatosin, not Tosin": the detail that holds the wrong word, starting with the latest.
   if (swap) {
-    const recent = givenRecently(values, current)
     for (const [i, key] of recent.entries()) {
       const fresh = applySwap(values[key].value, swap, i === 0)
       if (fresh && fresh !== values[key].value) return change(fieldDef(key), fresh)
@@ -195,9 +297,35 @@ export function correctionIn(values: Values, text: string, current?: string): Co
     // A letter that appears more than once in the latest detail: ask for that detail again.
     if (swap.bad.length === 1 && recent[0]) return { ask: fieldDef(recent[0]) }
   }
-  // 3. They clearly say a detail is wrong but not what it should be: ask for it.
-  if (named.length === 1 && values[named[0].key]?.value && SAYS_WRONG.test(t)) return { ask: named[0] }
+  // 4. "Sorry, 150,000": a value only one detail already given can hold, when it isn't the answer
+  //    to the question being asked.
+  if (current && parseAnswer(fieldDef(current), text)) return undefined
+  // Only with real digits (or an email): "I don't have one" is not an amount of ₦1.
+  if (declines(text) || !/\d|@/.test(said)) return undefined
+  const kinds = ['money', 'date', 'phone', 'email', 'account']
+  const fits = recent
+    .map(fieldDef)
+    .filter((def) => kinds.includes(def.kind))
+    .map((def) => ({ def, value: parseAnswer(def, said) }))
+    .filter((f): f is { def: FieldDef; value: string } => !!f.value && f.value !== values[f.def.key].value)
+  if (fits.length === 1) return change(fits[0].def, fits[0].value)
   return undefined
+}
+
+/** What Assisa says after one or more corrections: "Got it. I’ve corrected your phone number and
+ *  email address." for several, the detail and its new value for one. */
+export function correctionLines(all: { def: FieldDef; update: ValueUpdate; adding?: boolean }[]): string {
+  if (all.length > 1 && all.every((c) => !c.adding)) {
+    const what = all.map((c) => (c.def.key === 'customerName' ? 'name' : c.def.label.toLowerCase()))
+    return `Got it. I’ve corrected your ${what.slice(0, -1).join(', ')} and ${what.at(-1)}.`
+  }
+  return all.map((c, i) => changeLine(c.def, c.update.value.value, !!c.adding, i > 0)).join(' ')
+}
+
+/** Asking for a detail the customer says is wrong, or wants to give now. */
+export function askLine(def: FieldDef, adding: boolean): string {
+  const what = def.key === 'customerName' ? 'name' : def.label.toLowerCase()
+  return adding ? `Of course. What’s your ${what}?` : `Of course. What’s the correct ${what}?`
 }
 
 /** What Assisa says once a detail is changed or added; `more` for the second one in a sentence. */

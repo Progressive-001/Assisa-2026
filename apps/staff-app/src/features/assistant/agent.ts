@@ -16,12 +16,14 @@ import { formatDate } from '../../lib/format'
 import { declines, otherService, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
-import { hint, LOST, nameFrom, norm, ORDER, parseAnswer, sayValue, yesNo, type Values, type ValueUpdate } from './answers'
+import { hint, LOST, norm, ORDER, parseAnswer, sayValue, yesNo, type Values, type ValueUpdate } from './answers'
 import {
-  affirmed,
   changeLine,
+  answerPart,
+  askLine,
   correctionIn,
-  FIELD_WORDS,
+  correctionLines,
+  mentionsIn,
   looksLikeStory,
   statedDetails,
   withoutStatements,
@@ -237,15 +239,16 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
   /** Fix a detail the customer corrected, then carry on with `after`; or ask for the right value. */
   const applyCorrection = (fix: Correction, after: (merged: Values) => Pick<Turn, 'say' | 'phase'> & Partial<Turn>, askAs: Partial<Asking>): Turn => {
     if ('ask' in fix) {
-      const what = fix.ask.key === 'customerName' ? 'name' : fix.ask.label.toLowerCase()
-      const line = fix.adding ? `Oh, sorry about that. Of course, what’s your ${what}?` : `Sorry about that. What’s the correct ${what}?`
-      return { ...base, say: [...pre, line, hint(fix.ask)].filter(Boolean), phase: 'ask', asking: { key: fix.ask.key, mode: 'ask', ...askAs } }
+      return { ...base, say: [...pre, askLine(fix.ask, !!fix.adding), hint(fix.ask)].filter(Boolean), phase: 'ask', asking: { key: fix.ask.key, mode: 'ask', ...askAs } }
     }
     const all = [fix, ...(fix.also ?? [])].filter((c): c is Extract<Correction, { update: ValueUpdate }> => 'update' in c)
     const updates = all.map((c) => c.update)
+    // Another detail they said is wrong, with no new value yet: ask for it next, then carry on.
+    if (fix.then) {
+      return { ...base, values: updates, say: [...pre, correctionLines(all), askLine(fix.then, false), hint(fix.then)].filter(Boolean), phase: 'ask', asking: { key: fix.then.key, mode: 'ask', ...askAs } }
+    }
     const next = after(merge(request.values, updates))
-    const lines = all.map((c, i) => changeLine(c.def, c.update.value.value, !!c.adding, i > 0))
-    return { ...base, values: updates, ...next, say: [...pre, lines.join(' '), ...next.say] }
+    return { ...base, values: updates, ...next, say: [...pre, correctionLines(all), ...next.say] }
   }
 
   switch (request.phase) {
@@ -321,17 +324,24 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
       // The answer to this question: the AI's checked value, or the rules' own reading (unless the
       // AI is sure the message is something else, like a correction or a story).
       const fromAI = read?.values.get(def.key)
-      const direct = fromAI ?? (read && read.intent !== 'answer' && read.intent !== 'yes' && read.intent !== 'no' ? undefined : parseAnswer(def, text))
-      // The customer cut in to put an earlier detail right: fix it, then ask this question again.
-      // (If they answered this question too, details never given are simply noted with the answer.)
-      const fix = fixFor(def.key, !direct)
-      if (fix && 'update' in fix && fromAI && asking.mode === 'ask' && !asking.fix && asking.resume !== 'story') {
+      const whole = fromAI ?? (read && read.intent !== 'answer' && read.intent !== 'yes' && read.intent !== 'no' ? undefined : parseAnswer(def, text))
+      // Corrections come first: the customer may be putting an earlier detail right, whatever was
+      // asked. (If they answered this question too, details never given are noted with the answer.)
+      const fix = fixFor(def.key, !whole)
+      // With a correction in the message, only the part before it can answer this question:
+      // "123 Main Street. Also, my phone number is wrong." → the address is "123 Main Street".
+      const split = !fromAI && !!fix && mentionsIn(text, def.key).length > 0
+      const own = split ? answerPart(text, def.key) : text
+      const direct = split ? (own ? parseAnswer(def, own) : undefined) : whole
+      if (fix && direct && (fromAI || split) && asking.mode === 'ask' && !asking.fix && asking.resume !== 'story') {
         // A correction and this question's answer in one breath: take both, then carry on.
-        const all = [fix, ...(fix.also ?? [])].filter((c): c is Extract<Correction, { update: ValueUpdate }> => 'update' in c)
-        const updates = [...all.map((c) => c.update), { key: def.key, value: { value: fromAI, source: 'customer' as const } }, ...storyUpdate()]
+        const all = 'update' in fix ? [fix, ...(fix.also ?? [])].filter((c): c is Extract<Correction, { update: ValueUpdate }> => 'update' in c) : []
+        const updates = [...all.map((c) => c.update), { key: def.key, value: { value: direct, source: 'customer' as const } }, ...storyUpdate()]
+        const lines = [echo(def, direct, turnNo), all.length ? correctionLines(all) : ''].filter(Boolean)
+        const then = 'ask' in fix ? fix.ask : fix.then
+        if (then) return { ...base, values: updates, say: [...pre, ...lines, askLine(then, false), hint(then)].filter(Boolean), phase: 'ask', asking: { key: then.key, mode: 'ask' } }
         const next = nextStep(merge(request.values, updates))
-        const lines = all.map((c, i) => changeLine(c.def, c.update.value.value, !!c.adding, i > 0))
-        return { ...base, values: updates, say: [...pre, lines.join(' '), echo(def, fromAI, turnNo), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+        return { ...base, values: updates, say: [...pre, ...lines, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
       }
       if (fix) {
         return applyCorrection(
@@ -441,36 +451,17 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
       }
       const fix = fixFor(undefined, true)
       if (fix) return applyCorrection(fix, (merged) => readback(merged), { fix: true })
-      if (answer === 'no') return { ...base, say: [...pre, 'No problem. What should I change? For example, “my name is…” or “the amount is 20,000”.'], phase: 'correct' }
+      if (answer === 'no') return { ...base, say: [...pre, 'No problem. Which detail would you like to correct?'], phase: 'correct' }
       return { ...base, say: [...pre, aiReply ? replyThen('Is everything correct?') : 'Please say yes if everything is correct, or no if something needs changing.'], phase: 'readback' }
     }
 
     case 'correct': {
-      // The AI's reading first: the new value(s), or the one detail to ask for.
-      const aiFix = read && aiChanges(read, request.values, undefined, true)
-      if (aiFix) return applyCorrection(aiFix, (merged) => readback(merged), { fix: true })
-      // 1. Which details is the customer talking about? ("my name…", "the amount…", "Name" tapped)
-      const targets = WORKFLOW.fields.filter((f) => FIELD_WORDS[f.key]?.test(t))
-      // 2. Their new value, ignoring the wrong one: "Emmanuel, not Manual" → "Emmanuel".
-      const said = affirmed(text)
-      const updates: ValueUpdate[] = []
-      // Details named explicitly, plus ones only a value can belong to (a phone, an email, a 10-digit account).
-      const candidates = targets.length ? targets : WORKFLOW.fields.filter((f) => ['phone', 'email', 'account'].includes(f.kind) || f.kind === 'choice')
-      for (const def of candidates) {
-        const value = def.key === 'customerName' ? nameFrom(said.replace(/\b(check|change|correct|fix)\b.*?\bname\b/i, 'name')) : parseAnswer(def, said)
-        if (value && value !== request.values[def.key]?.value) updates.push({ key: def.key, value: { value, source: 'customer' } })
-      }
-      if (updates.length) {
-        const again = readback(merge(request.values, updates))
-        return { ...base, values: updates, say: [...pre, 'Thank you. I’ve corrected that.', ...again.say], phase: 'readback', readback: true }
-      }
-      // 3. They named one detail but its new value wasn't caught: ask for just that detail.
-      if (targets.length === 1) {
-        const def = targets[0]
-        return { ...base, say: [...pre, `Of course. What’s the correct ${def.label.toLowerCase()}?`, hint(def)].filter(Boolean), phase: 'ask', asking: { key: def.key, mode: 'ask', fix: true } }
-      }
-      // 4. Not clear which detail: ask, with buttons.
-      return { ...base, say: [...pre, 'Of course. Which detail should I change? Tap it below, or say it, like “my name”.'], phase: 'correct' }
+      // After "something is wrong": find which detail(s) from what they say (the AI's reading
+      // first), and the new value if they gave it. Never guess the detail.
+      const fix = (read && aiChanges(read, request.values, undefined, true)) || correctionIn(request.values, text, undefined, { assume: true })
+      if (fix) return applyCorrection(fix, (merged) => readback(merged), { fix: true })
+      if (aiReply) return { ...base, say: [...pre, replyThen('Which detail would you like to correct?')], phase: 'correct' }
+      return { ...base, say: [...pre, 'No problem. Which detail would you like to correct? You can tap it below, or say it, like “the email”.'], phase: 'correct' }
     }
 
     default:

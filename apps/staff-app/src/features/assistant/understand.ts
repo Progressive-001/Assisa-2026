@@ -210,6 +210,9 @@ export function date(text: string, today = new Date()): Guess | undefined {
   }
   m = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i)
   if (m) return explicit(Number(m[1]), MONTHS.indexOf(m[2].toLowerCase().slice(0, 3)), today, m[0])
+  // Month first: "October 16", "Oct 16th".
+  m = text.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b/i)
+  if (m) return explicit(Number(m[2]), MONTHS.indexOf(m[1].toLowerCase().slice(0, 3)), today, m[0])
   m = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/)
   if (m) return explicit(Number(m[1]), Number(m[2]) - 1, today, m[0], m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : undefined)
   return undefined

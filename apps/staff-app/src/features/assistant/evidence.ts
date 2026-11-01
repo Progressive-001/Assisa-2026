@@ -4,7 +4,7 @@
 import { fieldDef, LOW_CONFIDENCE } from '../../data/workflow'
 import type { FieldDef } from '../../types'
 import { matchOption, nameFrom, ORDER, parseAnswer, type Values, type ValueUpdate } from './answers'
-import type { Correction } from './corrections'
+import { MENTION, type Correction } from './corrections'
 import type { Intent, Interpretation } from './interpret'
 import { date, digitWords, type Understanding } from './understand'
 
@@ -118,7 +118,9 @@ export function readAI(ai: Interpretation | undefined, values: Values, text: str
     read.heard.set(def.key, d.value)
     if (d.is_correction) read.correcting.add(def.key)
   }
-  read.askFor = ai.ask_for.filter((k) => ORDER.includes(k) && !read.values.has(k)).map(fieldDef)
+  // A detail to ask about must be one the customer named; "something is wrong" names none.
+  const named = (k: string) => !!MENTION[k] && new RegExp(MENTION[k].source, 'i').test(text)
+  read.askFor = ai.ask_for.filter((k) => ORDER.includes(k) && !read.values.has(k) && (named(k) || values[k]?.skipped)).map(fieldDef)
   for (const k of ai.declined) if (ORDER.includes(k) && !fieldDef(k).required) read.declined.add(k)
   const story = ai.story?.trim()
   if (story && story.length >= 8) read.story = story
