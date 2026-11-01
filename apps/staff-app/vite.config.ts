@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
   // no provider is called and no credit is spent (used by automated tests).
   const env = loadEnv(mode, process.cwd(), '')
   return {
-    plugins: [react(), voiceProxy({ openai: env.OPENAI_API_KEY, gemini: env.GEMINI_API_KEY, mock: env.VOICE_MOCK === '1' })],
+    plugins: [react(), voiceProxy({ openai: env.OPENAI_API_KEY, gemini: env.GEMINI_API_KEY, mock: env.VOICE_MOCK === '1', understandModel: env.OPENAI_UNDERSTAND_MODEL })],
     // Private listening runs in a Web Worker that loads code on demand, which needs ES-module workers.
     worker: { format: 'es' },
     // Prebundling the model runtime breaks its WebAssembly loading in dev.

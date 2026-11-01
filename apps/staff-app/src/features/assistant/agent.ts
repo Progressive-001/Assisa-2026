@@ -1,12 +1,13 @@
-// The Assisa assistant: a free, on-device conversation engine (no AI service, no API key).
-// It talks like a polite member of staff helping someone fill in a form: it greets the
-// customer, asks their name, uses it, asks one question at a time, checks anything it is
-// unsure of, and reads everything back. It never invents a value.
-// Every input is redacted FIRST, so a BVN/NIN, card number, PIN or OTP never reaches the rest
-// of this file.
+// The Assisa assistant: an on-device conversation engine. It talks like a polite member of staff
+// helping someone fill in a form: it greets the customer, asks their name, uses it, asks one
+// question at a time, checks anything it is unsure of, and reads everything back. It never
+// invents a value. Every input is redacted FIRST, so a BVN/NIN, card number, PIN or OTP never
+// reaches the rest of this file.
 //
-// It returns a `Turn` (what to say and what changed), so a real AI service could replace
-// `respond()` later without touching the screens.
+// Understanding: with AI understanding on, an OpenAI model first says what the message means
+// (interpret.ts); `respond()` checks every value it returns against what was said and still
+// decides what Assisa says. Without it (switched off, offline, practice mode) its own rules do
+// the understanding, as before. It returns a `Turn` (what to say and what changed).
 
 import { fieldDef, LOW_CONFIDENCE, WORKFLOW } from '../../data/workflow'
 import type { AssistedRequest, Asking, FieldDef, FieldValue, IdentityState, NoticeChoice, Phase } from '../../types'
@@ -18,6 +19,7 @@ import {
   amountIn,
   date,
   declines,
+  digitWords,
   emailIn,
   nameIn,
   otherService,
@@ -27,6 +29,7 @@ import {
   understand,
   type Understanding,
 } from './understand'
+import type { Intent, Interpretation } from './interpret'
 
 export type ValueUpdate = { key: string; value: Omit<FieldValue, 'at' | 'by'> }
 
@@ -259,13 +262,27 @@ function acknowledge(g: Understanding, values: Values) {
 const SENSITIVE_REPLY = 'Please don’t share numbers like that with me. I’ve removed it to keep you safe.'
 
 /** One customer turn. */
-export function respond(request: AssistedRequest, raw: string): Turn {
+/** One customer turn. `ai`: what the AI understood the message to mean (optional; checked here). */
+export function respond(request: AssistedRequest, raw: string, ai?: Interpretation): Turn {
   const clean = redact(raw)
   const text = clean.text
   const base: Partial<Turn> = { customerText: text, removed: clean.removed ? { count: clean.removed, kinds: clean.kinds } : undefined }
   const pre = clean.removed ? [SENSITIVE_REPLY] : []
   const t = norm(text)
   const turnNo = request.chat.length
+  const read = readAI(ai, request.values, text)
+
+  /** A correction, from the AI's reading when there is one, otherwise from the rules. */
+  const fixFor = (current: string | undefined, includeNew: boolean): Correction | undefined => {
+    if (!read) return correctionIn(request.values, text, current)
+    const fix = aiChanges(read, request.values, current, includeNew)
+    if (fix) return fix
+    // The AI saw a correction but nothing usable came of it (a letter swap, say): the rules may.
+    return read.intent === 'correction' || read.intent === 'add_detail' ? correctionIn(request.values, text, current) : undefined
+  }
+  /** The AI's fuller account of what happened, if this message added to it. */
+  const storyUpdate = (): ValueUpdate[] =>
+    read?.story && read.story !== request.values.description?.value ? [{ key: 'description', value: { value: read.story, source: 'ai-inferred', confidence: 0.9 } }] : []
 
   /** Fix a detail the customer corrected, then carry on with `after`; or ask for the right value. */
   const applyCorrection = (fix: Correction, after: (merged: Values) => Pick<Turn, 'say' | 'phase'> & Partial<Turn>, askAs: Partial<Asking>): Turn => {
@@ -294,7 +311,7 @@ export function respond(request: AssistedRequest, raw: string): Turn {
     }
 
     case 'name': {
-      const name = statedDetails(text).find((s) => s.def.key === 'customerName')?.value ?? parseAnswer(fieldDef('customerName'), text)
+      const name = read?.values.get('customerName') ?? statedDetails(text).find((s) => s.def.key === 'customerName')?.value ?? parseAnswer(fieldDef('customerName'), text)
       if (!name) return { ...base, say: [...pre, 'Sorry, I didn’t quite catch your name. Could you say it again for me?'], phase: 'name' }
       const updates: ValueUpdate[] = [{ key: 'customerName', value: { value: name, source: 'customer' } }]
       const next = afterName(merge(request.values, updates))
@@ -302,19 +319,21 @@ export function respond(request: AssistedRequest, raw: string): Turn {
     }
 
     case 'identity': {
-      const fix = correctionIn(request.values, text)
+      const fix = fixFor(undefined, true)
       if (fix) return applyCorrection(fix, () => ({ say: ['The staff member is just confirming your details.'], phase: 'identity' }), { resume: 'story' })
       return { ...base, say: [...pre, 'Please bear with me a moment. The staff member is just confirming your details.'], phase: 'identity' }
     }
 
     case 'story': {
-      const other = otherService(text)
+      const other = read ? read.other : otherService(text)
       if (other) return { ...base, ...offerOther(other, request.values) }
       // Take out "my name is …" and the like first: only what's left can be their story.
       const stated = statedDetails(text)
-      const story = withoutStatements(text, stated)
-      const fix = correctionIn(request.values, text)
-      const isStory = looksLikeStory(story)
+      const story = read?.story ?? withoutStatements(text, stated)
+      // Details from the story itself (amount, date…) are guesses below; only changes to details
+      // already given are corrections here.
+      const fix = fixFor(undefined, false)
+      const isStory = read ? read.intent === 'story' || !!read.story : looksLikeStory(story)
       if (fix && !('update' in fix && isStory)) return applyCorrection(fix, () => ({ say: ['Now, tell me what happened.'], phase: 'story' }), { resume: 'story' })
       if (!isStory) {
         // Not a story: they repeated a detail we have, said something short, or something unrelated.
@@ -325,8 +344,16 @@ export function respond(request: AssistedRequest, raw: string): Turn {
       const fixed = fix && 'update' in fix ? [fix, ...(fix.also ?? [])].filter((c): c is Extract<Correction, { update: ValueUpdate }> => 'update' in c) : []
       const before = merge(request.values, fixed.map((c) => c.update))
       const g = understand(story)
+      // The AI's checked values for this story take the place of the rules' guesses.
+      for (const [key, value] of read?.values ?? []) {
+        if (key in GUESSABLE) g[key as keyof Understanding] = { value, confidence: 0.9, heard: read?.heard.get(key) }
+      }
       const updates = [...fixed.map((c) => c.update), ...guessesToUpdates(g, (key) => !fixed.some((c) => c.def.key === key) && (!before[key] || before[key].source === 'ai-inferred'))]
-      updates.push({ key: 'description', value: { value: story, source: 'customer' } })
+      // Anything else they said outright in the story (an email, say), for details still empty.
+      for (const [key, value] of read?.values ?? []) {
+        if (!(key in GUESSABLE) && !before[key]?.value && !updates.some((u) => u.key === key)) updates.push({ key, value: { value, source: 'customer' } })
+      }
+      updates.push({ key: 'description', value: read?.story ? { value: story, source: 'ai-inferred', confidence: 0.9 } : { value: story, source: 'customer' } })
       const merged = merge(request.values, updates)
       const next = nextStep(merged)
       const fixedSay = fixed.map((c, i) => changeLine(c.def, c.update.value.value, !!c.adding, i > 0))
@@ -337,12 +364,23 @@ export function respond(request: AssistedRequest, raw: string): Turn {
       const asking = request.asking
       if (!asking) return { ...base, ...nextStep(request.values) }
       const def = fieldDef(asking.key)
-      if (def.key === 'complaintType') {
-        const other = otherService(text)
-        if (other) return { ...base, ...offerOther(other, request.values) }
-      }
+      const other = read ? read.other : def.key === 'complaintType' ? otherService(text) : undefined
+      if (other) return { ...base, ...offerOther(other, request.values) }
+      // The answer to this question: the AI's checked value, or the rules' own reading (unless the
+      // AI is sure the message is something else, like a correction or a story).
+      const fromAI = read?.values.get(def.key)
+      const direct = fromAI ?? (read && read.intent !== 'answer' && read.intent !== 'yes' && read.intent !== 'no' ? undefined : parseAnswer(def, text))
       // The customer cut in to put an earlier detail right: fix it, then ask this question again.
-      const fix = correctionIn(request.values, text, def.key)
+      // (If they answered this question too, details never given are simply noted with the answer.)
+      const fix = fixFor(def.key, !direct)
+      if (fix && 'update' in fix && fromAI && asking.mode === 'ask' && !asking.fix && asking.resume !== 'story') {
+        // A correction and this question's answer in one breath: take both, then carry on.
+        const all = [fix, ...(fix.also ?? [])].filter((c): c is Extract<Correction, { update: ValueUpdate }> => 'update' in c)
+        const updates = [...all.map((c) => c.update), { key: def.key, value: { value: fromAI, source: 'customer' as const } }, ...storyUpdate()]
+        const next = nextStep(merge(request.values, updates))
+        const lines = all.map((c, i) => changeLine(c.def, c.update.value.value, !!c.adding, i > 0))
+        return { ...base, values: updates, say: [...pre, lines.join(' '), echo(def, fromAI, turnNo), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+      }
       if (fix) {
         return applyCorrection(
           fix,
@@ -353,19 +391,19 @@ export function respond(request: AssistedRequest, raw: string): Turn {
           { resume: asking.resume, fix: asking.fix },
         )
       }
-      const direct = parseAnswer(def, text)
       const updates: ValueUpdate[] = []
       let said = 'Thank you.'
 
       // An optional detail the customer doesn't have.
-      if (!def.required && asking.mode === 'ask' && !direct && declines(text)) {
+      const declined = read ? read.declined.has(def.key) || read.intent === 'decline' : declines(text)
+      if (!def.required && asking.mode === 'ask' && !direct && declined) {
         updates.push({ key: def.key, value: { value: '', source: 'customer', skipped: true } })
         const next = nextStep(merge(request.values, updates))
         return { ...base, values: updates, say: [...pre, 'No problem at all.', ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
       }
 
       if (asking.mode === 'check') {
-        const answer = yesNo(text)
+        const answer = read?.intent === 'yes' ? 'yes' : read?.intent === 'no' ? 'no' : yesNo(text)
         if (direct && answer !== 'yes') {
           updates.push({ key: def.key, value: { value: direct, source: 'customer' } })
           said = `Thank you for correcting me. I’ve changed it to ${display(def, { value: direct, source: 'customer', at: 0 })}.`
@@ -392,7 +430,17 @@ export function respond(request: AssistedRequest, raw: string): Turn {
       }
 
       // Keep anything else the customer volunteered for details still missing.
-      updates.push(...guessesToUpdates(understand(text), (key) => key !== def.key && !request.values[key]))
+      if (read) {
+        for (const [key, value] of read.values) if (key !== def.key && !request.values[key]?.value) updates.push({ key, value: { value, source: 'customer' } })
+        updates.push(...storyUpdate())
+      } else {
+        updates.push(...guessesToUpdates(understand(text), (key) => key !== def.key && !request.values[key]))
+        // They explained more about what happened while answering: add it to their own words.
+        const story = request.values.description?.value ?? ''
+        if (STORY_FIELDS.has(def.key) && text.split(/\s+/).length >= 10 && looksLikeStory(text) && !story.includes(text)) {
+          updates.push({ key: 'description', value: { value: story ? `${story} ${text}` : text, source: 'customer' } })
+        }
+      }
       const merged = merge(request.values, updates)
       const next = nextStep(merged)
       if (asking.resume === 'story') {
@@ -408,7 +456,7 @@ export function respond(request: AssistedRequest, raw: string): Turn {
     }
 
     case 'other': {
-      const answer = yesNo(text)
+      const answer = read?.intent === 'yes' || read?.intent === 'story' ? 'yes' : read?.intent === 'no' ? 'no' : yesNo(text)
       if (answer === 'yes' || /complain|transaction|debit|transfer|atm/.test(t)) {
         return { ...base, say: [...pre, 'Of course. Just tell me what happened, in your own words.'], phase: 'story' }
       }
@@ -419,17 +467,20 @@ export function respond(request: AssistedRequest, raw: string): Turn {
     }
 
     case 'readback': {
-      const answer = yesNo(text)
+      const answer = read ? (read.intent === 'yes' ? 'yes' : read.intent === 'no' ? 'no' : undefined) ?? yesNo(text) : yesNo(text)
       if (answer === 'yes') {
         return { ...base, say: [...pre, named('Perfect, thank you for confirming{name}. The staff member will now send this to the bank for you.', request.values)], phase: 'confirmed', confirm: true }
       }
-      const fix = correctionIn(request.values, text)
+      const fix = fixFor(undefined, true)
       if (fix) return applyCorrection(fix, (merged) => readback(merged), { fix: true })
       if (answer === 'no') return { ...base, say: [...pre, 'No problem. What should I change? For example, “my name is…” or “the amount is 20,000”.'], phase: 'correct' }
       return { ...base, say: [...pre, 'Please say yes if everything is correct, or no if something needs changing.'], phase: 'readback' }
     }
 
     case 'correct': {
+      // The AI's reading first: the new value(s), or the one detail to ask for.
+      const aiFix = read && aiChanges(read, request.values, undefined, true)
+      if (aiFix) return applyCorrection(aiFix, (merged) => readback(merged), { fix: true })
       // 1. Which details is the customer talking about? ("my name…", "the amount…", "Name" tapped)
       const targets = WORKFLOW.fields.filter((f) => FIELD_WORDS[f.key]?.test(t))
       // 2. Their new value, ignoring the wrong one: "Emmanuel, not Manual" → "Emmanuel".
@@ -548,7 +599,9 @@ type Correction = { update: ValueUpdate; def: FieldDef; adding?: boolean; also?:
 // any point in the chat, whatever was being asked. Like a person, Assisa compares it with what she
 // has: different means a correction, missing means a new detail, the same means nothing to change.
 
-const STATEMENTS: { key: string; re: RegExp }[] = [
+const STATEMENTS: { key: string; re: RegExp; append?: boolean }[] = [
+  // "My third name is Oluwatosin": one more part of the name, added to what Assisa has.
+  { key: 'customerName', re: /\b(?:my (?:third|middle|other|second|last|family) name|my surname)(?: is|'s| na)\s+/gi, append: true },
   { key: 'customerName', re: /\b(?:my (?:full |real |correct )?name(?: is|'s| na)|na my name be|call me|i am called|i'm called)\s+/gi },
   { key: 'phone', re: /\bmy (?:phone|mobile|phone number|mobile number|line|number) (?:is|na)\s+/gi },
   { key: 'accountNumber', re: /\bmy account(?: number)? (?:is|na)\s+/gi },
@@ -558,12 +611,12 @@ const STATEMENTS: { key: string; re: RegExp }[] = [
 /** Where the stated value ends: the end of the sentence, ", not …", ", and my …", "and someone…". */
 const CLAUSE_END = /[;!?]|\.(?=\s|$)|,?\s+not\b|,\s*(?:and|but|so|please|my|i|it|they|someone)\b|\s+(?:and|but|so)\s+(?:my|i|the|someone|they|he|she|it|we)\b/i
 
-type Stated = { def: FieldDef; value: string; start: number; end: number }
+type Stated = { def: FieldDef; value: string; start: number; end: number; append?: boolean }
 
 /** Every detail the customer states outright in this message. */
 export function statedDetails(text: string): Stated[] {
   const out: Stated[] = []
-  for (const { key, re } of STATEMENTS) {
+  for (const { key, re, append } of STATEMENTS) {
     for (const m of text.matchAll(re)) {
       const from = m.index + m[0].length
       const rest = text.slice(from)
@@ -571,7 +624,7 @@ export function statedDetails(text: string): Stated[] {
       const clause = (stop < 0 ? rest : rest.slice(0, stop)).trim()
       const def = fieldDef(key)
       const value = key === 'customerName' ? nameFrom(clause) : parseAnswer(def, clause)
-      if (value) out.push({ def, value, start: m.index, end: from + (stop < 0 ? rest.length : stop) })
+      if (value && !out.some((o) => o.start <= m.index && m.index < o.end)) out.push({ def, value, start: m.index, end: from + (stop < 0 ? rest.length : stop), append })
     }
   }
   return out
@@ -590,6 +643,12 @@ function statedChanges(values: Values, text: string, current?: string): Correcti
   for (const s of statedDetails(text)) {
     if (s.def.key === current || changes.some((c) => 'def' in c && c.def.key === s.def.key)) continue
     const old = values[s.def.key]
+    if (s.append) {
+      // Add the new part unless the name already has it.
+      const have = (old?.value ?? '').toLowerCase().split(/\s+/)
+      if (s.value.toLowerCase().split(/\s+/).every((w) => have.includes(w))) continue
+      s.value = `${old?.value ?? ''} ${s.value}`.trim()
+    }
     if (old?.value && old.value.toLowerCase() === s.value.toLowerCase()) continue
     changes.push({ def: s.def, update: { key: s.def.key, value: { value: s.value, source: 'customer' } }, adding: !old?.value })
   }
@@ -598,6 +657,106 @@ function statedChanges(values: Values, text: string, current?: string): Correcti
 
 /** Words that belong to a complaint about money or an account. */
 const STORY_WORDS = /money|naira|₦|\d|debit|credit|transfer|sent|send|receiv|took|take|deduct|charg|withdr|\batm\b|\bpos\b|card|account|bank|alert|transaction|fraud|scam|stol|steal|missing|fail|revers|refund|paid|\bpay|cash|balance|problem|issue|complain|twice|happen|collect|chop|remove|buy|bought|airtime|app|ussd|wallet|block|hack/i
+
+// ── The AI's reading, checked ─────────────────────────────────────────
+// With AI understanding on, an OpenAI model says what the message means (interpret.ts). Every value
+// it returns is put through the same parsers as typed answers, and must really be in what the
+// customer said (or, for a spelling fix, close to what Assisa had): it can't invent a detail.
+
+type AIRead = {
+  intent: Intent
+  /** Checked values, in the engine's format. */
+  values: Map<string, string>
+  /** The customer's own words for each value (shown in "you said …" checks). */
+  heard: Map<string, string>
+  correcting: Set<string>
+  askFor: FieldDef[]
+  declined: Set<string>
+  story?: string
+  other?: string
+}
+
+/** Questions about what happened, where a longer answer adds to the customer's own words. */
+const STORY_FIELDS = new Set(['complaintType', 'amount', 'txnDate', 'channel', 'resolution'])
+
+/** Details the story reader guesses (with a confidence), rather than takes as said. */
+const GUESSABLE: Record<keyof Understanding, true> = { complaintType: true, amount: true, txnDate: true, channel: true, resolution: true, phone: true, accountNumber: true }
+
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const wordsOf = (s: string) => plain(s).split(/[^\p{L}\d]+/u).filter(Boolean)
+
+/** The same word misheard or misspelt: at most 2 letters different. */
+function near(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 2 || Math.min(a.length, b.length) < 4) return a === b
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i]
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    prev = row
+  }
+  return prev[b.length] <= 2
+}
+
+/** Is this value really in what the customer said (or a spelling fix of what Assisa had)? */
+function grounded(def: FieldDef, value: string, text: string, old?: string): boolean {
+  const compact = (s: string) => plain(digitWords(s)).replace(/[^a-z0-9]/g, '')
+  if (def.kind === 'phone' || def.kind === 'account' || def.kind === 'reference') {
+    const want = compact(value)
+    return compact(text).includes(want) || (/^\d{10,}$/.test(want) && compact(text).includes(want.slice(-10)))
+  }
+  if (def.kind === 'email') return compact(text).includes(compact(value.split('@')[0]))
+  if (def.kind === 'money') {
+    const said = digitWords(text).replace(/(\d),(?=\d{3})/g, '$1')
+    const numbers = (said.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
+    if (!numbers.length) return /thousand|million|hundred|naira/i.test(text)
+    const n = Number(value)
+    return numbers.some((x) => n === x || n === x * 1000 || n === x * 1_000_000)
+  }
+  // A day in the customer's own words is read by the engine; a choice is one of the form's options.
+  if (def.kind === 'date' || def.kind === 'choice') return true
+  const said = new Set(wordsOf(text))
+  const had = wordsOf(old ?? '')
+  const words = wordsOf(value)
+  const ok = words.filter((w) => said.has(w) || had.some((o) => near(o, w)))
+  return def.kind === 'address' ? ok.length >= Math.ceil(words.length * 0.6) : ok.length === words.length
+}
+
+/** The AI's interpretation, with every value checked; nothing if it couldn't tell. */
+export function readAI(ai: Interpretation | undefined, values: Values, text: string): AIRead | undefined {
+  if (!ai || ai.intent === 'unclear') return undefined
+  const read: AIRead = { intent: ai.intent, values: new Map(), heard: new Map(), correcting: new Set(), askFor: [], declined: new Set() }
+  for (const d of ai.details) {
+    if (!ORDER.includes(d.field) || typeof d.value !== 'string') continue
+    const def = fieldDef(d.field)
+    const value = def.key === 'customerName' ? nameFrom(d.value) : parseAnswer(def, d.value)
+    if (!value || !grounded(def, value, text, values[def.key]?.value)) continue
+    read.values.set(def.key, value)
+    read.heard.set(def.key, d.value)
+    if (d.is_correction) read.correcting.add(def.key)
+  }
+  read.askFor = ai.ask_for.filter((k) => ORDER.includes(k) && !read.values.has(k)).map(fieldDef)
+  for (const k of ai.declined) if (ORDER.includes(k) && !fieldDef(k).required) read.declined.add(k)
+  const story = ai.story?.trim()
+  if (story && story.length >= 8) read.story = story
+  if (ai.intent === 'other_service' && ai.other_service?.trim()) read.other = ai.other_service.trim()
+  return read
+}
+
+/** Details the AI found that change what Assisa has. `includeNew`: details never given count too. */
+function aiChanges(read: AIRead, values: Values, current: string | undefined, includeNew: boolean): Correction | undefined {
+  const changes: Extract<Correction, { update: ValueUpdate }>[] = []
+  for (const [key, value] of read.values) {
+    if (key === current) continue
+    const old = values[key]
+    if (old?.value && old.value.toLowerCase() === value.toLowerCase()) continue
+    if (!old?.value && !old?.skipped && !includeNew) continue
+    changes.push({ def: fieldDef(key), update: { key, value: { value, source: 'customer' } }, adding: !old?.value })
+  }
+  if (changes.length) return { ...changes[0], also: changes.slice(1) }
+  const ask = read.askFor.find((d) => d.key !== current)
+  if (ask) return { ask, adding: !values[ask.key]?.value }
+  return undefined
+}
 
 /** Does this read like the customer explaining what happened (not a name, a greeting, or noise)? */
 export function looksLikeStory(text: string): boolean {

@@ -6,6 +6,7 @@ import { isResting, PROVIDER_NAMES, voiceState } from '../../features/voice/tts/
 import { canListen, canSpeak, useVoice } from '../../features/voice/useVoice'
 import VoiceSettings from './VoiceSettings'
 import { awaitingCustomer, listeningHint, quickReplies } from '../../features/assistant/agent'
+import { useAIStatus } from '../../features/assistant/interpret'
 import { display } from '../../features/request/fields'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
@@ -27,6 +28,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
   const { converse } = useStore()
   const voice = useVoice()
   const voiceSettings = useVoiceSettings()
+  const aiStatus = useAIStatus()
   const service = useStoreValue(voiceState)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [text, setText] = useState('')
@@ -114,6 +116,11 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
           onCutIn: () => {
             if (revealing.current) cutIn()
           },
+          // It heard only noise: quietly listen again for their answer, without an error.
+          onNothing: () => {
+            const now = latest.current
+            if (alive.current && !revealing.current && !now.pending && awaitingCustomer(now.phase) && !voice.earsOpen()) listenNow()
+          },
         })
       }
       try {
@@ -198,7 +205,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
           <span className="chat-avatar" aria-hidden="true">A</span>
           <div>
             <b>Assisa assistant</b>
-            <span>{voice.speaking ? 'Speaking…' : typing ? 'Typing…' : voice.listening ? 'Listening…' : 'Here to help with your complaint'}</span>
+            <span>{voice.speaking ? 'Speaking…' : typing || request.pending ? 'Typing…' : voice.listening ? 'Listening…' : 'Here to help with your complaint'}</span>
           </div>
         </div>
         {canSpeak && (
@@ -246,7 +253,8 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
             </li>
           ),
         )}
-        {typing && (
+        {request.pending && <li className="msg msg-customer">{request.pending}</li>}
+        {(typing || request.pending) && (
           <li className="msg msg-assistant msg-typing" aria-label="Assisa is typing">
             <i /><i /><i />
           </li>
@@ -300,6 +308,15 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
               : voiceSettings.listen === 'openai' && service.configured?.openai
                 ? 'Listening and voice use OpenAI. Made-up details only, never a real customer.'
                 : 'Listening uses your browser’s speech service (Google or Microsoft). Made-up details only, never a real customer.'}
+          </p>
+        )}
+        {voiceSettings.understand === 'ai' && aiStatus.state !== 'unknown' && (
+          <p className={`chat-note${aiStatus.state === 'failed' ? ' is-warn' : ''}`} role="status">
+            {aiStatus.state === 'working'
+              ? 'Understanding: AI (OpenAI), checked by Assisa’s rules.'
+              : aiStatus.state === 'practice'
+                ? 'Understanding: Assisa’s rules (practice mode, no AI).'
+                : `AI understanding failed (${aiStatus.detail}). Assisa is using her own rules.`}
           </p>
         )}
       </footer>

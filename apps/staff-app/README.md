@@ -78,7 +78,26 @@ With OpenAI (or private) listening, the microphone stays open while Assisa talks
 it takes about a quarter of a second of clear speech, louder than her own voice from the speakers, to
 count as cutting in (`stt/micRecorder.ts`). Typing, tapping an answer or the microphone also cuts in.
 
-### The assistant (free, no AI service)
+### Understanding what the customer says: AI, checked by rules
+
+With **AI understanding** on (the default when OpenAI is set up; Voice settings → "How Assisa
+understands"), an OpenAI text model (`gpt-5.4-mini`, `OPENAI_UNDERSTAND_MODEL` to change it) reads each
+customer message with the conversation's context: the question being asked, Assisa's last lines,
+the details she has and the story so far. It says what the message means: an answer, a correction,
+a detail they now want to give, their story (and a tidied, fuller version of it in their own words),
+a "no, I don't have one", a yes or no, or a request for another service. It understands Nigerian
+English and Pidgin and messy speech-to-text.
+
+It only interprets. Assisa's engine checks every value it returns with the same readers as typed
+answers, and the value must really be in what the customer said (or, for a spelling fix, close to
+what she had): an invented amount, name or number is refused. Assisa still writes every reply.
+If the AI is unsure, switched off, offline, out of credit or slow (8 s), her own rules (below) do
+the understanding, as before. The customer's message shows at once, with Assisa "typing" while the
+AI reads it. The text is redacted in the browser before it is sent; requests use `store: false`;
+the server logs only timings and token counts (`server/understand.ts`, `/api/understand`). Cost:
+roughly 1 to 4 US cents a conversation with `gpt-5.4-mini` (less with `gpt-5.4-nano`).
+
+### The assistant's own rules (free, on the laptop)
 
 `features/assistant/agent.ts` is an on-device conversation engine: no API key, no server, no cost. It understands
 amounts ("₦50,000", "50k", "fifty thousand naira"), dates ("yesterday", "last Monday", "3 October"),
@@ -153,6 +172,7 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 | `app/App.tsx`, `app/store/` | Screen switching; in-memory state, audit trail, branch scoping, inactivity timeout. |
 | `data/workflow.ts` | The one workflow: fields, follow-up questions, which are critical. Also the demo staff and sample phrases. |
 | `features/assistant/agent.ts` | The assistant: greeting, questions, checks, read-back, corrections, other services. Returns a `Turn`, so a real AI service can replace it without touching the screens. |
+| `features/assistant/interpret.ts`, `server/understand.ts` | AI understanding: asks an OpenAI model what a message means (practice mode and failures fall back to the rules). |
 | `features/assistant/understand.ts` | Reads amounts, dates, phone and account numbers, emails and addresses from words. `redact()` runs first. |
 | `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `tone.ts` (delivery notes), `speakable.ts`, `tts/cloudTts.ts` (OpenAI and Gemini voices, streaming, caching), `tts/player.ts`, `stt/` (OpenAI listening, browser listening, microphone recorder, Whisper worker). |
 | `server/voiceProxy.ts` | The voice endpoints: hold the API keys, stream speech from OpenAI or Gemini, transcribe answers with OpenAI, and practice mode for tests. |

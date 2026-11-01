@@ -31,7 +31,8 @@ export type SpeakOptions = { keep?: boolean; names?: string[] }
 export type ListenOptions = { expect: string; patient: boolean; names: string[] }
 
 /** Listening while the assistant talks: `talking` says whether it still is; `onCutIn` runs when the customer starts speaking. */
-type Along = { talking: () => boolean; onCutIn: () => void }
+/** Listening while Assisa talks: is she talking, she was cut in on, it heard nothing usable. */
+type Along = { talking: () => boolean; onCutIn: () => void; onNothing?: () => void }
 
 /** Whisper sometimes "hears" sound effects in silence, like "[BLANK_AUDIO]" or "(music)". */
 const cleanTranscript = (text: string) => text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
@@ -140,10 +141,13 @@ export function useVoice() {
       recording.done
         .then(async (audio) => {
           if (stopEars.current === recording.stop) stopEars.current = null
-          if (!audio) return
+          if (!audio) return along?.onNothing?.()
           setInterim('Understanding…')
           const text = cleanTranscript(await toText(audio))
           if (text) onFinal(text)
+          // Listening in the background while Assisa talks hears noise too: only a missed answer the
+          // customer meant to give (they pressed the microphone, or it was their turn) is reported.
+          else if (along) along.onNothing?.()
           else setError('Sorry, I didn’t catch that. Please try again, or type.')
         })
         .catch((e: unknown) => {

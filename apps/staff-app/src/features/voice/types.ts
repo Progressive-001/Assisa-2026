@@ -11,6 +11,8 @@ export type VoiceSettings = {
   openaiVoice: string
   geminiVoice: string
   listen: ListenEngine
+  /** How Assisa understands what the customer says: the AI (OpenAI) with her rules as a check, or her rules alone (free). */
+  understand: 'ai' | 'rules'
 }
 
 /** Download/start-up state of an on-device model. */

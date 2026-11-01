@@ -104,6 +104,8 @@ export type AssistedRequest = {
   identity: { state: IdentityState; ref?: string; at?: number }
   /** The customer's words, after sensitive values were removed. */
   narrative: string
+  /** The customer's latest message while Assisa works out what it means (AI understanding). */
+  pending?: string
   quarantined: number
   values: Record<string, FieldValue>
   /** Bumped on every change to a value. */
