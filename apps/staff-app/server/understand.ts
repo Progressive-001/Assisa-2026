@@ -59,14 +59,20 @@ details: every field value the message contains, for any field, including the on
 ask_for: fields Assisa should ask for because the customer says one is wrong without giving the right value ("my name is wrong"), or wants to give one but hasn't said it yet ("I have an email address", "I'd like to add my email").
 declined: optional fields the customer says they don't have.
 story: only if this message tells Assisa something about what happened. Then give the customer's full account so far: the existing story plus what they add now, in their own words, in the first person, tidied into clear sentences, with no facts they didn't say. Otherwise null. A name, a greeting or a detail like a phone number is not a story.
-other_service: a short label for what they want ("renew a card") when intent is "other_service", otherwise null.`
+other_service: a short label for what they want ("renew a card") when intent is "other_service", otherwise null.
+
+reply: think about what the customer meant, the way a kind, sensible member of staff would. When the message is not simply an answer Assisa can take (they say "yes, I have it" without the value, ask a question, don't understand, are unsure, make small talk, or say something unexpected), write what Assisa should say next: one or two short, warm, plain sentences in Nigerian English that respond to what they said and lead back to the question being asked (end with that question, in simple words). Otherwise null.
+- Use only facts in the context. Never invent bank rules, timelines, fees or outcomes, and never promise anything.
+- Never ask for or mention a PIN, password, OTP, BVN, NIN, card number or CVV. Never include numbers, links or email addresses.
+- If they ask why a detail is needed, say simply that the bank's complaint form asks for it so the bank can follow up with them.
+- If they want something Assisa can't do, say the staff member will help.`
 
 function schema(keys: string[], optional: string[]) {
   const field = { type: 'string', enum: keys }
   return {
     type: 'object',
     additionalProperties: false,
-    required: ['intent', 'details', 'ask_for', 'declined', 'story', 'other_service'],
+    required: ['intent', 'details', 'ask_for', 'declined', 'story', 'other_service', 'reply'],
     properties: {
       intent: { type: 'string', enum: ['answer', 'correction', 'add_detail', 'story', 'decline', 'yes', 'no', 'other_service', 'question', 'smalltalk', 'unclear'] },
       details: {
@@ -82,6 +88,7 @@ function schema(keys: string[], optional: string[]) {
       declined: { type: 'array', items: optional.length ? { type: 'string', enum: optional } : field },
       story: { type: ['string', 'null'] },
       other_service: { type: ['string', 'null'] },
+      reply: { type: ['string', 'null'] },
     },
   }
 }

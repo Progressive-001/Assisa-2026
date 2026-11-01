@@ -10,9 +10,9 @@ export const WORKFLOW: Workflow = {
   identityReason: 'This complaint is about an account, so the bank needs its own identity check first.',
   fields: [
     // Asked first, so the assistant can greet the customer by name.
-    { key: 'customerName', label: 'Customer name', kind: 'text', route: 'ai', required: true, critical: false, question: 'May I know your name, please?' },
+    { key: 'customerName', simpler: 'What is your name?', label: 'Customer name', kind: 'text', route: 'ai', required: true, critical: false, question: 'May I know your name, please?' },
     {
-      key: 'complaintType',
+      key: 'complaintType', simpler: 'What went wrong? For example, money left your account but didn’t get there.',
       label: 'What happened',
       kind: 'choice',
       route: 'ai',
@@ -21,10 +21,10 @@ export const WORKFLOW: Workflow = {
       question: 'Okay, which of these best describes what happened?',
       options: ['Unrecognised debit', 'Debited twice', 'Transfer not received', 'ATM debited, no cash', 'Something else'],
     },
-    { key: 'amount', label: 'Amount', kind: 'money', route: 'ai', required: true, critical: true, question: 'How much money was involved?' },
-    { key: 'txnDate', label: 'Transaction date', kind: 'date', route: 'ai', required: true, critical: true, question: 'And when did this happen?' },
+    { key: 'amount', simpler: 'How much money was it, in naira?', label: 'Amount', kind: 'money', route: 'ai', required: true, critical: true, question: 'How much money was involved?' },
+    { key: 'txnDate', simpler: 'What day was it? For example, yesterday, or last Monday.', label: 'Transaction date', kind: 'date', route: 'ai', required: true, critical: true, question: 'And when did this happen?' },
     {
-      key: 'channel',
+      key: 'channel', simpler: 'Did it happen at an ATM, a POS machine, by transfer, on the bank app, or with a USSD code?',
       label: 'Where it happened',
       kind: 'choice',
       route: 'ai',
@@ -34,7 +34,7 @@ export const WORKFLOW: Workflow = {
       options: ['ATM', 'POS terminal', 'Transfer', 'Mobile or online banking', 'USSD', 'Not sure'],
     },
     {
-      key: 'txnRef',
+      key: 'txnRef', askFor: 'Great. Please read it out to me. It’s on your receipt or alert, letters and numbers.', simpler: 'Did you get a receipt or a text alert with a reference number? If yes, please read it out. If not, just say no.',
       label: 'Transaction reference / session ID',
       kind: 'reference',
       route: 'ai',
@@ -43,7 +43,7 @@ export const WORKFLOW: Workflow = {
       question: 'Do you have the transaction reference or session ID? It’s okay if you don’t.',
     },
     {
-      key: 'resolution',
+      key: 'resolution', simpler: 'What should the bank do? Give your money back, find out what happened, or block your card?',
       label: 'What the customer wants',
       kind: 'choice',
       route: 'ai',
@@ -53,10 +53,10 @@ export const WORKFLOW: Workflow = {
       options: ['Refund or reverse it', 'Investigate and explain', 'Block my card and investigate'],
     },
     { key: 'description', label: "What happened, in the customer's words", kind: 'longtext', route: 'ai', required: true, critical: false },
-    { key: 'phone', spoken: 'masked', label: 'Phone number', kind: 'phone', route: 'ai', required: true, critical: false, question: 'What’s the best phone number to reach you on, for updates?' },
-    { key: 'email', label: 'Email address', kind: 'email', route: 'ai', required: false, critical: false, question: 'Do you have an email address we can use? It’s fine if you don’t.' },
-    { key: 'address', spoken: 'omit', label: 'Home address', kind: 'address', route: 'ai', required: true, critical: false, question: 'And what’s your home address?' },
-    { key: 'accountNumber', spoken: 'masked', label: 'Account number', kind: 'account', route: 'ai', required: true, critical: true, question: 'Finally, what’s your account number?' },
+    { key: 'phone', simpler: 'Which phone number can the bank call you on?', spoken: 'masked', label: 'Phone number', kind: 'phone', route: 'ai', required: true, critical: false, question: 'What’s the best phone number to reach you on, for updates?' },
+    { key: 'email', askFor: 'Great. What’s your email address?', simpler: 'Do you have an email? If yes, please tell me. If not, just say no.', label: 'Email address', kind: 'email', route: 'ai', required: false, critical: false, question: 'Do you have an email address we can use? It’s fine if you don’t.' },
+    { key: 'address', simpler: 'Where do you live? The house number, the street and the town.', spoken: 'omit', label: 'Home address', kind: 'address', route: 'ai', required: true, critical: false, question: 'And what’s your home address?' },
+    { key: 'accountNumber', simpler: 'What is your bank account number? It has 10 digits.', spoken: 'masked', label: 'Account number', kind: 'account', route: 'ai', required: true, critical: true, question: 'Finally, what’s your account number?' },
   ],
 }
 

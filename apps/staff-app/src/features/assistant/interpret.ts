@@ -22,6 +22,8 @@ export type Interpretation = {
   /** The customer's full account of what happened so far, if this message added to it. */
   story: string | null
   other_service: string | null
+  /** What Assisa could say when the message isn't a plain answer. Checked before use (agent.ts). */
+  reply?: string | null
 }
 
 /** Phases where the customer says something free-form worth understanding. */
