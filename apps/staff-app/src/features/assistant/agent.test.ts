@@ -17,7 +17,7 @@ const full = {
   complaintType: v('Transfer not received'),
   amount: v('250000'),
   txnDate: v('2026-10-31'),
-  channel: v('Transfer'),
+  channel: v('Mobile app'),
   txnRef: { value: '', source: 'customer' as const, skipped: true, at: 1 },
   resolution: v('Refund or reverse it'),
   phone: v('0902 044 5004'),
@@ -116,9 +116,9 @@ describe('AI output is a candidate, never a fact', () => {
     expect(valueOf(t, 'txnDate')).toBeUndefined()
   })
   it('a choice only the AI reads that way is checked with the customer first', () => {
-    const t = respond(req('ask', oye, { key: 'complaintType', mode: 'ask' }), 'my money no reach my sister', ai({ details: [{ field: 'complaintType', value: 'Transfer not received', is_correction: false }] }))
+    const t = respond(req('ask', oye, { key: 'complaintType', mode: 'ask' }), 'e get as e be with that transfer to my sister', ai({ details: [{ field: 'complaintType', value: 'Transfer not received', is_correction: false }] }))
     expect(t.asking).toMatchObject({ key: 'complaintType', mode: 'check' })
-    expect(t.say.at(-1)).toMatch(/Just to be sure/)
+    expect(t.say.at(-1)).toMatch(/Just to (be|make) sure/)
     expect(valueOf(t, 'complaintType')?.source).toBe('ai-inferred')
   })
   it('a different value the AI reads does not overwrite a detail without the customer meaning to correct it', () => {

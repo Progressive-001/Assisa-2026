@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { seedRequests } from '../../data/seed'
 import { fieldDef } from '../../data/workflow'
-import { afterIdentity, nextStep, opening, readback, respond } from '../../features/assistant/agent'
+import { nextStep, opening, readback, respond } from '../../features/assistant/agent'
 import { interpret, wantsAI } from '../../features/assistant/interpret'
 import { redact } from '../../features/assistant/understand'
 import { needsCheck } from '../../features/request/fields'
-import { addAudit, addMessages, applyTurn, withValue } from '../../features/request/requestOps'
+import { addAudit, addMessages, applyIdentity, applyTurn, withValue } from '../../features/request/requestOps'
 import { StoreContext, TIMEOUT_MS, type Store, type View } from './index'
 import type { AssistedRequest, Staff } from '../../types'
 
@@ -107,12 +107,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const say = useCallback<Store['say']>((id, text) => update(id, (r) => addMessages(r, 'assistant', [text])), [update])
 
   const identity = useCallback<Store['identity']>(
-    (id, state, ref) =>
-      update(id, (r) => {
-        const label = { verified: 'Verified', 'not-verified': 'Not verified', unavailable: 'Check unavailable', 'not-checked': 'Not checked' }[state]
-        const next = addAudit({ ...r, identity: { state, ref, at: Date.now() } }, 'Bank identity check (mock)', `Identity: ${label}`, ref ? `Opaque reference ${ref}` : undefined)
-        return applyTurn(next, afterIdentity(state, r.values))
-      }),
+    (id, state, ref, profile) => update(id, (r) => applyIdentity(r, state, ref, profile)),
     [update],
   )
 

@@ -58,7 +58,7 @@ describe('when the customer doesn’t understand', () => {
   it('asks again in simpler words', () => {
     const t = respond(req('ask', name, asking('channel')), 'I don’t understand')
     expect(t.say.at(-1)).toMatch(/let me put it another way/)
-    expect(t.say.at(-1)).toMatch(/ATM, a POS machine/)
+    expect(t.say.at(-1)).toMatch(/mobile app.*USSD.*ATM/)
   })
   it('after two misses, offers the buttons or the staff member', () => {
     const t = respond(req('ask', name, { key: 'channel', mode: 'ask', tries: 1 }), 'blue')

@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { fieldDef, WORKFLOW } from '../../data/workflow'
 import { useStoreValue } from '../../features/voice/modelStatus'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { isResting, PROVIDER_NAMES, voiceState } from '../../features/voice/tts/cloudTts'
 import { canListen, canSpeak, useVoice } from '../../features/voice/useVoice'
 import VoiceSettings from './VoiceSettings'
-import { awaitingCustomer, listeningHint, micAllowed, quickReplies } from '../../features/assistant/agent'
+import { awaitingCustomer, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
 import { useAIStatus } from '../../features/assistant/interpret'
 import { keepable } from '../../features/voice/keepable'
-import { display } from '../../features/request/fields'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
 
@@ -236,15 +234,19 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
             <li key={m.id} className="msg msg-assistant msg-card">
               <p className="card-title">Please check your complaint</p>
               <dl>
-                {WORKFLOW.fields
-                  .filter((f) => f.key !== 'description')
-                  .map((f) => (
-                    <div key={f.key}>
-                      <dt>{f.label}</dt>
-                      <dd>{display(fieldDef(f.key), request.values[f.key])}</dd>
-                    </div>
-                  ))}
+                {readbackCard(request.values).map((row) => (
+                  // Private details are masked; a corrected critical detail is marked to check.
+                  <div key={row.key} className={row.corrected ? 'is-corrected' : undefined}>
+                    <dt>{row.label}{row.corrected && <span className="corrected-tag"> · corrected</span>}</dt>
+                    <dd>{row.display}</dd>
+                  </div>
+                ))}
               </dl>
+              {readbackCard(request.values).some((row) => row.corrected) && (
+                <p className="card-corrected">
+                  You corrected the {readbackCard(request.values).filter((row) => row.corrected).map((row) => row.label.toLowerCase()).join(' and ')}. Please make sure that’s right too.
+                </p>
+              )}
               <p>Is this correct?</p>
             </li>
           ) : (

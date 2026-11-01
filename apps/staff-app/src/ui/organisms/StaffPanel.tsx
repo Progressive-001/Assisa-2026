@@ -37,6 +37,11 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
       </ol>
 
       {/* 1. Identity: the bank's own check, never in the conversation. */}
+      {(request.staffChecks ?? []).map((c, i) => (
+        <p key={i} className="sp-line sp-check" role="status">
+          Please check: the customer gave a different {c.key === 'customerName' ? 'name' : c.key}{c.said ? `, “${c.said}”` : ''}. Compare it with the bank’s record and correct the form if needed.
+        </p>
+      ))}
       {request.phase === 'identity' ? (
         <section className="sp-block sp-now">
           <h3>Check the customer’s identity</h3>

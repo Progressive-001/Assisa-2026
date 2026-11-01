@@ -4,9 +4,9 @@
 import { fieldDef, LOW_CONFIDENCE } from '../../data/workflow'
 import type { FieldDef } from '../../types'
 import { matchOption, nameFrom, ORDER, parseAnswer, type Values, type ValueUpdate } from './answers'
-import type { Correction } from './corrections'
+import { MENTION, type Correction } from './corrections'
 import type { Intent, Interpretation } from './interpret'
-import { date, digitWords, type Understanding } from './understand'
+import { complaintTypeIn, date, digitWords, type Understanding } from './understand'
 
 /** The AI's suggested reply, if it is safe to say: short, about nothing secret, with no numbers,
  *  links or promises. Assisa's rules still decide what happens next; this only words the moment. */
@@ -43,7 +43,7 @@ export type AIRead = {
 export const STORY_FIELDS = new Set(['complaintType', 'amount', 'txnDate', 'channel', 'resolution'])
 
 /** Details the story reader guesses (with a confidence), rather than takes as said. */
-export const GUESSABLE: Record<keyof Understanding, true> = { complaintType: true, amount: true, txnDate: true, channel: true, resolution: true, phone: true, accountNumber: true }
+export const GUESSABLE: Record<keyof Understanding, true> = { complaintType: true, txnType: true, amount: true, txnDate: true, channel: true, resolution: true, phone: true, accountNumber: true }
 
 export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
@@ -98,6 +98,9 @@ export function evidenceFor(def: FieldDef, value: string, heard: string, text: s
     if (!wordsOf(digitWords(heard)).every((w) => said.has(w))) return undefined
     return date(heard)?.confidence
   }
+  // What went wrong is the heart of the complaint: only a plain statement (or the option itself)
+  // counts; anything the AI reads into it is checked with the customer first.
+  if (def.key === 'complaintType') return complaintTypeIn(text)?.value === value || text.trim().toLowerCase() === value.toLowerCase() ? 1 : UNCONFIRMED
   if (def.kind === 'choice') return matchOption(def, text) === value ? 1 : UNCONFIRMED
   return grounded(def, value, text, old) ? 1 : undefined
 }
@@ -118,7 +121,9 @@ export function readAI(ai: Interpretation | undefined, values: Values, text: str
     read.heard.set(def.key, d.value)
     if (d.is_correction) read.correcting.add(def.key)
   }
-  read.askFor = ai.ask_for.filter((k) => ORDER.includes(k) && !read.values.has(k)).map(fieldDef)
+  // A detail to ask about must be one the customer named; "something is wrong" names none.
+  const named = (k: string) => !!MENTION[k] && new RegExp(MENTION[k].source, 'i').test(text)
+  read.askFor = ai.ask_for.filter((k) => ORDER.includes(k) && !read.values.has(k) && (named(k) || values[k]?.skipped)).map(fieldDef)
   for (const k of ai.declined) if (ORDER.includes(k) && !fieldDef(k).required) read.declined.add(k)
   const story = ai.story?.trim()
   if (story && story.length >= 8) read.story = story

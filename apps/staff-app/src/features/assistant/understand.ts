@@ -87,7 +87,7 @@ export const digitWords = (text: string) =>
     .replace(/(\d)\s+(?=\d)/g, '$1')
 
 export type Guess = { value: string; confidence: number; heard?: string }
-export type Understanding = Partial<Record<'complaintType' | 'amount' | 'txnDate' | 'channel' | 'resolution' | 'phone' | 'accountNumber', Guess>>
+export type Understanding = Partial<Record<'complaintType' | 'txnType' | 'amount' | 'txnDate' | 'channel' | 'resolution' | 'phone' | 'accountNumber', Guess>>
 
 const TYPES: { re: RegExp; value: string; confidence: number }[] = [
   { re: /\b(twice|two times|double(d)? debit|debited (two|2) times)\b/i, value: 'Debited twice', confidence: 0.9 },
@@ -97,17 +97,30 @@ const TYPES: { re: RegExp; value: string; confidence: number }[] = [
   // Nigerian Pidgin: "dem remove my money", "money comot for my account", "I no do am".
   { re: /\b(dem|they|bank)\b.*\b(remove|comot|take|collect|chop|deduct)\b.*\bmoney\b|\bmoney\b.*\b(comot|disappear|vanish|don go)\b|\bi (no|never) (do|send|authori[sz]e)\b/i, value: 'Unrecognised debit', confidence: 0.86 },
   { re: /\b(e|it|money|the money)\s+(no|never|neva)\s+(reach|enter|land|show)\b/i, value: 'Transfer not received', confidence: 0.86 },
+  // A failed transfer that still took the money: "it was not successful, but I was debited".
+  { re: /\b(not successful|unsuccessful|failed|did ?n[o']?t go through|didn’t go through|did not go through)\b.*\b(debited|deducted|charged|money (left|was taken|comot))\b|\b(debited|deducted|charged)\b.*\b(not successful|unsuccessful|failed|did ?n[o']?t go through|didn’t go through|did not go through)\b/i, value: 'Transfer not received', confidence: 0.88 },
   { re: /\batm\b.*\b(no|never|neva)\s+(pay|bring|give|release)\b|\batm\b.*\b(chop|swallow)\b.*\bmoney\b/i, value: 'ATM debited, no cash', confidence: 0.86 },
   // Inferred, not said outright: lower confidence, so staff check it.
   { re: /\b(don'?t|don’t|do not) know (why|what)\b|\b(strange|unknown) (debit|charge)\b|\bi no know (why|wetin)\b/i, value: 'Unrecognised debit', confidence: 0.72 },
 ]
 
+// Where it happened: only what the customer actually says ("on the app" is the mobile app). A
+// transfer is a type of transaction, not a channel.
 const CHANNELS: { re: RegExp; value: string }[] = [
   { re: /\batm\b/i, value: 'ATM' },
   { re: /\bpos\b/i, value: 'POS terminal' },
-  { re: /\btransfer(red)?\b|\bsent\b/i, value: 'Transfer' },
-  { re: /\b(app|online|internet banking|mobile banking)\b/i, value: 'Mobile or online banking' },
+  { re: /\b(app|mobile banking|bank app|phone app)\b/i, value: 'Mobile app' },
+  { re: /\b(internet banking|online banking|website)\b/i, value: 'Internet banking' },
   { re: /\bussd\b|\*\d{3}#/i, value: 'USSD' },
+  { re: /\b(at|in) the branch\b|\bbanking hall\b/i, value: 'Branch' },
+]
+
+/** The type of transaction, from what the customer says. */
+const TXN_TYPES: { re: RegExp; value: string }[] = [
+  { re: /\btransfer(red|ring)?\b|\bsent\b|\bsend money\b/i, value: 'Transfer' },
+  { re: /\bpos\b|\bcard payment\b|\bpaid with my card\b|\bpaid (at|in) (the )?(shop|store|supermarket)\b/i, value: 'Card payment' },
+  { re: /\batm\b.*\b(withdraw|cash)\b|\bwithdraw(al)?\b.*\batm\b/i, value: 'ATM withdrawal' },
+  { re: /\b(airtime|data|bill|dstv|gotv|electricity|nepa|recharge)\b/i, value: 'Bill or airtime payment' },
 ]
 
 const RESOLUTIONS: { re: RegExp; value: string }[] = [
@@ -186,6 +199,14 @@ function money(raw: string, thousands: boolean, confidence: number, heard: strin
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
+const UNITS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 }
+/** "twenty twenty-five" / "two thousand and twenty five" → "2025", so a spoken year is kept. */
+function spokenYears(text: string): string {
+  return text
+    .replace(/\btwenty[\s-]+twenty(?:[\s-]+(one|two|three|four|five|six|seven|eight|nine))?\b/gi, (_, u?: string) => String(2020 + (u ? UNITS[u.toLowerCase()] : 0)))
+    .replace(/\btwo thousand(?: and)?(?:[\s-]+twenty)?(?:[\s-]+(one|two|three|four|five|six|seven|eight|nine))?\b/gi, (w: string, u?: string) => String(2000 + (/twenty/i.test(w) ? 20 : 0) + (u ? UNITS[u.toLowerCase()] : 0)))
+}
+
 /** Relative dates are resolved with the session's local date, then confirmed (PRD v1.2 §8 step 3). */
 export function date(text: string, today = new Date()): Guess | undefined {
   const day = (offset: number) => {
@@ -208,8 +229,14 @@ export function date(text: string, today = new Date()): Guess | undefined {
     // A bare weekday is ambiguous, so it is flagged for a check.
     return { value: iso(day(offset)), confidence: m[1] ? 0.78 : 0.7, heard: m[0] }
   }
-  m = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i)
-  if (m) return explicit(Number(m[1]), MONTHS.indexOf(m[2].toLowerCase().slice(0, 3)), today, m[0])
+  // A year said out loud is kept exactly ("6th of September 2025"); spoken years are read too
+  // ("twenty twenty-five", "two thousand and twenty-five").
+  const said = spokenYears(text)
+  m = said.match(/\b(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?\s+(\d{4}))?\b/i)
+  if (m) return explicit(Number(m[1]), MONTHS.indexOf(m[2].toLowerCase().slice(0, 3)), today, m[0], m[3] ? Number(m[3]) : undefined)
+  // Month first: "October 16", "Oct 16th", "September 6, 2025".
+  m = said.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/i)
+  if (m) return explicit(Number(m[2]), MONTHS.indexOf(m[1].toLowerCase().slice(0, 3)), today, m[0], m[3] ? Number(m[3]) : undefined)
   m = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/)
   if (m) return explicit(Number(m[1]), Number(m[2]) - 1, today, m[0], m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : undefined)
   return undefined
@@ -223,11 +250,24 @@ export function date(text: string, today = new Date()): Guess | undefined {
   }
 }
 
+/** The complaint type, only when the customer says it plainly ("it didn't reach him", "debited
+ *  twice"). The word "transfer" alone says nothing about what went wrong. */
+export function complaintTypeIn(text: string): Guess | undefined {
+  if (outcomeUnclear(text)) return undefined
+  const type = TYPES.find((t) => t.re.test(text))
+  return type && { value: type.value, confidence: type.confidence }
+}
+
+/** What happened to the money is unclear or contradictory: "the transfer went through, but it is
+ *  still showing my current balance". Assisa asks, rather than choose a complaint type. */
+export const outcomeUnclear = (text: string) =>
+  /\bwent through\b.*\b(but|still)\b|\bbalance\b.*\b(did ?n[o']?t|didn’t|did not|has ?n[o']?t|hasn’t|not) (change|reduce|move|go down)\b|\bstill (show|showing|shows|in|reflect\w*)\b.*\bbalance\b|\bbalance\b.*\b(still|same|has ?n[o']?t (changed|reduced|moved)|didn'?t (change|reduce))\b|\b(was ?n[o']?t|not|never) (debited|deducted|charged)\b|\b(pending|processing)\b/i.test(text)
+
 /** Understand ordinary complaint details from already-redacted words. Never invents a value. */
 export function understand(redactedText: string, today = new Date()): Understanding {
   const out: Understanding = {}
-  const type = TYPES.find((t) => t.re.test(redactedText))
-  if (type) out.complaintType = { value: type.value, confidence: type.confidence }
+  const type = complaintTypeIn(redactedText)
+  if (type) out.complaintType = type
   const amt = amountIn(redactedText)
   if (amt) out.amount = amt
   const when = date(redactedText, today)
@@ -235,6 +275,8 @@ export function understand(redactedText: string, today = new Date()): Understand
   const channel = CHANNELS.find((c) => c.re.test(redactedText))
   if (channel) out.channel = { value: channel.value, confidence: 0.9 }
   else if (out.complaintType?.value === 'ATM debited, no cash') out.channel = { value: 'ATM', confidence: 0.85 }
+  const txnType = TXN_TYPES.find((t) => t.re.test(redactedText))
+  if (txnType) out.txnType = { value: txnType.value, confidence: 0.9 }
   const resolution = RESOLUTIONS.find((r) => r.re.test(redactedText))
   if (resolution) out.resolution = { value: resolution.value, confidence: 0.9 }
   // Details the customer volunteers, so they are not asked for again.
@@ -263,11 +305,21 @@ const EMAIL_PROVIDERS: { re: RegExp; domain: string }[] = [
 
 /** Digits said as words inside an email ("three zero one seven", "double three"), without touching
  *  the letter "o", which people spell out. */
+const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 }
+const TEENS: Record<string, number> = { ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 }
+const ONES: Record<string, string> = { zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9' }
+
+/** Numbers said as whole words ("thirty seventeen") rather than digit by digit ("three zero one
+ *  seven"): they could be written more than one way, so the result is checked with the customer. */
+export const emailNumberWords = (text: string) => /\b(ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\b/i.test(text)
+
 function emailDigits(text: string) {
-  const word: Record<string, string> = { zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9' }
   return text
-    .replace(/\b(double|triple) (zero|one|two|three|four|five|six|seven|eight|nine|\d)\b/g, (_, n: string, d: string) => (word[d] ?? d).repeat(n === 'double' ? 2 : 3))
-    .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine)\b/g, (w) => word[w])
+    .replace(/\b(double|triple) (zero|one|two|three|four|five|six|seven|eight|nine|\d)\b/g, (_, n: string, d: string) => (ONES[d] ?? d).repeat(n === 'double' ? 2 : 3))
+    // "thirty one" → 31, "seventeen" → 17 (read as most people would write them; checked after).
+    .replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]+(one|two|three|four|five|six|seven|eight|nine))?\b/g, (_, t: string, o?: string) => String(TENS[t] + (o ? Number(ONES[o]) : 0)))
+    .replace(/\b(ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\b/g, (w) => String(TEENS[w]))
+    .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine)\b/g, (w) => ONES[w])
 }
 
 /**
@@ -327,6 +379,8 @@ export function addressIn(text: string): string | undefined {
   if (t.length < 8 || !/\p{L}{3,}/u.test(t)) return undefined
   // "I have an email address", "my phone number…": about another detail, not a home address.
   if (/e-?mail|phone|account|\bnumber\b/i.test(t) && !/\d/.test(t)) return undefined
+  // Talk about a mistake ("Oh, I think there's a mistake"), not a place.
+  if (/\b(mistake|mistaken|wrong|sorry|i think|actually|correct)\b/i.test(t) && !/\d/.test(t)) return undefined
   // A sentence about themselves ("I have…", "I said…"), not a place.
   if (/^(i|i'm|i’m|you|we)\b/i.test(t) && !/\d/.test(t)) return undefined
   return t[0].toUpperCase() + t.slice(1)

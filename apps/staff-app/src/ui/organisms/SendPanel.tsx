@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { submissionPayload } from '../../features/request/payload'
 import { createPortal } from 'react-dom'
 import { callName, goodbye } from '../../features/assistant/agent'
 import { BEHAVIOURS, check, submit, type BankBehaviour, type BankResult } from '../../features/bank/mockBank'
@@ -52,7 +53,7 @@ export default function SendPanel({ request }: { request: AssistedRequest }) {
     setBusy(true)
     patch(request.id, { status: 'pending' }, { actor, action: request.status === 'failed' ? 'Retried send' : 'Sent to bank system', detail: `Request key ${request.idempotencyKey.slice(0, 8)}…` })
     try {
-      apply(await submit(request.idempotencyKey, behaviour))
+      apply(await submit(request.idempotencyKey, behaviour, submissionPayload(request)))
     } finally {
       setBusy(false)
     }

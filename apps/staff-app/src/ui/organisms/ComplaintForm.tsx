@@ -127,6 +127,7 @@ export default function ComplaintForm({ request, mode, onEdit }: Props) {
         {ticks('complaintType')}
         {box('txnDate')}
         {box('amount')}
+        {ticks('txnType')}
         {ticks('channel')}
         {box('txnRef', true)}
         {box('description', true, true)}

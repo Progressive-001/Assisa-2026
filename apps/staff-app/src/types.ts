@@ -28,6 +28,11 @@ export type FieldDef = {
    *  masked to its last 4 digits, or not at all. The read-back card and the staff form show it in
    *  full, on screen, for checking. Set by the bank's read-back policy. */
   spoken?: 'full' | 'masked' | 'omit'
+  /** How the customer's screen shows it in the read-back: in full (default) or masked
+   *  ("••••••4884", "emmanueltosin••••@gmail.com"). The stored value stays exact for submission. */
+  shown?: 'full' | 'masked'
+  /** Filled only from what the customer says (e.g. the type of transaction); never asked. */
+  inferred?: boolean
   /** For a "Do you have …?" question: what to say when the customer says yes but not the value yet. */
   askFor?: string
   /** The same question in simpler words, for when the customer didn't understand it. */
@@ -55,6 +60,12 @@ export type FieldValue = {
   checked?: boolean
   /** An optional detail the customer chose not to give. */
   skipped?: boolean
+  /** Confirmed against the bank's identity record: what the customer says later never changes it;
+   *  a different version goes to the staff member to check. */
+  verified?: boolean
+  /** A critical detail changed after it was first given (by the customer or staff): the read-back
+   *  names it and the customer must confirm it before anything is sent. */
+  corrected?: boolean
   by?: string
   at: number
 }
@@ -108,6 +119,8 @@ export type AssistedRequest = {
   chat: ChatMessage[]
   /** Something the customer asked for that isn't a transaction complaint (handed to staff). */
   otherService?: string
+  /** Things the staff member must check, e.g. a name that differs from the verified one. */
+  staffChecks?: { key: string; said?: string; at: number }[]
   notice: { choice: NoticeChoice; at: number } | null
   identity: { state: IdentityState; ref?: string; at?: number }
   /** The customer's words, after sensitive values were removed. */

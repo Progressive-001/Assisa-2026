@@ -231,6 +231,9 @@ textarea.input{resize:vertical;line-height:1.5}
 .msg-card dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:12px 0}
 .msg-card dt{font-size:14px;color:var(--cust-text-secondary)}
 .msg-card dd{font-weight:590}
+.msg-card .is-corrected{border-radius:8px;background:#fff4e2;padding:4px 8px;margin:-4px -8px}
+.msg-card .corrected-tag{font-weight:590;color:#8a4b00}
+.msg-card .card-corrected{font-weight:590;color:#8a4b00;margin-bottom:6px}
 .chat-foot{padding:12px 16px 14px;border-top:1px solid var(--cust-border);display:grid;gap:10px;background:#fff}
 .chat-notice{font-size:14px;color:var(--cust-text-secondary);padding:8px 12px;border-radius:10px;background:var(--cust-surface)}
 .vs-now.is-warn{background:#fff4e2}
@@ -368,3 +371,5 @@ button.cf-tick:hover i{background:#eef0f3}
   .handoffs{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.mic.is-on{animation:none}.msg{animation:none}.msg-typing i{animation:none;opacity:.6}}
+
+.sp-check{color:#f3c27a;font-weight:590}

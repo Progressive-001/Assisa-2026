@@ -27,7 +27,10 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 // "SBX" marks a sandbox reference, so it can never be mistaken for a real bank reference.
 const newReference = () => `SBX-${(counter += 7)}`
 
-export async function submit(key: string, behaviour: BankBehaviour): Promise<BankResult> {
+/** `payload`: the request's exact values (request/payload.ts). The mock only acknowledges; a real
+ *  bank integration sends these. */
+export async function submit(key: string, behaviour: BankBehaviour, payload?: Record<string, string>): Promise<BankResult> {
+  void payload
   await wait(1200)
   const seen = ledger.get(key)
   if (seen?.kind === 'acknowledged') return { ...seen, duplicate: true }

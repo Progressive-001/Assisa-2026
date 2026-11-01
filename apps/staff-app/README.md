@@ -166,17 +166,47 @@ v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail 
   and names must be in what was said, a day must be in their own words, and a choice only the AI
   reads that way is checked with the customer ("Just to be sure…"). A detail already given changes
   only when the customer means to correct it.
-- **Said aloud in a branch.** Each field has a read-back policy (`spoken` in `data/workflow.ts`):
-  the phone and account numbers are said as "ending in 4302", the address is left on the screen.
-  The read-back card and the staff form show everything in full for checking.
+- **Three forms of a private detail** (`present` in `features/assistant/answers.ts`, policy in
+  `data/workflow.ts`): the exact value, which is what is submitted (`features/request/payload.ts`);
+  the screen form in the customer's read-back (`••••••4884`, `••••5004`, `emmanueltosin••••@gmail.com`,
+  `•••, Abeokuta, Ogun State`); and the spoken form ("ending in 4884"; the email and address are not
+  said aloud). The staff form shows full values for staff to check.
 - **No listening during the identity check** (`micAllowed`); the customer can still type.
+- **Corrections at any point** (`correctionIn` in `features/assistant/corrections.ts`). A message is
+  checked for corrections before it is taken as an answer. Each detail named gets its own part of the
+  message: "my phone number is wrong. It should end in 5044, and the email should be …" corrects both
+  ("Got it. I've corrected your phone number and email address."). "Not five four, it is four four"
+  puts digits right. "123 Main Street. Also, my phone number is wrong." keeps the address and asks
+  for the phone number. "Something is wrong" asks which detail; Assisa never guesses one, and talk
+  about a mistake is never stored as an answer.
+- **No confident guessing.** The complaint type needs a plain statement or the option itself; an
+  unclear outcome ("the transfer went through, but my balance didn't change") stores nothing and
+  Assisa asks. A day that could be more than one date, or an email with numbers said as words
+  ("thirty seventeen"), is checked first. A year the customer says is kept. The customer's own words
+  are kept beside every answer (`heard`). The type of transaction (transfer, card payment…) is
+  separate from the channel (mobile app, internet banking, USSD, ATM, POS, branch), and the channel
+  is only what was said.
+- **A verified identity is not overwritten.** Once the bank's check confirms the customer, the name
+  is locked: a different name from the customer goes to the staff member ("Please check: the customer
+  gave a different name …"), who can correct the form. Details the bank's approved integration returns
+  after the check are confirmed, not asked for again ("From the bank's records, I have your phone
+  number, ending in 5004. Is that still right?"); the demo check returns none (`applyIdentity`).
+- **Corrected critical details.** An ordinary detail is acknowledged ("Of course. I've corrected …") and the
+  conversation carries on. A critical detail (what happened, amount, date, account number) that is
+  corrected, by the customer or by staff, is marked: the read-back card shows it as "corrected" and
+  asks the customer to make sure it's right, and nothing can be sent until they confirm the read-back
+  (`withCorrection` in `features/request/fields.ts`).
+- **One steady style.** Answers are noted as "Thank you." or "Okay." then "I've noted …"; corrections
+  as "Of course. I've corrected …"; a missing optional detail as "That's alright. We can
+  continue without it."
 - **Nothing personal is cached.** Voice lines saved on the laptop never contain any part of the
   customer's name or details (`features/voice/keepable.ts`).
 - **Still to decide with the bank:** listening sends the raw audio to OpenAI before any redaction,
   so a number said aloud reaches the speech service. A pilot needs a bank-approved speech service,
   or on-device listening (private listening, Whisper), before real customers.
 
-Tests: `npm test --workspace=@assista/staff-app` runs the conversation scenarios
+Tests: `npm test --workspace=@assista/staff-app` runs the conversation scenarios, including the
+full conversation from the live test end to end (`endtoend.test.ts`)
 (`src/**/*.test.ts`, Vitest). They call no services and spend nothing.
 
 ## Rules it demonstrates

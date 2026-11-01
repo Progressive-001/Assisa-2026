@@ -30,7 +30,8 @@ export type Store = {
   /** The assistant says something (e.g. a status update). */
   say: (id: string, text: string) => void
   /** Record the bank's identity check result; the assistant carries on or closes. */
-  identity: (id: string, state: IdentityState, ref?: string) => void
+  /** `profile`: details the bank's approved integration returns after the check (none in the demo). */
+  identity: (id: string, state: IdentityState, ref?: string, profile?: Record<string, string>) => void
   /** Staff hand back to the assistant for the read-back. */
   readBack: (id: string, lead?: string) => void
   /** Staff filled in what the assistant was asking; carry on. */
