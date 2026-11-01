@@ -249,6 +249,7 @@ textarea.input{resize:vertical;line-height:1.5}
 .chat-send{height:var(--cust-touch-min);padding:0 18px;border-radius:var(--radius-cust-buttons);font-size:17px;font-weight:590;color:var(--cust-text);box-shadow:inset 0 0 0 2px var(--cust-text)}
 .chat-send:disabled{opacity:.35}
 .chat-note{font-size:13px;color:var(--cust-text-secondary)}
+.chat-note.is-warn{color:#a3261b}
 
 .staff{display:grid;gap:12px}
 .progress{list-style:none;display:flex;flex-wrap:wrap;gap:6px}

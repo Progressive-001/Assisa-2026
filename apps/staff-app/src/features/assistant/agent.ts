@@ -599,7 +599,9 @@ type Correction = { update: ValueUpdate; def: FieldDef; adding?: boolean; also?:
 // any point in the chat, whatever was being asked. Like a person, Assisa compares it with what she
 // has: different means a correction, missing means a new detail, the same means nothing to change.
 
-const STATEMENTS: { key: string; re: RegExp }[] = [
+const STATEMENTS: { key: string; re: RegExp; append?: boolean }[] = [
+  // "My third name is Oluwatosin": one more part of the name, added to what Assisa has.
+  { key: 'customerName', re: /\b(?:my (?:third|middle|other|second|last|family) name|my surname)(?: is|'s| na)\s+/gi, append: true },
   { key: 'customerName', re: /\b(?:my (?:full |real |correct )?name(?: is|'s| na)|na my name be|call me|i am called|i'm called)\s+/gi },
   { key: 'phone', re: /\bmy (?:phone|mobile|phone number|mobile number|line|number) (?:is|na)\s+/gi },
   { key: 'accountNumber', re: /\bmy account(?: number)? (?:is|na)\s+/gi },
@@ -609,12 +611,12 @@ const STATEMENTS: { key: string; re: RegExp }[] = [
 /** Where the stated value ends: the end of the sentence, ", not …", ", and my …", "and someone…". */
 const CLAUSE_END = /[;!?]|\.(?=\s|$)|,?\s+not\b|,\s*(?:and|but|so|please|my|i|it|they|someone)\b|\s+(?:and|but|so)\s+(?:my|i|the|someone|they|he|she|it|we)\b/i
 
-type Stated = { def: FieldDef; value: string; start: number; end: number }
+type Stated = { def: FieldDef; value: string; start: number; end: number; append?: boolean }
 
 /** Every detail the customer states outright in this message. */
 export function statedDetails(text: string): Stated[] {
   const out: Stated[] = []
-  for (const { key, re } of STATEMENTS) {
+  for (const { key, re, append } of STATEMENTS) {
     for (const m of text.matchAll(re)) {
       const from = m.index + m[0].length
       const rest = text.slice(from)
@@ -622,7 +624,7 @@ export function statedDetails(text: string): Stated[] {
       const clause = (stop < 0 ? rest : rest.slice(0, stop)).trim()
       const def = fieldDef(key)
       const value = key === 'customerName' ? nameFrom(clause) : parseAnswer(def, clause)
-      if (value) out.push({ def, value, start: m.index, end: from + (stop < 0 ? rest.length : stop) })
+      if (value && !out.some((o) => o.start <= m.index && m.index < o.end)) out.push({ def, value, start: m.index, end: from + (stop < 0 ? rest.length : stop), append })
     }
   }
   return out
@@ -641,6 +643,12 @@ function statedChanges(values: Values, text: string, current?: string): Correcti
   for (const s of statedDetails(text)) {
     if (s.def.key === current || changes.some((c) => 'def' in c && c.def.key === s.def.key)) continue
     const old = values[s.def.key]
+    if (s.append) {
+      // Add the new part unless the name already has it.
+      const have = (old?.value ?? '').toLowerCase().split(/\s+/)
+      if (s.value.toLowerCase().split(/\s+/).every((w) => have.includes(w))) continue
+      s.value = `${old?.value ?? ''} ${s.value}`.trim()
+    }
     if (old?.value && old.value.toLowerCase() === s.value.toLowerCase()) continue
     changes.push({ def: s.def, update: { key: s.def.key, value: { value: s.value, source: 'customer' } }, adding: !old?.value })
   }

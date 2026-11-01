@@ -117,7 +117,8 @@ async function speakOpenAI(key: string, text: string, style: string, voice: stri
     'Voice: a warm, experienced customer-care officer at a Nigerian bank, talking to a customer face to face across the counter. Sound like a real person in a real conversation, not an announcement or a recording: relaxed, kind and attentive, with a gentle smile in the voice.',
     'Delivery: natural breaths between phrases, slight rises and falls in pitch, small pauses after "Okay", "Alright" and "So". Slow down a little and say amounts, dates and numbers clearly; numbers written digit by digit are read digit by digit.',
     'Accent: warm, natural Nigerian English.',
-    style && `Feeling for this line: ${style}.`,
+    'Consistency: this is one person speaking throughout one conversation. Keep exactly the same voice, accent, pitch, speed and loudness in every line; only the warmth may shift a little with the feeling below. Never act, exaggerate or change character.',
+    style && `Feeling for this line (subtle): ${style}.`,
     pronounce && `Pronunciation: ${pronounce}`,
   ]
     .filter(Boolean)

@@ -67,9 +67,12 @@ export function nameIn(text: string): string | undefined {
 }
 
 const DIGIT_WORDS: Record<string, string> = { zero: '0', oh: '0', o: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9' }
-/** "oh eight oh three" → "0803", so spoken digits can be read. */
+/** "oh eight oh three" → "0803", and "double six" → "66" (as Nigerians often read numbers), so spoken digits can be read. */
 export const digitWords = (text: string) =>
-  text.replace(/\b(zero|oh|o|one|two|three|four|five|six|seven|eight|nine)\b/gi, (w) => DIGIT_WORDS[w.toLowerCase()]).replace(/(\d)\s+(?=\d)/g, '$1')
+  text
+    .replace(/\b(zero|oh|o|one|two|three|four|five|six|seven|eight|nine)\b/gi, (w) => DIGIT_WORDS[w.toLowerCase()])
+    .replace(/\b(double|triple)\s+(\d)/gi, (_, n: string, d: string) => d.repeat(n.toLowerCase() === 'double' ? 2 : 3))
+    .replace(/(\d)\s+(?=\d)/g, '$1')
 
 export type Guess = { value: string; confidence: number; heard?: string }
 export type Understanding = Partial<Record<'complaintType' | 'amount' | 'txnDate' | 'channel' | 'resolution' | 'phone' | 'accountNumber', Guess>>
@@ -320,7 +323,12 @@ export function addressIn(text: string): string | undefined {
 /** A transaction reference or session ID, e.g. "FT 2345 678" → "FT2345678". */
 export function referenceIn(text: string): string | undefined {
   const t = text.replace(/^.*?\b(reference( number)? is|session id is|ref is|it's|it’s|it is)\s+/i, '')
-  const compact = t.replace(/[^a-z0-9]/gi, '').toUpperCase()
+  // Spoken: "R F six six seven eight", "double six", "nine ten eleven".
+  const spoken = digitWords(t.replace(/\b(ten|eleven|twelve)\b/gi, (w) => ({ ten: '10', eleven: '11', twelve: '12' })[w.toLowerCase() as 'ten']))
+  // A reference is letters and digits, not a sentence ("I don't have one" is not "IDONTHAVE1").
+  const words = spoken.replace(/[.,!?]+/g, ' ').split(/\s+/).filter(Boolean)
+  if (words.some((w) => /^\p{L}{3,}$/u.test(w.replace(/['’-]/g, '')) && !/^[A-Z]{2,4}$/.test(w))) return undefined
+  const compact = spoken.replace(/[^a-z0-9]/gi, '').toUpperCase()
   return compact.length >= 6 && compact.length <= 40 && /\d/.test(compact) ? compact : undefined
 }
 

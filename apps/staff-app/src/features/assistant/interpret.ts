@@ -2,6 +2,7 @@
 // `respond()` in agent.ts checks every value it returns and decides what Assisa says. If the AI is
 // switched off, not set up, offline or slow, this returns nothing and Assisa uses her own rules.
 
+import { useSyncExternalStore } from 'react'
 import { WORKFLOW } from '../../data/workflow'
 import type { AssistedRequest } from '../../types'
 import { getVoiceSettings } from '../voice/settings'
@@ -31,6 +32,24 @@ export function wantsAI(request: AssistedRequest) {
   return getVoiceSettings().understand === 'ai' && voiceState.get().configured?.openai !== false && PHASES.has(request.phase)
 }
 
+/** Whether the AI is actually understanding, shown to staff, so a failure never goes unnoticed. */
+export type AIStatus = { state: 'unknown' | 'working' | 'practice' | 'failed'; detail?: string }
+let status: AIStatus = { state: 'unknown' }
+const listeners = new Set<() => void>()
+function setStatus(next: AIStatus) {
+  status = next
+  listeners.forEach((l) => l())
+}
+export function useAIStatus(): AIStatus {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => status,
+  )
+}
+
 const isInterpretation = (x: unknown): x is Interpretation => {
   const i = x as Interpretation
   return !!i && typeof i.intent === 'string' && Array.isArray(i.details) && Array.isArray(i.ask_for) && Array.isArray(i.declined)
@@ -58,12 +77,25 @@ export async function interpret(request: AssistedRequest, raw: string): Promise<
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ context, text }),
-      signal: AbortSignal.timeout(9000),
+      signal: AbortSignal.timeout(11000),
     })
-    if (!res.ok) return undefined
-    const { ai } = (await res.json()) as { ai?: unknown }
-    return isInterpretation(ai) ? ai : undefined
+    const data = (await res.json().catch(() => ({}))) as { ai?: unknown; mock?: boolean; status?: number; detail?: string; error?: string }
+    if (!res.ok) {
+      setStatus({ state: 'failed', detail: `${data.status || res.status}: ${(data.detail || data.error || 'no answer').slice(0, 180)}` })
+      return undefined
+    }
+    if (data.mock) {
+      setStatus({ state: 'practice' })
+      return undefined
+    }
+    if (!isInterpretation(data.ai)) {
+      setStatus({ state: 'failed', detail: 'the answer could not be read' })
+      return undefined
+    }
+    setStatus({ state: 'working' })
+    return data.ai
   } catch {
+    setStatus({ state: 'failed', detail: 'no reply in time (offline or slow)' })
     return undefined
   }
 }

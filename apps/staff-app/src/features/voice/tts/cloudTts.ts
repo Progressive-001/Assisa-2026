@@ -93,7 +93,14 @@ export function probeVoice(): Promise<void> {
 type Clip = { chunks: Float32Array[]; done: boolean; failed: boolean; wake: Set<() => void> }
 const clips = new Map<string, Clip>()
 
-const CACHE = 'assisa-voice-v2'
+// Bump the version whenever the voice's direction changes (server/voiceProxy.ts), so lines saved
+// earlier aren't played beside freshly made ones in a different style. Older versions are deleted.
+const CACHE = 'assisa-voice-v3'
+try {
+  void caches.keys().then((names) => names.filter((n) => n.startsWith('assisa-voice-') && n !== CACHE).forEach((n) => void caches.delete(n)))
+} catch {
+  // No cache storage here: nothing to clear.
+}
 
 /** A short, stable id for a message's text, voice and delivery. */
 function hash(s: string) {

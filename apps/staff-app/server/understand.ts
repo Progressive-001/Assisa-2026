@@ -15,7 +15,8 @@ const OPENAI_RESPONSES = 'https://api.openai.com/v1/responses'
 /** Small and fast; one message costs a fraction of a US cent. Override with OPENAI_UNDERSTAND_MODEL. */
 export const DEFAULT_UNDERSTAND_MODEL = 'gpt-5.4-mini'
 const MAX_BODY = 32 * 1024
-const TIMEOUT_MS = 8000
+// The first request with this answer format can take a few seconds longer while OpenAI prepares it.
+const TIMEOUT_MS = 10000
 
 type FieldInfo = { key: string; label: string; kind: string; options?: string[]; required?: boolean }
 type Context = {
@@ -168,7 +169,8 @@ export async function understandMessage(key: string | undefined, model: string, 
   if (!upstream?.ok) {
     const status = upstream?.status ?? 0
     const detail = upstream ? (await upstream.text().catch(() => '')).slice(0, 300) : 'network error or timeout'
-    log(status, started, model)
+    // OpenAI's own error message (about the request, never the customer's words), to see what went wrong.
+    log(status, started, `${model}: ${detail.replace(/\s+/g, ' ').slice(0, 200)}`)
     return reply(res, status === 429 ? 429 : 502, { error: 'Understanding service unavailable', status, detail })
   }
   const data = (await upstream.json().catch(() => ({}))) as { usage?: { input_tokens?: number; output_tokens?: number } }
