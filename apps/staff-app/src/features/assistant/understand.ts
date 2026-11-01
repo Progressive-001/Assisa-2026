@@ -68,7 +68,7 @@ export function nameIn(text: string): string | undefined {
 
 const DIGIT_WORDS: Record<string, string> = { zero: '0', oh: '0', o: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9' }
 /** "oh eight oh three" → "0803", so spoken digits can be read. */
-const digitWords = (text: string) =>
+export const digitWords = (text: string) =>
   text.replace(/\b(zero|oh|o|one|two|three|four|five|six|seven|eight|nine)\b/gi, (w) => DIGIT_WORDS[w.toLowerCase()]).replace(/(\d)\s+(?=\d)/g, '$1')
 
 export type Guess = { value: string; confidence: number; heard?: string }

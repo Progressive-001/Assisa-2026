@@ -114,6 +114,11 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
           onCutIn: () => {
             if (revealing.current) cutIn()
           },
+          // It heard only noise: quietly listen again for their answer, without an error.
+          onNothing: () => {
+            const now = latest.current
+            if (alive.current && !revealing.current && !now.pending && awaitingCustomer(now.phase) && !voice.earsOpen()) listenNow()
+          },
         })
       }
       try {
@@ -198,7 +203,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
           <span className="chat-avatar" aria-hidden="true">A</span>
           <div>
             <b>Assisa assistant</b>
-            <span>{voice.speaking ? 'Speaking…' : typing ? 'Typing…' : voice.listening ? 'Listening…' : 'Here to help with your complaint'}</span>
+            <span>{voice.speaking ? 'Speaking…' : typing || request.pending ? 'Typing…' : voice.listening ? 'Listening…' : 'Here to help with your complaint'}</span>
           </div>
         </div>
         {canSpeak && (
@@ -246,7 +251,8 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
             </li>
           ),
         )}
-        {typing && (
+        {request.pending && <li className="msg msg-customer">{request.pending}</li>}
+        {(typing || request.pending) && (
           <li className="msg msg-assistant msg-typing" aria-label="Assisa is typing">
             <i /><i /><i />
           </li>

@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
+import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 
 // The app's voice server: speaking (OpenAI or Google Gemini) and listening (OpenAI).
 // API keys stay here, on the server side; the browser only ever calls these endpoints:
@@ -7,6 +8,7 @@ import type { Plugin } from 'vite'
 //   GET  /api/voice/status  → which providers are set up, and whether Gemini's free allowance is resting
 //   POST /api/tts           { provider, text, style?, voice? } → audio stream (16-bit PCM, 24 kHz, mono)
 //   POST /api/stt           WAV audio (16 kHz mono) → { text }
+//   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
 //
 // It runs inside the Vite dev and preview servers, which is enough for the prototype. A pilot needs
 // the same endpoints in the real backend (PRD v1.2 §19), and the bank's approval of the speech service.
@@ -14,7 +16,7 @@ import type { Plugin } from 'vite'
 // Practice mode (VOICE_MOCK=1): no provider is called and no credit is spent. Speech is a soft tone
 // and listening returns a fixed sentence, so automated tests exercise the whole path for free.
 
-export type VoiceKeys = { openai?: string; gemini?: string; mock?: boolean }
+export type VoiceKeys = { openai?: string; gemini?: string; mock?: boolean; understandModel?: string }
 
 const MAX_TEXT = 1200
 const MAX_AUDIO = 10 * 1024 * 1024 // 10 MB of WAV is minutes of speech; answers are seconds
@@ -323,7 +325,12 @@ export function voiceProxy(keys: VoiceKeys): Plugin {
         mock: !!keys.mock,
         openai: { configured: !!keys.openai || !!keys.mock },
         gemini: { configured: !!keys.gemini || !!keys.mock, available: keys.mock ? GEMINI_MODELS.length : ready },
+        understand: { configured: !!keys.openai || !!keys.mock, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL },
       })
+    }
+    if (url === '/api/understand') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
+      return void understandMessage(keys.openai, keys.understandModel || DEFAULT_UNDERSTAND_MODEL, !!keys.mock, req, res).catch(fail(res))
     }
     if (url !== '/api/tts' && url !== '/api/stt') return next()
     if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })

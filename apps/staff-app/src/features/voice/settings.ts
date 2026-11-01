@@ -14,6 +14,8 @@ const DEFAULTS: VoiceSettings = {
   geminiVoice: 'Sulafat',
   // OpenAI listening when it is set up (checked when listening starts); otherwise the browser's.
   listen: 'openai',
+  // The AI reads each message when OpenAI is set up; her own rules otherwise, or if it fails.
+  understand: 'ai',
 }
 
 function read(): VoiceSettings {

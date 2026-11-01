@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { seedRequests } from '../../data/seed'
 import { fieldDef } from '../../data/workflow'
 import { afterIdentity, nextStep, opening, readback, respond } from '../../features/assistant/agent'
+import { interpret, wantsAI } from '../../features/assistant/interpret'
+import { redact } from '../../features/assistant/understand'
 import { needsCheck } from '../../features/request/fields'
 import { addAudit, addMessages, applyTurn, withValue } from '../../features/request/requestOps'
 import { StoreContext, TIMEOUT_MS, type Store, type View } from './index'
@@ -78,7 +80,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [update],
   )
 
-  const converse = useCallback<Store['converse']>((id, text) => update(id, (r) => applyTurn(r, respond(r, text))), [update])
+  // The latest requests, for the AI step (which runs outside a state update).
+  const latest = useRef(requests)
+  useEffect(() => {
+    latest.current = requests
+  }, [requests])
+  // One customer message at a time per request, in the order they were sent.
+  const queue = useRef(new Map<string, Promise<void>>())
+
+  const converse = useCallback<Store['converse']>(
+    (id, text) => {
+      const run = async () => {
+        const now = latest.current.find((r) => r.id === id)
+        if (!now || !wantsAI(now)) return update(id, (r) => applyTurn(r, respond(r, text)))
+        // Show their message at once while the AI reads it; Assisa's rules check what comes back.
+        update(id, (r) => ({ ...r, pending: redact(text).text }))
+        const ai = await interpret(now, text)
+        update(id, (r) => applyTurn({ ...r, pending: undefined }, respond(r, text, ai)))
+      }
+      const next = (queue.current.get(id) ?? Promise.resolve()).then(run, run)
+      queue.current.set(id, next)
+    },
+    [update],
+  )
 
   const say = useCallback<Store['say']>((id, text) => update(id, (r) => addMessages(r, 'assistant', [text])), [update])
 

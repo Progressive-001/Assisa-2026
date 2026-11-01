@@ -1,0 +1,183 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
+
+// Understanding: an OpenAI text model reads the customer's message, in the context of the
+// conversation, and says what it means: an answer, a correction, their story, something else.
+//
+//   POST /api/understand  { context, text } → { ai: Interpretation | null }
+//
+// It only interprets. It copies values as the customer said them and never writes Assisa's replies:
+// the on-device engine checks every value it returns and decides what to say. If this endpoint fails
+// (no key, offline, no credit, a slow answer), the engine works on its own rules, as before.
+// The text has already been redacted in the browser (no BVN, NIN, card numbers, PINs or OTPs).
+// Requests are sent with store: false, and only timings are logged, never what was said.
+
+const OPENAI_RESPONSES = 'https://api.openai.com/v1/responses'
+/** Small and fast; one message costs a fraction of a US cent. Override with OPENAI_UNDERSTAND_MODEL. */
+export const DEFAULT_UNDERSTAND_MODEL = 'gpt-5.4-mini'
+const MAX_BODY = 32 * 1024
+const TIMEOUT_MS = 8000
+
+type FieldInfo = { key: string; label: string; kind: string; options?: string[]; required?: boolean }
+type Context = {
+  phase: string
+  asking?: { key: string; mode: string } | null
+  /** Assisa's last few messages, oldest first. */
+  assistant: string[]
+  /** What Assisa has so far: key → value ("(not provided)" for skipped details). */
+  known: Record<string, string>
+  story: string
+  fields: FieldInfo[]
+}
+
+const INSTRUCTIONS = `You help Assisa, a digital assistant in a Nigerian bank branch, understand a customer who is filling in a transaction complaint form by talking or typing. Customers speak Nigerian English or Nigerian Pidgin, and speech-to-text can garble words, so read for meaning.
+
+You receive the conversation context (the phase, the question Assisa is asking, her last messages, the details she already has, the story so far, the form's fields) and the customer's latest message. Say what the message means. You do not reply to the customer.
+
+intent:
+- "answer": answers the question being asked.
+- "correction": says an earlier detail is wrong, or gives a different value for a detail Assisa already has.
+- "add_detail": gives a detail that wasn't asked, or one they skipped before ("I have an email after all").
+- "story": explains what happened (only when the phase is "story", or when they add to their explanation).
+- "decline": doesn't have an optional detail ("I don't have one", "no email").
+- "yes" / "no": a plain yes or no to a check or to the read-back.
+- "other_service": wants something that isn't a transaction complaint (card renewal, account opening, statement, PIN reset, loan...).
+- "question": asks Assisa something.
+- "smalltalk": a greeting, thanks, or filler with nothing to act on.
+- "unclear": you can't tell.
+
+details: every field value the message contains, for any field, including the one being asked.
+- Copy values exactly as the customer gave them; never guess, complete or invent. Leave a field out if unsure.
+- customerName: the name as spelt. If they fix a spelling ("it's R, not Y"), give the whole corrected name based on the one Assisa has.
+- amount: as said, with digits where possible ("200,000", "50k", "two hundred thousand naira").
+- txnDate: the customer's own words for the day ("yesterday", "last Monday", "3 October"); never convert to a date.
+- choice fields: exactly one of the listed options, only if the message clearly means it.
+- phone, accountNumber, txnRef: the digits and letters as said; email: written as an email address.
+- is_correction: true when the field already has a different value in "known".
+
+ask_for: fields Assisa should ask for because the customer says one is wrong without giving the right value ("my name is wrong"), or wants to give one but hasn't said it yet ("I have an email address", "I'd like to add my email").
+declined: optional fields the customer says they don't have.
+story: only if this message tells Assisa something about what happened. Then give the customer's full account so far: the existing story plus what they add now, in their own words, in the first person, tidied into clear sentences, with no facts they didn't say. Otherwise null. A name, a greeting or a detail like a phone number is not a story.
+other_service: a short label for what they want ("renew a card") when intent is "other_service", otherwise null.`
+
+function schema(keys: string[], optional: string[]) {
+  const field = { type: 'string', enum: keys }
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['intent', 'details', 'ask_for', 'declined', 'story', 'other_service'],
+    properties: {
+      intent: { type: 'string', enum: ['answer', 'correction', 'add_detail', 'story', 'decline', 'yes', 'no', 'other_service', 'question', 'smalltalk', 'unclear'] },
+      details: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['field', 'value', 'is_correction'],
+          properties: { field, value: { type: 'string' }, is_correction: { type: 'boolean' } },
+        },
+      },
+      ask_for: { type: 'array', items: field },
+      declined: { type: 'array', items: optional.length ? { type: 'string', enum: optional } : field },
+      story: { type: ['string', 'null'] },
+      other_service: { type: ['string', 'null'] },
+    },
+  }
+}
+
+const log = (status: number | string, started: number, extra = '') =>
+  console.info(`[understand] ${status} in ${Date.now() - started} ms${extra ? ` (${extra})` : ''}`)
+
+function readJson(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let size = 0
+    const chunks: Buffer[] = []
+    req.on('data', (c: Buffer) => {
+      size += c.length
+      if (size > MAX_BODY) {
+        reject(new Error('too large'))
+        req.destroy()
+      } else chunks.push(c)
+    })
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')))
+      } catch (e) {
+        reject(e)
+      }
+    })
+    req.on('error', reject)
+  })
+}
+
+function reply(res: ServerResponse, status: number, data: unknown) {
+  res.statusCode = status
+  res.setHeader('Content-Type', 'application/json')
+  res.setHeader('Cache-Control', 'no-store')
+  res.end(JSON.stringify(data))
+}
+
+/** The model's JSON answer from a Responses API result. */
+function outputText(data: unknown): string | undefined {
+  const d = data as { output_text?: string; output?: { type?: string; content?: { type?: string; text?: string }[] }[] }
+  if (typeof d.output_text === 'string') return d.output_text
+  for (const item of d.output ?? []) for (const c of item.content ?? []) if (c.type === 'output_text' && c.text) return c.text
+  return undefined
+}
+
+export async function understandMessage(key: string | undefined, model: string, mock: boolean, req: IncomingMessage, res: ServerResponse) {
+  const started = Date.now()
+  let body: { context?: Context; text?: string }
+  try {
+    body = (await readJson(req)) as typeof body
+  } catch {
+    return reply(res, 400, { error: 'Bad request' })
+  }
+  const text = String(body.text ?? '').slice(0, 1500).trim()
+  const context = body.context
+  if (!text || !context?.fields?.length) return reply(res, 400, { error: 'Nothing to understand' })
+  // Practice mode: spend nothing; the engine uses its own rules.
+  if (mock) return reply(res, 200, { ai: null, mock: true })
+  if (!key) return reply(res, 503, { error: 'OPENAI_API_KEY is not set in apps/staff-app/.env.local' })
+
+  const keys = context.fields.map((f) => f.key).filter((k) => /^[a-zA-Z]{2,30}$/.test(k))
+  const optional = context.fields.filter((f) => !f.required).map((f) => f.key)
+  const input = JSON.stringify({ context, message: text })
+  // Fast first: no reasoning. If this model doesn't take that setting, try the next one (a refused
+  // request costs nothing).
+  const efforts: (string | null)[] = ['none', 'minimal', null]
+  let upstream: Response | null = null
+  for (const effort of efforts) {
+    upstream = await fetch(OPENAI_RESPONSES, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        instructions: INSTRUCTIONS,
+        input,
+        store: false,
+        max_output_tokens: 1200,
+        ...(effort ? { reasoning: { effort } } : {}),
+        text: { format: { type: 'json_schema', name: 'interpretation', strict: true, schema: schema(keys, optional) } },
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }).catch(() => null)
+    if (upstream?.status !== 400) break
+    const detail = await upstream.clone().text().catch(() => '')
+    if (!/reasoning|effort/i.test(detail)) break
+  }
+  if (!upstream?.ok) {
+    const status = upstream?.status ?? 0
+    const detail = upstream ? (await upstream.text().catch(() => '')).slice(0, 300) : 'network error or timeout'
+    log(status, started, model)
+    return reply(res, status === 429 ? 429 : 502, { error: 'Understanding service unavailable', status, detail })
+  }
+  const data = (await upstream.json().catch(() => ({}))) as { usage?: { input_tokens?: number; output_tokens?: number } }
+  let ai: unknown = null
+  try {
+    ai = JSON.parse(outputText(data) ?? 'null')
+  } catch {
+    ai = null
+  }
+  log(200, started, `${model}, ${data.usage?.input_tokens ?? '?'} in / ${data.usage?.output_tokens ?? '?'} out tokens`)
+  return reply(res, 200, { ai })
+}

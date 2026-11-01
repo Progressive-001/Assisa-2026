@@ -104,6 +104,28 @@ export default function VoiceSettings({ onPreview, onClose }: Props) {
         </label>
       </fieldset>
 
+      <fieldset className="vs-group">
+        <legend>How Assisa understands</legend>
+        <label className={`vs-option${settings.understand === 'ai' ? ' is-on' : ''}${service.configured?.openai === false ? ' is-off' : ''}`}>
+          <input type="radio" name="understand" disabled={service.configured?.openai === false} checked={settings.understand === 'ai'} onChange={() => setVoiceSettings({ understand: 'ai' })} />
+          <span>
+            <b>AI understanding</b> <em>understands any sentence · recommended</em>
+            <small>
+              {service.configured?.openai === false
+                ? 'Not set up: add OPENAI_API_KEY to apps/staff-app/.env.local. Until then Assisa uses her own rules.'
+                : 'An OpenAI model reads each message in context. Assisa still checks every value and writes every reply. Roughly 1 to 4 US cents a conversation.'}
+            </small>
+          </span>
+        </label>
+        <label className={`vs-option${settings.understand === 'rules' ? ' is-on' : ''}`}>
+          <input type="radio" name="understand" checked={settings.understand === 'rules'} onChange={() => setVoiceSettings({ understand: 'rules' })} />
+          <span>
+            <b>Assisa’s own rules</b> <em>free · on this laptop</em>
+            <small>Understands common ways of saying things. Also used whenever the AI is unavailable.</small>
+          </span>
+        </label>
+      </fieldset>
+
       <p className="vs-note">Nothing about the customer is stored. Standard lines (greeting, questions) are kept on this laptop so they don’t cost anything again.</p>
     </div>
   )

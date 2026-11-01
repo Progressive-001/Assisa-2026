@@ -52,7 +52,7 @@ export const WORKFLOW: Workflow = {
       question: 'And what would you like the bank to do for you?',
       options: ['Refund or reverse it', 'Investigate and explain', 'Block my card and investigate'],
     },
-    { key: 'description', label: "Customer's account", kind: 'longtext', route: 'ai', required: true, critical: false },
+    { key: 'description', label: "What happened, in the customer's words", kind: 'longtext', route: 'ai', required: true, critical: false },
     { key: 'phone', label: 'Phone number', kind: 'phone', route: 'ai', required: true, critical: false, question: 'What’s the best phone number to reach you on, for updates?' },
     { key: 'email', label: 'Email address', kind: 'email', route: 'ai', required: false, critical: false, question: 'Do you have an email address we can use? It’s fine if you don’t.' },
     { key: 'address', label: 'Home address', kind: 'address', route: 'ai', required: true, critical: false, question: 'And what’s your home address?' },
