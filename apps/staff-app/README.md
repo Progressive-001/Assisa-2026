@@ -88,7 +88,16 @@ a detail they now want to give, their story (and a tidied, fuller version of it 
 a "no, I don't have one", a yes or no, or a request for another service. It understands Nigerian
 English and Pidgin and messy speech-to-text.
 
-It only interprets. Assisa's engine checks every value it returns with the same readers as typed
+**Off-script moments, like with a person.** When the customer doesn't simply answer ("yes, I have
+it", "why do you need my address?", "I don't understand", a greeting, an aside), the AI also suggests
+what Assisa should say: a short, warm reply to what they meant, leading back to the question.
+Assisa says it only if it passes her safety checks (no PIN, password, OTP, BVN, NIN or card talk, no
+numbers, links or promises; `safeReply`), and her rules still decide what happens next. Without
+the AI, the rules handle "yes, I have it" ("Great. Please read it out to me"), and someone who
+doesn't understand is asked again in simpler words (`askFor` and `simpler` on each field in
+`data/workflow.ts`); after two misses she offers the buttons or the staff member.
+
+It only interprets values. Assisa's engine checks every value it returns with the same readers as typed
 answers, and the value must really be in what the customer said (or, for a spelling fix, close to
 what she had): an invented amount, name or number is refused. Assisa still writes every reply.
 If the AI is unsure, switched off, offline, out of credit or slow (8 s), her own rules (below) do
@@ -196,6 +205,7 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 |---|---|
 | `app/App.tsx`, `app/store/` | Screen switching; in-memory state, audit trail, branch scoping, inactivity timeout. |
 | `data/workflow.ts` | The one workflow: fields, follow-up questions, which are critical. Also the demo staff and sample phrases. |
+| `features/assistant/answers.ts`, `corrections.ts`, `evidence.ts` | The engine's parts: reading one answer (and how a detail is said aloud); corrections and details stated outright; checking the AI's reading and reply against what was said. |
 | `features/assistant/agent.ts` | The assistant: greeting, questions, checks, read-back, corrections, other services. Returns a `Turn`, so a real AI service can replace it without touching the screens. |
 | `features/assistant/interpret.ts`, `server/understand.ts` | AI understanding: asks an OpenAI model what a message means (practice mode and failures fall back to the rules). |
 | `features/assistant/understand.ts` | Reads amounts, dates, phone and account numbers, emails and addresses from words. `redact()` runs first. |

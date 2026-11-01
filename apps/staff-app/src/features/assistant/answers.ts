@@ -1,0 +1,102 @@
+// Reading one answer: amounts, days, names, phone and account numbers, choices, yes or no. Also how
+// a detail is said aloud (the workflow's read-back policy). Used by the engine (agent.ts).
+
+import { WORKFLOW } from '../../data/workflow'
+import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
+import { display } from '../request/fields'
+import { accountIn, addressIn, amountIn, date, emailIn, nameIn, phoneIn, referenceIn } from './understand'
+
+export type ValueUpdate = { key: string; value: Omit<FieldValue, 'at' | 'by'> }
+
+export type Values = AssistedRequest['values']
+
+/** The details the assistant asks for after the customer's story, in the workflow's order (the
+ *  customer's own account, a long text, comes from the story itself). */
+export const ORDER = WORKFLOW.fields.filter((f) => f.kind !== 'longtext').map((f) => f.key)
+
+export const norm = (text: string) => text.toLowerCase().replace(/[’‘]/g, "'").trim()
+
+// ── Manners ───────────────────────────────────────────────────────────
+
+/** A detail as Assisa says it, following the workflow's read-back policy (`spoken`): in full,
+ *  "ending in 4302", or nothing (it stays on screen only). */
+export function sayValue(def: FieldDef, value: string): string | undefined {
+  if (def.spoken === 'omit') return undefined
+  if (def.spoken === 'masked') return `ending in ${value.replace(/\D/g, '').slice(-4)}`
+  return display(def, { value, source: 'customer', at: 0 })
+}
+
+export const OPTION_WORDS: Record<string, RegExp> = {
+  'Unrecognised debit': /unrecogni[sz]|don'?t recogni[sz]e|unauthori[sz]|didn'?t (authori[sz]e|make|do)|not me|strange|unknown|fraud/,
+  'Debited twice': /twice|two times|double/,
+  'Transfer not received': /transfer|not received|didn'?t (receive|arrive|get)|never (received|arrived|got)/,
+  'ATM debited, no cash': /\batm\b|no cash|didn'?t (pay|dispense)/,
+  'Something else': /something else|\bother\b|none of (these|them)/,
+  ATM: /\batm\b|cash machine/,
+  'POS terminal': /\bpos\b|shop|store|terminal|card machine|supermarket/,
+  Transfer: /transfer|\bsent\b/,
+  'Mobile or online banking': /\bapp\b|online|mobile|internet/,
+  USSD: /ussd|\bcode\b|\*\d+#/,
+  'Not sure': /not sure|don'?t know|no idea|unsure|can'?t remember/,
+  'Refund or reverse it': /refund|reverse|reversal|money back|return|give me (back )?my money|make (dem|una|you) (return|give me|send back)/,
+  'Investigate and explain': /investigat|explain|find out|look into|check (it|what)/,
+  'Block my card and investigate': /block|freeze|cancel (the|my) card|stop (the|my) card/,
+}
+
+export function matchOption(def: FieldDef, text: string): string | undefined {
+  const t = norm(text)
+  const options = def.options ?? []
+  return options.find((o) => norm(o) === t) ?? options.find((o) => OPTION_WORDS[o]?.test(t))
+}
+
+export function yesNo(text: string): 'yes' | 'no' | undefined {
+  const t = norm(text)
+  // Also Nigerian Pidgin: "no be so", "e no correct" / "na so", "e correct", "yes o", "oya".
+  if (/^(no|nope|nah)\b|\b(not (right|correct)|wrong|incorrect|that'?s not|no be so|no be am|e no (correct|right))\b/.test(t)) return 'no'
+  if (/\b(yes|yeah|yep|yup|correct|right|exactly|sure|ok|okay|that'?s it|true|confirm|na so|na am|e (dey )?correct|yes o|oya)\b/.test(t)) return 'yes'
+  return undefined
+}
+
+export const NOT_A_NAME = /^(hi|hello|hey|yes|no|ok|okay|good (morning|afternoon|evening)|thank you|thanks|speak|type)$/i
+
+/** Words that describe a name rather than being one: "my name is wrong" must not become "Wrong". */
+export const NAME_TALK = /^(name|my|the|is|it|wrong|incorrect|correct|not|please|change|fix|check|spelt|spelled|misspelt|misspelled|to|be|should|actually)$/i
+
+/** A person's name from an answer, or nothing if the answer only talks about the name. */
+export function nameFrom(text: string): string | undefined {
+  const name = nameIn(text)
+  if (!name || NOT_A_NAME.test(name)) return undefined
+  return name.split(/\s+/).every((w) => NAME_TALK.test(w)) ? undefined : name
+}
+
+export function parseAnswer(def: FieldDef, text: string): string | undefined {
+  if (def.kind === 'money') return amountIn(text, true)?.value
+  if (def.kind === 'date') {
+    const d = date(text)
+    return d && d.confidence >= 0.5 ? d.value : undefined
+  }
+  if (def.kind === 'choice') return matchOption(def, text)
+  if (def.kind === 'phone') return phoneIn(text)
+  if (def.kind === 'account') return accountIn(text)
+  if (def.kind === 'email') return emailIn(text)
+  if (def.kind === 'address') return addressIn(text)
+  if (def.kind === 'reference') return referenceIn(text)
+  if (def.key === 'customerName') return nameFrom(text)
+  return undefined
+}
+
+export function hint(def: FieldDef) {
+  if (def.kind === 'money') return 'For example, “50,000 naira”.'
+  if (def.kind === 'date') return 'For example, “yesterday” or “3 October”.'
+  if (def.kind === 'phone') return 'For example, “0803 123 4567”.'
+  if (def.kind === 'account') return 'It’s the 10-digit number for your account.'
+  if (def.kind === 'email') return 'For example, “ada at gmail dot com”, or just say no.'
+  if (def.kind === 'address') return 'For example, “12 Allen Avenue, Ikeja, Lagos”.'
+  if (def.kind === 'reference') return 'It’s on your receipt or alert, for example “FT2345678”. Or just say you don’t have one.'
+  if (def.key === 'customerName') return 'For example, “Ada Eze”.'
+  if (def.options) return `You can say: ${def.options.join(', ')}.`
+  return ''
+}
+
+/** "I don't understand", "what do you mean?", Pidgin "I no understand": ask in simpler words. */
+export const LOST = /\b(i don'?t understand|don'?t get (it|you|what)|what do you mean|i no understand|i no hear|come again|say (it|that) again|repeat (it|that|the question))\b/
