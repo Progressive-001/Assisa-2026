@@ -11,7 +11,7 @@
 
 import { fieldDef, LOW_CONFIDENCE, WORKFLOW } from '../../data/workflow'
 import type { AssistedRequest, Asking, FieldDef, FieldValue, IdentityState, NoticeChoice, Phase } from '../../types'
-import { display, needsCheck } from '../request/fields'
+import { display, needsCheck, withCorrection } from '../request/fields'
 import { formatDate } from '../../lib/format'
 import { declines, otherService, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
@@ -147,9 +147,17 @@ export function readback(values: Values): Turn {
     })
     .filter(Boolean)
   const onScreen = WORKFLOW.fields.filter((f) => f.spoken === 'omit' && values[f.key]?.value).map((f) => `your ${f.label.toLowerCase()}`)
+  // Critical details that were corrected are named, so the customer confirms them explicitly.
+  const corrected = WORKFLOW.fields
+    .filter((f) => f.critical && values[f.key]?.corrected && values[f.key]?.value)
+    .map((f) => {
+      const said = sayValue(f, values[f.key].value)
+      return `the ${f.label.toLowerCase()}${said ? `, now ${said}` : ''}`
+    })
+  const check = corrected.length ? ` You corrected ${corrected.join(' and ')}. Please make sure that’s right too.` : ''
   return {
     say: [
-      `${v('complaintType')}: ${v('amount')}, on ${v('txnDate')}, ${v('channel').toLowerCase()}. You’d like the bank to ${v('resolution').toLowerCase()}. Your name is ${v('customerName')}${about.length ? `, ${about.join(' and ')}` : ''}.${onScreen.length ? ` Please check ${onScreen.join(' and ')} on the screen.` : ''} Is everything correct?`,
+      `${v('complaintType')}: ${v('amount')}, on ${v('txnDate')}, ${v('channel').toLowerCase()}. You’d like the bank to ${v('resolution').toLowerCase()}. Your name is ${v('customerName')}${about.length ? `, ${about.join(' and ')}` : ''}.${onScreen.length ? ` Please check ${onScreen.join(' and ')} on the screen.` : ''}${check} Is everything correct?`,
     ],
     phase: 'readback',
     readback: true,
@@ -164,12 +172,12 @@ export const goodbye = (values: Values) => named('Thank you so much for your pat
 /** A short, varied acknowledgement, so it does not sound like a machine. */
 function echo(def: FieldDef, value: string, turnNo: number) {
   const shown = display(def, { value, source: 'customer', at: 0 })
-  if (def.key === 'resolution') return `Of course. I’ll note that you’d like the bank to ${shown.toLowerCase()}.`
-  if (def.spoken === 'masked') return `Okay, I’ve noted your ${def.label.toLowerCase()}, ${sayValue(def, value)}.`
-  if (def.kind === 'phone' || def.kind === 'account' || def.kind === 'email' || def.kind === 'reference') return `Okay, I’ve noted ${shown}.`
-  if (def.kind === 'address') return 'Okay, I’ve noted your address. Thank you.'
-  const lines = [`Okay, ${shown}.`, `Alright, got it: ${shown}.`, `Noted, ${shown}. Thank you.`]
-  return lines[turnNo % lines.length]
+  // One steady style ("… I’ve noted …"), with a little variation in how it starts.
+  const opener = turnNo % 2 ? 'Okay.' : 'Thank you.'
+  if (def.key === 'resolution') return `${opener} I’ll note that you’d like the bank to ${shown.toLowerCase()}.`
+  if (def.spoken === 'masked') return `${opener} I’ve noted your ${def.label.toLowerCase()}, ${sayValue(def, value)}.`
+  if (def.spoken === 'omit') return `${opener} I’ve noted your ${def.label.toLowerCase()}.`
+  return `${opener} I’ve noted ${shown}.`
 }
 
 function guessesToUpdates(g: Understanding, keep: (key: string) => boolean): ValueUpdate[] {
@@ -180,7 +188,7 @@ function guessesToUpdates(g: Understanding, keep: (key: string) => boolean): Val
 
 function merge(values: Values, updates: ValueUpdate[]) {
   const out = { ...values }
-  for (const u of updates) out[u.key] = { ...u.value, at: 0 }
+  for (const u of updates) out[u.key] = { ...withCorrection(fieldDef(u.key), values[u.key], u.value), at: 0 }
   return out
 }
 
@@ -242,7 +250,7 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
 
   switch (request.phase) {
     case 'greet': {
-      if (/paper/.test(t)) return { ...base, say: [...pre, 'No problem at all. The staff member will give you the paper form.'], phase: 'closed' }
+      if (/paper/.test(t)) return { ...base, say: [...pre, 'That’s alright. The staff member will give you the paper form.'], phase: 'closed' }
       const choice: NoticeChoice | undefined =
         /staff|help me|you fill|fill it|someone|type for me|una help me|make (dem|una|you) (help|fill)/.test(t) ? 'staff-assisted' :
         /type|write|text|tap/.test(t) ? 'text-touch' :
@@ -343,7 +351,7 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
       if (!def.required && asking.mode === 'ask' && !direct && declined) {
         updates.push({ key: def.key, value: { value: '', source: 'customer', skipped: true } })
         const next = nextStep(merge(request.values, updates))
-        return { ...base, values: updates, say: [...pre, 'No problem at all.', ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+        return { ...base, values: updates, say: [...pre, 'That’s alright. We can continue without it.', ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
       }
 
       if (asking.mode === 'check') {
@@ -351,10 +359,10 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
         if (direct && answer !== 'yes') {
           updates.push({ key: def.key, value: { value: direct, source: 'customer' } })
           const now = sayValue(def, direct)
-          said = now ? `Thank you for correcting me. I’ve changed it to ${now}.` : 'Thank you for correcting me. I’ve changed it.'
+          said = now ? `Sorry about that. I’ve corrected it to ${now}.` : 'Sorry about that. I’ve corrected it. Please check it on the screen.'
         } else if (answer === 'yes') {
           updates.push({ key: def.key, value: { ...request.values[def.key], checked: true } })
-          said = 'Okay, thank you.'
+          said = 'Thank you.'
         } else if (answer === 'no') {
           return { ...base, say: [...pre, `Ah, sorry about that. What’s the right ${def.label.toLowerCase()}?`, hint(def)].filter(Boolean), phase: 'ask', asking: { key: def.key, mode: 'ask' } }
         } else {
@@ -410,7 +418,7 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
       if (asking.fix) {
         // A correction from the read-back: go straight back to it.
         const again = readback(merged)
-        return { ...base, values: updates, say: [...pre, 'Thank you, I’ve updated that.', ...again.say], phase: 'readback', asking: null, readback: true }
+        return { ...base, values: updates, say: [...pre, 'Thank you. I’ve corrected that.', ...again.say], phase: 'readback', asking: null, readback: true }
       }
       return { ...base, values: updates, say: [...pre, said, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
     }
@@ -429,7 +437,7 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
     case 'readback': {
       const answer = read ? (read.intent === 'yes' ? 'yes' : read.intent === 'no' ? 'no' : undefined) ?? yesNo(text) : yesNo(text)
       if (answer === 'yes') {
-        return { ...base, say: [...pre, named('Perfect, thank you for confirming{name}. The staff member will now send this to the bank for you.', request.values)], phase: 'confirmed', confirm: true }
+        return { ...base, say: [...pre, named('Thank you for confirming{name}. The staff member will now send this to the bank for you.', request.values)], phase: 'confirmed', confirm: true }
       }
       const fix = fixFor(undefined, true)
       if (fix) return applyCorrection(fix, (merged) => readback(merged), { fix: true })
@@ -454,7 +462,7 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
       }
       if (updates.length) {
         const again = readback(merge(request.values, updates))
-        return { ...base, values: updates, say: [...pre, 'Thank you, I’ve updated that.', ...again.say], phase: 'readback', readback: true }
+        return { ...base, values: updates, say: [...pre, 'Thank you. I’ve corrected that.', ...again.say], phase: 'readback', readback: true }
       }
       // 3. They named one detail but its new value wasn't caught: ask for just that detail.
       if (targets.length === 1) {

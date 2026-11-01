@@ -2,7 +2,7 @@
 import { fieldDef } from '../../data/workflow'
 import type { AssistedRequest, ChatMessage, FieldValue } from '../../types'
 import type { Turn } from '../assistant/agent'
-import { sourceLabel } from './fields'
+import { sourceLabel, withCorrection } from './fields'
 
 let messageId = 1
 
@@ -19,9 +19,10 @@ export function addAudit(r: AssistedRequest, actor: string, action: string, deta
 
 /** Set one field: bump the version, audit who changed it, and clear the customer's
  *  confirmation if a critical field changed after they confirmed (PRD v1.2 §8 step 5). */
-export function withValue(r: AssistedRequest, key: string, value: Omit<FieldValue, 'at' | 'by'>, actor: string): AssistedRequest {
+export function withValue(r: AssistedRequest, key: string, given: Omit<FieldValue, 'at' | 'by'>, actor: string): AssistedRequest {
   const def = fieldDef(key)
   const before = r.values[key]
+  const value = withCorrection(def, before, given)
   const same =
     before &&
     before.value === value.value &&
@@ -29,7 +30,8 @@ export function withValue(r: AssistedRequest, key: string, value: Omit<FieldValu
     before.checked === value.checked &&
     before.skipped === value.skipped &&
     before.confidence === value.confidence &&
-    before.heard === value.heard
+    before.heard === value.heard &&
+    before.corrected === value.corrected
   if (same) return r
   let next: AssistedRequest = {
     ...r,

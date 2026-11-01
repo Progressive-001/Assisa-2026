@@ -12,6 +12,14 @@ export const display = (def: FieldDef, v?: FieldValue) => {
   return describe(def.key, v.value)
 }
 
+/** Mark a critical detail that changed after it was first given, so the read-back asks the
+ *  customer to confirm it explicitly. Ordinary details are just acknowledged. */
+export function withCorrection<V extends Omit<FieldValue, 'at' | 'by'>>(def: FieldDef, before: FieldValue | undefined, value: V): V & { corrected?: boolean } {
+  const changed = !!before?.value && !!value.value && !value.skipped && before.value !== value.value
+  const kept = !!before?.corrected && before.value === value.value
+  return def.critical && (changed || kept || value.corrected) ? { ...value, corrected: true } : value
+}
+
 /** A critical value the AI was unsure about, not yet checked with the customer. */
 export const needsCheck = (def: FieldDef, v?: FieldValue) =>
   !!v && def.critical && v.source === 'ai-inferred' && (v.confidence ?? 1) < LOW_CONFIDENCE && !v.checked

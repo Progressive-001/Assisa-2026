@@ -205,17 +205,17 @@ export function changeLine(def: FieldDef, value: string, adding: boolean, more: 
   const shown = sayValue(def, value)
   const what = def.key === 'customerName' ? 'your name' : `your ${def.label.toLowerCase()}`
   const tail = shown ? (def.spoken === 'masked' ? `, ${shown}` : `: ${shown}`) : ''
-  if (more) return adding ? `I’ve also noted ${what}${tail}.` : `I’ve also changed ${what}${tail ? (def.spoken === 'masked' ? tail : ` to ${shown}`) : ''}.`
-  if (adding) return def.key === 'customerName' ? `Thank you, ${shown}.` : `Okay, I’ve added ${what}${tail}.`
+  if (more) return adding ? `I’ve also noted ${what}${tail}.` : `I’ve also corrected ${what}${tail ? (def.spoken === 'masked' ? tail : ` to ${shown}`) : ''}.`
+  if (adding) return def.key === 'customerName' ? `Thank you, ${shown}.` : `Thank you. I’ve noted ${what}${tail}.`
   return correctedLine(def, value)
 }
 
 /** What Assisa says once a detail is corrected. */
 export function correctedLine(def: FieldDef, value: string) {
   const shown = sayValue(def, value)
-  if (def.key === 'customerName') return `Sorry about that. I’ve changed your name to ${shown}.`
+  if (def.key === 'customerName') return `Sorry about that. I’ve corrected your name to ${shown}.`
   const what = `the ${def.label.toLowerCase()}`
-  if (!shown) return `Sorry about that. I’ve changed ${what}. Please check it on the screen.`
-  if (def.spoken === 'masked') return `Sorry about that. I’ve changed ${what}. It now ends in ${shown.replace(/^ending in /, '')}.`
-  return `Sorry about that. I’ve changed ${what} to ${shown}.`
+  if (!shown) return `Sorry about that. I’ve corrected ${what}. Please check it on the screen.`
+  if (def.spoken === 'masked') return `Sorry about that. I’ve corrected ${what}. It now ends in ${shown.replace(/^ending in /, '')}.`
+  return `Sorry about that. I’ve corrected ${what} to ${shown}.`
 }

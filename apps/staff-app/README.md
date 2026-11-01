@@ -170,6 +170,14 @@ v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail 
   the phone and account numbers are said as "ending in 4302", the address is left on the screen.
   The read-back card and the staff form show everything in full for checking.
 - **No listening during the identity check** (`micAllowed`); the customer can still type.
+- **Corrections.** An ordinary detail is acknowledged ("Sorry about that. I've corrected …") and the
+  conversation carries on. A critical detail (what happened, amount, date, account number) that is
+  corrected, by the customer or by staff, is marked: the read-back card shows it as "corrected" and
+  asks the customer to make sure it's right, and nothing can be sent until they confirm the read-back
+  (`withCorrection` in `features/request/fields.ts`).
+- **One steady style.** Answers are noted as "Thank you." or "Okay." then "I've noted …"; corrections
+  as "Sorry about that. I've corrected …"; a missing optional detail as "That's alright. We can
+  continue without it."
 - **Nothing personal is cached.** Voice lines saved on the laptop never contain any part of the
   customer's name or details (`features/voice/keepable.ts`).
 - **Still to decide with the bank:** listening sends the raw audio to OpenAI before any redaction,

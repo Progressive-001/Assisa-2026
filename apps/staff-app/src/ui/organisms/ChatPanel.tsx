@@ -238,13 +238,22 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
               <dl>
                 {WORKFLOW.fields
                   .filter((f) => f.key !== 'description')
-                  .map((f) => (
-                    <div key={f.key}>
-                      <dt>{f.label}</dt>
-                      <dd>{display(fieldDef(f.key), request.values[f.key])}</dd>
-                    </div>
-                  ))}
+                  .map((f) => {
+                    // A critical detail that was corrected is marked, so the customer checks it.
+                    const corrected = f.critical && request.values[f.key]?.corrected
+                    return (
+                      <div key={f.key} className={corrected ? 'is-corrected' : undefined}>
+                        <dt>{f.label}{corrected && <span className="corrected-tag"> · corrected</span>}</dt>
+                        <dd>{display(fieldDef(f.key), request.values[f.key])}</dd>
+                      </div>
+                    )
+                  })}
               </dl>
+              {WORKFLOW.fields.some((f) => f.critical && request.values[f.key]?.corrected) && (
+                <p className="card-corrected">
+                  You corrected the {WORKFLOW.fields.filter((f) => f.critical && request.values[f.key]?.corrected).map((f) => f.label.toLowerCase()).join(' and ')}. Please make sure that’s right too.
+                </p>
+              )}
               <p>Is this correct?</p>
             </li>
           ) : (

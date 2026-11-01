@@ -55,6 +55,9 @@ export type FieldValue = {
   checked?: boolean
   /** An optional detail the customer chose not to give. */
   skipped?: boolean
+  /** A critical detail changed after it was first given (by the customer or staff): the read-back
+   *  names it and the customer must confirm it before anything is sent. */
+  corrected?: boolean
   by?: string
   at: number
 }
