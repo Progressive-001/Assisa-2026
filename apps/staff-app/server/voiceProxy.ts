@@ -1,0 +1,345 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Plugin } from 'vite'
+import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
+
+// The app's voice server: speaking (OpenAI or Google Gemini) and listening (OpenAI).
+// API keys stay here, on the server side; the browser only ever calls these endpoints:
+//
+//   GET  /api/voice/status  → which providers are set up, and whether Gemini's free allowance is resting
+//   POST /api/tts           { provider, text, style?, voice? } → audio stream (16-bit PCM, 24 kHz, mono)
+//   POST /api/stt           WAV audio (16 kHz mono) → { text }
+//   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
+//
+// It runs inside the Vite dev and preview servers, which is enough for the prototype. A pilot needs
+// the same endpoints in the real backend (PRD v1.2 §19), and the bank's approval of the speech service.
+//
+// Practice mode (VOICE_MOCK=1): no provider is called and no credit is spent. Speech is a soft tone
+// and listening returns a fixed sentence, so automated tests exercise the whole path for free.
+
+export type VoiceKeys = { openai?: string; gemini?: string; mock?: boolean; understandModel?: string }
+
+const MAX_TEXT = 1200
+const MAX_AUDIO = 10 * 1024 * 1024 // 10 MB of WAV is minutes of speech; answers are seconds
+
+// ── Providers ──
+
+const OPENAI_TTS = 'https://api.openai.com/v1/audio/speech'
+const OPENAI_STT = 'https://api.openai.com/v1/audio/transcriptions'
+// gpt-4o-mini-tts is OpenAI's expressive model (it follows tone and accent instructions). OpenAI
+// retires it on 6 January 2027 in favour of its realtime models: switch before then.
+const OPENAI_TTS_MODEL = 'gpt-4o-mini-tts'
+const OPENAI_STT_MODEL = 'gpt-transcribe'
+const OPENAI_VOICES = new Set(['marin', 'cedar', 'coral', 'sage', 'ballad', 'shimmer', 'ash', 'verse'])
+
+const GEMINI_API = 'https://generativelanguage.googleapis.com/v1beta/interactions'
+// Gemini voice models, best first. On the free tier each has its own small daily allowance
+// (gemini-3.8-flash-tts: 10 requests a day), so when one runs out the next takes over.
+const GEMINI_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts']
+const GEMINI_VOICES = new Set(['Sulafat', 'Vindemiatrix', 'Achernar', 'Callirrhoe', 'Achird', 'Algieba'])
+
+/** Words customers in a Nigerian branch are likely to say, so listening spells them right. */
+const KEYWORDS = ['naira', 'POS', 'ATM', 'USSD', 'BVN', 'NIN', 'Ikoyi', 'Yaba', 'Lagos', 'Abeokuta', 'Ogun', 'transfer', 'debit', 'reversal']
+/** Common Yoruba, Igbo and Hausa names and surnames, so they aren't misheard as English words ("Emmanuel" → "Manual"). */
+const NIGERIAN_NAMES = [
+  'Adebayo', 'Adewale', 'Ayodele', 'Babatunde', 'Bolaji', 'Folake', 'Funmilayo', 'Kehinde', 'Taiwo', 'Tosin', 'Tunde', 'Yetunde', 'Olumide', 'Oluwaseun', 'Oyerinde', 'Adeyemi', 'Balogun',
+  'Chiamaka', 'Chidi', 'Chinedu', 'Chukwuemeka', 'Emeka', 'Ifeoma', 'Ikechukwu', 'Ngozi', 'Nkechi', 'Obinna', 'Uche', 'Okafor', 'Okonkwo', 'Eze', 'Nwosu',
+  'Aminu', 'Abubakar', 'Fatima', 'Ibrahim', 'Musa', 'Bello', 'Hauwa', 'Zainab', 'Emmanuel',
+]
+const EMAIL_WORDS = ['gmail', 'yahoo', 'hotmail', 'outlook', 'dot com']
+const STT_CONTEXT = 'A customer at a Nigerian bank branch describing a complaint about a transaction, in Nigerian English or Nigerian Pidgin: amounts in naira, dates, phone and account numbers, Yoruba, Igbo and Hausa names, and addresses.'
+
+/** What the customer is about to say, in the transcriber's own terms. */
+const EXPECT_CONTEXT: Record<string, string> = {
+  email: 'The customer is now saying their email address. They may spell it letter by letter, say digits as words, and say "at" for @, "dot" for a full stop and "underscore" for _. Write it as an email address, without spaces.',
+  phone: 'The customer is now saying a Nigerian phone number, digit by digit (for example 0803 123 4567). Write the digits.',
+  account: 'The customer is now saying their 10-digit bank account number. Write the digits.',
+  name: 'The customer is now saying their name. It is probably a Yoruba, Igbo, Hausa or English name. Spell it as Nigerians do.',
+  address: 'The customer is now saying their home address in Nigeria: house number, street, area, city and state.',
+  reference: 'The customer is now reading a transaction reference or session ID: letters and digits.',
+}
+
+/** Timings only, never what was said: logs must not hold customer details (PRD v1.2 §11). */
+const log = (what: string, status: number | string, started: number, extra = '') =>
+  console.info(`[voice] ${what} ${status} in ${Date.now() - started} ms${extra ? ` (${extra})` : ''}`)
+
+// ── Helpers ──
+
+function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    let size = 0
+    req.on('data', (c: Buffer) => {
+      size += c.length
+      if (size > limit) {
+        reject(new Error('too large'))
+        req.destroy()
+      } else chunks.push(c)
+    })
+    req.on('end', () => resolve(Buffer.concat(chunks)))
+    req.on('error', reject)
+  })
+}
+
+function json(res: ServerResponse, status: number, data: unknown) {
+  res.statusCode = status
+  res.setHeader('Content-Type', 'application/json')
+  res.end(JSON.stringify(data))
+}
+
+function startAudio(res: ServerResponse, model: string) {
+  res.statusCode = 200
+  res.setHeader('X-TTS-Model', model)
+  res.setHeader('Content-Type', 'audio/l16; rate=24000; channels=1')
+  res.setHeader('Cache-Control', 'no-store')
+}
+
+/** Pass a raw audio stream straight through to the browser as it arrives. */
+async function pipe(body: ReadableStream<Uint8Array>, req: IncomingMessage, res: ServerResponse) {
+  const reader = body.getReader()
+  req.on('close', () => void reader.cancel().catch(() => {}))
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      res.write(value)
+    }
+  } finally {
+    res.end()
+  }
+}
+
+// ── Speaking: OpenAI ──
+
+async function speakOpenAI(key: string, text: string, style: string, voice: string, pronounce: string, req: IncomingMessage, res: ServerResponse) {
+  const started = Date.now()
+  // The voice's direction: tone from the message (tone.ts), plus a steady accent and pace.
+  const instructions = [
+    'Voice: a warm, experienced customer-care officer at a Nigerian bank, talking to a customer face to face across the counter. Sound like a real person in a real conversation, not an announcement or a recording: relaxed, kind and attentive, with a gentle smile in the voice.',
+    'Delivery: natural breaths between phrases, slight rises and falls in pitch, small pauses after "Okay", "Alright" and "So". Slow down a little and say amounts, dates and numbers clearly; numbers written digit by digit are read digit by digit.',
+    'Accent: warm, natural Nigerian English.',
+    'Consistency: this is one person speaking throughout one conversation. Keep exactly the same voice, accent, pitch, speed and loudness in every line; only the warmth may shift a little with the feeling below. Never act, exaggerate or change character.',
+    style && `Feeling for this line (subtle): ${style}.`,
+    pronounce && `Pronunciation: ${pronounce}`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+  const upstream = await fetch(OPENAI_TTS, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: OPENAI_TTS_MODEL, input: text, voice: OPENAI_VOICES.has(voice) ? voice : 'marin', instructions, response_format: 'pcm' }),
+  }).catch(() => null)
+  if (!upstream?.ok || !upstream.body) {
+    const status = upstream?.status ?? 0
+    const detail = upstream ? (await upstream.text().catch(() => '')).slice(0, 400) : 'network error'
+    log('openai speech', status, started)
+    // 429 = rate limit or no credit left; 401 = bad key.
+    return json(res, status === 429 ? 429 : 502, { error: 'Voice service unavailable', status, detail })
+  }
+  log('openai speech', 200, started, 'first audio on its way')
+  startAudio(res, OPENAI_TTS_MODEL)
+  await pipe(upstream.body, req, res)
+}
+
+// ── Speaking: Gemini ──
+
+/** When each Gemini model's free allowance comes back (ms since epoch). In memory: a restart re-checks. */
+const restingUntil = new Map<string, number>()
+const geminiAvailable = () => GEMINI_MODELS.filter((m) => (restingUntil.get(m) ?? 0) <= Date.now())
+
+/** "Please retry in 9h34m6s" → milliseconds (default: one hour). */
+function retryAfter(detail: string): number {
+  const m = detail.match(/retry in (?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/i)
+  if (!m || !(m[1] || m[2] || m[3])) return 3_600_000
+  return ((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 1000
+}
+
+async function speakGemini(key: string, text: string, style: string, voice: string, req: IncomingMessage, res: ServerResponse) {
+  const ask = (model: string, withStyle: boolean) =>
+    fetch(GEMINI_API, {
+      method: 'POST',
+      headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        stream: true,
+        input: [{ type: 'user_input', content: [{ type: 'text', text, annotations: withStyle && style ? [{ type: 'speech_metadata', style }] : [] }] }],
+        response_format: { type: 'audio', mime_type: 'audio/l16', sample_rate: 24000 },
+        generation_config: { speech_config: [{ voice: GEMINI_VOICES.has(voice) ? voice : 'Sulafat' }] },
+      }),
+    }).catch(() => null)
+
+  // Try the models in order, skipping any that are resting.
+  let upstream: Response | null = null
+  let used = ''
+  let lastStatus = 0
+  let lastDetail = ''
+  for (const model of geminiAvailable()) {
+    let attempt = await ask(model, true)
+    // An older model that doesn't accept the delivery note: try once without it.
+    if (attempt && attempt.status === 400 && style) attempt = await ask(model, false)
+    if (attempt?.ok && attempt.body) {
+      upstream = attempt
+      used = model
+      break
+    }
+    lastStatus = attempt?.status ?? 0
+    lastDetail = attempt ? (await attempt.text().catch(() => '')).slice(0, 400) : 'network error'
+    if (lastStatus === 429) restingUntil.set(model, Date.now() + retryAfter(lastDetail))
+    else break // not a quota problem (e.g. offline): don't burn the other models' allowances
+  }
+  if (!upstream?.body) {
+    return json(res, geminiAvailable().length === 0 || lastStatus === 429 ? 429 : 502, { error: 'Voice service unavailable', status: lastStatus, detail: lastDetail })
+  }
+
+  startAudio(res, used)
+  // Gemini sends server-sent events; pass on just the audio bytes, as they arrive.
+  const reader = upstream.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  req.on('close', () => void reader.cancel().catch(() => {}))
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let cut
+      while ((cut = buffer.indexOf('\n\n')) >= 0) {
+        const event = buffer.slice(0, cut)
+        buffer = buffer.slice(cut + 2)
+        const line = event.split('\n').find((l) => l.startsWith('data:'))
+        if (!line) continue
+        try {
+          const data = JSON.parse(line.slice(5).trim()) as { delta?: { type?: string; data?: string } }
+          if (data.delta?.type === 'audio' && data.delta.data) res.write(Buffer.from(data.delta.data, 'base64'))
+        } catch {
+          // a non-JSON keep-alive line: ignore
+        }
+      }
+    }
+  } finally {
+    res.end()
+  }
+}
+
+// ── Practice mode ──
+
+/** A soft two-note chime, roughly as long as the text would take to say (capped), as 16-bit PCM. */
+function mockSpeech(text: string): Buffer {
+  const seconds = Math.min(1.2, 0.2 + text.length * 0.004)
+  const n = Math.round(24000 * seconds)
+  const out = Buffer.alloc(n * 2)
+  for (let i = 0; i < n; i++) {
+    const t = i / 24000
+    const f = t < seconds / 2 ? 523 : 659
+    const env = Math.min(1, t * 20, (seconds - t) * 20)
+    out.writeInt16LE(Math.round(Math.sin(2 * Math.PI * f * t) * 0.15 * env * 32767), i * 2)
+  }
+  return out
+}
+
+// ── Endpoints ──
+
+async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
+  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown }
+  try {
+    input = JSON.parse((await readBody(req, 20_000)).toString('utf8'))
+  } catch {
+    return json(res, 400, { error: 'Bad request' })
+  }
+  const text = typeof input.text === 'string' ? input.text.trim().slice(0, MAX_TEXT) : ''
+  if (!text) return json(res, 400, { error: 'No text' })
+  const style = typeof input.style === 'string' ? input.style.slice(0, 300) : ''
+  const voice = typeof input.voice === 'string' ? input.voice : ''
+  const provider = input.provider === 'gemini' ? 'gemini' : 'openai'
+  const pronounce = typeof input.pronounce === 'string' ? input.pronounce.slice(0, 400) : ''
+
+  if (keys.mock) {
+    startAudio(res, 'practice-mode')
+    return res.end(mockSpeech(text))
+  }
+  if (provider === 'openai') {
+    if (!keys.openai) return json(res, 503, { error: 'OPENAI_API_KEY is not set in apps/staff-app/.env.local' })
+    return speakOpenAI(keys.openai, text, style, voice, pronounce, req, res)
+  }
+  if (!keys.gemini) return json(res, 503, { error: 'GEMINI_API_KEY is not set in apps/staff-app/.env.local' })
+  return speakGemini(keys.gemini, text, style, voice, req, res)
+}
+
+async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
+  const started = Date.now()
+  const query = new URL(req.url ?? '', 'http://local').searchParams
+  const expect = query.get('expect') ?? 'general'
+  const names = (query.get('names') ?? '')
+    .split(',')
+    .flatMap((n) => n.trim().split(/\s+/))
+    .filter((n) => /^[\p{L}'’-]{2,30}$/u.test(n))
+    .slice(0, 6)
+  let audio: Buffer
+  try {
+    audio = await readBody(req, MAX_AUDIO)
+  } catch {
+    return json(res, 413, { error: 'Audio too large' })
+  }
+  if (audio.length < 1000) return json(res, 400, { error: 'No audio' })
+  if (keys.mock) return json(res, 200, { text: 'I would like to speak, please.' })
+  if (!keys.openai) return json(res, 503, { error: 'OPENAI_API_KEY is not set in apps/staff-app/.env.local' })
+
+  const send = (withHints: boolean) => {
+    const form = new FormData()
+    form.append('model', OPENAI_STT_MODEL)
+    form.append('file', new Blob([new Uint8Array(audio)], { type: 'audio/wav' }), 'answer.wav')
+    form.append('prompt', [STT_CONTEXT, EXPECT_CONTEXT[expect]].filter(Boolean).join(' '))
+    if (withHints) {
+      form.append('languages[]', 'en')
+      const words = [...names, ...KEYWORDS]
+      if (expect === 'name' || expect === 'email' || expect === 'general') words.push(...NIGERIAN_NAMES)
+      if (expect === 'email') words.push(...EMAIL_WORDS)
+      for (const k of [...new Set(words)]) form.append('keywords[]', k)
+    }
+    return fetch(OPENAI_STT, { method: 'POST', headers: { Authorization: `Bearer ${keys.openai}` }, body: form }).catch(() => null)
+  }
+  let upstream = await send(true)
+  // If the hints are ever rejected, try once without them rather than lose the answer.
+  if (upstream?.status === 400) upstream = await send(false)
+  if (!upstream?.ok) {
+    const status = upstream?.status ?? 0
+    const detail = upstream ? (await upstream.text().catch(() => '')).slice(0, 400) : 'network error'
+    log('openai listening', status, started, expect)
+    return json(res, status === 429 ? 429 : 502, { error: 'Listening service unavailable', status, detail })
+  }
+  const data = (await upstream.json().catch(() => ({}))) as { text?: string }
+  const text = (data.text ?? '').trim()
+  log('openai listening', 200, started, `${expect}, ${(audio.length / 32000).toFixed(1)} s audio, ${text.length} characters`)
+  return json(res, 200, { text })
+}
+
+/** Vite plugin: serves the voice endpoints from the dev and preview servers. */
+export function voiceProxy(keys: VoiceKeys): Plugin {
+  const fail = (res: ServerResponse) => () => {
+    if (!res.headersSent) json(res, 500, { error: 'Voice service error' })
+    else res.end()
+  }
+  const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    const url = (req.url ?? '').split('?')[0]
+    if (url === '/api/voice/status') {
+      const ready = geminiAvailable().length
+      return json(res, 200, {
+        mock: !!keys.mock,
+        openai: { configured: !!keys.openai || !!keys.mock },
+        gemini: { configured: !!keys.gemini || !!keys.mock, available: keys.mock ? GEMINI_MODELS.length : ready },
+        understand: { configured: !!keys.openai || !!keys.mock, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL },
+      })
+    }
+    if (url === '/api/understand') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
+      return void understandMessage(keys.openai, keys.understandModel || DEFAULT_UNDERSTAND_MODEL, !!keys.mock, req, res).catch(fail(res))
+    }
+    if (url !== '/api/tts' && url !== '/api/stt') return next()
+    if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
+    void (url === '/api/tts' ? tts(keys, req, res) : stt(keys, req, res)).catch(fail(res))
+  }
+  return {
+    name: 'assisa-voice',
+    configureServer: (server) => void server.middlewares.use(handler),
+    configurePreviewServer: (server) => void server.middlewares.use(handler),
+  }
+}

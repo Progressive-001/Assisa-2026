@@ -29,4 +29,19 @@ npm run dev -- --port 5175
 - Submission honesty: "Submitted" only after bank acknowledgement; no invented references.
 - The contact form is a **demo** — it sends nothing and says so on the page.
 
-Next build step (only on instruction): `apps/staff-app/` full prototype.
+## Code map (`src/`)
+
+Same layout as the staff app: what the page shows lives in `ui/`, in atomic-design layers.
+
+| Path | What it is |
+|---|---|
+| `app/` | `App.tsx` (path → screen), `router.ts` (tiny hand-written router), `toast.ts`, `config.ts` (staff-app link). |
+| `ui/atoms/` | `Link`, `ArrowIcon`, `NavIcon`, `BrandMark`, `DemoToast`. |
+| `ui/molecules/` | The inner-page system: `PageHero`, `SectionHead`, `CardGrid`, `PageEnd`; plus `ContactForm`, `StatusFlow`, `StackedDeck`, `BrandLogo`. |
+| `ui/organisms/` | `SiteLayout`, `SiteHeader` (mega-menu), `SiteFooter`, and the home-page sections. |
+| `ui/screens/` | One file per page: Landing, Product, Solution, Security, Pilot, Company, SimpleScreens (FAQ, Contact, 404). |
+| `data/` | All copy and lists: `landingContent.ts`, `siteNav.ts`, `solutions.ts`. |
+| `lib/hooks/` | `useInView`, `useSpotlight`, `usePrefersReducedMotion`. |
+| `styles/` | `index.css` (base, home, scroll snap), `site.css` (nav, inner-page system, status flow). |
+
+The staff-app prototype lives in `apps/staff-app/`.

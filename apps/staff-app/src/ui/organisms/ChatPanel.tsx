@@ -1,0 +1,325 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { fieldDef, WORKFLOW } from '../../data/workflow'
+import { useStoreValue } from '../../features/voice/modelStatus'
+import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
+import { isResting, PROVIDER_NAMES, voiceState } from '../../features/voice/tts/cloudTts'
+import { canListen, canSpeak, useVoice } from '../../features/voice/useVoice'
+import VoiceSettings from './VoiceSettings'
+import { awaitingCustomer, listeningHint, quickReplies } from '../../features/assistant/agent'
+import { useAIStatus } from '../../features/assistant/interpret'
+import { display } from '../../features/request/fields'
+import { useStore } from '../../app/store'
+import type { AssistedRequest } from '../../types'
+
+const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms))
+
+/** A message holds no personal details (no numbers, none of the customer's answers), so its audio may be kept. */
+function keepable(text: string, request: AssistedRequest) {
+  if (/\d/.test(text)) return false
+  const lower = text.toLowerCase()
+  return !Object.values(request.values).some((v) => v?.value && v.value.length >= 3 && lower.includes(v.value.toLowerCase()))
+}
+const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// The customer's side: a conversation with the Assisa assistant (light, large: design system Mode B).
+// Assistant messages arrive one at a time, each after a short "typing" pause, like a person.
+// With sound on, a bubble appears the moment Assisa starts saying it.
+export default function ChatPanel({ request }: { request: AssistedRequest }) {
+  const { converse } = useStore()
+  const voice = useVoice()
+  const voiceSettings = useVoiceSettings()
+  const aiStatus = useAIStatus()
+  const service = useStoreValue(voiceState)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [text, setText] = useState('')
+  // Sound on/off is remembered on this laptop, like the other voice settings.
+  const sound = canSpeak && voiceSettings.sound
+  // With no fallback voice, say plainly when Assisa can't speak, so nobody wonders why it went quiet.
+  const provider = voiceSettings.provider
+  const voiceNotice = !sound || !service.configured
+    ? null
+    : !service.configured[provider]
+      ? `The ${PROVIDER_NAMES[provider]} voice isn’t set up on this laptop, so Assisa’s messages are shown as text.`
+      : isResting(provider)
+        ? provider === 'openai'
+          ? 'The voice is unavailable (check the OpenAI credit), so Assisa’s messages are shown as text for now.'
+          : 'The voice is resting (free allowance used up), so Assisa’s messages are shown as text for now.'
+        : service.lastFailed
+          ? 'Couldn’t reach the voice service, so that message was shown as text.'
+          : null
+  const list = useRef<HTMLOListElement>(null)
+
+  // Assistant messages up to this id are shown. On reopening a draft, what came after the
+  // customer's last words is revealed (and read out) again.
+  const [shownUpTo, setShownUpTo] = useState(() => request.chat.filter((m) => m.from === 'customer').at(-1)?.id ?? 0)
+  const [typing, setTyping] = useState(false)
+  const shownRef = useRef(shownUpTo)
+  const latest = useRef(request)
+  latest.current = request
+  const soundRef = useRef(sound)
+  soundRef.current = sound
+  const alive = useRef(true)
+  const revealing = useRef(false)
+
+  const waiting = awaitingCustomer(request.phase)
+  const choseVoice = request.notice?.choice === 'voice-or-text'
+  // The mic is offered while choosing, and afterwards only if the customer chose to speak.
+  const micOffered = canListen && waiting && (request.phase === 'greet' || choseVoice)
+  const lastAssistantId = request.chat.filter((m) => m.from === 'assistant').at(-1)?.id ?? 0
+  const allShown = shownUpTo >= lastAssistantId
+  const replies = allShown ? quickReplies(request) : []
+  const typingLabel = request.notice?.choice === 'staff-assisted' ? 'Staff typing for the customer' : 'Type your answer'
+
+  // Assistant messages up to this id are shown without being spoken: the customer cut in.
+  const silentUpTo = useRef(0)
+  /** The customer cut in (spoke, typed or tapped): stop talking, like a person would, and show the rest as text. */
+  const cutIn = () => {
+    silentUpTo.current = latest.current.chat.filter((m) => m.from === 'assistant').at(-1)?.id ?? 0
+    voice.hush()
+  }
+
+  const send = (value: string) => {
+    const clean = value.trim()
+    if (!clean || !waiting) return
+    cutIn()
+    voice.stop()
+    converse(request.id, clean)
+    setText('')
+  }
+
+  // Listening knows what is coming (an email, a phone number…) so it waits for spelled details.
+  const listenNow = () => voice.listen((heard) => converse(latest.current.id, heard), listeningHint(latest.current))
+  const namesOf = (r: AssistedRequest) => (r.values.customerName?.value ? [r.values.customerName.value] : [])
+
+  const reveal = (id: number) => {
+    if (id <= shownRef.current) return
+    shownRef.current = id
+    setShownUpTo(id)
+    setTyping(false)
+  }
+
+  // Reveal queued assistant messages one by one. The loop reads the latest request each time
+  // round, so messages that arrive while it runs are picked up without restarting it.
+  const lastId = request.chat.at(-1)?.id ?? 0
+  useEffect(() => {
+    alive.current = true
+    const run = async () => {
+      if (revealing.current) return
+      revealing.current = true
+      let revealedAny = false
+      // With OpenAI or private listening, the customer can cut in while Assisa is talking.
+      const listenAlong = () => {
+        const r = latest.current
+        if (!soundRef.current || r.notice?.choice !== 'voice-or-text' || !awaitingCustomer(r.phase) || voice.earsOpen()) return
+        voice.listenAlong((heard) => converse(latest.current.id, heard), listeningHint(r), {
+          talking: () => revealing.current,
+          onCutIn: () => {
+            if (revealing.current) cutIn()
+          },
+          // It heard only noise: quietly listen again for their answer, without an error.
+          onNothing: () => {
+            const now = latest.current
+            if (alive.current && !revealing.current && !now.pending && awaitingCustomer(now.phase) && !voice.earsOpen()) listenNow()
+          },
+        })
+      }
+      try {
+        while (alive.current) {
+          const next = latest.current.chat.find((m) => m.from === 'assistant' && m.id > shownRef.current)
+          if (!next) break
+          revealedAny = true
+          listenAlong()
+          const silent = !soundRef.current || next.id <= silentUpTo.current
+          // Premium voice: start preparing this and the next couple of messages now, in parallel.
+          if (soundRef.current) {
+            latest.current.chat
+              .filter((m) => m.from === 'assistant' && m.id > shownRef.current)
+              .slice(0, 3)
+              .forEach((m) => voice.prepare(m.text, { keep: keepable(m.text, latest.current), names: namesOf(latest.current) }))
+          }
+          setTyping(true)
+          const instant = reduceMotion()
+          // A short "thinking" pause; a little longer for longer messages when there is no voice to pace them.
+          await sleep(instant || next.id <= silentUpTo.current ? 0 : soundRef.current ? 350 : Math.min(1600, 450 + next.text.length * 16))
+          if (!alive.current) break
+          if (!silent && next.id > silentUpTo.current) {
+            // The bubble appears when speech starts (or after 2.5 s if it can't), and the loop moves
+            // on when speech ends (or after as long as it should reasonably take), so a browser with
+            // no working voices never leaves the conversation stuck.
+            await new Promise<void>((done) => {
+              // The voice streams from the internet and can take a few seconds to start. If it can't
+              // speak at all, speak() finishes at once and the message simply appears.
+              const startWait = 9500
+              const show = window.setTimeout(() => reveal(next.id), startWait)
+              const cap = window.setTimeout(done, startWait + next.text.length * 90)
+              const finish = () => {
+                window.clearTimeout(show)
+                window.clearTimeout(cap)
+                reveal(next.id)
+                done()
+              }
+              voice.speak(
+                [next.text],
+                finish,
+                () => {
+                  window.clearTimeout(show)
+                  reveal(next.id)
+                },
+                { keep: keepable(next.text, latest.current), names: namesOf(latest.current) },
+              )
+            })
+          } else {
+            reveal(next.id)
+          }
+          if (!alive.current) break
+          if (!instant && next.id > silentUpTo.current) await sleep(soundRef.current ? 150 : 380)
+        }
+        // Then, if the customer chose to speak, listen for their answer.
+        const r = latest.current
+        if (alive.current && revealedAny && r.notice?.choice === 'voice-or-text' && canListen && awaitingCustomer(r.phase) && !voice.earsOpen()) listenNow()
+      } finally {
+        revealing.current = false
+        if (alive.current) setTyping(false)
+      }
+    }
+    void run()
+    return () => {
+      alive.current = false
+    }
+    // Kick the loop when a message arrives or sound is toggled; it reads everything else live.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastId, sound])
+
+  // Keep the newest message in view.
+  useEffect(() => {
+    list.current?.lastElementChild?.scrollIntoView({ block: 'end', behavior: reduceMotion() ? 'auto' : 'smooth' })
+  }, [shownUpTo, typing, lastId, voice.interim])
+
+  const lastReadback = [...request.chat].reverse().find((m) => m.readback)?.id
+  const visible = request.chat.filter((m) => m.from === 'customer' || m.id <= shownUpTo)
+
+  return (
+    <section className="chat" aria-label="Conversation with the customer">
+      <header className="chat-head">
+        <div className="chat-who">
+          <span className="chat-avatar" aria-hidden="true">A</span>
+          <div>
+            <b>Assisa assistant</b>
+            <span>{voice.speaking ? 'Speaking…' : typing || request.pending ? 'Typing…' : voice.listening ? 'Listening…' : 'Here to help with your complaint'}</span>
+          </div>
+        </div>
+        {canSpeak && (
+          <div className="chat-tools">
+            <button type="button" className="chat-sound" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((o) => !o)}>
+              Voice settings
+            </button>
+            <button
+              type="button"
+              className="chat-sound"
+              aria-pressed={sound}
+              onClick={() => {
+                if (sound) voice.hush()
+                setVoiceSettings({ sound: !sound })
+              }}
+            >
+              {sound ? 'Sound on' : 'Sound off'}
+            </button>
+          </div>
+        )}
+      </header>
+
+      {settingsOpen && <VoiceSettings onPreview={(sample) => voice.speak([sample])} onClose={() => setSettingsOpen(false)} />}
+
+      <ol className="chat-list" ref={list} aria-live="polite">
+        {visible.map((m) =>
+          m.readback && m.id === lastReadback ? (
+            <li key={m.id} className="msg msg-assistant msg-card">
+              <p className="card-title">Please check your complaint</p>
+              <dl>
+                {WORKFLOW.fields
+                  .filter((f) => f.key !== 'description')
+                  .map((f) => (
+                    <div key={f.key}>
+                      <dt>{f.label}</dt>
+                      <dd>{display(fieldDef(f.key), request.values[f.key])}</dd>
+                    </div>
+                  ))}
+              </dl>
+              <p>Is this correct?</p>
+            </li>
+          ) : (
+            <li key={m.id} className={`msg msg-${m.from}`}>
+              {m.text}
+            </li>
+          ),
+        )}
+        {request.pending && <li className="msg msg-customer">{request.pending}</li>}
+        {(typing || request.pending) && (
+          <li className="msg msg-assistant msg-typing" aria-label="Assisa is typing">
+            <i /><i /><i />
+          </li>
+        )}
+        {voice.listening && (voice.interim || (!typing && !voice.speaking)) && (
+          <li className="msg msg-customer msg-live">{voice.interim || 'Listening…'}</li>
+        )}
+      </ol>
+
+      <footer className="chat-foot">
+        {voice.error && <p className="chat-error" role="alert">{voice.error}</p>}
+        {voiceNotice && <p className="chat-notice" role="status">{voiceNotice}</p>}
+        {waiting && replies.length > 0 && (
+          <div className="replies" role="group" aria-label="Quick answers">
+            {replies.map((r) => (
+              <button key={r} type="button" className="reply" onClick={() => send(r)}>{r}</button>
+            ))}
+          </div>
+        )}
+        <form className="chat-input" onSubmit={(e: FormEvent) => { e.preventDefault(); send(text) }}>
+          {micOffered && (
+            <button
+              type="button"
+              className={`mic${voice.listening ? ' is-on' : ''}`}
+              onClick={() => {
+                if (voice.listening && !voice.speaking && !typing) return voice.stop()
+                cutIn()
+                listenNow()
+              }}
+              aria-label={voice.listening ? 'Stop listening' : 'Tap to speak'}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" fill="currentColor" /></svg>
+            </button>
+          )}
+          <label className="sr-only" htmlFor={`say-${request.id}`}>{typingLabel}</label>
+          <input
+            id={`say-${request.id}`}
+            className="chat-text"
+            autoComplete="off"
+            value={text}
+            disabled={!waiting}
+            placeholder={waiting ? typingLabel : 'Waiting for the staff member…'}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <button type="submit" className="chat-send" disabled={!waiting || !text.trim()}>Send</button>
+        </form>
+        {canListen && (
+          <p className="chat-note">
+            {voiceSettings.listen === 'whisper'
+              ? 'Listening runs privately on this laptop. Made-up details only in this prototype.'
+              : voiceSettings.listen === 'openai' && service.configured?.openai
+                ? 'Listening and voice use OpenAI. Made-up details only, never a real customer.'
+                : 'Listening uses your browser’s speech service (Google or Microsoft). Made-up details only, never a real customer.'}
+          </p>
+        )}
+        {voiceSettings.understand === 'ai' && aiStatus.state !== 'unknown' && (
+          <p className={`chat-note${aiStatus.state === 'failed' ? ' is-warn' : ''}`} role="status">
+            {aiStatus.state === 'working'
+              ? 'Understanding: AI (OpenAI), checked by Assisa’s rules.'
+              : aiStatus.state === 'practice'
+                ? 'Understanding: Assisa’s rules (practice mode, no AI).'
+                : `AI understanding failed (${aiStatus.detail}). Assisa is using her own rules.`}
+          </p>
+        )}
+      </footer>
+    </section>
+  )
+}

@@ -36,7 +36,7 @@ Assista-2026/
 ├─ design-system/      @assista/design-system: tokens.css, tokens.json, tailwind.theme.css ("Hybrid Linear" style)
 ├─ apps/
 │  ├─ landing/         Marketing site: Vite + React 19 + TypeScript  ← where the work is
-│  └─ staff-app/       Staff console prototype (dev port 5174)
+│  └─ staff-app/       Staff console prototype (dev port 5174): app/ · features/ · ui/{atoms,molecules,organisms,screens} · styles/
 └─ docs/
    ├─ prd/             PRD v1.2 (current), v1.1 (history)
    └─ deliverables/    PRD addendum, user stories, Jira backlog, one-page bank pilot summary
@@ -64,13 +64,13 @@ npx tsc -b && npx oxlint src && npx vite build
 
 | Area | Files |
 |---|---|
-| Routing | `router.ts`: a small hand-written router. It has `usePathname`, `navigate()` (scrolls to `#hash`, focuses `#main`) and `usePageTitle`. `components/atoms/Link.tsx` handles clicks. `App.tsx` maps each path to a screen, inside `<div className="page-anim" key={path}>`, which gives an opacity-only fade. |
-| Layout | `components/organisms/SiteLayout.tsx` (header, main, footer, toast provider), `SiteHeader.tsx` (mega-menu and phone menu), `SiteFooter.tsx` |
+| Routing | `app/router.ts`: a small hand-written router. It has `usePathname`, `navigate()` (scrolls to `#hash`, focuses `#main`) and `usePageTitle`. `ui/atoms/Link.tsx` handles clicks. `app/App.tsx` maps each path to a screen, inside `<div className="page-anim" key={path}>`, which gives an opacity-only fade. |
+| Layout | `ui/organisms/SiteLayout.tsx` (header, main, footer, toast provider), `SiteHeader.tsx` (mega-menu and phone menu), `SiteFooter.tsx` |
 | Nav data | `data/siteNav.ts`: Product, Solutions, Pilot, Resources, Company. "Sign in" goes to the staff app via `config.ts` → `STAFF_APP_URL`. |
 | Content data | `data/landingContent.ts` (FAQs in 4 groups, metrics, steps…), `data/solutions.ts` (7 sectors) |
-| Pages | `screens/`: Landing (`/`), Product, Solution (`/solutions`, `/solutions/:sector`), Security, Pilot, Company, and SimpleScreens (FAQ, Contact, 404) |
-| Styles | `index.css` (base, home, scroll snap), `site.css` (nav, mega-menu, inner-page system, status flow) |
-| Components | Atomic folders: `atoms/`, `molecules/`, `organisms/` |
+| Pages | `ui/screens/`: Landing (`/`), Product, Solution (`/solutions`, `/solutions/:sector`), Security, Pilot, Company, and SimpleScreens (FAQ, Contact, 404) |
+| Styles | `styles/index.css` (base, home, scroll snap), `styles/site.css` (nav, mega-menu, inner-page system, status flow) |
+| Components | Atomic design under `ui/`: `atoms/`, `molecules/`, `organisms/`, `screens/`. Hooks in `lib/hooks/`. Same layout as the staff app. |
 
 **Routes:** `/`, `/product`, `/solutions`, `/solutions/banking` (plus the other sectors), `/security`, `/pilot`, `/company`, `/faq`, `/contact`, and a 404 page.
 
@@ -151,7 +151,7 @@ npx tsc -b && npx oxlint src && npx vite build
    - **Form upload:** institutions add their forms by upload, and a person approves the field mapping.
 
    It also lists the business-model questions and a discovery checklist. A self-serve public version is parked.
-3. **Staff app prototype: built.** One complete flow on synthetic data (see `apps/staff-app/README.md`). Next: use it in demos and usability sessions, then decide what a real backend needs.
+3. **Staff app prototype: built, with a conversational assistant and natural voice.** The customer talks with Assisa (voice, text or tap); staff watch the bank's form fill in. Speaking: OpenAI's expressive voice (default; paid per use, instructions for tone and a Nigerian English accent) or Google Gemini (free but only a few messages a day), no fallback voice; listening: OpenAI's gpt-transcribe (default), the browser's service, or Whisper (private). Automated tests never spend API credit (sound off, or VOICE_MOCK=1 practice mode). See `apps/staff-app/README.md`. Next: demos and usability sessions, then decide what a real backend needs.
 4. **Contact form:** it's a demo only and shows a toast. It needs a real endpoint before launch.
 5. **Bring `docs/deliverables/` in line with PRD v1.2**, which is on hold until requested.
 6. **Deployment:** decide on hosting and set `VITE_STAFF_APP_URL` for each environment (see `apps/landing/.env.example`).

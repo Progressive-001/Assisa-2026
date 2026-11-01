@@ -1,4 +1,4 @@
-import type { NavIconName } from '../components/atoms/NavIcon'
+import type { NavIconName } from '../ui/atoms/NavIcon'
 import { SOLUTIONS } from './solutions'
 
 export type NavItem = {

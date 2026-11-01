@@ -16,13 +16,14 @@ npm run build:staff-app
 The customer talks with the **Assisa assistant** on the left (light, large text). Staff watch the
 form fill in on the right (dark) and can step in at any time.
 
-1. **Greeting and notice.** "Good morning, and welcome. I'm Assisa…" The assistant explains what it
-   does and what never to share, then asks: speak, type, or have staff type. The customer can also
-   choose the paper form.
-2. **Name.** "May I have your name, please?" Then "Good morning, Emmanuel. It's a pleasure to help you
-   today." (morning, afternoon or evening by the clock). Titles are respected: "Mrs Okafor".
+1. **Greeting.** One message: "Good afternoon. I'm Assisa, the bank's digital assistant, and I'm here
+   to make this easier. You can speak, type, or have a staff member help. How would you like to
+   continue?" (Morning, afternoon or evening by the clock.) The customer can also choose the paper form.
+2. **Safety notice, then name.** "Before we begin, never share your PIN, password, OTP, BVN or NIN
+   with me. If the bank needs to confirm who you are, the staff member will do it securely." Then
+   "May I know your name, please?" and "Nice to meet you, Emmanuel." Titles are respected: "Mrs Okafor".
 3. **Identity.** Staff run the bank's own check (simulated). Assisa never asks for a BVN or NIN.
-4. **"How can I help you today?"** The customer explains in their own words. The assistant is
+4. **"What can I help you with today?"** The customer explains in their own words. The assistant is
    sympathetic, fills what it understood, then asks politely, **one question at a time**, for what's
    missing (including a phone number and account number), and checks anything it's unsure of
    ("Just to be sure: you said Monday. Do you mean Mon 26 Oct?"). Anything the customer already
@@ -41,7 +42,7 @@ sections Nigerian banks and the CBN ask for: A. customer details (name, account 
 home address), B. complaint details (tick boxes for what happened and where, date, amount, transaction
 reference, the customer's own words), C. what the customer wants, D. declaration, and "for bank use".
 Staff click any box to correct it. The printout is the same form on one A4 page
-(`src/components/ComplaintForm.tsx`).
+(`ui/organisms/ComplaintForm.tsx`).
 
 ### Other requests
 
@@ -50,9 +51,55 @@ account, a statement, updating details, a PIN reset, a loan), the assistant says
 help with a complaint instead, and otherwise hands over to staff, who see what the customer wanted.
 If an answer isn't understood twice, it stops repeating itself and offers the buttons or staff help.
 
-### The assistant (free, no AI service)
+### Cutting in and correcting, like with a person
 
-`src/lib/agent.ts` is an on-device conversation engine: no API key, no server, no cost. It understands
+The customer can put something right at any moment, not only at the read-back: during the identity
+check, while telling their story, or while another question is being asked. "No, my name is Emmanuel
+Oyerinde Oluwatosin", "sorry, it's Oluwatosin, not Tosin", "it's R, not Y", "wait, I made a mistake,
+the amount is 45,000". Assisa fixes that detail ("Sorry about that. I've changed your name to …") and
+carries on where she was. If they only say a detail is wrong, she asks for the right one; if a
+spelled letter appears more than once, she asks for the whole detail rather than guess. Only details
+already given can be corrected, so a story that starts with "No, I didn't make this transfer" stays a
+story (`correctionIn` in `features/assistant/agent.ts`). A customer who skipped an optional detail can
+change their mind later ("I have an email address after all", "you're mistaken, I'd like to fill in my
+email"): Assisa apologises, asks for it, then carries on. An answer that is clearly about something
+else ("I have an email address" when asked for a home address) is never saved as that answer.
+
+Every message is checked against what it says, not just where the chat is. A detail stated outright
+("my name is …", "my phone number is …", "my account number is …", "my email is …", "I live at …")
+is compared with what Assisa has: different means she corrects it, missing means she notes it, the
+same means nothing changes. This works at any step, even with no "no" or "wrong", and with several
+details in one sentence. Only what's left is taken as the story, and only if it reads like one
+(money, a transfer, a card, a debit…): "My name is Oyebamide Boluwatife Ezekiel" or "Hello" during
+the story is never written into the form as the complaint (`statedDetails`, `looksLikeStory`).
+
+With OpenAI (or private) listening, the microphone stays open while Assisa talks, so the customer can
+**cut in by voice**: she stops mid-sentence, shows the rest as text, and listens. While she is talking,
+it takes about a quarter of a second of clear speech, louder than her own voice from the speakers, to
+count as cutting in (`stt/micRecorder.ts`). Typing, tapping an answer or the microphone also cuts in.
+
+### Understanding what the customer says: AI, checked by rules
+
+With **AI understanding** on (the default when OpenAI is set up; Voice settings → "How Assisa
+understands"), an OpenAI text model (`gpt-5.4-mini`, `OPENAI_UNDERSTAND_MODEL` to change it) reads each
+customer message with the conversation's context: the question being asked, Assisa's last lines,
+the details she has and the story so far. It says what the message means: an answer, a correction,
+a detail they now want to give, their story (and a tidied, fuller version of it in their own words),
+a "no, I don't have one", a yes or no, or a request for another service. It understands Nigerian
+English and Pidgin and messy speech-to-text.
+
+It only interprets. Assisa's engine checks every value it returns with the same readers as typed
+answers, and the value must really be in what the customer said (or, for a spelling fix, close to
+what she had): an invented amount, name or number is refused. Assisa still writes every reply.
+If the AI is unsure, switched off, offline, out of credit or slow (8 s), her own rules (below) do
+the understanding, as before. The customer's message shows at once, with Assisa "typing" while the
+AI reads it. The text is redacted in the browser before it is sent; requests use `store: false`;
+the server logs only timings and token counts (`server/understand.ts`, `/api/understand`). Cost:
+roughly 1 to 4 US cents a conversation with `gpt-5.4-mini` (less with `gpt-5.4-nano`).
+
+### The assistant's own rules (free, on the laptop)
+
+`features/assistant/agent.ts` is an on-device conversation engine: no API key, no server, no cost. It understands
 amounts ("₦50,000", "50k", "fifty thousand naira"), dates ("yesterday", "last Monday", "3 October"),
 places, and what the customer wants, and it never invents a value. Every message is redacted
 **before** anything reads it. It returns a `Turn` (what to say, what changed), so a real AI service
@@ -60,11 +107,43 @@ can replace `respond()` later without changing the screens.
 
 ### Voice
 
-Uses the browser's built-in speech: it reads the assistant's messages aloud and, if the customer chose
-to speak, listens again after each question. Works in **Chrome or Edge on `localhost`** (the microphone
-needs a secure page, so the network address `192.168…` won't work). Chrome sends the audio to Google's
-speech service, so this is for demos with made-up details only; the screen says so. A pilot needs a
-bank-approved speech service (PRD v1.2 §9).
+Set in **Voice settings** (chat header), remembered on the laptop.
+
+| | Default | Alternatives |
+|---|---|---|
+| **Speaking** | **OpenAI voice** (`gpt-4o-mini-tts`): expressive, follows written instructions. Each message gets a delivery note from its content (`features/voice/tone.ts`: sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks), plus a standing direction: an experienced customer-care officer talking face to face across the counter, relaxed and kind, with a smile in the voice, natural breaths and pauses, slowing a little for amounts, dates and numbers, in warm Nigerian English. Assisa's lines are written to be spoken: short, with contractions and natural acknowledgements ("Okay", "Alright", "Sorry about that"). Voice "marin" by default (OpenAI's recommended best quality). Paid per use, roughly a few US cents a conversation. | **Google Gemini voice**: warm and expressive, but its free tier allows only a few messages a day; the server works through four Gemini models as allowances run out. |
+| **Listening** | **OpenAI listening** (`gpt-transcribe`): records one answer (stops when the customer pauses), sends it as a short WAV with hints for local words (naira, POS, BVN, Ikoyi…). About half a US cent a minute. | **Browser listening** (free; audio goes to Google or Microsoft), **private listening** with Whisper (on the laptop, slower). |
+
+**Nigerian names, emails and Pidgin.** `features/language/nigerian.ts` holds the sound rules of
+Yorùbá, Igbo and Hausa (pure vowels; ẹ, ọ, ṣ; letter pairs like ch, gb, kp, nw; Hausa c = "ch";
+a syllabic n/m) and turns a name into a respelling for the voice ("Oyerinde" → "oh-yeh-reen-deh",
+"Chukwuemeka" → "choo-kwoo-eh-meh-kah"), so it says names the Nigerian way. Listening is told what is
+coming (an email, a phone number, a name…), gets the customer's name and common Nigerian names as
+hints, and waits through longer pauses while details are spelled out. The email reader understands
+"at", "at the rate", "dot", "full stop", "underscore", "dash", spelled letters and digits said as
+words. Common Nigerian Pidgin phrases are understood ("dem remove my money", "e no reach", "na so",
+"no be so", "I no get").
+
+**No fallback voice.** If the chosen voice can't speak (not set up, offline, no credit or allowance
+left), Assisa's messages appear as text at once and the chat says why. If OpenAI listening refuses,
+the browser's listening stands in.
+
+**Saving credit.** Messages stream, so speech starts quickly; upcoming messages are prepared while
+earlier ones play; standard lines with no personal details (greeting, questions) are kept on the
+laptop and never paid for twice. Automated tests run against a separate practice-mode server with no keys, and **practice mode**
+(`VOICE_MOCK=1`) answers every voice and listening call with a stand-in, so testing spends nothing.
+
+**Setting up.** Put the keys in `apps/staff-app/.env.local` (git-ignored; see `.env.example`):
+`OPENAI_API_KEY=sk-…` and optionally `GEMINI_API_KEY=…`, then restart the app. They are read only by
+the server endpoints in `server/voiceProxy.ts` (`/api/voice/status`, `/api/tts`, `/api/stt`), inside
+the dev and preview servers; they never reach the browser. OpenAI doesn't train on API data by
+default (it keeps it up to 30 days for abuse checks). **Note:** OpenAI retires `gpt-4o-mini-tts` on
+6 January 2027 (replacement: its realtime models); switch before then.
+
+Production needs the same endpoints in the real backend, and the cross-origin-isolation headers in
+`vite.config.ts` (used by private listening). A pilot still needs a bank-approved speech service (PRD
+v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail dot com"
+(`features/voice/speakable.ts`).
 
 ## Rules it demonstrates
 
@@ -86,19 +165,25 @@ bank-approved speech service (PRD v1.2 §9).
 
 ## Code map
 
+Feature code lives in `features/`; what the screen shows lives in `ui/`, in atomic-design layers.
+
 | Path | What it is |
 |---|---|
-| `src/data/workflow.ts` | The one workflow: its fields, follow-up questions, which fields are critical, and how each is handled (`ai` or `staff-only`). Also the demo staff and sample phrases. |
-| `src/lib/agent.ts` | The assistant: notice, questions, checks, read-back, corrections. |
-| `src/lib/understand.ts` | Reads amounts, dates and details from words. `redact()` runs first. |
-| `src/hooks/useVoice.ts` | Browser speech: listen and speak. |
-| `src/components/ChatPanel.tsx`, `StaffPanel.tsx` | The two sides of the request screen. |
-| `src/lib/mockBank.ts` | Mock bank system with idempotency keys. |
-| `src/lib/fields.ts` | Field helpers: display, needs-check, blockers. |
-| `src/store.ts`, `src/StoreProvider.tsx` | In-memory state, audit trail, branch scoping, inactivity timeout. |
-| `src/screens/RequestScreen.tsx` | The one-screen assisted request. |
-| `src/components/SendPanel.tsx` | Sending and status. Used by the request screen and the request details page. |
-| `src/components/PrintSheet.tsx` | The printable form. |
+| `app/App.tsx`, `app/store/` | Screen switching; in-memory state, audit trail, branch scoping, inactivity timeout. |
+| `data/workflow.ts` | The one workflow: fields, follow-up questions, which are critical. Also the demo staff and sample phrases. |
+| `features/assistant/agent.ts` | The assistant: greeting, questions, checks, read-back, corrections, other services. Returns a `Turn`, so a real AI service can replace it without touching the screens. |
+| `features/assistant/interpret.ts`, `server/understand.ts` | AI understanding: asks an OpenAI model what a message means (practice mode and failures fall back to the rules). |
+| `features/assistant/understand.ts` | Reads amounts, dates, phone and account numbers, emails and addresses from words. `redact()` runs first. |
+| `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `tone.ts` (delivery notes), `speakable.ts`, `tts/cloudTts.ts` (OpenAI and Gemini voices, streaming, caching), `tts/player.ts`, `stt/` (OpenAI listening, browser listening, microphone recorder, Whisper worker). |
+| `server/voiceProxy.ts` | The voice endpoints: hold the API keys, stream speech from OpenAI or Gemini, transcribe answers with OpenAI, and practice mode for tests. |
+| `features/language/nigerian.ts` | Yorùbá, Igbo and Hausa sound rules: respells Nigerian names for the voice. |
+| `features/request/` | `requestOps.ts` (applying a turn, confirmation rules), `fields.ts` (display, needs-check, blockers). |
+| `features/bank/mockBank.ts` | Mock bank system with idempotency keys. |
+| `ui/atoms/` | `StatusBadge`, `FieldInput`. |
+| `ui/molecules/` | `EditField`, `FieldList`. |
+| `ui/organisms/` | `Shell` (page frame), `ChatPanel`, `VoiceSettings`, `StaffPanel`, `ComplaintForm` (live and print), `SendPanel`, `PrintSheet`, `RequestTable`. |
+| `ui/screens/` | Login, Dashboard, Requests, Request (the assisted request), RequestDetail. |
+| `styles/index.css` | All styles, on the design-system tokens. |
 
 ## Before real use
 

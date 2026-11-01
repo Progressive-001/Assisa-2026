@@ -10,7 +10,7 @@ export const WORKFLOW: Workflow = {
   identityReason: 'This complaint is about an account, so the bank needs its own identity check first.',
   fields: [
     // Asked first, so the assistant can greet the customer by name.
-    { key: 'customerName', label: 'Customer name', kind: 'text', route: 'ai', required: true, critical: false, question: 'May I have your name, please?' },
+    { key: 'customerName', label: 'Customer name', kind: 'text', route: 'ai', required: true, critical: false, question: 'May I know your name, please?' },
     {
       key: 'complaintType',
       label: 'What happened',
@@ -18,11 +18,11 @@ export const WORKFLOW: Workflow = {
       route: 'ai',
       required: true,
       critical: true,
-      question: 'Which of these best describes what happened?',
+      question: 'Okay, which of these best describes what happened?',
       options: ['Unrecognised debit', 'Debited twice', 'Transfer not received', 'ATM debited, no cash', 'Something else'],
     },
-    { key: 'amount', label: 'Amount', kind: 'money', route: 'ai', required: true, critical: true, question: 'Could you tell me how much money was involved?' },
-    { key: 'txnDate', label: 'Transaction date', kind: 'date', route: 'ai', required: true, critical: true, question: 'And on what day did this happen?' },
+    { key: 'amount', label: 'Amount', kind: 'money', route: 'ai', required: true, critical: true, question: 'How much money was involved?' },
+    { key: 'txnDate', label: 'Transaction date', kind: 'date', route: 'ai', required: true, critical: true, question: 'And when did this happen?' },
     {
       key: 'channel',
       label: 'Where it happened',
@@ -30,7 +30,7 @@ export const WORKFLOW: Workflow = {
       route: 'ai',
       required: true,
       critical: false,
-      question: 'Where did the transaction take place?',
+      question: 'Where did the transaction happen?',
       options: ['ATM', 'POS terminal', 'Transfer', 'Mobile or online banking', 'USSD', 'Not sure'],
     },
     {
@@ -40,7 +40,7 @@ export const WORKFLOW: Workflow = {
       route: 'ai',
       required: false,
       critical: false,
-      question: 'If you have it, what is the transaction reference or session ID? It’s fine to say you don’t have one.',
+      question: 'Do you have the transaction reference or session ID? It’s okay if you don’t.',
     },
     {
       key: 'resolution',
@@ -49,14 +49,14 @@ export const WORKFLOW: Workflow = {
       route: 'ai',
       required: true,
       critical: true,
-      question: 'What would you like the bank to do for you?',
+      question: 'And what would you like the bank to do for you?',
       options: ['Refund or reverse it', 'Investigate and explain', 'Block my card and investigate'],
     },
-    { key: 'description', label: "Customer's account", kind: 'longtext', route: 'ai', required: true, critical: false },
-    { key: 'phone', label: 'Phone number', kind: 'phone', route: 'ai', required: true, critical: false, question: 'What phone number can the bank reach you on for updates?' },
-    { key: 'email', label: 'Email address', kind: 'email', route: 'ai', required: false, critical: false, question: 'Do you have an email address the bank can use? It’s fine to say no.' },
-    { key: 'address', label: 'Home address', kind: 'address', route: 'ai', required: true, critical: false, question: 'What is your home address?' },
-    { key: 'accountNumber', label: 'Account number', kind: 'account', route: 'ai', required: true, critical: true, question: 'And lastly, what is your account number?' },
+    { key: 'description', label: "What happened, in the customer's words", kind: 'longtext', route: 'ai', required: true, critical: false },
+    { key: 'phone', label: 'Phone number', kind: 'phone', route: 'ai', required: true, critical: false, question: 'What’s the best phone number to reach you on, for updates?' },
+    { key: 'email', label: 'Email address', kind: 'email', route: 'ai', required: false, critical: false, question: 'Do you have an email address we can use? It’s fine if you don’t.' },
+    { key: 'address', label: 'Home address', kind: 'address', route: 'ai', required: true, critical: false, question: 'And what’s your home address?' },
+    { key: 'accountNumber', label: 'Account number', kind: 'account', route: 'ai', required: true, critical: true, question: 'Finally, what’s your account number?' },
   ],
 }
 
