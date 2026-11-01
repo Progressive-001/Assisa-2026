@@ -13,7 +13,7 @@ import { fieldDef, LOW_CONFIDENCE, WORKFLOW } from '../../data/workflow'
 import type { AssistedRequest, Asking, FieldDef, FieldValue, IdentityState, NoticeChoice, Phase } from '../../types'
 import { display, needsCheck, withCorrection } from '../request/fields'
 import { formatDate } from '../../lib/format'
-import { declines, otherService, redact, understand, type Understanding } from './understand'
+import { complaintTypeIn, date, declines, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
 import { hint, LOST, norm, ORDER, parseAnswer, sayValue, yesNo, type Values, type ValueUpdate } from './answers'
@@ -115,9 +115,20 @@ export function afterIdentity(state: IdentityState, values: Values): Turn {
   return { say: [named('I’m so sorry{name}, we can’t continue here today. The staff member will help you the usual way.', values)], phase: 'closed' }
 }
 
+/** What each complaint type means, in plain words, to check it with the customer. */
+const MEANS: Record<string, string> = {
+  'Transfer not received': 'the money left your account, but the person you sent it to hasn’t received it.',
+  'Unrecognised debit': 'money was taken from your account for something you didn’t do or approve.',
+  'Debited twice': 'you were charged twice for one payment.',
+  'ATM debited, no cash': 'the ATM took the money from your account but didn’t give you the cash.',
+}
+
+/** Asked instead of guessing when what happened to the money is unclear. */
+const CLARIFY_OUTCOME = 'Just to make sure I understand: did the money leave your account but not reach the person, or is it still showing in your balance? Please pick the one that fits best, or tell me in your own words.'
+
 function checkQuestion(def: FieldDef, v: FieldValue) {
   if (def.kind === 'date') return v.heard ? `Just to be sure, you said “${v.heard}”. Do you mean ${formatDate(v.value)}?` : `Just to be sure, was it on ${formatDate(v.value)}?`
-  if (def.key === 'complaintType') return `Just to be sure, is this about ${v.value.toLowerCase()}?`
+  if (def.key === 'complaintType') return MEANS[v.value] ? `Just to make sure I understand: ${MEANS[v.value]} Is that right?` : `Just to be sure, is this about ${v.value.toLowerCase()}?`
   if (def.kind === 'choice') return `Just to be sure, did you mean “${v.value}”?`
   if (def.spoken === 'masked') return `Just to be sure, does your ${def.label.toLowerCase()} end in ${v.value.replace(/\D/g, '').slice(-4)}?`
   if (def.spoken === 'omit') return `Just to be sure, is the ${def.label.toLowerCase()} on the screen right?`
@@ -203,6 +214,18 @@ function acknowledge(g: Understanding, values: Values) {
   if (sure(g.txnDate)) parts.push(`on ${formatDate(g.txnDate!.value)}`)
   if (parts.length) return named(`Oh, I’m sorry to hear that{name}. Okay, so far I have: ${parts.join(', ')}.`, values)
   return named('I’m sorry you’re going through this{name}. Let’s sort it out.', values)
+}
+
+/** How strongly the customer's words support the rules' reading of an answer: a day that could be
+ *  more than one date ("last Tuesday") or a complaint type from a bare keyword ("transfer") is
+ *  checked with the customer before it counts. */
+function ruleEvidence(def: FieldDef, said: string, value: string): number {
+  if (def.kind === 'date') return date(said)?.confidence ?? 1
+  if (def.key === 'complaintType') {
+    if (said.trim().replace(/[.!]+$/, '').toLowerCase() === value.toLowerCase()) return 1
+    return complaintTypeIn(said)?.value === value ? 1 : UNCONFIRMED
+  }
+  return 1
 }
 
 const SENSITIVE_REPLY = 'Please don’t share numbers like that with me. I’ve removed it to keep you safe.'
@@ -311,6 +334,8 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
       updates.push({ key: 'description', value: read?.story ? { value: story, source: 'ai-inferred', heard: text } : { value: story, source: 'customer' } })
       const merged = merge(request.values, updates)
       const next = nextStep(merged)
+      // What happened to the money is unclear: ask, with the options, instead of choosing one.
+      if (outcomeUnclear(story) && next.asking?.key === 'complaintType' && next.asking.mode === 'ask') next.say = [CLARIFY_OUTCOME]
       const fixedSay = fixed.map((c, i) => changeLine(c.def, c.update.value.value, !!c.adding, i > 0))
       return { ...base, narrative: story, values: updates, say: [...pre, ...fixedSay, acknowledge(g, merged), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
     }
@@ -374,7 +399,8 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
           updates.push({ key: def.key, value: { ...request.values[def.key], checked: true } })
           said = 'Thank you.'
         } else if (answer === 'no') {
-          return { ...base, say: [...pre, `Ah, sorry about that. What’s the right ${def.label.toLowerCase()}?`, hint(def)].filter(Boolean), phase: 'ask', asking: { key: def.key, mode: 'ask' } }
+          const again = def.options ? `Sorry about that. ${def.simpler ?? def.question}` : `Sorry about that. What’s the right ${def.label.toLowerCase()}?`
+          return { ...base, say: [...pre, again, def.options ? '' : hint(def)].filter(Boolean), phase: 'ask', asking: { key: def.key, mode: 'ask' } }
         } else {
           return { ...base, say: [...pre, aiReply ? replyThen(checkQuestion(def, request.values[def.key])) : 'Sorry, is that a yes or a no?'], phase: 'ask', asking }
         }
@@ -395,13 +421,13 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
               : `I’m sorry, I’m having trouble with this one. ${def.options ? 'You can tap one of the answers below, or' : 'You can type it, or'} the staff member can fill it in for you.`
           return { ...base, say: [...pre, again.replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
         }
-        const evidence = fromAI && direct === fromAI ? (read?.evidence.get(def.key) ?? UNCONFIRMED) : 1
+        const evidence = fromAI && direct === fromAI ? (read?.evidence.get(def.key) ?? UNCONFIRMED) : ruleEvidence(def, own, direct)
         if (evidence < LOW_CONFIDENCE) {
           // Only the AI reads it this way: ask the customer before it counts.
-          const v: FieldValue = { value: direct, source: 'ai-inferred', confidence: evidence, heard: read?.heard.get(def.key), at: 0 }
+          const v: FieldValue = { value: direct, source: 'ai-inferred', confidence: evidence, heard: read?.heard.get(def.key) ?? date(own)?.heard ?? own, at: 0 }
           return { ...base, values: [{ key: def.key, value: v }], say: [...pre, checkQuestion(def, v)], phase: 'ask', asking: { ...asking, mode: 'check', tries: 0 } }
         }
-        updates.push({ key: def.key, value: { value: direct, source: 'customer' } })
+        updates.push({ key: def.key, value: { value: direct, source: 'customer', heard: own.trim().slice(0, 300) } })
         said = echo(def, direct, turnNo)
       }
 

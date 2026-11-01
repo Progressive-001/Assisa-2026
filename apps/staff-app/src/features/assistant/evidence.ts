@@ -6,7 +6,7 @@ import type { FieldDef } from '../../types'
 import { matchOption, nameFrom, ORDER, parseAnswer, type Values, type ValueUpdate } from './answers'
 import { MENTION, type Correction } from './corrections'
 import type { Intent, Interpretation } from './interpret'
-import { date, digitWords, type Understanding } from './understand'
+import { complaintTypeIn, date, digitWords, type Understanding } from './understand'
 
 /** The AI's suggested reply, if it is safe to say: short, about nothing secret, with no numbers,
  *  links or promises. Assisa's rules still decide what happens next; this only words the moment. */
@@ -98,6 +98,9 @@ export function evidenceFor(def: FieldDef, value: string, heard: string, text: s
     if (!wordsOf(digitWords(heard)).every((w) => said.has(w))) return undefined
     return date(heard)?.confidence
   }
+  // What went wrong is the heart of the complaint: only a plain statement (or the option itself)
+  // counts; anything the AI reads into it is checked with the customer first.
+  if (def.key === 'complaintType') return complaintTypeIn(text)?.value === value || text.trim().toLowerCase() === value.toLowerCase() ? 1 : UNCONFIRMED
   if (def.kind === 'choice') return matchOption(def, text) === value ? 1 : UNCONFIRMED
   return grounded(def, value, text, old) ? 1 : undefined
 }

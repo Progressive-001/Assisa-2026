@@ -97,6 +97,8 @@ const TYPES: { re: RegExp; value: string; confidence: number }[] = [
   // Nigerian Pidgin: "dem remove my money", "money comot for my account", "I no do am".
   { re: /\b(dem|they|bank)\b.*\b(remove|comot|take|collect|chop|deduct)\b.*\bmoney\b|\bmoney\b.*\b(comot|disappear|vanish|don go)\b|\bi (no|never) (do|send|authori[sz]e)\b/i, value: 'Unrecognised debit', confidence: 0.86 },
   { re: /\b(e|it|money|the money)\s+(no|never|neva)\s+(reach|enter|land|show)\b/i, value: 'Transfer not received', confidence: 0.86 },
+  // A failed transfer that still took the money: "it was not successful, but I was debited".
+  { re: /\b(not successful|unsuccessful|failed|did ?n[o']?t go through|didn’t go through|did not go through)\b.*\b(debited|deducted|charged|money (left|was taken|comot))\b|\b(debited|deducted|charged)\b.*\b(not successful|unsuccessful|failed|did ?n[o']?t go through|didn’t go through|did not go through)\b/i, value: 'Transfer not received', confidence: 0.88 },
   { re: /\batm\b.*\b(no|never|neva)\s+(pay|bring|give|release)\b|\batm\b.*\b(chop|swallow)\b.*\bmoney\b/i, value: 'ATM debited, no cash', confidence: 0.86 },
   // Inferred, not said outright: lower confidence, so staff check it.
   { re: /\b(don'?t|don’t|do not) know (why|what)\b|\b(strange|unknown) (debit|charge)\b|\bi no know (why|wetin)\b/i, value: 'Unrecognised debit', confidence: 0.72 },
@@ -226,11 +228,24 @@ export function date(text: string, today = new Date()): Guess | undefined {
   }
 }
 
+/** The complaint type, only when the customer says it plainly ("it didn't reach him", "debited
+ *  twice"). The word "transfer" alone says nothing about what went wrong. */
+export function complaintTypeIn(text: string): Guess | undefined {
+  if (outcomeUnclear(text)) return undefined
+  const type = TYPES.find((t) => t.re.test(text))
+  return type && { value: type.value, confidence: type.confidence }
+}
+
+/** What happened to the money is unclear or contradictory: "the transfer went through, but it is
+ *  still showing my current balance". Assisa asks, rather than choose a complaint type. */
+export const outcomeUnclear = (text: string) =>
+  /\bwent through\b.*\b(but|still)\b|\bstill (show|showing|shows|in|reflect\w*)\b.*\bbalance\b|\bbalance\b.*\b(still|same|has ?n[o']?t (changed|reduced|moved)|didn'?t (change|reduce))\b|\b(was ?n[o']?t|not|never) (debited|deducted|charged)\b|\b(pending|processing)\b/i.test(text)
+
 /** Understand ordinary complaint details from already-redacted words. Never invents a value. */
 export function understand(redactedText: string, today = new Date()): Understanding {
   const out: Understanding = {}
-  const type = TYPES.find((t) => t.re.test(redactedText))
-  if (type) out.complaintType = { value: type.value, confidence: type.confidence }
+  const type = complaintTypeIn(redactedText)
+  if (type) out.complaintType = type
   const amt = amountIn(redactedText)
   if (amt) out.amount = amt
   const when = date(redactedText, today)
