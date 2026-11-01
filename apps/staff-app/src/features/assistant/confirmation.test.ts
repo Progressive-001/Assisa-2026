@@ -38,7 +38,7 @@ describe('corrections and confirmation', () => {
   })
   it('an ordinary correction is acknowledged and the conversation carries on, with nothing extra to confirm', () => {
     const t = respond(req('ask', { customerName: v('Oyerinde Emmanuel'), phone: v('0902 044 5004') }, { key: 'amount', mode: 'ask' }), 'Sorry, my phone number is 0803 123 4567')
-    expect(t.say[0]).toMatch(/^Sorry about that\. I’ve corrected the phone number\. It now ends in 4567\.$/)
+    expect(t.say[0]).toMatch(/^Of course\. I’ve corrected the phone number\. It now ends in 4567\.$/)
     expect(t.asking?.key).toBe('amount')
     expect(readback({ ...full, phone: { ...v('0803 123 4567') } }).say[0]).not.toMatch(/You corrected/)
   })

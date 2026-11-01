@@ -60,6 +60,9 @@ export type FieldValue = {
   checked?: boolean
   /** An optional detail the customer chose not to give. */
   skipped?: boolean
+  /** Confirmed against the bank's identity record: what the customer says later never changes it;
+   *  a different version goes to the staff member to check. */
+  verified?: boolean
   /** A critical detail changed after it was first given (by the customer or staff): the read-back
    *  names it and the customer must confirm it before anything is sent. */
   corrected?: boolean
@@ -116,6 +119,8 @@ export type AssistedRequest = {
   chat: ChatMessage[]
   /** Something the customer asked for that isn't a transaction complaint (handed to staff). */
   otherService?: string
+  /** Things the staff member must check, e.g. a name that differs from the verified one. */
+  staffChecks?: { key: string; said?: string; at: number }[]
   notice: { choice: NoticeChoice; at: number } | null
   identity: { state: IdentityState; ref?: string; at?: number }
   /** The customer's words, after sensitive values were removed. */

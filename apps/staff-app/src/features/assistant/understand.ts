@@ -305,11 +305,21 @@ const EMAIL_PROVIDERS: { re: RegExp; domain: string }[] = [
 
 /** Digits said as words inside an email ("three zero one seven", "double three"), without touching
  *  the letter "o", which people spell out. */
+const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 }
+const TEENS: Record<string, number> = { ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 }
+const ONES: Record<string, string> = { zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9' }
+
+/** Numbers said as whole words ("thirty seventeen") rather than digit by digit ("three zero one
+ *  seven"): they could be written more than one way, so the result is checked with the customer. */
+export const emailNumberWords = (text: string) => /\b(ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\b/i.test(text)
+
 function emailDigits(text: string) {
-  const word: Record<string, string> = { zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9' }
   return text
-    .replace(/\b(double|triple) (zero|one|two|three|four|five|six|seven|eight|nine|\d)\b/g, (_, n: string, d: string) => (word[d] ?? d).repeat(n === 'double' ? 2 : 3))
-    .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine)\b/g, (w) => word[w])
+    .replace(/\b(double|triple) (zero|one|two|three|four|five|six|seven|eight|nine|\d)\b/g, (_, n: string, d: string) => (ONES[d] ?? d).repeat(n === 'double' ? 2 : 3))
+    // "thirty one" → 31, "seventeen" → 17 (read as most people would write them; checked after).
+    .replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-]+(one|two|three|four|five|six|seven|eight|nine))?\b/g, (_, t: string, o?: string) => String(TENS[t] + (o ? Number(ONES[o]) : 0)))
+    .replace(/\b(ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\b/g, (w) => String(TEENS[w]))
+    .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine)\b/g, (w) => ONES[w])
 }
 
 /**

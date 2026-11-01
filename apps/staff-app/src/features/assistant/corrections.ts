@@ -82,8 +82,18 @@ export function givenRecently(values: Values, except?: string) {
 /** `adding`: a detail not given before (or skipped) that they now give. `also`: more details stated
  *  in the same sentence ("my name is …, my phone number is …"). */
 export type Correction =
-  | { update: ValueUpdate; def: FieldDef; adding?: boolean; also?: Correction[]; /** A detail also said to be wrong, with no new value yet: ask for it next. */ then?: FieldDef }
+  | {
+      update: ValueUpdate
+      def: FieldDef
+      adding?: boolean
+      also?: Correction[]
+      /** A detail also said to be wrong, with no new value yet: ask for it next. */
+      then?: FieldDef
+      /** A change to a verified detail, held for the staff member instead of applied. */
+      held?: { def: FieldDef; said?: string }
+    }
   | { ask: FieldDef; adding?: boolean }
+  | { held: { def: FieldDef; said?: string }; then?: FieldDef }
 
 // ── Details stated outright ───────────────────────────────────────────
 // "My name is …", "my phone number is …", "my account number is …" always mean that detail, at
@@ -341,9 +351,9 @@ export function changeLine(def: FieldDef, value: string, adding: boolean, more: 
 /** What Assisa says once a detail is corrected. */
 export function correctedLine(def: FieldDef, value: string) {
   const shown = sayValue(def, value)
-  if (def.key === 'customerName') return `Sorry about that. I’ve corrected your name to ${shown}.`
+  if (def.key === 'customerName') return `Of course. I’ve corrected your name to ${shown}.`
   const what = `the ${def.label.toLowerCase()}`
-  if (!shown) return `Sorry about that. I’ve corrected ${what}.`
-  if (def.spoken === 'masked') return `Sorry about that. I’ve corrected ${what}. It now ends in ${shown.replace(/^ending in /, '')}.`
-  return `Sorry about that. I’ve corrected ${what} to ${shown}.`
+  if (!shown) return `Of course. I’ve corrected ${what}.`
+  if (def.spoken === 'masked') return `Of course. I’ve corrected ${what}. It now ends in ${shown.replace(/^ending in /, '')}.`
+  return `Of course. I’ve corrected ${what} to ${shown}.`
 }

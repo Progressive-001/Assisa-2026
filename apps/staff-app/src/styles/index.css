@@ -371,3 +371,5 @@ button.cf-tick:hover i{background:#eef0f3}
   .handoffs{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.mic.is-on{animation:none}.msg{animation:none}.msg-typing i{animation:none;opacity:.6}}
+
+.sp-check{color:#f3c27a;font-weight:590}
