@@ -16,11 +16,12 @@ import { formatDate } from '../../lib/format'
 import { complaintTypeIn, date, declines, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
-import { hint, LOST, norm, ORDER, parseAnswer, sayValue, yesNo, type Values, type ValueUpdate } from './answers'
+import { hint, LOST, norm, present, ORDER, parseAnswer, sayValue, yesNo, type Values, type ValueUpdate } from './answers'
 import {
   changeLine,
   answerPart,
   askLine,
+  CORRECTING,
   correctionIn,
   correctionLines,
   mentionsIn,
@@ -140,12 +141,25 @@ export function nextStep(values: Values): Pick<Turn, 'say' | 'phase' | 'asking' 
   for (const key of ORDER) {
     const def = fieldDef(key)
     const v = values[key]
+    if (def.inferred) continue // filled only from what the customer says
     // Optional details are asked once; "I don't have one" is a fine answer.
     if (!v?.value && !(v?.skipped && !def.required)) return { say: [def.question ?? `What is the ${def.label.toLowerCase()}?`], phase: 'ask', asking: { key, mode: 'ask' } }
     if (needsCheck(def, v)) return { say: [checkQuestion(def, v)], phase: 'ask', asking: { key, mode: 'check' } }
   }
   const back = readback(values)
   return { say: [named('Thank you{name}, that’s everything. Let me read it back.', values), ...back.say], phase: 'readback', asking: null, readback: true }
+}
+
+/** The read-back card on the customer's screen: every detail, private ones masked by policy, and
+ *  corrected critical details marked for the customer to check. */
+export function readbackCard(values: Values): { key: string; label: string; display: string; corrected: boolean }[] {
+  return WORKFLOW.fields
+    .filter((f) => f.kind !== 'longtext')
+    .map((f) => {
+      const v = values[f.key]
+      const shown = v?.value && !v.skipped ? present(f, v.value).display : display(f, v)
+      return { key: f.key, label: f.label, display: shown, corrected: !!(f.critical && v?.corrected) }
+    })
 }
 
 export function readback(values: Values): Turn {
@@ -325,6 +339,9 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
       for (const [key, value] of read?.values ?? []) {
         if (key in GUESSABLE) g[key as keyof Understanding] = { value, confidence: read?.evidence.get(key) ?? UNCONFIRMED, heard: read?.heard.get(key) }
       }
+      // What happened to the money is unclear ("it went through, but my balance didn't change"):
+      // no complaint type is kept, not even the AI's; Assisa asks (below).
+      if (outcomeUnclear(text) || outcomeUnclear(story)) delete g.complaintType
       const updates = [...fixed.map((c) => c.update), ...guessesToUpdates(g, (key) => !fixed.some((c) => c.def.key === key) && (!before[key] || before[key].source === 'ai-inferred'))]
       // Anything else they said outright in the story (an email, say), for details still empty.
       for (const [key, value] of read?.values ?? []) {
@@ -355,9 +372,12 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
       const fix = fixFor(def.key, !whole)
       // With a correction in the message, only the part before it can answer this question:
       // "123 Main Street. Also, my phone number is wrong." → the address is "123 Main Street".
+      // Only a real answer counts: talk about the mistake ("Oh, I think there's a mistake.") is not
+      // an answer to this question, and neither is anything the AI says isn't an answer.
       const split = !fromAI && !!fix && mentionsIn(text, def.key).length > 0
       const own = split ? answerPart(text, def.key) : text
-      const direct = split ? (own ? parseAnswer(def, own) : undefined) : whole
+      const ownIsAnswer = !split || ((!read || read.intent === 'answer') && !!own && !CORRECTING.test(norm(own)) && !/\b(mistake|mistaken|wrong|i think)\b/i.test(own))
+      const direct = split ? (ownIsAnswer ? parseAnswer(def, own) : undefined) : whole
       if (fix && direct && (fromAI || split) && asking.mode === 'ask' && !asking.fix && asking.resume !== 'story') {
         // A correction and this question's answer in one breath: take both, then carry on.
         const all = 'update' in fix ? [fix, ...(fix.also ?? [])].filter((c): c is Extract<Correction, { update: ValueUpdate }> => 'update' in c) : []
@@ -405,6 +425,8 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
           return { ...base, say: [...pre, aiReply ? replyThen(checkQuestion(def, request.values[def.key])) : 'Sorry, is that a yes or a no?'], phase: 'ask', asking }
         }
       } else {
+        // Asked what happened, and the answer leaves it unclear: ask, don't pick a type.
+        if (def.key === 'complaintType' && outcomeUnclear(text)) return { ...base, say: [...pre, CLARIFY_OUTCOME], phase: 'ask', asking: { ...asking, tries: 0 } }
         if (!direct) {
           // "Yes, I have it": they have it, so ask them to say it, like a person would.
           const saysYes = read ? read.intent === 'yes' : yesNo(text) === 'yes'

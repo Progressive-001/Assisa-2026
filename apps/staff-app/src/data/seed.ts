@@ -28,13 +28,13 @@ type Seed = {
 }
 
 const SEEDS: Seed[] = [
-  { id: 'AR-1041', branch: 'Ikoyi Branch', staffName: 'A. Johnson', hoursAgo: 0.6, status: 'pending', type: 'Transfer not received', amount: '30000', date: daysAgo(1), channel: 'Transfer', resolution: 'Investigate and explain', name: 'Chidi O. (synthetic)' },
+  { id: 'AR-1041', branch: 'Ikoyi Branch', staffName: 'A. Johnson', hoursAgo: 0.6, status: 'pending', type: 'Transfer not received', amount: '30000', date: daysAgo(1), channel: 'Mobile app', resolution: 'Investigate and explain', name: 'Chidi O. (synthetic)' },
   { id: 'AR-1039', branch: 'Ikoyi Branch', staffName: 'A. Johnson', hoursAgo: 1.4, status: 'submitted', type: 'Unrecognised debit', amount: '18500', date: daysAgo(2), channel: 'POS terminal', resolution: 'Refund or reverse it', name: 'Bisi A. (synthetic)', reference: 'SBX-40189' },
   { id: 'AR-1037', branch: 'Ikoyi Branch', staffName: 'K. Musa', hoursAgo: 2.2, status: 'printed', type: 'ATM debited, no cash', amount: '20000', date: todayIso(), channel: 'ATM', resolution: 'Refund or reverse it', name: 'Ngozi E. (synthetic)', handoff: 'print' },
   { id: 'AR-1034', branch: 'Ikoyi Branch', staffName: 'A. Johnson', hoursAgo: 3.1, status: 'failed', type: 'Debited twice', amount: '7200', date: daysAgo(1), channel: 'POS terminal', resolution: 'Refund or reverse it', name: 'Tunde B. (synthetic)' },
-  { id: 'AR-1031', branch: 'Ikoyi Branch', staffName: 'K. Musa', hoursAgo: 5.5, status: 'rejected', type: 'Unrecognised debit', amount: '95000', date: daysAgo(70), channel: 'Mobile or online banking', resolution: 'Investigate and explain', name: 'Amaka I. (synthetic)', reason: 'Transaction date is outside the dispute window for this channel (sandbox rule).' },
+  { id: 'AR-1031', branch: 'Ikoyi Branch', staffName: 'K. Musa', hoursAgo: 5.5, status: 'rejected', type: 'Unrecognised debit', amount: '95000', date: daysAgo(70), channel: 'Internet banking', resolution: 'Investigate and explain', name: 'Amaka I. (synthetic)', reason: 'Transaction date is outside the dispute window for this channel (sandbox rule).' },
   // Another branch: hidden from Ikoyi staff, to show branch scoping (PRD v1.2 §11).
-  { id: 'AR-1040', branch: 'Yaba Branch', staffName: 'T. Bello', hoursAgo: 1, status: 'submitted', type: 'Transfer not received', amount: '4000', date: daysAgo(3), channel: 'Transfer', resolution: 'Investigate and explain', name: 'Femi K. (synthetic)', reference: 'SBX-40196' },
+  { id: 'AR-1040', branch: 'Yaba Branch', staffName: 'T. Bello', hoursAgo: 1, status: 'submitted', type: 'Transfer not received', amount: '4000', date: daysAgo(3), channel: 'Mobile app', resolution: 'Investigate and explain', name: 'Femi K. (synthetic)', reference: 'SBX-40196' },
 ]
 
 export function seedRequests(): AssistedRequest[] {

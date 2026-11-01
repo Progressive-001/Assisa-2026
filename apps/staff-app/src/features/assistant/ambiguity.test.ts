@@ -21,16 +21,16 @@ describe('an unclear outcome is asked about, not guessed', () => {
     expect(t.asking?.key).toBe('complaintType')
     expect(t.say.at(-1)).toMatch(/Just to make sure I understand/)
   })
-  it('AI: its guess is kept only as unconfirmed, and checked in plain words', () => {
+  it('AI: its guess is not kept either; Assisa asks the open question', () => {
     const t = respond(
       req('story', name),
       unclear,
       ai({ intent: 'story', details: [{ field: 'complaintType', value: 'Transfer not received', is_correction: false }, { field: 'amount', value: '200,000', is_correction: false }], story: 'I made a transfer of 200,000 to a friend. It went through, but my balance has not changed.' }),
     )
-    expect(valueOf(t, 'complaintType')).toMatchObject({ source: 'ai-inferred', confidence: 0 })
-    expect(t.say.join(' ')).not.toMatch(/so far I have: transfer not received/i)
-    expect(t.asking).toMatchObject({ key: 'complaintType', mode: 'check' })
-    expect(t.say.at(-1)).toMatch(/the money left your account, but the person you sent it to hasn’t received it\. Is that right\?/)
+    expect(valueOf(t, 'complaintType')).toBeUndefined()
+    expect(t.say.join(' ')).not.toMatch(/transfer not received/i)
+    expect(t.asking).toMatchObject({ key: 'complaintType', mode: 'ask' })
+    expect(t.say.at(-1)).toMatch(/Just to make sure I understand: did the money leave your account/)
   })
   it('a plain statement is enough: "it never reached him"', () => {
     const t = respond(req('story', name), 'I sent 5,000 naira by transfer yesterday but it never reached him')

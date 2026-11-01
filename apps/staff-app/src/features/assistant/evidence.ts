@@ -43,7 +43,7 @@ export type AIRead = {
 export const STORY_FIELDS = new Set(['complaintType', 'amount', 'txnDate', 'channel', 'resolution'])
 
 /** Details the story reader guesses (with a confidence), rather than takes as said. */
-export const GUESSABLE: Record<keyof Understanding, true> = { complaintType: true, amount: true, txnDate: true, channel: true, resolution: true, phone: true, accountNumber: true }
+export const GUESSABLE: Record<keyof Understanding, true> = { complaintType: true, txnType: true, amount: true, txnDate: true, channel: true, resolution: true, phone: true, accountNumber: true }
 
 export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 

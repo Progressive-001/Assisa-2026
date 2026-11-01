@@ -20,6 +20,30 @@ export const norm = (text: string) => text.toLowerCase().replace(/[’‘]/g, "'
 
 /** A detail as Assisa says it, following the workflow's read-back policy (`spoken`): in full,
  *  "ending in 4302", or nothing (it stays on screen only). */
+/** A detail's three forms, kept apart: the exact value (what is submitted), what the customer's
+ *  screen shows in the read-back, and what Assisa says aloud. Masking never touches the value. */
+export function present(def: FieldDef, value: string): { value: string; display: string; speak?: string } {
+  const full = display(def, { value, source: 'customer', at: 0 })
+  return { value, display: def.shown === 'masked' ? masked(def, value, full) : full, speak: sayValue(def, value) }
+}
+
+function masked(def: FieldDef, value: string, full: string): string {
+  const digits = value.replace(/\D/g, '')
+  if (def.kind === 'account') return `••••••${digits.slice(-4)}`
+  if (def.kind === 'phone') return `••••${digits.slice(-4)}`
+  if (def.kind === 'email' && value.includes('@')) {
+    const [local, domain] = value.split('@')
+    const keep = Math.max(1, local.length - 4)
+    return `${local.slice(0, keep)}${'•'.repeat(local.length - keep)}@${domain}`
+  }
+  if (def.kind === 'address') {
+    // The area and town, not the house and street.
+    const parts = value.split(',').map((p) => p.trim()).filter(Boolean)
+    return parts.length > 1 ? `•••, ${parts.slice(-2).join(', ')}` : '•••'
+  }
+  return full
+}
+
 export function sayValue(def: FieldDef, value: string): string | undefined {
   if (def.spoken === 'omit') return undefined
   if (def.spoken === 'masked') return `ending in ${value.replace(/\D/g, '').slice(-4)}`
@@ -34,8 +58,13 @@ export const OPTION_WORDS: Record<string, RegExp> = {
   'Something else': /something else|\bother\b|none of (these|them)/,
   ATM: /\batm\b|cash machine/,
   'POS terminal': /\bpos\b|shop|store|terminal|card machine|supermarket/,
-  Transfer: /transfer|\bsent\b/,
-  'Mobile or online banking': /\bapp\b|online|mobile|internet/,
+  'Mobile app': /\bapp\b|mobile banking|phone app/,
+  'Internet banking': /online|internet|website|\bweb\b/,
+  Branch: /\bbranch\b|banking hall|\bcounter\b/,
+  Transfer: /transfer|\bsent\b|send money/,
+  'Card payment': /\bpos\b|card payment|paid with (my )?card/,
+  'ATM withdrawal': /\batm\b.*\b(withdraw|cash)\b|withdraw/,
+  'Bill or airtime payment': /airtime|\bdata\b|\bbill\b|dstv|gotv|electricity|recharge/,
   USSD: /ussd|\bcode\b|\*\d+#/,
   'Not sure': /not sure|don'?t know|no idea|unsure|can'?t remember/,
   'Refund or reverse it': /refund|reverse|reversal|money back|return|give me (back )?my money|make (dem|una|you) (return|give me|send back)/,

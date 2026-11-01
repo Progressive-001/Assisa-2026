@@ -343,7 +343,7 @@ export function correctedLine(def: FieldDef, value: string) {
   const shown = sayValue(def, value)
   if (def.key === 'customerName') return `Sorry about that. I’ve corrected your name to ${shown}.`
   const what = `the ${def.label.toLowerCase()}`
-  if (!shown) return `Sorry about that. I’ve corrected ${what}. Please check it on the screen.`
+  if (!shown) return `Sorry about that. I’ve corrected ${what}.`
   if (def.spoken === 'masked') return `Sorry about that. I’ve corrected ${what}. It now ends in ${shown.replace(/^ending in /, '')}.`
   return `Sorry about that. I’ve corrected ${what} to ${shown}.`
 }

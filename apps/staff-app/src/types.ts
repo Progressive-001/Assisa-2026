@@ -28,6 +28,11 @@ export type FieldDef = {
    *  masked to its last 4 digits, or not at all. The read-back card and the staff form show it in
    *  full, on screen, for checking. Set by the bank's read-back policy. */
   spoken?: 'full' | 'masked' | 'omit'
+  /** How the customer's screen shows it in the read-back: in full (default) or masked
+   *  ("••••••4884", "emmanueltosin••••@gmail.com"). The stored value stays exact for submission. */
+  shown?: 'full' | 'masked'
+  /** Filled only from what the customer says (e.g. the type of transaction); never asked. */
+  inferred?: boolean
   /** For a "Do you have …?" question: what to say when the customer says yes but not the value yet. */
   askFor?: string
   /** The same question in simpler words, for when the customer didn't understand it. */

@@ -15,7 +15,7 @@ const full = {
   complaintType: v('Transfer not received'),
   amount: v('250000'),
   txnDate: v('2026-10-31'),
-  channel: v('Transfer'),
+  channel: v('Mobile app'),
   txnRef: { value: '', source: 'customer' as const, skipped: true, at: 1 },
   resolution: v('Refund or reverse it'),
   phone: v('0902 044 5004'),
