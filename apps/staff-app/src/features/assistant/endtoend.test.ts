@@ -52,7 +52,9 @@ describe('the full conversation recovers from every correction without restartin
     say('Oyerinde Emmanuel')
     expect(r.phase).toBe('identity')
     r = applyIdentity(r, 'verified', 'IDV-test')
-    expect(r.values.customerName).toMatchObject({ value: 'Oyerinde Emmanuel', verified: true })
+    // The check confirms the person; with no name from the bank, the name stays the customer's own.
+    expect(r.identity.state).toBe('verified')
+    expect(r.values.customerName?.verified).toBeUndefined()
     expect(r.phase).toBe('story')
 
     // 3-4. The transfer problem, with the amount.
@@ -93,12 +95,12 @@ describe('the full conversation recovers from every correction without restartin
     say('Yes')
     expect(r.values.email).toMatchObject({ value: 'emmanueltosin3017@gmail.com', checked: true })
 
-    // 11. Address. A different name from the customer is held for staff, never applied.
+    // 11. Address. The customer corrects their own name (no name came from the bank's record).
     say('27, Olumorefẹdayo Estate, Ojodu Bridge, Abeokuta, Ogun State')
     expect(r.asking?.key).toBe('accountNumber')
     say('My full name is Oyerinde Ayomikun Samuel')
-    expect(r.values.customerName?.value).toBe('Oyerinde Emmanuel')
-    expect(r.staffChecks?.[0]).toMatchObject({ key: 'customerName', said: 'Oyerinde Ayomikun Samuel' })
+    expect(r.values.customerName?.value).toBe('Oyerinde Ayomikun Samuel')
+    expect(r.staffChecks ?? []).toHaveLength(0)
     expect(lastSaid(r)).toMatch(/account number/i)
 
     // 12-13. Account number, then the read-back, masked.
@@ -127,7 +129,7 @@ describe('the full conversation recovers from every correction without restartin
 
     // 20. The submission has every exact value.
     expect(submissionPayload(r)).toMatchObject({
-      customerName: 'Oyerinde Emmanuel',
+      customerName: 'Oyerinde Ayomikun Samuel',
       complaintType: 'Transfer not received',
       txnType: 'Transfer',
       amount: '200000',

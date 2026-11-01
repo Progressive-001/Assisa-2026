@@ -86,7 +86,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
   }
 
   // Listening knows what is coming (an email, a phone number…) so it waits for spelled details.
-  const listenNow = () => voice.listen((heard) => converse(latest.current.id, heard), listeningHint(latest.current))
+  const listenNow = () => voice.listen((heard) => converse(latest.current.id, heard, true), listeningHint(latest.current))
   const namesOf = (r: AssistedRequest) => (r.values.customerName?.value ? [r.values.customerName.value] : [])
 
   const reveal = (id: number) => {
@@ -109,7 +109,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
       const listenAlong = () => {
         const r = latest.current
         if (!soundRef.current || r.notice?.choice !== 'voice-or-text' || !micAllowed(r.phase) || voice.earsOpen()) return
-        voice.listenAlong((heard) => converse(latest.current.id, heard), listeningHint(r), {
+        voice.listenAlong((heard) => converse(latest.current.id, heard, true), listeningHint(r), {
           talking: () => revealing.current,
           onCutIn: () => {
             if (revealing.current) cutIn()

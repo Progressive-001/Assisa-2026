@@ -5,7 +5,7 @@ import { nextStep, opening, readback, respond } from '../../features/assistant/a
 import { interpret, wantsAI } from '../../features/assistant/interpret'
 import { redact } from '../../features/assistant/understand'
 import { needsCheck } from '../../features/request/fields'
-import { addAudit, addMessages, applyIdentity, applyTurn, withValue } from '../../features/request/requestOps'
+import { addAudit, addMessages, applyIdentity, applyTurn, resolveIdentity, withValue } from '../../features/request/requestOps'
 import { StoreContext, TIMEOUT_MS, type Store, type View } from './index'
 import type { AssistedRequest, Staff } from '../../types'
 
@@ -89,14 +89,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const queue = useRef(new Map<string, Promise<void>>())
 
   const converse = useCallback<Store['converse']>(
-    (id, text) => {
+    (id, text, spoken) => {
       const run = async () => {
         const now = latest.current.find((r) => r.id === id)
-        if (!now || !wantsAI(now)) return update(id, (r) => applyTurn(r, respond(r, text)))
+        if (!now || !wantsAI(now)) return update(id, (r) => applyTurn(r, respond(r, text, undefined, { spoken })))
         // Show their message at once while the AI reads it; Assisa's rules check what comes back.
         update(id, (r) => ({ ...r, pending: redact(text).text }))
         const ai = await interpret(now, text)
-        update(id, (r) => applyTurn({ ...r, pending: undefined }, respond(r, text, ai)))
+        update(id, (r) => applyTurn({ ...r, pending: undefined }, respond(r, text, ai, { spoken })))
       }
       const next = (queue.current.get(id) ?? Promise.resolve()).then(run, run)
       queue.current.set(id, next)
@@ -110,6 +110,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (id, state, ref, profile) => update(id, (r) => applyIdentity(r, state, ref, profile)),
     [update],
   )
+
+  const reviewName = useCallback<Store['reviewName']>((id) => update(id, (r) => resolveIdentity(r, r.staffName)), [update])
 
   const readBack = useCallback<Store['readBack']>(
     (id, lead) =>
@@ -173,8 +175,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const scoped = useMemo(() => (session ? requests.filter((r) => r.branch === session.branch) : []), [requests, session])
 
   const value = useMemo<Store>(
-    () => ({ session, signIn, signOut, notice, requests: scoped, view, go, startRequest, patch, setValue, converse, say, identity, readBack, resume, discard, remaining }),
-    [session, signIn, signOut, notice, scoped, view, go, startRequest, patch, setValue, converse, say, identity, readBack, resume, discard, remaining],
+    () => ({ session, signIn, signOut, notice, requests: scoped, view, go, startRequest, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining }),
+    [session, signIn, signOut, notice, scoped, view, go, startRequest, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining],
   )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

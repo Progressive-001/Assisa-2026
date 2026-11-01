@@ -8,6 +8,7 @@ import { useStore } from '../../app/store'
 const IDENTITY = {
   'not-checked': 'Not checked',
   verified: 'Verified by the bank’s own check',
+  'needs-review': 'Verified, but the customer disputes the name on record: staff to review',
   'not-verified': 'Not verified by the bank’s check',
   unavailable: 'Bank check unavailable',
 }

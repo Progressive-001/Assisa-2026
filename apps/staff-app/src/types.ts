@@ -72,7 +72,9 @@ export type FieldValue = {
 
 export type Status = 'draft' | 'pending' | 'submitted' | 'rejected' | 'failed' | 'printed'
 
-export type IdentityState = 'not-checked' | 'verified' | 'not-verified' | 'unavailable'
+/** The bank's identity check, as recorded from the staff member's action (the demo stands in for the
+ *  bank's system). `needs-review`: verified, but the customer disputes the name on the bank's record. */
+export type IdentityState = 'not-checked' | 'verified' | 'not-verified' | 'unavailable' | 'needs-review'
 
 export type NoticeChoice = 'voice-or-text' | 'text-touch' | 'staff-assisted'
 
@@ -90,7 +92,7 @@ export type Phase = 'greet' | 'name' | 'identity' | 'other' | 'story' | 'ask' | 
 
 /** `ask` = the value is missing. `check` = the assistant is unsure and asks the customer to confirm it. */
 /** `fix`: asked while correcting the read-back, so the answer goes straight back to the read-back. */
-export type Asking = { key: string; mode: 'ask' | 'check'; tries?: number; fix?: boolean; /** Asked because the customer cut in to correct it: go back to the story afterwards. */ resume?: 'story' }
+export type Asking = { key: string; mode: 'ask' | 'check'; tries?: number; fix?: boolean; /** Asked because the customer cut in to correct it: go back to the story afterwards. */ resume?: 'story' | 'name' }
 
 export type ChatMessage = {
   id: number
@@ -122,7 +124,17 @@ export type AssistedRequest = {
   /** Things the staff member must check, e.g. a name that differs from the verified one. */
   staffChecks?: { key: string; said?: string; at: number }[]
   notice: { choice: NoticeChoice; at: number } | null
-  identity: { state: IdentityState; ref?: string; at?: number }
+  identity: {
+    state: IdentityState
+    ref?: string
+    at?: number
+    /** The name on the bank's record, only when the bank's check returns one. Never the customer's words. */
+    bankName?: string
+    /** A name the customer says instead of the bank's, kept for the staff member; never applied. */
+    disputedName?: string
+    /** How many times the customer has disputed it (so Assisa doesn't repeat herself). */
+    disputes?: number
+  }
   /** The customer's words, after sensitive values were removed. */
   narrative: string
   /** The customer's latest message while Assisa works out what it means (AI understanding). */

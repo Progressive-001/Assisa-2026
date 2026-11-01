@@ -26,7 +26,8 @@ export default function SendPanel({ request }: { request: AssistedRequest }) {
   // Personal, polite status messages for the customer's side of the conversation.
   const name = callName(request.values)
   const comma = name ? `, ${name}` : ''
-  const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version
+  // Confirmed by the customer, and no disputed name still waiting for the staff member's review.
+  const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version && request.identity.state !== 'needs-review'
   const actor = session?.name ?? request.staffName
   const locked = request.status === 'submitted' || request.status === 'rejected'
   const canChooseHandoff = request.status === 'draft' || (request.status === 'failed' && request.handoff === 'sandbox')

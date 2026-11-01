@@ -26,7 +26,10 @@ export type Store = {
   patch: (id: string, change: Partial<AssistedRequest>, audit?: { action: string; detail?: string; actor?: string }) => void
   setValue: (id: string, key: string, value: Omit<FieldValue, 'at' | 'by'>, actor?: string) => void
   /** The customer says something; the assistant answers. */
-  converse: (id: string, text: string) => void
+  /** `spoken`: the message came from the microphone (so a name is said back to check it). */
+  converse: (id: string, text: string, spoken?: boolean) => void
+  /** The staff member has reviewed a disputed name with the customer. */
+  reviewName: (id: string) => void
   /** The assistant says something (e.g. a status update). */
   say: (id: string, text: string) => void
   /** Record the bank's identity check result; the assistant carries on or closes. */

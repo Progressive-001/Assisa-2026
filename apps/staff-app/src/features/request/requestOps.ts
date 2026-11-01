@@ -54,22 +54,32 @@ export function withValue(r: AssistedRequest, key: string, given: Omit<FieldValu
  *  approved integration returns (`profile`) are filled in to be confirmed, not asked for again.
  *  The demo check returns no profile: there is no bank integration yet. */
 export function applyIdentity(r: AssistedRequest, state: IdentityState, ref?: string, profile?: Record<string, string>): AssistedRequest {
-  const label = { verified: 'Verified', 'not-verified': 'Not verified', unavailable: 'Check unavailable', 'not-checked': 'Not checked' }[state]
+  const label = { verified: 'Verified', 'not-verified': 'Not verified', unavailable: 'Check unavailable', 'not-checked': 'Not checked', 'needs-review': 'Needs staff review' }[state]
   let next = addAudit({ ...r, identity: { state, ref, at: Date.now() } }, 'Bank identity check (mock)', `Identity: ${label}`, ref ? `Opaque reference ${ref}` : undefined)
   if (state === 'verified') {
+    // The check confirms the person. Only a name the bank's record returns is a verified name; the
+    // name the customer said (maybe misheard) stays theirs, and correctable.
     const values = { ...next.values }
     const said = values.customerName?.value
-    const onRecord = profile?.customerName
-    if (onRecord || said) values.customerName = { ...(values.customerName ?? { source: 'system' as const }), value: onRecord ?? said!, source: onRecord ? 'system' : values.customerName!.source, verified: true, checked: true, at: Date.now() }
+    const onRecord = profile?.customerName?.trim()
+    if (onRecord) {
+      values.customerName = { value: onRecord, source: 'system', verified: true, checked: true, by: 'Bank records', at: Date.now() }
+      next = { ...next, identity: { ...next.identity, bankName: onRecord } }
+      if (said && said.toLowerCase() !== onRecord.toLowerCase()) next = { ...next, staffChecks: [...(next.staffChecks ?? []), { key: 'customerName', said, at: Date.now() }] }
+    }
     for (const [key, value] of Object.entries(profile ?? {})) {
       if (key !== 'customerName' && value && !values[key]?.value) values[key] = { value, source: 'system', by: 'Bank records', at: Date.now() }
     }
-    next = addAudit({ ...next, values }, 'Bank identity check (mock)', 'Name confirmed against the bank’s record', profile ? `${Object.keys(profile).length} details from the bank’s records` : undefined)
-    if (onRecord && said && onRecord.toLowerCase() !== said.toLowerCase()) {
-      next = { ...next, staffChecks: [...(next.staffChecks ?? []), { key: 'customerName', said, at: Date.now() }] }
-    }
+    if (profile) next = addAudit({ ...next, values }, 'Bank identity check (mock)', 'Details from the bank’s records', `${Object.keys(profile).length} details${onRecord ? ', including the name on record' : ''}`)
   }
   return applyTurn(next, afterIdentity(state, next.values))
+}
+
+/** The staff member has reviewed a disputed name with the customer (and corrected the form if needed). */
+export function resolveIdentity(r: AssistedRequest, actor: string): AssistedRequest {
+  if (r.identity.state !== 'needs-review') return r
+  const next = { ...r, identity: { ...r.identity, state: 'verified' as const }, staffChecks: (r.staffChecks ?? []).filter((c) => c.key !== 'customerName') }
+  return addAudit(next, actor, 'Name reviewed with the customer', `Name on the form: ${r.values.customerName?.value ?? ''}`)
 }
 
 /** Apply one turn of the conversation. */
@@ -89,7 +99,11 @@ export function applyTurn(r: AssistedRequest, turn: Turn): AssistedRequest {
   if (turn.narrative !== undefined) next = { ...next, narrative: turn.narrative }
   if (turn.staffCheck) {
     const check = { ...turn.staffCheck, at: Date.now() }
-    next = addAudit({ ...next, staffChecks: [...(next.staffChecks ?? []), check] }, 'Assisa assistant', 'Staff to check', `${turn.staffCheck.key} differs from the bank-verified value`)
+    const known = (next.staffChecks ?? []).some((c) => c.key === check.key && c.said === check.said)
+    next = addAudit({ ...next, staffChecks: known ? next.staffChecks : [...(next.staffChecks ?? []), check] }, 'Assisa assistant', 'Staff to review', `The customer disputes the ${turn.staffCheck.key === 'customerName' ? 'name' : turn.staffCheck.key} on the bank’s record`)
+    if (turn.staffCheck.key === 'customerName') {
+      next = { ...next, identity: { ...next.identity, state: 'needs-review', disputedName: turn.staffCheck.said ?? next.identity.disputedName, disputes: (next.identity.disputes ?? 0) + 1 } }
+    }
   }
   if (turn.otherService) next = addAudit({ ...next, otherService: turn.otherService }, 'Assisa assistant', 'Customer asked for another service', turn.otherService)
   if (turn.confirm) next = addAudit({ ...next, confirmedVersion: next.version }, 'Customer', 'Confirmed the read-back', `Version ${next.version}`)
