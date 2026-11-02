@@ -158,15 +158,29 @@ export function wordsToNumber(text: string): { value: number; heard: string } | 
     let total = 0
     let current = 0
     let used = 0
+    // The previous word was a single digit ("two" or "2"), with nothing else in this group yet.
+    let unitOnly = false
     let j = i
     for (; j < words.length; j++) {
       const w = words[j]
-      if (w in SMALL) current += SMALL[w]
-      else if (/^\d/.test(w) && used === 0) current += Number(w.replace(/,/g, ''))
-      else if (w === 'hundred') current = (current || 1) * 100
-      else if (w in SCALES) {
-        total += (current || 1) * SCALES[w]
+      if (w in SMALL) {
+        const n = SMALL[w]
+        // "Two fifty thousand", as many people say ₦250,000: a digit then a tens word means hundreds
+        // ("two fifty" = 250, "one twenty-five" = 125), not "two plus fifty".
+        if (unitOnly && n >= 10 && n < 100) current = current * 100 + n
+        else current += n
+        unitOnly = n >= 1 && n <= 9 && current === n
+      } else if (/^\d/.test(w) && used === 0) {
+        current += Number(w.replace(/,/g, ''))
+        unitOnly = current >= 1 && current <= 9
+      } else if (w === 'hundred') {
+        current = (current || 1) * 100
+        unitOnly = false
+      } else if (w in SCALES || (w === 'k' && used > 0)) {
+        // "thousand", "million", or "k" said as a word ("two fifty k")
+        total += (current || 1) * (SCALES[w] ?? 1000)
         current = 0
+        unitOnly = false
       } else if (w === 'and' && used > 0) continue
       else break
       used++

@@ -64,6 +64,11 @@ export const FAQ_GROUPS: { id: FaqGroup; title: string; lede: string }[] = [
 /** All questions, each asked once. (PRD v1.2 §7, §9, §10, §14, §17, §21, §22) */
 export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
+    group: 'pilot',
+    q: 'Can we try Assisa before we commit?',
+    a: 'Yes. Anyone can try the demo on this site, with made-up details. For your institution, we start with a trial: one type of request in 2–3 branches, about 11 weeks, using the forms and systems you already have. At the end, you decide to continue, change it or stop.',
+  },
+  {
     group: 'product',
     q: 'Does Assisa replace our core or case-management system?',
     a: 'No. Assisa is the entry layer at the front desk. Your workflow, case system and reference numbers remain yours. The pilot uses the handoff your institution approves: a printed copy of your own form, staff-mediated entry, a secure structured export, or an authorised API when your team is ready.',

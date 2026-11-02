@@ -1,9 +1,9 @@
 // Conversation like with a person: off-script answers, not understanding, handoffs, failures.
 // No services are called; where the AI takes part, its answer is written out by hand.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AssistedRequest, FieldValue } from '../../types'
-import { nextStep, respond, safeReply } from './agent'
-import { interpret, type Interpretation } from './interpret'
+import type { AssistedRequest, FieldValue } from '../../src/types'
+import { nextStep, respond, safeReply } from '../../src/features/assistant/agent'
+import { interpret, type Interpretation } from '../../src/features/assistant/interpret'
 
 const v = (value: string): FieldValue => ({ value, source: 'customer', at: 1 })
 const req = (phase: AssistedRequest['phase'], values: AssistedRequest['values'], asking: AssistedRequest['asking'] = null) =>

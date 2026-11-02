@@ -1,11 +1,11 @@
 // Corrections: ordinary details are acknowledged; corrected critical details must be confirmed
 // explicitly before anything is sent. And one steady style of acknowledgement.
 import { describe, expect, it } from 'vitest'
-import { fieldDef } from '../../data/workflow'
-import type { AssistedRequest, FieldValue } from '../../types'
-import { withCorrection } from '../request/fields'
-import { withValue } from '../request/requestOps'
-import { readback, respond } from './agent'
+import { fieldDef } from '../../src/data/workflow'
+import type { AssistedRequest, FieldValue } from '../../src/types'
+import { withCorrection } from '../../src/features/request/fields'
+import { withValue } from '../../src/features/request/requestOps'
+import { readback, respond } from '../../src/features/assistant/agent'
 
 const v = (value: string): FieldValue => ({ value, source: 'customer', at: 1 })
 const req = (phase: AssistedRequest['phase'], values: AssistedRequest['values'], asking: AssistedRequest['asking'] = null) =>

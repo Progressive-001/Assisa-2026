@@ -1,4 +1,5 @@
 import RequestTable from '../organisms/RequestTable'
+import ArrowIcon from '../atoms/ArrowIcon'
 import { useStore } from '../../app/store'
 import type { Status } from '../../types'
 
@@ -47,7 +48,7 @@ export default function DashboardScreen() {
       <section className="panel">
         <div className="panel-head">
           <h2>Recent activity</h2>
-          <button type="button" className="link" onClick={() => go({ name: 'requests' })}>All requests →</button>
+          <button type="button" className="link" onClick={() => go({ name: 'requests' })}>All requests <ArrowIcon /></button>
         </div>
         <RequestTable requests={recent} />
       </section>

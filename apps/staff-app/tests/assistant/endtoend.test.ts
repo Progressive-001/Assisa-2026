@@ -1,11 +1,11 @@
 // The whole conversation that exposed the problems, end to end, through the same state updates the
 // app uses (applyTurn, applyIdentity). Rules only, so it runs free; AI behaviour is covered elsewhere.
 import { describe, expect, it } from 'vitest'
-import type { AssistedRequest } from '../../types'
-import { submissionPayload } from '../request/payload'
-import { applyIdentity, applyTurn } from '../request/requestOps'
-import { opening, readbackCard, respond } from './agent'
-import { emailIn } from './understand'
+import type { AssistedRequest } from '../../src/types'
+import { submissionPayload } from '../../src/features/request/payload'
+import { applyIdentity, applyTurn } from '../../src/features/request/requestOps'
+import { opening, readbackCard, respond } from '../../src/features/assistant/agent'
+import { emailIn } from '../../src/features/assistant/understand'
 
 function newRequest(): AssistedRequest {
   const blank: AssistedRequest = {

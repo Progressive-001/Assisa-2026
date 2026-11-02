@@ -6,6 +6,8 @@ import RequestScreen from '../ui/screens/RequestScreen'
 import RequestsScreen from '../ui/screens/RequestsScreen'
 import { useStore } from './store'
 import { StoreProvider } from './store/StoreProvider'
+import GuestScreen from '../ui/screens/GuestScreen'
+import { isGuestPath } from '../features/guest/guest'
 
 function Screens() {
   const { session, view } = useStore()
@@ -21,6 +23,14 @@ function Screens() {
 }
 
 export default function App() {
+  // "Try the demo" on the public site: a guest space, no sign-in.
+  if (isGuestPath()) {
+    return (
+      <StoreProvider guest>
+        <GuestScreen />
+      </StoreProvider>
+    )
+  }
   return (
     <StoreProvider>
       <Screens />

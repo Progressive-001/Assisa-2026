@@ -8,14 +8,18 @@ import { needsCheck } from '../../features/request/fields'
 import { addAudit, addMessages, applyIdentity, applyTurn, resolveIdentity, withValue } from '../../features/request/requestOps'
 import { StoreContext, TIMEOUT_MS, type Store, type View } from './index'
 import type { AssistedRequest, Staff } from '../../types'
+import { setGuest } from '../../features/guest/guest'
+
+/** Who a guest is, for the request's records ("Try the demo"). */
+const GUEST: Staff = { id: 'guest', name: 'Guest demo', role: 'Guest', branch: 'Demo' }
 
 // All state lives in memory. Nothing about a request is written to localStorage, the URL,
 // or any cache, and everything is cleared on sign-out or timeout (PRD v1.2 §8, §11).
 
 let nextId = 1042
 
-export function StoreProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Staff | null>(null)
+export function StoreProvider({ children, guest = false }: { children: ReactNode; /** "Try the demo": no sign-in, one request. */ guest?: boolean }) {
+  const [session, setSession] = useState<Staff | null>(guest ? GUEST : null)
   const [requests, setRequests] = useState<AssistedRequest[]>([])
   const [view, setView] = useState<View>({ name: 'dashboard' })
   const [notice, setNotice] = useState<string | null>(null)
@@ -38,9 +42,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     window.speechSynthesis?.cancel()
   }, [])
 
-  // Inactivity timeout (PRD v1.2 §11, session timeout and safe screen lock).
+  // Inactivity timeout (PRD v1.2 §11, session timeout and safe screen lock). Not for a guest: the
+  // demo has its own time limit, and nothing real is on screen.
   useEffect(() => {
-    if (!session) return
+    if (!session || guest) return
     const touch = () => {
       lastActive.current = Date.now()
     }
@@ -55,7 +60,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       events.forEach((e) => window.removeEventListener(e, touch))
       window.clearInterval(timer)
     }
-  }, [session, signOut])
+  }, [session, signOut, guest])
 
   const go = useCallback((next: View) => {
     setView(next)
@@ -166,6 +171,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setRequests((all) => [applyTurn(blank, opening()), ...all])
     setView({ name: 'new', id })
   }, [session])
+
+  // A guest starts straight away with one new request.
+  useEffect(() => {
+    if (!guest) return
+    setGuest(true)
+    if (requests.length === 0) startRequest()
+  }, [guest, requests.length, startRequest])
 
   const discard = useCallback((id: string) => {
     window.speechSynthesis?.cancel()

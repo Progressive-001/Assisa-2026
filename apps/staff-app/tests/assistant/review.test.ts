@@ -1,9 +1,9 @@
 // P1: honest acknowledgements, required details before the review, and a calm review.
 import { describe, expect, it } from 'vitest'
-import type { AssistedRequest, FieldValue } from '../../types'
-import { applyTurn } from '../request/requestOps'
-import { nextStep, readbackCard, respond, safeReply } from './agent'
-import type { Interpretation } from './interpret'
+import type { AssistedRequest, FieldValue } from '../../src/types'
+import { applyTurn } from '../../src/features/request/requestOps'
+import { nextStep, readbackCard, respond, safeReply } from '../../src/features/assistant/agent'
+import type { Interpretation } from '../../src/features/assistant/interpret'
 
 const v = (value: string): FieldValue => ({ value, source: 'customer', at: 1 })
 const req = (phase: AssistedRequest['phase'], values: AssistedRequest['values'], asking: AssistedRequest['asking'] = null) =>

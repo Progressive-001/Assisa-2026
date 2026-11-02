@@ -1,9 +1,9 @@
 // Regressions from the user's live test (1 Nov 2026). Each one failed live; each must stay fixed.
 import { describe, expect, it } from 'vitest'
-import type { AssistedRequest, FieldValue } from '../../types'
-import { readback, readbackCard, respond } from './agent'
-import type { Interpretation } from './interpret'
-import { date, understand } from './understand'
+import type { AssistedRequest, FieldValue } from '../../src/types'
+import { readback, readbackCard, respond } from '../../src/features/assistant/agent'
+import type { Interpretation } from '../../src/features/assistant/interpret'
+import { date, understand } from '../../src/features/assistant/understand'
 
 const v = (value: string): FieldValue => ({ value, source: 'customer', at: 1 })
 const req = (phase: AssistedRequest['phase'], values: AssistedRequest['values'], asking: AssistedRequest['asking'] = null) =>
@@ -37,6 +37,26 @@ describe('1. an explicit year is kept', () => {
   })
   it('without a year, the most recent such day', () => {
     expect(date('6th of September', today)?.value).toBe('2026-09-06')
+  })
+})
+
+describe('"two fifty thousand" is ₦250,000 (2 Nov live test: it was read as ₦52,000)', () => {
+  const amountFor = (said: string) =>
+    respond(req('ask', { customerName: v('Kehinde Ogundeyi') }, { key: 'amount', mode: 'ask' }), said).values?.find((u) => u.key === 'amount')?.value.value
+  it('the ways people say it', () => {
+    expect(amountFor('two fifty thousand')).toBe('250000')
+    expect(amountFor('Two fifty thousand naira.')).toBe('250000')
+    expect(amountFor('two fifty k')).toBe('250000')
+    expect(amountFor('one twenty-five thousand')).toBe('125000')
+    expect(amountFor('two hundred and fifty thousand')).toBe('250000')
+    expect(amountFor('250,000')).toBe('250000')
+    expect(amountFor('250k')).toBe('250000')
+  })
+  it('ordinary numbers are unchanged', () => {
+    expect(amountFor('twenty five thousand')).toBe('25000')
+    expect(amountFor('fifty two thousand')).toBe('52000')
+    expect(amountFor('two thousand five hundred')).toBe('2500')
+    expect(amountFor('one million two hundred thousand')).toBe('1200000')
   })
 })
 
@@ -105,5 +125,12 @@ describe('6. the final read-back keeps private details masked', () => {
     }
     expect(shown).toContain('••••••4884')
     expect(said).toContain('ends in 4884')
+  })
+})
+
+describe('the AI’s correct reading of "two fifty thousand" is accepted', () => {
+  it('250,000 from the AI agrees with Assisa’s own reading of the words', () => {
+    const t = respond(req('ask', { customerName: v('Kehinde Ogundeyi') }, { key: 'amount', mode: 'ask' }), 'two fifty thousand', ai({ details: [{ field: 'amount', value: '250,000', is_correction: false }] }))
+    expect(t.values?.find((u) => u.key === 'amount')?.value).toMatchObject({ value: '250000', source: 'customer' })
   })
 })

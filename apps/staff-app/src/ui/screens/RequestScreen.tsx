@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import ArrowIcon from '../atoms/ArrowIcon'
 import ChatPanel from '../organisms/ChatPanel'
 import StaffPanel from '../organisms/StaffPanel'
 import StatusBadge from '../atoms/StatusBadge'
@@ -43,7 +44,7 @@ export default function RequestScreen({ id }: { id: string }) {
               <button type="button" className="link link-danger" onClick={() => discard(request.id)}>Discard</button>
             </>
           ) : (
-            <button type="button" className="link" onClick={() => go({ name: 'request', id: request.id })}>Audit trail →</button>
+            <button type="button" className="link" onClick={() => go({ name: 'request', id: request.id })}>Audit trail <ArrowIcon /></button>
           )}
         </div>
       </header>

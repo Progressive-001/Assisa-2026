@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { STAFF_APP_URL } from '../../app/config'
+import { STAFF_APP_URL, TRY_DEMO_URL } from '../../app/config'
 import { NAV, type NavEntry } from '../../data/siteNav'
 import Link from '../atoms/Link'
 import { usePathname } from '../../app/router'
@@ -164,7 +164,7 @@ export default function SiteHeader() {
 
           <div className="nav-right">
             <a className="nav-signin" href={STAFF_APP_URL}>Sign in</a>
-            <Link className="btn btn-white" to="/contact">Book a pilot</Link>
+            <a className="btn btn-white" href={TRY_DEMO_URL}>Try the demo</a>
             <button
               id="nav-burger"
               className={`nav-burger${mobileOpen ? ' is-open' : ''}`}
@@ -203,7 +203,7 @@ export default function SiteHeader() {
             )}
             <div className="mnav-actions">
               <a className="btn btn-ghost" href={STAFF_APP_URL}>Sign in</a>
-              <Link className="btn btn-primary" to="/contact" onClick={closeAll}>Book a pilot session <ArrowIcon /></Link>
+              <a className="btn btn-primary" href={TRY_DEMO_URL} onClick={closeAll}>Try the demo <ArrowIcon /></a>
             </div>
           </div>
         </div>

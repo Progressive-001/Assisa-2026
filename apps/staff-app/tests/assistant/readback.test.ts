@@ -1,11 +1,11 @@
 // P0: privacy-safe read-back. The exact value (for submission), what the screen shows and what is
 // said aloud are separate; the read-back never shows or says private details in full.
 import { describe, expect, it } from 'vitest'
-import { fieldDef } from '../../data/workflow'
-import type { AssistedRequest, FieldValue } from '../../types'
-import { submissionPayload } from '../request/payload'
-import { readback, readbackCard, respond } from './agent'
-import { present } from './answers'
+import { fieldDef } from '../../src/data/workflow'
+import type { AssistedRequest, FieldValue } from '../../src/types'
+import { submissionPayload } from '../../src/features/request/payload'
+import { readback, readbackCard, respond } from '../../src/features/assistant/agent'
+import { present } from '../../src/features/assistant/answers'
 
 const v = (value: string): FieldValue => ({ value, source: 'customer', at: 1 })
 const values = {

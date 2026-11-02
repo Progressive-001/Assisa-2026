@@ -33,7 +33,7 @@ export default function CompanyScreen() {
         lede="Assisa is building an accessibility layer between people and institutions. The institution defines the information it needs. The customer explains what they need. Assisa translates between the two."
         actions={
           <>
-            <Link className="btn btn-primary" to="/contact">Book a pilot session <ArrowIcon /></Link>
+            <Link className="btn btn-primary" to="/contact">Plan a trial <ArrowIcon /></Link>
             <Link className="btn btn-ghost" to="#roadmap">See the roadmap</Link>
           </>
         }

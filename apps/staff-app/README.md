@@ -147,12 +147,57 @@ laptop and never paid for twice. Automated tests run against a separate practice
 the server endpoints in `server/voiceProxy.ts` (`/api/voice/status`, `/api/tts`, `/api/stt`), inside
 the dev and preview servers; they never reach the browser. OpenAI doesn't train on API data by
 default (it keeps it up to 30 days for abuse checks). **Note:** OpenAI retires `gpt-4o-mini-tts` on
-6 January 2027 (replacement: its realtime models); switch before then.
+6 January 2027. Its replacement, `gpt-realtime-2.1-mini`, works only through the Realtime API (not
+`/v1/audio/speech`), so it is a change of workflow, not a one-line swap: plan it before then.
+
+**Assisa's voice (OpenAI).** One place: `server/voiceProfile.ts` holds the model, the voices and
+Assisa's speaking profile (warm, calm Nigerian English, never exaggerated; a measured pace; names,
+amounts and numbers said slowly and exactly as written). It shapes delivery only: what Assisa says
+comes from the same conversation engine for OpenAI and Gemini. Change the profile there and bump
+`CACHE` in `features/voice/tts/cloudTts.ts`. If OpenAI refuses a voice (Gleam isn't on its
+documented speech-voice list; it may be a GPT-Live voice), the line is said in Marin and the app is
+told, so Assisa never goes silent.
+
+**Comparing voices.** Voice settings → **Compare voices…** (staff only): the same eight lines
+(greeting, empathy, clarification, amount, correction, reassurance, names/dates/numbers, final
+confirmation) in Marin, Cedar, Gleam, Coral, Sage and Verse, played exactly as in a conversation,
+with the time to first sound and a 1-to-5 scorecard (naturalness, warmth, Nigerian English clarity,
+pronunciation, pacing, empathy, numbers, consistency, interruptions, overall). Credit is spent only
+when someone presses play (about 1 US cent per voice for all eight lines); each line is then kept
+on the laptop. **Use** makes a voice Assisa's; **Copy the scores** gives a table to share.
 
 Production needs the same endpoints in the real backend, and the cross-origin-isolation headers in
 `vite.config.ts` (used by private listening). A pilot still needs a bank-approved speech service (PRD
 v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail dot com"
-(`features/voice/speakable.ts`).
+(`features/voice/speakable.ts`): "ends in 2465" is said "2 4 6 5", and references like RF678910NX45 letter by letter and digit by digit.
+
+## Guest mode: "Try the demo"
+
+The public site's **Try the demo** opens `/try` in this app: a guest space, with no staff sign-in,
+where anyone tries the real Assisa (AI understanding, voice, corrections, read-back) as a bank
+customer with a complaint, using made-up details. A grey guest avatar marks guest mode; the bank's
+form fills in beside the chat (new details light up), and the bank's identity check is simulated,
+since no staff member is there. Assisa never offers a guest a staff member.
+
+- **Welcome first:** what happens in three steps, and three situations to play (a transfer that
+  didn't arrive, a double charge, an ATM that kept the cash), each with made-up details shown beside
+  the chat while they talk (`features/guest/scenarios.ts`), or "make up your own".
+- **While they talk:** a progress bar (Say hello, Explain, Check, Done), a timer ring and messages
+  left, and a one-minute warning. On a phone, the chat and the form are two tabs.
+- **A teaser, not the product:** 5 minutes or 15 messages (choosing how to talk doesn't count),
+  shown on screen. Then, or when the complaint is confirmed, the chat stops and a pop-up opens:
+  "Demo complete" (or "Time's up"), what they did (details filled, messages, time), and
+  **Get started with Assisa**, which opens a short onboarding (institution, name, role, work email,
+  the request to start with, locations to start). "See the filled form" closes the pop-up and
+  leaves a small bar with **Get started** at the bottom.
+- **Onboarding sends nothing yet:** where the details should go (an email, a Google Sheet, a CRM) is
+  not decided, and the page says so. Connect it in one place: `features/guest/onboarding.ts`.
+- **Your OpenAI credit is capped for guests:** every AI and voice request from a guest carries the
+  `X-Assisa-Guest` header, and the server allows each visitor 40 understanding, 60 voice and 30
+  listening calls an hour, and all guests together `GUEST_DAILY_LIMIT` calls a day (default 500).
+  Over a cap, Assisa carries on with her own rules and text (`server/guestLimits.ts`). The counters
+  are in memory: a production backend needs them in shared storage.
+- Code: `ui/screens/GuestScreen.tsx`, `features/guest/`, `ui/atoms/GuestAvatar.tsx`.
 
 ## Privacy and evidence safeguards
 
@@ -226,8 +271,9 @@ v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail 
   or on-device listening (private listening, Whisper), before real customers.
 
 Tests: `npm test --workspace=@assista/staff-app` runs the conversation scenarios, including the
-full conversation from the live test end to end (`endtoend.test.ts`)
-(`src/**/*.test.ts`, Vitest). They call no services and spend nothing.
+full conversation from the live test end to end (`tests/assistant/endtoend.test.ts`). All tests live
+in `tests/` (Vitest), apart from the code they check: `assistant/`, `guest/`, `voice/` and `server/`.
+They call no services and spend nothing.
 
 ## Rules it demonstrates
 
@@ -269,6 +315,7 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 | `ui/organisms/` | `Shell` (page frame), `ChatPanel`, `VoiceSettings`, `StaffPanel`, `ComplaintForm` (live and print), `SendPanel`, `PrintSheet`, `RequestTable`. |
 | `ui/screens/` | Login, Dashboard, Requests, Request (the assisted request), RequestDetail. |
 | `styles/index.css` | All styles, on the design-system tokens. |
+| `../tests/` | All tests, by area: `assistant/` (conversation scenarios, corrections, privacy, read-back), `guest/`, `voice/`, `server/` (guest caps, voice profile, refused voices). |
 
 ## Before real use
 

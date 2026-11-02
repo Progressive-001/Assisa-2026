@@ -1,4 +1,5 @@
 import ArrowIcon from '../atoms/ArrowIcon'
+import { TRY_DEMO_URL } from '../../app/config'
 import HeroDemo from './HeroDemo'
 
 type HeroSectionProps = {
@@ -19,7 +20,7 @@ export default function HeroSection({ showToast }: HeroSectionProps) {
               system you already use.
             </p>
             <div className="hero-actions">
-              <a className="btn btn-primary" href="#pilot-contact">Book a 45-minute pilot session <ArrowIcon /></a>
+              <a className="btn btn-primary" href={TRY_DEMO_URL}>Try the demo <ArrowIcon /></a>
               <a className="btn btn-ghost" href="#how">See how it works</a>
             </div>
             <div className="trust-row" aria-label="Key assurances">
