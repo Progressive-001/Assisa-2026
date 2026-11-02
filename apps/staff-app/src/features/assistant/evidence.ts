@@ -16,6 +16,8 @@ export function safeReply(reply?: string | null): string | undefined {
   if (/\b(pin|password|passcode|otp|bvn|nin|cvv|card number|token)\b/i.test(r)) return undefined
   if (/\d{4,}|https?:|www\.|@/i.test(r)) return undefined
   if (/\b(guarantee|promise|definitely|surely|will be refunded|you will (get|receive)|within \d+|in \d+ (hours|days))\b/i.test(r)) return undefined
+  // Only Assisa says something was noted, once a value is accepted: never the AI's reply.
+  if (/\b(noted|got it|recorded|saved|i(?:'|’)?ve (?:added|changed|updated|corrected|put|written|taken)|i have (?:added|changed|updated|corrected|noted))\b/i.test(r)) return undefined
   return r
 }
 

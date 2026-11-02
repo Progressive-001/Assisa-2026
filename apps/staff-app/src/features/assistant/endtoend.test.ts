@@ -117,11 +117,15 @@ describe('the full conversation recovers from every correction without restartin
     say('emmanuel.tosin3017@gmail.com')
     expect(r.values.email?.value).toBe('emmanuel.tosin3017@gmail.com')
 
-    // 17-18. The read-back again, still masked.
-    expect(r.phase).toBe('readback')
+    // 17-18. No full read-back again: a short update, the card on screen (still masked), more changes?
+    expect(r.phase).toBe('correct')
+    expect(lastSaid(r)).toMatch(/The review on your screen has been updated\. Is there anything else you’d like to change\?/)
     card = readbackCard(r.values).map((row) => row.display).join(' ')
     expect(card).toContain('••••••4884')
     expect(card).not.toContain('emmanuel.tosin3017@')
+    say('No, that’s all')
+    expect(lastSaid(r)).toMatch(/Is everything on the screen correct now\?/)
+    expect(r.confirmedVersion).toBeNull() // "that's all" is not a confirmation
 
     // 19. Confirmed.
     say('Yes, that’s correct')

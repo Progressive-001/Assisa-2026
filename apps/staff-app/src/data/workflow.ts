@@ -23,7 +23,7 @@ export const WORKFLOW: Workflow = {
     },
     { key: 'amount', simpler: 'How much money was it, in naira?', label: 'Amount', kind: 'money', route: 'ai', required: true, critical: true, question: 'How much money was involved?' },
     { key: 'txnDate', simpler: 'What day was it? For example, yesterday, or last Monday.', label: 'Transaction date', kind: 'date', route: 'ai', required: true, critical: true, question: 'And when did this happen?' },
-    { key: 'txnType', label: 'Type of transaction', kind: 'choice', route: 'ai', required: false, critical: false, inferred: true, options: ['Transfer', 'Card payment', 'ATM withdrawal', 'Bill or airtime payment', 'Other'] },
+    { key: 'txnType', label: 'Type of transaction', kind: 'choice', route: 'ai', required: true, critical: false, question: 'Was it a transfer, a card payment, an ATM withdrawal, a bill or airtime payment, or something else?', simpler: 'What kind of transaction was it? A transfer, a card payment, an ATM withdrawal, a bill or airtime payment, or something else?', options: ['Transfer', 'Card payment', 'ATM withdrawal', 'Bill or airtime payment', 'Other'] },
     {
       key: 'channel', simpler: 'Did it happen on the mobile app, on internet banking, with a USSD code, at an ATM, at a POS machine, or at a branch?',
       label: 'Where it happened',
@@ -80,3 +80,9 @@ export const SAMPLES: { label: string; text: string }[] = [
   { label: 'Renew my card', text: 'I’m here to renew my debit card.' },
   { label: 'Contains a BVN', text: 'My BVN is 22123456789. Money left my account and I don’t know why.' },
 ]
+
+/** The final review card's order, row by row in two columns:
+ *  Customer name | What happened; Amount | Transaction date; Type of transaction | Where it happened;
+ *  Transaction reference / session ID | What the customer wants; Phone number | Email address;
+ *  Home address | Account number. */
+export const REVIEW_ORDER = ['customerName', 'complaintType', 'amount', 'txnDate', 'txnType', 'channel', 'txnRef', 'resolution', 'phone', 'email', 'address', 'accountNumber']

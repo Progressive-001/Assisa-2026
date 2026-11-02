@@ -183,6 +183,7 @@ export const MENTION: Record<string, RegExp> = {
   address: /(?<!e-?mail )\b(?:home )?address\b/gi,
   amount: /\bamount\b/gi,
   txnDate: /\b(?:the )?date\b|\bthe day\b/gi,
+  txnType: /\b(?:type of (?:the )?transaction|transaction type)\b/gi,
   channel: /\bchannel\b|\bwhere it happened\b/gi,
   txnRef: /\breference\b|\bsession id\b/gi,
   complaintType: /\bwhat happened\b|\bcomplaint type\b/gi,

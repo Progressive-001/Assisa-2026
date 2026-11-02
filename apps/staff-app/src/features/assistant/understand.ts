@@ -414,7 +414,7 @@ export function referenceIn(text: string): string | undefined {
 
 /** "No", "I don't have one", "skip": for optional details. */
 export const declines = (text: string) =>
-  /^(no|nope|none|nil|skip|not really|i don'?t have( one| it| any)?|don'?t have( one| it| any)?|i have none|no email|no reference|not available|i don'?t know|i no (get|have|know)( am| one)?|no get)\b/i.test(
+  /^(no|nope|none|nil|skip|not really|not sure|no idea|i'?m not sure|i can'?t remember|i don'?t have( one| it| any)?|don'?t have( one| it| any)?|i have none|no email|no reference|not available|i don'?t know|i no (get|have|know)( am| one)?|no get)\b/i.test(
     text.replace(/[’]/g, "'").trim(),
   )
 

@@ -186,11 +186,31 @@ v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail 
   are kept beside every answer (`heard`). The type of transaction (transfer, card payment…) is
   separate from the channel (mobile app, internet banking, USSD, ATM, POS, branch), and the channel
   is only what was said.
-- **A verified identity is not overwritten.** Once the bank's check confirms the customer, the name
-  is locked: a different name from the customer goes to the staff member ("Please check: the customer
-  gave a different name …"), who can correct the form. Details the bank's approved integration returns
-  after the check are confirmed, not asked for again ("From the bank's records, I have your phone
-  number, ending in 5004. Is that still right?"); the demo check returns none (`applyIdentity`).
+- **Names and identity.** Names are kept as given: every part and accent ("Ogunde Ìkẹyìn"), a typed
+  spelling's capitals, spelled-out names ("O-G-U-N-D-E-Y-I"); the AI can't shorten one. A spoken name
+  is said back to check ("If not, please spell it…"). The identity check (the staff member's
+  "Verified" stands in for the bank's system) confirms the person, not a transcribed spelling: only
+  a name the bank's record returns is stored as verified (`identity.bankName`), apart from what the
+  customer said. If the customer disputes that name, Assisa says so once ("I have a different name
+  on the bank's record… I'll ask the staff member to review it"), once briefly, then not again; the
+  identity is "needs review", and confirming and sending wait for the staff member's "Name reviewed"
+  (`applyIdentity`, `resolveIdentity`). Details the bank's integration returns are confirmed, not
+  asked for again; the demo returns none.
+- **Honest acknowledgements.** "I've noted …" only after a value is accepted. "Not sure" gets help
+  first (the options), and only then "I'll mark it as not known"; an unclear answer gets a
+  clarifying question; the AI's suggested reply may never claim something was noted.
+- **Every required detail before the review.** The review starts only when every required detail
+  in the workflow (including the type of transaction) is there and nothing is unsure; "yes" at the
+  review with something missing asks for it; the staff's read-back button follows the same gate.
+- **A calm review.** One full read-back. A correction then gets one short line ("I've corrected the
+  email address. The review on your screen has been updated. Is there anything else you'd like to
+  change?"), the card updates in place, and "no, that's all" leads to the final confirmation, which
+  names any corrected critical detail. "That's all" alone never confirms. "What about the type of
+  transaction?" is answered, not stored.
+- **The review card** follows the reviewed order in two columns (Customer name | What happened,
+  Amount | Transaction date, Type of transaction | Where it happened, Reference | What the customer
+  wants, Phone | Email, Home address | Account number), switches to one column when the card is
+  narrow, and wraps long values inside the card (`REVIEW_ORDER`, `readbackCard`).
 - **Corrected critical details.** An ordinary detail is acknowledged ("Of course. I've corrected …") and the
   conversation carries on. A critical detail (what happened, amount, date, account number) that is
   corrected, by the customer or by staff, is marked: the read-back card shows it as "corrected" and

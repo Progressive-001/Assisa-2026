@@ -247,7 +247,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
                   You corrected the {readbackCard(request.values).filter((row) => row.corrected).map((row) => row.label.toLowerCase()).join(' and ')}. Please make sure that’s right too.
                 </p>
               )}
-              <p>Is this correct?</p>
+              <p>{request.phase === 'correct' ? 'Anything else to change?' : 'Is this correct?'}</p>
             </li>
           ) : (
             <li key={m.id} className={`msg msg-${m.from}`}>

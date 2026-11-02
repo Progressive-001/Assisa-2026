@@ -25,6 +25,7 @@ const full = {
   channel: v('Mobile app'),
   txnRef: { value: '', source: 'customer' as const, skipped: true, at: 1 },
   resolution: v('Refund or reverse it'),
+  txnType: v('Transfer'),
   address: v('123 Main Street, Ikeja'),
   accountNumber: v('2059394884'),
 }

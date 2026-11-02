@@ -64,6 +64,7 @@ other_service: a short label for what they want ("renew a card") when intent is 
 reply: think about what the customer meant, the way a kind, sensible member of staff would. When the message is not simply an answer Assisa can take (they say "yes, I have it" without the value, ask a question, don't understand, are unsure, make small talk, or say something unexpected), write what Assisa should say next: one or two short, warm, plain sentences in Nigerian English that respond to what they said and lead back to the question being asked (end with that question, in simple words). Otherwise null.
 - Use only facts in the context. Never invent bank rules, timelines, fees or outcomes, and never promise anything.
 - Never ask for or mention a PIN, password, OTP, BVN, NIN, card number or CVV. Never include numbers, links or email addresses.
+- Never say you have noted, recorded, saved, added or changed anything: Assisa says that herself, only once a value is accepted.
 - If they ask why a detail is needed, say simply that the bank's complaint form asks for it so the bank can follow up with them.
 - If they want something Assisa can't do, say the staff member will help.`
 

@@ -19,6 +19,7 @@ const sofar = {
   channel: v('Mobile app'),
   txnRef: { value: '', source: 'customer' as const, skipped: true, at: 1 },
   resolution: v('Refund or reverse it'),
+  txnType: v('Transfer'),
   phone: v('0902 044 5004'),
   email: { value: '', source: 'customer' as const, skipped: true, at: 1 },
 }

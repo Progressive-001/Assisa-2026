@@ -111,7 +111,8 @@ describe('a dispute of the bank’s name goes to staff, once, without a loop', (
   it('confirmation waits for the staff review; then it can go ahead', () => {
     let r = verified()
     r = applyTurn(r, respond(r, 'My name is Ogundeyi Kehinde Samuel'))
-    r = { ...r, phase: 'readback', values: { ...r.values, complaintType: v('Debited twice') } }
+    const rest = { complaintType: v('Debited twice'), amount: v('5000'), txnDate: v('2026-10-30'), txnType: v('Card payment'), channel: v('POS terminal'), txnRef: { value: '', source: 'customer' as const, skipped: true, at: 1 }, resolution: v('Refund or reverse it'), phone: v('0803 123 4567'), email: { value: '', source: 'customer' as const, skipped: true, at: 1 }, address: v('12 Allen Avenue, Ikeja'), accountNumber: v('0123456789') }
+    r = { ...r, phase: 'readback', values: { ...r.values, ...rest } }
     r = applyTurn(r, respond(r, 'Yes, that’s correct'))
     expect(r.confirmedVersion).toBeNull()
     expect(said(r)).toMatch(/staff member needs to review your name/)

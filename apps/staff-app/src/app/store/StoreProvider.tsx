@@ -116,7 +116,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const readBack = useCallback<Store['readBack']>(
     (id, lead) =>
       update(id, (r) => {
-        const turn = readback(r.values)
+        // The gate: ask for anything still missing or unsure before reading back.
+        const step = nextStep(r.values)
+        const turn = step.readback ? readback(r.values) : step
         return applyTurn(r, { ...turn, say: lead ? [lead, ...turn.say] : turn.say })
       }),
     [update],

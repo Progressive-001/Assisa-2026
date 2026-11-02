@@ -9,14 +9,14 @@
 // decides what Assisa says. Without it (switched off, offline, practice mode) its own rules do
 // the understanding, as before. It returns a `Turn` (what to say and what changed).
 
-import { fieldDef, LOW_CONFIDENCE, WORKFLOW } from '../../data/workflow'
+import { fieldDef, LOW_CONFIDENCE, REVIEW_ORDER, WORKFLOW } from '../../data/workflow'
 import type { AssistedRequest, Asking, FieldDef, FieldValue, IdentityState, NoticeChoice, Phase } from '../../types'
 import { display, needsCheck, withCorrection } from '../request/fields'
 import { formatDate } from '../../lib/format'
 import { complaintTypeIn, date, declines, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
-import { hint, LOST, norm, present, ORDER, parseAnswer, sayValue, yesNo, type Values, type ValueUpdate } from './answers'
+import { hint, LOST, norm, present, UNSURE, ORDER, parseAnswer, sayValue, yesNo, type Values, type ValueUpdate } from './answers'
 import {
   changeLine,
   answerPart,
@@ -166,8 +166,7 @@ export function nextStep(values: Values): Pick<Turn, 'say' | 'phase' | 'asking' 
 /** The read-back card on the customer's screen: every detail, private ones masked by policy, and
  *  corrected critical details marked for the customer to check. */
 export function readbackCard(values: Values): { key: string; label: string; display: string; corrected: boolean }[] {
-  return WORKFLOW.fields
-    .filter((f) => f.kind !== 'longtext')
+  return REVIEW_ORDER.map(fieldDef)
     .map((f) => {
       const v = values[f.key]
       const shown = v?.value && !v.skipped ? present(f, v.value).display : display(f, v)
@@ -302,6 +301,26 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
     if (before === 0) return 'I have a different name on the bank’s record. Since you’ve said it isn’t correct, I’ll ask the staff member to review it before we continue.'
     if (before === 1) return 'I understand. The staff member will review your name with you.'
     return ''
+  }
+  /** During the review, a question about one detail ("What about the type of transaction?"): say
+   *  what it is (masked if private), or ask for it if it's missing. Never stored as a value. */
+  const aboutDetail = (): Turn | undefined => {
+    const named = mentionsIn(text)
+    if (named.length !== 1 || !ABOUT.test(t) || CORRECTING.test(t)) return undefined
+    const def = named[0].def
+    const v = request.values[def.key]
+    if (!v?.value) return { ...base, ...nextStep(request.values) }
+    const said = sayValue(def, v.value)
+    const what = def.label.toLowerCase()
+    const line = said ? `The ${what} is ${def.spoken === 'masked' ? `the one ${said}` : said}.` : `Your ${what} is on the screen.`
+    return { ...base, say: [...pre, `${line} If that’s not right, just tell me the right one. Is there anything else you’d like to change?`], phase: 'correct' }
+  }
+  /** After a change during the review: ask for anything still missing or unsure (the gate);
+   *  otherwise update the card on screen and ask about other changes, without reading it all again. */
+  const reviewAfter = (merged: Values): Pick<Turn, 'say' | 'phase'> & Partial<Turn> => {
+    const step = nextStep(merged)
+    if (!step.readback) return step
+    return { say: [REVIEW_UPDATED], phase: 'correct', asking: null, readback: true }
   }
   /** The AI's fuller account of what happened, if this message added to it. */
   const storyUpdate = (): ValueUpdate[] =>
@@ -444,7 +463,7 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
         return applyCorrection(
           fix,
           (merged) =>
-            asking.fix ? { ...readback(merged), asking: null }
+            asking.fix ? reviewAfter(merged)
             : asking.mode === 'check' && merged[def.key] ? { say: [checkQuestion(def, merged[def.key])], phase: 'ask', asking }
             : { say: [def.question ?? `What is the ${def.label.toLowerCase()}?`], phase: 'ask', asking: { ...asking, tries: 0 } },
           { resume: asking.resume, fix: asking.fix },
@@ -487,6 +506,10 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
           const saysYes = read ? read.intent === 'yes' : yesNo(text) === 'yes'
           if (saysYes && def.askFor) return { ...base, say: [...pre, def.askFor], phase: 'ask', asking: { ...asking, tries: 0 } }
           const tries = (asking.tries ?? 0) + 1
+          // "Not sure" / "I don't know" for a detail the form needs: help, don't pretend it was noted.
+          if (UNSURE.test(t) && !aiReply) {
+            return { ...base, say: [...pre, `That’s okay. ${def.simpler ?? def.question ?? ''} If you don’t know it, the staff member can help you find it.`.replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
+          }
           // Something off-script (a question, "why do you need that?", an aside): the AI's checked reply.
           if (aiReply && tries <= 3) return { ...base, say: [...pre, replyThen(def.simpler ?? def.question ?? '')], phase: 'ask', asking: { ...asking, tries } }
           // They didn't understand, or it didn't work the first time: ask again in simpler words.
@@ -504,8 +527,12 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
           const v: FieldValue = { value: direct, source: 'ai-inferred', confidence: evidence, heard: read?.heard.get(def.key) ?? date(own)?.heard ?? own, at: 0 }
           return { ...base, values: [{ key: def.key, value: v }], say: [...pre, checkQuestion(def, v)], phase: 'ask', asking: { ...asking, mode: 'check', tries: 0 } }
         }
+        // "Not sure" is an answer only after the options were offered once.
+        if (direct === 'Not sure' && !asking.unsure) {
+          return { ...base, say: [...pre, `That’s okay. ${def.simpler ?? def.question ?? ''}`.trim()], phase: 'ask', asking: { ...asking, unsure: true, tries: 0 } }
+        }
         updates.push({ key: def.key, value: { value: direct, source: 'customer', heard: own.trim().slice(0, 300) } })
-        said = echo(def, direct, turnNo)
+        said = direct === 'Not sure' ? 'No problem. I’ll mark it as not known for now.' : echo(def, direct, turnNo)
       }
 
       // Keep anything else the customer volunteered for details still missing.
@@ -534,9 +561,10 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
         return { ...base, values: updates, say: [...pre, said, 'Now, tell me what happened.'], phase: 'story', asking: null }
       }
       if (asking.fix) {
-        // A correction from the read-back: go straight back to it.
-        const again = readback(merged)
-        return { ...base, values: updates, say: [...pre, 'Thank you. I’ve corrected that.', ...again.say], phase: 'readback', asking: null, readback: true }
+        // A correction during the review: say what changed, update the card, ask about more changes.
+        const after = reviewAfter(merged)
+        const line = updates[0] && updates[0].key === def.key ? correctionLines([{ def, update: updates[0] }]) : 'Thank you. I’ve corrected that.'
+        return { ...base, values: updates, say: [...pre, line, ...after.say], phase: after.phase, asking: after.asking ?? null, readback: after.readback }
       }
       return { ...base, values: updates, say: [...pre, said, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
     }
@@ -554,14 +582,22 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
 
     case 'readback': {
       const answer = read ? (read.intent === 'yes' ? 'yes' : read.intent === 'no' ? 'no' : undefined) ?? yesNo(text) : yesNo(text)
+      // "That's all", "I'm done": ask plainly, never take it as the confirmation.
+      if (DONE.test(t) && !/\b(yes|correct|right|confirm)\b/.test(t)) return { ...base, say: [...pre, 'Just to confirm: is everything on the screen correct?'], phase: 'readback' }
+      // "What about the type of transaction?": answer about that detail, don't store it as a value.
+      const about = aboutDetail()
+      if (about) return about
       if (answer === 'yes' && request.identity?.state === 'needs-review') {
         return { ...base, say: [...pre, 'Before you confirm, the staff member needs to review your name with you. Please bear with them for a moment.'], phase: 'readback' }
       }
+      // Nothing is confirmed while a required detail is missing or unsure: ask for it first.
+      const gap = answer === 'yes' ? nextStep(request.values) : undefined
+      if (gap && !gap.readback) return { ...base, ...gap, say: [...pre, ...gap.say] }
       if (answer === 'yes') {
         return { ...base, say: [...pre, named('Thank you for confirming{name}. The staff member will now send this to the bank for you.', request.values)], phase: 'confirmed', confirm: true }
       }
       const fix = fixFor(undefined, true)
-      if (fix) return applyCorrection(fix, (merged) => readback(merged), { fix: true })
+      if (fix) return applyCorrection(fix, reviewAfter, { fix: true })
       if (answer === 'no') return { ...base, say: [...pre, 'No problem. Which detail would you like to correct?'], phase: 'correct' }
       return { ...base, say: [...pre, aiReply ? replyThen('Is everything correct?') : 'Please say yes if everything is correct, or no if something needs changing.'], phase: 'readback' }
     }
@@ -570,7 +606,24 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
       // After "something is wrong": find which detail(s) from what they say (the AI's reading
       // first), and the new value if they gave it. Never guess the detail.
       const fix = guardVerified((read && aiChanges(read, request.values, undefined, true)) || correctionIn(request.values, text, undefined, { assume: true }))
-      if (fix) return applyCorrection(fix, (merged) => readback(merged), { fix: true })
+      if (fix) return applyCorrection(fix, reviewAfter, { fix: true })
+      const about = aboutDetail()
+      if (about) return about
+      // "No, that's all" (or "yes, that's correct") to "anything else?": now the final confirmation
+      // (or what's still missing). A bare "yes" means there is more to change.
+      if (DONE.test(t) || yesNo(text) === 'no' || /\b(correct|right|fine|all good|okay now)\b/.test(t)) {
+        const step = nextStep(request.values)
+        if (!step.readback) return { ...base, ...step }
+        // A corrected critical detail is named, so the customer confirms it explicitly.
+        const corrected = readbackCard(request.values).filter((row) => row.corrected).map((row) => {
+          const def = fieldDef(row.key)
+          const said = sayValue(def, request.values[row.key].value)
+          return `the ${row.label.toLowerCase()}${said ? `, now ${said}` : ''}`
+        })
+        const check = corrected.length ? ` You corrected ${corrected.join(' and ')}.` : ''
+        return { ...base, say: [...pre, `Thank you.${check} Is everything on the screen correct now?`], phase: 'readback' }
+      }
+      if (yesNo(text) === 'yes') return { ...base, say: [...pre, 'Of course. Which detail would you like to correct?'], phase: 'correct' }
       if (aiReply) return { ...base, say: [...pre, replyThen('Which detail would you like to correct?')], phase: 'correct' }
       return { ...base, say: [...pre, 'No problem. Which detail would you like to correct? You can tap it below, or say it, like “the email”.'], phase: 'correct' }
     }
@@ -579,6 +632,13 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
       return { ...base, say: [...pre, 'Please bear with me a moment. The staff member is just finishing a step.'], phase: request.phase, asking: request.asking }
   }
 }
+
+/** Said after a correction during the review, instead of reading everything again. */
+const REVIEW_UPDATED = 'The review on your screen has been updated. Is there anything else you’d like to change?'
+/** "That's all", "I'm done", "nothing else". */
+const DONE = /\b(that(?:'|’)?s all|that is all|i(?:'|’)?m done|i am done|that(?:'|’)?s it|nothing else|no more|no other|no changes?|finished)\b/
+/** A question about a detail: "What about …?", "Did you add …?", "… ?". */
+const ABOUT = /^\s*(what about|how about|and the|did you (get|add|include|put)|have you (got|added))\b|\?\s*$/
 
 /** Buttons offered when the customer says something is wrong. Tapping one says its label. */
 const CORRECTABLE: { label: string }[] = [
@@ -625,7 +685,7 @@ export function quickReplies(request: AssistedRequest): string[] {
     case 'readback':
       return ['Yes, that’s correct', 'No, something is wrong']
     case 'correct':
-      return CORRECTABLE.map((c) => c.label)
+      return ['No, that’s all', ...CORRECTABLE.map((c) => c.label)]
     case 'other':
       return ['Yes, I have a complaint', 'No, that’s all']
     case 'ask': {

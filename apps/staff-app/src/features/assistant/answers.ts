@@ -127,5 +127,8 @@ export function hint(def: FieldDef) {
   return ''
 }
 
+/** "Not sure", "I don't know", "no idea": the customer doesn't know the answer. */
+export const UNSURE = /\b(not sure|i(?:'|’)?m not sure|i don(?:'|’)?t know|no idea|can(?:'|’)?t remember|i no know|i no sure)\b/
+
 /** "I don't understand", "what do you mean?", Pidgin "I no understand": ask in simpler words. */
 export const LOST = /\b(i don'?t understand|don'?t get (it|you|what)|what do you mean|i no understand|i no hear|come again|say (it|that) again|repeat (it|that|the question))\b/
