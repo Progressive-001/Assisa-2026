@@ -6,6 +6,7 @@ import { canListen, canSpeak, useVoice } from '../../features/voice/useVoice'
 import VoiceSettings from './VoiceSettings'
 import { awaitingCustomer, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
 import { useAIStatus } from '../../features/assistant/interpret'
+import { isGuest } from '../../features/guest/guest'
 import { keepable } from '../../features/voice/keepable'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
@@ -17,7 +18,7 @@ const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(pre
 // The customer's side: a conversation with the Assisa assistant (light, large: design system Mode B).
 // Assistant messages arrive one at a time, each after a short "typing" pause, like a person.
 // With sound on, a bubble appears the moment Assisa starts saying it.
-export default function ChatPanel({ request }: { request: AssistedRequest }) {
+export default function ChatPanel({ request, locked = false }: { request: AssistedRequest; /** No more answers (a guest's demo is over). */ locked?: boolean }) {
   const { converse } = useStore()
   const voice = useVoice()
   const voiceSettings = useVoiceSettings()
@@ -54,18 +55,21 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
   const alive = useRef(true)
   const revealing = useRef(false)
 
-  const waiting = awaitingCustomer(request.phase)
+  const waiting = awaitingCustomer(request.phase) && !locked
   const choseVoice = request.notice?.choice === 'voice-or-text'
   // The mic is offered while choosing, and afterwards only if the customer chose to speak.
-  const micOffered = canListen && micAllowed(request.phase) && (request.phase === 'greet' || choseVoice)
+  const lockedRef = useRef(locked)
+  lockedRef.current = locked
+  const micOffered = !locked && canListen && micAllowed(request.phase) && (request.phase === 'greet' || choseVoice)
   // Stop listening as soon as the identity check starts.
   const stopEars = voice.stop
   useEffect(() => {
-    if (request.phase === 'identity') stopEars()
-  }, [request.phase, stopEars])
+    if (request.phase === 'identity' || locked) stopEars()
+  }, [request.phase, stopEars, locked])
   const lastAssistantId = request.chat.filter((m) => m.from === 'assistant').at(-1)?.id ?? 0
   const allShown = shownUpTo >= lastAssistantId
-  const replies = allShown ? quickReplies(request) : []
+  // A guest ("Try the demo") has no staff member beside them and no paper form: speak or type.
+  const replies = allShown ? quickReplies(request).filter((r) => !isGuest() || !/staff|paper/i.test(r)) : []
   const typingLabel = request.notice?.choice === 'staff-assisted' ? 'Staff typing for the customer' : 'Type your answer'
 
   // Assistant messages up to this id are shown without being spoken: the customer cut in.
@@ -108,7 +112,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
       // With OpenAI or private listening, the customer can cut in while Assisa is talking.
       const listenAlong = () => {
         const r = latest.current
-        if (!soundRef.current || r.notice?.choice !== 'voice-or-text' || !micAllowed(r.phase) || voice.earsOpen()) return
+        if (lockedRef.current || !soundRef.current || r.notice?.choice !== 'voice-or-text' || !micAllowed(r.phase) || voice.earsOpen()) return
         voice.listenAlong((heard) => converse(latest.current.id, heard, true), listeningHint(r), {
           talking: () => revealing.current,
           onCutIn: () => {
@@ -117,7 +121,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
           // It heard only noise: quietly listen again for their answer, without an error.
           onNothing: () => {
             const now = latest.current
-            if (alive.current && !revealing.current && !now.pending && micAllowed(now.phase) && !voice.earsOpen()) listenNow()
+            if (alive.current && !lockedRef.current && !revealing.current && !now.pending && micAllowed(now.phase) && !voice.earsOpen()) listenNow()
           },
         })
       }
@@ -174,7 +178,7 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
         }
         // Then, if the customer chose to speak, listen for their answer.
         const r = latest.current
-        if (alive.current && revealedAny && r.notice?.choice === 'voice-or-text' && canListen && micAllowed(r.phase) && !voice.earsOpen()) listenNow()
+        if (alive.current && !lockedRef.current && revealedAny && r.notice?.choice === 'voice-or-text' && canListen && micAllowed(r.phase) && !voice.earsOpen()) listenNow()
       } finally {
         revealing.current = false
         if (alive.current) setTyping(false)
@@ -318,7 +322,9 @@ export default function ChatPanel({ request }: { request: AssistedRequest }) {
               ? 'Understanding: AI (OpenAI), checked by Assisa’s rules.'
               : aiStatus.state === 'practice'
                 ? 'Understanding: Assisa’s rules (practice mode, no AI).'
-                : `AI understanding failed (${aiStatus.detail}). Assisa is using her own rules.`}
+                : aiStatus.detail?.includes('Guest limit')
+                  ? 'Understanding: Assisa’s own rules (the demo’s AI allowance is used up for now).'
+                  : `AI understanding failed (${aiStatus.detail}). Assisa is using her own rules.`}
           </p>
         )}
       </footer>

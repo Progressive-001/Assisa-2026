@@ -154,6 +154,26 @@ Production needs the same endpoints in the real backend, and the cross-origin-is
 v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail dot com"
 (`features/voice/speakable.ts`).
 
+## Guest mode: "Try the demo"
+
+The public site's **Try the demo** opens `/try` in this app: a guest space, with no staff sign-in,
+where anyone tries the real Assisa (AI understanding, voice, corrections, read-back) as a bank
+customer with a complaint, using made-up details. A ghost icon marks guest mode; the bank's form
+fills in beside the chat; the bank's identity check is simulated, since no staff member is there.
+
+- **A teaser, not the product:** 5 minutes or 15 messages (choosing how to talk doesn't count),
+  shown on screen. Then, or when the complaint is confirmed, the chat stops: "That's a taste of
+  Assisa." with **Plan a trial**, which opens a short onboarding (institution, name, role, work
+  email, the request to start with, how many locations).
+- **Onboarding sends nothing yet:** where the details should go (an email, a Google Sheet, a CRM) is
+  not decided, and the page says so. Connect it in one place: `features/guest/onboarding.ts`.
+- **Your OpenAI credit is capped for guests:** every AI and voice request from a guest carries the
+  `X-Assisa-Guest` header, and the server allows each visitor 40 understanding, 60 voice and 30
+  listening calls an hour, and all guests together `GUEST_DAILY_LIMIT` calls a day (default 500).
+  Over a cap, Assisa carries on with her own rules and text (`server/guestLimits.ts`). The counters
+  are in memory: a production backend needs them in shared storage.
+- Code: `ui/screens/GuestScreen.tsx`, `features/guest/`, `ui/atoms/GhostIcon.tsx`.
+
 ## Privacy and evidence safeguards
 
 - **Redaction first.** BVN/NIN, card numbers, PINs, OTPs and passwords are removed before anything

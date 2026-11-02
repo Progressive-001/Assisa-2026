@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
+import { guestAllowed, type GuestService } from './guestLimits.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 
 // The app's voice server: speaking (OpenAI or Google Gemini) and listening (OpenAI).
@@ -16,7 +17,7 @@ import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 // Practice mode (VOICE_MOCK=1): no provider is called and no credit is spent. Speech is a soft tone
 // and listening returns a fixed sentence, so automated tests exercise the whole path for free.
 
-export type VoiceKeys = { openai?: string; gemini?: string; mock?: boolean; understandModel?: string }
+export type VoiceKeys = { openai?: string; gemini?: string; mock?: boolean; understandModel?: string; /** All guests together, per day ("Try the demo"). */ guestDailyLimit?: number }
 
 const MAX_TEXT = 1200
 const MAX_AUDIO = 10 * 1024 * 1024 // 10 MB of WAV is minutes of speech; answers are seconds
@@ -328,6 +329,15 @@ export function voiceProxy(keys: VoiceKeys): Plugin {
         gemini: { configured: !!keys.gemini || !!keys.mock, available: keys.mock ? GEMINI_MODELS.length : ready },
         understand: { configured: !!keys.openai || !!keys.mock, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL },
       })
+    }
+    // Guests ("Try the demo") are capped per visitor and per day, before any paid call.
+    const service: GuestService | undefined = url === '/api/understand' ? 'understand' : url === '/api/tts' ? 'tts' : url === '/api/stt' ? 'stt' : undefined
+    if (service && req.headers['x-assisa-guest'] === '1') {
+      const visitor = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? 'unknown').split(',')[0].trim()
+      if (!guestAllowed(service, visitor, keys.guestDailyLimit ?? 500)) {
+        console.info(`[guest] ${service} limit reached`)
+        return json(res, 429, { error: 'Guest limit reached', status: 429, detail: 'Guest limit reached' })
+      }
     }
     if (url === '/api/understand') {
       if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })

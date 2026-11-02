@@ -1,3 +1,4 @@
+import { guestHeaders } from '../../guest/guest'
 // Listening with OpenAI's transcription model (gpt-transcribe), through the app's own /api/stt
 // endpoint. The recording (16 kHz mono, from micRecorder) is sent as a small WAV file; the server adds
 // hints for local words (naira, POS, BVN, Ikoyi…) so they come through correctly.
@@ -33,7 +34,7 @@ export async function transcribeCloud(samples: Float32Array, hint?: { expect: st
   // Tell the service what is coming ("an email address", "a phone number") and the customer's name.
   const q = new URLSearchParams({ expect: hint?.expect ?? 'general' })
   if (hint?.names.length) q.set('names', hint.names.join(',').slice(0, 120))
-  const res = await fetch(`/api/stt?${q}`, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: toWav(samples) })
+  const res = await fetch(`/api/stt?${q}`, { method: 'POST', headers: { 'Content-Type': 'audio/wav', ...guestHeaders() }, body: toWav(samples) })
   if (!res.ok) {
     // 429: no credit left or rate-limited; 503: not set up.
     if (res.status === 429 || res.status === 503) throw new ListeningUnavailable(String(res.status))
