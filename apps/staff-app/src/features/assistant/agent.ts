@@ -473,7 +473,10 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
       let said = 'Thank you.'
 
       // An optional detail the customer doesn't have.
-      const declined = read ? read.declined.has(def.key) || read.intent === 'decline' : declines(text)
+      // "I don't have one" needs the customer's own words saying so; the AI's reading alone isn't
+      // enough (a phone number given to the email question is not "no email").
+      const saysNo = declines(text) || /\b(no|not|none|nothing|don(?:'|’)?t|haven(?:'|’)?t|without|no get|i no)\b/.test(t)
+      const declined = (read ? read.declined.has(def.key) || read.intent === 'decline' : declines(text)) && saysNo
       if (!def.required && asking.mode === 'ask' && !direct && declined) {
         updates.push({ key: def.key, value: { value: '', source: 'customer', skipped: true } })
         const next = nextStep(merge(request.values, updates))

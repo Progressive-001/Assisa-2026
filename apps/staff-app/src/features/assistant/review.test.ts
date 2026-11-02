@@ -45,6 +45,12 @@ describe('no false "Noted"', () => {
     expect(valueOf(t, 'txnRef')?.skipped).toBe(true)
     expect(t.say[0]).toBe('That’s alright. We can continue without it.')
   })
+  it('the AI’s "decline" needs the customer’s own words: a phone number to the email question is not "no email"', () => {
+    const t = respond(req('ask', name, { key: 'email', mode: 'ask' }), '09020445004.', ai({ intent: 'decline', declined: ['email'] }))
+    expect(valueOf(t, 'email')).toBeUndefined()
+    expect(t.say.join(' ')).not.toMatch(/continue without it/)
+    expect(valueOf(respond(req('ask', name, { key: 'email', mode: 'ask' }), 'I no get email', ai({ intent: 'decline', declined: ['email'] })), 'email')?.skipped).toBe(true)
+  })
   it('an unclear answer gets a clarifying question, not a success', () => {
     const t = respond(req('ask', name, { key: 'amount', mode: 'ask' }), 'zzz qqq')
     expect(t.values ?? []).toHaveLength(0)
