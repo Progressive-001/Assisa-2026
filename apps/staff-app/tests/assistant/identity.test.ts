@@ -2,11 +2,11 @@
 // name is checked; "verified by the bank" is only said after a real verification with a bank name;
 // a dispute goes to staff once, without a loop, and blocks confirmation until it is reviewed.
 import { describe, expect, it } from 'vitest'
-import type { AssistedRequest, FieldValue } from '../../types'
-import { applyIdentity, applyTurn, resolveIdentity } from '../request/requestOps'
-import { opening, respond } from './agent'
-import type { Interpretation } from './interpret'
-import { nameIn } from './understand'
+import type { AssistedRequest, FieldValue } from '../../src/types'
+import { applyIdentity, applyTurn, resolveIdentity } from '../../src/features/request/requestOps'
+import { opening, respond } from '../../src/features/assistant/agent'
+import type { Interpretation } from '../../src/features/assistant/interpret'
+import { nameIn } from '../../src/features/assistant/understand'
 
 const v = (value: string): FieldValue => ({ value, source: 'customer', at: 1 })
 const ai = (o: Partial<Interpretation>): Interpretation => ({ intent: 'answer', details: [], ask_for: [], declined: [], story: null, other_service: null, reply: null, ...o })

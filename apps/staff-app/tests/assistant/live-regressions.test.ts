@@ -1,9 +1,9 @@
 // Regressions from the user's live test (1 Nov 2026). Each one failed live; each must stay fixed.
 import { describe, expect, it } from 'vitest'
-import type { AssistedRequest, FieldValue } from '../../types'
-import { readback, readbackCard, respond } from './agent'
-import type { Interpretation } from './interpret'
-import { date, understand } from './understand'
+import type { AssistedRequest, FieldValue } from '../../src/types'
+import { readback, readbackCard, respond } from '../../src/features/assistant/agent'
+import type { Interpretation } from '../../src/features/assistant/interpret'
+import { date, understand } from '../../src/features/assistant/understand'
 
 const v = (value: string): FieldValue => ({ value, source: 'customer', at: 1 })
 const req = (phase: AssistedRequest['phase'], values: AssistedRequest['values'], asking: AssistedRequest['asking'] = null) =>

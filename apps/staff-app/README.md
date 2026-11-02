@@ -271,8 +271,9 @@ since no staff member is there. Assisa never offers a guest a staff member.
   or on-device listening (private listening, Whisper), before real customers.
 
 Tests: `npm test --workspace=@assista/staff-app` runs the conversation scenarios, including the
-full conversation from the live test end to end (`endtoend.test.ts`)
-(`src/**/*.test.ts`, Vitest). They call no services and spend nothing.
+full conversation from the live test end to end (`tests/assistant/endtoend.test.ts`). All tests live
+in `tests/` (Vitest), apart from the code they check: `assistant/`, `guest/`, `voice/` and `server/`.
+They call no services and spend nothing.
 
 ## Rules it demonstrates
 
@@ -314,6 +315,7 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 | `ui/organisms/` | `Shell` (page frame), `ChatPanel`, `VoiceSettings`, `StaffPanel`, `ComplaintForm` (live and print), `SendPanel`, `PrintSheet`, `RequestTable`. |
 | `ui/screens/` | Login, Dashboard, Requests, Request (the assisted request), RequestDetail. |
 | `styles/index.css` | All styles, on the design-system tokens. |
+| `../tests/` | All tests, by area: `assistant/` (conversation scenarios, corrections, privacy, read-back), `guest/`, `voice/`, `server/` (guest caps, voice profile, refused voices). |
 
 ## Before real use
 

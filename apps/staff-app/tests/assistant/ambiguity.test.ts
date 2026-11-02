@@ -1,9 +1,9 @@
 // P0: no confident guessing. What the customer said, what Assisa (or the AI) thinks it means, and
 // what the customer confirmed are kept apart; an important unclear detail is asked about first.
 import { describe, expect, it } from 'vitest'
-import type { AssistedRequest, FieldValue } from '../../types'
-import { respond } from './agent'
-import type { Interpretation } from './interpret'
+import type { AssistedRequest, FieldValue } from '../../src/types'
+import { respond } from '../../src/features/assistant/agent'
+import type { Interpretation } from '../../src/features/assistant/interpret'
 
 const v = (value: string): FieldValue => ({ value, source: 'customer', at: 1 })
 const req = (phase: AssistedRequest['phase'], values: AssistedRequest['values'], asking: AssistedRequest['asking'] = null) =>

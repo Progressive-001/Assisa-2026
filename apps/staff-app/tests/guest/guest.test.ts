@@ -1,8 +1,8 @@
 // Guest mode: the /try address, the header the server caps on, and the onboarding checks.
 import { afterEach, describe, expect, it } from 'vitest'
-import { guestHeaders, isGuestPath, setGuest } from './guest'
-import { checkOnboarding, submitOnboarding } from './onboarding'
-import { opening } from '../assistant/agent'
+import { guestHeaders, isGuestPath, setGuest } from '../../src/features/guest/guest'
+import { checkOnboarding, submitOnboarding } from '../../src/features/guest/onboarding'
+import { opening } from '../../src/features/assistant/agent'
 
 describe('guest mode', () => {
   afterEach(() => setGuest(false))

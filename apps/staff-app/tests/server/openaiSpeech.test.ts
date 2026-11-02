@@ -1,7 +1,7 @@
 // If OpenAI's speech service refuses the chosen voice, Assisa still speaks (in marin), and says so.
 // A fake OpenAI here: no real call, no credit.
 import { beforeEach, describe, expect, it } from 'vitest'
-import { requestOpenAISpeech, resetRefusedVoices } from './voiceProxy.ts'
+import { requestOpenAISpeech, resetRefusedVoices } from '../../server/voiceProxy.ts'
 
 /** A pretend OpenAI that refuses the voices in `refuse`, and records which voices were asked for. */
 function fakeOpenAI(refuse: string[], other400 = false) {

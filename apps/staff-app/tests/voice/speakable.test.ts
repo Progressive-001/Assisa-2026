@@ -1,6 +1,6 @@
 // What Assisa's voice is given to say: the same values, written the way a person reads them aloud.
 import { describe, expect, it } from 'vitest'
-import { speakable } from './speakable'
+import { speakable } from '../../src/features/voice/speakable'
 
 describe('speakable', () => {
   it('reads amounts as naira', () => {

@@ -1,8 +1,8 @@
 // The voices the app offers are the ones the server accepts (anything else would quietly become marin).
 import { describe, expect, it } from 'vitest'
-import { OPENAI_VOICES } from '../../../server/voiceProfile.ts'
-import { CANDIDATES } from './audition'
-import { VOICES } from './tts/cloudTts'
+import { OPENAI_VOICES } from '../../server/voiceProfile.ts'
+import { CANDIDATES } from '../../src/features/voice/audition'
+import { VOICES } from '../../src/features/voice/tts/cloudTts'
 
 describe('OpenAI voices', () => {
   it('are the same in the app and on the server, gleam included', () => {
