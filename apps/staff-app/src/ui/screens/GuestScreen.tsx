@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useStore } from '../../app/store'
 import { GUEST_LIMITS } from '../../features/guest/guest'
 import { checkOnboarding, START_WITH, submitOnboarding, type Onboarding } from '../../features/guest/onboarding'
@@ -11,7 +11,7 @@ import ComplaintForm from '../organisms/ComplaintForm'
 
 // "Try the demo": a guest tries the real Assisa for a few minutes, as a bank customer with a
 // complaint, using made-up details. A welcome first (what happens, a situation to play), then the
-// chat with the bank's form filling itself beside it, then "Plan a trial".
+// chat with the bank's form filling itself beside it, then "Get started".
 
 /** Where "Back to the site" goes: the public site (the landing app). */
 const SITE_URL: string = import.meta.env.VITE_SITE_URL || (import.meta.env.DEV ? 'http://localhost:5173/' : '/')
@@ -31,7 +31,10 @@ export default function GuestScreen() {
   const [tab, setTab] = useState<'chat' | 'form'>('chat')
   const [now, setNow] = useState(() => Date.now())
   const told = useRef(false)
-  const endRef = useRef<HTMLDivElement>(null)
+  // The end of the demo: a pop-up, and once closed, a small bar that keeps "Get started" in reach.
+  const [endShown, setEndShown] = useState(false)
+  const [endClosed, setEndClosed] = useState(false)
+  const closeEnd = useCallback(() => setEndClosed(true), [])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -68,9 +71,17 @@ export default function GuestScreen() {
   const finished = request?.phase === 'confirmed' || request?.phase === 'closed'
   const over = msLeft === 0 || messagesLeft === 0 || finished
 
+  // Open the pop-up a moment after the end, so the guest first sees Assisa's last words.
   useEffect(() => {
-    if (over && stage === 'try') endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [over, stage])
+    if (!over || endShown) return
+    const t = window.setTimeout(() => setEndShown(true), finished ? 1600 : 400)
+    return () => window.clearTimeout(t)
+  }, [over, endShown, finished])
+
+  // What the guest did, for the pop-up.
+  const detailsFilled = request ? Object.entries(request.values).filter(([k, v]) => k !== 'description' && v.value).length : 0
+  const lastAt = sent.at(-1)?.at ?? startedAt ?? now
+  const taken = startedAt ? Math.min(LIMIT_MS, lastAt - startedAt) : 0
 
   if (!request) return <div className="guest" />
   if (stage === 'welcome') {
@@ -147,27 +158,81 @@ export default function GuestScreen() {
             </details>
           )}
           <ChatPanel request={request} locked={over} />
-          {over && (
-            <div className="guest-end" ref={endRef} role="region" aria-labelledby="guest-end-title">
-              <GuestAvatar size={52} />
-              <h2 id="guest-end-title">That’s a taste of Assisa.</h2>
-              <p>
-                {finished
-                  ? 'You’ve seen the whole journey: you explained in your own words, Assisa filled the bank’s form, read it back, and you confirmed it.'
-                  : 'Your demo time is up. You’ve seen how Assisa listens, fills the form and checks it with you.'}
-              </p>
-              <p className="ge-ask">Want to try it with your own forms, staff and customers?</p>
-              <div className="guest-end-actions">
-                <button type="button" className="primary" onClick={() => setStage('onboarding')}>Plan a trial →</button>
-                <a className="link" href={SITE_URL}>Back to the site</a>
-              </div>
-            </div>
-          )}
         </div>
         <aside className="guest-form" aria-label="The bank’s form, filling itself as you talk">
           <p className="guest-form-label"><span className="gf-spark" aria-hidden="true">✦</span> Watch the bank’s form fill itself as you talk</p>
           <ComplaintForm request={request} mode="live" />
         </aside>
+      </div>
+
+      {endShown && !endClosed && (
+        <DemoComplete
+          finished={finished}
+          details={detailsFilled}
+          messages={sent.length}
+          taken={taken}
+          onStart={() => setStage('onboarding')}
+          onClose={closeEnd}
+        />
+      )}
+      {endShown && endClosed && (
+        <div className="guest-endbar" role="region" aria-label="Demo finished">
+          <span><span className="ge-tick" aria-hidden="true">✓</span> Demo finished</span>
+          <button type="button" className="primary" onClick={() => setStage('onboarding')}>Get started →</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`
+
+/** The end of the demo: what the guest just did, and one clear next step. */
+function DemoComplete({ finished, details, messages, taken, onStart, onClose }: {
+  finished: boolean; details: number; messages: number; taken: number; onStart: () => void; onClose: () => void
+}) {
+  const startRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => startRef.current?.focus(), [])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <div className="ge-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="ge-card" role="dialog" aria-modal="true" aria-labelledby="ge-title">
+        <div className="ge-badge-row">
+          <span className="ge-avatar">
+            <GuestAvatar size={64} />
+            <span className={`ge-check${finished ? '' : ' is-time'}`} aria-hidden="true">
+              {finished ? (
+                <svg viewBox="0 0 24 24"><path d="M6 12.5 10.2 16.5 18 8.5" /></svg>
+              ) : '⏱'}
+            </span>
+          </span>
+        </div>
+        <p className="guest-pill">{finished ? 'Demo complete' : 'Time’s up'}</p>
+        <h2 id="ge-title">{finished ? 'Your complaint is on the bank’s form.' : 'That’s a taste of Assisa.'}</h2>
+        <p className="ge-lede">
+          {finished
+            ? 'You explained it in your own words. Assisa filled the form, checked it with you, and you confirmed it.'
+            : 'You’ve seen how Assisa listens, fills the bank’s form and checks it with you.'}
+        </p>
+
+        <dl className="ge-stats">
+          <div><dt>Details filled</dt><dd>{details}</dd></div>
+          <div><dt>Messages</dt><dd>{messages}</dd></div>
+          <div><dt>Time</dt><dd>{mmss(taken)}</dd></div>
+        </dl>
+
+        <p className="ge-ask">Now picture it at your counters, with your own forms, staff and customers.</p>
+        <button ref={startRef} type="button" className="primary ge-start" onClick={onStart}>Get started with Assisa →</button>
+        <div className="ge-more">
+          <button type="button" className="link" onClick={onClose}>See the filled form</button>
+          <span aria-hidden="true">·</span>
+          <a className="link" href={SITE_URL}>Back to the site</a>
+        </div>
       </div>
     </div>
   )
@@ -206,7 +271,7 @@ function Welcome({ onStart }: { onStart: (scenario: Scenario | null) => void }) 
   )
 }
 
-/** After the demo: a short onboarding, to plan a trial with the visitor's institution. */
+/** After the demo: a short onboarding, to get the visitor's institution started. */
 function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'thanks'; scenario: Scenario | null; onDone: () => void }) {
   const [d, setD] = useState<Onboarding>({ institution: '', name: '', role: '', email: '', startWith: START_WITH[0], locations: '2–3' })
   const [problems, setProblems] = useState<string[]>([])
@@ -234,7 +299,7 @@ function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'th
         <div className="onboard onboard-thanks">
           <GuestAvatar size={60} />
           <h1>Thank you, {d.name.split(' ')[0] || 'and welcome'}.</h1>
-          <p>We’ll plan a trial around {d.startWith.toLowerCase()} at {d.institution}: one type of request, {d.locations} locations, your own forms and systems. At the end, you decide to continue, change it or stop.</p>
+          <p>We’ll be in touch to set up Assisa for {d.startWith.toLowerCase()} at {d.institution}, on your own forms, starting in {d.locations === '1' ? 'one location' : `${d.locations} locations`}.</p>
           {!sentOk && <p className="small muted">Prototype site: these details are not sent anywhere yet.</p>}
           <a className="primary ob-back" href={SITE_URL}>Back to the site</a>
         </div>
@@ -247,18 +312,18 @@ function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'th
       <div className="onboard-wrap">
         <aside className="onboard-next">
           <GuestAvatar size={52} />
-          <h2>What happens next</h2>
+          <h2>How getting started works</h2>
           <ol>
-            <li><b>1</b><span><strong>We get in touch</strong> to agree a time with your team.</span></li>
-            <li><b>2</b><span><strong>We map one workflow together</strong> in a 45-minute session: the form, its fields, today’s process.</span></li>
-            <li><b>3</b><span><strong>You try it</strong> in 2–3 locations for about 11 weeks, then decide to continue, change it or stop.</span></li>
+            <li><b>1</b><span><strong>We get in touch</strong> within two working days to meet your team.</span></li>
+            <li><b>2</b><span><strong>We set up your first form</strong> together in a 45-minute session: its fields, your rules, today’s process.</span></li>
+            <li><b>3</b><span><strong>You go live</strong> in a few locations first, then choose a plan to roll out further.</span></li>
           </ol>
           {scenario && <p className="small muted">You just tried: {scenario.title.toLowerCase()}.</p>}
         </aside>
 
         <form className="onboard" onSubmit={submit} noValidate>
-          <h1>Plan a trial.</h1>
-          <p className="muted">Try Assisa with your own forms, staff and customers, before anything is decided.</p>
+          <h1>Get started with Assisa.</h1>
+          <p className="muted">Tell us about your institution, and we’ll set Assisa up on your own forms, with your staff and customers.</p>
           <label className="ob-field">Institution<input {...field('institution')} placeholder="e.g. Example Bank Plc or City General Hospital" autoComplete="organization" /></label>
           <div className="ob-row">
             <label className="ob-field">Your name<input {...field('name')} placeholder="e.g. Adaeze Okafor" autoComplete="name" /></label>
@@ -269,12 +334,12 @@ function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'th
             <label className="ob-field">Start with
               <select {...field('startWith')}>{START_WITH.map((s) => <option key={s}>{s}</option>)}</select>
             </label>
-            <label className="ob-field">How many locations
+            <label className="ob-field">Locations to start
               <select {...field('locations')}>{['1', '2–3', '4–10', 'More than 10'].map((s) => <option key={s}>{s}</option>)}</select>
             </label>
           </div>
           {problems.length > 0 && <ul className="ob-problems" role="alert">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-          <button type="submit" className="primary ob-submit">Plan my trial →</button>
+          <button type="submit" className="primary ob-submit">Get started →</button>
           <p className="small muted">Prototype site: submitting shows a confirmation and sends nothing yet.</p>
         </form>
       </div>

@@ -1,4 +1,4 @@
-// What a visitor tells us after trying the demo, to plan a trial with their institution.
+// What a visitor tells us after trying the demo, to get their institution started.
 //
 // Where these details go is not decided yet (an email to the team, a Google Sheet, a CRM…). Until it
 // is, nothing is sent: the page says so honestly. Connect the destination here, in one place.
@@ -10,7 +10,7 @@ export type Onboarding = {
   email: string
   /** The request they would start with, e.g. "Transaction complaints". */
   startWith: string
-  /** How many branches or locations they would trial in. */
+  /** How many branches or locations they would start in. */
   locations: string
 }
 

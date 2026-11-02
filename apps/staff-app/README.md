@@ -168,9 +168,11 @@ since no staff member is there. Assisa never offers a guest a staff member.
 - **While they talk:** a progress bar (Say hello, Explain, Check, Done), a timer ring and messages
   left, and a one-minute warning. On a phone, the chat and the form are two tabs.
 - **A teaser, not the product:** 5 minutes or 15 messages (choosing how to talk doesn't count),
-  shown on screen. Then, or when the complaint is confirmed, the chat stops: "That's a taste of
-  Assisa." with **Plan a trial**, which opens a short onboarding (institution, name, role, work
-  email, the request to start with, how many locations).
+  shown on screen. Then, or when the complaint is confirmed, the chat stops and a pop-up opens:
+  "Demo complete" (or "Time's up"), what they did (details filled, messages, time), and
+  **Get started with Assisa**, which opens a short onboarding (institution, name, role, work email,
+  the request to start with, locations to start). "See the filled form" closes the pop-up and
+  leaves a small bar with **Get started** at the bottom.
 - **Onboarding sends nothing yet:** where the details should go (an email, a Google Sheet, a CRM) is
   not decided, and the page says so. Connect it in one place: `features/guest/onboarding.ts`.
 - **Your OpenAI credit is capped for guests:** every AI and voice request from a guest carries the
