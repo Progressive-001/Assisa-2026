@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import ArrowIcon from '../atoms/ArrowIcon'
 import { useStore } from '../../app/store'
 import { GUEST_LIMITS } from '../../features/guest/guest'
 import { checkOnboarding, START_WITH, submitOnboarding, type Onboarding } from '../../features/guest/onboarding'
@@ -178,7 +179,7 @@ export default function GuestScreen() {
       {endShown && endClosed && (
         <div className="guest-endbar" role="region" aria-label="Demo finished">
           <span><span className="ge-tick" aria-hidden="true">✓</span> Demo finished</span>
-          <button type="button" className="primary" onClick={() => setStage('onboarding')}>Get started →</button>
+          <button type="button" className="primary" onClick={() => setStage('onboarding')}>Get started <ArrowIcon /></button>
         </div>
       )}
     </div>
@@ -227,7 +228,7 @@ function DemoComplete({ finished, details, messages, taken, onStart, onClose }: 
         </dl>
 
         <p className="ge-ask">Now picture it at your counters, with your own forms, staff and customers.</p>
-        <button ref={startRef} type="button" className="primary ge-start" onClick={onStart}>Get started with Assisa →</button>
+        <button ref={startRef} type="button" className="primary ge-start" onClick={onStart}>Get started with Assisa <ArrowIcon /></button>
         <div className="ge-more">
           <button type="button" className="link" onClick={onClose}>See the filled form</button>
           <span aria-hidden="true">·</span>
@@ -260,7 +261,7 @@ function Welcome({ onStart }: { onStart: (scenario: Scenario | null) => void }) 
             <button key={s.id} type="button" className="scenario" onClick={() => onStart(s)}>
               <strong>{s.title}</strong>
               <span>{s.story}</span>
-              <em>Start →</em>
+              <em>Start <ArrowIcon /></em>
             </button>
           ))}
         </div>
@@ -339,7 +340,7 @@ function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'th
             </label>
           </div>
           {problems.length > 0 && <ul className="ob-problems" role="alert">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-          <button type="submit" className="primary ob-submit">Get started →</button>
+          <button type="submit" className="primary ob-submit">Get started <ArrowIcon /></button>
           <p className="small muted">Prototype site: submitting shows a confirmation and sends nothing yet.</p>
         </form>
       </div>
