@@ -164,7 +164,7 @@ export default function SiteHeader() {
 
           <div className="nav-right">
             <a className="nav-signin" href={STAFF_APP_URL}>Sign in</a>
-            <Link className="btn btn-white" to="/contact">Book a pilot</Link>
+            <Link className="btn btn-white" to="/#demo">Try the demo</Link>
             <button
               id="nav-burger"
               className={`nav-burger${mobileOpen ? ' is-open' : ''}`}
@@ -203,7 +203,7 @@ export default function SiteHeader() {
             )}
             <div className="mnav-actions">
               <a className="btn btn-ghost" href={STAFF_APP_URL}>Sign in</a>
-              <Link className="btn btn-primary" to="/contact" onClick={closeAll}>Book a pilot session <ArrowIcon /></Link>
+              <Link className="btn btn-primary" to="/#demo" onClick={closeAll}>Try the demo <ArrowIcon /></Link>
             </div>
           </div>
         </div>

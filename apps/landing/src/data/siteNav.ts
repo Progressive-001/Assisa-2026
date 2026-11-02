@@ -81,9 +81,9 @@ export const NAV: NavEntry[] = [
     ],
     feature: {
       title: 'Bring your compliance team',
-      desc: 'A 45-minute working session to map one workflow together.',
+      desc: 'Try Assisa on one of your workflows, before anything is decided.',
       to: '/contact',
-      cta: 'Book a session',
+      cta: 'Plan a trial',
     },
   },
   { id: 'company', label: 'Company', to: '/company' },

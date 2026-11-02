@@ -65,7 +65,7 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
         lede={solution.lede}
         actions={
           <>
-            <Link className="btn btn-primary" to="/contact">{isPilot ? 'Book a pilot session' : 'Talk to us'} <ArrowIcon /></Link>
+            <Link className="btn btn-primary" to="/contact">{isPilot ? 'Plan a trial' : 'Talk to us'} <ArrowIcon /></Link>
             <Link className="btn btn-ghost" to="/">Try the live demo</Link>
           </>
         }
@@ -140,7 +140,7 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
         }
         title={isPilot ? 'Map your first workflow.' : `Shape Assisa for ${solution.name.toLowerCase()}.`}
         desc={isPilot ? 'Choose the complaint type, and we will show how Assisa would handle it.' : 'Early partners help decide which workflow comes first.'}
-        cta={isPilot ? 'Book a pilot session' : 'Talk to us'}
+        cta={isPilot ? 'Plan a trial' : 'Talk to us'}
       />
     </>
   )
@@ -156,7 +156,7 @@ export function SolutionsIndexScreen() {
         lede="Banks are our first pilot. The same assisted-service layer is designed for any institution where people must fill a form before they can get help."
         actions={
           <>
-            <Link className="btn btn-primary" to="/contact">Book a pilot session <ArrowIcon /></Link>
+            <Link className="btn btn-primary" to="/contact">Plan a trial <ArrowIcon /></Link>
             <Link className="btn btn-ghost" to="/solutions/banking">See banking</Link>
           </>
         }
