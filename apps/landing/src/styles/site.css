@@ -75,7 +75,7 @@
 @keyframes pageIn{from{opacity:0}to{opacity:1}}
 
 /* 1. Page header */
-.page-hero{padding:clamp(64px,9vh,112px) 0 clamp(40px,5vh,64px);background:radial-gradient(1000px 420px at 78% -160px,rgba(228,242,34,.07),transparent 62%),radial-gradient(700px 300px at 6% -40px,rgba(2,184,204,.045),transparent 55%);scroll-snap-align:start}
+.page-hero{padding:clamp(64px,9vh,112px) 0 clamp(40px,5vh,64px);scroll-snap-align:start}
 .page-hero h1{font-size:clamp(46px,4.3vw,70px);line-height:1.02;max-width:20ch;margin-bottom:22px}
 .page-hero h1 em{font-style:normal;color:var(--color-acid-lime)}
 .page-hero .lede{max-width:720px}

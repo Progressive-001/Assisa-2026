@@ -2,7 +2,8 @@
    Local rules below map the Hybrid Linear system to this page. */
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{background:var(--color-void);color:var(--color-mist);font-family:var(--font-sans);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+/* The top glow sits on the page itself, so it runs behind the see-through header without a seam. */
+body{background:radial-gradient(1000px 420px at 78% -52px,rgba(228,242,34,.08),transparent 62%) no-repeat,radial-gradient(700px 300px at 8% 68px,rgba(2,184,204,.05),transparent 55%) no-repeat,var(--color-void);color:var(--color-mist);font-family:var(--font-sans);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
 ::selection{background:var(--color-acid-lime);color:var(--color-void)}
 a{color:inherit;text-decoration:none}
 button{font-family:inherit}
@@ -20,7 +21,10 @@ h3{color:var(--color-paper);font-size:17px;font-weight:510;letter-spacing:-.011e
 .mono{font-family:var(--font-mono);font-size:12px;color:var(--color-fog)}
 section{padding:88px 0 12px}
 
-.nav{position:sticky;top:0;z-index:60;background:rgba(8,9,10,.92);backdrop-filter:blur(10px);border-bottom:.5px solid var(--color-graphite)}
+.nav{position:sticky;top:0;z-index:60;background:transparent;border-bottom:.5px solid transparent;transition:background-color 200ms ease,border-color 200ms ease}
+/* The background appears once the page scrolls (or a menu is open). */
+.nav.is-solid{background:rgba(8,9,10,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom-color:var(--color-graphite)}
+@media (prefers-reduced-motion:reduce){.nav{transition:none}}
 .nav-in{width:100%;max-width:1712px;margin:0 auto;padding:14px clamp(24px,2.5vw,48px);display:flex;align-items:center;gap:26px}
 .logo{font-weight:510;color:var(--color-paper);font-size:16px;letter-spacing:-.011em;display:flex;gap:9px;align-items:center}
 .logo-mark{width:22px;height:22px;border:1.5px solid var(--color-acid-lime);border-radius:6px;display:grid;place-items:center;color:var(--color-acid-lime);font-family:var(--font-mono);font-size:12px}
@@ -35,7 +39,7 @@ section{padding:88px 0 12px}
 .btn-ghost:hover{border-color:var(--color-smoke);color:var(--color-paper)}
 .btn-white{background:#fff;color:var(--color-void);border-radius:9999px;padding:8px 16px;font-size:13px}
 
-.hero{min-height:calc(100svh - 68px);display:flex;align-items:center;padding:clamp(40px,6vh,88px) 0;border-bottom:.5px solid var(--color-graphite);background:radial-gradient(1000px 420px at 78% -120px, rgba(228,242,34,.08), transparent 62%), radial-gradient(700px 300px at 8% 0%, rgba(2,184,204,.05), transparent 55%)}
+.hero{min-height:calc(100svh - 68px);display:flex;align-items:center;padding:clamp(40px,6vh,88px) 0;border-bottom:.5px solid var(--color-graphite)}
 .hero-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,4vw,72px);align-items:stretch}
 .hero-grid>div:first-child{display:flex;flex-direction:column;justify-content:center;gap:clamp(12px,2vh,24px)}
 .hero-grid>div:last-child{display:flex;flex-direction:column;justify-content:center}
