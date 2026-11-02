@@ -1,6 +1,6 @@
 // Guests can't run up the OpenAI bill: caps per visitor per hour, and for all guests per day.
 import { beforeEach, describe, expect, it } from 'vitest'
-import { guestAllowed, resetGuestLimits } from './guestLimits.ts'
+import { guestAllowed, resetGuestLimits } from '../../server/guestLimits.ts'
 
 describe('guest caps', () => {
   beforeEach(() => resetGuestLimits())

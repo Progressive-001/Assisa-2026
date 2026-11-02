@@ -1,6 +1,6 @@
 // Assisa's OpenAI voice profile: one place, applied to every line, and the same voices on both sides.
 import { describe, expect, it } from 'vitest'
-import { ASSISA_VOICE_PROFILE, DEFAULT_OPENAI_VOICE, OPENAI_VOICES, openaiInstructions, openaiVoice } from './voiceProfile.ts'
+import { ASSISA_VOICE_PROFILE, DEFAULT_OPENAI_VOICE, OPENAI_VOICES, openaiInstructions, openaiVoice } from '../../server/voiceProfile.ts'
 
 describe('Assisa’s OpenAI voice profile', () => {
   it('goes with every line, with the line’s feeling and names after it', () => {

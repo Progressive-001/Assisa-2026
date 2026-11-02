@@ -1,9 +1,9 @@
 // Conversation scenarios for the engine (agent.ts). No services are called: where the AI is part of
 // a scenario, its interpretation is written out by hand, so these run free and the same every time.
 import { describe, expect, it } from 'vitest'
-import type { AssistedRequest, FieldValue } from '../../types'
-import { micAllowed, opening, readback, respond, swapPair } from './agent'
-import type { Interpretation } from './interpret'
+import type { AssistedRequest, FieldValue } from '../../src/types'
+import { micAllowed, opening, readback, respond, swapPair } from '../../src/features/assistant/agent'
+import type { Interpretation } from '../../src/features/assistant/interpret'
 
 const v = (value: string, at = 1): FieldValue => ({ value, source: 'customer', at })
 const req = (phase: AssistedRequest['phase'], values: AssistedRequest['values'], asking: AssistedRequest['asking'] = null) =>

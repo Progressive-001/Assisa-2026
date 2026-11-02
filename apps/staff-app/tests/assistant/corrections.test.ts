@@ -1,9 +1,9 @@
 // P0: corrections at any point, to any detail, several at once, and never guessing the target.
 // Rules only here (no AI), so these run free; the AI path is covered in conversation.test.ts.
 import { describe, expect, it } from 'vitest'
-import type { AssistedRequest, FieldValue } from '../../types'
-import { respond } from './agent'
-import type { Interpretation } from './interpret'
+import type { AssistedRequest, FieldValue } from '../../src/types'
+import { respond } from '../../src/features/assistant/agent'
+import type { Interpretation } from '../../src/features/assistant/interpret'
 
 const v = (value: string): FieldValue => ({ value, source: 'customer', at: 1 })
 const req = (phase: AssistedRequest['phase'], values: AssistedRequest['values'], asking: AssistedRequest['asking'] = null) =>

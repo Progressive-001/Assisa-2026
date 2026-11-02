@@ -1,9 +1,9 @@
 // What leaves the laptop, and what is kept on it. No services are called.
 import { describe, expect, it } from 'vitest'
-import type { AssistedRequest, FieldValue } from '../../types'
-import { keepable } from '../voice/keepable'
-import { aiPayload } from './interpret'
-import { redact } from './understand'
+import type { AssistedRequest, FieldValue } from '../../src/types'
+import { keepable } from '../../src/features/voice/keepable'
+import { aiPayload } from '../../src/features/assistant/interpret'
+import { redact } from '../../src/features/assistant/understand'
 
 const v = (value: string): FieldValue => ({ value, source: 'customer', at: 1 })
 const request = {
