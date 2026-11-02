@@ -302,7 +302,7 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
             autoComplete="off"
             value={text}
             disabled={!waiting}
-            placeholder={waiting ? typingLabel : 'Waiting for the staff member…'}
+            placeholder={waiting ? typingLabel : locked ? 'The demo has ended' : 'Waiting for the staff member…'}
             onChange={(e) => setText(e.target.value)}
           />
           <button type="submit" className="chat-send" disabled={!waiting || !text.trim()}>Send</button>

@@ -40,6 +40,26 @@ describe('1. an explicit year is kept', () => {
   })
 })
 
+describe('"two fifty thousand" is ₦250,000 (2 Nov live test: it was read as ₦52,000)', () => {
+  const amountFor = (said: string) =>
+    respond(req('ask', { customerName: v('Kehinde Ogundeyi') }, { key: 'amount', mode: 'ask' }), said).values?.find((u) => u.key === 'amount')?.value.value
+  it('the ways people say it', () => {
+    expect(amountFor('two fifty thousand')).toBe('250000')
+    expect(amountFor('Two fifty thousand naira.')).toBe('250000')
+    expect(amountFor('two fifty k')).toBe('250000')
+    expect(amountFor('one twenty-five thousand')).toBe('125000')
+    expect(amountFor('two hundred and fifty thousand')).toBe('250000')
+    expect(amountFor('250,000')).toBe('250000')
+    expect(amountFor('250k')).toBe('250000')
+  })
+  it('ordinary numbers are unchanged', () => {
+    expect(amountFor('twenty five thousand')).toBe('25000')
+    expect(amountFor('fifty two thousand')).toBe('52000')
+    expect(amountFor('two thousand five hundred')).toBe('2500')
+    expect(amountFor('one million two hundred thousand')).toBe('1200000')
+  })
+})
+
 describe('2 and 3. a correction interrupts, and is never stored as the current answer', () => {
   const line = 'Oh, I think there’s a mistake. I have an email address.'
   it('rules: asked the address, the customer offers the email they skipped', () => {
@@ -105,5 +125,12 @@ describe('6. the final read-back keeps private details masked', () => {
     }
     expect(shown).toContain('••••••4884')
     expect(said).toContain('ends in 4884')
+  })
+})
+
+describe('the AI’s correct reading of "two fifty thousand" is accepted', () => {
+  it('250,000 from the AI agrees with Assisa’s own reading of the words', () => {
+    const t = respond(req('ask', { customerName: v('Kehinde Ogundeyi') }, { key: 'amount', mode: 'ask' }), 'two fifty thousand', ai({ details: [{ field: 'amount', value: '250,000', is_correction: false }] }))
+    expect(t.values?.find((u) => u.key === 'amount')?.value).toMatchObject({ value: '250000', source: 'customer' })
   })
 })

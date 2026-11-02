@@ -2,9 +2,17 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { guestHeaders, isGuestPath, setGuest } from './guest'
 import { checkOnboarding, submitOnboarding } from './onboarding'
+import { opening } from '../assistant/agent'
 
 describe('guest mode', () => {
   afterEach(() => setGuest(false))
+  it('never offers a guest a staff member (there is none in the demo)', () => {
+    setGuest(true)
+    expect(opening().say.join(' ')).toMatch(/You can speak or type\./)
+    expect(opening().say.join(' ')).not.toMatch(/staff/)
+    setGuest(false)
+    expect(opening().say.join(' ')).toMatch(/have a staff member help/)
+  })
   it('lives at …/try', () => {
     expect(isGuestPath('/try')).toBe(true)
     expect(isGuestPath('/staff/try/')).toBe(true)
