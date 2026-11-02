@@ -383,7 +383,7 @@ button.cf-tick:hover i{background:#eef0f3}
    Dark page (staff side) around the light customer chat, like the real product. */
 .guest{min-height:100vh;padding:18px 24px 40px;max-width:1440px;margin:0 auto}
 .guest-center{display:grid;place-items:center;padding-top:40px}
-.guest-avatar{flex:none;border-radius:50%;box-shadow:0 0 0 3px var(--color-carbon),0 0 0 4px var(--color-graphite)}
+.guest-avatar{flex:none;overflow:visible;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
 .guest-pill{display:inline-block;font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:var(--radius-pills);background:rgba(232,240,40,.12);color:var(--color-acid-lime);vertical-align:middle}
 
 /* Top bar: who you are, where you are, how long is left */

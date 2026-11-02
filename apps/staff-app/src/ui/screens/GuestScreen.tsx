@@ -178,7 +178,7 @@ function Welcome({ onStart }: { onStart: (scenario: Scenario | null) => void }) 
   return (
     <div className="guest guest-center">
       <div className="welcome">
-        <GuestAvatar size={68} />
+        <GuestAvatar size={96} />
         <p className="guest-pill">Guest demo · {GUEST_LIMITS.minutes} minutes</p>
         <h1>Talk to Assisa like a bank customer.</h1>
         <p className="welcome-lede">Explain a problem in your own words, by voice or by typing. Assisa fills in the bank’s complaint form for you, then checks it with you.</p>
