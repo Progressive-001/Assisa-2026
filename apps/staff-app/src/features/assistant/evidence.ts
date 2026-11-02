@@ -6,7 +6,7 @@ import type { FieldDef } from '../../types'
 import { matchOption, nameFrom, ORDER, parseAnswer, type Values, type ValueUpdate } from './answers'
 import { MENTION, type Correction } from './corrections'
 import type { Intent, Interpretation } from './interpret'
-import { complaintTypeIn, date, digitWords, type Understanding } from './understand'
+import { amountIn, complaintTypeIn, date, digitWords, type Understanding } from './understand'
 
 /** The AI's suggested reply, if it is safe to say: short, about nothing secret, with no numbers,
  *  links or promises. Assisa's rules still decide what happens next; this only words the moment. */
@@ -72,6 +72,8 @@ export function grounded(def: FieldDef, value: string, text: string, old?: strin
   }
   if (def.kind === 'email') return compact(text).includes(compact(value.split('@')[0]))
   if (def.kind === 'money') {
+    // Assisa's own reading of the words agrees ("two fifty thousand" = 250,000).
+    if (amountIn(text, true)?.value === value) return true
     const said = digitWords(text).replace(/(\d),(?=\d{3})/g, '$1')
     const numbers = (said.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
     if (!numbers.length) return /thousand|million|hundred|naira/i.test(text)

@@ -158,9 +158,15 @@ v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail 
 
 The public site's **Try the demo** opens `/try` in this app: a guest space, with no staff sign-in,
 where anyone tries the real Assisa (AI understanding, voice, corrections, read-back) as a bank
-customer with a complaint, using made-up details. A ghost icon marks guest mode; the bank's form
-fills in beside the chat; the bank's identity check is simulated, since no staff member is there.
+customer with a complaint, using made-up details. A grey guest avatar marks guest mode; the bank's
+form fills in beside the chat (new details light up), and the bank's identity check is simulated,
+since no staff member is there. Assisa never offers a guest a staff member.
 
+- **Welcome first:** what happens in three steps, and three situations to play (a transfer that
+  didn't arrive, a double charge, an ATM that kept the cash), each with made-up details shown beside
+  the chat while they talk (`features/guest/scenarios.ts`), or "make up your own".
+- **While they talk:** a progress bar (Say hello, Explain, Check, Done), a timer ring and messages
+  left, and a one-minute warning. On a phone, the chat and the form are two tabs.
 - **A teaser, not the product:** 5 minutes or 15 messages (choosing how to talk doesn't count),
   shown on screen. Then, or when the complaint is confirmed, the chat stops: "That's a taste of
   Assisa." with **Plan a trial**, which opens a short onboarding (institution, name, role, work
@@ -172,7 +178,7 @@ fills in beside the chat; the bank's identity check is simulated, since no staff
   listening calls an hour, and all guests together `GUEST_DAILY_LIMIT` calls a day (default 500).
   Over a cap, Assisa carries on with her own rules and text (`server/guestLimits.ts`). The counters
   are in memory: a production backend needs them in shared storage.
-- Code: `ui/screens/GuestScreen.tsx`, `features/guest/`, `ui/atoms/GhostIcon.tsx`.
+- Code: `ui/screens/GuestScreen.tsx`, `features/guest/`, `ui/atoms/GuestAvatar.tsx`.
 
 ## Privacy and evidence safeguards
 

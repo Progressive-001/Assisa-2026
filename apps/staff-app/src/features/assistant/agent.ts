@@ -13,6 +13,7 @@ import { fieldDef, LOW_CONFIDENCE, REVIEW_ORDER, WORKFLOW } from '../../data/wor
 import type { AssistedRequest, Asking, FieldDef, FieldValue, IdentityState, NoticeChoice, Phase } from '../../types'
 import { display, needsCheck, withCorrection } from '../request/fields'
 import { formatDate } from '../../lib/format'
+import { isGuest } from '../guest/guest'
 import { complaintTypeIn, date, declines, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
@@ -86,7 +87,7 @@ export function opening(): Turn {
   return {
     say: [
       // One short, warm opening. It still says plainly that Assisa is a digital assistant.
-      `Good ${partOfDay()}. I’m Assisa, the bank’s digital assistant, and I’m here to make this easier. You can speak, type, or have a staff member help. How would you like to continue?`,
+      `Good ${partOfDay()}. I’m Assisa, the bank’s digital assistant, and I’m here to make this easier. ${isGuest() ? 'You can speak or type.' : 'You can speak, type, or have a staff member help.'} How would you like to continue?`,
     ],
     phase: 'greet',
   }
@@ -597,7 +598,8 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
       const gap = answer === 'yes' ? nextStep(request.values) : undefined
       if (gap && !gap.readback) return { ...base, ...gap, say: [...pre, ...gap.say] }
       if (answer === 'yes') {
-        return { ...base, say: [...pre, named('Thank you for confirming{name}. The staff member will now send this to the bank for you.', request.values)], phase: 'confirmed', confirm: true }
+        const next = isGuest() ? 'In the real service, a staff member would now send this to the bank.' : 'The staff member will now send this to the bank for you.'
+        return { ...base, say: [...pre, named(`Thank you for confirming{name}. ${next}`, request.values)], phase: 'confirmed', confirm: true }
       }
       const fix = fixFor(undefined, true)
       if (fix) return applyCorrection(fix, reviewAfter, { fix: true })

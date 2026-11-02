@@ -58,11 +58,11 @@ export default function ComplaintForm({ request, mode, onEdit }: Props) {
             }}
           />
         ) : canEdit ? (
-          <button type="button" className={`cf-value${tall ? ' cf-tall' : ''}`} onClick={() => setEditing(k)} title="Correct this">
+          <button key={display(def, v)} type="button" className={`cf-value${tall ? ' cf-tall' : ''}${live && v?.value ? ' cf-pop' : ''}`} onClick={() => setEditing(k)} title="Correct this">
             {display(def, v) || (k === asked ? 'Asking now…' : '')}
           </button>
         ) : (
-          <span className={`cf-value${tall ? ' cf-tall' : ''}`}>{display(def, v)}</span>
+          <span key={display(def, v)} className={`cf-value${tall ? ' cf-tall' : ''}${live && v?.value ? ' cf-pop' : ''}`}>{display(def, v)}</span>
         )}
       </div>
     )
@@ -85,7 +85,7 @@ export default function ComplaintForm({ request, mode, onEdit }: Props) {
                 <i aria-hidden="true" />{option}
               </button>
             ) : (
-              <span key={option} className={`cf-tick${current === option ? ' is-on' : ''}`}><i aria-hidden="true" />{option}</span>
+              <span key={`${option}${current === option}`} className={`cf-tick${current === option ? ' is-on' : ''}${live && current === option ? ' cf-pop' : ''}`}><i aria-hidden="true" />{option}</span>
             ),
           )}
         </div>
