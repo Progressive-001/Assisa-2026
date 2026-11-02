@@ -18,6 +18,7 @@ const full = {
   channel: v('Mobile app'),
   txnRef: { value: '', source: 'customer' as const, skipped: true, at: 1 },
   resolution: v('Refund or reverse it'),
+  txnType: v('Transfer'),
   phone: v('0902 044 5004'),
   email: v('emmanueltosin@gmail.com'),
   address: v('27 Ojodu Bridge, Abeokuta'),
@@ -31,10 +32,16 @@ describe('corrections and confirmation', () => {
     // The first time a detail is given is not a correction.
     expect(withCorrection(fieldDef('amount'), undefined, { value: '200000', source: 'customer' }).corrected).toBeUndefined()
   })
-  it('the read-back names a corrected critical detail and asks the customer to confirm it', () => {
+  it('a critical correction during the review is acknowledged briefly, then named at the final confirmation', () => {
     const t = respond(req('readback', full), 'No, the amount is 200,000')
     expect(t.values?.[0]).toMatchObject({ key: 'amount', value: { value: '200000' } })
-    expect(t.say.join(' ')).toMatch(/You corrected the amount, now ₦200,000\. Please make sure that’s right too\. Is everything correct\?/)
+    // No full read-back again: a short line, and the card on screen is updated.
+    expect(t.say.join(' ')).toMatch(/I’ve corrected the amount to ₦200,000\. The review on your screen has been updated\. Is there anything else you’d like to change\?/)
+    expect(t.phase).toBe('correct')
+    const after = { ...full, amount: { ...v('200000'), corrected: true } }
+    const done = respond(req('correct', after), 'No, that’s all')
+    expect(done.say.join(' ')).toMatch(/You corrected the amount, now ₦200,000\. Is everything on the screen correct now\?/)
+    expect(done.phase).toBe('readback')
   })
   it('an ordinary correction is acknowledged and the conversation carries on, with nothing extra to confirm', () => {
     const t = respond(req('ask', { customerName: v('Oyerinde Emmanuel'), phone: v('0902 044 5004') }, { key: 'amount', mode: 'ask' }), 'Sorry, my phone number is 0803 123 4567')

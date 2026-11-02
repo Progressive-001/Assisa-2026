@@ -52,7 +52,9 @@ describe('the full conversation recovers from every correction without restartin
     say('Oyerinde Emmanuel')
     expect(r.phase).toBe('identity')
     r = applyIdentity(r, 'verified', 'IDV-test')
-    expect(r.values.customerName).toMatchObject({ value: 'Oyerinde Emmanuel', verified: true })
+    // The check confirms the person; with no name from the bank, the name stays the customer's own.
+    expect(r.identity.state).toBe('verified')
+    expect(r.values.customerName?.verified).toBeUndefined()
     expect(r.phase).toBe('story')
 
     // 3-4. The transfer problem, with the amount.
@@ -93,12 +95,12 @@ describe('the full conversation recovers from every correction without restartin
     say('Yes')
     expect(r.values.email).toMatchObject({ value: 'emmanueltosin3017@gmail.com', checked: true })
 
-    // 11. Address. A different name from the customer is held for staff, never applied.
+    // 11. Address. The customer corrects their own name (no name came from the bank's record).
     say('27, Olumorefẹdayo Estate, Ojodu Bridge, Abeokuta, Ogun State')
     expect(r.asking?.key).toBe('accountNumber')
     say('My full name is Oyerinde Ayomikun Samuel')
-    expect(r.values.customerName?.value).toBe('Oyerinde Emmanuel')
-    expect(r.staffChecks?.[0]).toMatchObject({ key: 'customerName', said: 'Oyerinde Ayomikun Samuel' })
+    expect(r.values.customerName?.value).toBe('Oyerinde Ayomikun Samuel')
+    expect(r.staffChecks ?? []).toHaveLength(0)
     expect(lastSaid(r)).toMatch(/account number/i)
 
     // 12-13. Account number, then the read-back, masked.
@@ -115,11 +117,15 @@ describe('the full conversation recovers from every correction without restartin
     say('emmanuel.tosin3017@gmail.com')
     expect(r.values.email?.value).toBe('emmanuel.tosin3017@gmail.com')
 
-    // 17-18. The read-back again, still masked.
-    expect(r.phase).toBe('readback')
+    // 17-18. No full read-back again: a short update, the card on screen (still masked), more changes?
+    expect(r.phase).toBe('correct')
+    expect(lastSaid(r)).toMatch(/The review on your screen has been updated\. Is there anything else you’d like to change\?/)
     card = readbackCard(r.values).map((row) => row.display).join(' ')
     expect(card).toContain('••••••4884')
     expect(card).not.toContain('emmanuel.tosin3017@')
+    say('No, that’s all')
+    expect(lastSaid(r)).toMatch(/Is everything on the screen correct now\?/)
+    expect(r.confirmedVersion).toBeNull() // "that's all" is not a confirmation
 
     // 19. Confirmed.
     say('Yes, that’s correct')
@@ -127,7 +133,7 @@ describe('the full conversation recovers from every correction without restartin
 
     // 20. The submission has every exact value.
     expect(submissionPayload(r)).toMatchObject({
-      customerName: 'Oyerinde Emmanuel',
+      customerName: 'Oyerinde Ayomikun Samuel',
       complaintType: 'Transfer not received',
       txnType: 'Transfer',
       amount: '200000',

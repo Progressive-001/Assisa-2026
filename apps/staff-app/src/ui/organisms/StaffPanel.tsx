@@ -14,7 +14,7 @@ const ID_RESULTS: { state: IdentityState; label: string }[] = [
 
 // The staff side: run the identity check, watch the form fill in, correct anything, send.
 export default function StaffPanel({ request }: { request: AssistedRequest }) {
-  const { identity, setValue, resume, readBack, converse, discard } = useStore()
+  const { identity, reviewName, setValue, resume, readBack, converse, discard } = useStore()
   const fields = WORKFLOW.fields.filter((f) => f.key !== 'description')
   const { missing, unsure } = blockers(request)
   const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version
@@ -42,6 +42,12 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
           Please check: the customer gave a different {c.key === 'customerName' ? 'name' : c.key}{c.said ? `, “${c.said}”` : ''}. Compare it with the bank’s record and correct the form if needed.
         </p>
       ))}
+      {request.identity.state === 'needs-review' && (
+        <p className="sp-line">
+          The customer can’t confirm or send until you’ve reviewed the name with them.{' '}
+          <button type="button" className="ghost" onClick={() => reviewName(request.id)}>Name reviewed</button>
+        </p>
+      )}
       {request.phase === 'identity' ? (
         <section className="sp-block sp-now">
           <h3>Check the customer’s identity</h3>

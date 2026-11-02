@@ -22,7 +22,7 @@ export function withCorrection<V extends Omit<FieldValue, 'at' | 'by'>>(def: Fie
 
 /** A critical value the AI was unsure about, not yet checked with the customer. */
 export const needsCheck = (def: FieldDef, v?: FieldValue) =>
-  !!v && def.critical && v.source === 'ai-inferred' && (v.confidence ?? 1) < LOW_CONFIDENCE && !v.checked
+  !!v && v.source === 'ai-inferred' && (v.confidence ?? 1) < LOW_CONFIDENCE && !v.checked && (def.critical || v.confidence === 0)
 
 /** What stops a request going to the customer for confirmation. */
 export function blockers(request: AssistedRequest) {
