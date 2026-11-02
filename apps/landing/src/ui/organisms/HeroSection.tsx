@@ -19,7 +19,7 @@ export default function HeroSection({ showToast }: HeroSectionProps) {
               system you already use.
             </p>
             <div className="hero-actions">
-              <a className="btn btn-primary" href="#pilot-contact">Book a 45-minute pilot session <ArrowIcon /></a>
+              <a className="btn btn-primary" href="#demo">Try the demo <ArrowIcon /></a>
               <a className="btn btn-ghost" href="#how">See how it works</a>
             </div>
             <div className="trust-row" aria-label="Key assurances">
@@ -30,7 +30,7 @@ export default function HeroSection({ showToast }: HeroSectionProps) {
             <p className="hero-note">Assisa is a working name and is now preparing its first pilot.</p>
           </div>
 
-          <div>
+          <div id="demo">
             <HeroDemo showToast={showToast} />
             <p className="mock-cap">ILLUSTRATIVE PROTOTYPE SCREENS · SYNTHETIC DATA ONLY</p>
           </div>

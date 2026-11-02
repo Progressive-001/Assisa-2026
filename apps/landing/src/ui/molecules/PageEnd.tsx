@@ -12,7 +12,7 @@ type PageEndProps = {
 }
 
 /** Every inner page ends the same way: "Up next" on the left, the call to action on the right. */
-export default function PageEnd({ next, title, desc, cta = 'Book a pilot session', to = '/contact' }: PageEndProps) {
+export default function PageEnd({ next, title, desc, cta = 'Plan a trial', to = '/contact' }: PageEndProps) {
   return (
     <section className="page-end">
       <div className="wrap">

@@ -59,7 +59,7 @@ export default function PilotScreen() {
         lede="No big launch and no new hardware. We start with one type of request in 2–3 branches, on the laptops and tablets they already have. We time your current process first, so you can see exactly what Assisa improves."
         actions={
           <>
-            <Link className="btn btn-primary" to="/contact">Book a pilot session <ArrowIcon /></Link>
+            <Link className="btn btn-primary" to="/contact">Plan a trial <ArrowIcon /></Link>
             <Link className="btn btn-ghost" to="#pilot-plan">See the timeline</Link>
           </>
         }

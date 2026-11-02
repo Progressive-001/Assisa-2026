@@ -105,7 +105,7 @@ export default function SecurityScreen() {
         lede="Assisa is designed for your security, privacy and compliance teams from day one. Here is what it does, what it never touches, and how every request can be traced."
         actions={
           <>
-            <Link className="btn btn-primary" to="/contact">Book a pilot session <ArrowIcon /></Link>
+            <Link className="btn btn-primary" to="/contact">Plan a trial <ArrowIcon /></Link>
             <Link className="btn btn-ghost" to="/faq">Read the FAQ</Link>
           </>
         }

@@ -79,7 +79,7 @@ export default function ProductScreen() {
         lede="Assisa sits between your customers and your forms. Staff guide the request, customers explain it in their own words, and Assisa turns it into the exact information your process requires, confirmed before it is sent."
         actions={
           <>
-            <Link className="btn btn-primary" to="/contact">Book a pilot session <ArrowIcon /></Link>
+            <Link className="btn btn-primary" to="/contact">Plan a trial <ArrowIcon /></Link>
             <Link className="btn btn-ghost" to="/">Try the live demo</Link>
           </>
         }
