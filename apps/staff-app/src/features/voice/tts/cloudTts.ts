@@ -22,6 +22,7 @@ export const VOICES: Record<Provider, { id: string; name: string; about: string 
     { id: 'shimmer', name: 'Shimmer', about: 'Bright' },
     { id: 'ash', name: 'Ash', about: 'Steady' },
     { id: 'verse', name: 'Verse', about: 'Lively' },
+    { id: 'gleam', name: 'Gleam', about: 'Natural' },
   ],
   gemini: [
     { id: 'Sulafat', name: 'Sulafat', about: 'Warm · female (recommended)' },
@@ -91,12 +92,13 @@ export function probeVoice(): Promise<void> {
 
 // ── Clips: one message's audio, filling in as it streams ──
 
-type Clip = { chunks: Float32Array[]; done: boolean; failed: boolean; wake: Set<() => void> }
+/** `voiceUsed`: the voice that actually spoke (OpenAI may refuse one, and the default voice says it instead). */
+export type Clip = { chunks: Float32Array[]; done: boolean; failed: boolean; wake: Set<() => void>; voiceUsed?: string }
 const clips = new Map<string, Clip>()
 
-// Bump the version whenever the voice's direction changes (server/voiceProxy.ts), so lines saved
+// Bump the version whenever the voice's direction changes (server/voiceProfile.ts), so lines saved
 // earlier aren't played beside freshly made ones in a different style. Older versions are deleted.
-const CACHE = 'assisa-voice-v3'
+const CACHE = 'assisa-voice-v4'
 try {
   void caches.keys().then((names) => names.filter((n) => n.startsWith('assisa-voice-') && n !== CACHE).forEach((n) => void caches.delete(n)))
 } catch {
@@ -163,6 +165,9 @@ async function fill(clip: Clip, id: string, provider: Provider, text: string, st
     }
     const s = voiceState.get()
     if (s.restingAt[provider] || s.lastFailed) patch({ restingAt: { ...s.restingAt, [provider]: 0 }, lastFailed: false })
+    clip.voiceUsed = res.headers.get('X-TTS-Voice') ?? voice
+    // Said in another voice: don't keep it under this voice's name, so the chosen voice is tried again later.
+    if (clip.voiceUsed !== voice) keep = false
     const reader = res.body.getReader()
     let carry: Uint8Array | null = null // an odd byte left over between network chunks
     for (;;) {

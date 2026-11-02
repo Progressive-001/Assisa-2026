@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useStoreValue } from '../../features/voice/modelStatus'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { isResting, PROVIDER_NAMES, voiceState } from '../../features/voice/tts/cloudTts'
 import { canListen, canSpeak, useVoice } from '../../features/voice/useVoice'
+import VoiceAudition from './VoiceAudition'
 import VoiceSettings from './VoiceSettings'
 import { awaitingCustomer, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
 import { useAIStatus } from '../../features/assistant/interpret'
@@ -25,6 +26,8 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
   const aiStatus = useAIStatus()
   const service = useStoreValue(voiceState)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [comparing, setComparing] = useState(false)
+  const closeCompare = useCallback(() => setComparing(false), [])
   const [text, setText] = useState('')
   // Sound on/off is remembered on this laptop, like the other voice settings.
   const sound = canSpeak && voiceSettings.sound
@@ -230,7 +233,14 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
         )}
       </header>
 
-      {settingsOpen && <VoiceSettings onPreview={(sample) => voice.speak([sample])} onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && (
+        <VoiceSettings
+          onPreview={(sample) => voice.speak([sample])}
+          onClose={() => setSettingsOpen(false)}
+          onCompare={isGuest() ? undefined : () => { voice.hush(); setSettingsOpen(false); setComparing(true) }}
+        />
+      )}
+      {comparing && <VoiceAudition onClose={closeCompare} />}
 
       <ol className="chat-list" ref={list} aria-live="polite">
         {visible.map((m) =>

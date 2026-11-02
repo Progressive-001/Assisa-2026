@@ -147,12 +147,29 @@ laptop and never paid for twice. Automated tests run against a separate practice
 the server endpoints in `server/voiceProxy.ts` (`/api/voice/status`, `/api/tts`, `/api/stt`), inside
 the dev and preview servers; they never reach the browser. OpenAI doesn't train on API data by
 default (it keeps it up to 30 days for abuse checks). **Note:** OpenAI retires `gpt-4o-mini-tts` on
-6 January 2027 (replacement: its realtime models); switch before then.
+6 January 2027. Its replacement, `gpt-realtime-2.1-mini`, works only through the Realtime API (not
+`/v1/audio/speech`), so it is a change of workflow, not a one-line swap: plan it before then.
+
+**Assisa's voice (OpenAI).** One place: `server/voiceProfile.ts` holds the model, the voices and
+Assisa's speaking profile (warm, calm Nigerian English, never exaggerated; a measured pace; names,
+amounts and numbers said slowly and exactly as written). It shapes delivery only: what Assisa says
+comes from the same conversation engine for OpenAI and Gemini. Change the profile there and bump
+`CACHE` in `features/voice/tts/cloudTts.ts`. If OpenAI refuses a voice (Gleam isn't on its
+documented speech-voice list; it may be a GPT-Live voice), the line is said in Marin and the app is
+told, so Assisa never goes silent.
+
+**Comparing voices.** Voice settings → **Compare voices…** (staff only): the same eight lines
+(greeting, empathy, clarification, amount, correction, reassurance, names/dates/numbers, final
+confirmation) in Marin, Cedar, Gleam, Coral, Sage and Verse, played exactly as in a conversation,
+with the time to first sound and a 1-to-5 scorecard (naturalness, warmth, Nigerian English clarity,
+pronunciation, pacing, empathy, numbers, consistency, interruptions, overall). Credit is spent only
+when someone presses play (about 1 US cent per voice for all eight lines); each line is then kept
+on the laptop. **Use** makes a voice Assisa's; **Copy the scores** gives a table to share.
 
 Production needs the same endpoints in the real backend, and the cross-origin-isolation headers in
 `vite.config.ts` (used by private listening). A pilot still needs a bank-approved speech service (PRD
 v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail dot com"
-(`features/voice/speakable.ts`).
+(`features/voice/speakable.ts`): "ends in 2465" is said "2 4 6 5", and references like RF678910NX45 letter by letter and digit by digit.
 
 ## Guest mode: "Try the demo"
 

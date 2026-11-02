@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { guestAllowed, type GuestService } from './guestLimits.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
+import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
 
 // The app's voice server: speaking (OpenAI or Google Gemini) and listening (OpenAI).
 // API keys stay here, on the server side; the browser only ever calls these endpoints:
@@ -26,11 +27,8 @@ const MAX_AUDIO = 10 * 1024 * 1024 // 10 MB of WAV is minutes of speech; answers
 
 const OPENAI_TTS = 'https://api.openai.com/v1/audio/speech'
 const OPENAI_STT = 'https://api.openai.com/v1/audio/transcriptions'
-// gpt-4o-mini-tts is OpenAI's expressive model (it follows tone and accent instructions). OpenAI
-// retires it on 6 January 2027 in favour of its realtime models: switch before then.
-const OPENAI_TTS_MODEL = 'gpt-4o-mini-tts'
+// The speaking model, voices and Assisa's delivery are in voiceProfile.ts.
 const OPENAI_STT_MODEL = 'gpt-transcribe'
-const OPENAI_VOICES = new Set(['marin', 'cedar', 'coral', 'sage', 'ballad', 'shimmer', 'ash', 'verse'])
 
 const GEMINI_API = 'https://generativelanguage.googleapis.com/v1beta/interactions'
 // Gemini voice models, best first. On the free tier each has its own small daily allowance
@@ -111,24 +109,36 @@ async function pipe(body: ReadableStream<Uint8Array>, req: IncomingMessage, res:
 
 // ── Speaking: OpenAI ──
 
+/** Voices OpenAI's speech service refused (e.g. a voice only offered in GPT-Live). In memory: a restart tries again. */
+const refusedVoices = new Set<string>()
+export const resetRefusedVoices = () => refusedVoices.clear()
+
+/** Ask OpenAI to say a line. If it refuses the chosen voice itself (400, unknown voice), the line is
+ *  said in the default voice instead, so Assisa never goes silent; `voice` says which one spoke. */
+export async function requestOpenAISpeech(key: string, text: string, voice: string, instructions: string, send: typeof fetch = fetch): Promise<{ upstream: Response | null; voice: string }> {
+  const ask = (v: string) =>
+    send(OPENAI_TTS, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: OPENAI_TTS_MODEL, input: text, voice: v, instructions, response_format: 'pcm' }),
+    }).catch(() => null)
+  const chosen = openaiVoice(voice)
+  if (chosen !== DEFAULT_OPENAI_VOICE && !refusedVoices.has(chosen)) {
+    const upstream = await ask(chosen)
+    if (upstream?.status !== 400) return { upstream, voice: chosen }
+    const detail = await upstream.text().catch(() => '')
+    if (!/voice/i.test(detail)) return { upstream: new Response(detail, { status: 400 }), voice: chosen }
+    refusedVoices.add(chosen)
+  }
+  return { upstream: await ask(DEFAULT_OPENAI_VOICE), voice: DEFAULT_OPENAI_VOICE }
+}
+
 async function speakOpenAI(key: string, text: string, style: string, voice: string, pronounce: string, req: IncomingMessage, res: ServerResponse) {
   const started = Date.now()
-  // The voice's direction: tone from the message (tone.ts), plus a steady accent and pace.
-  const instructions = [
-    'Voice: a warm, experienced customer-care officer at a Nigerian bank, talking to a customer face to face across the counter. Sound like a real person in a real conversation, not an announcement or a recording: relaxed, kind and attentive, with a gentle smile in the voice.',
-    'Delivery: natural breaths between phrases, slight rises and falls in pitch, small pauses after "Okay", "Alright" and "So". Slow down a little and say amounts, dates and numbers clearly; numbers written digit by digit are read digit by digit.',
-    'Accent: warm, natural Nigerian English.',
-    'Consistency: this is one person speaking throughout one conversation. Keep exactly the same voice, accent, pitch, speed and loudness in every line; only the warmth may shift a little with the feeling below. Never act, exaggerate or change character.',
-    style && `Feeling for this line (subtle): ${style}.`,
-    pronounce && `Pronunciation: ${pronounce}`,
-  ]
-    .filter(Boolean)
-    .join(' ')
-  const upstream = await fetch(OPENAI_TTS, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: OPENAI_TTS_MODEL, input: text, voice: OPENAI_VOICES.has(voice) ? voice : 'marin', instructions, response_format: 'pcm' }),
-  }).catch(() => null)
+  // Assisa's voice profile, plus this line's feeling (tone.ts) and how to say its names.
+  const instructions = openaiInstructions(style, pronounce)
+  const { upstream, voice: spoke } = await requestOpenAISpeech(key, text, voice, instructions)
+  res.setHeader('X-TTS-Voice', spoke)
   if (!upstream?.ok || !upstream.body) {
     const status = upstream?.status ?? 0
     const detail = upstream ? (await upstream.text().catch(() => '')).slice(0, 400) : 'network error'

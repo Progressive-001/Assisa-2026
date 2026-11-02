@@ -44,6 +44,12 @@ export function speakable(text: string): string {
       .replace(/₦\s?(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)/g, '$1 naira')
       // References like "FT2345678" or "SBX-40217": letters one by one, then the digits.
       .replace(/\b([A-Z]{1,6})-?(\d{3,})\b/g, (_, letters: string, digits: string) => `${letters.split('').join(' ')}, ${spellDigits(digits)}`)
+      // Mixed references like "RF678910NX45": each run of letters, then of digits, one by one.
+      .replace(/\b(?=[A-Z\d]*[A-Z])(?=[A-Z\d]*\d)[A-Z\d]{6,}\b/g, (ref) =>
+        (ref.match(/[A-Z]+|\d+/g) ?? []).map((part) => (/\d/.test(part) ? spellDigits(part) : part.split('').join(' '))).join(', '),
+      )
+      // The last four digits of a masked number, one by one: "ends in 4302" → "ends in 4 3 0 2".
+      .replace(/\b(end(?:s|ing) in )(\d{4})\b/gi, (_, lead: string, digits: string) => `${lead}${digits.split('').join(' ')}`)
       // Phone and account numbers: any run of 5+ digits (spaces or dashes allowed), not part of an amount.
       .replace(/(?<![\d,.])\d(?:[ -]?\d){4,}(?![\d,])/g, (run) => spellDigits(run))
       .replace(/[•“”]/g, '')
