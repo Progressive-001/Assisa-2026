@@ -7,6 +7,8 @@ import { isResting, PROVIDER_NAMES, VOICES, voiceState, type Provider } from '..
 type Props = {
   onPreview: (text: string) => void
   onClose: () => void
+  /** Staff only: open the side-by-side comparison of OpenAI voices. */
+  onCompare?: () => void
 }
 
 const SAMPLE = 'Good morning. I’m Assisa, the bank’s digital assistant, and I’m here to make this easier.'
@@ -25,7 +27,7 @@ const ABOUT: Record<Provider, { title: string; tag: string; note: string }> = {
 }
 
 // Voice settings for this laptop: which voice Assisa speaks with, and how it listens.
-export default function VoiceSettings({ onPreview, onClose }: Props) {
+export default function VoiceSettings({ onPreview, onClose, onCompare }: Props) {
   const settings = useVoiceSettings()
   const service = useStoreValue(voiceState)
   const whisper = useStoreValue(whisperStatus)
@@ -71,7 +73,10 @@ export default function VoiceSettings({ onPreview, onClose }: Props) {
         >
           {VOICES[chosen].map((v) => <option key={v.id} value={v.id}>{v.name}: {v.about}</option>)}
         </select>
-        <button type="button" className="vs-preview" disabled={!ready} onClick={() => onPreview(SAMPLE)}>▶ Hear a sample</button>
+        <div className="vs-actions">
+          <button type="button" className="vs-preview" disabled={!ready} onClick={() => onPreview(SAMPLE)}>▶ Hear a sample</button>
+          {onCompare && <button type="button" className="vs-preview" onClick={onCompare}>Compare voices…</button>}
+        </div>
         <p className="vs-note">No fallback voice: if the chosen voice can’t speak, Assisa’s messages appear as text.</p>
       </fieldset>
 
