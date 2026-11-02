@@ -325,7 +325,9 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
 
 /** Vite plugin: serves the voice endpoints from the dev and preview servers. */
 export function voiceProxy(keys: VoiceKeys): Plugin {
-  const fail = (res: ServerResponse) => () => {
+  const fail = (res: ServerResponse) => (e: unknown) => {
+    // The code's error only (never what the customer said).
+    console.error(`[voice] error: ${e instanceof Error ? e.message : String(e)}`)
     if (!res.headersSent) json(res, 500, { error: 'Voice service error' })
     else res.end()
   }
