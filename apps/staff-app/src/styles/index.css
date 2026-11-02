@@ -428,12 +428,30 @@ button.cf-tick:hover i{background:#eef0f3}
 @keyframes cfPop{0%{background:rgba(232,240,40,.55);box-shadow:0 0 0 6px rgba(232,240,40,.25)}100%{background:transparent;box-shadow:0 0 0 0 transparent}}
 .cf-live .cf-pop{animation:cfPop 1.6s ease-out;border-radius:6px}
 
-/* The end of the demo, below the chat (it never covers the conversation) */
-.guest-end{background:var(--color-obsidian);color:var(--color-mist);border-radius:var(--radius-cards);box-shadow:0 18px 50px rgba(0,0,0,.35),inset 0 0 0 1px var(--color-graphite);padding:24px;text-align:center;display:grid;justify-items:center;gap:8px;animation:fadeUp .4s ease}
-.guest-end h2{font-size:22px;color:var(--color-bone)}
-.ge-ask{color:var(--color-bone);font-weight:510}
-.guest-end-actions{display:flex;justify-content:center;align-items:center;gap:18px;flex-wrap:wrap;margin-top:6px}
-@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* The end of the demo: a pop-up over the page, then a small bar that keeps "Get started" in reach */
+.ge-overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(6,7,9,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:geFade .25s ease}
+.ge-card{position:relative;width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;text-align:center;display:grid;justify-items:center;gap:12px;padding:30px 30px 24px;border-radius:22px;color:var(--color-mist);background:radial-gradient(120% 60% at 50% 0%,rgba(232,240,40,.13),transparent 60%),var(--color-obsidian);box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 0 0 1px var(--color-graphite);animation:gePop .35s cubic-bezier(.2,.9,.3,1.2)}
+.ge-avatar{position:relative;display:inline-block}
+.ge-check{position:absolute;right:-6px;bottom:2px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--color-acid-lime);color:var(--color-acid-lime-text);box-shadow:0 0 0 3px var(--color-obsidian);font-size:14px}
+.ge-check.is-time{background:var(--color-amber)}
+.ge-check svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:20;stroke-dashoffset:20;animation:geDraw .45s .35s ease-out forwards}
+.ge-card h2{font-size:clamp(22px,3vw,27px);line-height:1.2;color:var(--color-bone);letter-spacing:-.01em}
+.ge-lede{max-width:420px}
+.ge-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;margin:6px 0 2px}
+.ge-stats div{background:var(--color-carbon);border-radius:14px;padding:12px 8px;box-shadow:inset 0 0 0 1px var(--color-graphite)}
+.ge-stats dt{font-size:11px;font-family:var(--font-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--color-fog)}
+.ge-stats dd{font-size:26px;font-weight:590;color:var(--color-bone);font-family:var(--font-mono);margin-top:2px}
+.ge-ask{color:var(--color-bone);font-weight:510;max-width:400px}
+.ge-start{width:100%;padding:15px 18px;font-size:17px;border-radius:14px;box-shadow:0 10px 30px rgba(232,240,40,.25)}
+.ge-more{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;color:var(--color-fog);font-size:14px}
+.guest-endbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:16px;padding:8px 8px 8px 18px;border-radius:var(--radius-pills);background:var(--color-obsidian);box-shadow:0 14px 40px rgba(0,0,0,.5),inset 0 0 0 1px var(--color-graphite);color:var(--color-bone);font-size:15px;white-space:nowrap;animation:geUp .3s ease}
+.guest-endbar .primary{border-radius:var(--radius-pills);padding:10px 18px}
+.ge-tick{color:var(--color-acid-lime);margin-right:4px}
+.guest:has(.guest-endbar){padding-bottom:96px}
+@keyframes geFade{from{opacity:0}to{opacity:1}}
+@keyframes gePop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes geUp{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translateX(-50%)}}
+@keyframes geDraw{to{stroke-dashoffset:0}}
 
 /* Welcome */
 .welcome{width:min(760px,100%);text-align:center;display:grid;justify-items:center;gap:14px}
@@ -487,5 +505,10 @@ button.cf-tick:hover i{background:#eef0f3}
   .guest .chat,.guest .has-role .chat{height:70vh;min-height:420px}
   .welcome-steps,.welcome-scenarios,.onboard-wrap,.ob-row{grid-template-columns:1fr}
   .guest-center{padding-top:16px}
+  .ge-overlay{place-items:end stretch;padding:0}
+  .ge-card{width:100%;border-radius:22px 22px 0 0;padding:26px 18px 22px;max-height:92vh;animation:geSheet .35s cubic-bezier(.2,.9,.3,1)}
+  .ge-stats dd{font-size:22px}
+  .guest-endbar{left:12px;right:12px;transform:none;justify-content:space-between;animation:none}
 }
-@media (prefers-reduced-motion:reduce){.cf-live .cf-pop,.guest-end{animation:none}.scenario{transition:none}}
+@keyframes geSheet{from{transform:translateY(100%)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.cf-live .cf-pop,.ge-overlay,.ge-card,.guest-endbar{animation:none}.ge-check svg{animation:none;stroke-dashoffset:0}.scenario{transition:none}}
