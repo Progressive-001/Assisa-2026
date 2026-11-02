@@ -15,6 +15,14 @@ npm run build:landing      # type-check + production build
 npm run dev -- --port 5175
 ```
 
+## Calls to action: try first
+
+- **Try the demo** (header, hero) opens the guest space in the staff app (`TRY_DEMO_URL` in
+  `src/app/config.ts`: the staff app's address + `try`; set `VITE_STAFF_APP_URL` per deployment).
+  Visitors try the real assistant for a few minutes with made-up details, then can plan a trial.
+- **Plan a trial** (every page's main button) leads to the Contact page.
+- The home page ends with the key questions (FAQ), starting with "Can we try Assisa before we commit?".
+
 ## Content discipline (from PRD v1.2 — do not weaken)
 
 - It proposes a **pilot**; it never claims a live or certified banking product.

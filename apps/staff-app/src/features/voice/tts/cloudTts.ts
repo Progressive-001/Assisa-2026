@@ -1,5 +1,6 @@
 import { createStore } from '../modelStatus'
 import { playChunk } from './player'
+import { guestHeaders } from '../../guest/guest'
 
 // Assisa's voice, from a cloud speech service, through the app's own /api/tts endpoint (the API keys
 // never reach the browser). Two providers:
@@ -155,7 +156,7 @@ async function fill(clip: Clip, id: string, provider: Provider, text: string, st
         return wake()
       }
     }
-    const res = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider, text, style, voice, pronounce }) })
+    const res = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders() }, body: JSON.stringify({ provider, text, style, voice, pronounce }) })
     if (!res.ok || !res.body) {
       if (res.status === 429) patch({ restingAt: { ...voiceState.get().restingAt, [provider]: Date.now() } })
       throw new Error(`voice service ${res.status}`)

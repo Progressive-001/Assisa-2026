@@ -8,6 +8,7 @@ import type { AssistedRequest } from '../../types'
 import { getVoiceSettings } from '../voice/settings'
 import { voiceState } from '../voice/tts/cloudTts'
 import { digitWords, redact } from './understand'
+import { guestHeaders } from '../guest/guest'
 
 export type Intent = 'answer' | 'correction' | 'add_detail' | 'story' | 'decline' | 'yes' | 'no' | 'other_service' | 'question' | 'smalltalk' | 'unclear'
 
@@ -92,7 +93,7 @@ export async function interpret(request: AssistedRequest, raw: string): Promise<
   try {
     const res = await fetch('/api/understand', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...guestHeaders() },
       body: JSON.stringify({ context, text }),
       signal: AbortSignal.timeout(11000),
     })
