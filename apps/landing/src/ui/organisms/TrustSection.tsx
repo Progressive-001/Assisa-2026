@@ -14,10 +14,10 @@ export default function TrustSection() {
       <div className="wrap">
         <SectionHead
           title="Safe and in your control."
-          lede="AI organises, people decide. No PIN or OTP is ever asked for, and nothing shows as submitted until your system confirms it."
+          lede="AI organises, people decide. Assisa never asks for a PIN or OTP, and nothing shows as submitted until your system confirms it."
         />
 
-        <div ref={spotRef} className="trust-grid spot">
+        <div ref={spotRef} className="trust-grid spot" role="group" aria-label="Trust and safety principles">
           <article className="mode mode-dark trust-card" {...cardProps(0)}>
             <div className="trust-visual tv-chain" aria-hidden="true">
               <span>AI extracts</span>
@@ -35,13 +35,13 @@ export default function TrustSection() {
             <div className="trust-visual tv-warn" aria-hidden="true">
               <span className="tv-warn-icon">!</span>
               <div>
-                <b>Please stop. Never share your PIN.</b>
-                <span>What you just said was not stored.</span>
+                <b>Please don’t share numbers like that with me.</b>
+                <span>I’ve removed it to keep you safe.</span>
               </div>
             </div>
             <div className="pc-label">Secrets are never collected</div>
             <h3>No PIN, password, or OTP. Ever.</h3>
-            <p>If a customer starts to say one, the flow stops, does not store it, and warns them. National ID numbers such as NIN or BVN go only through the institution’s approved secure process, never through the AI.</p>
+            <p>If a customer starts to share a PIN, OTP, BVN or NIN, Assisa removes it from the text before any AI step and gently warns them. Identity checks stay in your own approved process. <span className="trust-note">Voice goes live only once you approve the speech provider.</span></p>
           </article>
 
           <article className="mode mode-dark trust-card" {...cardProps(2)}>
@@ -52,7 +52,7 @@ export default function TrustSection() {
             </div>
             <div className="pc-label">Honest by design</div>
             <h3>“Submitted” only when the institution confirms it.</h3>
-            <p>No reference number is ever invented. Every value keeps its source, and every staff edit is logged for the institution’s privacy and security review.</p>
+            <p>No reference number is ever invented. Every value keeps its source, and every change is written to the request’s audit trail, stored in your approved system for the pilot.</p>
           </article>
         </div>
         <Link className="more-link" to="/security">Read the full security &amp; privacy overview <ArrowIcon /></Link>

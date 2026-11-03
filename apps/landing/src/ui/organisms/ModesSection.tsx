@@ -4,7 +4,7 @@ import SectionHead from '../molecules/SectionHead'
 const STAFF_FEATURES = [
   { b: 'One clear queue', t: 'new, in-progress, pending, and failed submissions, honestly labelled' },
   { b: 'Every value shows its source', t: 'customer, AI-transcribed, AI-inferred, or staff-entered' },
-  { b: 'Low-confidence fields flagged', t: 'for checking; every staff edit logged with before/after' },
+  { b: 'Unclear fields flagged', t: 'for staff to check; every change is recorded in the audit trail' },
   { b: 'Submit stays locked', t: 'until the customer has confirmed the critical fields' },
 ]
 
@@ -48,7 +48,7 @@ export default function ModesSection({ tight = false }: { tight?: boolean }) {
           lede="Two screens for one request: a precise console for staff, and a calm read-back for the customer."
         />
 
-        <div ref={spotRef} className="modes spot">
+        <div ref={spotRef} className="modes spot" role="group" aria-label="Staff and customer screens">
           <article id="staff" className="mode mode-dark" {...cardProps(0)}>
             <div className="pc-label">Staff console · Dark</div>
             <h3>Precision for the people who operate it</h3>

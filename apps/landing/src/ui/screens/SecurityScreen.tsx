@@ -52,19 +52,19 @@ const SENSITIVE: Card[] = [
     key: 'secrets',
     label: 'Never requested',
     title: 'PINs, passwords and OTPs',
-    body: 'Assisa never asks for them. If a customer starts to say one, the flow stops, nothing is stored, and the customer is reminded never to share it.',
+    body: 'Assisa never asks for them. If a customer starts to share one, it is removed from the text before any AI step and the customer is gently warned.',
   },
   {
     key: 'identity',
     label: 'A separate route',
     title: 'BVN, NIN and identity checks',
-    body: 'Identity numbers never pass through the AI conversation. The customer is routed to your approved secure process, and Assisa receives only the minimum result it needs to continue.',
+    body: 'Assisa never asks for identity numbers and removes them from the text if they are shared. Identity checks happen in your own approved process, with your staff.',
   },
   {
     key: 'audio',
-    label: 'Not kept by default',
+    label: 'Your approval first',
     title: 'Voice recordings',
-    body: 'Raw audio is not retained. Live voice is switched on only after your institution approves the speech provider, its retention terms and the data flow.',
+    body: 'Speech is sent to a speech-to-text provider before the text is redacted. Voice is switched on only after you approve that provider, its data flow and retention. Until then, customers use text, touch or staff help.',
   },
 ]
 
@@ -102,7 +102,7 @@ export default function SecurityScreen() {
       <PageHero
         crumbs={[{ label: 'Resources' }, { label: 'Security & privacy' }]}
         title={<>AI organises. <em>People decide.</em></>}
-        lede="Assisa is designed for your security, privacy and compliance teams from day one. Here is what it does, what it never touches, and how every request can be traced."
+        lede="Built for your security, privacy and compliance teams. Here is what Assisa does, what it never asks for, and what must be in place before any real customer data is used."
         actions={
           <>
             <Link className="btn btn-primary" to="/contact">Plan a trial <ArrowIcon /></Link>
@@ -120,7 +120,7 @@ export default function SecurityScreen() {
 
       <section>
         <div className="wrap">
-          <SectionHead title="Sensitive data stays out." lede="These exclusions are built into how data moves through the system, not left to an instruction to the AI." />
+          <SectionHead title="Sensitive data has hard boundaries." lede="Built into how data moves, not left to an instruction to the AI. One thing to know: spoken audio reaches the speech provider before redaction." />
           <CardGrid columns={3} items={SENSITIVE} />
         </div>
       </section>
@@ -129,7 +129,7 @@ export default function SecurityScreen() {
         <div className="wrap">
           <div className="audit">
             <div>
-              <SectionHead title="Every step is logged." lede="Each step records who did what and when, and every field keeps its source, without copying sensitive values into the log." />
+              <SectionHead title="Every step leaves a trace." lede="Each step records who did what and when, and every field keeps its source, without copying sensitive values into the log. In the prototype the trail lives in the app; for a pilot it is stored durably in your approved system." />
               <ul className="card-chips audit-sources" aria-label="Field sources">
                 {SOURCES.map((source) => <li key={source}>{source}</li>)}
               </ul>
@@ -148,13 +148,14 @@ export default function SecurityScreen() {
 
       <section>
         <div className="wrap">
-          <SectionHead title="Security controls." lede="Each one must be in place and tested before any real customer data is used." />
+          <SectionHead title="Before any real customer data." lede="Assisa is a working prototype, not yet a live bank service. Each control below must be in place and tested before a pilot uses real customer data." />
           <ul className="tile controls">
             {CONTROLS.map((control) => <li key={control}>{control}</li>)}
           </ul>
           <p className="fine-print">
-            These are the product’s release requirements, not a certification. Live use requires your institution’s security,
-            privacy and legal review, a documented data-flow assessment, and technical tests before any real customer data is processed.
+            These are release requirements, not implemented controls or a certification. Live use requires your institution’s
+            security, privacy and legal review, an approved speech-provider and data-flow assessment, persistent audited storage,
+            and technical tests before any real customer data is processed.
           </p>
         </div>
       </section>

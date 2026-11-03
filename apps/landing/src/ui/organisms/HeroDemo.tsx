@@ -3,22 +3,46 @@ import ArrowIcon from '../atoms/ArrowIcon'
 import useInView from '../../lib/hooks/useInView'
 import usePrefersReducedMotion from '../../lib/hooks/usePrefersReducedMotion'
 
-// Illustrative, synthetic requests. One loop:
-// customer input -> understanding (intent) -> extracting -> staff check -> customer confirms -> awaiting bank -> submitted.
-type Field = { label: string; value: string; conf: number; heard?: string }
+// Illustrative, synthetic requests. This preview never submits to an institution.
+type Field = { label: string; value: string; status: 'AI suggested' | 'Needs confirmation' | 'Not provided'; heard?: string }
 type Scenario = {
   id: string
   name: string
   said: string
   /** Words in `said` that each field was taken from. */
   spans: { text: string; field: number }[]
-  intent: { label: string; conf: number }
+  intent: { label: string }
   fields: Field[]
   readback: { k: string; v: string }[]
-  reference: string
 }
 
 const SCENARIOS: Scenario[] = [
+  {
+    id: 'transfer',
+    name: 'Failed transfer',
+    said: 'I sent ₦12,500 to my sister in the mobile app on Monday, but she never received it.',
+    spans: [
+      { text: '₦12,500', field: 1 },
+      { text: 'mobile app', field: 3 },
+      { text: 'Monday', field: 2 },
+      { text: 'never received it', field: 0 },
+    ],
+    intent: { label: 'Trace a failed transfer' },
+    fields: [
+      { label: 'Type', value: 'Failed transfer', status: 'AI suggested', heard: 'never received it' },
+      { label: 'Amount', value: '₦12,500', status: 'AI suggested', heard: '₦12,500' },
+      { label: 'Date', value: '26 Oct 2026', status: 'Needs confirmation', heard: 'Monday' },
+      { label: 'Channel', value: 'Mobile app', status: 'AI suggested', heard: 'mobile app' },
+      { label: 'Reference', value: 'Not provided', status: 'Not provided' },
+    ],
+    readback: [
+      { k: 'Amount', v: '₦12,500' },
+      { k: 'Date', v: '26 Oct 2026' },
+      { k: 'Type', v: 'Failed transfer' },
+      { k: 'Channel', v: 'Mobile app' },
+      { k: 'Reference', v: 'Not provided' },
+    ],
+  },
   {
     id: 'debit',
     name: 'Unauthorised debit',
@@ -28,40 +52,19 @@ const SCENARIOS: Scenario[] = [
       { text: 'yesterday', field: 2 },
       { text: 'did not authorise it', field: 0 },
     ],
-    intent: { label: 'Report an unauthorised debit', conf: 94 },
+    intent: { label: 'Report an unauthorised debit' },
     fields: [
-      { label: 'Complaint', value: 'Unauthorised transaction', conf: 96 },
-      { label: 'Amount', value: '₦50,000', conf: 99 },
-      { label: 'Date', value: '27 Oct 2026', heard: 'Yesterday', conf: 71 },
+      { label: 'Type', value: 'Unauthorised transaction', status: 'AI suggested', heard: 'did not authorise it' },
+      { label: 'Amount', value: '₦50,000', status: 'AI suggested', heard: '₦50,000' },
+      { label: 'Date', value: '1 Nov 2026', status: 'Needs confirmation', heard: 'yesterday' },
+      { label: 'Reference', value: 'Not provided', status: 'Not provided' },
     ],
     readback: [
       { k: 'Amount', v: '₦50,000' },
-      { k: 'Date', v: '27 Oct 2026' },
+      { k: 'Date', v: '1 Nov 2026' },
       { k: 'Type', v: 'Unauthorised transaction' },
+      { k: 'Reference', v: 'Not provided' },
     ],
-    reference: 'CMP-48213',
-  },
-  {
-    id: 'transfer',
-    name: 'Failed transfer',
-    said: 'I sent ₦12,500 to my sister on Monday but she never received it.',
-    spans: [
-      { text: '₦12,500', field: 1 },
-      { text: 'Monday', field: 2 },
-      { text: 'never received it', field: 0 },
-    ],
-    intent: { label: 'Trace a failed transfer', conf: 91 },
-    fields: [
-      { label: 'Complaint', value: 'Failed transfer', conf: 93 },
-      { label: 'Amount', value: '₦12,500', conf: 99 },
-      { label: 'Date', value: '26 Oct 2026', heard: 'Monday', conf: 68 },
-    ],
-    readback: [
-      { k: 'Amount', v: '₦12,500' },
-      { k: 'Date', v: '26 Oct 2026' },
-      { k: 'Type', v: 'Failed transfer' },
-    ],
-    reference: 'CMP-48247',
   },
   {
     id: 'atm',
@@ -72,30 +75,34 @@ const SCENARIOS: Scenario[] = [
       { text: 'kept my card', field: 0 },
       { text: 'this morning', field: 2 },
     ],
-    intent: { label: 'Recover a card kept by an ATM', conf: 96 },
+    intent: { label: 'Report a card kept by an ATM' },
     fields: [
-      { label: 'Complaint', value: 'Card retained by ATM', conf: 97 },
-      { label: 'Location', value: 'Branch ATM', conf: 92 },
-      { label: 'Date', value: '29 Oct 2026', heard: 'This morning', conf: 74 },
+      { label: 'Type', value: 'Card retained by ATM', status: 'AI suggested', heard: 'kept my card' },
+      { label: 'Location', value: 'Branch ATM', status: 'AI suggested', heard: 'ATM outside the branch' },
+      { label: 'Date', value: '2 Nov 2026', status: 'Needs confirmation', heard: 'this morning' },
+      { label: 'Reference', value: 'Not provided', status: 'Not provided' },
     ],
     readback: [
       { k: 'Type', v: 'Card retained by ATM' },
       { k: 'Location', v: 'Branch ATM' },
-      { k: 'Date', v: '29 Oct 2026' },
+      { k: 'Date', v: '2 Nov 2026' },
+      { k: 'Reference', v: 'Not provided' },
     ],
-    reference: 'CMP-48251',
   },
 ]
 
 type Channel = 'voice' | 'text' | 'staff'
 const CHANNELS: { id: Channel; label: string; head: string; doing: string; ms: number }[] = [
-  { id: 'voice', label: 'Voice', head: 'Customer said', doing: 'Listening', ms: 30 },
-  { id: 'text', label: 'Text', head: 'Customer typed', doing: 'Customer typing', ms: 22 },
-  { id: 'staff', label: 'Staff help', head: 'Staff entered, with the customer', doing: 'Staff entering', ms: 26 },
+  { id: 'voice', label: 'Voice', head: 'Customer said', doing: 'Listening', ms: 25 },
+  { id: 'text', label: 'Text', head: 'Customer typed', doing: 'Customer typing', ms: 19 },
+  { id: 'staff', label: 'Staff help', head: 'Staff entered, with the customer', doing: 'Staff entering', ms: 22 },
 ]
 
-const TYPE_MS = 34 // per character typed into a field
-const EXTRACT_MS = 520 // "Extracting…" shimmer before a value appears
+const TYPE_MS = 22 // per character typed into a field
+const EXTRACT_MS = 340 // "Extracting…" shimmer before a value appears
+/** How long the finished read-back waits for the customer, then how long "confirmed" shows before the next example. */
+const HOLD_MS = 3600
+const CONFIRMED_MS = 2800
 
 function buildSchedule(s: Scenario, sayMs: number) {
   const saidEnd = 300 + s.said.length * sayMs
@@ -110,13 +117,11 @@ function buildSchedule(s: Scenario, sayMs: number) {
     return { start, typeStart, end }
   })
   const fieldsDone = cursor
-  const checked = fieldsDone + 1600
-  const rows = s.readback.map((_, i) => checked + 400 + i * 280)
-  const ready = checked + 400 + s.readback.length * 280 + 150
-  const press = ready + 2800
-  const submitted = press + 1700
-  const end = submitted + 3200
-  return { saidEnd, intentStart, intentEnd, fields, fieldsDone, checked, rows, ready, press, submitted, end }
+  const reviewEnd = fieldsDone + 900
+  const rows = s.readback.map((_, i) => reviewEnd + 300 + i * 240)
+  const ready = reviewEnd + 300 + s.readback.length * 240 + 150
+  const confirmAt = ready + HOLD_MS
+  return { saidEnd, intentStart, intentEnd, fields, fieldsDone, reviewEnd, rows, ready, confirmAt, end: confirmAt + CONFIRMED_MS }
 }
 
 const schedules = Object.fromEntries(
@@ -172,9 +177,12 @@ type HeroDemoProps = { showToast: (message: string) => void }
 export default function HeroDemo({ showToast }: HeroDemoProps) {
   const [ref, inView] = useInView<HTMLDivElement>(0.3)
   const reducedMotion = usePrefersReducedMotion()
+  // It plays by itself: each example fills in, waits for the customer, is confirmed, then the next begins.
   const [clock, setClock] = useState({ index: 0, t: 0 })
   const [channel, setChannel] = useState<Channel>('voice')
   const [paused, setPaused] = useState(false)
+  const [confirmed, setConfirmed] = useState(false)
+  const [correctionRequested, setCorrectionRequested] = useState(false)
   const [hoverField, setHoverField] = useState<number | null>(null)
   const [pinnedField, setPinnedField] = useState<number | null>(null)
 
@@ -189,6 +197,7 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
       last = now
       setClock((c) => {
         const t = c.t + dt
+        // At the end of one example, the next one begins.
         if (t >= schedules[channel][c.index].end) return { index: (c.index + 1) % SCENARIOS.length, t: 0 }
         return { index: c.index, t }
       })
@@ -199,18 +208,17 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
   const s = SCENARIOS[clock.index]
   const sch = schedules[channel][clock.index]
   const ch = CHANNELS.find((c) => c.id === channel)!
-  // With reduced motion, show the finished form waiting for the customer.
+  // With reduced motion, a still, finished example waiting for the customer.
   const t = reducedMotion ? sch.ready : clock.t
 
   const inputting = t < sch.saidEnd
   const understanding = t >= sch.saidEnd && t < sch.intentEnd
   const intentShown = t >= sch.intentStart + 450
-  const flagged = s.fields.findIndex((f) => f.heard)
+  const flagged = s.fields.findIndex((f) => f.status === 'Needs confirmation')
   const flagShown = flagged >= 0 && t >= sch.fields[flagged].end
-  const checked = t >= sch.checked
-  const ready = t >= sch.ready && t < sch.press
-  const pressed = t >= sch.press
-  const submitted = t >= sch.submitted
+  const ready = t >= sch.ready
+  // Confirmed by the visitor's click, or by the example as it plays.
+  const isConfirmed = confirmed || (!reducedMotion && !correctionRequested && t >= sch.confirmAt)
   const focusField = pinnedField ?? hoverField
 
   const phase = inputting
@@ -219,28 +227,36 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
       ? { key: 'extract', label: 'Understanding' }
       : t < sch.fieldsDone
         ? { key: 'extract', label: 'Extracting' }
-        : !checked
-          ? { key: 'check', label: 'Staff check' }
-          : !pressed
-            ? { key: 'confirm', label: 'Customer confirming' }
-            : !submitted
-              ? { key: 'await', label: 'Awaiting bank' }
-              : { key: 'done', label: 'Submitted' }
+        : t < sch.reviewEnd
+          ? { key: 'check', label: 'Staff review' }
+          : isConfirmed
+            ? { key: 'done', label: 'Confirmed · staff take over' }
+            : { key: 'confirm', label: ready ? 'Awaiting confirmation' : 'Customer reviewing' }
 
   const restart = (index: number, nextChannel: Channel = channel) => {
     setClock({ index, t: 0 })
     setChannel(nextChannel)
+    setPaused(false)
+    setConfirmed(false)
+    setCorrectionRequested(false)
     setHoverField(null)
     setPinnedField(null)
   }
 
+  // The visitor's answer holds the example still; Play carries on with the next one.
   const onConfirm = () => {
-    if (ready) setClock((c) => ({ ...c, t: schedules[channel][c.index].press }))
-    else showToast('Demo only, this landing page does not submit anything')
+    if (!ready) return
+    setConfirmed(true)
+    setCorrectionRequested(false)
+    setPaused(true)
+    showToast('Preview only: nothing is sent. In the product, staff take it from here.')
   }
   const onWrong = () => {
-    showToast('In the product, this returns to that one answer')
-    if (ready) setClock((c) => ({ ...c, t: schedules[channel][c.index].fieldsDone }))
+    if (!ready) return
+    setCorrectionRequested(true)
+    setConfirmed(false)
+    setPaused(true)
+    showToast('Preview only. In the product, Assisa goes back to just that detail.')
   }
 
   const togglePin = (i: number) => setPinnedField((p) => (p === i ? null : i))
@@ -265,7 +281,15 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
               className="mock-ctl"
               type="button"
               aria-label={paused ? 'Play the demo' : 'Pause the demo'}
-              onClick={() => setPaused((p) => !p)}
+              onClick={() => {
+                if (paused && (confirmed || correctionRequested)) {
+                  // After the visitor answered, carry on with the next example.
+                  setClock({ index: (clock.index + 1) % SCENARIOS.length, t: 0 })
+                  setConfirmed(false)
+                  setCorrectionRequested(false)
+                }
+                setPaused((p) => !p)
+              }}
             >
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 {paused ? <path d="M8 5.5v13l10.5-6.5z" /> : <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />}
@@ -300,7 +324,7 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
                   if (seg.field === undefined) return <span key={seg.start}>{visible}</span>
                   const fs = sch.fields[seg.field]
                   const picked = t >= fs.typeStart
-                  const isFlag = Boolean(s.fields[seg.field].heard) && !checked
+                  const isFlag = s.fields[seg.field].status === 'Needs confirmation'
                   const cls = ['hl', picked ? 'is-picked' : '', picked && isFlag ? 'is-flag' : '', focusField === seg.field ? 'is-focus' : '']
                     .filter(Boolean)
                     .join(' ')
@@ -316,10 +340,7 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
               {intentShown ? (
                 <>
                   <span className="intent-v">{s.intent.label}</span>
-                  <span className="intent-conf">
-                    <span className="meter"><span style={{ width: `${s.intent.conf}%` }} /></span>
-                    {s.intent.conf}%
-                  </span>
+                  <span className="src">AI suggested</span>
                 </>
               ) : (
                 <span className="intent-wait">{understanding ? 'Understanding…' : 'Waiting for the customer'}</span>
@@ -330,13 +351,11 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
               const fs = sch.fields[i]
               const state = t < fs.start ? 'empty' : t < fs.typeStart ? 'extracting' : 'filled'
               const typing = state === 'filled' && t < fs.end
-              const isFlagged = Boolean(f.heard) && t >= fs.end && !checked
-              const isChecked = Boolean(f.heard) && checked
+              const isFlagged = f.status === 'Needs confirmation' && t >= fs.end
               const canFocus = state === 'filled' && !typing
               const cls = [
                 state === 'extracting' ? 'is-extracting' : '',
                 isFlagged ? 'warn' : '',
-                isChecked ? 'ok' : '',
                 canFocus ? 'is-clickable' : '',
                 canFocus && focusField === i ? 'is-focus' : '',
               ]
@@ -345,8 +364,8 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
               return (
                 <div className="field" key={f.label}>
                   <label>
-                    {f.label}{f.heard && !checked ? ' (please check)' : ''}
-                    {isChecked && <span className="label-tag">✓ Checked by staff</span>}
+                    {f.label}
+                    {state === 'filled' && !typing && <span className="label-tag">{f.status}</span>}
                   </label>
                   <div
                     className={cls}
@@ -369,9 +388,6 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
                         {f.heard && <span className="heard">“{f.heard}” <ArrowIcon /></span>}
                         <span>{typed(f.value, fs.typeStart, TYPE_MS, t)}</span>
                         {typing && <span className="caret" />}
-                        {!typing && !isChecked && (
-                          <span className="src">{`${f.heard ? 'AI-inferred' : 'AI'} · ${f.conf}%`}</span>
-                        )}
                       </>
                     )}
                   </div>
@@ -384,9 +400,9 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
                 <span className="badge b-ok"><i />Showing the source · click the field to resume</span>
               ) : (
                 <>
-                  {flagShown && !checked && <span className="badge b-amber"><i style={{ background: 'var(--color-amber)' }} />1 field needs checking</span>}
-                  {checked && <span className="badge b-ok"><i />All fields checked</span>}
-                  <span className="badge">All edits logged</span>
+                  {flagShown && <span className="badge b-amber"><i style={{ background: 'var(--color-amber)' }} />Needs confirmation</span>}
+                  {correctionRequested && <span className="badge b-amber"><i style={{ background: 'var(--color-amber)' }} />Correction requested</span>}
+                  <span className="badge">Synthetic example · not submitted</span>
                 </>
               )}
             </div>
@@ -394,29 +410,47 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
 
           <div className="panel cust-mock">
             <h4>Customer read-back</h4>
-            <p className="sub">Check before we send</p>
+            <p className="sub">Illustrative details · synthetic data</p>
             {s.readback.map((row, i) => (
               <div className={`kv${t >= sch.rows[i] ? ' is-in' : ' is-pending'}`} key={row.k}>
-                <span>{row.k}</span>
+                <span>
+                  {row.k}
+                  {t >= sch.rows[i] && s.fields.find((field) => field.label === row.k)?.status === 'Needs confirmation' && (
+                    <small className="kv-needs-confirm">Needs confirmation</small>
+                  )}
+                </span>
                 <b>{t >= sch.rows[i] ? row.v : ''}</b>
               </div>
             ))}
             <button
-              className={`cust-btn cust-confirm${ready ? ' is-ready' : ''}${pressed ? ' is-done' : ''}${t < sch.ready ? ' is-waiting' : ''}`}
+              className={`cust-btn cust-confirm${ready && !isConfirmed ? ' is-ready' : ''}${isConfirmed ? ' is-done' : ''}${!ready ? ' is-waiting' : ''}`}
               type="button"
               onClick={onConfirm}
+              disabled={!ready}
+              aria-pressed={isConfirmed}
             >
-              {pressed ? '✓ Confirmed by customer' : '✓ Yes, this is correct'}
+              {isConfirmed ? '✓ Confirmed' : '✓ Yes, this is correct'}
             </button>
-            {!pressed ? (
-              <button className={`cust-btn cust-alt${t < sch.ready ? ' is-waiting' : ''}`} type="button" onClick={onWrong}>
-                Something is wrong
-              </button>
-            ) : (
-              <div className={`cust-status${submitted ? ' is-sub' : ''}`} aria-hidden="true">
-                {submitted ? <>✓ Submitted · Ref {s.reference}</> : <><span className="cust-wait" />Waiting for the bank…</>}
-              </div>
-            )}
+            <button
+              className={`cust-btn cust-alt${!ready ? ' is-waiting' : ''}`}
+              type="button"
+              onClick={onWrong}
+              disabled={!ready}
+              aria-pressed={correctionRequested}
+            >
+              Something is wrong
+            </button>
+            <p className={`cust-status${isConfirmed ? ' is-done' : correctionRequested ? ' is-fix' : ''}`} role="status">
+              <i aria-hidden="true" />
+              {isConfirmed
+                ? 'Confirmed by the customer. Staff take it from here.'
+                : correctionRequested
+                  ? 'Back to that one detail; nothing else changes.'
+                  : ready
+                    ? 'Waiting for the customer to confirm.'
+                    : 'Preparing the read-back…'}
+            </p>
+            <p className="sub cust-note">Preview only: nothing is submitted and no reference is created.</p>
           </div>
         </div>
       </div>

@@ -44,9 +44,9 @@ export function FaqScreen() {
 }
 
 const NEXT_STEPS: Card[] = [
-  { key: '1', label: 'Step 1', title: 'We agree a time', body: 'With your sponsor, compliance and operations leads.' },
-  { key: '2', label: 'Step 2', title: 'We map one workflow', body: 'A 45-minute session: the request, its fields, and today’s process.' },
-  { key: '3', label: 'Step 3', title: 'You get a trial plan', body: 'Scope, branches, approvals and what success must prove, so you can decide before you commit.' },
+  { key: '1', label: 'Step 1', title: 'We agree a time', body: 'With your sponsor and your compliance and operations leads.' },
+  { key: '2', label: 'Step 2', title: 'We map one workflow', body: 'A 45-minute session: the request, its fields, and how it’s handled today.' },
+  { key: '3', label: 'Step 3', title: 'You get a pilot plan', body: 'Scope, branches, approvals and what success must prove, so you can decide before you commit.' },
 ]
 
 export function ContactScreen() {
@@ -56,17 +56,17 @@ export function ContactScreen() {
       <PageHero
         crumbs={[{ label: 'Contact' }]}
         title={<>Start with one workflow, <em>in one conversation.</em></>}
-        lede="Try Assisa on one real workflow before anything is decided. In a 45-minute working session with your sponsor, compliance and operations leads, we map that workflow and agree what the trial must prove, before any code touches a real customer."
+        lede="Try Assisa on one real workflow before anything is decided. In a 45-minute working session with your sponsor, compliance and operations leads, we map that workflow and agree what the pilot must prove, before it ever meets a real customer."
         aside={
           <div className="tile contact-card" id="pilot-contact">
-            <div className="pc-label">Plan a trial</div>
+            <div className="pc-label">Request a pilot discussion</div>
             <ContactForm />
           </div>
         }
       />
       <section className="tight-top">
         <div className="wrap">
-          <SectionHead title="What happens next." lede="Three steps from this form to a pilot plan you can take to your leadership." />
+          <SectionHead title="What happens next." lede="Three steps from a first conversation to a pilot plan you can take to your leadership." />
           <CardGrid columns={3} items={NEXT_STEPS} />
         </div>
       </section>

@@ -53,12 +53,40 @@ const INPUTS = [
 ]
 
 const LANGUAGES = [
-  { name: 'English', status: 'Baseline', ready: true },
-  { name: 'Nigerian Pidgin', status: 'Enabled only after testing', ready: false },
-  { name: 'Yoruba', status: 'Enabled only after testing', ready: false },
-  { name: 'Hausa', status: 'Enabled only after testing', ready: false },
-  { name: 'Igbo', status: 'Enabled only after testing', ready: false },
+  { name: 'English', status: 'First language', ready: true },
+  { name: 'Nigerian Pidgin', status: 'Planned', ready: false },
+  { name: 'Yorùbá', status: 'Planned', ready: false },
+  { name: 'Hausa', status: 'Planned', ready: false },
+  { name: 'Igbo', status: 'Planned', ready: false },
 ]
+
+/** Bar heights for the sound wave: a natural-looking phrase, louder in the middle of words. */
+const WAVE = [18, 34, 52, 28, 64, 80, 46, 72, 38, 58, 88, 62, 30, 50, 76, 44, 22, 40, 66, 54, 32, 60, 84, 48, 26, 42, 70, 36, 20, 30, 24, 16]
+
+/** Assisa listening: the customer's words come in as a sound wave, then as text. Still with reduced motion. */
+function VoiceWave() {
+  return (
+    <div className="voice-wave" aria-hidden="true">
+      <span className="vw-chip"><i />Listening · English</span>
+      <div className="vw-track">
+        <div className="vw-bars">
+          {WAVE.map((h, i) => (
+            <span key={i} style={{ '--h': `${h}%`, '--i': i } as CSSProperties} />
+          ))}
+        </div>
+        <span className="vw-mic">
+          <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>
+        </span>
+        <div className="vw-bars is-next">
+          {WAVE.slice(0, 16).map((h, i) => (
+            <span key={i} style={{ '--h': `${Math.round(h * 0.5)}%`, '--i': i } as CSSProperties} />
+          ))}
+        </div>
+      </div>
+      <p className="vw-said">“I sent twelve thousand five hundred naira to my sister…”</p>
+    </div>
+  )
+}
 
 export default function AccessibilitySection() {
   const [inputsRef, playing] = useInView<HTMLDivElement>()
@@ -69,13 +97,14 @@ export default function AccessibilitySection() {
       <div className="wrap">
         <SectionHead
           title="Works for every customer."
-          lede="Voice, text, touch or staff help: the customer chooses. Elderly customers, low literacy and disabilities are the starting point, not an afterthought."
+          lede="Voice, text, touch or staff help: the customer chooses. Designed with older customers, low literacy and disability in mind, and tested with them before any pilot."
         />
 
-        <div ref={spotRef} className="modes spot">
+        <div ref={spotRef} className="modes spot" role="group" aria-label="Accessibility and language support">
           <article className="mode mode-dark" {...cardProps(0)}>
             <div className="pc-label">Designed with the people forms exclude</div>
             <h3>Every customer chooses how to take part</h3>
+            <VoiceWave />
             <div ref={inputsRef} className={`inputs${playing ? ' is-playing' : ''}`} aria-hidden="true">
               {INPUTS.map((input, index) => (
                 <div className="input-tile" key={input.name} style={{ '--i': index } as CSSProperties}>
@@ -98,8 +127,8 @@ export default function AccessibilitySection() {
                 </li>
               ))}
             </ul>
-            <p className="mode-p">Each language is tested with real speakers and switched on only when it meets agreed accuracy and comprehension thresholds.</p>
-            <blockquote className="mode-quote">We will not advertise a language we have not proven, a misunderstood amount or date is worse than no voice feature at all.</blockquote>
+            <p className="mode-p">English comes first, and is validated in the pilot. Each other language goes live only after native speakers test it: listening, names, numbers, dates and understanding.</p>
+            <blockquote className="mode-quote">We won’t advertise a language we haven’t proven. A misunderstood amount or date is worse than no voice at all.</blockquote>
           </article>
         </div>
       </div>

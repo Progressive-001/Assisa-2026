@@ -30,7 +30,7 @@ export default function FaqSection({
   const [openFaq, setOpenFaq] = useState<number | null>(null)
 
   return (
-    <section id={id} className={headless || tight ? 'tight-top' : undefined}>
+    <section id={id} className={[headless || tight ? 'tight-top' : '', more ? 'faq-block' : ''].filter(Boolean).join(' ') || undefined}>
       <div className="wrap">
         {!headless && <SectionHead title={title} lede={lede} />}
         <div className="faq">
@@ -39,11 +39,12 @@ export default function FaqSection({
               <button
                 className="faq-q"
                 aria-expanded={openFaq === index}
+                aria-controls={`faq-answer-${id}-${index}`}
                 onClick={() => setOpenFaq(openFaq === index ? null : index)}
               >
                 <span>{item.q}</span><span>{openFaq === index ? '−' : '+'}</span>
               </button>
-              {openFaq === index && <div className="faq-a">{item.a}</div>}
+              <div className="faq-a" id={`faq-answer-${id}-${index}`} hidden={openFaq !== index}>{item.a}</div>
             </div>
           ))}
         </div>

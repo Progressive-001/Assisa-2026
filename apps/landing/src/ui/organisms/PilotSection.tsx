@@ -1,10 +1,12 @@
 import { METRICS } from '../../data/landingContent'
+import ArrowIcon from '../atoms/ArrowIcon'
+import Link from '../atoms/Link'
 import SectionHead from '../molecules/SectionHead'
 import useSpotlight from '../../lib/hooks/useSpotlight'
 
 const FACTS = [
   { label: 'Scope', value: '2–3 branches, one type of request' },
-  { label: 'Duration', value: '1–2 weeks to prepare, 6–8 weeks live' },
+  { label: 'Duration', value: '1–2 weeks to prepare, 6–8 live, then review (~11 weeks)' },
   { label: 'Volume', value: '150–300 assisted requests' },
   { label: 'Connects to', value: 'Your existing system, the way you approve' },
 ]
@@ -65,7 +67,7 @@ export default function PilotSection() {
 
       <section id="pilot-plan">
         <div className="wrap">
-          <SectionHead title="The 11-week timeline." lede="Two weeks to set up, up to eight weeks live with real customers, then you decide: continue, change, or stop." />
+          <SectionHead title="About 11 weeks, agreed with your team." lede="Plan for 1–2 weeks to prepare, 6–8 weeks live with real customers, and a decision review. The final timeline is agreed with the pilot institution." />
 
           <div className="tl-bar" aria-hidden="true">
             <div className="tl-seg tl-prep"><span>Weeks 1–2</span><i /></div>
@@ -73,7 +75,7 @@ export default function PilotSection() {
             <div className="tl-seg tl-decide"><span>Week 11</span><i /></div>
           </div>
 
-          <div ref={spotRef} className="tl-cards spot">
+          <div ref={spotRef} className="tl-cards spot" role="group" aria-label="Pilot phases">
             {PHASES.map((phase, index) => (
               <article className={`mode mode-dark tl-card${index === PHASES.length - 1 ? ' is-decide' : ''}`} key={phase.when} {...cardProps(index)}>
                 <div className="pc-label">{phase.when}</div>
@@ -83,6 +85,18 @@ export default function PilotSection() {
             ))}
           </div>
 
+        </div>
+      </section>
+
+      <section className="tight-top">
+        <div className="wrap">
+          <div className="mid-cta">
+            <div>
+              <b>Discuss a pilot</b>
+              <span>Talk through scope, timing, approvals and the baseline to measure.</span>
+            </div>
+            <Link className="btn btn-primary" to="/contact">Discuss a pilot <ArrowIcon /></Link>
+          </div>
         </div>
       </section>
     </>
