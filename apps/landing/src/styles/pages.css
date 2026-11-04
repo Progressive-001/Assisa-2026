@@ -212,15 +212,19 @@
 .stp-i h3{margin-bottom:12px;font-size:clamp(20px,1.8vw,27px);line-height:1.18;letter-spacing:-.024em}
 .stp-i p{font-size:15.5px;line-height:1.65;color:var(--color-fog);max-width:44ch}
 
-/* ── Principles as statements ──────────────────────────────────────────────────── */
-.mf{list-style:none;display:grid;gap:clamp(48px,6vw,96px)}
-.mf-i{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px clamp(32px,5vw,96px);align-items:end}
-.mf-n{grid-column:1 / -1;font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-ash);transition:color 600ms ease}
-.mf-i h3{margin:0;font-size:clamp(40px,6vw,96px);line-height:1;letter-spacing:-.046em;font-weight:510;color:var(--color-smoke);transition:color 700ms ease}
-.mf-i p{font-size:17.5px;line-height:1.6;color:var(--color-ash);max-width:40ch;transition:color 700ms ease}
-.mf-i.is-lit .mf-n{color:var(--accent-ink)}
-.mf-i.is-lit h3{color:var(--color-paper)}
-.mf-i.is-lit p{color:var(--color-fog)}
+/* ── Principles: a ruled list, statement left, explanation lined up with the intro ── */
+.pr{list-style:none;counter-reset:pr;border-bottom:1px solid var(--color-graphite)}
+.pr-row{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:20px clamp(32px,5vw,96px);align-items:center;padding:clamp(34px,3.6vw,56px) 0;border-top:1px solid var(--color-graphite)}
+.pr-row::before{content:"";position:absolute;left:0;right:0;top:-1px;height:1px;background:linear-gradient(90deg,var(--color-acid-lime),rgba(228,242,34,0) 85%);transform:scaleX(0);transform-origin:left;transition:transform 700ms cubic-bezier(.2,.7,.2,1)}
+.pr-row:hover::before{transform:scaleX(1)}
+.pr-main{display:grid;grid-template-columns:clamp(56px,5vw,88px) minmax(0,1fr);align-items:start;gap:0 12px}
+.pr-n{padding-top:.35em;font-family:var(--font-mono);font-size:clamp(13px,1vw,15px);letter-spacing:.08em;color:var(--color-ash);transition:color 300ms ease}
+.pr-k{display:inline-flex;align-items:center;gap:10px;margin-bottom:14px;font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-ink)}
+.pr-k .nav-icon{width:16px;height:16px}
+.pr-row h3{margin:0;font-size:clamp(30px,3.3vw,52px);line-height:1.04;letter-spacing:-.038em;font-weight:510;color:var(--color-paper);text-wrap:balance;transition:transform 500ms cubic-bezier(.2,.7,.2,1)}
+.pr-row p{margin:0;font-size:clamp(16.5px,1.15vw,18.5px);line-height:1.6;color:var(--color-fog);max-width:44ch;text-wrap:pretty}
+.pr-row:hover .pr-n{color:var(--accent-ink)}
+.pr-row:hover h3{transform:translateX(6px)}
 .whois{display:flex;flex-direction:column;align-items:center;gap:32px;text-align:center}
 .whois p{max-width:46ch;font-size:clamp(18px,1.5vw,22px);line-height:1.55;color:var(--color-fog)}
 
@@ -305,13 +309,12 @@
   box-shadow:inset 0 0 0 1px var(--color-graphite),inset 0 3px 0 var(--color-acid-lime),0 60px 120px -40px rgb(var(--shade) / calc(.8 * var(--shade-k)))}
 
 /* ── Page ending: a large call to action, then "Up next" ───────────────────────── */
-.pe{padding-top:clamp(128px,13vw,208px)}
-.pe-band{position:relative;isolation:isolate;overflow:hidden;padding:clamp(104px,11vw,176px) 0;text-align:center;border-top:1px solid var(--color-graphite)}
+.pe{padding-top:clamp(96px,9vw,144px)}
+.pe-band{position:relative;isolation:isolate;overflow:hidden;padding:clamp(88px,9vw,144px) 0;text-align:center;border-top:1px solid var(--color-graphite)}
 .pe-glow{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(46% 70% at 50% 100%,rgba(228,242,34,.16),transparent 72%),radial-gradient(28% 50% at 50% 100%,rgba(2,184,204,.08),transparent 70%)}
 .pe-glow::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgb(var(--ov) / .05) 1px,transparent 1px),linear-gradient(90deg,rgb(var(--ov) / .05) 1px,transparent 1px);background-size:64px 64px;background-position:center bottom;
   -webkit-mask-image:radial-gradient(56% 80% at 50% 100%,#000 10%,transparent 75%);mask-image:radial-gradient(56% 80% at 50% 100%,#000 10%,transparent 75%)}
-.pe-band h2{margin:0 auto;max-width:17ch;font-size:clamp(40px,5.6vw,88px);line-height:1;letter-spacing:-.045em;text-wrap:balance;
-  background:linear-gradient(180deg,var(--color-paper) 45%,color-mix(in srgb,var(--color-paper) 78%,var(--color-void)));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.pe-band h2{margin:0 auto;max-width:17ch;font-size:clamp(40px,5.6vw,88px);line-height:1;letter-spacing:-.045em;text-wrap:balance;color:var(--color-paper)}
 .pe-band p{margin:26px auto 0;max-width:52ch;font-size:clamp(17px,1.4vw,21px);line-height:1.55;color:var(--color-fog)}
 .pe-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:42px}
 .pe>.wrap:last-child{padding-bottom:clamp(72px,7vw,112px)}
@@ -446,7 +449,9 @@
   .feat.cols-4,.stats.n-4{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:980px){
-  .ps-head.is-split,.ps-sub-head,.duo,.scr,.cmp,.sx,.audit2,.mf-i,.faqp-grid,.page-hero.is-split .ph-grid{grid-template-columns:minmax(0,1fr)}
+  .ps-head.is-split,.ps-sub-head,.duo,.scr,.cmp,.sx,.audit2,.pr-row,.faqp-grid,.page-hero.is-split .ph-grid{grid-template-columns:minmax(0,1fr)}
+  .pr-row{gap:14px}
+  .pr-row p{padding-left:calc(clamp(56px,5vw,88px) + 12px)}
   .feat.cols-3,.keeps,.checks{grid-template-columns:minmax(0,1fr)}
   .feat.cols-3{gap:44px}
   .stats.n-3{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -506,6 +511,8 @@
   .stats{gap:36px}
 }
 @media (max-width:640px){
+  .pr-main{grid-template-columns:44px minmax(0,1fr)}
+  .pr-row p{padding-left:56px}
   .page-hero{padding-top:48px}
   .page-hero h1{font-size:40px;margin:22px 0 20px}
   .page-hero.is-split h1{font-size:38px}
@@ -520,7 +527,6 @@
   .sx-list .status-badge{display:none}
   .reqs li{border-radius:22px;padding:12px 18px 12px 12px}
   .reqs b{font-size:16px}
-  .mf-i h3{font-size:38px}
   .rdx-body p{font-size:20px}
   .pe-band h2{font-size:38px}
   .pe-next-go{width:52px;height:52px}
@@ -542,7 +548,5 @@
   .qm-row ul[aria-hidden],.qm-row.is-rev{display:none}
   .qm{-webkit-mask-image:none;mask-image:none}
   .qm-row li{white-space:normal}
-  .scr-step,.sv>*,.mf-i h3,.mf-i p{transition:none}
-  .mf-i h3{color:var(--color-paper)}
-  .mf-i p{color:var(--color-fog)}
+  .scr-step,.sv>*,.pr-row h3,.pr-row::before{transition:none}
 }
