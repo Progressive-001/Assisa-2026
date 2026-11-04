@@ -1,6 +1,7 @@
 import { refusalOf, type Refusal } from '../refusal'
 import { createStore } from '../modelStatus'
-import { playChunk } from './player'
+import { playChunk, queuedSeconds } from './player'
+import { decoderFor, type Codec } from '../codecs'
 import { guestHeaders } from '../../guest/guest'
 
 // Assisa's voice, from a cloud speech service, through the app's own /api/tts endpoint (the API keys
@@ -143,13 +144,45 @@ function join(chunks: Float32Array[]) {
   return out
 }
 
-/** 16-bit signed little-endian PCM → float samples. */
-function pcm16(bytes: Uint8Array) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const out = new Float32Array(bytes.byteLength / 2)
-  for (let i = 0; i < out.length; i++) out[i] = view.getInt16(i * 2, true) / 32768
-  return out
+// ── How much the connection can carry ──
+//
+// Plain audio needs 384 kbit/s, steadily. On a slow or busy line the voice is sent smaller instead
+// (codecs.ts): half the size, sounding the same, then a quarter of the size. It starts from what the
+// browser knows about the connection (Android Chrome does; iPhones don't say), and steps down for
+// the rest of the visit whenever the voice runs dry while playing.
+
+const LEVELS: readonly Codec[] = ['pcm', 'mulaw', 'adpcm']
+type Connection = { effectiveType?: string; downlink?: number; saveData?: boolean }
+
+function startLevel(): number {
+  try {
+    const c = (navigator as Navigator & { connection?: Connection }).connection
+    if (!c) return 0
+    if (c.effectiveType === 'slow-2g' || c.effectiveType === '2g') return 2
+    if (c.effectiveType === '3g' || c.saveData || (c.downlink !== undefined && c.downlink > 0 && c.downlink < 1.5)) return 1
+  } catch {
+    // Not available: start with the best sound.
+  }
+  return 0
 }
+let level = typeof navigator === 'undefined' ? 0 : startLevel()
+
+/** The audio form to ask for now. Also used for the customer's answers (never smaller than μ-law). */
+export const voiceCodec = (): Codec => LEVELS[level]
+/** The line is slow: smaller audio from now on. */
+export const lineIsSlow = () => level > 0
+function ranDry() {
+  if (level < LEVELS.length - 1) level++
+}
+/** How fast a message's audio arrived, in seconds of voice per second. Clearly slower than the
+ *  voice itself: a smaller form next time (half the size first; a quarter only if even that lags).
+ *  The margins are wide because the measure is rough (the page's own work slows it a little). */
+function notePace(pace: number, sent: Codec) {
+  if (sent === 'pcm' && pace < 0.7) level = Math.max(level, 1)
+  else if (sent === 'mulaw' && pace < 0.9) level = Math.max(level, 2)
+}
+
+// ── Fetching one message's audio ──
 
 async function fill(clip: Clip, id: string, provider: Provider, text: string, style: string, voice: string, keep: boolean, pronounce: string) {
   const wake = () => clip.wake.forEach((w) => w())
@@ -162,7 +195,13 @@ async function fill(clip: Clip, id: string, provider: Provider, text: string, st
         return wake()
       }
     }
-    const res = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders() }, body: JSON.stringify({ provider, text, style, voice, pronounce }) })
+    const codec = voiceCodec()
+    // A line with nothing personal in it is fetched by its address, so the CDN nearest the customer
+    // can keep it: the next visitor gets it at once, and it costs nothing again.
+    const res =
+      keep && !pronounce && !/[\d@]/.test(text)
+        ? await fetch(`/api/tts?${new URLSearchParams({ provider, text, style, voice, codec, v: CACHE })}`, { headers: guestHeaders() })
+        : await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders() }, body: JSON.stringify({ provider, text, style, voice, pronounce, codec }) })
     if (!res.ok || !res.body) {
       if (res.status === 429) {
         const why = (await res.json().catch(() => ({}))) as { detail?: string; error?: string }
@@ -175,27 +214,26 @@ async function fill(clip: Clip, id: string, provider: Provider, text: string, st
     clip.voiceUsed = res.headers.get('X-TTS-Voice') ?? voice
     // Said in another voice: don't keep it under this voice's name, so the chosen voice is tried again later.
     if (clip.voiceUsed !== voice) keep = false
+    const sent = res.headers.get('X-Audio-Codec') as Codec | null
+    const decode = decoderFor(sent && LEVELS.includes(sent) ? sent : 'pcm')
     const reader = res.body.getReader()
-    let carry: Uint8Array | null = null // an odd byte left over between network chunks
+    let firstAt = 0
+    let samplesIn = 0
     for (;;) {
       const { done, value } = await reader.read()
       if (done) break
-      let bytes = value
-      if (carry) {
-        bytes = new Uint8Array(carry.length + value.length)
-        bytes.set(carry)
-        bytes.set(value, carry.length)
-        carry = null
-      }
-      const even = bytes.length - (bytes.length % 2)
-      if (even < bytes.length) carry = bytes.slice(even)
-      if (even) {
-        clip.chunks.push(pcm16(bytes.subarray(0, even)))
+      const samples = decode.push(value)
+      if (samples.length) {
+        firstAt ||= performance.now()
+        samplesIn += samples.length
+        clip.chunks.push(samples)
         wake()
       }
     }
     clip.done = true
     wake()
+    const took = (performance.now() - firstAt) / 1000
+    if (firstAt && samplesIn / RATE >= 0.25 && took > 0.05) notePace(samplesIn / RATE / took, sent && LEVELS.includes(sent) ? sent : 'pcm')
     if (keep && clip.chunks.length) void toCache(id, join(clip.chunks))
   } catch {
     clip.failed = true
@@ -219,17 +257,71 @@ export function prepareSpeech(provider: Provider, text: string, style: string, v
   return clip
 }
 
+// ── Playing it ──
+
 export type PlayResult = 'done' | 'stopped' | 'failed' | 'slow'
 
-/** Play a clip as it streams in. Gives up ('slow') if nothing arrives within `waitMs`. */
-export async function playSpeech(clip: Clip, isCurrent: () => boolean, onStart: () => void, waitMs: number): Promise<PlayResult> {
+/** Seconds of voice held before starting, on a good line (a breath; nobody notices). */
+const START_LEAD = 0.3
+/** After running dry: seconds held before carrying on, so it doesn't stop and start word by word. */
+const REFILL = 0.8
+/** Never hold more than this before speaking. */
+const MAX_LEAD = 5
+
+const secondsIn = (chunks: Float32Array[], from = 0) => {
+  let n = 0
+  for (let i = from; i < chunks.length; i++) n += chunks[i].length
+  return n / RATE
+}
+
+/** Wait for more audio, or a tick. */
+const more = (clip: Clip, ms: number) =>
+  new Promise<void>((resolve) => {
+    const wake = () => {
+      clip.wake.delete(wake)
+      window.clearTimeout(timer)
+      resolve()
+    }
+    const timer = window.setTimeout(wake, ms)
+    clip.wake.add(wake)
+  })
+
+/**
+ * Play a clip as it streams in, smoothly. Like a video player, it holds a little audio before it
+ * starts, and when the line is slower than the voice, it holds enough that the rest arrives before
+ * it runs out, so the voice doesn't stop and start mid-sentence. `expectSeconds`: about how long the
+ * message takes to say. Gives up ('slow') if nothing arrives within `waitMs`.
+ */
+export async function playSpeech(clip: Clip, isCurrent: () => boolean, onStart: () => void, waitMs: number, expectSeconds = 3): Promise<PlayResult> {
   const t0 = performance.now()
   let next = 0
   let started = false
+  let firstAt = 0
+  let dried = false
   let last: Promise<void> = Promise.resolve()
   for (;;) {
     if (!isCurrent()) return 'stopped'
-    if (next < clip.chunks.length) {
+    const waiting = secondsIn(clip.chunks, next)
+    if (waiting > 0) {
+      firstAt ||= performance.now()
+      const empty = !started || queuedSeconds() < 0.03
+      if (empty && !clip.done) {
+        if (started && !dried) {
+          dried = true
+          ranDry()
+        }
+        // How fast the voice is arriving, in seconds of voice per second.
+        const arrived = secondsIn(clip.chunks)
+        const elapsed = (performance.now() - firstAt) / 1000
+        const pace = elapsed > 0.3 ? arrived / elapsed : 2
+        const left = Math.max(0, expectSeconds - arrived)
+        const hold = Math.min(MAX_LEAD, Math.max(started ? REFILL : START_LEAD, pace < 1 ? left * (1 - pace) : 0))
+        const tooLong = performance.now() - t0 > waitMs
+        if (waiting < hold && !tooLong) {
+          await more(clip, 100)
+          continue
+        }
+      }
       const samples = join(clip.chunks.slice(next))
       next = clip.chunks.length
       const first = !started
@@ -248,15 +340,6 @@ export async function playSpeech(clip: Clip, isCurrent: () => boolean, onStart: 
       return isCurrent() ? 'done' : 'stopped'
     }
     if (!started && performance.now() - t0 > waitMs) return 'slow'
-    // Wait for more audio (or a tick, to re-check the time).
-    await new Promise<void>((resolve) => {
-      const wake = () => {
-        clip.wake.delete(wake)
-        window.clearTimeout(timer)
-        resolve()
-      }
-      const timer = window.setTimeout(wake, 250)
-      clip.wake.add(wake)
-    })
+    await more(clip, 250)
   }
 }

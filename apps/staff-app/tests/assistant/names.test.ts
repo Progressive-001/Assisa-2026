@@ -1,0 +1,169 @@
+// Names: however a customer says, spells or corrects their name, Assisa reads it right.
+// From a real test: "Nwaeze David" (an Igbo surname) wasn't understood, and spelling it didn't help.
+import { describe, expect, it } from 'vitest'
+import type { AssistedRequest } from '../../src/types'
+import { applyTurn } from '../../src/features/request/requestOps'
+import { listeningHint, opening, respond } from '../../src/features/assistant/agent'
+import { nameIn } from '../../src/features/assistant/understand'
+import { likelyName, mergeName, readName, unspell } from '../../src/features/language/names'
+
+function atName(): AssistedRequest {
+  const blank = {
+    id: 'AR-N', workflowId: 'txn-complaint', branch: 'Yaba', staffName: 'A. Johnson', createdAt: 0, status: 'draft', phase: 'greet', asking: null, chat: [],
+    notice: null, identity: { state: 'not-checked' }, narrative: '', quarantined: 0, values: {}, version: 0, confirmedVersion: null, handoff: 'sandbox', idempotencyKey: 'k', audit: [],
+  } as unknown as AssistedRequest
+  const r = applyTurn(blank, opening())
+  return applyTurn(r, respond(r, 'Speak'))
+}
+const said = (r: AssistedRequest) => {
+  const i = r.chat.map((m) => m.from).lastIndexOf('customer')
+  return r.chat.slice(i + 1).filter((m) => m.from === 'assistant').map((m) => m.text).join(' ')
+}
+const voice = { spoken: true }
+
+describe('the real test: Nwaeze David', () => {
+  it('heard as "Waeze David": the dropped N is put back, and the name is said back', () => {
+    let r = atName()
+    r = applyTurn(r, respond(r, 'My name is Waeze David', undefined, voice))
+    expect(r.values.customerName?.value).toBe('Nwaeze David')
+    expect(said(r)).toMatch(/Nwaeze David\. Is that correct\?/)
+    r = applyTurn(r, respond(r, 'Yes', undefined, voice))
+    expect(r.values.customerName).toMatchObject({ value: 'Nwaeze David', checked: true })
+    expect(r.phase).toBe('identity')
+  })
+
+  it('heard wrong, then spelled: only the wrong part changes, and it is said back', () => {
+    let r = atName()
+    r = applyTurn(r, respond(r, 'My name is Wise David', undefined, voice))
+    r = applyTurn(r, respond(r, 'No', undefined, voice))
+    expect(said(r)).toMatch(/spell your name for me, letter by letter, or type it/)
+    expect(listeningHint(r).patient).toBe(true) // waits while the letters are spelled
+    r = applyTurn(r, respond(r, 'My surname is N, W, A, E, Z, E', undefined, voice))
+    expect(r.values.customerName?.value).toBe('Nwaeze David')
+    expect(said(r)).toMatch(/So your name is Nwaeze David\. Is that right\?/)
+    r = applyTurn(r, respond(r, 'Yes', undefined, voice))
+    expect(r.phase).toBe('identity')
+  })
+
+  it('a correction in the same breath as "no": "No, it’s N-W-A-E-Z-E"', () => {
+    let r = atName()
+    r = applyTurn(r, respond(r, 'Waist David', undefined, voice))
+    r = applyTurn(r, respond(r, 'No, it’s N-W-A-E-Z-E', undefined, voice))
+    expect(r.values.customerName?.value).toBe('Nwaeze David')
+    expect(r.asking).toMatchObject({ mode: 'check' })
+  })
+})
+
+describe('nobody goes round in circles', () => {
+  it('after two misses, the name goes in the typing box to correct', () => {
+    let r = atName()
+    r = applyTurn(r, respond(r, 'Wise David', undefined, voice))
+    r = applyTurn(r, respond(r, 'No', undefined, voice)) // miss 1: spell it
+    r = applyTurn(r, respond(r, 'N W A I Z E', undefined, voice)) // misheard letter
+    expect(r.values.customerName?.value).toBe('Nwaize David')
+    r = applyTurn(r, respond(r, 'No', undefined, voice)) // miss 2: the box
+    expect(said(r)).toMatch(/I’ve put your name in the box below/)
+    expect(r.asking).toMatchObject({ key: 'customerName', prefill: 'Nwaize David' })
+    // Corrected by typing: taken exactly, then on.
+    r = applyTurn(r, respond(r, 'Nwaeze David'))
+    expect(r.values.customerName?.value).toBe('Nwaeze David')
+    expect(r.phase).toBe('identity')
+  })
+
+  it('a spoken correction after two misses is checked, with the box ready', () => {
+    let r = atName()
+    r = applyTurn(r, respond(r, 'Wise David', undefined, voice))
+    r = applyTurn(r, respond(r, 'No, my surname is Nwaize', undefined, voice)) // miss 1
+    r = applyTurn(r, respond(r, 'No, N-W-A-E-Z-E', undefined, voice)) // miss 2
+    expect(r.values.customerName?.value).toBe('Nwaeze David')
+    expect(r.asking).toMatchObject({ mode: 'check', prefill: 'Nwaeze David' })
+    r = applyTurn(r, respond(r, 'Yes', undefined, voice))
+    expect(r.phase).toBe('identity')
+  })
+
+  it('a typed name is taken as it is, without a check', () => {
+    const r = atName()
+    const t = respond(r, 'Nwaeze David')
+    expect(t.values?.[0]?.value.value).toBe('Nwaeze David')
+    expect(t.phase).toBe('identity')
+  })
+})
+
+describe('a spelled name is read, however it is spelled', () => {
+  const ways: [string, string][] = [
+    ['N-W-A-E-Z-E', 'Nwaeze'],
+    ['N W A E Z E', 'Nwaeze'],
+    ['N, W, A, E, Z, E.', 'Nwaeze'],
+    ['N. W. A. E. Z. E.', 'Nwaeze'],
+    ['n w a e z e', 'Nwaeze'],
+    ['N double U A E Z E', 'Nwaeze'],
+    ['N, double-u, A, E, zed, E', 'Nwaeze'],
+    ['N for Nigeria, W for water, A for apple, E for egg, Z for zebra, E for egg', 'Nwaeze'],
+    ['N as in Nigeria W as in water A E Z E', 'Nwaeze'],
+    ['N-W-A-E-Z-E D-A-V-I-D', 'Nwaeze David'],
+    ['N W A E Z E, D A V I D', 'Nwaeze David'],
+    ['N, W, A, E, Z, E. D, A, V, I, D.', 'Nwaeze David'],
+    ['N W A E Z E space D A V I D', 'Nwaeze David'],
+    ['N W A E Z E then D A V I D', 'Nwaeze David'],
+    ['O-G-U-N-D-E-Y-I K-E-H-I-N-D-E', 'Ogundeyi Kehinde'],
+    ['O G U N D E Y I, K E H I N D E', 'Ogundeyi Kehinde'],
+  ]
+  for (const [said, name] of ways) it(`"${said}" → ${name}`, () => expect(nameIn(said)).toBe(name))
+
+  it('ordinary sentences are left alone', () => {
+    expect(unspell('I sent a transfer to my brother').spelled).toEqual([])
+    expect(unspell('I am at the ATM').spelled).toEqual([])
+  })
+})
+
+describe('a name said in a sentence', () => {
+  const ways: [string, string][] = [
+    ['My name is Nwaeze David.', 'Nwaeze David'],
+    ['my name is nwaeze david', 'Nwaeze David'],
+    ['It is N W A E Z E, David', 'Nwaeze David'],
+    ['Nwaeze, N-W-A-E-Z-E', 'Nwaeze'],
+    ['Waeze, N-W-A-E-Z-E', 'Nwaeze'],
+    ['Nwaeze. That’s N-W-A-E-Z-E.', 'Nwaeze'],
+    ['My name is David Nwaeze. N-W-A-E-Z-E.', 'David Nwaeze'],
+    ['My surname is Nwaeze and my first name is David', 'David Nwaeze'],
+    ['My first name is David, my surname is Nwaeze', 'David Nwaeze'],
+    ['First name David, middle name Chukwuemeka, surname Nwaeze', 'David Chukwuemeka Nwaeze'],
+    ['I’m Oluwaseun Adébáyọ̀', 'Oluwaseun Adébáyọ̀'],
+    ['Ogundeyi, Kehinde.', 'Ogundeyi Kehinde'],
+  ]
+  for (const [said, name] of ways) it(`"${said}" → ${name}`, () => expect(nameIn(said)).toBe(name))
+})
+
+describe('putting one part of the name right', () => {
+  const fix = (now: string, said: string) => mergeName(now, readName(said)!)
+  it('a spelled part replaces the part it sounds like', () => {
+    expect(fix('Waeze David', 'N-W-A-E-Z-E')).toBe('Nwaeze David')
+    expect(fix('David Waeze', 'N W A E Z E')).toBe('David Nwaeze')
+  })
+  it('"my surname is …" changes only the surname', () => {
+    expect(fix('David Waeze', 'My surname is N-W-A-E-Z-E')).toBe('David Nwaeze')
+    expect(fix('David', 'my surname is Nwaeze')).toBe('David Nwaeze')
+  })
+  it('"my first name is …" changes only the first name', () => {
+    expect(fix('Dave Nwaeze', 'No, my first name is David')).toBe('David Nwaeze')
+  })
+  it('a whole new name replaces the old one', () => {
+    expect(fix('Waeze David', 'Nwaeze David')).toBe('Nwaeze David')
+  })
+})
+
+describe('a sound listening often drops is put back', () => {
+  it('the "N" that starts many Igbo names', () => {
+    expect(likelyName('Waeze')).toBe('Nwaeze')
+    expect(likelyName('Gozi')).toBe('Ngozi')
+    expect(likelyName('Wankwo')).toBe('Nwankwo')
+  })
+  it('one letter off in a long name', () => {
+    expect(likelyName('Okonkwor')).toBe('Okonkwo')
+  })
+  it('names it doesn’t know are kept as heard', () => {
+    expect(likelyName('Adams')).toBe('Adams')
+    expect(likelyName('Daniels')).toBe('Daniels')
+    expect(likelyName('Zikoranachidimma')).toBe('Zikoranachidimma')
+  })
+})

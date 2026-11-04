@@ -50,11 +50,15 @@ describe('a spoken name is checked before it counts', () => {
     expect(r.asking).toMatchObject({ key: 'customerName', mode: 'check', resume: 'name' })
     expect(said(r)).toMatch(/Just to be sure I got your name right: Ogunde Ìkẹyìn\. Is that correct\? If not, please spell it/)
     expect(r.values.customerName?.checked).toBeUndefined()
-    // "No" → spell it → the spelled name is taken, then on to the identity check.
+    // "No" → spell it → the spelled name is said back too (letters can be misheard), "yes" → on
+    // to the identity check.
     r = applyTurn(r, respond(r, 'No', undefined, { spoken: true }))
     expect(said(r)).toMatch(/Please spell your name/)
     r = applyTurn(r, respond(r, 'O-G-U-N-D-E-Y-I K-E-H-I-N-D-E', undefined, { spoken: true }))
     expect(r.values.customerName?.value).toBe('Ogundeyi Kehinde')
+    expect(said(r)).toMatch(/So your name is Ogundeyi Kehinde\. Is that right\?/)
+    r = applyTurn(r, respond(r, 'Yes', undefined, { spoken: true }))
+    expect(r.values.customerName).toMatchObject({ value: 'Ogundeyi Kehinde', checked: true })
     expect(r.phase).toBe('identity')
   })
   it('"yes" confirms it and goes on', () => {

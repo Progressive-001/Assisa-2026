@@ -18,7 +18,7 @@ import type { Heard } from '../voice/focus/turn'
 import { complaintTypeIn, date, declines, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
-import { hint, LOST, norm, present, UNSURE, ORDER, parseAnswer, sayValue, yesNo, type Values, type ValueUpdate } from './answers'
+import { hint, LOST, nameFrom, norm, present, UNSURE, ORDER, parseAnswer, sayValue, yesNo, type Values, type ValueUpdate } from './answers'
 import {
   changeLine,
   answerPart,
@@ -33,6 +33,7 @@ import {
   type Correction,
 } from './corrections'
 import { aiChanges, GUESSABLE, readAI, safeReply, STORY_FIELDS, UNCONFIRMED } from './evidence'
+import { likelyName, mergeName, readName } from '../language/names'
 
 // The engine's parts, for code that already imports them from here.
 export type { ValueUpdate } from './answers'
@@ -261,6 +262,73 @@ function ruleEvidence(def: FieldDef, said: string, value: string): number {
 
 const SENSITIVE_REPLY = 'Please don’t share numbers like that with me. I’ve removed it to keep you safe.'
 
+/** A name as listening heard it, with sounds it often drops put back ("Waeze" → "Nwaeze").
+ *  Only for a name that was heard, not spelled or typed: those are the customer's own. */
+function heardName(name: string | undefined, heard: boolean | undefined) {
+  return name && heard ? name.split(/\s+/).map(likelyName).join(' ') : name
+}
+
+/** After this many misses (the customer said the name read back was wrong), the name goes in the
+ *  typing box for the customer to correct, instead of another round of listening. */
+const NAME_MISSES = 2
+const NAME_IN_BOX = 'Let’s get it exactly right. I’ve put your name in the box below. Please correct it there, then tap Send.'
+
+/**
+ * Checking and putting right the customer's name, until it is exactly right:
+ * - a spoken name (or a spoken correction) is always said back before it counts;
+ * - "No" asks for a spelling; a spelled part replaces only that part ("my surname is N-W-A-E-Z-E");
+ * - after two misses the name goes in the typing box for the customer to correct, so nobody goes
+ *   round in circles;
+ * - a typed name is taken as it is.
+ * Returns nothing for anything else ("yes", a question…), which the usual steps handle.
+ */
+function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: ReturnType<typeof readAI>, how: How): Pick<Turn, 'say' | 'phase' | 'asking' | 'values' | 'readback'> | undefined {
+  const current = request.values.customerName?.value
+  const said = nameFrom(text) ? readName(text) : undefined
+  const spelled = !!said?.spelled.length
+  const name = heardName(said ? mergeName(current, said) : read?.values.get('customerName'), how.spoken && !spelled)
+  const answer = read?.intent === 'yes' ? 'yes' : read?.intent === 'no' ? 'no' : yesNo(text)
+  const misses = asking.tries ?? 0
+  const keep = (value: string): ValueUpdate => ({ key: 'customerName', value: { value, source: 'customer', heard: text.trim().slice(0, 200) } })
+
+  if (name && name !== current && answer !== 'yes') {
+    // Correcting a name that was said back counts as a miss.
+    const missed = asking.mode === 'check' ? misses + 1 : misses
+    if (how.spoken) {
+      const box = missed >= NAME_MISSES
+      return {
+        values: [keep(name)],
+        say: [box ? `Thank you. I have ${name}. Is that right? If not, please correct it in the box below.` : `Thank you. So your name is ${name}. Is that right?`],
+        phase: 'ask',
+        asking: { key: 'customerName', mode: 'check', resume: asking.resume, tries: missed, prefill: box ? name : undefined },
+      }
+    }
+    // Typed: the customer's own spelling, taken as it is.
+    const merged = merge(request.values, [keep(name)])
+    const lead = asking.mode === 'check' ? `Thank you. I’ve corrected it to ${name}.` : 'Thank you.'
+    if (asking.resume === 'name') {
+      const after = afterName(merged)
+      return { values: [keep(name)], say: [lead, ...after.say], phase: after.phase, asking: null }
+    }
+    if (asking.resume === 'story') return { values: [keep(name)], say: [lead, 'Now, tell me what happened.'], phase: 'story', asking: null }
+    const next = nextStep(merged)
+    return { values: [keep(name)], say: [lead, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+  }
+
+  if (answer === 'no' && asking.mode === 'check') {
+    const missed = misses + 1
+    if (missed >= NAME_MISSES && current) {
+      return { say: [NAME_IN_BOX], phase: 'ask', asking: { key: 'customerName', mode: 'ask', resume: asking.resume, tries: missed, prefill: current } }
+    }
+    return {
+      say: ['Sorry about that. Please spell your name for me, letter by letter, or type it.'],
+      phase: 'ask',
+      asking: { key: 'customerName', mode: 'ask', resume: asking.resume, tries: missed },
+    }
+  }
+  return undefined
+}
+
 /** How a turn reached Assisa: spoken (and what listening knew about the voice) or typed. */
 export type How = { spoken?: boolean; heard?: Heard }
 
@@ -403,8 +471,10 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       const said = statedDetails(text).find((s) => s.def.key === 'customerName')?.value ?? parseAnswer(fieldDef('customerName'), text)
       const fromAI = read?.values.get('customerName')
       // Never a shorter or different-looking name than the customer said: the AI's reading counts only
-      // if it keeps every part ("Ogunde Ìkẹyìn" is not "Ogunde").
-      const name = fromAI && (!said || fromAI.split(/\s+/).length >= said.split(/\s+/).length) ? fromAI : said
+      // if it keeps every part ("Ogunde Ìkẹyìn" is not "Ogunde"). A spelled name is the customer's
+      // own: it always wins.
+      const spelled = !!readName(text)?.spelled.length
+      const name = heardName(!spelled && fromAI && (!said || fromAI.split(/\s+/).length >= said.split(/\s+/).length) ? fromAI : said, how.spoken && !spelled)
       if (!name) return { ...base, say: [...pre, aiReply ? replyThen('May I know your name, please?') : 'Sorry, I didn’t quite catch your name. Could you say it again, or spell it for me?'], phase: 'name' }
       const updates: ValueUpdate[] = [{ key: 'customerName', value: { value: name, source: 'customer', heard: text.trim().slice(0, 200) } }]
       // A spoken name can be misheard, especially a Yoruba, Igbo or Hausa one: say it back first.
@@ -470,6 +540,10 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       const asking = request.asking
       if (!asking) return { ...base, ...nextStep(request.values) }
       const def = fieldDef(asking.key)
+      if (def.key === 'customerName' && !asking.fix) {
+        const named = nameTurn(request, asking, text, read, how)
+        if (named) return { ...base, ...named, say: [...pre, ...named.say] }
+      }
       // The answer to this question: the AI's checked value, or the rules' own reading (unless the
       // AI is sure the message is something else, like a correction or a story).
       const fromAI = read?.values.get(def.key)
@@ -714,8 +788,9 @@ export function listeningHint(request: AssistedRequest): ListenHint {
   const expect = (key && EXPECT_FOR[key]) || 'general'
   return {
     expect,
-    // People pause while spelling an email or reading out digits: wait longer before stopping.
-    patient: expect !== 'general' && expect !== 'name',
+    // People pause while spelling an email or a name, or reading out digits: wait longer before
+    // stopping. (The first time a name is asked, people just say it.)
+    patient: expect !== 'general' && !(expect === 'name' && request.phase === 'name'),
     // Emails often contain the customer's name, and the name helps the transcriber spell it.
     names: request.values.customerName?.value ? [request.values.customerName.value] : [],
   }

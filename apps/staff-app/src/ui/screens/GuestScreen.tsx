@@ -239,7 +239,9 @@ function Situation({ scenario, where, request, locked, onSay }: {
   const storyNow = !busy && request.phase === 'story'
   const askedKey = request.phase === 'name' ? 'customerName' : request.phase === 'ask' && request.asking?.mode === 'ask' ? request.asking.key : undefined
   return (
-    <details className={'guest-role ' + where} open>
+    // On a phone, the story and "try saying" fold away once the story has been told (the chat
+    // needs the room); the details stay, for answering Assisa's questions.
+    <details className={'guest-role ' + where + (['greet', 'name', 'story'].includes(request.phase) ? '' : ' is-later')} open>
       <summary><b>Your situation</b> <span className="muted">· {scenario.title}</span>{scenario.pidgin && <span className="gr-tag">In Pidgin</span>}</summary>
       <p>{scenario.story}</p>
       {storyNow ? (

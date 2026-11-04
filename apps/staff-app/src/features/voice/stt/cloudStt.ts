@@ -1,5 +1,7 @@
 import { guestHeaders } from '../../guest/guest'
 import { refusalOf, type Refusal } from '../refusal'
+import { encodeFloat } from '../codecs'
+import { lineIsSlow } from '../tts/cloudTts'
 // Listening with OpenAI's transcription model (gpt-transcribe), through the app's own /api/stt
 // endpoint. The recording (16 kHz mono, from micRecorder) is sent as a small WAV file; the server adds
 // hints for local words (naira, POS, BVN, Ikoyi…) so they come through correctly.
@@ -42,7 +44,10 @@ export async function transcribeCloud(samples: Float32Array, hint?: { expect: st
   // Tell the service what is coming ("an email address", "a phone number") and the customer's name.
   const q = new URLSearchParams({ expect: hint?.expect ?? 'general' })
   if (hint?.names.length) q.set('names', hint.names.join(',').slice(0, 120))
-  const res = await fetch(`/api/stt?${q}`, { method: 'POST', headers: { 'Content-Type': 'audio/wav', ...guestHeaders() }, body: toWav(samples) })
+  // On a slow line the answer goes up as μ-law: half the size, and it sounds the same, so names are
+  // heard just as well. (Never smaller: getting the customer's words right matters most.)
+  const body = lineIsSlow() ? new Blob([encodeFloat(samples, 'mulaw') as Uint8Array<ArrayBuffer>], { type: 'audio/x-mulaw' }) : toWav(samples)
+  const res = await fetch(`/api/stt?${q}`, { method: 'POST', headers: { 'Content-Type': body.type, ...guestHeaders() }, body })
   if (!res.ok) {
     // 429: no credit left or rate-limited; 503: not set up.
     if (res.status === 503) throw new ListeningUnavailable('not-set-up')
