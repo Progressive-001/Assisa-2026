@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { useStoreValue } from '../../features/voice/modelStatus'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
-import { isResting, PROVIDER_NAMES, voiceState } from '../../features/voice/tts/cloudTts'
 import { canListen, canSpeak, useVoice, type OnHeard } from '../../features/voice/useVoice'
 import { focusOn, forgetVoices } from '../../features/voice/focus/session'
 import VoiceAudition from './VoiceAudition'
+import GuestAvatar from '../atoms/GuestAvatar'
 import VoiceSettings from './VoiceSettings'
 import { awaitingCustomer, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
-import { useAIStatus } from '../../features/assistant/interpret'
 import { isGuest } from '../../features/guest/guest'
 import { keepable } from '../../features/voice/keepable'
 import { useStore } from '../../app/store'
@@ -17,6 +15,25 @@ const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms))
 
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
+type Who = 'assistant' | 'customer'
+/** One line in the chat: who it's from, and what it shows. */
+type Line = { key: string; from: Who; className?: string; label?: string; body: ReactNode }
+
+/** Who said it, at the end of each run of messages: Assisa's "A", or the customer's picture.
+ *  While that person is talking, a small sound wave moves under their picture. */
+function Speaker({ from, talking }: { from: Who; talking: boolean }) {
+  return (
+    <span className={`msg-avatar is-${from === 'assistant' ? 'assisa' : 'customer'}${talking ? ' is-talking' : ''}`} aria-hidden="true">
+      {from === 'assistant' ? 'A' : <GuestAvatar size={30} label="You" />}
+      {talking && (
+        <span className="mini-wave">
+          <i /><i /><i /><i /><i />
+        </span>
+      )}
+    </span>
+  )
+}
+
 // The customer's side: a conversation with the Assisa assistant (light, large: design system Mode B).
 // Assistant messages arrive one at a time, each after a short "typing" pause, like a person.
 // With sound on, a bubble appears the moment Assisa starts saying it.
@@ -24,27 +41,14 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
   const { converse } = useStore()
   const voice = useVoice()
   const voiceSettings = useVoiceSettings()
-  const aiStatus = useAIStatus()
-  const service = useStoreValue(voiceState)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [comparing, setComparing] = useState(false)
   const closeCompare = useCallback(() => setComparing(false), [])
   const [text, setText] = useState('')
   // Sound on/off is remembered on this laptop, like the other voice settings.
   const sound = canSpeak && voiceSettings.sound
-  // With no fallback voice, say plainly when Assisa can't speak, so nobody wonders why it went quiet.
-  const provider = voiceSettings.provider
-  const voiceNotice = !sound || !service.configured
-    ? null
-    : !service.configured[provider]
-      ? `The ${PROVIDER_NAMES[provider]} voice isn’t set up on this laptop, so Assisa’s messages are shown as text.`
-      : isResting(provider)
-        ? provider === 'openai'
-          ? 'The voice is unavailable (check the OpenAI credit), so Assisa’s messages are shown as text for now.'
-          : 'The voice is resting (free allowance used up), so Assisa’s messages are shown as text for now.'
-        : service.lastFailed
-          ? 'Couldn’t reach the voice service, so that message was shown as text.'
-          : null
+  // If the voice can't speak, Assisa's messages simply appear as text. Why (provider, credit, a
+  // limit) is not the customer's concern: staff see it in the staff panel (ServiceStatus).
   const list = useRef<HTMLOListElement>(null)
 
   // Assistant messages up to this id are shown. On reopening a draft, what came after the
@@ -203,13 +207,78 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastId, sound])
 
-  // Keep the newest message in view.
+  // Keep the newest message fully in view, clear of the input box: scroll the conversation to its
+  // very bottom (its padding included, so the last picture and sound wave show too).
+  const atBottom = useRef(true)
+  const toBottom = useCallback((smooth: boolean) => {
+    const el = list.current
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth && !reduceMotion() ? 'smooth' : 'auto' })
+  }, [])
   useEffect(() => {
-    list.current?.lastElementChild?.scrollIntoView({ block: 'end', behavior: reduceMotion() ? 'auto' : 'smooth' })
-  }, [shownUpTo, typing, lastId, voice.interim])
+    toBottom(true)
+    atBottom.current = true
+  }, [shownUpTo, typing, lastId, voice.interim, voice.speaking, voice.hearing, toBottom])
+  // When the space for the conversation changes (quick answers or a message appear under it, or
+  // the window is resized), stay at the bottom, unless the customer scrolled up to read.
+  useEffect(() => {
+    const el = list.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const onScroll = () => {
+      atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+    }
+    const observer = new ResizeObserver(() => {
+      if (atBottom.current) toBottom(false)
+    })
+    observer.observe(el)
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      observer.disconnect()
+      el.removeEventListener('scroll', onScroll)
+    }
+  }, [toBottom])
 
   const lastReadback = [...request.chat].reverse().find((m) => m.readback)?.id
   const visible = request.chat.filter((m) => m.from === 'customer' || m.id <= shownUpTo)
+
+  // Everything in the conversation, in order, so each run of messages ends with who said it.
+  const card = readbackCard(request.values)
+  const corrected = card.filter((row) => row.corrected)
+  const lines: Line[] = visible.map((m) =>
+    m.readback && m.id === lastReadback
+      ? {
+          key: String(m.id),
+          from: 'assistant',
+          className: 'msg-card',
+          body: (
+            <>
+              <p className="card-title">Please check your complaint</p>
+              <dl>
+                {card.map((row) => (
+                  // Private details are masked; a corrected critical detail is marked to check.
+                  <div key={row.key} className={row.corrected ? 'is-corrected' : undefined}>
+                    <dt>{row.label}{row.corrected && <span className="corrected-tag"> · corrected</span>}</dt>
+                    <dd>{row.display}</dd>
+                  </div>
+                ))}
+              </dl>
+              {corrected.length > 0 && (
+                <p className="card-corrected">
+                  You corrected the {corrected.map((row) => row.label.toLowerCase()).join(' and ')}. Please make sure that’s right too.
+                </p>
+              )}
+              <p>{request.phase === 'correct' ? 'Anything else to change?' : 'Is this correct?'}</p>
+            </>
+          ),
+        }
+      : { key: String(m.id), from: m.from, body: m.text },
+  )
+  if (request.pending) lines.push({ key: 'pending', from: 'customer', body: request.pending })
+  if (typing || request.pending) lines.push({ key: 'typing', from: 'assistant', className: 'msg-typing', label: 'Assisa is typing', body: <><i /><i /><i /></> })
+  if (voice.listening && (voice.interim || (!typing && !voice.speaking))) lines.push({ key: 'live', from: 'customer', className: 'msg-live', body: voice.interim || 'Listening…' })
+  // Whose picture shows the sound wave: Assisa's latest message while she speaks, or the
+  // customer's latest line while they speak. Nobody talking, no wave.
+  const lastFrom = (from: Who) => lines.findLastIndex((l) => l.from === from && l.key !== 'typing')
+  const talkingAt = voice.speaking ? lastFrom('assistant') : voice.hearing ? lastFrom('customer') : -1
 
   return (
     <section className="chat" aria-label="Conversation with the customer">
@@ -223,9 +292,12 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
         </div>
         {canSpeak && (
           <div className="chat-tools">
-            <button type="button" className="chat-sound" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((o) => !o)}>
-              Voice settings
-            </button>
+            {/* Voice settings (providers, voices) are a staff tool: not offered to demo visitors. */}
+            {!isGuest() && (
+              <button type="button" className="chat-sound" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((o) => !o)}>
+                Voice settings
+              </button>
+            )}
             <button
               type="button"
               className="chat-sound"
@@ -251,46 +323,21 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
       {comparing && <VoiceAudition onClose={closeCompare} />}
 
       <ol className="chat-list" ref={list} aria-live="polite">
-        {visible.map((m) =>
-          m.readback && m.id === lastReadback ? (
-            <li key={m.id} className="msg msg-assistant msg-card">
-              <p className="card-title">Please check your complaint</p>
-              <dl>
-                {readbackCard(request.values).map((row) => (
-                  // Private details are masked; a corrected critical detail is marked to check.
-                  <div key={row.key} className={row.corrected ? 'is-corrected' : undefined}>
-                    <dt>{row.label}{row.corrected && <span className="corrected-tag"> · corrected</span>}</dt>
-                    <dd>{row.display}</dd>
-                  </div>
-                ))}
-              </dl>
-              {readbackCard(request.values).some((row) => row.corrected) && (
-                <p className="card-corrected">
-                  You corrected the {readbackCard(request.values).filter((row) => row.corrected).map((row) => row.label.toLowerCase()).join(' and ')}. Please make sure that’s right too.
-                </p>
-              )}
-              <p>{request.phase === 'correct' ? 'Anything else to change?' : 'Is this correct?'}</p>
+        {lines.map((line, i) => {
+          // The last message in a run from the same speaker carries their picture.
+          const last = lines[i + 1]?.from !== line.from
+          return (
+            <li key={line.key} className={`msg msg-${line.from}${line.className ? ` ${line.className}` : ''}${last ? ' is-last' : ''}`} aria-label={line.label}>
+              {!line.label && <span className="sr-only">{line.from === 'assistant' ? 'Assisa: ' : 'You: '}</span>}
+              {line.body}
+              {last && <Speaker from={line.from} talking={i === talkingAt} />}
             </li>
-          ) : (
-            <li key={m.id} className={`msg msg-${m.from}`}>
-              {m.text}
-            </li>
-          ),
-        )}
-        {request.pending && <li className="msg msg-customer">{request.pending}</li>}
-        {(typing || request.pending) && (
-          <li className="msg msg-assistant msg-typing" aria-label="Assisa is typing">
-            <i /><i /><i />
-          </li>
-        )}
-        {voice.listening && (voice.interim || (!typing && !voice.speaking)) && (
-          <li className="msg msg-customer msg-live">{voice.interim || 'Listening…'}</li>
-        )}
+          )
+        })}
       </ol>
 
       <footer className="chat-foot">
         {voice.error && <p className="chat-error" role="alert">{voice.error}</p>}
-        {voiceNotice && <p className="chat-notice" role="status">{voiceNotice}</p>}
         {waiting && replies.length > 0 && (
           <div className="replies" role="group" aria-label="Quick answers">
             {replies.map((r) => (
@@ -325,26 +372,8 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
           />
           <button type="submit" className="chat-send" disabled={!waiting || !text.trim()}>Send</button>
         </form>
-        {canListen && (
-          <p className="chat-note">
-            {voiceSettings.listen === 'whisper'
-              ? 'Listening runs privately on this laptop. Made-up details only in this prototype.'
-              : voiceSettings.listen === 'openai' && service.configured?.openai
-                ? 'Listening and voice use OpenAI. Made-up details only, never a real customer.'
-                : 'Listening uses your browser’s speech service (Google or Microsoft). Made-up details only, never a real customer.'}
-          </p>
-        )}
-        {voiceSettings.understand === 'ai' && aiStatus.state !== 'unknown' && (
-          <p className={`chat-note${aiStatus.state === 'failed' ? ' is-warn' : ''}`} role="status">
-            {aiStatus.state === 'working'
-              ? 'Understanding: AI (OpenAI), checked by Assisa’s rules.'
-              : aiStatus.state === 'practice'
-                ? 'Understanding: Assisa’s rules (practice mode, no AI).'
-                : aiStatus.detail?.includes('Guest limit')
-                  ? 'Understanding: Assisa’s own rules (the demo’s AI allowance is used up for now).'
-                  : `AI understanding failed (${aiStatus.detail}). Assisa is using her own rules.`}
-          </p>
-        )}
+        {/* Which services run, and any trouble with them, is shown to staff (staff panel), never here. */}
+        <p className="chat-note">Made-up details only, never a real customer.</p>
       </footer>
     </section>
   )

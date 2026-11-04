@@ -7,6 +7,10 @@ describe('speakable', () => {
     expect(speakable('Thank you. I’ve noted ₦2,000,000.')).toBe('Thank you. I’ve noted 2,000,000 naira.')
     expect(speakable('₦50,000,000 and ₦200,000')).toBe('50,000,000 naira and 200,000 naira')
   })
+  it('says PIN as a word, and spells OTP, BVN and NIN', () => {
+    expect(speakable('Before we begin, never share your PIN, password, OTP, BVN or NIN with me.')).toBe('Before we begin, never share your pin, password, O T P, B V N or N I N with me.')
+    expect(speakable('Your card PINs are private.')).toBe('Your card pins are private.')
+  })
   it('says dates in full', () => {
     expect(speakable('on Wed, 15 Oct 2025')).toBe('on Wednesday, 15 October 2025')
   })

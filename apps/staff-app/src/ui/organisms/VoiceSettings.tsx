@@ -1,3 +1,4 @@
+import { REFUSED_SHORT } from '../../features/voice/refusal'
 import { describeStatus, useStoreValue } from '../../features/voice/modelStatus'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { canBrowserListen } from '../../features/voice/stt/browserStt'
@@ -36,7 +37,7 @@ export default function VoiceSettings({ onPreview, onClose, onCompare }: Props) 
   const statusOf = (p: Provider) => {
     if (service.configured === null) return 'Checking…'
     if (!service.configured[p]) return `Not set up: add ${p === 'openai' ? 'OPENAI_API_KEY' : 'GEMINI_API_KEY'} to apps/staff-app/.env.local, then restart the app.`
-    if (isResting(p)) return p === 'openai' ? 'Refused just now (check the credit). Messages show as text; it’s tried again in a few minutes.' : 'Free allowance used up for now. Messages show as text until it resets.'
+    if (isResting(p)) return p === 'openai' ? `${REFUSED_SHORT[service.refusal]} Messages show as text; it’s tried again in a few minutes.` : 'Free allowance used up for now. Messages show as text until it resets.'
     if (service.mock) return 'Practice mode: a stand-in sound, no credit used.'
     return 'Ready.'
   }

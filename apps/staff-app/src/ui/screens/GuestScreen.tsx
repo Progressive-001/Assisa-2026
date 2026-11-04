@@ -147,22 +147,13 @@ export default function GuestScreen() {
       </div>
 
       <div className={`guest-body show-${tab}`}>
-        <div className={`guest-chat${scenario ? ' has-role' : ''}`}>
-          {scenario && (
-            <details className="guest-role" open>
-              <summary><b>Your situation</b> <span className="muted">· {scenario.title}</span></summary>
-              <p>{scenario.story}</p>
-              <p className="gr-try"><span className="muted">Try saying:</span> “{scenario.tryLine}”</p>
-              <dl className="gr-details">
-                {scenario.details.map((d) => (
-                  <div key={d.label}><dt>{d.label}</dt><dd>{d.value}</dd></div>
-                ))}
-              </dl>
-            </details>
-          )}
+        <div className="guest-chat">
+          {/* On a phone, the situation sits above the chat; on a wide screen, beside it (above the form). */}
+          {scenario && <Situation scenario={scenario} where="in-chat" />}
           <ChatPanel request={request} locked={over} />
         </div>
         <aside className="guest-form" aria-label="The bank’s form, filling itself as you talk">
+          {scenario && <Situation scenario={scenario} where="in-form" />}
           <p className="guest-form-label"><span className="gf-spark" aria-hidden="true">✦</span> Watch the bank’s form fill itself as you talk</p>
           <ComplaintForm request={request} mode="live" />
         </aside>
@@ -185,6 +176,22 @@ export default function GuestScreen() {
         </div>
       )}
     </div>
+  )
+}
+
+/** The guest's made-up situation: what happened, what to try saying, and the details to use. */
+function Situation({ scenario, where }: { scenario: Scenario; where: 'in-chat' | 'in-form' }) {
+  return (
+    <details className={`guest-role ${where}`} open>
+      <summary><b>Your situation</b> <span className="muted">· {scenario.title}</span></summary>
+      <p>{scenario.story}</p>
+      <p className="gr-try"><span className="muted">Try saying:</span> “{scenario.tryLine}”</p>
+      <dl className="gr-details">
+        {scenario.details.map((d) => (
+          <div key={d.label}><dt>{d.label}</dt><dd>{d.value}</dd></div>
+        ))}
+      </dl>
+    </details>
   )
 }
 

@@ -1,4 +1,5 @@
 import { guestHeaders } from '../../guest/guest'
+import { refusalOf, type Refusal } from '../refusal'
 // Listening with OpenAI's transcription model (gpt-transcribe), through the app's own /api/stt
 // endpoint. The recording (16 kHz mono, from micRecorder) is sent as a small WAV file; the server adds
 // hints for local words (naira, POS, BVN, Ikoyi…) so they come through correctly.
@@ -27,7 +28,14 @@ export function toWav(samples: Float32Array, rate = 16000): Blob {
   return new Blob([data.buffer], { type: 'audio/wav' })
 }
 
-export class ListeningUnavailable extends Error {}
+/** OpenAI listening refused (`why`) or isn't set up. */
+export class ListeningUnavailable extends Error {
+  readonly why: Refusal | 'not-set-up'
+  constructor(why: Refusal | 'not-set-up') {
+    super(why)
+    this.why = why
+  }
+}
 
 /** Turn one recorded answer into text. Throws ListeningUnavailable if the service refuses (e.g. no credit). */
 export async function transcribeCloud(samples: Float32Array, hint?: { expect: string; names: string[] }): Promise<string> {
@@ -37,7 +45,11 @@ export async function transcribeCloud(samples: Float32Array, hint?: { expect: st
   const res = await fetch(`/api/stt?${q}`, { method: 'POST', headers: { 'Content-Type': 'audio/wav', ...guestHeaders() }, body: toWav(samples) })
   if (!res.ok) {
     // 429: no credit left or rate-limited; 503: not set up.
-    if (res.status === 429 || res.status === 503) throw new ListeningUnavailable(String(res.status))
+    if (res.status === 503) throw new ListeningUnavailable('not-set-up')
+    if (res.status === 429) {
+      const why = (await res.json().catch(() => ({}))) as { detail?: string; error?: string }
+      throw new ListeningUnavailable(refusalOf(`${why.error ?? ''} ${why.detail ?? ''}`))
+    }
     throw new Error(`listening service ${res.status}`)
   }
   const data = (await res.json()) as { text?: string }

@@ -1,3 +1,4 @@
+import { REFUSED_SHORT } from '../../features/voice/refusal'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { pronunciationGuide } from '../../features/language/nigerian'
@@ -57,7 +58,7 @@ export default function VoiceAudition({ onClose }: Props) {
       setProblem(
         !voiceState.get().configured?.openai
           ? 'The OpenAI voice isn’t set up: add OPENAI_API_KEY to apps/staff-app/.env.local, then restart the app.'
-          : 'OpenAI refused just now (check the credit). Try again in a few minutes.',
+          : `${REFUSED_SHORT[voiceState.get().refusal]} Try again in a few minutes.`,
       )
       return
     }
@@ -122,7 +123,7 @@ export default function VoiceAudition({ onClose }: Props) {
           {service.mock
             ? 'Practice mode: a stand-in sound, no credit used.'
             : isResting('openai')
-              ? 'OpenAI refused just now (check the credit).'
+              ? REFUSED_SHORT[service.refusal]
               : 'Credit is used only when you press play: about 1 US cent for all eight lines in one voice. Each line is then kept on this laptop, so playing it again is free.'}
         </p>
         {problem && <p className="va-problem" role="alert">{problem}</p>}

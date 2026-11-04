@@ -1,3 +1,4 @@
+import { refusalOf, type Refusal } from '../refusal'
 import { createStore } from '../modelStatus'
 import { playChunk } from './player'
 import { guestHeaders } from '../../guest/guest'
@@ -47,6 +48,8 @@ export type VoiceServiceState = {
   mock: boolean
   /** When each provider last refused for lack of credit or allowance (0 = not resting). */
   restingAt: Record<Provider, number>
+  /** Why it refused: the demo's hourly limit, no credit, or too many requests at once. */
+  refusal: Refusal
   /** The last attempt failed for another reason (e.g. offline): that message was shown as text. */
   lastFailed: boolean
   /** How long the last message took to start speaking. */
@@ -57,6 +60,7 @@ export const voiceState = createStore<VoiceServiceState>({
   configured: null,
   mock: false,
   restingAt: { openai: 0, gemini: 0 },
+  refusal: 'busy',
   lastFailed: false,
   lastStartMs: null,
 })
@@ -160,7 +164,10 @@ async function fill(clip: Clip, id: string, provider: Provider, text: string, st
     }
     const res = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders() }, body: JSON.stringify({ provider, text, style, voice, pronounce }) })
     if (!res.ok || !res.body) {
-      if (res.status === 429) patch({ restingAt: { ...voiceState.get().restingAt, [provider]: Date.now() } })
+      if (res.status === 429) {
+        const why = (await res.json().catch(() => ({}))) as { detail?: string; error?: string }
+        patch({ restingAt: { ...voiceState.get().restingAt, [provider]: Date.now() }, refusal: refusalOf(`${why.error ?? ''} ${why.detail ?? ''}`) })
+      }
       throw new Error(`voice service ${res.status}`)
     }
     const s = voiceState.get()

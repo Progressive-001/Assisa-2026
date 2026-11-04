@@ -38,6 +38,8 @@ export function speakable(text: string): string {
       // Dates in full: "Thu, 29 Oct 2026" → "Thursday, 29 October 2026".
       .replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b,?(\s+\d{1,2}\s+)(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\b/g, (_, d: string, mid: string, m: string) => `${DAYS[d]},${mid}${MONTHS[m]}`)
       .replace(/(\b\d{1,2}\s+)(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\b/g, (_, mid: string, m: string) => `${mid}${MONTHS[m]}`)
+      // "PIN" is said as a word ("pin"), as people say it, not spelled out letter by letter.
+      .replace(/\bPINs?\b/g, (w: string) => w.toLowerCase())
       // Abbreviations letter by letter, so "POS" isn't read as a word.
       .replace(/\b(pos|atm|ussd|bvn|nin|otp)\b/gi, (w: string) => w.toUpperCase().split('').join(' '))
       // Amounts stay amounts: "₦50,000" → "50,000 naira".

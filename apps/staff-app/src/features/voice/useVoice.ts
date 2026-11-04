@@ -3,6 +3,7 @@ import { getVoiceSettings, useVoiceSettings } from './settings'
 import { speakable } from './speakable'
 import { canBrowserListen, listenWithBrowser } from './stt/browserStt'
 import { ListeningUnavailable, transcribeCloud } from './stt/cloudStt'
+import { listeningPause } from './refusal'
 import { canRecord, recordAnswer } from './stt/micRecorder'
 import type { Heard } from './focus/turn'
 import { loadWhisper, transcribe, whisperStatus } from './stt/whisperClient'
@@ -43,6 +44,14 @@ const cleanTranscript = (text: string) => text.replace(/\[[^\]]*\]|\([^)]*\)/g, 
 
 const voiceFor = (s: VoiceSettings, p: Provider) => (p === 'openai' ? s.openaiVoice : s.geminiVoice)
 
+/** What the customer sees when listening can't work just now. Why (a provider, credit, a limit) is
+ *  for staff only, in the staff panel: it's not the customer's concern. */
+const COULDNT_HEAR = 'I couldn’t hear that just now. Tap the microphone to try again, or type your answer.'
+const listeningPaused = (why: ListeningUnavailable['why']) => {
+  listeningPause.set(why)
+  return COULDNT_HEAR
+}
+
 /** When OpenAI listening last refused (no credit, not set up); the browser's listening stands in for a while. */
 let openaiListenRestingAt = 0
 const OPENAI_LISTEN_REST_MS = 5 * 60_000
@@ -50,6 +59,8 @@ const OPENAI_LISTEN_REST_MS = 5 * 60_000
 export function useVoice() {
   const [listening, setListening] = useState(false)
   const [speaking, setSpeaking] = useState(false)
+  /** The customer is speaking right now (their voice was heard, and the turn hasn't ended). */
+  const [hearing, setHearing] = useState(false)
   const [interim, setInterim] = useState('')
   const [error, setError] = useState<string | null>(null)
   const run = useRef(0) // bumps on every new speech or stop, so stale audio is ignored
@@ -116,11 +127,15 @@ export function useVoice() {
   const listenBrowser = useCallback((onFinal: OnHeard) => {
     setListening(true)
     stopEars.current = listenWithBrowser({
-      onInterim: setInterim,
+      onInterim: (text) => {
+        setInterim(text)
+        setHearing(!!text)
+      },
       onFinal,
       onError: setError,
       onEnd: () => {
         setListening(false)
+        setHearing(false)
         setInterim('')
         stopEars.current = null
       },
@@ -129,10 +144,11 @@ export function useVoice() {
 
   /** Record one answer from the microphone, then turn it into text with `toText`. */
   const listenRecorded = useCallback(
-    (onFinal: OnHeard, toText: (audio: Float32Array) => Promise<string>, onUnavailable?: () => void, patient = false, along?: Along) => {
+    (onFinal: OnHeard, toText: (audio: Float32Array) => Promise<string>, onUnavailable?: (why: ListeningUnavailable['why']) => void, patient = false, along?: Along) => {
       // Spelled details (emails, digits) come with pauses: wait longer before deciding the customer has finished.
       const recording = recordAnswer({
         onSpeechStart: () => {
+          setHearing(true)
           setInterim('Listening…')
           along?.onCutIn()
         },
@@ -146,11 +162,13 @@ export function useVoice() {
       stopEars.current = recording.stop
       recording.done
         .then(async (turn) => {
+          setHearing(false)
           if (stopEars.current === recording.stop) stopEars.current = null
           if (!turn) return along?.onNothing?.()
           setInterim('Understanding…')
           const text = cleanTranscript(await toText(turn.audio))
           if (text) {
+            listeningPause.set(null)
             // Understood: this is how the customer sounds (learned for this conversation only).
             turn.commit()
             onFinal(text, turn.heard)
@@ -161,7 +179,8 @@ export function useVoice() {
           else setError('Sorry, I didn’t catch that. Please try again, or type.')
         })
         .catch((e: unknown) => {
-          if (e instanceof ListeningUnavailable && onUnavailable) return onUnavailable()
+          setHearing(false)
+          if (e instanceof ListeningUnavailable && onUnavailable) return onUnavailable(e.why)
           setError('Microphone access is blocked, or the recording failed. Allow the microphone, or type instead.')
         })
         .finally(() => {
@@ -201,9 +220,9 @@ export function useVoice() {
       listenRecorded(
         onFinal,
         toText,
-        () => {
+        (why) => {
           openaiListenRestingAt = Date.now()
-          setError('OpenAI listening isn’t available right now (check the credit). Tap the microphone to use the browser’s listening, or type.')
+          setError(listeningPaused(why))
         },
         hint.patient,
         along,
@@ -230,9 +249,9 @@ export function useVoice() {
           return listenRecorded(
             onFinal,
             (audio) => transcribeCloud(audio, hint),
-            () => {
+            (why) => {
               openaiListenRestingAt = Date.now()
-              setError('OpenAI listening isn’t available right now (check the credit). Tap the microphone again to use the browser’s listening, or type.')
+              setError(listeningPaused(why))
             },
             !!hint?.patient,
           )
@@ -249,8 +268,8 @@ export function useVoice() {
         loadWhisper()
         setError(
           status.state === 'loading'
-            ? `Private listening is still downloading (${Math.round(status.progress * 100)}%). Please type for now.`
-            : 'Private listening is getting ready. Please type for now, or try the microphone again in a moment.',
+            ? `Listening is getting ready (${Math.round(status.progress * 100)}%). Please type for now.`
+            : 'Listening is getting ready. Please type for now, or try the microphone again in a moment.',
         )
         return
       }
@@ -269,7 +288,7 @@ export function useVoice() {
     [],
   )
 
-  return { listening, speaking, interim, error, listen, listenAlong, earsOpen, stop, speak, hush, prepare }
+  return { listening, speaking, hearing, interim, error, listen, listenAlong, earsOpen, stop, speak, hush, prepare }
 }
 
 /** Check which voice services are set up, and start downloading private listening if chosen, as soon as staff sign in. */
