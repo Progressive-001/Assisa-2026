@@ -9,7 +9,7 @@ import SectionHead from '../molecules/SectionHead'
 const SCOPE = [
   { v: '2–3', l: 'branches' },
   { v: '1', l: 'type of request' },
-  { v: '11', l: 'weeks to a decision' },
+  { v: '11', l: 'weeks at most, to a decision' },
 ]
 
 // Widths follow the real plan: 2 weeks set-up, 8 live, 1 to decide.
@@ -34,7 +34,7 @@ export default function PilotTeaser() {
         <div ref={ref} className={`tile pt${inView ? ' is-in' : ''}`}>
           <div className="pt-half">
             <div className="pt-head">
-              <div className="pc-label">The pilot at a glance</div>
+              <div className="pc-label">Proposed pilot · scope agreed with each institution</div>
             </div>
             <ul className="pt-scope">
               {SCOPE.map((item) => (
@@ -64,8 +64,11 @@ export default function PilotTeaser() {
           </div>
 
           <div className="pt-foot">
-            <p>Measured against your current process. If Assisa does not beat it, we revise or stop.</p>
-            <Link className="pt-link" to="/pilot">See the full pilot programme <ArrowIcon /></Link>
+            <p>Targets are measured against an agreed baseline. If Assisa does not beat it, we revise or stop.</p>
+            <div className="pt-actions">
+              <Link className="pt-link" to="/pilot">See the full pilot programme <ArrowIcon /></Link>
+              <Link className="btn btn-primary" to="/contact">Discuss a pilot <ArrowIcon /></Link>
+            </div>
           </div>
         </div>
       </div>

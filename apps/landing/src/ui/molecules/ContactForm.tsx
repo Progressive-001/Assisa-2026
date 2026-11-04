@@ -2,14 +2,13 @@ import type { FormEvent } from 'react'
 import { useToast } from '../../app/toast'
 import ArrowIcon from '../atoms/ArrowIcon'
 
-/** The pilot-session request form, shared by the home page and the Contact page. */
+/** The pilot-discussion request form. On this preview site it does not send anything yet, and says so. */
 export default function ContactForm() {
   const showToast = useToast()
 
   function onInterest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const org = String(new FormData(event.currentTarget).get('org') ?? '').trim()
-    showToast(`Thank you${org ? `, ${org}` : ''}. This demo sends nothing; contact Emmanuel to book.`)
+    showToast('Thank you. This preview site doesn’t send forms yet, so nothing was shared.')
     event.currentTarget.reset()
   }
 
@@ -27,8 +26,8 @@ export default function ContactForm() {
         <label htmlFor="email">Work email</label>
         <input id="email" name="email" type="email" autoComplete="email" placeholder="you@institution.example" required />
       </div>
-      <button className="btn btn-primary" type="submit" style={{ width: '100%' }}>Plan my trial <ArrowIcon /></button>
-      <p className="small" style={{ textAlign: 'center' }}>Demo form on this prototype site: submitting shows a confirmation here and sends nothing. Contact: Emmanuel, Product Owner, Assisa (working name).</p>
+      <button className="btn btn-primary" type="submit" style={{ width: '100%' }}>Request a pilot discussion <ArrowIcon /></button>
+      <p className="contact-note">Preview site: this form doesn’t send yet. It goes live before launch.</p>
     </form>
   )
 }

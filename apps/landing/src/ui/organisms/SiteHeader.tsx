@@ -71,6 +71,14 @@ export default function SiteHeader() {
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), [])
 
+  // At the top of the page the header is see-through; its background appears once the page scrolls.
+  const [scrolled, setScrolled] = useState(() => typeof window !== 'undefined' && window.scrollY > 4)
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
   // Hover opens a panel for mouse users only; touch and keyboard use the button itself.
   const onEnter = (id: string) => (event: PointerEvent) => {
     if (event.pointerType !== 'mouse') return
@@ -92,7 +100,7 @@ export default function SiteHeader() {
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
-      <header className={`nav${open ? ' has-open' : ''}`} ref={headerRef}>
+      <header className={`nav${open ? ' has-open' : ''}${scrolled || open || mobileOpen ? ' is-solid' : ''}`} ref={headerRef}>
         <div className="nav-in">
           <BrandLogo to="/" label="Assisa home" />
 

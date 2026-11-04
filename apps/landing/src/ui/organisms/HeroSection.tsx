@@ -16,8 +16,8 @@ export default function HeroSection({ showToast }: HeroSectionProps) {
             <h1>Your customers just say what they need. <em>Assisa fills the&nbsp;form.</em></h1>
             <p className="lede">
               By voice, by text, or with a staff member beside them, customers explain their request in their own words.
-              Assisa turns it into the exact form you require, reads it back for them to confirm, and sends it into the
-              system you already use.
+              Assisa prepares it in your required format and reads it back for confirmation. An authorised staff member
+              or approved integration then takes it through your existing workflow.
             </p>
             <div className="hero-actions">
               <a className="btn btn-primary" href={TRY_DEMO_URL}>Try the demo <ArrowIcon /></a>

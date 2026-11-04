@@ -43,10 +43,10 @@ export const STEPS: Step[] = [
   },
   {
     n: '05',
-    tab: 'Submit & reference',
-    tabText: 'Into the existing workflow. Reference only when the institution issues it.',
-    title: 'Submit & reference, honest to the end',
-    body: 'The confirmed request enters the institution’s existing workflow through the approved handoff. The customer leaves with the institution’s own reference number.',
+    tab: 'Handoff & reference',
+    tabText: 'An authorised person or approved integration submits it; the institution issues any reference.',
+    title: 'The institution takes over, honest to the end',
+    body: 'Assisa prepares the confirmed request for the approved handoff. An authorised staff member or approved integration submits it through the institution’s process. Only the institution can acknowledge it or issue a reference.',
     never: 'Show Submitted before the institution acknowledges it, or show any reference but its own.',
   },
 ]
@@ -76,7 +76,7 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'data',
     q: 'What about national ID numbers, PINs and passwords?',
-    a: 'PINs, passwords and OTPs are never requested or stored, with a guardrail if a customer starts to say one. National ID numbers such as NIN or BVN are not collected in the conversation or sent to AI processing. If a workflow requires identity verification, the customer is routed to the institution-approved secure interface or staff-controlled process, and Assisa receives only the minimum result or reference the institution approves.',
+    a: 'Assisa never asks for PINs, passwords, OTPs, BVNs or NINs. If a customer starts to share one, it is removed from the text before any AI step and they are gently warned. Spoken audio does reach the speech-to-text provider before that check, which is why voice is switched on only once you approve that provider. Identity checks stay in your own approved process, with your staff.',
   },
   {
     group: 'pilot',
@@ -86,7 +86,7 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'product',
     q: 'What happens if the network or our system goes down?',
-    a: 'The MVP is online for submission and fails honestly: the request is shown as not submitted, duplicate submission is prevented, and staff fall back to your existing process. Assisa will never show a customer a success screen your system has not acknowledged.',
+    a: 'Assisa fails honestly. If the network or your system is down, the request stays unsubmitted, nothing is sent twice, and staff carry on with your existing process. “Submitted” appears only after your system acknowledges the request.',
   },
   {
     group: 'pilot',
@@ -101,12 +101,12 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'customers',
     q: 'Which languages does Assisa support?',
-    a: 'English is the starting point. Nigerian Pidgin and local languages are tested with native speakers during discovery, and each one is switched on only when it meets agreed accuracy and comprehension thresholds. Until then, a staff-assisted text and touch path is always available.',
+    a: 'English comes first, and is validated in the pilot. Nigerian Pidgin, Yorùbá, Igbo and Hausa are planned; each goes live only after native speakers test it for listening, names, numbers, dates and understanding. Text, touch and staff help are always available.',
   },
   {
     group: 'data',
     q: 'Is the customer’s voice recorded?',
-    a: 'Raw audio is not kept by default. Live voice is only switched on once your institution has approved the speech-processing provider, its retention terms and the data flow. If those controls cannot be met, staff-assisted text and touch is used instead.',
+    a: 'Assisa does not keep recordings. In the prototype, speech is sent to OpenAI to be turned into text before the text is redacted. For a pilot, voice is switched on only after your institution approves the speech provider, the cross-border data flow and its retention terms; until then, customers use text, touch or staff help.',
   },
   {
     group: 'pilot',
