@@ -1,67 +1,59 @@
 import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
-import CardGrid, { type Card } from '../molecules/CardGrid'
+import Compare, { type CompareSide } from '../molecules/Compare'
+import Features, { type Feature } from '../molecules/Features'
 import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
-import SectionHead from '../molecules/SectionHead'
+import PageSection from '../molecules/PageSection'
+import RedactVisual from '../organisms/visuals/RedactVisual'
 import { usePageTitle } from '../../app/router'
 
 // Content from PRD v1.2: §14 AI responsibilities, §16 security, §17 privacy, §18 audit.
 
-const List = ({ items }: { items: string[] }) => <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
+const AI_MAY: CompareSide = {
+  label: 'AI may',
+  title: 'Do limited, testable tasks',
+  tone: 'yes',
+  items: [
+    'Transcribe speech, through a processing path your institution approves',
+    'Recognise what the customer is asking for',
+    'Pull ordinary details, such as amount, date and type, from their words',
+    'Notice what is missing and ask a plain-language question',
+    'Translate, only for languages that have passed evaluation',
+  ],
+}
 
-const AI_ROLE: Card[] = [
-  {
-    key: 'may',
-    label: 'AI may',
-    title: 'Do limited, testable tasks',
-    tone: 'list',
-    children: (
-      <List
-        items={[
-          'Transcribe speech, through a processing path your institution approves',
-          'Recognise what the customer is asking for',
-          'Pull ordinary details, such as amount, date and type, from their words',
-          'Notice what is missing and ask a plain-language question',
-          'Translate, only for languages that have passed evaluation',
-        ]}
-      />
-    ),
-  },
-  {
-    key: 'never',
-    label: 'AI never decides',
-    title: 'Anything that affects the customer’s outcome',
-    tone: 'never',
-    children: (
-      <List
-        items={[
-          'Whether a complaint or request is valid',
-          'Refunds or financial outcomes',
-          'Account changes or transaction approvals',
-          'Identity verification results',
-          'Regulatory or eligibility decisions',
-        ]}
-      />
-    ),
-  },
-]
+const AI_NEVER: CompareSide = {
+  label: 'AI never decides',
+  title: 'Anything that affects the customer’s outcome',
+  tone: 'no',
+  items: [
+    'Whether a complaint or request is valid',
+    'Refunds or financial outcomes',
+    'Account changes or transaction approvals',
+    'Identity verification results',
+    'Regulatory or eligibility decisions',
+  ],
+}
 
-const SENSITIVE: Card[] = [
+const SENSITIVE: Feature[] = [
   {
     key: 'secrets',
+    icon: 'shield',
     label: 'Never requested',
     title: 'PINs, passwords and OTPs',
     body: 'Assisa never asks for them. If a customer starts to share one, it is removed from the text before any AI step and the customer is gently warned.',
   },
   {
     key: 'identity',
+    icon: 'check',
     label: 'A separate route',
     title: 'BVN, NIN and identity checks',
     body: 'Assisa never asks for identity numbers and removes them from the text if they are shared. Identity checks happen in your own approved process, with your staff.',
   },
   {
     key: 'audio',
+    icon: 'wave',
     label: 'Your approval first',
     title: 'Voice recordings',
     body: 'Speech is sent to a speech-to-text provider before the text is redacted. Voice is switched on only after you approve that provider, its data flow and retention. Until then, customers use text, touch or staff help.',
@@ -105,60 +97,54 @@ export default function SecurityScreen() {
         lede="Built for your security, privacy and compliance teams. Here is what Assisa does, what it never asks for, and what must be in place before any real customer data is used."
         actions={
           <>
-            <Link className="btn btn-primary" to="/contact">Plan a trial <ArrowIcon /></Link>
-            <Link className="btn btn-ghost" to="/faq">Read the FAQ</Link>
+            <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
+            <Link className="btn btn-ghost btn-lg" to="/faq">Read the FAQ</Link>
           </>
         }
+        visual={<RedactVisual />}
       />
 
-      <section className="tight-top">
-        <div className="wrap">
-          <SectionHead title="What AI can and can’t do." lede="AI assists the workflow. Staff review every request, the customer confirms it, and your institution decides." />
-          <CardGrid columns={2} items={AI_ROLE} />
-        </div>
-      </section>
+      <PageSection className="is-first" kicker="Responsibilities" title="What AI can and can’t do." lede="AI assists the workflow. Staff review every request, the customer confirms it, and your institution decides.">
+        <Compare left={AI_MAY} right={AI_NEVER} />
+      </PageSection>
 
-      <section>
-        <div className="wrap">
-          <SectionHead title="Sensitive data has hard boundaries." lede="Built into how data moves, not left to an instruction to the AI. One thing to know: spoken audio reaches the speech provider before redaction." />
-          <CardGrid columns={3} items={SENSITIVE} />
-        </div>
-      </section>
+      <PageSection kicker="Sensitive data" title="Sensitive data has hard boundaries." lede="Built into how data moves, not left to an instruction to the AI. One thing to know: spoken audio reaches the speech provider before redaction.">
+        <Features columns={3} items={SENSITIVE} />
+      </PageSection>
 
-      <section>
-        <div className="wrap">
-          <div className="audit">
-            <div>
-              <SectionHead title="Every step leaves a trace." lede="Each step records who did what and when, and every field keeps its source, without copying sensitive values into the log. In the prototype the trail lives in the app; for a pilot it is stored durably in your approved system." />
-              <ul className="card-chips audit-sources" aria-label="Field sources">
-                {SOURCES.map((source) => <li key={source}>{source}</li>)}
-              </ul>
-            </div>
-            <div className="audit-log" aria-label="Example audit trail (synthetic)">
-              <div className="audit-log-top"><span>Request · audit trail</span><em>Synthetic example</em></div>
-              <ol>
-                {AUDIT.map(([time, event]) => (
-                  <li key={event}><time>{time}</time><span>{event}</span></li>
-                ))}
-              </ol>
-            </div>
+      <PageSection kicker="Audit trail" title="Every step leaves a trace." lede="Each step records who did what and when, and every field keeps its source, without copying sensitive values into the log. In the prototype the trail lives in the app; for a pilot it is stored durably in your approved system.">
+        <div className="audit2 rv">
+          <div className="audit-log" aria-label="Example audit trail (synthetic)">
+            <div className="audit-log-top"><span>Request · audit trail</span><em>Synthetic example</em></div>
+            <ol>
+              {AUDIT.map(([time, event], index) => (
+                <li key={event} style={{ ['--i' as string]: index }}><time>{time}</time><span>{event}</span></li>
+              ))}
+            </ol>
+          </div>
+          <div className="audit-src">
+            <span className="ps-kicker">Every field keeps its source</span>
+            <ul aria-label="Field sources">
+              {SOURCES.map((source, index) => <li key={source} style={{ ['--i' as string]: index }}>{source}</li>)}
+            </ul>
           </div>
         </div>
-      </section>
+      </PageSection>
 
-      <section>
-        <div className="wrap">
-          <SectionHead title="Before any real customer data." lede="Assisa is a working prototype, not yet a live bank service. Each control below must be in place and tested before a pilot uses real customer data." />
-          <ul className="tile controls">
-            {CONTROLS.map((control) => <li key={control}>{control}</li>)}
-          </ul>
-          <p className="fine-print">
-            These are release requirements, not implemented controls or a certification. Live use requires your institution’s
-            security, privacy and legal review, an approved speech-provider and data-flow assessment, persistent audited storage,
-            and technical tests before any real customer data is processed.
-          </p>
-        </div>
-      </section>
+      <PageSection kicker="Release requirements" title="Before any real customer data." lede="Assisa is a working prototype, not yet a live bank service. Each control below must be in place and tested before a pilot uses real customer data.">
+        <ol className="checks">
+          {CONTROLS.map((control, index) => (
+            <li key={control} className="rv" style={{ ['--d' as string]: `${(index % 2) * 60}ms` }}>
+              <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>{control}
+            </li>
+          ))}
+        </ol>
+        <p className="fine-print">
+          These are release requirements, not implemented controls or a certification. Live use requires your institution’s
+          security, privacy and legal review, an approved speech-provider and data-flow assessment, persistent audited storage,
+          and technical tests before any real customer data is processed.
+        </p>
+      </PageSection>
 
       <PageEnd
         next={{ title: 'Pilot programme', desc: 'Scope, timeline and what we measure.', to: '/pilot' }}

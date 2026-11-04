@@ -1,55 +1,52 @@
 import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
+import NavIcon from '../atoms/NavIcon'
+import Features, { type Feature } from '../molecules/Features'
 import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
-import SectionHead from '../molecules/SectionHead'
+import PageSection from '../molecules/PageSection'
+import SectorExplorer from '../organisms/SectorExplorer'
+import QuoteMarquee from '../organisms/visuals/QuoteMarquee'
+import { SECTOR_ICON } from '../atoms/sectorIcons'
 import { SOLUTIONS, type Solution } from '../../data/solutions'
+import { TRY_DEMO_URL } from '../../app/config'
 import { usePageTitle } from '../../app/router'
+
+const BARS = [8, 16, 24, 14, 28, 20, 10, 18, 26, 12, 6, 16]
 
 /** "What the customer said" → "what Assisa fills in", for one sector (synthetic). */
 function SaidToForm({ solution }: { solution: Solution }) {
   return (
-    <div className="s2f" aria-label="Example: the customer’s words turned into form fields (synthetic data)">
-      <div className="s2f-said">
-        <span className="s2f-tag">Customer said</span>
+    <div className="s2f2" aria-label="Example: the customer’s words turned into form fields (synthetic data)">
+      <div className="s2f2-said">
+        <span className="s2f2-k"><i />Customer said</span>
         <p>“{solution.said}”</p>
+        <div className="fv-wave" aria-hidden="true">
+          {BARS.map((h, i) => <i key={i} style={{ ['--h' as string]: `${h}px`, ['--i' as string]: i }} />)}
+        </div>
       </div>
-      <div className="s2f-arrow" aria-hidden="true"><ArrowIcon /></div>
-      <div className="s2f-form">
-        <span className="s2f-tag">Assisa fills</span>
+      <div className="s2f2-beam" aria-hidden="true"><i /><ArrowIcon /></div>
+      <div className="s2f2-form">
+        <div className="s2f2-top"><span>{solution.name} · request form</span><em>Assisa fills</em></div>
         <dl>
-          {solution.fields.map((field) => (
-            <div key={field.label}>
+          {solution.fields.map((field, i) => (
+            <div key={field.label} style={{ ['--i' as string]: i }}>
               <dt>{field.label}</dt>
               <dd>{field.value}{field.check && <em>check</em>}</dd>
             </div>
           ))}
         </dl>
-        <span className="s2f-foot">Read back to the customer to confirm · Synthetic example</span>
+        <span className="s2f2-foot">Read back to the customer to confirm · Synthetic example</span>
       </div>
     </div>
   )
 }
 
-function SolutionCards({ items }: { items: Solution[] }) {
-  return (
-    <ul className="sol-cards">
-      {items.map((item) => (
-        <li key={item.slug}>
-          <Link to={`/solutions/${item.slug}`} className="tile sol-card">
-            <span className="sol-top">
-              <b>{item.name}</b>
-              <span className={`status-badge${item.status === 'Planned' ? ' is-planned' : ''}`}>{item.status}</span>
-            </span>
-            <span className="sol-blurb">{item.blurb}</span>
-            <span className="sol-said">“{item.said}”</span>
-            <span className="sol-go">Explore <ArrowIcon /></span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  )
-}
+const SAFEGUARDS: Feature[] = [
+  { key: 'confirm', icon: 'check', title: 'The customer confirms first', body: 'Nothing is sent until the customer has seen or heard it and said yes.' },
+  { key: 'secrets', icon: 'shield', title: 'No PIN, password or OTP', body: 'Never requested. If one is shared, it is removed before any AI step.' },
+  { key: 'honest', icon: 'flag', title: 'Honest status', body: '“Submitted” appears only when your system acknowledges it.' },
+]
 
 export function SolutionScreen({ solution }: { solution: Solution }) {
   usePageTitle(`${solution.name} · Assisa`)
@@ -65,72 +62,61 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
         lede={solution.lede}
         actions={
           <>
-            <Link className="btn btn-primary" to="/contact">{isPilot ? 'Plan a trial' : 'Talk to us'} <ArrowIcon /></Link>
-            <Link className="btn btn-ghost" to="/">Try the live demo</Link>
+            <Link className="btn btn-primary btn-lg" to="/contact">{isPilot ? 'Plan a trial' : 'Talk to us'} <ArrowIcon /></Link>
+            <a className="btn btn-ghost btn-lg" href={TRY_DEMO_URL}>Try the demo</a>
           </>
         }
         note={isPilot ? undefined : `We are piloting with banks first. ${solution.name} follows once the first workflow is proven; if your institution would like to shape it, talk to us.`}
+        visual={<SaidToForm solution={solution} />}
       />
 
-      <section className="tight-top">
-        <div className="wrap">
-          <SectionHead title="Words in, form out." lede="What a customer might say, and what Assisa prepares for staff to review and the customer to confirm." />
-          <SaidToForm solution={solution} />
-        </div>
-      </section>
+      <PageSection
+        className="is-first"
+        kicker={isPilot ? 'Scope' : 'Possible scope'}
+        title={isPilot ? 'Requests it handles.' : 'Requests it could handle.'}
+        lede={isPilot ? 'One workflow first, chosen with you. More services follow once it is proven.' : 'Examples of where Assisa could help. Each one is scoped with the institution before it is built.'}
+      >
+        <ul className="reqs">
+          {solution.requests.map((request, index) => (
+            <li key={request.title} className={`rv${request.phase === 'First pilot' ? ' is-first' : ''}`} style={{ ['--d' as string]: `${index * 60}ms` }}>
+              <span>{request.phase}</span>
+              <b>{request.title}</b>
+            </li>
+          ))}
+        </ul>
+      </PageSection>
 
-      <section>
-        <div className="wrap">
-          <SectionHead
-            title={isPilot ? 'Requests it handles.' : 'Requests it could handle.'}
-            lede={isPilot ? 'One workflow first, chosen with you. More services follow once it is proven.' : 'Examples of where Assisa could help. Each one is scoped with the institution before it is built.'}
-          />
-          <ul className="req-grid">
-            {solution.requests.map((request) => (
-              <li key={request.title} className={`tile${request.phase === 'First pilot' ? ' is-first' : ''}`}>
-                <span className="req-phase">{request.phase}</span>
-                <b>{request.title}</b>
+      <PageSection kicker="Boundaries" title="What stays yours." lede="Assisa improves how customers enter your process. It does not replace the process.">
+        <ul className="keeps">
+          {solution.yours.map((item, index) => (
+            <li key={item} className="rv" style={{ ['--d' as string]: `${index * 70}ms` }}>
+              <span aria-hidden="true"><NavIcon name="shield" /></span>{item}
+            </li>
+          ))}
+        </ul>
+      </PageSection>
+
+      <PageSection
+        kicker="In every sector"
+        title="The same safeguards, everywhere."
+        lede={<>The full detail is on <Link className="inline-link" to="/security">Security &amp; privacy</Link>.</>}
+      >
+        <Features columns={3} items={SAFEGUARDS} />
+        <nav className="sector-links rv" aria-label="Other sectors">
+          <span>Other sectors</span>
+          <ul>
+            {others.map((item) => (
+              <li key={item.slug}>
+                <Link to={`/solutions/${item.slug}`}>
+                  <NavIcon name={SECTOR_ICON[item.slug] ?? 'question'} />
+                  {item.name}
+                  {item.status === 'First pilot' && <em className="status-badge">First pilot</em>}
+                </Link>
               </li>
             ))}
           </ul>
-        </div>
-      </section>
-
-      <section>
-        <div className="wrap">
-          <div className="tile yours">
-            <SectionHead title="What stays yours." lede="Assisa improves how customers enter your process. It does not replace the process." />
-            <ul>
-              {solution.yours.map((item) => <li key={item}>{item}</li>)}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <section className="tight-top">
-        <div className="wrap">
-          <div className="tile safeguard-line">
-            <div>
-              <div className="pc-label">The same safeguards in every sector</div>
-              <p className="tile-lede">The customer confirms before anything is sent. No PIN, password or OTP is ever requested. “Submitted” appears only when your system acknowledges it.</p>
-            </div>
-            <Link className="more-link" to="/security">Security &amp; privacy <ArrowIcon /></Link>
-          </div>
-          <nav className="sector-links" aria-label="Other sectors">
-            <span>Other sectors</span>
-            <ul>
-              {others.map((item) => (
-                <li key={item.slug}>
-                  <Link to={`/solutions/${item.slug}`}>
-                    {item.name}
-                    {item.status === 'First pilot' && <em className="status-badge">First pilot</em>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </div>
-      </section>
+        </nav>
+      </PageSection>
 
       <PageEnd
         next={
@@ -156,17 +142,20 @@ export function SolutionsIndexScreen() {
         lede="Banks are our first pilot. The same assisted-service layer is designed for any institution where people must fill a form before they can get help."
         actions={
           <>
-            <Link className="btn btn-primary" to="/contact">Plan a trial <ArrowIcon /></Link>
-            <Link className="btn btn-ghost" to="/solutions/banking">See banking</Link>
+            <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
+            <Link className="btn btn-ghost btn-lg" to="/solutions/banking">See banking</Link>
           </>
         }
+        visual={<QuoteMarquee />}
       />
-      <section className="tight-top">
-        <div className="wrap">
-          <SectionHead title="Choose your sector." lede="Banking is our first pilot. The others are planned, and each will start with one workflow." />
-          <SolutionCards items={SOLUTIONS} />
-        </div>
-      </section>
+      <PageSection
+        className="is-first"
+        kicker="Sectors"
+        title="Choose your sector."
+        lede="Banking is our first pilot. The others are planned, and each will start with one workflow. Point at a sector to see what Assisa would fill in."
+      >
+        <SectorExplorer />
+      </PageSection>
       <PageEnd
         next={{ title: 'Banking, the first pilot', desc: 'Where Assisa is being proven first.', to: '/solutions/banking' }}
         title="Don’t see your sector?"

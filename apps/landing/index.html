@@ -14,6 +14,8 @@
         if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         document.documentElement.dataset.theme = t
         document.documentElement.style.colorScheme = t
+        // Sections fade in as they scroll into view, unless the visitor prefers less motion.
+        if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('rv-on')
       })()
     </script>
   </head>
