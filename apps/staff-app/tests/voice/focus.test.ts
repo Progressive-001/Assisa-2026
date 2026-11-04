@@ -1,0 +1,210 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { FRAME, RATE } from '../../src/features/voice/focus/frames'
+import { FocusSession } from '../../src/features/voice/focus/session'
+import { FocusedTurn } from '../../src/features/voice/focus/turn'
+import { clip, fan, far, gain, keyboard, listen, mix, resetNoise, secondsOf } from './room'
+
+// Focused listening in a simulated bank hall (Plan §12, test matrix). The customer is Zira (near the
+// screen); David is a staff member or another customer. All audio is generated locally; no service is called.
+
+const learned = () => {
+  // The customer's first answers ("my name is…", what happened) teach Assisa their voice.
+  const s = new FocusSession()
+  for (const name of ['zira-name', 'zira-story']) {
+    const { result } = listen(mix(secondsOf(clip(name)) + 0.8, [clip(name), 0.3]), { session: s })
+    result?.commit()
+  }
+  return s
+}
+
+const seconds = (x?: Float32Array | null) => (x ? x.length / RATE : 0)
+/** The recorded voices start with a little silence: where the speech really begins (s). */
+const leadingSilence = (x: Float32Array) => x.findIndex((v) => Math.abs(v) > 0.01) / RATE
+
+beforeEach(() => resetNoise(7))
+
+describe('Hearing the customer (Phase 1: noise, clicks, speech)', () => {
+  it('a customer in a quiet room is heard, start to end, first syllable included', () => {
+    const story = clip('zira-story')
+    const { result, events } = listen(mix(secondsOf(story) + 1, [story, 0.4]), { session: new FocusSession() })
+    expect(events.map((e) => e.e)).toEqual(['start', 'end'])
+    expect(events[0].at).toBeLessThan(0.75)
+    expect(seconds(result?.audio)).toBeGreaterThan(secondsOf(story) * 0.85)
+    expect(result?.heard.focus).toBe('unknown') // the voice isn't learned yet
+  })
+
+  it('fan and air-conditioning noise alone never starts a turn', () => {
+    const { result, events } = listen(mix(6, [fan(6 * RATE, -28), 0]), { session: new FocusSession(), waitMs: 5000 })
+    expect(events.map((e) => e.e)).toEqual(['end'])
+    expect(result).toBeNull()
+  })
+
+  it('keyboard clicks nearby never start a turn', () => {
+    const { result, events } = listen(mix(6, [keyboard(6 * RATE, -12), 0]), { session: new FocusSession(), waitMs: 5000 })
+    expect(events.map((e) => e.e)).toEqual(['end'])
+    expect(result).toBeNull()
+  })
+
+  it('the customer is heard over a fan and a keyboard', () => {
+    const date = clip('zira-date')
+    const len = secondsOf(date) + 1.5
+    const quiet = listen(mix(len, [date, 0.5]), { session: learned() }).result
+    const { result } = listen(mix(len, [date, 0.5], [fan(len * RATE, -34), 0], [keyboard(len * RATE, -22), 0]), { session: learned() })
+    // As much of the customer's speech as in a quiet room.
+    expect(seconds(result?.audio)).toBeGreaterThan(seconds(quiet?.audio) * 0.9)
+    expect(result?.heard.focus).toBe('customer')
+  })
+})
+
+describe('Remembering the customer’s voice for one conversation (Phase 2)', () => {
+  it('learns the voice from the first answers, then recognises it', () => {
+    const s = learned()
+    expect(s.ready).toBe(true)
+    const amount = clip('zira-amount')
+    const { result } = listen(mix(secondsOf(amount) + 1, [amount, 0.3]), { session: s })
+    expect(result?.heard.focus).toBe('customer')
+  })
+
+  it('a staff member talking farther away is ignored: no turn, nothing sent to be transcribed', () => {
+    const counter = far(clip('david-counter'), -10)
+    const { result, events } = listen(mix(5, [counter, 0.5]), { session: learned(), waitMs: 4000 })
+    expect(result).toBeNull()
+    expect(events.at(-1)?.e).toBe('end')
+  })
+
+  it('“Please go to counter four” behind the customer’s answer is cut out; the turn ends when the customer stops', () => {
+    const amount = clip('zira-amount')
+    const counter = far(clip('david-network'), -9)
+    const talkEnds = 0.3 + secondsOf(amount)
+    const { result, events } = listen(mix(talkEnds + 4, [amount, 0.3], [counter, talkEnds + 0.5]), { session: learned() })
+    const end = events.find((e) => e.e === 'end')!
+    // Ends about a pause after the customer, not after the staff member's 3 seconds of talking.
+    expect(end.at).toBeLessThan(talkEnds + 1.1 + 1.0)
+    expect(seconds(result?.audio)).toBeLessThan(secondsOf(amount) + 1.0)
+    expect(result?.heard.focus).toBe('customer')
+  })
+
+  it('before the voice is learned, a quieter different voice in the same turn is still left out', () => {
+    const amount = clip('zira-amount')
+    const counter = far(clip('david-counter'), -15)
+    const talkEnds = 0.3 + secondsOf(amount)
+    const { result } = listen(mix(talkEnds + 3, [amount, 0.3], [counter, talkEnds + 0.4]), { session: new FocusSession(), silenceMs: 2400 })
+    expect(result?.heard.ignoredMs).toBeGreaterThan(0)
+    expect(seconds(result?.audio)).toBeLessThan(secondsOf(amount) + 1.0)
+  })
+
+  it('a different voice right at the screen is not silently dropped: it is passed on as “unsure”', () => {
+    const counter = gain(clip('david-counter'), 0)
+    const { result } = listen(mix(secondsOf(counter) + 1, [counter, 0.3]), { session: learned() })
+    expect(result).not.toBeNull()
+    expect(result?.heard.focus).toBe('unsure')
+  })
+
+  it('when the customer and someone close by talk over each other, it is flagged (Assisa asks again)', () => {
+    const story = clip('zira-story')
+    const other = gain(clip('david-network'), 1)
+    const { result } = listen(mix(secondsOf(story) + 1.5, [story, 0.3], [other, 0.8]), { session: learned(), silenceMs: 1100 })
+    expect(result).not.toBeNull()
+    expect(result!.heard.focus === 'unsure' || result!.heard.overlap).toBe(true)
+  })
+
+  it('two other people chatting well away from the screen never start a turn', () => {
+    const a = far(clip('david-network'), -14)
+    const b = far(clip('david-amount'), -16)
+    const { result } = listen(mix(6, [a, 0.3], [b, 1.5]), { session: learned(), waitMs: 5000 })
+    expect(result).toBeNull()
+  })
+
+  it('a turn heard as “unsure” or overlapping does not teach Assisa the wrong voice', () => {
+    const s = learned()
+    const before = s.customer.n
+    const counter = clip('david-counter')
+    const { result } = listen(mix(secondsOf(counter) + 1, [counter, 0.3]), { session: s })
+    result?.commit()
+    expect(s.customer.n).toBe(before)
+  })
+
+  it('if a different voice answers from the screen twice, Assisa follows the new voice', () => {
+    const s = learned()
+    for (const name of ['david-amount', 'david-network']) {
+      const { result } = listen(mix(secondsOf(clip(name)) + 1, [clip(name), 0.3]), { session: s })
+      result?.commit()
+    }
+    const counter = clip('david-counter')
+    const { result } = listen(mix(secondsOf(counter) + 1, [counter, 0.3]), { session: s })
+    expect(result?.heard.focus).toBe('customer')
+  })
+})
+
+describe('Assisa’s own voice and cutting in (Phase 1: echo, barge-in)', () => {
+  // Here the customer is David and Assisa's voice (from the speakers) is Zira.
+  it('Assisa’s echo from the speakers does not count as the customer cutting in', () => {
+    const assisa = far(clip('zira-assisa'), -16)
+    const talking = 0.2 + secondsOf(assisa)
+    const { events } = listen(mix(talking + 0.5, [assisa, 0.2]), { session: new FocusSession(), holdUntil: talking, waitMs: 3000 })
+    expect(events.filter((e) => e.e === 'start')).toEqual([])
+  })
+
+  it('the customer can cut in while Assisa is talking', () => {
+    const assisa = far(clip('zira-assisa'), -16)
+    const answer = clip('david-amount')
+    const talking = 0.2 + secondsOf(assisa)
+    const { events, result } = listen(mix(talking + 3, [assisa, 0.2], [answer, 1.2]), { session: new FocusSession(), holdUntil: talking })
+    const start = events.find((e) => e.e === 'start')
+    expect(start).toBeDefined()
+    // Heard while Assisa is still talking, within 0.8 s of the customer starting (a person takes about as long to stop).
+    expect(start!.at).toBeGreaterThan(1.2)
+    expect(start!.at).toBeLessThan(Math.min(talking, 1.2 + leadingSilence(answer) + 0.8))
+    expect(seconds(result?.audio)).toBeGreaterThan(secondsOf(answer) * 0.7)
+  })
+})
+
+describe('Limits', () => {
+  it('a turn never runs past its maximum length', () => {
+    const long = mix(26, ...Array.from({ length: 9 }, (_, i) => [clip('zira-story'), i * 2.9] as [Float32Array, number]))
+    const { events } = listen(long, { session: new FocusSession(), maxMs: 20000 })
+    const end = events.find((e) => e.e === 'end')
+    expect(end && end.at).toBeLessThanOrEqual(21)
+  })
+})
+
+describe('Audio as Chrome’s microphone really delivers it (echo cancellation and noise suppression on)', () => {
+  // Captured from Chrome's real microphone path (fake device playing: the customer's name, their
+  // story, then a staff member talking farther away). See fixtures/README.md.
+  it('hears the name and the whole story, learns the voice, then leaves out the staff member', () => {
+    const audio = clip('chrome-mic-session')
+    const s = new FocusSession()
+    let at = 0
+    const next = (waitMs: number) => {
+      const turn = new FocusedTurn({ session: s, waitMs })
+      const events: string[] = []
+      for (; at + FRAME <= audio.length; at += FRAME) {
+        const e = turn.push(audio.subarray(at, at + FRAME))
+        if (e) events.push(e)
+        if (e === 'end' || (e === 'start' && events.includes('ignored'))) break
+      }
+      at += FRAME
+      turn.result?.commit()
+      return { result: turn.result, events }
+    }
+    const name = next(9000)
+    expect(seconds(name.result?.audio)).toBeGreaterThan(1.2)
+    const story = next(9000)
+    expect(seconds(story.result?.audio)).toBeGreaterThan(3.5)
+    expect(s.ready).toBe(true)
+    const staff = next(5000)
+    expect(staff.events[0]).toBe('start')
+    expect(staff.events[1]).toBe('ignored')
+  })
+})
+
+describe('What staff see (counts only)', () => {
+  it('counts each echo or far-away voice once, not once per audio frame', () => {
+    const s = learned()
+    const counts: Record<string, number> = {}
+    s.count = (key) => void (counts[key] = (counts[key] ?? 0) + 1)
+    listen(mix(6, [far(clip('david-network'), -16), 0.3]), { session: s, waitMs: 5000 })
+    expect(counts.ignored ?? 0).toBeGreaterThan(0)
+    expect(counts.ignored ?? 0).toBeLessThan(6)
+  })
+})

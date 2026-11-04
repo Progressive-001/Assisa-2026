@@ -108,6 +108,9 @@ export function applyTurn(r: AssistedRequest, turn: Turn): AssistedRequest {
   if (turn.otherService) next = addAudit({ ...next, otherService: turn.otherService }, 'Assisa assistant', 'Customer asked for another service', turn.otherService)
   if (turn.confirm) next = addAudit({ ...next, confirmedVersion: next.version }, 'Customer', 'Confirmed the read-back', `Version ${next.version}`)
   if (turn.phase === 'closed' && next.phase !== 'closed') next = addAudit(next, 'System', 'Sent to the bank’s usual process')
+  // Listening wasn't sure the words were the customer's, and they didn't answer the question (no content kept).
+  if (turn.unclear) next = addAudit(next, 'Assisa assistant', 'Asked the customer to repeat', 'The speech was unclear or in another voice')
+  if (turn.unclear !== undefined) next = { ...next, unclearHeard: turn.unclear }
   next = { ...next, phase: turn.phase, asking: 'asking' in turn ? turn.asking ?? null : next.asking }
   return addMessages(next, 'assistant', turn.say, turn.readback)
 }

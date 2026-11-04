@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
-
-import { canListen, canSpeak, useVoice } from '../../features/voice/useVoice'
+import { canListen, canSpeak, useVoice, type OnHeard } from '../../features/voice/useVoice'
+import { focusOn, forgetVoices } from '../../features/voice/focus/session'
 import VoiceAudition from './VoiceAudition'
 import GuestAvatar from '../atoms/GuestAvatar'
 import VoiceSettings from './VoiceSettings'
@@ -69,6 +69,12 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
   const lockedRef = useRef(locked)
   lockedRef.current = locked
   const micOffered = !locked && canListen && micAllowed(request.phase) && (request.phase === 'greet' || choseVoice)
+  // Assisa remembers this customer's voice for this conversation only, and forgets it after.
+  useEffect(() => {
+    focusOn(request.id)
+    return () => forgetVoices()
+  }, [request.id])
+
   // Stop listening as soon as the identity check starts.
   const stopEars = voice.stop
   useEffect(() => {
@@ -98,7 +104,8 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
   }
 
   // Listening knows what is coming (an email, a phone number…) so it waits for spelled details.
-  const listenNow = () => voice.listen((heard) => converse(latest.current.id, heard, true), listeningHint(latest.current))
+  const heard: OnHeard = (said, how) => converse(latest.current.id, said, true, how)
+  const listenNow = () => voice.listen(heard, listeningHint(latest.current))
   const namesOf = (r: AssistedRequest) => (r.values.customerName?.value ? [r.values.customerName.value] : [])
 
   const reveal = (id: number) => {
@@ -121,7 +128,7 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
       const listenAlong = () => {
         const r = latest.current
         if (lockedRef.current || !soundRef.current || r.notice?.choice !== 'voice-or-text' || !micAllowed(r.phase) || voice.earsOpen()) return
-        voice.listenAlong((heard) => converse(latest.current.id, heard, true), listeningHint(r), {
+        voice.listenAlong(heard, listeningHint(r), {
           talking: () => revealing.current,
           onCutIn: () => {
             if (revealing.current) cutIn()
