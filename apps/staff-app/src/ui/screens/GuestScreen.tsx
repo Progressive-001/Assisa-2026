@@ -7,6 +7,7 @@ import { SCENARIOS, type Scenario } from '../../features/guest/scenarios'
 import { opaqueRef } from '../../features/request/fields'
 import type { Phase } from '../../types'
 import GuestAvatar from '../atoms/GuestAvatar'
+import ThemeToggle from '../atoms/ThemeToggle'
 import ChatPanel from '../organisms/ChatPanel'
 import ComplaintForm from '../organisms/ComplaintForm'
 
@@ -133,6 +134,7 @@ export default function GuestScreen() {
             <b>{messagesLeft}</b> message{messagesLeft === 1 ? '' : 's'} left
           </span>
           <a className="link" href={SITE_URL}>Exit</a>
+          <ThemeToggle />
         </div>
       </header>
       {msLeft < 60000 && msLeft > 0 && !over && <p className="guest-hint" role="status">One minute left. Try to reach the read-back, where Assisa checks everything with you.</p>}
@@ -243,6 +245,7 @@ function DemoComplete({ finished, details, messages, taken, onStart, onClose }: 
 function Welcome({ onStart }: { onStart: (scenario: Scenario | null) => void }) {
   return (
     <div className="guest guest-center">
+      <ThemeToggle className="guest-theme" />
       <div className="welcome">
         <GuestAvatar size={96} />
         <p className="guest-pill">Guest demo · {GUEST_LIMITS.minutes} minutes</p>
@@ -297,6 +300,7 @@ function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'th
   if (stage === 'thanks') {
     return (
       <div className="guest guest-center">
+      <ThemeToggle className="guest-theme" />
         <div className="onboard onboard-thanks">
           <GuestAvatar size={60} />
           <h1>Thank you, {d.name.split(' ')[0] || 'and welcome'}.</h1>
@@ -310,6 +314,7 @@ function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'th
 
   return (
     <div className="guest guest-center">
+      <ThemeToggle className="guest-theme" />
       <div className="onboard-wrap">
         <aside className="onboard-next">
           <GuestAvatar size={52} />
