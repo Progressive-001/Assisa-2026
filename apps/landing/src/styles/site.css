@@ -348,3 +348,70 @@ main{overflow-x:clip}
 /* Dimming darkens on black but muddies white: in the light theme, cards behind fade instead. */
 :root[data-theme="light"] .deck-card:is([data-depth="1"],[data-depth="2"],[data-depth="3"]){filter:none;background:var(--color-obsidian)}
 @media (min-width:981px){:root[data-theme="light"] .spot>[data-spot="off"]{filter:saturate(.7);opacity:.55}}
+
+/* ── Hero illustration: the branch scene ───────────────────────────────── */
+.scene{position:relative;margin:0;width:100%;max-width:700px;justify-self:end}
+.scene-art{display:block;width:100%;height:auto;filter:drop-shadow(0 30px 60px rgb(var(--shade) / calc(.5 * var(--shade-k))))}
+/* The room follows the theme: cool dusk in dark, warm daylight in light. The people never change. */
+.sc-wall-a{stop-color:#1f232a}.sc-wall-b{stop-color:#15181d}
+.sc-floor{fill:#101318}
+.sc-mullion{stroke:rgb(255 255 255 / .55);stroke-width:4}
+.sc-frame{fill:none;stroke:#2c323b;stroke-width:6}
+.sc-shadow{fill:rgb(0 0 0 / .35)}
+:root[data-theme="light"] .sc-wall-a{stop-color:#fbf4ea}
+:root[data-theme="light"] .sc-wall-b{stop-color:#f1e4d2}
+:root[data-theme="light"] .sc-floor{fill:#e6d5bf}
+:root[data-theme="light"] .sc-mullion{stroke:#fff}
+:root[data-theme="light"] .sc-frame{stroke:#fff}
+:root[data-theme="light"] .sc-shadow{fill:rgb(110 70 30 / .14)}
+
+/* Gentle loops: the iPad listens, words travel, the form fills, the confirm bar appears */
+.sc-wave rect{transform-box:fill-box;transform-origin:center;animation:scWave 1.1s ease-in-out infinite}
+@keyframes scWave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.sc-speech path{opacity:0;animation:scSpeak 2.4s ease-out infinite}
+.sc-speech path:nth-child(2){animation-delay:.25s}.sc-speech path:nth-child(3){animation-delay:.5s}
+@keyframes scSpeak{0%{opacity:0}20%{opacity:.95}70%,100%{opacity:0}}
+.sc-beam-path{animation:scBeam 1.2s linear infinite}
+@keyframes scBeam{to{stroke-dashoffset:-18}}
+.sc-fill{transform-box:fill-box;transform-origin:left center;transform:scaleX(0);animation:scFill 9s ease-in-out infinite}
+.sc-fill-1{animation-delay:.5s}.sc-fill-2{animation-delay:1s}.sc-fill-3{animation-delay:1.5s}
+@keyframes scFill{0%,12%{transform:scaleX(0)}22%,88%{transform:scaleX(1)}96%,100%{transform:scaleX(0)}}
+.sc-confirm{opacity:0;animation:scConfirm 9s ease-in-out infinite}
+@keyframes scConfirm{0%,40%{opacity:0;transform:translateY(3px)}48%,88%{opacity:1;transform:none}96%,100%{opacity:0}}
+
+/* Floating notes over the scene */
+.scene-note{position:absolute;max-width:260px;padding:12px 14px;border-radius:14px;font-size:13.5px;line-height:1.45;color:var(--color-mist);
+  background:rgb(var(--page-rgb) / .82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  box-shadow:inset 0 0 0 1px var(--color-graphite),0 18px 40px -16px rgb(var(--shade) / calc(.6 * var(--shade-k)))}
+.scene-note mark{background:rgba(228,242,34,.22);color:var(--color-paper);border-radius:4px;padding:0 3px}
+.sn-k{display:flex;align-items:center;gap:7px;margin-bottom:5px;font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-fog)}
+.sn-k i{width:7px;height:7px;border-radius:50%;background:var(--color-acid-lime);box-shadow:0 0 8px rgba(228,242,34,.7)}
+.scene-said{top:4%;right:-2%;animation:scFloat 6s ease-in-out infinite}
+.scene-form{bottom:9%;left:-4%;animation:scFloat 6s ease-in-out -3s infinite}
+.scene-form b{display:block;color:var(--color-paper);font-size:15px;font-weight:600}
+.sn-sub{display:block;margin-top:2px;font-size:12.5px;color:var(--color-fog)}
+@keyframes scFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+/* Details travelling from the iPad into the form */
+.scene-chips{position:absolute;left:54%;top:50%;width:0;height:0}
+.sc-chip{position:absolute;left:0;top:0;white-space:nowrap;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:600;color:#0b0c0e;background:var(--color-acid-lime);box-shadow:0 6px 16px -6px rgba(228,242,34,.7);opacity:0;animation:scChip 9s ease-in-out infinite}
+.sc-chip.c2{animation-delay:.5s}.sc-chip.c3{animation-delay:1s}
+@keyframes scChip{0%,6%{opacity:0;transform:translate(10px,28px) scale(.9)}12%{opacity:1}22%{opacity:1;transform:translate(-54px,-30px) scale(1)}28%,100%{opacity:0;transform:translate(-70px,-36px) scale(.9)}}
+.scene-cap{position:absolute;right:6%;bottom:0;font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-fog)}
+
+@media (max-width:980px){.scene{justify-self:center;margin-top:12px}}
+@media (max-width:640px){
+  .scene{display:grid;gap:10px}
+  .scene-note{position:static;max-width:none;animation:none;font-size:13px}
+  .scene-chips{display:none}
+  .scene-cap{position:static;text-align:right}
+}
+@media (prefers-reduced-motion:reduce){
+  .sc-wave rect,.sc-speech path,.sc-beam-path,.scene-note{animation:none}
+  .sc-speech path{opacity:.8}
+  .sc-fill{animation:none;transform:none}
+  .sc-confirm{animation:none;opacity:1}
+  .sc-chip{display:none}
+}
+
+/* The live preview now has its own section */
+.demo-stage{max-width:1100px;margin:36px auto 0}
