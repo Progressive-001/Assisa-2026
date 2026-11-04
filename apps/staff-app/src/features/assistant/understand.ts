@@ -3,6 +3,7 @@
 // (PRD v1.2 §11, sensitive-data handling: "prompting alone is not sufficient").
 
 import { formatDate, formatMoney } from '../../lib/format'
+import { nameOf, readName } from '../language/names'
 
 export type Redaction = { text: string; removed: number; kinds: string[] }
 
@@ -68,28 +69,12 @@ export function accountIn(text: string): string | undefined {
   return m?.[0]
 }
 
-/** A person's name from "My name is Ada Eze", "I'm Ada Eze" or just "Ada Eze". */
+/** A person's name from "My name is Ada Eze", "I'm Ada Eze", "Ada Eze", a spelling
+ *  ("N-W-A-E-Z-E", "N, W, A…", "N double U…") or "my surname is Eze and my first name is Ada".
+ *  The customer's own spelling is kept (accents, capitals). See language/names.ts. */
 export function nameIn(text: string): string | undefined {
-  const t = spelledOut(text.normalize('NFC'))
-    .replace(/^.*?\b(my name is|my name's|name is|name should be|should be|change (?:it|my name) to|is actually|i am|i'm|i’m|it's|it’s|it is|this is|call me)\s+/i, '')
-    .replace(/[.!?]+$/g, '')
-    .replace(/\s*,\s*/g, ' ') // "Ogundeyi, Kehinde": surname first, then the first name
-    .replace(/[.,]+$/g, '')
-    .trim()
-  if (!/^\p{L}[\p{L}\p{M} .'’-]{1,60}$/u.test(t) || t.split(/\s+/).length > 5) return undefined
-  // The customer's own spelling is kept (accents, capitals); only an all-lowercase word gets a
-  // capital first letter.
-  return t.replace(/[\p{L}\p{M}]+/gu, (w) => (w === w.toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w))
-}
-
-/** A spelled-out name as words: "O-G-U-N-D-E-Y-I K-E-H-I-N-D-E" or "O G U N D E Y I, K E H I N D E"
- *  → "Ogundeyi Kehinde". Letters joined by dashes or dots make one word each; letters joined by
- *  spaces make one word per comma-separated part. */
-function spelledOut(text: string): string {
-  const word = (letters: string) => letters[0].toUpperCase() + letters.slice(1).toLowerCase()
-  return text
-    .replace(/(?<!\p{L})(?:\p{L}[-.]){2,}\p{L}(?!\p{L})/gu, (m) => word(m.replace(/[-.]/g, '')))
-    .replace(/(?<!\p{L})(?:\p{L} +){2,}\p{L}(?!\p{L})/gu, (m) => word(m.replace(/ +/g, '')))
+  const said = readName(text)
+  return said ? nameOf(said) : undefined
 }
 
 const DIGIT_WORDS: Record<string, string> = { zero: '0', oh: '0', o: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9' }

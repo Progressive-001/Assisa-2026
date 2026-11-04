@@ -22,8 +22,11 @@ import type { VoiceSettings } from './types'
 export const canSpeak = typeof window !== 'undefined' && typeof AudioContext !== 'undefined'
 export const canListen = canBrowserListen || canRecord
 
-/** The voice streams from the internet; a few seconds to start is normal (the typing dots cover it). */
-const START_WAIT_MS = 9000
+/** The voice streams from the internet; a few seconds to start is normal (the typing dots cover it).
+ *  On a slow line it can take much longer: she waits rather than skip the line. */
+const START_WAIT_MS = 20000
+/** About how many characters a second Assisa says (for how much audio to hold on a slow line). */
+const CHARS_PER_SECOND = 14
 
 /** Options for one message. `keep`: it holds no personal details, so its audio may be kept on this laptop.
  *  `names`: the customer's name, so the voice says it the Nigerian way. */
@@ -107,8 +110,12 @@ export function useVoice() {
       if (!canUse(settings.provider)) return finished() // shown as text only
 
       // One clip per message, so the voice can carry its feeling across the whole message.
-      const clip = prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []))
-      const result = await playSpeech(clip, () => run.current === token, begin, START_WAIT_MS)
+      const said = speakable(text)
+      const get = () => prepareSpeech(settings.provider, said, styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []))
+      const play = () => playSpeech(get(), () => run.current === token, begin, START_WAIT_MS, said.length / CHARS_PER_SECOND)
+      let result = await play()
+      // A dropped connection: try once more before showing it as text only (never skip a line lightly).
+      if (result === 'failed' && run.current === token && !started && canUse(settings.provider)) result = await play()
       if (result !== 'stopped') finished()
     },
     [hush],

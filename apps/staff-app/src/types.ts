@@ -94,7 +94,9 @@ export type Phase = 'greet' | 'name' | 'identity' | 'other' | 'story' | 'ask' | 
 /** `fix`: asked while correcting the read-back, so the answer goes straight back to the read-back. */
 export type Asking = { key: string; mode: 'ask' | 'check'; tries?: number; fix?: boolean; /** Asked because the customer cut in to correct it: go back to the story afterwards. */ resume?: 'story' | 'name'
   /** The customer said they're not sure; the options were offered once. */
-  unsure?: boolean }
+  unsure?: boolean
+  /** Put in the typing box for the customer to correct (after listening missed their name twice). */
+  prefill?: string }
 
 export type ChatMessage = {
   id: number

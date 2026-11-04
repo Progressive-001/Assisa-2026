@@ -5,13 +5,16 @@ import { guestAllowed, type GuestService } from './guestLimits.ts'
 import { demoStats, noteStep } from './demoStats.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
+import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/voice/codecs.ts'
 
 // The app's voice server: speaking (OpenAI or Google Gemini) and listening (OpenAI).
 // API keys stay here, on the server side; the browser only ever calls these endpoints:
 //
 //   GET  /api/voice/status  → which providers are set up, and whether Gemini's free allowance is resting
-//   POST /api/tts           { provider, text, style?, voice? } → audio stream (16-bit PCM, 24 kHz, mono)
-//   POST /api/stt           WAV audio (16 kHz mono) → { text }
+//   POST /api/tts           { provider, text, style?, voice?, codec? } → audio stream (24 kHz, mono;
+//                           16-bit PCM, or smaller for slow connections: see codecs.ts)
+//   GET  /api/tts?…         the same for a fixed line (nothing personal), which the CDN may cache
+//   POST /api/stt           WAV audio (16 kHz mono), or μ-law audio on a slow line → { text }
 //   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
 //
 // The same handler runs inside the Vite dev and preview servers (voiceProxy) and, once deployed, as
@@ -79,11 +82,14 @@ const GEMINI_VOICES = new Set(['Sulafat', 'Vindemiatrix', 'Achernar', 'Callirrho
 
 /** Words customers in a Nigerian branch are likely to say, so listening spells them right. */
 const KEYWORDS = ['naira', 'POS', 'ATM', 'USSD', 'BVN', 'NIN', 'Ikoyi', 'Yaba', 'Lagos', 'Abeokuta', 'Ogun', 'transfer', 'debit', 'reversal']
-/** Common Yoruba, Igbo and Hausa names and surnames, so they aren't misheard as English words ("Emmanuel" → "Manual"). */
+/** Common Yoruba, Igbo, Hausa and other Nigerian names, so they aren't misheard as English words
+ *  ("Emmanuel" → "Manual", "Nwaeze" → "Wise"). Chosen for the sounds listening finds hardest:
+ *  Igbo nasal starts (Nw, Nn, Ng), Yoruba "Olu"/"Oluwa" and "Ade" names, and common surnames.
+ *  Any name works without being here: this only helps the common ones come out right first time. */
 const NIGERIAN_NAMES = [
-  'Adebayo', 'Adewale', 'Ayodele', 'Babatunde', 'Bolaji', 'Folake', 'Funmilayo', 'Kehinde', 'Taiwo', 'Tosin', 'Tunde', 'Yetunde', 'Olumide', 'Oluwaseun', 'Oyerinde', 'Adeyemi', 'Balogun',
-  'Chiamaka', 'Chidi', 'Chinedu', 'Chukwuemeka', 'Emeka', 'Ifeoma', 'Ikechukwu', 'Ngozi', 'Nkechi', 'Obinna', 'Uche', 'Okafor', 'Okonkwo', 'Eze', 'Nwosu',
-  'Aminu', 'Abubakar', 'Fatima', 'Ibrahim', 'Musa', 'Bello', 'Hauwa', 'Zainab', 'Emmanuel',
+  'Adebayo', 'Adewale', 'Ayodele', 'Babatunde', 'Bolaji', 'Folake', 'Funmilayo', 'Kehinde', 'Taiwo', 'Tosin', 'Tunde', 'Yetunde', 'Olumide', 'Oluwaseun', 'Oluwatobi', 'Olamiposi', 'Oyerinde', 'Adeyemi', 'Balogun', 'Ogundeyi', 'Temitope', 'Damilola', 'Opeyemi',
+  'Chiamaka', 'Chidi', 'Chinedu', 'Chukwuemeka', 'Chioma', 'Emeka', 'Ifeoma', 'Ikechukwu', 'Ngozi', 'Nkechi', 'Nnamdi', 'Nneka', 'Obinna', 'Uche', 'Okafor', 'Okonkwo', 'Eze', 'Nwaeze', 'Nwosu', 'Nwachukwu', 'Nwankwo', 'Nwafor', 'Nwabueze', 'Nwogu', 'Nwoye', 'Okeke', 'Ogbonna', 'Ugwu',
+  'Aminu', 'Abubakar', 'Fatima', 'Ibrahim', 'Musa', 'Bello', 'Hauwa', 'Zainab', 'Aisha', 'Abdullahi', 'Yusuf', 'Effiong', 'Bassey', 'Osagie', 'Ejiro', 'Emmanuel',
 ]
 const EMAIL_WORDS = ['gmail', 'yahoo', 'hotmail', 'outlook', 'dot com']
 const STT_CONTEXT = 'A customer at a Nigerian bank branch describing a complaint about a transaction, in Nigerian English or Nigerian Pidgin: amounts in naira, dates, phone and account numbers, Yoruba, Igbo and Hausa names, and addresses.'
@@ -93,7 +99,7 @@ const EXPECT_CONTEXT: Record<string, string> = {
   email: 'The customer is now saying their email address. They may spell it letter by letter, say digits as words, and say "at" for @, "dot" for a full stop and "underscore" for _. Write it as an email address, without spaces.',
   phone: 'The customer is now saying a Nigerian phone number, digit by digit (for example 0803 123 4567). Write the digits.',
   account: 'The customer is now saying their 10-digit bank account number. Write the digits.',
-  name: 'The customer is now saying their name. It is probably a Yoruba, Igbo, Hausa or English name. Spell it as Nigerians do.',
+  name: 'The customer is now saying or spelling their name. It is probably a Yoruba, Igbo, Hausa, other Nigerian or English name, often surname first. Spell it as Nigerians do: Igbo names often start with Nw, Nn or Ng (Nwaeze, Nnamdi, Ngozi) and use ch, kw, gb, kp; Yoruba names often start with Olu, Oluwa, Ade, Ayo or Ogun. If they spell it letter by letter, write the letters separated by hyphens (N-W-A-E-Z-E). "Double u" is W.',
   address: 'The customer is now saying their home address in Nigeria: house number, street, area, city and state.',
   reference: 'The customer is now reading a transaction reference or session ID: letters and digits.',
 }
@@ -124,6 +130,46 @@ function json(res: ServerResponse, status: number, data: unknown) {
   res.statusCode = status
   res.setHeader('Content-Type', 'application/json')
   res.end(JSON.stringify(data))
+}
+
+/** From here on, audio written to `res` goes out squeezed with `codec`; anything else (an error
+ *  in JSON) goes out as it is. A fixed line's audio may be cached by the CDN. */
+function squeeze(res: ServerResponse, codec: Codec, cacheable: boolean) {
+  res.setHeader('X-Audio-Codec', codec)
+  const isAudio = () => String(res.getHeader('Content-Type') ?? '').startsWith('audio/')
+  const audioDone = () => {
+    if (cacheable && res.statusCode === 200) res.setHeader('Cache-Control', FIXED_CACHE)
+  }
+  if (codec === 'pcm') {
+    const end = res.end.bind(res) as (chunk?: unknown) => ServerResponse
+    res.end = ((chunk?: unknown) => {
+      if (isAudio() && !res.headersSent) audioDone()
+      return end(chunk)
+    }) as typeof res.end
+    const write = res.write.bind(res) as (chunk: Uint8Array) => boolean
+    res.write = ((chunk: Uint8Array) => {
+      if (isAudio() && !res.headersSent) audioDone()
+      return write(chunk)
+    }) as typeof res.write
+    return
+  }
+  const enc = encoderFor(codec)
+  const write = res.write.bind(res) as (chunk: Uint8Array) => boolean
+  const end = res.end.bind(res) as (chunk?: unknown) => ServerResponse
+  res.write = ((chunk: Uint8Array) => {
+    if (!isAudio()) return write(chunk)
+    if (!res.headersSent) audioDone()
+    const out = enc.push(chunk)
+    return out.length ? write(out) : true
+  }) as typeof res.write
+  res.end = ((chunk?: unknown) => {
+    if (!isAudio()) return end(chunk)
+    if (!res.headersSent) audioDone()
+    const body = chunk instanceof Uint8Array ? enc.push(chunk) : new Uint8Array(0)
+    const tail = enc.flush()
+    if (body.length) write(body)
+    return end(tail.length ? tail : undefined)
+  }) as typeof res.end
 }
 
 function startAudio(res: ServerResponse, model: string) {
@@ -288,14 +334,45 @@ function mockSpeech(text: string): Buffer {
   return out
 }
 
+/** 16-bit audio at 16 kHz → a WAV file. */
+function wav16k(pcm: Uint8Array): Buffer {
+  const head = Buffer.alloc(44)
+  head.write('RIFF', 0)
+  head.writeUInt32LE(36 + pcm.length, 4)
+  head.write('WAVEfmt ', 8)
+  head.writeUInt32LE(16, 16)
+  head.writeUInt16LE(1, 20) // PCM
+  head.writeUInt16LE(1, 22) // mono
+  head.writeUInt32LE(16000, 24)
+  head.writeUInt32LE(32000, 28)
+  head.writeUInt16LE(2, 32)
+  head.writeUInt16LE(16, 34)
+  head.write('data', 36)
+  head.writeUInt32LE(pcm.length, 40)
+  return Buffer.concat([head, pcm])
+}
+
 // ── Endpoints ──
 
+/** A line with nothing personal in it: no digits, no email, no names to pronounce. Only these may be
+ *  asked for with GET and kept in the CDN's cache (the browser decides with keepable.ts; this checks). */
+export const fixedLine = (text: string, pronounce: string) => !pronounce && !/[\d@]/.test(text) && text.length <= 400
+
+/** Cache-friendly copies of fixed lines: the same words, voice and delivery always give the same
+ *  audio, so the CDN keeps them for a year (the app's voice version is in the address). */
+const FIXED_CACHE = 'public, max-age=86400, s-maxage=31536000, immutable'
+
 async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
-  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown }
-  try {
-    input = JSON.parse((await readBody(req, 20_000)).toString('utf8'))
-  } catch {
-    return json(res, 400, { error: 'Bad request' })
+  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown }
+  const fixed = req.method === 'GET'
+  if (fixed) {
+    input = Object.fromEntries(new URL(req.url ?? '', 'http://local').searchParams)
+  } else {
+    try {
+      input = JSON.parse((await readBody(req, 20_000)).toString('utf8'))
+    } catch {
+      return json(res, 400, { error: 'Bad request' })
+    }
   }
   const text = typeof input.text === 'string' ? input.text.trim().slice(0, MAX_TEXT) : ''
   if (!text) return json(res, 400, { error: 'No text' })
@@ -303,6 +380,10 @@ async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
   const voice = typeof input.voice === 'string' ? input.voice : ''
   const provider = input.provider === 'gemini' ? 'gemini' : 'openai'
   const pronounce = typeof input.pronounce === 'string' ? input.pronounce.slice(0, 400) : ''
+  if (fixed && !fixedLine(text, pronounce)) return json(res, 400, { error: 'Only fixed lines can be fetched this way' })
+  // Smaller audio for slow connections (see src/features/voice/codecs.ts).
+  const codec: Codec = CODECS.includes(input.codec as Codec) ? (input.codec as Codec) : 'pcm'
+  squeeze(res, codec, fixed)
 
   if (keys.mock) {
     startAudio(res, 'practice-mode')
@@ -331,6 +412,8 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
   } catch {
     return json(res, 413, { error: 'Audio too large' })
   }
+  // On a slow line the browser sends the answer as μ-law (half the size): back to a WAV file here.
+  if (/x-mulaw/i.test(String(req.headers['content-type'] ?? ''))) audio = wav16k(decodeToPcm16(new Uint8Array(audio), 'mulaw'))
   if (audio.length < 1000) return json(res, 400, { error: 'No audio' })
   if (keys.mock) return json(res, 200, { text: 'I would like to speak, please.' })
   if (!keys.openai) return json(res, 503, { error: 'OPENAI_API_KEY is not set in apps/staff-app/.env.local' })
@@ -423,7 +506,7 @@ export function apiHandler(keys: VoiceKeys) {
       return void understandMessage(keys.openai, keys.understandModel || DEFAULT_UNDERSTAND_MODEL, !!keys.mock, req, res).catch(fail(res))
     }
     if (url !== '/api/tts' && url !== '/api/stt') return next()
-    if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
+    if (req.method !== 'POST' && !(url === '/api/tts' && req.method === 'GET')) return json(res, 405, { error: 'POST only' })
     void (url === '/api/tts' ? tts(keys, req, res) : stt(keys, req, res)).catch(fail(res))
   }
   return handler

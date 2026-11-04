@@ -18,7 +18,7 @@
 // It is a guide for the voice, not a linguistic transcription: tones are not written.
 
 /** Names that are English (often biblical or virtue names) and are already said correctly. */
-const ENGLISH_NAMES = new Set(
+export const ENGLISH_NAMES = new Set(
   (
     'emmanuel john mary grace blessing peter paul david joseph samuel daniel esther ruth michael victor ' +
     'precious favour favor godwin gift patience joy faith hope mercy charity janet james joshua stephen ' +

@@ -31,6 +31,11 @@ export function playChunk(samples: Float32Array, rate: number, gap = 0.12): Prom
   })
 }
 
+/** Seconds of voice queued that haven't played yet (0 when it has run dry). */
+export function queuedSeconds() {
+  return ctx ? Math.max(0, endsAt - ctx.currentTime) : 0
+}
+
 export function stopPlayback() {
   sources.forEach((s) => {
     s.onended = null
