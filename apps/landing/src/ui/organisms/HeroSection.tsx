@@ -1,12 +1,8 @@
 import ArrowIcon from '../atoms/ArrowIcon'
 import { TRY_DEMO_URL } from '../../app/config'
-import HeroDemo from './HeroDemo'
+import BranchScene from './BranchScene'
 
-type HeroSectionProps = {
-  showToast: (message: string) => void
-}
-
-export default function HeroSection({ showToast }: HeroSectionProps) {
+export default function HeroSection() {
   return (
     <div className="hero" id="top">
       <div className="wrap">
@@ -21,7 +17,7 @@ export default function HeroSection({ showToast }: HeroSectionProps) {
             </p>
             <div className="hero-actions">
               <a className="btn btn-primary" href={TRY_DEMO_URL}>Try the demo <ArrowIcon /></a>
-              <a className="btn btn-ghost" href="#how">See how it works</a>
+              <a className="btn btn-ghost" href="#demo">Watch it work</a>
             </div>
             <div className="trust-row" aria-label="Key assurances">
               <span className="chip"><span className="dot" />Customer-confirmed before submission</span>
@@ -31,10 +27,7 @@ export default function HeroSection({ showToast }: HeroSectionProps) {
             <p className="hero-note">Assisa is a working name and is now preparing its first pilot.</p>
           </div>
 
-          <div>
-            <HeroDemo showToast={showToast} />
-            <p className="mock-cap">ILLUSTRATIVE PROTOTYPE SCREENS · SYNTHETIC DATA ONLY</p>
-          </div>
+          <BranchScene />
         </div>
       </div>
     </div>
