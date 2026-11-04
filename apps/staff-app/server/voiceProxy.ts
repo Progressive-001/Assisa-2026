@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { guestAllowed, type GuestService } from './guestLimits.ts'
@@ -13,13 +14,52 @@ import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice
 //   POST /api/stt           WAV audio (16 kHz mono) → { text }
 //   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
 //
-// It runs inside the Vite dev and preview servers, which is enough for the prototype. A pilot needs
-// the same endpoints in the real backend (PRD v1.2 §19), and the bank's approval of the speech service.
+// The same handler runs inside the Vite dev and preview servers (voiceProxy) and, once deployed, as
+// one Vercel Function (server/vercel.ts). A pilot needs the same endpoints in the bank-approved
+// backend (PRD v1.2 §19), and the bank's approval of the speech service.
 //
 // Practice mode (VOICE_MOCK=1): no provider is called and no credit is spent. Speech is a soft tone
 // and listening returns a fixed sentence, so automated tests exercise the whole path for free.
 
-export type VoiceKeys = { openai?: string; gemini?: string; mock?: boolean; understandModel?: string; /** All guests together, per day ("Try the demo"). */ guestDailyLimit?: number; /** GUEST_LIMITS=off: no guest caps, for the owner testing the demo on their own machine. */ guestUnlimited?: boolean }
+export type VoiceKeys = {
+  openai?: string
+  gemini?: string
+  mock?: boolean
+  understandModel?: string
+  /** All guests together, per day ("Try the demo"). */
+  guestDailyLimit?: number
+  /** GUEST_LIMITS=off: no guest caps, for the owner testing the demo on their own machine. */
+  guestUnlimited?: boolean
+  /** STAFF_PASSCODE: on a public deployment, the staff console needs this before it can use the
+   *  paid services, so nobody else can run up the bill through it. Unset: no passcode (local use). */
+  staffPasscode?: string
+  /** STATS_KEY: lets the owner read the demo step counts on a deployment (/api/demo/stats?key=…). */
+  statsKey?: string
+}
+
+/** The server's settings, from environment variables (.env.local locally, Vercel's settings when deployed). */
+export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys {
+  return {
+    openai: env.OPENAI_API_KEY || undefined,
+    gemini: env.GEMINI_API_KEY || undefined,
+    mock: env.VOICE_MOCK === '1',
+    understandModel: env.OPENAI_UNDERSTAND_MODEL || undefined,
+    guestDailyLimit: Number(env.GUEST_DAILY_LIMIT) || undefined,
+    guestUnlimited: env.GUEST_LIMITS === 'off',
+    staffPasscode: env.STAFF_PASSCODE || undefined,
+    statsKey: env.STATS_KEY || undefined,
+  }
+}
+
+/** Same text, compared without leaking how much of it matched. */
+const sameSecret = (a: string, b: string) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
+
+/** The request comes from the staff console with the right passcode (or none is needed). */
+function staffAllowed(keys: VoiceKeys, req: IncomingMessage) {
+  if (!keys.staffPasscode) return true
+  const given = req.headers['x-assisa-staff']
+  return typeof given === 'string' && given.length > 0 && sameSecret(given, keys.staffPasscode)
+}
 
 const MAX_TEXT = 1200
 const MAX_AUDIO = 10 * 1024 * 1024 // 10 MB of WAV is minutes of speech; answers are seconds
@@ -324,8 +364,8 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
   return json(res, 200, { text })
 }
 
-/** Vite plugin: serves the voice endpoints from the dev and preview servers. */
-export function voiceProxy(keys: VoiceKeys): Plugin {
+/** The API's request handler, for the Vite servers and for the Vercel Function. */
+export function apiHandler(keys: VoiceKeys) {
   const fail = (res: ServerResponse) => (e: unknown) => {
     // The code's error only (never what the customer said).
     console.error(`[voice] error: ${e instanceof Error ? e.message : String(e)}`)
@@ -343,6 +383,9 @@ export function voiceProxy(keys: VoiceKeys): Plugin {
         understand: { configured: !!keys.openai || !!keys.mock, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL },
       })
     }
+    // The deployed staff console asks for its passcode first (see staffAllowed).
+    const staffOk = staffAllowed(keys, req)
+    if (url === '/api/staff/check') return json(res, 200, { required: !!keys.staffPasscode, ok: staffOk })
     // "Try the demo" step counts (no content): a demo reached a step; today's totals for the owner.
     if (url === '/api/demo/step' && req.method === 'POST') {
       return void readBody(req, 512)
@@ -355,13 +398,19 @@ export function voiceProxy(keys: VoiceKeys): Plugin {
         .catch(() => json(res, 400, { error: 'Bad request' }))
     }
     if (url === '/api/demo/stats') {
-      // Only on this machine (the owner), never from outside.
+      // Only for the owner: on this machine, or with the STATS_KEY on a deployment.
       const from = req.socket.remoteAddress ?? ''
-      if (!/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(from)) return next()
+      const local = /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(from) && !req.headers['x-forwarded-for']
+      const key = new URL(req.url ?? '/', 'http://local').searchParams.get('key') ?? ''
+      if (!local && !(keys.statsKey && key && sameSecret(key, keys.statsKey))) return next()
       return json(res, 200, demoStats())
     }
-    // Guests ("Try the demo") are capped per visitor and per day, before any paid call.
+    // Guests ("Try the demo") are capped per visitor and per day, before any paid call; anyone else
+    // is the staff console, which needs the passcode on a public deployment.
     const service: GuestService | undefined = url === '/api/understand' ? 'understand' : url === '/api/tts' ? 'tts' : url === '/api/stt' ? 'stt' : undefined
+    if (service && req.headers['x-assisa-guest'] !== '1' && !staffOk) {
+      return json(res, 401, { error: 'Staff passcode needed', status: 401, detail: 'Staff passcode needed' })
+    }
     if (service && req.headers['x-assisa-guest'] === '1' && !keys.guestUnlimited) {
       const visitor = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? 'unknown').split(',')[0].trim()
       if (!guestAllowed(service, visitor, keys.guestDailyLimit ?? 500)) {
@@ -377,6 +426,12 @@ export function voiceProxy(keys: VoiceKeys): Plugin {
     if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
     void (url === '/api/tts' ? tts(keys, req, res) : stt(keys, req, res)).catch(fail(res))
   }
+  return handler
+}
+
+/** Vite plugin: serves the API from the dev and preview servers. */
+export function voiceProxy(keys: VoiceKeys): Plugin {
+  const handler = apiHandler(keys)
   return {
     name: 'assisa-voice',
     configureServer: (server) => void server.middlewares.use(handler),
