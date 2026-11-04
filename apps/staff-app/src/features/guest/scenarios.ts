@@ -10,6 +10,8 @@ export type Scenario = {
   tryLine: string
   /** Made-up details to use when Assisa asks. */
   details: { label: string; value: string }[]
+  /** Played in Nigerian Pidgin, to show Assisa understands how customers really talk. */
+  pidgin?: boolean
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -41,12 +43,25 @@ export const SCENARIOS: Scenario[] = [
     id: 'atm',
     title: 'The ATM didn’t give me cash',
     story: 'This morning you tried to withdraw ₦20,000 at an ATM. Your account was debited, but no cash came out.',
-    tryLine: 'The ATM took 20,000 from my account this morning but it did not give me the money.',
+    tryLine: 'The ATM took 20,000 naira from my account this morning but it did not give me the money.',
     details: [
       { label: 'Name', value: 'Musa Bello' },
       { label: 'Phone', value: '0706 222 9090' },
       { label: 'Account', value: '3019283746' },
       { label: 'Address', value: '15 Ahmadu Bello Way, Kaduna' },
     ],
+  },
+  {
+    id: 'pidgin',
+    title: 'Money comot from my account',
+    story: 'Yesterday you saw that ₦45,000 left your account, but you didn’t send it to anybody. Tell Assisa in Pidgin, the way you’d say it.',
+    tryLine: 'Na yesterday I see say 45k don commot from my account, I no send am to anybody.',
+    details: [
+      { label: 'Name', value: 'Chinedu Eze' },
+      { label: 'Phone', value: '0812 345 6789' },
+      { label: 'Account', value: '4021938475' },
+      { label: 'Address', value: '21 Aba Road, Port Harcourt' },
+    ],
+    pidgin: true,
   },
 ]

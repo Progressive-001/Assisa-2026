@@ -17,6 +17,10 @@ describe('guest caps', () => {
     expect(guestAllowed('stt', '1.2.3.4', 1000, t0)).toBe(false)
     expect(guestAllowed('tts', '1.2.3.4', 1000, t0)).toBe(true)
   })
+  it('a visitor can hear two full demos an hour (about 40 voice clips each)', () => {
+    for (let i = 0; i < 120; i++) expect(guestAllowed('tts', '1.2.3.4', 100000, t0 + i)).toBe(true)
+    expect(guestAllowed('tts', '1.2.3.4', 100000, t0 + 200)).toBe(false)
+  })
   it('all guests together stop at the daily limit, and start again the next day', () => {
     for (let i = 0; i < 5; i++) expect(guestAllowed('tts', `v${i}`, 5, t0)).toBe(true)
     expect(guestAllowed('tts', 'someone-new', 5, t0)).toBe(false)

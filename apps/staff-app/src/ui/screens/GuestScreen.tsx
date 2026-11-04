@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import ArrowIcon from '../atoms/ArrowIcon'
 import { useStore } from '../../app/store'
 import { GUEST_LIMITS } from '../../features/guest/guest'
 import { checkOnboarding, START_WITH, submitOnboarding, type Onboarding } from '../../features/guest/onboarding'
 import { SCENARIOS, type Scenario } from '../../features/guest/scenarios'
 import { opaqueRef } from '../../features/request/fields'
-import type { Phase } from '../../types'
+import type { AssistedRequest, Phase } from '../../types'
+import { readbackCard } from '../../features/assistant/agent'
 import GuestAvatar from '../atoms/GuestAvatar'
 import ThemeToggle from '../atoms/ThemeToggle'
-import ChatPanel from '../organisms/ChatPanel'
+import ChatPanel, { type Outbox } from '../organisms/ChatPanel'
 import ComplaintForm from '../organisms/ComplaintForm'
+import PrintSheet from '../organisms/PrintSheet'
+import ScrollRail from '../atoms/ScrollRail'
+import StaffView from '../molecules/StaffView'
 
 // "Try the demo": a guest tries the real Assisa for a few minutes, as a bank customer with a
 // complaint, using made-up details. A welcome first (what happens, a situation to play), then the
@@ -20,6 +25,19 @@ const SITE_URL: string = import.meta.env.VITE_SITE_URL || (import.meta.env.DEV ?
 const LIMIT_MS = GUEST_LIMITS.minutes * 60 * 1000
 
 const STEPS = ['Say hello', 'Explain', 'Check', 'Done'] as const
+/** The same steps, as counted on the server (how many demos reach each; no content). */
+const STEP_IDS = ['hello', 'explain', 'check', 'done'] as const
+
+/** Note that this demo reached a step (counts only, for the owner). Never blocks the demo. */
+function noteStep(demo: string, step: (typeof STEP_IDS)[number]) {
+  void fetch('/api/demo/step', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ demo, step }), keepalive: true }).catch(() => {})
+}
+
+/** A random id for one demo (nothing personal), for the step counts. */
+const newDemoId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : 'demo-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10))
+
+/** A situation's made-up details, and the form field each one answers. */
+const DETAIL_FIELD: Record<string, string> = { Name: 'customerName', Phone: 'phone', Account: 'accountNumber', Address: 'address' }
 const stepOf = (phase: Phase) =>
   ['greet', 'name', 'identity'].includes(phase) ? 0 : ['readback', 'correct'].includes(phase) ? 2 : ['confirmed', 'closed'].includes(phase) ? 3 : 1
 
@@ -31,6 +49,14 @@ export default function GuestScreen() {
   const [stage, setStage] = useState<Stage>('welcome')
   const [scenario, setScenario] = useState<Scenario | null>(null)
   const [tab, setTab] = useState<'chat' | 'form'>('chat')
+  // Beside the chat: the bank's form, or what the bank's staff see.
+  const [view, setView] = useState<'form' | 'staff'>('form')
+  // Tap-to-try: a line from the situation, sent as if typed.
+  const [outbox, setOutbox] = useState<Outbox | undefined>()
+  const sayForMe = useCallback((text: string) => setOutbox((o) => ({ text, id: (o?.id ?? 0) + 1 })), [])
+  const formArea = useRef<HTMLElement>(null)
+  const demoId = useRef(newDemoId())
+  const counted = useRef(-1)
   const [now, setNow] = useState(() => Date.now())
   const told = useRef(false)
   // The end of the demo: a pop-up, and once closed, a small bar that keeps "Get started" in reach.
@@ -85,6 +111,13 @@ export default function GuestScreen() {
   const lastAt = sent.at(-1)?.at ?? startedAt ?? now
   const taken = startedAt ? Math.min(LIMIT_MS, lastAt - startedAt) : 0
 
+  // Count how far demos get: each step once per demo, as it's reached.
+  const reachedStep = stage === 'try' && request ? stepOf(request.phase) : -1
+  useEffect(() => {
+    for (let s = counted.current + 1; s <= reachedStep; s++) noteStep(demoId.current, STEP_IDS[s])
+    counted.current = Math.max(counted.current, reachedStep)
+  }, [reachedStep])
+
   if (!request) return <div className="guest" />
   if (stage === 'welcome') {
     return (
@@ -103,7 +136,7 @@ export default function GuestScreen() {
   const ring = 2 * Math.PI * 15
 
   return (
-    <div className="guest">
+    <div className="guest is-playing">
       <header className="guest-top">
         <div className="guest-who">
           <GuestAvatar size={44} />
@@ -149,18 +182,33 @@ export default function GuestScreen() {
       <div className={`guest-body show-${tab}`}>
         <div className="guest-chat">
           {/* On a phone, the situation sits above the chat; on a wide screen, beside it (above the form). */}
-          {scenario && <Situation scenario={scenario} where="in-chat" />}
-          <ChatPanel request={request} locked={over} />
+          {scenario && <Situation scenario={scenario} where="in-chat" request={request} locked={over} onSay={sayForMe} />}
+          <ChatPanel request={request} locked={over} outbox={outbox} />
         </div>
-        <aside className="guest-form" aria-label="The bank’s form, filling itself as you talk">
-          {scenario && <Situation scenario={scenario} where="in-form" />}
-          <p className="guest-form-label"><span className="gf-spark" aria-hidden="true">✦</span> Watch the bank’s form fill itself as you talk</p>
-          <ComplaintForm request={request} mode="live" />
-        </aside>
+        <div className="scroll-wrap guest-form-wrap">
+          <aside ref={formArea} className="guest-form" aria-label="The bank’s form, filling itself as you talk">
+            {scenario && <Situation scenario={scenario} where="in-form" request={request} locked={over} onSay={sayForMe} />}
+            <div className="gf-head">
+              <p className="guest-form-label">
+                <span className="gf-spark" aria-hidden="true">✦</span>
+                {view === 'form' ? 'Watch the bank’s form fill itself as you talk' : 'What the bank’s staff see beside the conversation'}
+              </p>
+              <div className="gf-switch" role="tablist" aria-label="Show">
+                <button type="button" role="tab" aria-selected={view === 'form'} className={view === 'form' ? 'is-on' : ''} onClick={() => setView('form')}>The form</button>
+                <button type="button" role="tab" aria-selected={view === 'staff'} className={view === 'staff' ? 'is-on' : ''} onClick={() => setView('staff')}>What staff see</button>
+              </div>
+            </div>
+            {view === 'form' ? <ComplaintForm request={request} mode="live" /> : <StaffView request={request} />}
+          </aside>
+          <ScrollRail target={formArea} />
+        </div>
       </div>
+      {/* What "Save as PDF" prints: the filled form, attached straight to <body>. */}
+      {over && createPortal(<div className="print-root"><PrintSheet request={request} /></div>, document.body)}
 
       {endShown && !endClosed && (
         <DemoComplete
+          request={request}
           finished={finished}
           details={detailsFilled}
           messages={sent.length}
@@ -179,28 +227,58 @@ export default function GuestScreen() {
   )
 }
 
-/** The guest's made-up situation: what happened, what to try saying, and the details to use. */
-function Situation({ scenario, where }: { scenario: Scenario; where: 'in-chat' | 'in-form' }) {
+/**
+ * The guest's made-up situation: what happened, what to try saying, and the details to use.
+ * Tap-to-try: when Assisa is ready for it, the try-saying line, or the detail she has just asked
+ * for, becomes a button that sends it for the guest (as if typed; it counts as a message).
+ */
+function Situation({ scenario, where, request, locked, onSay }: {
+  scenario: Scenario; where: 'in-chat' | 'in-form'; request: AssistedRequest; locked: boolean; onSay: (text: string) => void
+}) {
+  const busy = locked || !!request.pending
+  const storyNow = !busy && request.phase === 'story'
+  const askedKey = request.phase === 'name' ? 'customerName' : request.phase === 'ask' && request.asking?.mode === 'ask' ? request.asking.key : undefined
   return (
-    <details className={`guest-role ${where}`} open>
-      <summary><b>Your situation</b> <span className="muted">· {scenario.title}</span></summary>
+    <details className={'guest-role ' + where} open>
+      <summary><b>Your situation</b> <span className="muted">· {scenario.title}</span>{scenario.pidgin && <span className="gr-tag">In Pidgin</span>}</summary>
       <p>{scenario.story}</p>
-      <p className="gr-try"><span className="muted">Try saying:</span> “{scenario.tryLine}”</p>
+      {storyNow ? (
+        <button type="button" className="gr-try gr-try-btn" onClick={() => onSay(scenario.tryLine)}>
+          <span className="gr-try-k">Tap to say</span> “{scenario.tryLine}”
+        </button>
+      ) : (
+        <p className="gr-try"><span className="muted">Try saying:</span> “{scenario.tryLine}”</p>
+      )}
       <dl className="gr-details">
-        {scenario.details.map((d) => (
-          <div key={d.label}><dt>{d.label}</dt><dd>{d.value}</dd></div>
-        ))}
+        {scenario.details.map((d) => {
+          const asked = !busy && askedKey !== undefined && DETAIL_FIELD[d.label] === askedKey
+          return (
+            <div key={d.label} className={asked ? 'is-asked' : undefined}>
+              <dt>{d.label}{asked && <span className="gr-asked"> · Assisa is asking</span>}</dt>
+              <dd>
+                {asked ? (
+                  <button type="button" className="gr-use" onClick={() => onSay(d.label === 'Name' ? 'My name is ' + d.value : d.value)}>
+                    {d.value} <span aria-hidden="true">· tap to answer</span>
+                  </button>
+                ) : d.value}
+              </dd>
+            </div>
+          )
+        })}
       </dl>
+      <p className="gr-tip">Tip: try it with the TV on or people talking nearby. Assisa keeps to your voice.</p>
     </details>
   )
 }
 
 const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`
 
-/** The end of the demo: what the guest just did, and one clear next step. */
-function DemoComplete({ finished, details, messages, taken, onStart, onClose }: {
-  finished: boolean; details: number; messages: number; taken: number; onStart: () => void; onClose: () => void
+/** The end of the demo: what the guest just did, what Assisa made of their words, and one clear next step. */
+function DemoComplete({ request, finished, details, messages, taken, onStart, onClose }: {
+  request: AssistedRequest; finished: boolean; details: number; messages: number; taken: number; onStart: () => void; onClose: () => void
 }) {
+  // What Assisa took from the guest's own words (private details masked, as in the read-back).
+  const words = readbackCard(request.values).filter((row) => row.display && request.values[row.key]?.source !== 'staff').slice(0, 8)
   const startRef = useRef<HTMLButtonElement>(null)
   useEffect(() => startRef.current?.focus(), [])
   useEffect(() => {
@@ -236,9 +314,20 @@ function DemoComplete({ finished, details, messages, taken, onStart, onClose }: 
           <div><dt>Time</dt><dd>{mmss(taken)}</dd></div>
         </dl>
 
+        {words.length > 0 && (
+          <div className="ge-words">
+            <p className="ge-words-k">From your own words, Assisa filled in</p>
+            <dl>
+              {words.map((row) => <div key={row.key}><dt>{row.label}</dt><dd>{row.display}</dd></div>)}
+            </dl>
+          </div>
+        )}
+
         <p className="ge-ask">Now picture it at your counters, with your own forms, staff and customers.</p>
         <button ref={startRef} type="button" className="primary ge-start" onClick={onStart}>Get started with Assisa <ArrowIcon /></button>
         <div className="ge-more">
+          <button type="button" className="link" onClick={() => window.print()}>Save the form as PDF</button>
+          <span aria-hidden="true">·</span>
           <button type="button" className="link" onClick={onClose}>See the filled form</button>
           <span aria-hidden="true">·</span>
           <a className="link" href={SITE_URL}>Back to the site</a>
@@ -269,7 +358,7 @@ function Welcome({ onStart }: { onStart: (scenario: Scenario | null) => void }) 
         <div className="welcome-scenarios">
           {SCENARIOS.map((s) => (
             <button key={s.id} type="button" className="scenario" onClick={() => onStart(s)}>
-              <strong>{s.title}</strong>
+              <strong>{s.title}{s.pidgin && <span className="gr-tag">In Pidgin</span>}</strong>
               <span>{s.story}</span>
               <em>Start <ArrowIcon /></em>
             </button>

@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { guestAllowed, type GuestService } from './guestLimits.ts'
+import { demoStats, noteStep } from './demoStats.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
 
@@ -341,6 +342,23 @@ export function voiceProxy(keys: VoiceKeys): Plugin {
         gemini: { configured: !!keys.gemini || !!keys.mock, available: keys.mock ? GEMINI_MODELS.length : ready },
         understand: { configured: !!keys.openai || !!keys.mock, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL },
       })
+    }
+    // "Try the demo" step counts (no content): a demo reached a step; today's totals for the owner.
+    if (url === '/api/demo/step' && req.method === 'POST') {
+      return void readBody(req, 512)
+        .then((body) => {
+          const data = JSON.parse(body.toString('utf8') || '{}') as { demo?: unknown; step?: unknown }
+          if (!noteStep(data.demo, data.step)) return json(res, 400, { error: 'Unknown step' })
+          console.info(`[demo] reached "${String(data.step)}" (today: ${demoStats()[data.step as 'hello']})`)
+          return json(res, 200, { ok: true })
+        })
+        .catch(() => json(res, 400, { error: 'Bad request' }))
+    }
+    if (url === '/api/demo/stats') {
+      // Only on this machine (the owner), never from outside.
+      const from = req.socket.remoteAddress ?? ''
+      if (!/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(from)) return next()
+      return json(res, 200, demoStats())
     }
     // Guests ("Try the demo") are capped per visitor and per day, before any paid call.
     const service: GuestService | undefined = url === '/api/understand' ? 'understand' : url === '/api/tts' ? 'tts' : url === '/api/stt' ? 'stt' : undefined

@@ -462,18 +462,22 @@ button.cf-tick:hover i{background:#eef0f3}
 .print-root{display:none}
 .print-preview{background:#e9ebee;border-radius:10px;padding:14px;overflow-x:auto}
 .print-sheet{width:min(794px,100%);margin:0 auto}
-@page{size:A4;margin:12mm}
+/* The white space is part of the page itself (about 14 mm all round), so the form looks right
+   whatever margins the print dialog is set to; the browser's own margins (and the date and web
+   address it prints in them) are off. Everything fits on one A4 page. */
+@page{size:A4;margin:0}
 @media print{
-  body{background:#fff}
+  html,body{background:#fff;margin:0}
   body>*:not(.print-root){display:none!important}
   .print-root{display:block}
-  .print-sheet{width:100%}
-  .cf-print{padding:0;font-size:12px}
-  .cf-print .cf-section{margin-top:9px;break-inside:avoid}
-  .cf-print .cf-grid{gap:5px 14px;margin-top:5px}
-  .cf-print .cf-value{min-height:20px;font-size:12.5px}
-  .cf-print .cf-tall{min-height:44px}
-  .cf-print .cf-sign{margin-top:18px}
+  .print-sheet{width:210mm;max-width:100%;box-sizing:border-box;padding:14mm 15mm 12mm;margin:0}
+  .cf-print{padding:0;font-size:11.5px}
+  .cf-print .cf-section{margin-top:8px;break-inside:avoid}
+  .cf-print .cf-grid{gap:4px 14px;margin-top:4px}
+  .cf-print .cf-value{min-height:18px;font-size:12px}
+  .cf-print .cf-tall{min-height:36px}
+  .cf-print .cf-sign{margin-top:14px}
+  .cf-print .cf-foot{margin-top:10px;break-inside:avoid}
   .cf-print .cf-bankuse .cf-grid{grid-template-columns:1fr 1fr 1fr}
   .cf-print .cf-bankuse .cf-wide{grid-column:auto}
 }
@@ -590,7 +594,9 @@ button:hover .arrow-icon,button:focus-visible .arrow-icon,a:hover .arrow-icon,a:
 .gr-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin-top:10px}
 .gr-details dt{font-size:11px;font-family:var(--font-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--color-fog)}
 .gr-details dd{color:var(--color-bone);overflow-wrap:anywhere}
-.guest-form{min-width:0;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;border-radius:var(--radius-cards)}
+/* The form column scrolls inside its own area, with our rail beside it (ScrollRail). */
+.guest-form-wrap{min-width:0;position:sticky;top:16px;align-self:start}
+.guest-form{min-width:0;max-height:calc(100vh - 32px);overflow:auto;border-radius:var(--radius-cards);padding-right:16px}
 .guest-form-label{margin:0 0 8px 2px;font-size:13px;color:var(--color-fog)}
 .gf-spark{color:var(--accent-ink);margin-right:4px}
 @keyframes cfPop{0%{background:rgba(232,240,40,.55);box-shadow:0 0 0 6px rgba(232,240,40,.25)}100%{background:transparent;box-shadow:0 0 0 0 transparent}}
@@ -631,7 +637,7 @@ button:hover .arrow-icon,button:focus-visible .arrow-icon,a:hover .arrow-icon,a:
 .welcome-steps b,.onboard-next b{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent-tint-2);color:var(--accent-ink);font-size:12px}
 .welcome-steps strong,.onboard-next strong{color:var(--color-bone);font-weight:590}
 .welcome-pick{color:var(--color-bone);font-weight:510;margin-top:6px}
-.welcome-scenarios{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%}
+.welcome-scenarios{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
 .scenario{display:grid;gap:8px;text-align:left;background:var(--color-carbon);border-radius:var(--radius-cards);padding:16px;box-shadow:inset 0 0 0 1px var(--color-graphite);color:var(--color-mist);font-size:14px;cursor:pointer;transition:box-shadow .15s,transform .15s}
 .scenario strong{color:var(--color-bone);font-size:16px}
 .scenario em{font-style:normal;color:var(--accent-ink);font-weight:510;margin-top:auto}
@@ -675,8 +681,9 @@ button:hover .arrow-icon,button:focus-visible .arrow-icon,a:hover .arrow-icon,a:
   .guest-tabs .is-on{background:var(--color-obsidian);color:var(--color-bone)}
   .gt-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--color-acid-lime);color:var(--color-acid-lime-text);font-size:11px;font-weight:590;margin-left:4px}
   .guest-body{grid-template-columns:minmax(0,1fr)}
-  .guest-body.show-chat .guest-form,.guest-body.show-form .guest-chat{display:none}
-  .guest-form{position:static;max-height:none}
+  .guest-body.show-chat .guest-form-wrap,.guest-body.show-form .guest-chat{display:none}
+  .guest-form-wrap{position:static}
+  .guest-form{max-height:none;padding-right:0}
   .guest .chat{height:70vh;min-height:420px}
   .guest-role.in-chat{display:block}
   .guest-role.in-form{display:none}
@@ -690,3 +697,76 @@ button:hover .arrow-icon,button:focus-visible .arrow-icon,a:hover .arrow-icon,a:
 }
 @keyframes geSheet{from{transform:translateY(100%)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){.cf-live .cf-pop,.ge-overlay,.ge-card,.guest-endbar{animation:none}.ge-check svg{animation:none;stroke-dashoffset:0}.scenario{transition:none}}
+
+/* The conversation scrolls inside its own area, with our rail beside it. */
+.chat-scroll{flex:1;display:flex;flex-direction:column}
+.chat-scroll>.chat-list{flex:1;min-height:0}
+/* Our own slim scrollbar (ScrollRail): the native one is hidden, a rail with a lime handle shows
+   while you hover or scroll, and the edges fade while there is more to see. */
+.scroll-wrap{position:relative;min-height:0}
+.no-native-scroll{scrollbar-width:none}
+.no-native-scroll::-webkit-scrollbar{display:none}
+.no-native-scroll.fade-top{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 28px);mask-image:linear-gradient(to bottom,transparent,#000 28px)}
+.no-native-scroll.fade-bottom{-webkit-mask-image:linear-gradient(to top,transparent,#000 28px);mask-image:linear-gradient(to top,transparent,#000 28px)}
+.no-native-scroll.fade-top.fade-bottom{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
+.scroll-rail{position:absolute;top:8px;bottom:8px;right:3px;width:12px;border-radius:99px;opacity:.35;transition:opacity .3s ease,background .3s ease;z-index:3;cursor:pointer}
+.scroll-rail.is-active,.scroll-wrap:hover>.scroll-rail{opacity:1;background:color-mix(in srgb,var(--color-smoke) 30%,transparent)}
+.scroll-thumb{position:absolute;left:3px;right:3px;top:0;border-radius:99px;background:var(--color-smoke);cursor:grab;touch-action:none;transition:background .2s ease,left .2s ease,right .2s ease}
+.scroll-rail.is-active .scroll-thumb,.scroll-wrap:hover>.scroll-rail .scroll-thumb{background:var(--color-acid-lime);box-shadow:0 0 12px rgba(228,242,34,.35)}
+.scroll-thumb:active{cursor:grabbing;left:2px;right:2px}
+/* Inside the customer's light chat */
+.chat .scroll-rail.is-active,.chat .scroll-wrap:hover>.scroll-rail{background:rgba(8,9,10,.05)}
+.chat .scroll-thumb{background:#c4c8cf}
+.chat .scroll-rail.is-active .scroll-thumb,.chat .scroll-wrap:hover>.scroll-rail .scroll-thumb{background:#8a9a12;box-shadow:none}
+@media (hover:none){.scroll-rail{display:none}}
+@media (prefers-reduced-motion:reduce){.scroll-rail,.scroll-thumb{transition:none}}
+
+/* Desktop: the demo fits the screen (no page scrollbar); the conversation and the form column
+   scroll inside it. Short or narrow screens keep the normal page scroll. */
+@media (min-width:901px) and (min-height:620px){
+  .guest.is-playing{height:100vh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:16px}
+  .guest.is-playing .guest-body{flex:1;min-height:0;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+  .guest.is-playing .guest-chat{min-height:0;display:flex;flex-direction:column}
+  .guest.is-playing .chat{height:auto;flex:1;min-height:0}
+  .guest.is-playing .guest-form-wrap{position:relative;top:0;height:100%;align-self:stretch}
+  .guest.is-playing .guest-form{height:100%;max-height:none}
+}
+
+/* Beside the chat: the form, or what staff see */
+.gf-head{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin:0 0 10px}
+.gf-head .guest-form-label{margin:0}
+.gf-switch{display:inline-flex;padding:3px;border-radius:99px;background:var(--color-carbon);box-shadow:inset 0 0 0 1px var(--color-graphite)}
+.gf-switch button{padding:5px 12px;border-radius:99px;font-size:12.5px;color:var(--color-fog);transition:background .2s ease,color .2s ease}
+.gf-switch .is-on{background:var(--color-obsidian);color:var(--color-bone);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+
+/* Tap-to-try: the try-saying line and the detail Assisa is asking for become buttons */
+.gr-try-btn{display:block;width:100%;text-align:left;margin:8px 0 2px;padding:10px 12px;border-radius:12px;font:inherit;line-height:1.45;color:var(--color-bone);background:rgba(228,242,34,.08);box-shadow:inset 0 0 0 1px rgba(228,242,34,.4);cursor:pointer;transition:background .2s ease}
+.gr-try-btn:hover{background:rgba(228,242,34,.16)}
+.gr-try-k{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:99px;background:var(--color-acid-lime);color:var(--color-acid-lime-text);font-size:11.5px;font-weight:590;vertical-align:1px}
+.gr-details .is-asked dt{color:var(--accent-ink)}
+.gr-asked{font-family:inherit;text-transform:none;letter-spacing:0}
+.gr-use{font:inherit;text-align:left;color:var(--color-bone);padding:2px 8px;margin:-2px -8px;border-radius:8px;background:rgba(228,242,34,.12);box-shadow:inset 0 0 0 1px rgba(228,242,34,.45);cursor:pointer}
+.gr-use:hover{background:rgba(228,242,34,.22)}
+.gr-use span{color:var(--color-fog);font-size:12px}
+.gr-tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:590;letter-spacing:.01em;background:rgba(2,184,204,.14);color:#2bb7c9;vertical-align:1px}
+.gr-tip{margin-top:10px;font-size:12.5px;color:var(--color-fog)}
+
+/* The end of the demo: what Assisa took from the visitor's own words */
+.ge-words{width:100%;text-align:left;background:var(--color-carbon);border-radius:14px;padding:12px 14px;box-shadow:inset 0 0 0 1px var(--color-graphite)}
+.ge-words-k{font-size:11px;font-family:var(--font-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--color-fog);margin-bottom:8px}
+.ge-words dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}
+.ge-words dt{font-size:12px;color:var(--color-fog)}
+.ge-words dd{color:var(--color-bone);font-weight:510;overflow-wrap:anywhere}
+
+/* What staff see (read-only, in the demo) */
+.staff-view{display:grid;gap:12px}
+.sv-lede{font-size:13.5px;color:var(--color-fog)}
+.sv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sv-card{background:var(--color-carbon);border-radius:var(--radius-cards);padding:14px 16px;box-shadow:var(--shadow-card);font-size:14px;color:var(--color-mist);display:grid;gap:6px;align-content:start}
+.sv-card h4{font-size:13px;color:var(--color-bone);font-weight:590}
+.sv-card ul{padding-left:18px;display:grid;gap:3px}
+.sv-log{list-style:none;display:grid;gap:5px}
+.sv-log li{display:grid;grid-template-columns:76px 1fr;gap:8px;font-size:13px}
+.sv-log time{font-family:var(--font-mono);color:var(--color-fog);font-size:12px}
+@media (max-width:640px){.sv-grid,.ge-words dl{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.gr-try-btn,.gf-switch button{transition:none}}
