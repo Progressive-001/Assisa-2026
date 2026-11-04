@@ -18,7 +18,7 @@ import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice
 // Practice mode (VOICE_MOCK=1): no provider is called and no credit is spent. Speech is a soft tone
 // and listening returns a fixed sentence, so automated tests exercise the whole path for free.
 
-export type VoiceKeys = { openai?: string; gemini?: string; mock?: boolean; understandModel?: string; /** All guests together, per day ("Try the demo"). */ guestDailyLimit?: number }
+export type VoiceKeys = { openai?: string; gemini?: string; mock?: boolean; understandModel?: string; /** All guests together, per day ("Try the demo"). */ guestDailyLimit?: number; /** GUEST_LIMITS=off: no guest caps, for the owner testing the demo on their own machine. */ guestUnlimited?: boolean }
 
 const MAX_TEXT = 1200
 const MAX_AUDIO = 10 * 1024 * 1024 // 10 MB of WAV is minutes of speech; answers are seconds
@@ -344,7 +344,7 @@ export function voiceProxy(keys: VoiceKeys): Plugin {
     }
     // Guests ("Try the demo") are capped per visitor and per day, before any paid call.
     const service: GuestService | undefined = url === '/api/understand' ? 'understand' : url === '/api/tts' ? 'tts' : url === '/api/stt' ? 'stt' : undefined
-    if (service && req.headers['x-assisa-guest'] === '1') {
+    if (service && req.headers['x-assisa-guest'] === '1' && !keys.guestUnlimited) {
       const visitor = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? 'unknown').split(',')[0].trim()
       if (!guestAllowed(service, visitor, keys.guestDailyLimit ?? 500)) {
         console.info(`[guest] ${service} limit reached`)

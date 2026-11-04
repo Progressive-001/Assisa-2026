@@ -14,10 +14,11 @@ const ISOLATION = {
 export default defineConfig(({ mode }) => {
   // Voice keys are read here, on the server side only (no VITE_ prefix, so they never reach the
   // browser). Put them in apps/staff-app/.env.local, which git ignores. VOICE_MOCK=1 = practice mode:
-  // no provider is called and no credit is spent (used by automated tests).
+  // no provider is called and no credit is spent (used by automated tests). GUEST_LIMITS=off lifts the
+  // guest demo's hourly caps on this machine only (for the owner's own testing; never on a public server).
   const env = loadEnv(mode, process.cwd(), '')
   return {
-    plugins: [react(), voiceProxy({ openai: env.OPENAI_API_KEY, gemini: env.GEMINI_API_KEY, mock: env.VOICE_MOCK === '1', understandModel: env.OPENAI_UNDERSTAND_MODEL, guestDailyLimit: Number(env.GUEST_DAILY_LIMIT) || undefined })],
+    plugins: [react(), voiceProxy({ openai: env.OPENAI_API_KEY, gemini: env.GEMINI_API_KEY, mock: env.VOICE_MOCK === '1', understandModel: env.OPENAI_UNDERSTAND_MODEL, guestDailyLimit: Number(env.GUEST_DAILY_LIMIT) || undefined, guestUnlimited: env.GUEST_LIMITS === 'off' })],
     // Private listening runs in a Web Worker that loads code on demand, which needs ES-module workers.
     worker: { format: 'es' },
     // Prebundling the model runtime breaks its WebAssembly loading in dev.

@@ -4,6 +4,7 @@ import { blockers, needsCheck, opaqueRef } from '../../features/request/fields'
 import { useStore } from '../../app/store'
 import type { AssistedRequest, IdentityState } from '../../types'
 import ComplaintForm from './ComplaintForm'
+import ServiceStatus from '../molecules/ServiceStatus'
 import SendPanel from './SendPanel'
 
 const ID_RESULTS: { state: IdentityState; label: string }[] = [
@@ -35,6 +36,9 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
       <ol className="progress">
         {steps.map((s) => <li key={s.label} className={s.done ? 'is-done' : ''}>{s.done ? '✓ ' : ''}{s.label}</li>)}
       </ol>
+
+      {/* Trouble with voice, listening or AI understanding: for staff only, never in the customer's chat. */}
+      <ServiceStatus />
 
       {/* 1. Identity: the bank's own check, never in the conversation. */}
       {(request.staffChecks ?? []).map((c, i) => (

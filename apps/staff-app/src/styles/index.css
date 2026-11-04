@@ -255,7 +255,8 @@ textarea.input{resize:vertical;line-height:1.5}
 .top-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 /* The request screen uses the full width: the conversation stays readable, the form takes the rest. */
 .main:has(.assist){max-width:none}
-.assist{display:grid;grid-template-columns:minmax(380px,520px) minmax(0,1fr);gap:20px;align-items:start}
+/* The chat gets the larger share (up to 760 px, or 56% on a small laptop); the staff panel and form keep at least 400 px. */
+.assist{display:grid;grid-template-columns:minmax(380px,min(760px,56%)) minmax(400px,1fr);gap:20px;align-items:start}
 
 .chat{position:sticky;top:16px;display:flex;flex-direction:column;height:calc(100vh - 200px);min-height:500px;background:var(--cust-canvas);color:var(--cust-text);border-radius:var(--radius-cards);box-shadow:var(--cust-edge);overflow:hidden;font-size:var(--cust-text-body)}
 .chat :focus-visible{box-shadow:var(--focus-light)}
@@ -287,10 +288,50 @@ textarea.input{resize:vertical;line-height:1.5}
 .vs-note{font-size:13px;color:var(--cust-text-secondary)}
 .chat-sound{font-size:14px;padding:8px 12px;border-radius:10px;color:var(--cust-text);box-shadow:inset 0 0 0 1.5px var(--cust-border)}
 .chat-sound[aria-pressed=false]{color:var(--cust-text-secondary)}
-.chat-list{list-style:none;flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:10px;background:var(--cust-surface)}
-.msg{max-width:82%;padding:12px 16px;border-radius:16px;line-height:1.45;font-size:var(--cust-text-body)}
-.msg-assistant{align-self:flex-start;background:#fff;box-shadow:inset 0 0 0 1px var(--cust-border);border-bottom-left-radius:6px}
-.msg-customer{align-self:flex-end;background:var(--cust-text);color:#fff;border-bottom-right-radius:6px}
+.chat-list{list-style:none;flex:1;overflow-y:auto;padding:18px 14px 20px;display:flex;flex-direction:column;gap:6px;background:var(--cust-surface)}
+/* Each message sits beside a column for its speaker's picture: Assisa's "A" on the left, the
+   customer's on the right, shown once at the end of each run of messages (like a messaging app). */
+.msg{position:relative;max-width:calc(86% - 40px);padding:12px 16px;border-radius:16px;line-height:1.45;font-size:var(--cust-text-body)}
+.msg.is-last{margin-bottom:12px}
+.msg-assistant{align-self:flex-start;margin-left:40px;background:#fff;box-shadow:inset 0 0 0 1px var(--cust-border)}
+.msg-customer{align-self:flex-end;margin-right:40px;background:var(--cust-text);color:#fff}
+.msg-assistant.is-last{border-bottom-left-radius:6px}
+.msg-customer.is-last{border-bottom-right-radius:6px}
+.msg-avatar{position:absolute;bottom:0;width:30px;height:30px;display:grid;place-items:end center;font-style:normal}
+.msg-assistant .msg-avatar{left:-40px}
+.msg-customer .msg-avatar{right:-40px}
+.msg-avatar.is-assisa{place-items:center;border-radius:10px;background:#08090a;color:#e4f222;font-family:var(--font-mono);font-size:14px;line-height:1;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.msg-avatar.is-customer svg{display:block;width:30px;height:auto;overflow:visible}
+.msg-live .msg-avatar{opacity:1}
+
+/* While someone talks: their picture glows softly and a small sound wave moves under it (in the
+   gap below the message, so it never covers text). */
+.msg-avatar .mini-wave{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;height:10px}
+.mini-wave i{width:2.5px;height:10px;border-radius:2px;background:linear-gradient(180deg,#c9d61a,#139a8e);transform:scaleY(.4);animation:miniWave .9s ease-in-out infinite}
+.msg-avatar.is-customer .mini-wave i{background:linear-gradient(180deg,#5b626d,#2a2f36)}
+.mini-wave i:nth-child(2){animation-delay:-.6s}
+.mini-wave i:nth-child(3){animation-delay:-.3s}
+.mini-wave i:nth-child(4){animation-delay:-.75s}
+.mini-wave i:nth-child(5){animation-delay:-.15s}
+@keyframes miniWave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.msg-avatar.is-assisa.is-talking{animation:talkGlow 1.6s ease-in-out infinite}
+@keyframes talkGlow{0%,100%{box-shadow:0 0 0 2px rgba(228,242,34,.25)}50%{box-shadow:0 0 0 5px rgba(228,242,34,.12)}}
+.msg-avatar.is-customer.is-talking::after{content:"";position:absolute;left:0;right:0;bottom:0;height:30px;border-radius:50%;animation:talkRing 1.6s ease-in-out infinite;pointer-events:none}
+@keyframes talkRing{0%,100%{box-shadow:0 0 0 2px rgba(42,47,54,.28)}50%{box-shadow:0 0 0 5px rgba(42,47,54,.1)}}
+@media (prefers-reduced-motion:reduce){.mini-wave i{animation:none;transform:scaleY(.7)}.msg-avatar.is-talking,.msg-avatar.is-talking::after{animation:none}}
+/* Phones: smaller pictures, so the messages keep their width. */
+@media (max-width:600px){
+  .chat-list{padding:14px 10px 16px}
+  .msg{max-width:calc(90% - 30px)}
+  .msg-assistant{margin-left:30px}
+  .msg-customer{margin-right:30px}
+  .msg-card{max-width:calc(100% - 30px)}
+  .msg-avatar{width:24px;height:24px}
+  .msg-assistant .msg-avatar{left:-30px}
+  .msg-customer .msg-avatar{right:-30px}
+  .msg-avatar.is-assisa{border-radius:8px;font-size:12px}
+  .msg-avatar.is-customer svg{width:24px}
+}
 .msg-live{opacity:.65;font-style:italic}
 /* Messages arrive one at a time, with a soft rise, and a typing indicator while the next is composed. */
 .msg{animation:msgIn .32s cubic-bezier(.2,.8,.2,1) both}
@@ -302,7 +343,7 @@ textarea.input{resize:vertical;line-height:1.5}
 @keyframes typingDot{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 /* The final review card: two columns, row by row; one column when the card itself is narrow. Values
    wrap inside their cell (long emails, labels), so nothing overflows the card. */
-.msg-card{max-width:92%;width:100%;min-width:0;padding:16px 18px;box-shadow:inset 0 0 0 2px var(--cust-text);container-type:inline-size;overflow-wrap:anywhere}
+.msg-card{max-width:calc(100% - 40px);width:100%;min-width:0;padding:16px 18px;box-shadow:inset 0 0 0 2px var(--cust-text);container-type:inline-size;overflow-wrap:anywhere}
 .msg-card .card-title{font-weight:590;font-size:var(--cust-text-large)}
 .msg-card dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:12px 0}
 .msg-card dl > div{min-width:0}
@@ -339,6 +380,8 @@ textarea.input{resize:vertical;line-height:1.5}
 .sp-block{background:var(--color-carbon);border-radius:var(--radius-cards);box-shadow:var(--shadow-card);padding:18px;display:grid;gap:10px}
 .sp-now{box-shadow:inset 0 0 0 1px var(--accent-edge)}
 .sp-line{font-size:14px;color:var(--color-fog);padding:0 4px}
+/* Staff only: a service the conversation relies on is paused, and why. */
+.service-status{display:grid;gap:4px;padding:8px 12px;border-radius:10px;font-size:13px;color:var(--ink-amber);background:rgba(232,161,58,.08);box-shadow:inset 0 0 0 1px rgba(232,161,58,.25)}
 .sp-cta{justify-self:start}
 .records{display:grid;gap:12px}
 .record-row{display:grid;gap:5px}
@@ -431,9 +474,11 @@ button.cf-tick:hover i{background:#eef0f3}
 }
 
 /* Responsive */
-@media (max-width:1100px){
+@media (max-width:1180px){
   .assist{grid-template-columns:1fr}
   .chat{position:static;height:70vh}
+}
+@media (max-width:1100px){
   .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
   .detail{grid-template-columns:1fr}
 }
@@ -495,7 +540,7 @@ button:hover .arrow-icon,button:focus-visible .arrow-icon,a:hover .arrow-icon,a:
 /* ── Guest mode ("Try the demo") ──────────────────────────────────────
    A welcome, then the chat with the bank's form filling itself beside it, then "Plan a trial".
    Dark page (staff side) around the light customer chat, like the real product. */
-.guest{min-height:100vh;padding:18px 24px 40px;max-width:1440px;margin:0 auto}
+.guest{min-height:100vh;padding:18px 24px 40px;max-width:1760px;margin:0 auto}
 .guest-center{position:relative;display:grid;place-items:center;padding-top:40px}
 .guest-theme{position:absolute;top:18px;right:24px}
 .guest-avatar{flex:none;overflow:visible;filter:drop-shadow(0 4px 10px var(--shadow-avatar))}
@@ -525,11 +570,14 @@ button:hover .arrow-icon,button:focus-visible .arrow-icon,a:hover .arrow-icon,a:
 
 /* Chat beside the form */
 .guest-tabs{display:none}
-.guest-body{display:grid;grid-template-columns:minmax(360px,520px) minmax(0,1fr);gap:20px;align-items:start}
+/* The chat gets half the width (up to 760 px); the form keeps at least 420 px. */
+.guest-body{display:grid;grid-template-columns:minmax(380px,min(760px,50%)) minmax(420px,1fr);gap:20px;align-items:start}
 .guest-chat{min-width:0;display:grid;gap:12px}
-/* The chat fits on one screen with the header (and the situation card, when there is one). */
-.guest .chat{position:static;height:calc(100vh - 150px);min-height:440px}
-.guest .has-role .chat{height:calc(100vh - 390px)}
+/* The chat fills the screen under the header. On a wide screen the situation card sits above the
+   form, beside the chat; on a phone it stays above the chat. */
+.guest .chat{position:static;height:calc(100vh - 150px);min-height:480px}
+.guest-role.in-chat{display:none}
+.guest-form .guest-role{margin-bottom:14px}
 .guest-role{background:var(--color-carbon);border-radius:var(--radius-cards);padding:12px 16px;box-shadow:var(--shadow-card);font-size:14px;color:var(--color-mist)}
 .guest-role summary{cursor:pointer;color:var(--color-bone);list-style-position:inside}
 .guest-role p{margin-top:8px}
@@ -624,7 +672,9 @@ button:hover .arrow-icon,button:focus-visible .arrow-icon,a:hover .arrow-icon,a:
   .guest-body{grid-template-columns:minmax(0,1fr)}
   .guest-body.show-chat .guest-form,.guest-body.show-form .guest-chat{display:none}
   .guest-form{position:static;max-height:none}
-  .guest .chat,.guest .has-role .chat{height:70vh;min-height:420px}
+  .guest .chat{height:70vh;min-height:420px}
+  .guest-role.in-chat{display:block}
+  .guest-role.in-form{display:none}
   .welcome-steps,.welcome-scenarios,.onboard-wrap,.ob-row{grid-template-columns:1fr}
   .guest-center{padding-top:16px}
   .guest-theme{position:static;justify-self:end;margin-bottom:8px}

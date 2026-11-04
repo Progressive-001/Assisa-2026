@@ -34,7 +34,7 @@ export type ListenCallbacks = {
 /** Listen for one answer. It ends by itself after a pause. Returns a function that stops early. */
 export function listenWithBrowser(cb: ListenCallbacks): () => void {
   if (!Ctor) {
-    cb.onError('This browser can’t listen. Type instead, or switch to private listening.')
+    cb.onError('Listening isn’t available on this device. Please type your answer.')
     cb.onEnd()
     return () => {}
   }
@@ -55,8 +55,7 @@ export function listenWithBrowser(cb: ListenCallbacks): () => void {
   }
   r.onerror = (e) => {
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') cb.onError('Microphone access is blocked. Allow it in the browser, or type instead.')
-    else if (e.error === 'network') cb.onError('The browser’s speech service couldn’t be reached. Type instead, or switch to private listening.')
-    else if (e.error !== 'no-speech' && e.error !== 'aborted') cb.onError(`Voice error: ${e.error}. Type instead.`)
+    else if (e.error !== 'no-speech' && e.error !== 'aborted') cb.onError('I couldn’t hear that just now. Tap the microphone to try again, or type your answer.')
   }
   r.onend = () => {
     if (finalText.trim()) cb.onFinal(finalText.trim())

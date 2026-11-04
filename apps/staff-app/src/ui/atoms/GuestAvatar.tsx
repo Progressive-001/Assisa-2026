@@ -1,15 +1,16 @@
 import { useId } from 'react'
 
 /** The guest's avatar: a grey, anonymous person (side-swept hair, collared shirt), like a default
- *  profile picture. The head rises out of the top of the circle; the shoulders end at its edge. */
-export default function GuestAvatar({ size = 40 }: { size?: number }) {
+ *  profile picture. The head rises out of the top of the circle; the shoulders end at its edge.
+ *  Also the customer's picture beside their messages in the chat. */
+export default function GuestAvatar({ size = 40, label = 'Guest' }: { size?: number; label?: string }) {
   const id = useId()
   const bg = `${id}bg`
   const skin = `${id}skin`
   const shirt = `${id}shirt`
   const clip = `${id}clip`
   return (
-    <svg className="guest-avatar" width={size} height={Math.round((size * 72) / 64)} viewBox="0 0 64 72" role="img" aria-label="Guest">
+    <svg className="guest-avatar" width={size} height={Math.round((size * 72) / 64)} viewBox="0 0 64 72" role="img" aria-label={label}>
       <defs>
         <linearGradient id={bg} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#3a3f48" />
