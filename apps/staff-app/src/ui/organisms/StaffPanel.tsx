@@ -4,6 +4,7 @@ import { blockers, needsCheck, opaqueRef } from '../../features/request/fields'
 import { useStore } from '../../app/store'
 import type { AssistedRequest, IdentityState } from '../../types'
 import ComplaintForm from './ComplaintForm'
+import ListeningFocus from '../molecules/ListeningFocus'
 import SendPanel from './SendPanel'
 
 const ID_RESULTS: { state: IdentityState; label: string }[] = [
@@ -71,6 +72,11 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
           Identity: {request.identity.state === 'verified' ? 'verified by the bank’s check' : 'not verified'}
           {request.identity.ref && <span className="mono-ref small"> {request.identity.ref}</span>}
         </p>
+      )}
+
+      {/* Listening: is Assisa focused on the customer's voice (only when the customer chose to speak). */}
+      {request.notice?.choice === 'voice-or-text' && request.status === 'draft' && awaitingCustomer(request.phase) && (
+        <ListeningFocus unclear={request.audit.filter((a) => a.action === 'Asked the customer to repeat').length} />
       )}
 
       {request.phase === 'closed' && request.status === 'draft' && (
