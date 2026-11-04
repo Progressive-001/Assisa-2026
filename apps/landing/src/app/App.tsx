@@ -1,6 +1,7 @@
 import SiteLayout from '../ui/organisms/SiteLayout'
 import { findSolution } from '../data/solutions'
 import { usePathname } from './router'
+import useReveal from '../lib/hooks/useReveal'
 import CompanyScreen from '../ui/screens/CompanyScreen'
 import LandingScreen from '../ui/screens/LandingScreen'
 import PilotScreen from '../ui/screens/PilotScreen'
@@ -35,6 +36,7 @@ function Page({ path }: { path: string }) {
 export default function App() {
   // Treat "/product/" like "/product".
   const path = usePathname().replace(/\/+$/, '') || '/'
+  useReveal(path)
   return (
     <SiteLayout>
       {/* Keyed by path so each page fades in when you arrive on it. */}

@@ -1,5 +1,6 @@
 import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
+import { TRY_DEMO_URL } from '../../app/config'
 
 type PageEndProps = {
   /** The next page in the story, so a visitor always knows where to go. */
@@ -11,31 +12,35 @@ type PageEndProps = {
   to?: string
 }
 
-/** Every inner page ends the same way: "Up next" on the left, the call to action on the right. */
+/** Every inner page ends the same way: a large, centred call to action, then a full-width "Up next" link. */
 export default function PageEnd({ next, title, desc, cta = 'Plan a trial', to = '/contact' }: PageEndProps) {
   return (
-    <section className="page-end">
-      <div className="wrap">
-        <div className={`page-end-grid${next && title ? '' : ' is-single'}`}>
-          {next && (
-            <Link to={next.to} className="tile page-next">
-              <span className="pc-label">Up next</span>
-              <b>{next.title}</b>
-              <span className="page-next-desc">{next.desc}</span>
-              <span className="page-next-go">Continue <ArrowIcon /></span>
-            </Link>
-          )}
-          {title && (
-            <div className="page-cta">
-              <div>
-                <b>{title}</b>
-                <span>{desc}</span>
-              </div>
-              <Link className="btn btn-primary" to={to}>{cta} <ArrowIcon /></Link>
+    <section className="pe">
+      {title && (
+        <div className="pe-band">
+          <div className="pe-glow" aria-hidden="true" />
+          <div className="wrap rv">
+            <h2>{title}</h2>
+            {desc && <p>{desc}</p>}
+            <div className="pe-actions">
+              <Link className="btn btn-primary btn-lg" to={to}>{cta} <ArrowIcon /></Link>
+              <a className="btn btn-ghost btn-lg" href={TRY_DEMO_URL}>Try the demo</a>
             </div>
-          )}
+          </div>
         </div>
-      </div>
+      )}
+      {next && (
+        <div className="wrap">
+          <Link to={next.to} className="pe-next">
+            <span className="pe-next-k">Up next</span>
+            <span className="pe-next-t">
+              <b>{next.title}</b>
+              <span>{next.desc}</span>
+            </span>
+            <span className="pe-next-go" aria-hidden="true"><ArrowIcon /></span>
+          </Link>
+        </div>
+      )}
     </section>
   )
 }

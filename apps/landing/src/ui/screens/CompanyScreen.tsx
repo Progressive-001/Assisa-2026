@@ -1,25 +1,26 @@
 import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
-import CardGrid, { type Card } from '../molecules/CardGrid'
 import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
-import SectionHead from '../molecules/SectionHead'
+import PageSection from '../molecules/PageSection'
+import Steps, { type StepItem } from '../molecules/Steps'
+import Manifesto, { type Principle } from '../organisms/Manifesto'
 import { usePageTitle } from '../../app/router'
 
 // Vision, principles and roadmap from PRD v1.2: §1, §6, §30, §31 and §33.
 
-const PRINCIPLES: Card[] = [
-  { key: 'access', label: 'Accessibility', title: 'Accessibility is the core', body: 'Built first for the people forms leave behind: elderly customers, low literacy, disabilities, unfamiliar language.' },
-  { key: 'people', label: 'Human in the loop', title: 'AI assists, people decide', body: 'AI organises information. Staff review it, the customer confirms it, and the institution decides.' },
-  { key: 'honest', label: 'Honesty', title: 'Honest by design', body: 'Never “Submitted” without acknowledgement, never an invented reference, never a guess shown as fact.' },
-  { key: 'evidence', label: 'Evidence', title: 'Prove it, then grow', body: 'One workflow at a time, measured against today’s process, before anything expands.' },
+const PRINCIPLES: Principle[] = [
+  { key: 'access', label: 'Accessibility', title: 'Accessibility is the core.', body: 'Built first for the people forms leave behind: elderly customers, low literacy, disabilities, unfamiliar language.' },
+  { key: 'people', label: 'Human in the loop', title: 'AI assists, people decide.', body: 'AI organises information. Staff review it, the customer confirms it, and the institution decides.' },
+  { key: 'honest', label: 'Honesty', title: 'Honest by design.', body: 'Never “Submitted” without acknowledgement, never an invented reference, never a guess shown as fact.' },
+  { key: 'evidence', label: 'Evidence', title: 'Prove it, then grow.', body: 'One workflow at a time, measured against today’s process, before anything expands.' },
 ]
 
-const ROADMAP: Card[] = [
-  { key: 'p1', label: 'Phase 1 · Now', title: 'Bank complaint intake', body: 'One complaint workflow in 2–3 bank branches, measured against the current manual process.', highlight: true },
-  { key: 'p2', label: 'Phase 2 · Next', title: 'More bank services', body: 'Card replacement, account updates, transaction disputes, statement requests, and approved identity handoff.' },
-  { key: 'p3', label: 'Phase 3 · Later', title: 'Other institutions', body: 'Insurance, healthcare, telecom, government, utilities and education.' },
-  { key: 'p4', label: 'Phase 4 · Vision', title: 'Universal assisted service', body: 'An accessibility layer between people and every institution they depend on.' },
+const ROADMAP: StepItem[] = [
+  { key: 'p1', when: 'Phase 1', title: 'Bank complaint intake', body: 'One complaint workflow in 2–3 bank branches, measured against the current manual process.' },
+  { key: 'p2', when: 'Phase 2 · Next', title: 'More bank services', body: 'Card replacement, account updates, transaction disputes, statement requests, and approved identity handoff.' },
+  { key: 'p3', when: 'Phase 3 · Later', title: 'Other institutions', body: 'Insurance, healthcare, telecom, government, utilities and education.' },
+  { key: 'p4', when: 'Phase 4 · Vision', title: 'Universal assisted service', body: 'An accessibility layer between people and every institution they depend on.' },
 ]
 
 export default function CompanyScreen() {
@@ -33,34 +34,26 @@ export default function CompanyScreen() {
         lede="Assisa is building an accessibility layer between people and institutions. The institution defines the information it needs. The customer explains what they need. Assisa translates between the two."
         actions={
           <>
-            <Link className="btn btn-primary" to="/contact">Plan a trial <ArrowIcon /></Link>
-            <Link className="btn btn-ghost" to="#roadmap">See the roadmap</Link>
+            <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
+            <Link className="btn btn-ghost btn-lg" to="#roadmap">See the roadmap</Link>
           </>
         }
       />
 
-      <section className="tight-top">
-        <div className="wrap">
-          <SectionHead title="What we believe." lede="Four principles that decide what we build, and what we refuse to build." />
-          <CardGrid columns={4} items={PRINCIPLES} />
-        </div>
-      </section>
+      <PageSection className="is-first" kicker="Principles" title="What we believe." lede="Four principles that decide what we build, and what we refuse to build.">
+        <Manifesto items={PRINCIPLES} />
+      </PageSection>
 
-      <section id="roadmap">
-        <div className="wrap">
-          <SectionHead title="Where we are going." lede="We start with one bank workflow and earn the right to grow, sector by sector." />
-          <CardGrid columns={4} items={ROADMAP} />
-        </div>
-      </section>
+      <PageSection id="roadmap" kicker="Roadmap" title="Where we are going." lede="We start with one bank workflow and earn the right to grow, sector by sector.">
+        <Steps items={ROADMAP} label="Roadmap" current={0} />
+      </PageSection>
 
-      <section>
-        <div className="wrap">
-          <div className="tile about-note">
-            <SectionHead title="Who we are." lede="Assisa is a working name; the final brand will be decided later. The product is led by Emmanuel, Product Owner, and is preparing its first bank pilot." />
-            <Link className="btn btn-ghost" to="/contact">Contact us <ArrowIcon /></Link>
-          </div>
+      <PageSection kicker="Who we are" title="A small team, preparing its first bank pilot." head="center">
+        <div className="whois rv">
+          <p>Assisa is a working name; the final brand will be decided later. The product is led by Emmanuel, Product Owner.</p>
+          <Link className="btn btn-ghost btn-lg" to="/contact">Contact us <ArrowIcon /></Link>
         </div>
-      </section>
+      </PageSection>
 
       <PageEnd
         next={{ title: 'Pilot programme', desc: 'How a first pilot runs, week by week.', to: '/pilot' }}

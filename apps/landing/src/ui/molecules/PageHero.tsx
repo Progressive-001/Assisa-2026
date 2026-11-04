@@ -14,19 +14,22 @@ type PageHeroProps = {
   actions?: ReactNode
   /** A short notice under the buttons (e.g. a planned sector). */
   note?: ReactNode
-  /** Optional panel on the right (the contact form). */
+  /** A picture of the page's idea, shown large under the centred heading. */
+  visual?: ReactNode
+  /** A panel on the right instead (the contact form); the heading then sits on the left. */
   aside?: ReactNode
 }
 
-/** The opening block of every inner page: same layout, same order, everywhere. */
-export default function PageHero({ crumbs: pageCrumbs, status, title, lede, actions, note, aside }: PageHeroProps) {
+/** The opening of every inner page: a centred heading with a large visual under it, or a heading beside a form. */
+export default function PageHero({ crumbs: pageCrumbs, status, title, lede, actions, note, visual, aside }: PageHeroProps) {
   // Every breadcrumb starts at Home, so the way back is always one click and always in view.
   const crumbs: Crumb[] = [{ label: 'Home', to: '/' }, ...pageCrumbs]
   return (
-    <div className="page-hero">
+    <div className={`page-hero ${aside ? 'is-split' : 'is-center'}`}>
+      <div className="ph-glow" aria-hidden="true" />
       <div className="wrap">
-        <div className={`page-hero-grid${aside ? ' has-aside' : ''}`}>
-          <div className="page-hero-copy">
+        <div className="ph-grid">
+          <div className="ph-copy">
             <div className="page-crumbs">
               <nav aria-label="Breadcrumb">
                 <ol>
@@ -50,6 +53,7 @@ export default function PageHero({ crumbs: pageCrumbs, status, title, lede, acti
           </div>
           {aside && <div className="page-hero-aside">{aside}</div>}
         </div>
+        {visual && <div className="ph-visual">{visual}</div>}
       </div>
     </div>
   )

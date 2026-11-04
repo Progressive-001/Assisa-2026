@@ -1,24 +1,22 @@
 import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
-import NavIcon from '../atoms/NavIcon'
-import CardGrid, { type Card } from '../molecules/CardGrid'
+import Features, { Points, type Feature } from '../molecules/Features'
 import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
-import SectionHead from '../molecules/SectionHead'
+import PageSection from '../molecules/PageSection'
+import Spectrum, { type SpectrumStop } from '../molecules/Spectrum'
 import StatusFlow from '../molecules/StatusFlow'
 import ModesSection from '../organisms/ModesSection'
-import ProcessSection from '../organisms/ProcessSection'
+import StepScroller from '../organisms/StepScroller'
+import FlowVisual from '../organisms/visuals/FlowVisual'
+import { TRY_DEMO_URL } from '../../app/config'
 import { usePageTitle } from '../../app/router'
 
-const Points = ({ items }: { items: string[] }) => (
-  <ul className="card-chips">{items.map((item) => <li key={item}>{item}</li>)}</ul>
-)
-
-const MORE_PARTS: Card[] = [
+const MORE_PARTS: Feature[] = [
   {
     key: 'inputs',
     id: 'inputs',
-    icon: <NavIcon name="wave" />,
+    icon: 'wave',
     label: 'Voice, text & touch',
     title: 'Customers take part their own way.',
     body: 'The customer chooses to speak, type, tap, or have staff enter it for them, and can switch mid-way without starting again. Declining voice is never penalised.',
@@ -27,7 +25,7 @@ const MORE_PARTS: Card[] = [
   {
     key: 'dashboard',
     id: 'dashboard',
-    icon: <NavIcon name="chart" />,
+    icon: 'chart',
     label: 'Manager dashboard',
     title: 'Managers see what is working, by branch.',
     body: 'Branch and operations managers follow requests, completion rates, processing time, errors and service demand, so the pilot is measured on evidence, not impressions.',
@@ -35,37 +33,37 @@ const MORE_PARTS: Card[] = [
   },
 ]
 
-const HANDOFFS: Card[] = [
+const HANDOFFS: SpectrumStop[] = [
   {
     key: 'print',
-    label: 'Option 1 · No integration',
+    tag: 'Option 1 · No integration',
     title: 'Printable form',
     body: 'Assisa fills your own form, ready to print. The customer signs it by hand and it joins your paper process. It shows as Submitted only once staff record your reference.',
   },
   {
     key: 'staff',
-    label: 'Option 2 · No integration',
+    tag: 'Option 2 · No integration',
     title: 'Staff-mediated handoff',
     body: 'Staff review the confirmed request and enter it into your existing system. Nothing leaves your control.',
   },
   {
     key: 'export',
-    label: 'Option 3 · File',
+    tag: 'Option 3 · File',
     title: 'Approved secure export',
     body: 'A structured file in the format, encryption, transfer channel and deletion procedure your institution approves.',
   },
   {
     key: 'api',
-    label: 'Option 4 · Direct',
+    tag: 'Option 4 · Direct',
     title: 'Authorised API',
     body: 'A direct connection, only after your team grants access, validates the integration and approves the environment.',
   },
 ]
 
-const FACTS = [
-  { title: 'No new hardware', body: 'Runs in the browser on your existing laptops, desktops and tablets.' },
-  { title: 'Fails safely', body: 'If the network drops, the request is shown as not sent and duplicates are prevented.' },
-  { title: 'Secure by design', body: 'Encrypted, role-based, and separated by organisation and branch.' },
+const FACTS: Feature[] = [
+  { key: 'hw', icon: 'console', title: 'No new hardware', body: 'Runs in the browser on your existing laptops, desktops and tablets.' },
+  { key: 'safe', icon: 'bolt', title: 'Fails safely', body: 'If the network drops, the request is shown as not sent and duplicates are prevented.' },
+  { key: 'secure', icon: 'shield', title: 'Secure by design', body: 'Encrypted, role-based, and separated by organisation and branch.' },
 ]
 
 export default function ProductScreen() {
@@ -79,47 +77,39 @@ export default function ProductScreen() {
         lede="Assisa sits between your customers and your forms. Staff guide the request, customers explain it in their own words, and Assisa turns it into the exact information your process requires, confirmed before it is sent."
         actions={
           <>
-            <Link className="btn btn-primary" to="/contact">Plan a trial <ArrowIcon /></Link>
-            <Link className="btn btn-ghost" to="/">Try the live demo</Link>
+            <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
+            <a className="btn btn-ghost btn-lg" href={TRY_DEMO_URL}>Try the demo</a>
           </>
         }
+        visual={<FlowVisual />}
       />
 
       <ModesSection tight />
 
-      <section id="parts">
-        <div className="wrap">
-          <SectionHead title="Any input, full reporting." lede="Customers take part the way that suits them, and managers see what is working." />
-          <CardGrid columns={2} items={MORE_PARTS} />
-        </div>
-      </section>
+      <StepScroller />
 
-      <ProcessSection />
+      <PageSection id="parts" kicker="Inputs & reporting" title="Any input, full reporting." lede="Customers take part the way that suits them, and managers see what is working.">
+        <Features columns={2} items={MORE_PARTS} />
+      </PageSection>
 
-      <section id="connect">
-        <div className="wrap">
-          <SectionHead
-            title="Works with your systems."
-            lede="No core-system replacement. Before the pilot, your institution chooses one approved way for confirmed requests to reach your system."
-          />
-          <CardGrid columns={4} items={HANDOFFS} />
+      <PageSection
+        id="connect"
+        kicker="Integration"
+        title="Works with your systems."
+        lede="No core-system replacement. Before the pilot, your institution chooses one approved way for confirmed requests to reach your system."
+      >
+        <Spectrum items={HANDOFFS} from="No integration needed" to="Direct connection" />
 
-          <div className="tile states">
-            <div className="pc-label">Honest status, every time</div>
-            <p className="tile-lede">A request is only shown as Submitted after your system acknowledges it. References come only from your system.</p>
-            <StatusFlow />
+        <div className="ps-sub rv">
+          <div className="ps-sub-head">
+            <span className="ps-kicker">Honest status, every time</span>
+            <p>A request is only shown as Submitted after your system acknowledges it. References come only from your system.</p>
           </div>
-
-          <ul className="tile-row">
-            {FACTS.map((fact) => (
-              <li key={fact.title} className="tile">
-                <b>{fact.title}</b>
-                <span>{fact.body}</span>
-              </li>
-            ))}
-          </ul>
+          <StatusFlow />
         </div>
-      </section>
+
+        <Features columns={3} items={FACTS} />
+      </PageSection>
 
       <PageEnd
         next={{ title: 'Solutions', desc: 'Where Assisa fits, starting with banking.', to: '/solutions/banking' }}

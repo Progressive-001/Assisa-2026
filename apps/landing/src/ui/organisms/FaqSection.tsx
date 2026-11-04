@@ -18,6 +18,28 @@ type FaqSectionProps = {
   tight?: boolean
 }
 
+/** The questions as an accordion: one answer open at a time. */
+export function FaqList({ items, id }: { items: { q: string; a: string }[]; id: string }) {
+  const [openFaq, setOpenFaq] = useState<number | null>(null)
+  return (
+    <div className="faq">
+      {items.map((item, index) => (
+        <div className={`faq-item${openFaq === index ? ' open' : ''}`} key={item.q}>
+          <button
+            className="faq-q"
+            aria-expanded={openFaq === index}
+            aria-controls={`faq-answer-${id}-${index}`}
+            onClick={() => setOpenFaq(openFaq === index ? null : index)}
+          >
+            <span>{item.q}</span><span>{openFaq === index ? '−' : '+'}</span>
+          </button>
+          <div className="faq-a" id={`faq-answer-${id}-${index}`} hidden={openFaq !== index}>{item.a}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function FaqSection({
   items = FAQS,
   title = 'Questions institutions ask.',
@@ -27,27 +49,11 @@ export default function FaqSection({
   id = 'faq',
   tight = false,
 }: FaqSectionProps) {
-  const [openFaq, setOpenFaq] = useState<number | null>(null)
-
   return (
     <section id={id} className={[headless || tight ? 'tight-top' : '', more ? 'faq-block' : ''].filter(Boolean).join(' ') || undefined}>
       <div className="wrap">
         {!headless && <SectionHead title={title} lede={lede} />}
-        <div className="faq">
-          {items.map((item, index) => (
-            <div className={`faq-item${openFaq === index ? ' open' : ''}`} key={item.q}>
-              <button
-                className="faq-q"
-                aria-expanded={openFaq === index}
-                aria-controls={`faq-answer-${id}-${index}`}
-                onClick={() => setOpenFaq(openFaq === index ? null : index)}
-              >
-                <span>{item.q}</span><span>{openFaq === index ? '−' : '+'}</span>
-              </button>
-              <div className="faq-a" id={`faq-answer-${id}-${index}`} hidden={openFaq !== index}>{item.a}</div>
-            </div>
-          ))}
-        </div>
+        <FaqList items={items} id={id} />
         {more && <Link className="more-link" to="/faq">See all questions <ArrowIcon /></Link>}
       </div>
     </section>

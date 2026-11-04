@@ -1,51 +1,38 @@
 import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
-import CardGrid, { type Card } from '../molecules/CardGrid'
+import Compare, { type CompareSide } from '../molecules/Compare'
 import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
-import SectionHead from '../molecules/SectionHead'
-import FaqSection from '../organisms/FaqSection'
+import PageSection from '../molecules/PageSection'
+import { FaqList } from '../organisms/FaqSection'
 import PilotSection from '../organisms/PilotSection'
+import TimelineVisual from '../organisms/visuals/TimelineVisual'
 import { FAQS } from '../../data/landingContent'
 import { usePageTitle } from '../../app/router'
 
-const List = ({ items }: { items: string[] }) => <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
+const GIVE: CompareSide = {
+  label: 'From your side',
+  title: 'A small, named team',
+  tone: 'yes',
+  items: [
+    'An executive sponsor who owns the decision',
+    'Compliance, privacy and security reviewers to approve notices and data flows',
+    '2–3 branches and a small group of frontline staff',
+    '30 minutes a week for the live-pilot review',
+  ],
+}
 
-const EXCHANGE: Card[] = [
-  {
-    key: 'need',
-    label: 'From your side',
-    title: 'A small, named team',
-    tone: 'list',
-    children: (
-      <List
-        items={[
-          'An executive sponsor who owns the decision',
-          'Compliance, privacy and security reviewers to approve notices and data flows',
-          '2–3 branches and a small group of frontline staff',
-          '30 minutes a week for the live-pilot review',
-        ]}
-      />
-    ),
-  },
-  {
-    key: 'get',
-    label: 'What you get',
-    title: 'Evidence to decide on',
-    tone: 'list',
-    highlight: true,
-    children: (
-      <List
-        items={[
-          'A measured baseline of your current process: time and errors',
-          'One type of request, configured for your rules and fields',
-          'Weekly results on completion, accuracy and customer understanding',
-          'A written decision report, with open risks named',
-        ]}
-      />
-    ),
-  },
-]
+const GET: CompareSide = {
+  label: 'What you get',
+  title: 'Evidence to decide on',
+  tone: 'yes',
+  items: [
+    'A measured baseline of your current process: time and errors',
+    'One type of request, configured for your rules and fields',
+    'Weekly results on completion, accuracy and customer understanding',
+    'A written decision report, with open risks named',
+  ],
+}
 
 export default function PilotScreen() {
   usePageTitle('Pilot programme · Assisa')
@@ -59,22 +46,25 @@ export default function PilotScreen() {
         lede="No big launch and no new hardware. We start with one type of request in 2–3 branches, on the laptops and tablets they already have. We time your current process first, so you can see exactly what Assisa improves."
         actions={
           <>
-            <Link className="btn btn-primary" to="/contact">Plan a trial <ArrowIcon /></Link>
-            <Link className="btn btn-ghost" to="#pilot-plan">See the timeline</Link>
+            <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
+            <Link className="btn btn-ghost btn-lg" to="#pilot-plan">See the timeline</Link>
           </>
         }
+        visual={<TimelineVisual />}
       />
 
       <PilotSection />
 
-      <section>
-        <div className="wrap">
-          <SectionHead title="What you give and get." lede="A pilot asks for a few hours of your team’s time a week, and gives you evidence instead of promises." />
-          <CardGrid columns={2} items={EXCHANGE} />
-        </div>
-      </section>
+      <PageSection kicker="The exchange" title="What you give and get." lede="A pilot asks for a few hours of your team’s time a week, and gives you evidence instead of promises.">
+        <Compare left={GIVE} right={GET} glyph="swap" />
+      </PageSection>
 
-      <FaqSection items={FAQS.filter((item) => item.group === 'pilot')} title="Pilot questions." lede="What institutions usually ask before agreeing to a pilot." more />
+      <PageSection id="faq" kicker="FAQ" title="Pilot questions." lede="What institutions usually ask before agreeing to a pilot.">
+        <div className="faq-wide rv">
+          <FaqList items={FAQS.filter((item) => item.group === 'pilot')} id="pilot-faq" />
+          <Link className="more-link" to="/faq">See all questions <ArrowIcon /></Link>
+        </div>
+      </PageSection>
 
       <PageEnd
         next={{ title: 'Company', desc: 'Who we are and where we are going.', to: '/company' }}
