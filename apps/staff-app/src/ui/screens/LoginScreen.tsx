@@ -1,11 +1,13 @@
 import { STAFF } from '../../data/workflow'
 import { useStore } from '../../app/store'
+import ThemeToggle from '../atoms/ThemeToggle'
 
 // Mock sign-in. A pilot uses the bank's approved staff sign-in (PRD v1.2 §8 start, §11).
 export default function LoginScreen() {
   const { signIn, notice } = useStore()
   return (
     <main className="login" id="main">
+      <ThemeToggle className="login-theme" />
       <div className="login-card">
         <div className="logo"><span className="logo-mark">A</span>Assisa</div>
         <h1>Staff sign-in</h1>

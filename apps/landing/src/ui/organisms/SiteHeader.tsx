@@ -5,6 +5,7 @@ import Link from '../atoms/Link'
 import { usePathname } from '../../app/router'
 import ArrowIcon from '../atoms/ArrowIcon'
 import NavIcon from '../atoms/NavIcon'
+import ThemeToggle from '../atoms/ThemeToggle'
 import BrandLogo from '../molecules/BrandLogo'
 
 const pathOf = (to: string) => to.split('#')[0]
@@ -171,6 +172,7 @@ export default function SiteHeader() {
           </nav>
 
           <div className="nav-right">
+            <ThemeToggle />
             <a className="nav-signin" href={STAFF_APP_URL}>Sign in</a>
             <a className="btn btn-white" href={TRY_DEMO_URL}>Try the demo</a>
             <button

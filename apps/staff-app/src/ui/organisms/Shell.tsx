@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useStore, WARN_MS } from '../../app/store'
 import { useVoicePreload } from '../../features/voice/useVoice'
+import ThemeToggle from '../atoms/ThemeToggle'
 
 // The staff console frame: sidebar, prototype banner, timeout warning.
 export default function Shell({ children }: { children: ReactNode }) {
@@ -33,7 +34,10 @@ export default function Shell({ children }: { children: ReactNode }) {
             <span>{session?.role}</span>
             <span>{session?.branch}</span>
           </div>
-          <button type="button" className="ghost" onClick={() => signOut('Signed out. Drafts were cleared.')}>Sign out</button>
+          <div className="side-actions">
+            <button type="button" className="ghost" onClick={() => signOut('Signed out. Drafts were cleared.')}>Sign out</button>
+            <ThemeToggle />
+          </div>
         </div>
       </aside>
 
