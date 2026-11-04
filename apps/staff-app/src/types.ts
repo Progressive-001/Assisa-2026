@@ -141,6 +141,8 @@ export type AssistedRequest = {
   narrative: string
   /** The customer's latest message while Assisa works out what it means (AI understanding). */
   pending?: string
+  /** Spoken answers in a row that were too unclear to use (another voice, overlapping speech). */
+  unclearHeard?: number
   quarantined: number
   values: Record<string, FieldValue>
   /** Bumped on every change to a value. */

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { AssistedRequest, FieldValue, IdentityState, Staff } from '../../types'
+import type { Heard } from '../../features/voice/focus/turn'
 
 // All state lives in memory. Nothing about a request is written to localStorage, the URL,
 // or any cache, and everything is cleared on sign-out or timeout (PRD v1.2 §8, §11).
@@ -26,8 +27,9 @@ export type Store = {
   patch: (id: string, change: Partial<AssistedRequest>, audit?: { action: string; detail?: string; actor?: string }) => void
   setValue: (id: string, key: string, value: Omit<FieldValue, 'at' | 'by'>, actor?: string) => void
   /** The customer says something; the assistant answers. */
-  /** `spoken`: the message came from the microphone (so a name is said back to check it). */
-  converse: (id: string, text: string, spoken?: boolean) => void
+  /** `spoken`: the message came from the microphone (so a name is said back to check it).
+   *  `heard`: what focused listening knew about the voice (was it the customer's?). */
+  converse: (id: string, text: string, spoken?: boolean, heard?: Heard) => void
   /** The staff member has reviewed a disputed name with the customer. */
   reviewName: (id: string) => void
   /** The assistant says something (e.g. a status update). */

@@ -94,14 +94,18 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
   const queue = useRef(new Map<string, Promise<void>>())
 
   const converse = useCallback<Store['converse']>(
-    (id, text, spoken) => {
+    (id, text, spoken, heard) => {
       const run = async () => {
         const now = latest.current.find((r) => r.id === id)
-        if (!now || !wantsAI(now)) return update(id, (r) => applyTurn(r, respond(r, text, undefined, { spoken })))
+        const how = { spoken, heard }
+        // Words that may be someone else's (another voice, or two at once) are checked by Assisa's
+        // own rules only: they aren't sent to the AI, or shown while it reads.
+        const doubtful = !!heard && (heard.focus === 'unsure' || heard.overlap)
+        if (!now || !wantsAI(now) || doubtful) return update(id, (r) => applyTurn(r, respond(r, text, undefined, how)))
         // Show their message at once while the AI reads it; Assisa's rules check what comes back.
         update(id, (r) => ({ ...r, pending: redact(text).text }))
         const ai = await interpret(now, text)
-        update(id, (r) => applyTurn({ ...r, pending: undefined }, respond(r, text, ai, { spoken })))
+        update(id, (r) => applyTurn({ ...r, pending: undefined }, respond(r, text, ai, how)))
       }
       const next = (queue.current.get(id) ?? Promise.resolve()).then(run, run)
       queue.current.set(id, next)

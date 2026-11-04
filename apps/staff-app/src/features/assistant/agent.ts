@@ -14,6 +14,7 @@ import type { AssistedRequest, Asking, FieldDef, FieldValue, IdentityState, Noti
 import { display, needsCheck, withCorrection } from '../request/fields'
 import { formatDate } from '../../lib/format'
 import { isGuest } from '../guest/guest'
+import type { Heard } from '../voice/focus/turn'
 import { complaintTypeIn, date, declines, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
@@ -57,6 +58,8 @@ export type Turn = {
   otherService?: string
   /** A detail the staff member must check (a name that differs from the verified one). */
   staffCheck?: { key: string; said?: string }
+  /** Spoken answers in a row too unclear to use; 0 once one is understood. */
+  unclear?: number
 }
 
 export const partOfDay = (now = new Date()) => {
@@ -258,9 +261,45 @@ function ruleEvidence(def: FieldDef, said: string, value: string): number {
 
 const SENSITIVE_REPLY = 'Please don’t share numbers like that with me. I’ve removed it to keep you safe.'
 
-/** One customer turn. */
-/** One customer turn. `ai`: what the AI understood the message to mean (optional; checked here). */
-export function respond(request: AssistedRequest, raw: string, ai?: Interpretation, how: { spoken?: boolean } = {}): Turn {
+/** How a turn reached Assisa: spoken (and what listening knew about the voice) or typed. */
+export type How = { spoken?: boolean; heard?: Heard }
+
+const UNCLEAR = 'Sorry, I didn’t catch that clearly. Could you say it again, please?'
+const unclearOffer = () =>
+  `It’s a little noisy here, so I may be missing what you say. You can type your answer below${isGuest() ? '' : ', or the staff member can help you'}. Or try again, speaking close to the screen.`
+
+/**
+ * One customer turn. `ai`: what the AI understood the message to mean (optional; checked here).
+ *
+ * Heard speech is not automatically the customer's answer (Focused Listening Plan §2, §6): when
+ * listening wasn't sure the voice was the customer's, or two voices overlapped, the words count
+ * only if they really answer what Assisa asked. If they don't ("Please go to counter four" when
+ * asked for the amount), Assisa asks the customer to say it again instead of guessing, and after
+ * two unclear tries offers typing (or the staff member). The unclear words are not added to the
+ * conversation or the form: they may be someone else's.
+ */
+export function respond(request: AssistedRequest, raw: string, ai?: Interpretation, how: How = {}): Turn {
+  const turn = respondTo(request, raw, ai, how)
+  const doubtful = how.spoken && !!how.heard && (how.heard.focus === 'unsure' || how.heard.overlap)
+  const tookNothing =
+    !turn.values?.length && turn.phase === request.phase && !turn.notice && !turn.otherService && !turn.confirm && !turn.removed && !turn.staffCheck && !turn.narrative
+  // From a voice that may not be the customer's, a number in passing ("counter four") is not an amount.
+  const passing = doubtful && (turn.values ?? []).some((u) => fieldDef(u.key)?.kind === 'money' && !plainAmount(raw))
+  if (!doubtful || (!tookNothing && !passing)) return { ...turn, unclear: 0 }
+  const unclear = (request.unclearHeard ?? 0) + 1
+  return { say: [unclear >= 2 ? unclearOffer() : UNCLEAR], phase: request.phase, asking: request.asking, unclear }
+}
+
+/** An amount said as an amount: with naira or a size word, or as (nearly) the whole answer. */
+function plainAmount(text: string) {
+  if (/naira|₦|\bngn\b|\bn\s?\d|\d\s?k\b|hundred|thousand|million|billion/i.test(text)) return true
+  const words = text.toLowerCase().match(/[a-z]+|\d[\d,.]*/g) ?? []
+  const numberish = words.filter((w) => /^\d/.test(w) || NUMBER_WORDS.has(w)).length
+  return words.length > 0 && numberish / words.length >= 0.6
+}
+const NUMBER_WORDS = new Set('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety and it is was'.split(' '))
+
+function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | undefined, how: How): Turn {
   const clean = redact(raw)
   const text = clean.text
   const base: Partial<Turn> = { customerText: text, removed: clean.removed ? { count: clean.removed, kinds: clean.kinds } : undefined }
