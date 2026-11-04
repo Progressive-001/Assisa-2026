@@ -4,6 +4,7 @@ import { canListen, canSpeak, useVoice, type OnHeard } from '../../features/voic
 import { focusOn, forgetVoices } from '../../features/voice/focus/session'
 import VoiceAudition from './VoiceAudition'
 import GuestAvatar from '../atoms/GuestAvatar'
+import ScrollRail from '../atoms/ScrollRail'
 import VoiceSettings from './VoiceSettings'
 import { awaitingCustomer, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
 import { isGuest } from '../../features/guest/guest'
@@ -37,7 +38,10 @@ function Speaker({ from, talking }: { from: Who; talking: boolean }) {
 // The customer's side: a conversation with the Assisa assistant (light, large: design system Mode B).
 // Assistant messages arrive one at a time, each after a short "typing" pause, like a person.
 // With sound on, a bubble appears the moment Assisa starts saying it.
-export default function ChatPanel({ request, locked = false }: { request: AssistedRequest; /** No more answers (a guest's demo is over). */ locked?: boolean }) {
+/** A line to send for the customer, as if they had typed it (the demo's tap-to-try). A new `id` sends it. */
+export type Outbox = { text: string; id: number }
+
+export default function ChatPanel({ request, locked = false, outbox }: { request: AssistedRequest; /** No more answers (a guest's demo is over). */ locked?: boolean; outbox?: Outbox }) {
   const { converse } = useStore()
   const voice = useVoice()
   const voiceSettings = useVoiceSettings()
@@ -102,6 +106,15 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
     converse(request.id, clean)
     setText('')
   }
+
+  // A line sent for the customer from outside the chat (the demo's tap-to-try), like typing it.
+  const sentOutbox = useRef(0)
+  useEffect(() => {
+    if (!outbox || outbox.id === sentOutbox.current) return
+    sentOutbox.current = outbox.id
+    send(outbox.text)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outbox?.id])
 
   // Listening knows what is coming (an email, a phone number…) so it waits for spelled details.
   const heard: OnHeard = (said, how) => converse(latest.current.id, said, true, how)
@@ -322,6 +335,7 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
       )}
       {comparing && <VoiceAudition onClose={closeCompare} />}
 
+      <div className="scroll-wrap chat-scroll">
       <ol className="chat-list" ref={list} aria-live="polite">
         {lines.map((line, i) => {
           // The last message in a run from the same speaker carries their picture.
@@ -335,6 +349,8 @@ export default function ChatPanel({ request, locked = false }: { request: Assist
           )
         })}
       </ol>
+      <ScrollRail target={list} />
+      </div>
 
       <footer className="chat-foot">
         {voice.error && <p className="chat-error" role="alert">{voice.error}</p>}

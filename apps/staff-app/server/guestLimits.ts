@@ -11,7 +11,8 @@
 
 export type GuestService = 'understand' | 'tts' | 'stt'
 
-const PER_HOUR: Record<GuestService, number> = { understand: 40, tts: 60, stt: 30 }
+// One full demo uses about 40 voice clips; 120 lets a visitor try twice in an hour.
+const PER_HOUR: Record<GuestService, number> = { understand: 40, tts: 120, stt: 30 }
 const HOUR = 60 * 60 * 1000
 
 const perVisitor = new Map<string, { since: number; count: number }>()
