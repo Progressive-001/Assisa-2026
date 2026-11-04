@@ -43,7 +43,7 @@ function SolutionCards({ items }: { items: Solution[] }) {
             </span>
             <span className="sol-blurb">{item.blurb}</span>
             <span className="sol-said">“{item.said}”</span>
-            <span className="sol-go">Explore <ArrowIcon /></span>
+            <span className="sol-go"><span className="sr-only">Explore</span><ArrowIcon /></span>
           </Link>
         </li>
       ))}

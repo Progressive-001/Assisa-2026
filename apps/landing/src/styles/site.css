@@ -415,3 +415,111 @@ main{overflow-x:clip}
 
 /* The live preview now has its own section */
 .demo-stage{max-width:1100px;margin:36px auto 0}
+
+/* ── Inner pages without boxes: ledger rows, open rails, ruled sections ─────────────────── */
+.ledger{list-style:none;margin:40px 0 0;padding:0}
+.ledger-item{position:relative}
+.ledger-item::before{content:"";position:absolute;background:var(--color-acid-lime);transition:transform 380ms cubic-bezier(.2,.8,.2,1)}
+.ledger-n{font-family:var(--font-mono);color:var(--color-fog);transition:color 300ms ease,-webkit-text-stroke-color 300ms ease}
+.ledger-label{margin-bottom:12px}
+.ledger-label .part-ic{width:30px;height:30px;border-radius:8px}
+.ledger-label .part-ic .nav-icon{width:16px;height:16px}
+.ledger h3{font-size:clamp(22px,1.9vw,28px);line-height:1.15;letter-spacing:-.022em;font-weight:510;color:var(--color-paper);max-width:22ch}
+.ledger-body p{font-size:16px;line-height:1.65;color:var(--color-fog);max-width:60ch}
+.ledger-body>*+*{margin-top:18px}
+.ledger-body .card-chips{padding-top:0;border-top:0}
+
+/* Ledger: one ruled row per item: index, heading, text */
+.ledger.is-ledger{border-top:1px solid var(--color-graphite)}
+.is-ledger .ledger-item{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(0,1.2fr);gap:12px 40px;padding:36px 8px 36px 0;border-bottom:1px solid var(--color-graphite);transition:background 400ms ease}
+.is-ledger .ledger-item::before{left:0;top:-1px;bottom:-1px;width:3px;transform:scaleY(0);transform-origin:top}
+.is-ledger .ledger-n{padding:6px 0 0 26px;font-size:15px}
+.is-ledger .ledger-item:hover,.is-ledger .ledger-item:focus-within{background:linear-gradient(90deg,rgba(228,242,34,.05),transparent 55%)}
+.is-ledger .ledger-item:is(:hover,:focus-within,.is-key)::before{transform:scaleY(1)}
+.ledger-item:is(:hover,:focus-within,.is-key) .ledger-n{color:var(--accent-ink)}
+.is-ledger .sec-list ul{list-style:none;display:grid}
+
+/* Rail: four open columns divided by hairlines, with large outlined numbers */
+.ledger.is-rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.is-rail .ledger-item{display:flex;flex-direction:column;padding:6px 28px 10px;border-left:1px solid var(--color-graphite)}
+.is-rail .ledger-item:first-child{border-left:0;padding-left:0}
+.is-rail .ledger-item::before{left:28px;top:-14px;width:44px;height:3px;transform:scaleX(0);transform-origin:left}
+.is-rail .ledger-item:first-child::before{left:0}
+.is-rail .ledger-item:is(:hover,:focus-within,.is-key)::before{transform:scaleX(1)}
+.is-rail .ledger-n{font-size:48px;line-height:1;margin-bottom:22px;color:transparent;-webkit-text-stroke:1px var(--color-smoke)}
+.is-rail .ledger-item:is(:hover,:focus-within,.is-key) .ledger-n{color:transparent;-webkit-text-stroke-color:var(--accent-ink)}
+.is-rail h3{font-size:clamp(20px,1.6vw,24px)}
+.is-rail .ledger-body p{font-size:15px}
+.is-rail .ledger-body{margin-top:14px}
+
+@media (max-width:980px){
+  .ledger.is-rail{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:36px}
+  .is-rail .ledger-item:nth-child(odd){border-left:0;padding-left:0}
+  .is-rail .ledger-item:nth-child(odd)::before{left:0}
+  .is-ledger .ledger-item{grid-template-columns:72px minmax(0,1fr);padding:28px 0}
+  .is-ledger .ledger-body{grid-column:2}
+}
+@media (max-width:640px){
+  .ledger.is-rail{grid-template-columns:1fr;row-gap:0;border-top:1px solid var(--color-graphite)}
+  .is-rail .ledger-item,.is-rail .ledger-item:nth-child(odd){border-left:0;padding:26px 0;border-bottom:1px solid var(--color-graphite)}
+  .is-rail .ledger-item::before{top:-1px}
+  .is-rail .ledger-n{font-size:34px;margin-bottom:14px}
+  .is-ledger .ledger-item{grid-template-columns:44px minmax(0,1fr);gap:10px 14px;padding:24px 0}
+  .is-ledger .ledger-n{padding-left:12px}
+}
+@media (prefers-reduced-motion:reduce){.ledger-item::before,.ledger-item{transition:none}}
+
+/* Ruled sections instead of tiles on inner pages (the contact form keeps a light frame) */
+main:has(.page-hero) .tile:not(.contact-card):not(.sol-card):not(.page-next){background:none;box-shadow:none;border-radius:0;border-top:1px solid var(--color-graphite);border-bottom:1px solid var(--color-graphite);padding-left:0;padding-right:0}
+main:has(.page-hero) .tile-row{gap:0}
+main:has(.page-hero) .tile-row>li.tile{border:0;border-left:1px solid var(--color-graphite);padding:4px 28px}
+main:has(.page-hero) .tile-row>li.tile:first-child{border-left:0;padding-left:0}
+main:has(.page-hero) .yours li{background:none;box-shadow:none;border-radius:0;padding:14px 0;border-bottom:1px solid var(--color-graphite)}
+main:has(.page-hero) .req-grid>li.tile{border-top:0;border-bottom:0;border-left:1px solid var(--color-graphite);padding:6px 24px}
+main:has(.page-hero) .req-grid>li.tile:first-child{border-left:0;padding-left:0}
+.contact-card{box-shadow:inset 0 0 0 1px var(--color-graphite),inset 0 3px 0 var(--color-acid-lime)}
+
+/* Solutions: each sector is a large typographic row, not a box */
+.sol-cards{grid-template-columns:1fr;gap:0;border-top:1px solid var(--color-graphite)}
+.sol-cards .sol-card{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,1.3fr) auto;align-items:center;gap:12px 36px;padding:30px 8px 30px 26px;border-radius:0;background:none;box-shadow:none;border-bottom:1px solid var(--color-graphite);transition:background 400ms ease}
+.sol-cards .sol-card::before{content:"";position:absolute;left:0;top:-1px;bottom:-1px;width:3px;background:var(--color-acid-lime);transform:scaleY(0);transform-origin:top;transition:transform 380ms cubic-bezier(.2,.8,.2,1)}
+.sol-cards .sol-card:is(:hover,:focus-visible){background:linear-gradient(90deg,rgba(228,242,34,.05),transparent 60%)}
+.sol-cards .sol-card:is(:hover,:focus-visible)::before{transform:scaleY(1)}
+.sol-cards .sol-top{flex-direction:column;align-items:flex-start;gap:10px}
+.sol-cards .sol-top b{font-size:clamp(24px,2.2vw,32px);letter-spacing:-.025em}
+.sol-cards .sol-go{margin:0;padding:0;width:44px;height:44px;justify-content:center;border-radius:50%;box-shadow:inset 0 0 0 1px var(--color-graphite);transition:transform 300ms ease,box-shadow 300ms ease}
+.sol-cards .sol-go .arrow-icon{width:18px;height:18px}
+.sol-cards .sol-card:is(:hover,:focus-visible) .sol-go{transform:translateX(4px);box-shadow:inset 0 0 0 1px var(--color-acid-lime)}
+@media (max-width:980px){.sol-cards .sol-card{grid-template-columns:minmax(0,1fr) auto;padding-left:18px}.sol-cards .sol-blurb,.sol-cards .sol-said{grid-column:1}}
+
+/* Every inner page ends with a typographic band: a big "Up next" link and the call to action */
+.page-end{border-top:1px solid var(--color-graphite);padding:clamp(56px,7vw,96px) 0 clamp(72px,8vw,112px)}
+.page-end-grid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px 64px;align-items:end}
+.page-next.tile{display:block;padding:0;border-radius:0;background:none;box-shadow:none}
+.page-next .pc-label{margin-bottom:16px}
+.page-next b{display:inline;margin:0;font-size:clamp(36px,4.6vw,64px);line-height:1.02;letter-spacing:-.035em;font-weight:510;background:linear-gradient(var(--color-acid-lime),var(--color-acid-lime)) left 92%/0 3px no-repeat;transition:background-size 450ms cubic-bezier(.2,.8,.2,1)}
+.page-next:is(:hover,:focus-visible) b{background-size:100% 3px}
+.page-next-desc{display:block;margin-top:16px;max-width:520px;font-size:16px}
+.page-next-go{padding-top:22px}
+.page-next:is(:hover,:focus-visible) .page-next-go .arrow-icon{transform:translateX(5px)}
+.page-cta{padding:0 0 0 clamp(24px,3vw,48px);border-radius:0;background:none;box-shadow:none;border-left:1px solid var(--color-graphite);flex-direction:column;align-items:flex-start}
+.page-end-grid.is-single .page-cta{border-left:0;padding-left:0}
+@media (max-width:980px){.page-end-grid{grid-template-columns:1fr}.page-cta{border-left:0;padding-left:0;border-top:1px solid var(--color-graphite);padding-top:32px}}
+
+/* Pilot page: the facts panel, the three phases and the call to action, open instead of boxed */
+main:has(.page-hero) .pilot-card{background:none;box-shadow:none;border-radius:0;border-top:1px solid var(--color-graphite);border-bottom:1px solid var(--color-graphite)}
+main:has(.page-hero) .pilot-facts{padding-left:0}
+main:has(.page-hero) .pilot-measure{padding-right:0}
+main:has(.page-hero) .tl-cards{gap:0}
+main:has(.page-hero) .tl-cards>.tl-card{background:none;box-shadow:none;border-radius:0;border-left:1px solid var(--color-graphite);padding:10px 28px 6px}
+main:has(.page-hero) .tl-cards>.tl-card:first-child{border-left:0;padding-left:0}
+main:has(.page-hero) .tl-cards>[data-spot="off"]{opacity:1;filter:none}
+main:has(.page-hero) .tl-cards .tl-card h3{font-size:clamp(22px,1.9vw,28px)}
+main:has(.page-hero) .mid-cta{background:none;box-shadow:none;border-radius:0;border-top:1px solid var(--color-graphite);border-bottom:1px solid var(--color-graphite);padding-left:0;padding-right:0}
+@media (max-width:980px){
+  main:has(.page-hero) .tl-cards>.tl-card{border-left:0;padding:22px 0;border-top:1px solid var(--color-graphite)}
+  main:has(.page-hero) .pilot-measure{padding-left:0;border-left:0}
+}
+
+/* Text for screen readers only */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

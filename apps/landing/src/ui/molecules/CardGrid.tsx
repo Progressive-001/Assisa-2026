@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
-import useSpotlight from '../../lib/hooks/useSpotlight'
 
 export type Card = {
   key: string
-  /** Short mono label above the title. Every card has one. */
+  /** Short mono label above the title. Every item has one. */
   label: string
   title: string
   body?: ReactNode
@@ -11,11 +10,11 @@ export type Card = {
   children?: ReactNode
   /** Optional icon beside the label. */
   icon?: ReactNode
-  /** An id so menus can link straight to this card. */
+  /** An id so menus can link straight to this item. */
   id?: string
-  /** Lime outline for the card that matters most (the first pilot, the decision). */
+  /** The item that matters most (the first pilot, the decision): lit from the start. */
   highlight?: boolean
-  /** Card variant: "list" gives ✓ rows, "never" gives × rows. */
+  /** "list" gives ✓ rows, "never" gives × rows. */
   tone?: 'list' | 'never'
 }
 
@@ -25,35 +24,39 @@ type CardGridProps = {
 }
 
 /**
- * The one card style for inner pages. Same surface, label, title size and spacing
- * as the home page cards, and the same spotlight: one card in focus at a time.
+ * The inner pages' way of listing things, without boxes. Two or three items become a ledger: ruled
+ * rows with a large index, the heading and the text side by side. Four become a rail: open columns
+ * divided by hairlines. Hover or keyboard focus lights an item with a lime bar.
  */
 export default function CardGrid({ items, columns }: CardGridProps) {
-  const { ref, cardProps } = useSpotlight(items.length)
+  const layout = columns === 4 ? 'rail' : 'ledger'
 
   return (
-    <div ref={ref} className={`cards cols-${columns} spot`}>
+    <ol className={`ledger is-${layout}`}>
       {items.map((item, index) => (
-        <article
+        <li
           key={item.key}
           id={item.id}
           className={[
-            'mode mode-dark card',
-            item.highlight ? 'is-decide' : '',
+            'ledger-item',
+            item.highlight ? 'is-key' : '',
             item.tone === 'list' ? 'sec-list' : '',
             item.tone === 'never' ? 'sec-list is-never' : '',
           ].filter(Boolean).join(' ')}
-          {...cardProps(index)}
         >
-          <div className="card-head">
-            {item.icon && <span className="part-ic">{item.icon}</span>}
-            <div className="pc-label">{item.label}</div>
+          <span className="ledger-n" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+          <div className="ledger-head">
+            <div className="pc-label ledger-label">{item.icon && <span className="part-ic">{item.icon}</span>}{item.label}</div>
+            <h3>{item.title}</h3>
           </div>
-          <h3>{item.title}</h3>
-          {item.body && <p className="card-body">{item.body}</p>}
-          {item.children}
-        </article>
+          {(item.body || item.children) && (
+            <div className="ledger-body">
+              {item.body && <p>{item.body}</p>}
+              {item.children}
+            </div>
+          )}
+        </li>
       ))}
-    </div>
+    </ol>
   )
 }
