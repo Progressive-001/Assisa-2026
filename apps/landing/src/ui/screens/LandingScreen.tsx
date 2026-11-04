@@ -5,6 +5,7 @@ import HeroSection from '../organisms/HeroSection'
 import PilotTeaser from '../organisms/PilotTeaser'
 import ProblemSection from '../organisms/ProblemSection'
 import HowSummary from '../organisms/HowSummary'
+import DemoSection from '../organisms/DemoSection'
 import SectorsStrip from '../organisms/SectorsStrip'
 import StatementBand from '../organisms/StatementBand'
 import TrustSection from '../organisms/TrustSection'
@@ -27,10 +28,11 @@ export default function LandingScreen() {
 
   return (
     <>
-      <HeroSection showToast={showToast} />
+      <HeroSection />
       <SectorsStrip />
       <ProblemSection />
       <HowSummary />
+      <DemoSection showToast={showToast} />
       <AccessibilitySection />
       <TrustSection />
       <StatementBand />
