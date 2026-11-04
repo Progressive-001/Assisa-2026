@@ -770,3 +770,11 @@ button:hover .arrow-icon,button:focus-visible .arrow-icon,a:hover .arrow-icon,a:
 .sv-log time{font-family:var(--font-mono);color:var(--color-fog);font-size:12px}
 @media (max-width:640px){.sv-grid,.ge-words dl{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.gr-try-btn,.gf-switch button{transition:none}}
+
+/* Staff passcode (public test deployments only) */
+.login-pass{display:grid;gap:8px;margin-top:4px}
+.login-pass label{font-size:13px;color:var(--color-fog)}
+.login-pass input{padding:11px 12px;border-radius:10px;background:var(--color-obsidian);color:var(--color-bone);box-shadow:inset 0 0 0 1px var(--color-graphite);font:inherit}
+.login-pass input:focus-visible{outline:none;box-shadow:inset 0 0 0 1.5px var(--accent-line)}
+.login-pass .primary{margin-top:4px;justify-self:start}
+.login-error{font-size:13px;color:var(--ink-red)}

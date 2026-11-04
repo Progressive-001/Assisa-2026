@@ -1,0 +1,70 @@
+# Deploying to Vercel (test deployments)
+
+There are two Vercel projects from this one repository, each with its own free `…vercel.app` address:
+
+| Project | Folder | What it is |
+|---|---|---|
+| **assisa-site** | `apps/landing` | The public website. Static files only. |
+| **assisa-staff** | `apps/staff-app` | The staff console, the guest demo (`/try`) and the server parts (voice, listening, AI understanding, demo limits) as one Vercel Function. |
+
+Every push to `main` redeploys both. Every pull request gets its own preview address.
+
+## How the staff app is built for Vercel
+
+`apps/staff-app/vercel.json` runs `npm run build:vercel`, which:
+
+1. type-checks and builds the app (`dist/`);
+2. runs `scripts/vercel-output.mjs`, which lays out `.vercel/output/` in Vercel's Build Output format:
+   - the app as static files;
+   - `server/vercel.ts` and the server code it uses, bundled into one Node function;
+   - the routes: `/api/…` goes to the function, and every other path goes to the app.
+
+The function uses the same request handler as the local dev server (`server/voiceProxy.ts`), so the API behaves the same on a laptop and on Vercel.
+
+## First setup
+
+In Vercel, go to **Add New → Project** and import `Progressive-001/Assista-2026`. Don't use "Services". Use **Import single project** twice.
+
+### 1. The public site (`landing`)
+
+- Click **Import single project** next to `landing`. The root directory becomes `apps/landing` and the framework is detected as Vite.
+- Project name: `assisa-site`.
+- Click **Deploy**. Note its address, for example `https://assisa-site.vercel.app`.
+
+### 2. The staff app (`staff-app`)
+
+- Go back, and click **Import single project** next to `staff-app`. The root directory becomes `apps/staff-app`, and `vercel.json` takes care of the build.
+- Project name: `assisa-staff`.
+- Under **Environment Variables**, add:
+
+| Name | Value | Notes |
+|---|---|---|
+| `OPENAI_API_KEY` | your OpenAI key | Best as a separate key in its own OpenAI project, with a low monthly budget (for example $10), so a mistake can't run up the bill. |
+| `STAFF_PASSCODE` | a passcode you choose | **Required on a public address.** The staff console asks for it before it can use voice or AI. The demo doesn't need it. |
+| `STATS_KEY` | any long random text | Lets you read the demo step counts at `/api/demo/stats?key=…`. |
+| `VITE_SITE_URL` | the site's address from step 1, ending in `/` | For the demo's "Exit" and "Back to the site" links. |
+| `GEMINI_API_KEY` | optional | Only if you use the Gemini voice. |
+
+- Never set `VOICE_MOCK` or `GUEST_LIMITS=off` on Vercel. They are for your own machine only.
+- Click **Deploy**. Note its address, for example `https://assisa-staff.vercel.app`.
+
+### 3. Link the site to the staff app
+
+- In **assisa-site → Settings → Environment Variables**, add `VITE_STAFF_APP_URL` = the staff app's address, ending in `/`.
+- Go to **Deployments**, and choose **Redeploy** on the latest one. `VITE_…` settings are read when the site is built, so a redeploy is needed.
+
+"Sign in" on the site then opens the staff console, and "Try the demo" opens `…/try`.
+
+## Checking a deployment
+
+- Site: open the address; "Try the demo" should open the demo.
+- Demo: pick a situation, choose **Type**, and tap the name when Assisa asks.
+- Staff console: open the staff app's address. It asks for the passcode, then shows the staff list.
+- Step counts: `https://<staff address>/api/demo/stats?key=<STATS_KEY>`.
+
+## Good to know
+
+- **Plan.** Vercel's free (Hobby) plan is for personal, non-commercial projects. It's fine for testing. Move to Pro before using it with prospects or clients.
+- **Demo limits.** The guest caps and step counts live in the function's memory. They hold while an instance stays warm, but a new instance starts counting again. That's acceptable for testing. Before a wider launch, move them to shared storage (for example Upstash Redis from the Vercel Marketplace).
+- **A bank pilot with real customers** will likely run where the bank's rules require, not on this test setup. The code carries over.
+- **Logs.** The function logs timings and counts only, never what anyone said. See them under the project's **Logs** tab.

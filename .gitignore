@@ -17,3 +17,6 @@ dist-ssr/
 .env
 .env.*
 !.env.example
+
+# Vercel (build output and the CLI's project link)
+.vercel/
