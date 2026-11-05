@@ -540,15 +540,16 @@
     padding: 24px;
   }
 }
-.hero .field div {
+/* The demo's fields, wherever the demo sits on the page */
+.field div {
   white-space: nowrap;
   min-width: 0;
 }
-.hero .field div > span:not(.src):not(.heard) {
+.field div > span:not(.src):not(.heard) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.hero .heard {
+.heard {
   flex: none;
 }
 @media (min-width: 641px) {
@@ -556,7 +557,8 @@
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
   }
 }
-.hero .field label {
+/* Each field's name on the left, its status on the right */
+.field label {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -569,4 +571,10 @@
   text-transform: uppercase;
   color: var(--accent-ink);
   animation: fadeIn 300ms ease;
+}
+.label-tag.is-check {
+  color: var(--color-amber);
+}
+.label-tag.is-optional {
+  color: var(--color-fog);
 }

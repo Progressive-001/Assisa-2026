@@ -4,7 +4,7 @@ import useInView from '../../lib/hooks/useInView'
 import usePrefersReducedMotion from '../../lib/hooks/usePrefersReducedMotion'
 
 // Illustrative, synthetic requests. This preview never submits to an institution.
-type Field = { label: string; value: string; status: 'Assisa suggested' | 'Needs confirmation' | 'Not provided'; heard?: string }
+type Field = { label: string; value: string; status: 'Understood' | 'Needs confirmation' | 'Optional'; heard?: string }
 type Scenario = {
   id: string
   name: string
@@ -29,11 +29,11 @@ const SCENARIOS: Scenario[] = [
     ],
     intent: { label: 'Trace a failed transfer' },
     fields: [
-      { label: 'Type', value: 'Failed transfer', status: 'Assisa suggested', heard: 'never received it' },
-      { label: 'Amount', value: '₦12,500', status: 'Assisa suggested', heard: '₦12,500' },
+      { label: 'Type', value: 'Failed transfer', status: 'Understood', heard: 'never received it' },
+      { label: 'Amount', value: '₦12,500', status: 'Understood', heard: '₦12,500' },
       { label: 'Date', value: '26 Oct 2026', status: 'Needs confirmation', heard: 'Monday' },
-      { label: 'Channel', value: 'Mobile app', status: 'Assisa suggested', heard: 'mobile app' },
-      { label: 'Reference', value: 'Not provided', status: 'Not provided' },
+      { label: 'Channel', value: 'Mobile app', status: 'Understood', heard: 'mobile app' },
+      { label: 'Reference', value: 'Not provided', status: 'Optional' },
     ],
     readback: [
       { k: 'Amount', v: '₦12,500' },
@@ -54,10 +54,10 @@ const SCENARIOS: Scenario[] = [
     ],
     intent: { label: 'Report an unauthorised debit' },
     fields: [
-      { label: 'Type', value: 'Unauthorised transaction', status: 'Assisa suggested', heard: 'did not authorise it' },
-      { label: 'Amount', value: '₦50,000', status: 'Assisa suggested', heard: '₦50,000' },
+      { label: 'Type', value: 'Unauthorised transaction', status: 'Understood', heard: 'did not authorise it' },
+      { label: 'Amount', value: '₦50,000', status: 'Understood', heard: '₦50,000' },
       { label: 'Date', value: '1 Nov 2026', status: 'Needs confirmation', heard: 'yesterday' },
-      { label: 'Reference', value: 'Not provided', status: 'Not provided' },
+      { label: 'Reference', value: 'Not provided', status: 'Optional' },
     ],
     readback: [
       { k: 'Amount', v: '₦50,000' },
@@ -77,10 +77,10 @@ const SCENARIOS: Scenario[] = [
     ],
     intent: { label: 'Report a card kept by an ATM' },
     fields: [
-      { label: 'Type', value: 'Card retained by ATM', status: 'Assisa suggested', heard: 'kept my card' },
-      { label: 'Location', value: 'Branch ATM', status: 'Assisa suggested', heard: 'ATM outside the branch' },
+      { label: 'Type', value: 'Card retained by ATM', status: 'Understood', heard: 'kept my card' },
+      { label: 'Location', value: 'Branch ATM', status: 'Understood', heard: 'ATM outside the branch' },
       { label: 'Date', value: '2 Nov 2026', status: 'Needs confirmation', heard: 'this morning' },
-      { label: 'Reference', value: 'Not provided', status: 'Not provided' },
+      { label: 'Reference', value: 'Not provided', status: 'Optional' },
     ],
     readback: [
       { k: 'Type', v: 'Card retained by ATM' },
@@ -340,7 +340,7 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
               {intentShown ? (
                 <>
                   <span className="intent-v">{s.intent.label}</span>
-                  <span className="src">Assisa suggested</span>
+                  <span className="src">Understood</span>
                 </>
               ) : (
                 <span className="intent-wait">{understanding ? 'Understanding…' : 'Waiting for the customer'}</span>
@@ -365,7 +365,9 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
                 <div className="field" key={f.label}>
                   <label>
                     {f.label}
-                    {state === 'filled' && !typing && <span className="label-tag">{f.status}</span>}
+                    {state === 'filled' && !typing && (
+                      <span className={`label-tag${f.status === 'Needs confirmation' ? ' is-check' : f.status === 'Optional' ? ' is-optional' : ''}`}>{f.status}</span>
+                    )}
                   </label>
                   <div
                     className={cls}
