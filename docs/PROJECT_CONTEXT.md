@@ -32,7 +32,7 @@ _Last updated: 29 Oct 2026. Paste or upload this file to bring an AI assistant u
 ## 2. Repo layout
 
 ```
-Assista-2026/
+Assisa-2026/
 ├─ design-system/      @assisa/design-system: tokens.css, tokens.json, tailwind.theme.css ("Hybrid Linear" style)
 ├─ apps/
 │  ├─ landing/         Marketing site: Vite + React 19 + TypeScript  ← where the work is
@@ -166,10 +166,9 @@ npx tsc -b && npx oxlint src && npx vite build
 ## 8. Brand name: Assisa
 **Final name: Assisa** (decided 5 Nov 2026), for the product and the company. It reads as "assist" + "-a": she assists, which fits Assisa speaking as "she". It replaced "Assista", which is already used by Assista AI (an AI-agent startup, assista.us); "Asista" (customer-support software, India) and "Assistra" (an AI product-management tool) are taken too.
 
-**Where it's used:** all site copy, page titles, the logo, the staff app, the design-system guide, the READMEs, the PRDs (`docs/prd/Assisa_PRD_*`) and the package names (`@assisa/*`). The "working name" notes are gone from the site.
+**Where it's used:** the repo name (`Assisa-2026`, renamed 5 Nov 2026), all site copy, page titles, the logo, the staff app, the design-system guide, the READMEs, the PRDs (`docs/prd/Assisa_PRD_*`) and the package names (`@assisa/*`). The "working name" notes are gone from the site.
 
 **Where "Assista" stays:**
-- the repo name `Assista-2026` (renaming it on GitHub is the owner's call; GitHub redirects the old address);
 - the files in `docs/deliverables/`, which predate v1.2 and are kept as they are.
 
 **Still to do (checks, not guarantees; not legal advice):**

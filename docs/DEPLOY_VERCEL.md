@@ -23,7 +23,7 @@ The function uses the same request handler as the local dev server (`server/voic
 
 ## First setup
 
-In Vercel, go to **Add New → Project** and import `Progressive-001/Assista-2026`. Don't use "Services". Use **Import single project** twice.
+In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026`. Don't use "Services". Use **Import single project** twice.
 
 ### 1. The public site (`landing`)
 

@@ -36,8 +36,8 @@ separate unless a task explicitly requires full token parity.
 
 ## Git / GitHub
 
-This is the `design-system/` folder of the **Assista-2026** project repo
-([Progressive-001/Assista-2026](https://github.com/Progressive-001/Assista-2026), private).
+This is the `design-system/` folder of the **Assisa-2026** project repo
+([Progressive-001/Assisa-2026](https://github.com/Progressive-001/Assisa-2026), private).
 Push from the project root (one level up) — see the root `README.md`. Remote `origin`
 and branch `main` are already set; no `git init` needed.
 
