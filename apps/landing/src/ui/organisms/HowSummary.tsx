@@ -12,7 +12,7 @@ const STEPS = [
     n: '01',
     label: 'Speak',
     title: 'The customer explains, in their own words',
-    body: 'By voice, by text, or with a staff member beside them. No form, no jargon.',
+    body: 'By voice, text or with staff help. No form, no jargon.',
     accent: '228, 242, 34',
   },
   {
@@ -20,7 +20,7 @@ const STEPS = [
     n: '02',
     label: 'Assisa fills',
     title: 'Assisa fills your form',
-    body: 'It picks out the details your process needs and asks only for what is missing. Staff check every field.',
+    body: 'It asks only for what’s missing. Staff check every field.',
     accent: '232, 161, 58',
   },
   {
@@ -28,7 +28,7 @@ const STEPS = [
     n: '03',
     label: 'Confirm & hand off',
     title: 'The customer confirms. Your team takes over.',
-    body: 'An authorised staff member, or an approved integration, submits it through your existing process.',
+    body: 'Your team takes it through your existing process.',
     accent: '2, 184, 204',
   },
 ]
@@ -41,7 +41,7 @@ export default function HowSummary() {
       <div className="wrap">
         <SectionHead
           title="How it works, in 3 steps."
-          lede="The customer talks. Assisa fills the form. The customer confirms. Your process stays exactly as it is."
+          lede="Your process stays exactly as it is."
         />
         <div ref={ref}>
           <ol className="steps spot">

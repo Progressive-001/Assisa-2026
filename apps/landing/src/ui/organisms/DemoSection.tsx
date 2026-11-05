@@ -10,7 +10,7 @@ export default function DemoSection({ showToast }: DemoSectionProps) {
       <div className="wrap">
         <SectionHead
           title="Watch it fill the form."
-          lede="A customer explains in their own words. Assisa picks out the details, staff check them, and the customer confirms. Pick another request, or switch between voice, text and staff help."
+          lede="Pick a request and watch. Switch between voice, text and staff help."
         />
         <div className="demo-stage">
           <HeroDemo showToast={showToast} />
