@@ -1,0 +1,296 @@
+/* ── The bank's complaint form (paper look). Live on screen, and the printout. ── */
+.cf {
+  background: #fff;
+  color: #111;
+  border-radius: var(--radius-cards);
+  padding: 22px 24px;
+  font-size: 13px;
+  line-height: 1.4;
+  font-family: var(--font-sans);
+}
+/* On screen the form is bigger and easier to read; print keeps paper sizes. */
+.cf-live {
+  padding: 28px 32px;
+  font-size: 14px;
+  box-shadow: var(--cust-edge-inset);
+}
+.cf-live .cf-head h2 {
+  font-size: 24px;
+}
+.cf-live .cf-bank {
+  font-size: 15px;
+}
+.cf-live .cf-section h3 {
+  font-size: 12px;
+  padding: 7px 10px;
+}
+.cf-live .cf-grid {
+  gap: 12px 20px;
+  margin-top: 12px;
+}
+.cf-live .cf-label {
+  font-size: 11.5px;
+}
+.cf-live .cf-value {
+  font-size: 16px;
+  min-height: 30px;
+  padding: 4px 2px;
+}
+.cf-live .cf-tick {
+  font-size: 14.5px;
+}
+.cf-live .cf-tick i {
+  width: 15px;
+  height: 15px;
+}
+.cf-live .cf-ticks {
+  gap: 6px 18px;
+}
+.cf-print {
+  border-radius: 0;
+  padding: 36px 40px;
+}
+.cf-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #111;
+}
+.cf-bank {
+  font-weight: 590;
+  font-size: 13.5px;
+}
+.cf-bank span {
+  font-weight: 400;
+  color: #666;
+}
+.cf-head h2 {
+  color: #111;
+  font-size: 20px;
+  font-weight: 590;
+  letter-spacing: -0.01em;
+  margin: 3px 0 1px;
+}
+.cf-sub {
+  color: #555;
+  font-size: 12.5px;
+}
+.cf-ref {
+  min-width: 150px;
+  border: 1px solid #111;
+  padding: 6px 9px;
+  display: grid;
+  gap: 3px;
+  align-content: start;
+}
+.cf-ref span,
+.cf-ref small {
+  font-size: 10.5px;
+  color: #555;
+}
+.cf-ref b {
+  min-height: 18px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.cf-section {
+  margin-top: 14px;
+}
+.cf-section h3 {
+  color: #111;
+  font-size: 11px;
+  font-weight: 590;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 8px;
+  background: #eef0f3;
+  border-left: 3px solid #111;
+}
+.cf-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 14px;
+  margin-top: 8px;
+}
+.cf-box {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  border-radius: 6px;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  transition: background-color 300ms ease, box-shadow 300ms ease;
+}
+.cf-wide {
+  grid-column: 1/-1;
+}
+.cf-label {
+  font-size: 10.5px;
+  color: #555;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.cf-label em {
+  font-style: normal;
+  text-transform: none;
+  color: #888;
+}
+.cf-ai {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 590;
+  color: #03707c;
+  background: #dff6f8;
+  border-radius: 3px;
+  padding: 0 4px;
+  letter-spacing: 0.04em;
+}
+.cf-value {
+  display: block;
+  width: 100%;
+  min-height: 24px;
+  padding: 3px 2px;
+  border: 0;
+  border-bottom: 1px solid #9aa0a6;
+  background: none;
+  text-align: left;
+  font-size: 14px;
+  color: #111;
+  overflow-wrap: anywhere;
+}
+button.cf-value {
+  cursor: text;
+}
+button.cf-value:hover {
+  background: #f5f7fa;
+}
+.cf-tall {
+  min-height: 58px;
+  line-height: 1.45;
+}
+.cf-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 3px 0;
+}
+.cf-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #222;
+  padding: 2px 0;
+}
+.cf-tick i {
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid #333;
+  border-radius: 2px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.cf-tick.is-on i::after {
+  content: "✓";
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: #111;
+}
+.cf-tick.is-on {
+  font-weight: 590;
+}
+button.cf-tick:hover i {
+  background: #eef0f3;
+}
+.cf-box.is-asked {
+  background: #e6f7f9;
+  box-shadow: 0 0 0 2px #02b8cc;
+}
+.cf-box.is-check {
+  background: #fff4e2;
+  box-shadow: 0 0 0 2px #e8a13a;
+}
+/* While Assisa reads the customer's words, the box about to fill shimmers (YouTube-style) */
+.cf-box.is-filling .cf-value,
+.cf-box.is-filling .cf-ticks {
+  border-radius: 4px;
+  background: linear-gradient(90deg, #dceff2 0%, #f3fbfc 45%, #dceff2 90%);
+  background-size: 200% 100%;
+  animation: cfShimmer 1.2s linear infinite;
+}
+@keyframes cfShimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.cf-declare {
+  margin-top: 8px;
+}
+.cf-confirm {
+  margin-top: 6px;
+  font-weight: 590;
+  color: #8a5a00;
+}
+.cf-confirm.is-on {
+  color: #1a7a33;
+}
+.cf-sign {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 24px;
+  margin-top: 26px;
+}
+.cf-sign div {
+  display: grid;
+  gap: 5px;
+  font-size: 11px;
+  color: #555;
+}
+.cf-sign span {
+  display: block;
+  border-bottom: 1px solid #111;
+  height: 24px;
+}
+.cf-bankuse h3 {
+  background: #f6f6f6;
+  border-left-color: #999;
+  color: #555;
+}
+.cf-foot {
+  margin-top: 16px;
+  padding-top: 7px;
+  border-top: 1px solid #ccc;
+  font-size: 10px;
+  color: #666;
+}
+.cf .edit {
+  gap: 6px;
+}
+.cf .input {
+  background: #fff;
+  color: #111;
+  box-shadow: inset 0 0 0 1.5px #333;
+}
+.cf .input:focus {
+  box-shadow: inset 0 0 0 1.5px #111, var(--focus-light);
+}
+.cf .input[type="date"] {
+  color-scheme: light;
+}
+.cf .choice {
+  color: #111;
+  box-shadow: inset 0 0 0 1px #999;
+}
+.cf :focus-visible {
+  box-shadow: var(--focus-light);
+}

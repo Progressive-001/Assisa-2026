@@ -50,6 +50,6 @@ Same layout as the staff app: what the page shows lives in `ui/`, in atomic-desi
 | `ui/screens/` | One file per page: Landing, Product, Solution, Security, Pilot, Company, SimpleScreens (FAQ, Contact, 404). |
 | `data/` | All copy and lists: `landingContent.ts`, `siteNav.ts`, `solutions.ts`. |
 | `lib/hooks/` | `useInView`, `useSpotlight`, `usePrefersReducedMotion`. |
-| `styles/` | `index.css` (base, home, scroll snap), `site.css` (nav, inner-page system, status flow). |
+| `styles/` | `index.css` imports the rest in order: `base/` (themes, basics), `home/` (home page), `site/` (navigation, inner-page system), `pages/` (inner pages). Run `npm run format:css` from the repo root after editing. |
 
 The staff-app prototype lives in `apps/staff-app/`.

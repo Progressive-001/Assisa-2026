@@ -1,0 +1,177 @@
+/* ── Sections ───────────────────────────────────────────────────────────────────── */
+.ps {
+  padding: clamp(104px, 11vw, 168px) 0 0;
+}
+.ps.is-first {
+  padding-top: clamp(72px, 8vw, 120px);
+}
+.ps-head {
+  margin-bottom: clamp(52px, 5.5vw, 88px);
+}
+.ps-head.is-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 22px clamp(32px, 5vw, 96px);
+  align-items: end;
+}
+.ps-head.is-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.ps-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+.ps-kicker::before {
+  content: "";
+  width: 22px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.8;
+}
+.ps-head h2 {
+  margin: 0;
+  font-size: clamp(34px, 3.9vw, 60px);
+  line-height: 1.03;
+  letter-spacing: -0.036em;
+  max-width: 15ch;
+  text-wrap: balance;
+}
+.ps-head.is-center h2 {
+  max-width: 22ch;
+}
+.ps-head p {
+  font-size: clamp(17px, 1.25vw, 19px);
+  line-height: 1.6;
+  color: var(--color-fog);
+  max-width: 54ch;
+  text-wrap: pretty;
+}
+.ps-head.is-center p {
+  margin-top: 22px;
+}
+.inline-link {
+  color: var(--color-paper);
+  text-decoration: underline;
+  text-decoration-color: var(--color-acid-lime);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.inline-link:hover {
+  color: var(--accent-ink);
+}
+
+/* ── Feature columns ────────────────────────────────────────────────────────────── */
+.feat {
+  list-style: none;
+  display: grid;
+  gap: clamp(48px, 5vw, 72px) clamp(32px, 4vw, 80px);
+}
+.feat.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.feat.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.feat.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.feat-i {
+  min-width: 0;
+  scroll-margin-top: 100px;
+}
+.feat-ic {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 26px;
+  border-radius: 14px;
+  color: var(--accent-ink);
+  background: radial-gradient(circle at 30% 20%, rgba(228, 242, 34, 0.2), rgba(228, 242, 34, 0.03) 72%);
+  box-shadow: inset 0 0 0 1px rgba(228, 242, 34, 0.24), 0 12px 32px -12px rgba(228, 242, 34, 0.35);
+}
+.feat-ic .nav-icon {
+  width: 22px;
+  height: 22px;
+}
+.feat-label {
+  display: block;
+  margin-bottom: 12px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-fog);
+}
+.feat-i h3 {
+  margin-bottom: 14px;
+  font-size: clamp(22px, 2vw, 30px);
+  line-height: 1.15;
+  letter-spacing: -0.026em;
+  max-width: 20ch;
+}
+.feat.cols-3 .feat-i h3,
+.feat.cols-4 .feat-i h3 {
+  font-size: clamp(19px, 1.45vw, 23px);
+}
+.feat-i p {
+  font-size: 16.5px;
+  line-height: 1.65;
+  color: var(--color-fog);
+  max-width: 50ch;
+}
+.feat-i .pts {
+  margin-top: 26px;
+}
+.ps-sub + .feat,
+.spec + .feat {
+  margin-top: 0;
+}
+
+.pts {
+  list-style: none;
+  display: grid;
+  gap: 14px;
+}
+.pts li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--color-mist);
+}
+.pts li::before {
+  content: "✓";
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-acid-lime-text);
+  background: var(--color-acid-lime);
+}
+/* The × is drawn as two crossed lines, so it sits dead centre in its circle (the text glyph sits low). */
+.pts.is-no li::before,
+.cmp-side.is-no li::before {
+  --x: linear-gradient(45deg, transparent calc(50% - 0.75px), currentColor calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px)) center/8px 8px no-repeat, linear-gradient(-45deg, transparent calc(50% - 0.75px), currentColor calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px)) center/8px 8px no-repeat;
+}
+.pts.is-no li::before {
+  content: "";
+  color: #fff;
+  background: var(--x), #e5484d;
+}

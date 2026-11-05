@@ -1,0 +1,61 @@
+/* ── Themes ─────────────────────────────────────────────────────────────
+   Dark is the original look. Light remaps the design-system tokens and the surface colours below.
+   The theme is set on <html data-theme> before the page draws (index.html, lib/theme.ts). */
+:root {
+  --accent-ink: var(--color-acid-lime);
+  --accent-ink-rgb: 228 242 34;
+  --ov: 255 255 255;
+  --page-rgb: 8 9 10;
+  --shade: 0 0 0;
+  --shade-k: 1;
+  --inset: 0 0 0;
+  --inset-k: 1;
+  --ink-amber: #ffd9a0;
+  --ink-red: #ff8f8f;
+  --ink-blue: #7cc4ff;
+  --dk-0b0c0d: #0b0c0d;
+  --dk-0c0d0f: #0c0d0f;
+  --dk-0d0e10: #0d0e10;
+  --dk-0e0f11: #0e0f11;
+  --dk-0f1012: #0f1012;
+  --dk-101214: #101214;
+  --dk-111214: #111214;
+  --dk-141619: #141619;
+  --dk-15171a: #15171a;
+  --dk-16181b: #16181b;
+  --dk-17191c: #17191c;
+}
+:root[data-theme="light"] {
+  --color-void: #f6f7f9;
+  --color-carbon: #ffffff;
+  --color-obsidian: #f1f3f5;
+  --color-graphite: #e3e6ea;
+  --color-smoke: #cdd2d8;
+  --color-paper: #0b0c0e;
+  --color-bone: #1c1f24;
+  --color-mist: #2b3037;
+  --color-fog: #5c636d;
+  --color-ash: #7a818b;
+  --accent-ink: #5a6b00;
+  --accent-ink-rgb: 90 107 0;
+  --ov: 0 0 0;
+  --page-rgb: 246 247 249;
+  --shade: 15 23 42;
+  --shade-k: 0.32;
+  --inset: 71 85 105;
+  --inset-k: 0.1;
+  --ink-amber: #8a5300;
+  --ink-red: #c4302b;
+  --ink-blue: #0b62a8;
+  --dk-0b0c0d: #f8f8fa;
+  --dk-0c0d0f: #f8f8fa;
+  --dk-0d0e10: #f9f9fb;
+  --dk-0e0f11: #f9f9fb;
+  --dk-0f1012: #fafafc;
+  --dk-101214: #fafafc;
+  --dk-111214: #fbfbfd;
+  --dk-141619: #fcfcfe;
+  --dk-15171a: #fdfdff;
+  --dk-16181b: #fdfdff;
+  --dk-17191c: #fefeff;
+}

@@ -9,6 +9,10 @@
     "dev:landing": "npm run dev --workspace=@assista/landing --",
     "build:landing": "npm run build --workspace=@assista/landing",
     "dev:staff-app": "npm run dev --workspace=@assista/staff-app --",
-    "build:staff-app": "npm run build --workspace=@assista/staff-app"
+    "build:staff-app": "npm run build --workspace=@assista/staff-app",
+    "format:css": "node scripts/format-css.mjs"
+  },
+  "devDependencies": {
+    "postcss": "8.5.32"
   }
 }

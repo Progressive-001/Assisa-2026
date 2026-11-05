@@ -1,0 +1,292 @@
+/* Smaller screens: the progress moves under the top bar; chat and form become tabs */
+@media (max-width: 1100px) {
+  .guest-top {
+    grid-template-columns: 1fr auto;
+  }
+  .guest-steps {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 900px) {
+  .guest {
+    padding: 12px 12px 28px;
+  }
+  .guest-top {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .guest-limits {
+    justify-content: space-between;
+  }
+  .guest-steps li {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+  .guest-steps li + li::before {
+    width: 8px;
+  }
+  .guest-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+    background: var(--color-carbon);
+    border-radius: var(--radius-pills);
+    box-shadow: var(--shadow-lift);
+    padding: 4px;
+  }
+  .guest-tabs button {
+    flex: 1;
+    padding: 9px 10px;
+    border-radius: var(--radius-pills);
+    color: var(--color-fog);
+    font-size: 14px;
+  }
+  .guest-tabs .is-on {
+    background: var(--color-obsidian);
+    color: var(--color-bone);
+  }
+  .gt-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: var(--color-acid-lime);
+    color: var(--color-acid-lime-text);
+    font-size: 11px;
+    font-weight: 590;
+    margin-left: 4px;
+  }
+  .guest-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guest-body.show-chat .guest-form-wrap,
+  .guest-body.show-form .guest-chat {
+    display: none;
+  }
+  .guest-form-wrap {
+    position: static;
+  }
+  .guest-form {
+    max-height: none;
+    padding-right: 0;
+  }
+  .guest .chat {
+    height: 70vh;
+    height: min(70vh, calc(100dvh - 24px));
+    min-height: 420px;
+  }
+  .guest-role.in-chat {
+    display: block;
+  }
+  .guest-role.in-form {
+    display: none;
+  }
+  /* Phones: a shorter situation card, so the chat is reached sooner. */
+  .guest-role .gr-tip {
+    display: none;
+  }
+  .guest-role.is-later > p,
+  .guest-role.is-later > .gr-try {
+    display: none;
+  }
+  .welcome-steps,
+  .welcome-scenarios,
+  .onboard-wrap,
+  .ob-row {
+    grid-template-columns: 1fr;
+  }
+  .guest-center {
+    padding-top: 16px;
+  }
+  .guest-theme {
+    position: static;
+    justify-self: end;
+    margin-bottom: 8px;
+  }
+  .ge-overlay {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .ge-card {
+    width: 100%;
+    border-radius: 22px 22px 0 0;
+    padding: 26px 18px 22px;
+    max-height: 92vh;
+    animation: geSheet 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .ge-stats dd {
+    font-size: 22px;
+  }
+  .guest-endbar {
+    left: 12px;
+    right: 12px;
+    transform: none;
+    justify-content: space-between;
+    animation: none;
+  }
+}
+@keyframes geSheet {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cf-live .cf-pop,
+  .ge-overlay,
+  .ge-card,
+  .guest-endbar,
+  .cf-box.is-filling .cf-value,
+  .cf-box.is-filling .cf-ticks,
+  .msg-live.is-reading {
+    animation: none;
+  }
+  .ge-check svg {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .scenario {
+    transition: none;
+  }
+}
+
+/* The conversation scrolls inside its own area, with our rail beside it. */
+.chat-scroll {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.chat-scroll > .chat-list {
+  flex: 1;
+  min-height: 0;
+}
+/* Our own slim scrollbar (ScrollRail): the native one is hidden, a rail with a lime handle shows
+   while you hover or scroll, and the edges fade while there is more to see. */
+.scroll-wrap {
+  position: relative;
+  min-height: 0;
+}
+.no-native-scroll {
+  scrollbar-width: none;
+}
+.no-native-scroll::-webkit-scrollbar {
+  display: none;
+}
+.no-native-scroll.fade-top {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 28px);
+  mask-image: linear-gradient(to bottom, transparent, #000 28px);
+}
+.no-native-scroll.fade-bottom {
+  -webkit-mask-image: linear-gradient(to top, transparent, #000 28px);
+  mask-image: linear-gradient(to top, transparent, #000 28px);
+}
+.no-native-scroll.fade-top.fade-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
+.scroll-rail {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  right: 3px;
+  width: 12px;
+  border-radius: 99px;
+  opacity: 0.35;
+  transition: opacity 0.3s ease, background 0.3s ease;
+  z-index: 3;
+  cursor: pointer;
+}
+.scroll-rail.is-active,
+.scroll-wrap:hover > .scroll-rail {
+  opacity: 1;
+  background: color-mix(in srgb, var(--color-smoke) 30%, transparent);
+}
+.scroll-thumb {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 0;
+  border-radius: 99px;
+  background: var(--color-smoke);
+  cursor: grab;
+  touch-action: none;
+  transition: background 0.2s ease, left 0.2s ease, right 0.2s ease;
+}
+.scroll-rail.is-active .scroll-thumb,
+.scroll-wrap:hover > .scroll-rail .scroll-thumb {
+  background: var(--color-acid-lime);
+  box-shadow: 0 0 12px rgba(228, 242, 34, 0.35);
+}
+.scroll-thumb:active {
+  cursor: grabbing;
+  left: 2px;
+  right: 2px;
+}
+/* Inside the customer's light chat */
+.chat .scroll-rail.is-active,
+.chat .scroll-wrap:hover > .scroll-rail {
+  background: rgba(8, 9, 10, 0.05);
+}
+.chat .scroll-thumb {
+  background: #c4c8cf;
+}
+.chat .scroll-rail.is-active .scroll-thumb,
+.chat .scroll-wrap:hover > .scroll-rail .scroll-thumb {
+  background: #8a9a12;
+  box-shadow: none;
+}
+@media (hover: none) {
+  .scroll-rail {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-rail,
+  .scroll-thumb {
+    transition: none;
+  }
+}
+
+/* Desktop: the demo fits the screen (no page scrollbar); the conversation and the form column
+   scroll inside it. Short or narrow screens keep the normal page scroll. */
+@media (min-width: 901px) and (min-height: 620px) {
+  .guest.is-playing {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 16px;
+  }
+  .guest.is-playing .guest-body {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .guest.is-playing .guest-chat {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .guest.is-playing .chat {
+    height: auto;
+    flex: 1;
+    min-height: 0;
+  }
+  .guest.is-playing .guest-form-wrap {
+    position: relative;
+    top: 0;
+    height: 100%;
+    align-self: stretch;
+  }
+  .guest.is-playing .guest-form {
+    height: 100%;
+    max-height: none;
+  }
+}

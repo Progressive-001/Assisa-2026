@@ -1,0 +1,74 @@
+/* ── Light theme touches the colour tokens can't cover ── */
+/* The lime words in headlines become a highlighter stroke under dark text (lime text is unreadable on white). */
+:root[data-theme="light"] :is(.hero h1, .page-hero h1, .statement-q) em {
+  color: var(--color-paper);
+  background: linear-gradient(transparent 58%, rgba(228, 242, 34, 0.9) 58%, rgba(228, 242, 34, 0.9) 90%, transparent 90%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 0 0.06em;
+}
+/* The white header button would vanish on a light page. */
+:root[data-theme="light"] .btn-white {
+  background: var(--color-paper);
+  color: #fff;
+}
+/* Coloured step labels and numbers, darkened enough to read on white. */
+:root[data-theme="light"] .step-card .pc-label {
+  color: color-mix(in srgb, rgb(var(--accent)) 52%, #000);
+}
+:root[data-theme="light"] .step-num {
+  -webkit-text-stroke-color: color-mix(in srgb, rgb(var(--accent)) 60%, #000);
+}
+/* Cards need a visible edge on a light page. */
+:root[data-theme="light"] .mode-dark,
+:root[data-theme="light"] .tile {
+  box-shadow: inset 0 0 0 1px var(--color-graphite), 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
+}
+/* The always-light customer panel keeps its own edge inside a light preview. */
+:root[data-theme="light"] .cust-mock {
+  box-shadow: 0 0 0 1px var(--color-graphite);
+}
+/* The toast stays dark in light mode, so it stands out. */
+:root[data-theme="light"] .toast {
+  background: var(--color-paper);
+  color: #fff;
+}
+
+/* The theme switch in the header */
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--color-graphite);
+  background: rgb(var(--ov) / 0.03);
+  color: var(--color-mist);
+  cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+.theme-toggle:hover {
+  border-color: var(--color-smoke);
+  color: var(--color-paper);
+  background: rgb(var(--ov) / 0.06);
+}
+.theme-toggle svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Dimming darkens on black but muddies white: in the light theme, cards behind fade instead. */
+:root[data-theme="light"] .deck-card:is([data-depth="1"], [data-depth="2"], [data-depth="3"]) {
+  filter: none;
+  background: var(--color-obsidian);
+}
+@media (min-width: 981px) {
+  :root[data-theme="light"] .spot > [data-spot="off"] {
+    filter: saturate(0.7);
+    opacity: 0.55;
+  }
+}

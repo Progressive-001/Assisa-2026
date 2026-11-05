@@ -1,0 +1,189 @@
+/* Simplified layouts: fill the accessibility card with a 2x2 tile grid; step cards fit their shorter copy */
+.mode .inputs {
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 0;
+}
+.mode .input-tile {
+  justify-content: center;
+  padding: 28px 12px;
+  font-size: 15px;
+  gap: 14px;
+}
+.mode .input-tile svg {
+  width: 34px;
+  height: 34px;
+}
+.deck-steps .pc,
+.deck-problem .pc {
+  min-height: 0;
+}
+
+/* Input icon animations (Accessibility): tiles take turns in focus; each icon moves in its own way */
+.input-tile {
+  animation: tileFocus 8s infinite;
+  animation-delay: calc(var(--i, 0) * 2s);
+}
+@keyframes tileFocus {
+  0%,
+  22% {
+    box-shadow: inset 0 0 0 1px rgba(228, 242, 34, 0.5), 0 0 34px -10px rgba(228, 242, 34, 0.3);
+    background: rgba(228, 242, 34, 0.035);
+    color: var(--color-paper);
+  }
+  30%,
+  100% {
+    box-shadow: inset 0 0 0 1px var(--color-graphite);
+    background: rgb(var(--inset) / calc(0.35 * var(--inset-k)));
+    color: var(--color-mist);
+  }
+}
+.input-tile svg[viewBox^="-2"] {
+  width: 40px;
+}
+.ic-wave {
+  animation: icWave 1.6s ease-in-out infinite;
+}
+.ic-wave.w2 {
+  animation-delay: 0.25s;
+}
+@keyframes icWave {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.ic-key {
+  animation: icKey 1.5s infinite;
+}
+.ic-key.k2 {
+  animation-delay: 0.25s;
+}
+.ic-key.k3 {
+  animation-delay: 0.5s;
+}
+@keyframes icKey {
+  0%,
+  30% {
+    opacity: 1;
+  }
+  45%,
+  100% {
+    opacity: 0.2;
+  }
+}
+.ic-space {
+  animation: icSpace 1.5s infinite;
+  animation-delay: 0.75s;
+}
+@keyframes icSpace {
+  0%,
+  25% {
+    opacity: 1;
+  }
+  40%,
+  100% {
+    opacity: 0.35;
+  }
+}
+.ic-ripple,
+.ic-tap,
+.ic-halo,
+.ic-head {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ic-ripple {
+  animation: icRipple 1.8s ease-out infinite;
+}
+@keyframes icRipple {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+}
+.ic-tap {
+  animation: icTap 1.8s ease-out infinite;
+}
+@keyframes icTap {
+  0% {
+    transform: scale(0.75);
+  }
+  14% {
+    transform: scale(1.15);
+  }
+  32%,
+  100% {
+    transform: scale(1);
+  }
+}
+.ic-head {
+  animation: icNod 2.4s ease-in-out infinite;
+}
+@keyframes icNod {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.4px);
+  }
+}
+.ic-halo {
+  stroke-width: 1;
+  animation: icHalo 2.4s ease-in-out infinite;
+}
+@keyframes icHalo {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.05);
+  }
+}
+.inputs.inputs:not(.is-playing) .input-tile,
+.inputs.inputs:not(.is-playing) svg * {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .input-tile,
+  .input-tile svg * {
+    animation: none !important;
+  }
+  .ic-wave,
+  .ic-key,
+  .ic-space {
+    opacity: 1;
+  }
+  .ic-ripple,
+  .ic-halo {
+    opacity: 0;
+  }
+  .mode:hover,
+  .deck-card:not([data-depth="0"]):hover {
+    transform: none;
+    --lift: 0;
+  }
+}
+
+/* Grid items may shrink below their content's width; otherwise a wide child (the demo) pushes the whole
+   column, and the text beside or above it, off narrow screens. */
+.hero-grid > *,
+.modes > *,
+.trust-grid > *,
+.tl-cards > *,
+.cards > *,
+.steps > *,
+.pt > * {
+  min-width: 0;
+}

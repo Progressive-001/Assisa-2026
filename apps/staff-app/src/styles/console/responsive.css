@@ -1,0 +1,78 @@
+/* Responsive */
+@media (max-width: 1180px) {
+  .assist {
+    grid-template-columns: 1fr;
+  }
+  .chat {
+    position: static;
+    height: 70vh;
+    height: min(70vh, calc(100dvh - 24px));
+  }
+}
+@media (max-width: 1100px) {
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .detail {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 820px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+  .side {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .side-new {
+    width: auto;
+  }
+  .side nav {
+    flex-direction: row;
+  }
+  .side-foot {
+    margin: 0 0 0 auto;
+    display: flex;
+    align-items: center;
+  }
+  .who {
+    display: none;
+  }
+  .main,
+  .proto-bar,
+  .timeout-bar {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .handoffs {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+  .mic.is-on {
+    animation: none;
+  }
+  .msg {
+    animation: none;
+  }
+  .msg-typing i {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+.sp-check {
+  color: var(--ink-amber-soft);
+  font-weight: 590;
+}
