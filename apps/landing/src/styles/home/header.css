@@ -1,0 +1,109 @@
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: transparent;
+  border-bottom: 0.5px solid transparent;
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+/* The background appears once the page scrolls (or a menu is open). */
+.nav.is-solid {
+  background: rgb(var(--page-rgb) / 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom-color: var(--color-graphite);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav {
+    transition: none;
+  }
+}
+.nav-in {
+  width: 100%;
+  max-width: 1712px;
+  margin: 0 auto;
+  padding: 14px clamp(24px, 2.5vw, 48px);
+  display: flex;
+  align-items: center;
+  gap: 26px;
+}
+.logo {
+  font-weight: 510;
+  color: var(--color-paper);
+  font-size: 16px;
+  letter-spacing: -0.011em;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.logo-mark {
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--color-acid-lime);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.nav-links {
+  display: flex;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.nav-links a {
+  font-size: 13px;
+  color: var(--color-fog);
+  padding: 8px 11px;
+  border-radius: 6px;
+}
+.nav-links a:hover {
+  color: var(--color-paper);
+  background: rgb(var(--ov) / 0.04);
+}
+.nav-right {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 510;
+  letter-spacing: -0.011em;
+  border-radius: 6px;
+  padding: 11px 18px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  background: none;
+  color: var(--color-mist);
+}
+.btn-primary {
+  background: var(--color-acid-lime);
+  color: var(--color-acid-lime-text);
+}
+.btn-primary:hover {
+  filter: brightness(1.07);
+}
+.btn-ghost {
+  border-color: var(--color-graphite);
+  font-weight: 400;
+  font-size: 13px;
+  padding: 9px 13px;
+}
+.btn-ghost:hover {
+  border-color: var(--color-smoke);
+  color: var(--color-paper);
+}
+.btn-white {
+  background: #fff;
+  color: var(--color-acid-lime-text);
+  border-radius: 9999px;
+  padding: 8px 16px;
+  font-size: 13px;
+}

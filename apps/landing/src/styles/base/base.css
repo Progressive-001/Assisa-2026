@@ -1,0 +1,104 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+html {
+  scroll-behavior: smooth;
+}
+/* The top glow sits on the page itself, so it runs behind the see-through header without a seam. */
+body {
+  background: radial-gradient(1000px 420px at 78% -52px, rgba(228, 242, 34, 0.08), transparent 62%) no-repeat, radial-gradient(700px 300px at 8% 68px, rgba(2, 184, 204, 0.05), transparent 55%) no-repeat, var(--color-void);
+  color: var(--color-mist);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: var(--color-acid-lime);
+  color: var(--color-acid-lime-text);
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button {
+  font-family: inherit;
+}
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-void), 0 0 0 4px var(--color-mist);
+  border-radius: 6px;
+}
+.cust-mock :focus-visible {
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--cust-focus);
+}
+.skip {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--color-acid-lime);
+  color: var(--color-acid-lime-text);
+  padding: 10px 16px;
+  font-weight: 510;
+  z-index: 200;
+  border-radius: 0 0 8px 0;
+}
+.skip:focus {
+  left: 0;
+}
+.wrap {
+  width: 100%;
+  max-width: 1712px;
+  margin: 0 auto;
+  padding: 0 clamp(24px, 2.5vw, 48px);
+}
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+  margin-bottom: 14px;
+}
+h1 {
+  color: var(--color-paper);
+  font-size: 68px;
+  line-height: 0.98;
+  font-weight: 510;
+  letter-spacing: -0.022em;
+}
+h2 {
+  color: var(--color-paper);
+  font-size: 40px;
+  line-height: 1.08;
+  font-weight: 510;
+  letter-spacing: -0.022em;
+  margin-bottom: 14px;
+}
+h3 {
+  color: var(--color-paper);
+  font-size: 17px;
+  font-weight: 510;
+  letter-spacing: -0.011em;
+  margin-bottom: 8px;
+}
+.lede {
+  font-size: 20px;
+  line-height: 1.4;
+  color: var(--color-fog);
+  letter-spacing: -0.012em;
+}
+.small {
+  font-size: 13px;
+  color: var(--color-fog);
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-fog);
+}
+section {
+  padding: 88px 0 12px;
+}

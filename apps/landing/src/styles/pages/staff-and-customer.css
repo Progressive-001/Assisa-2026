@@ -1,0 +1,66 @@
+/* ── Staff and customer: two open halves ───────────────────────────────────────── */
+.duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(48px, 6vw, 112px);
+}
+.duo-side {
+  min-width: 0;
+  scroll-margin-top: 100px;
+}
+.duo-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-fog);
+}
+.duo-side h3 {
+  margin: 14px 0 34px;
+  font-size: clamp(24px, 2.3vw, 36px);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  max-width: 18ch;
+}
+.duo-screen.mode-preview {
+  margin-bottom: 40px;
+  padding: 22px;
+  border-radius: 18px;
+}
+.duo-screen.staff-preview {
+  background: linear-gradient(180deg, var(--dk-17191c), var(--dk-0e0f11));
+  box-shadow: inset 0 0 0 1px var(--color-graphite), 0 40px 90px -30px rgb(var(--shade) / calc(0.75 * var(--shade-k))), 0 0 0 8px rgb(var(--ov) / 0.02);
+}
+.duo-screen.cust-preview {
+  box-shadow: 0 0 0 1px rgba(16, 20, 24, 0.08), 0 40px 90px -30px rgb(var(--shade) / calc(0.75 * var(--shade-k))), 0 0 0 8px rgb(var(--ov) / 0.02);
+}
+.duo-list {
+  list-style: none;
+}
+.duo-list li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 4px 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--color-graphite);
+}
+.duo-list li::before {
+  content: "";
+  grid-row: 1 / span 2;
+  width: 7px;
+  height: 7px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: var(--color-acid-lime);
+  box-shadow: 0 0 10px rgba(228, 242, 34, 0.5);
+}
+.duo-list b {
+  font-size: 16px;
+  font-weight: 510;
+  color: var(--color-paper);
+}
+.duo-list span {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-fog);
+}

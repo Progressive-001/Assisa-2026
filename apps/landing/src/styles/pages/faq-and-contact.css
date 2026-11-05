@@ -1,0 +1,106 @@
+/* ── FAQ page ───────────────────────────────────────────────────────────────────── */
+.faqp-grid {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: clamp(40px, 6vw, 120px);
+  align-items: start;
+}
+.faqp-nav {
+  position: sticky;
+  top: 110px;
+}
+.faqp-nav ul {
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.faqp-nav a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  color: var(--color-fog);
+  transition: color 200ms, background 200ms, box-shadow 200ms;
+}
+.faqp-nav a span {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--color-ash);
+}
+.faqp-nav a:hover {
+  color: var(--color-paper);
+  background: rgb(var(--ov) / 0.04);
+}
+.faqp-nav a.is-active {
+  color: var(--color-paper);
+  background: rgb(var(--ov) / 0.06);
+  box-shadow: inset 2px 0 0 var(--color-acid-lime);
+}
+.faqp-groups {
+  display: grid;
+  gap: clamp(80px, 8vw, 128px);
+}
+.faqp-group {
+  scroll-margin-top: 100px;
+}
+.faqp-group header {
+  margin-bottom: 24px;
+}
+.faqp-group h2 {
+  margin-bottom: 12px;
+  font-size: clamp(30px, 3vw, 46px);
+  letter-spacing: -0.032em;
+}
+.faqp-group header p {
+  font-size: 17px;
+  color: var(--color-fog);
+}
+.ps .faq {
+  margin-top: 0;
+  border-top-width: 1px;
+}
+.ps .faq-item {
+  border-bottom-width: 1px;
+}
+.ps .faq-q {
+  padding: 24px 4px;
+  font-size: clamp(17px, 1.3vw, 19px);
+  letter-spacing: -0.012em;
+}
+.ps .faq-q span:last-child {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+  transition: background 200ms, color 200ms;
+}
+.ps .faq-item.open .faq-q span:last-child {
+  color: var(--color-acid-lime-text);
+  background: var(--color-acid-lime);
+  box-shadow: none;
+}
+.ps .faq-a {
+  padding: 0 48px 26px 4px;
+  font-size: 16.5px;
+  line-height: 1.65;
+}
+.faq-wide {
+  max-width: 1040px;
+}
+.faq-wide .more-link {
+  margin-top: 32px;
+}
+
+/* ── Contact ────────────────────────────────────────────────────────────────────── */
+.contact-card {
+  padding: clamp(24px, 2.6vw, 36px);
+  border-radius: 24px;
+  background: linear-gradient(180deg, var(--dk-15171a), var(--dk-0e0f11));
+  box-shadow: inset 0 0 0 1px var(--color-graphite), inset 0 3px 0 var(--color-acid-lime), 0 60px 120px -40px rgb(var(--shade) / calc(0.8 * var(--shade-k)));
+}

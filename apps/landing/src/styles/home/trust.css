@@ -1,0 +1,322 @@
+/* 06 Trust: three cards with a mini visual each */
+.trust-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-top: 36px;
+}
+.trust-card p b {
+  color: var(--color-paper);
+  font-weight: 510;
+}
+.trust-note {
+  display: block;
+  margin-top: 10px;
+  font-size: 13.5px;
+  color: var(--color-mist);
+}
+.trust-visual {
+  min-height: 132px;
+  margin-bottom: 26px;
+  border-radius: 14px;
+  padding: 18px;
+  background: rgb(var(--inset) / calc(0.35 * var(--inset-k)));
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+  display: flex;
+  align-items: center;
+}
+.tv-chain {
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.tv-chain span {
+  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 9999px;
+  background: rgb(var(--ov) / 0.05);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+  color: var(--color-mist);
+  white-space: nowrap;
+}
+.tv-chain i {
+  font-style: normal;
+  color: var(--color-fog);
+}
+.tv-chain .is-final {
+  color: var(--color-acid-lime-text);
+  background: var(--color-acid-lime);
+  box-shadow: none;
+  font-weight: 510;
+}
+.tv-warn {
+  gap: 14px;
+  background: rgba(229, 72, 77, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(229, 72, 77, 0.28);
+}
+.tv-warn-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(229, 72, 77, 0.16);
+  color: var(--ink-red);
+  font-weight: 650;
+  font-size: 18px;
+}
+.tv-warn b {
+  display: block;
+  color: var(--color-paper);
+  font-size: 15.5px;
+  font-weight: 510;
+}
+.tv-warn div span {
+  display: block;
+  font-size: 13.5px;
+  color: var(--color-fog);
+  margin-top: 4px;
+}
+.tv-status {
+  align-items: flex-start;
+  padding-top: 38px;
+}
+.tv-status span {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--color-fog);
+  text-align: center;
+}
+.tv-status i {
+  width: 12px;
+  height: 12px;
+  border-radius: 99px;
+  background: var(--color-smoke);
+  position: relative;
+  z-index: 1;
+}
+.tv-status span:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: calc(50% + 12px);
+  width: calc(100% - 24px);
+  height: 1.5px;
+  background: var(--color-smoke);
+}
+/* Status strip animation: Draft -> line fills -> Awaiting pulses -> line fills -> Submitted pops; 7s loop */
+.tv-status span:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: calc(50% + 12px);
+  width: calc(100% - 24px);
+  height: 1.5px;
+  transform-origin: left center;
+  transform: scaleX(0);
+  z-index: 1;
+}
+.tv-status span:nth-child(1)::before {
+  background: linear-gradient(90deg, var(--color-fog), #e8a13a);
+  animation: tvLine1 7s infinite;
+}
+.tv-status span:nth-child(2)::before {
+  background: linear-gradient(90deg, #e8a13a, var(--color-acid-lime));
+  animation: tvLine2 7s infinite;
+}
+.tv-status span:nth-child(1) {
+  animation: tvLab1 7s infinite;
+}
+.tv-status span:nth-child(2) {
+  animation: tvLab2 7s infinite;
+}
+.tv-status span:nth-child(3) {
+  animation: tvLab3 7s infinite;
+}
+.tv-status span:nth-child(1) i {
+  animation: tvDot1 7s infinite;
+}
+.tv-status span:nth-child(2) i {
+  animation: tvDot2 7s infinite;
+}
+.tv-status span:nth-child(3) i {
+  animation: tvDot3 7s infinite;
+}
+.tv-status:not(.is-playing) span,
+.tv-status:not(.is-playing) span::before,
+.tv-status:not(.is-playing) span i {
+  animation-play-state: paused;
+}
+@keyframes tvDot1 {
+  0% {
+    background: var(--color-smoke);
+    box-shadow: none;
+  }
+  6%,
+  90% {
+    background: var(--color-paper);
+    box-shadow: 0 0 10px rgb(var(--ov) / 0.3);
+  }
+  100% {
+    background: var(--color-smoke);
+    box-shadow: none;
+  }
+}
+@keyframes tvLab1 {
+  0% {
+    color: var(--color-fog);
+  }
+  6%,
+  90% {
+    color: var(--color-mist);
+  }
+  100% {
+    color: var(--color-fog);
+  }
+}
+@keyframes tvLine1 {
+  0%,
+  10% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  30%,
+  90% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@keyframes tvDot2 {
+  0%,
+  30% {
+    background: var(--color-smoke);
+    box-shadow: 0 0 0 0 rgba(232, 161, 58, 0);
+  }
+  32% {
+    background: #e8a13a;
+    box-shadow: 0 0 0 0 rgba(232, 161, 58, 0.6);
+  }
+  42% {
+    box-shadow: 0 0 0 10px rgba(232, 161, 58, 0);
+  }
+  43% {
+    box-shadow: 0 0 0 0 rgba(232, 161, 58, 0.6);
+  }
+  53% {
+    box-shadow: 0 0 0 10px rgba(232, 161, 58, 0);
+  }
+  54%,
+  90% {
+    background: #e8a13a;
+    box-shadow: 0 0 0 0 rgba(232, 161, 58, 0);
+  }
+  100% {
+    background: var(--color-smoke);
+    box-shadow: none;
+  }
+}
+@keyframes tvLab2 {
+  0%,
+  30% {
+    color: var(--color-fog);
+  }
+  32%,
+  90% {
+    color: var(--ink-amber);
+  }
+  100% {
+    color: var(--color-fog);
+  }
+}
+@keyframes tvLine2 {
+  0%,
+  56% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  74%,
+  90% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@keyframes tvDot3 {
+  0%,
+  74% {
+    background: var(--color-smoke);
+    box-shadow: none;
+    transform: scale(1);
+  }
+  78% {
+    background: var(--color-acid-lime);
+    box-shadow: 0 0 20px rgba(228, 242, 34, 0.85);
+    transform: scale(1.4);
+  }
+  83%,
+  90% {
+    background: var(--color-acid-lime);
+    box-shadow: 0 0 14px rgba(228, 242, 34, 0.6);
+    transform: scale(1);
+  }
+  100% {
+    background: var(--color-smoke);
+    box-shadow: none;
+    transform: scale(1);
+  }
+}
+@keyframes tvLab3 {
+  0%,
+  74% {
+    color: var(--color-fog);
+  }
+  78%,
+  90% {
+    color: var(--accent-ink);
+  }
+  100% {
+    color: var(--color-fog);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-status span,
+  .tv-status span::before,
+  .tv-status i {
+    animation: none !important;
+  }
+  .tv-status span::before {
+    transform: scaleX(1);
+  }
+  .tv-status span:nth-child(1) {
+    color: var(--color-mist);
+  }
+  .tv-status span:nth-child(1) i {
+    background: var(--color-paper);
+  }
+  .tv-status span:nth-child(2) {
+    color: var(--ink-amber);
+  }
+  .tv-status span:nth-child(2) i {
+    background: #e8a13a;
+  }
+  .tv-status span:nth-child(3) {
+    color: var(--accent-ink);
+  }
+  .tv-status span:nth-child(3) i {
+    background: var(--color-acid-lime);
+    box-shadow: 0 0 14px rgba(228, 242, 34, 0.6);
+  }
+}

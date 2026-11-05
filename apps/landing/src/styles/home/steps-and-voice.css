@@ -1,0 +1,208 @@
+/* How it works: three step cards, each lit in its own colour (--accent is an "r, g, b" triple) */
+.steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 36px;
+  padding: 0;
+}
+.step-card {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(520px 260px at 100% 0%, rgba(var(--accent), 0.09), transparent 60%), linear-gradient(180deg, var(--dk-15171a), var(--dk-0c0d0f));
+}
+.step-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(var(--accent), 0.22);
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+.step-card[data-spot="on"]::after,
+.step-card:hover::after {
+  opacity: 1;
+}
+.step-visual {
+  position: relative;
+  height: 132px;
+  margin: calc(-1 * clamp(28px, 2.6vw, 40px)) calc(-1 * clamp(28px, 2.6vw, 40px)) 26px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgb(var(--inset) / calc(0.35 * var(--inset-k))), transparent);
+  border-bottom: 0.5px solid var(--color-graphite);
+}
+.step-shape {
+  position: absolute;
+  top: -30%;
+  right: 6%;
+  width: 46%;
+  height: 160%;
+  background: linear-gradient(120deg, rgba(var(--accent), 0.95), rgba(var(--accent), 0.18) 55%, transparent 80%);
+  clip-path: polygon(0 0, 52% 0, 100% 50%, 52% 100%, 0 100%, 48% 50%);
+  filter: drop-shadow(0 0 18px rgba(var(--accent), 0.6));
+  opacity: 0.55;
+  transition: transform 700ms var(--deck-ease, ease), opacity 500ms ease;
+}
+.step-shape.is-back {
+  right: 30%;
+  opacity: 0.16;
+  transform: scale(0.82);
+}
+.step-card[data-spot="on"] .step-shape:not(.is-back),
+.step-card:hover .step-shape:not(.is-back) {
+  opacity: 0.85;
+  transform: translateX(6px);
+}
+.step-num {
+  position: absolute;
+  left: clamp(28px, 2.6vw, 40px);
+  bottom: 16px;
+  font-family: var(--font-mono);
+  font-size: 44px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(var(--accent), 0.7);
+}
+.step-card .pc-label {
+  color: rgb(var(--accent));
+}
+.step-card h3 {
+  font-size: clamp(20px, 1.6vw, 24px);
+  margin: 14px 0 12px;
+}
+.step-card p {
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--color-fog);
+}
+@media (max-width: 980px) {
+  .steps {
+    grid-template-columns: 1fr;
+  }
+  .step-visual {
+    height: 110px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-shape {
+    transition: none;
+  }
+  .step-card[data-spot="on"] .step-shape:not(.is-back),
+  .step-card:hover .step-shape:not(.is-back) {
+    transform: none;
+  }
+}
+
+/* Voice: Assisa listening (a sound wave meeting the microphone, then the words as text) */
+.voice-wave {
+  position: relative;
+  margin: 0 0 14px;
+  padding: 12px 16px 12px;
+  border-radius: 14px;
+  background: radial-gradient(120% 140% at 30% 50%, rgba(228, 242, 34, 0.07), transparent 60%), rgb(var(--inset) / calc(0.28 * var(--inset-k)));
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+  overflow: hidden;
+}
+.vw-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  background: rgb(var(--ov) / 0.05);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--color-mist);
+}
+.vw-chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-acid-lime);
+  box-shadow: 0 0 10px rgba(228, 242, 34, 0.7);
+  animation: livePulse 1.4s ease-in-out infinite;
+}
+.vw-track {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  margin-top: 6px;
+}
+.vw-bars {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  height: 100%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%);
+  mask-image: linear-gradient(90deg, transparent, #000 22%);
+}
+.vw-bars span {
+  flex: 1;
+  max-width: 5px;
+  min-width: 2px;
+  height: var(--h);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #f0ff6a, var(--color-acid-lime) 45%, rgba(2, 184, 204, 0.85));
+  transform-origin: center;
+  animation: vwPulse 1.3s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -71ms);
+}
+.vw-bars.is-next {
+  justify-content: flex-start;
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent 85%);
+  mask-image: linear-gradient(90deg, #000, transparent 85%);
+}
+.vw-bars.is-next span {
+  background: var(--color-graphite);
+  animation: none;
+}
+.vw-mic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--dk-0b0c0d);
+  box-shadow: inset 0 0 0 1px rgba(228, 242, 34, 0.45), 0 0 24px rgba(228, 242, 34, 0.18);
+  color: var(--accent-ink);
+}
+.vw-mic svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.vw-said {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--color-mist);
+  font-style: italic;
+}
+@keyframes vwPulse {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vw-bars span,
+  .vw-chip i {
+    animation: none;
+  }
+}

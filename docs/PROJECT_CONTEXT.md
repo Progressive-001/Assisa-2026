@@ -69,7 +69,7 @@ npx tsc -b && npx oxlint src && npx vite build
 | Nav data | `data/siteNav.ts`: Product, Solutions, Pilot, Resources, Company. "Sign in" goes to the staff app via `config.ts` → `STAFF_APP_URL`. |
 | Content data | `data/landingContent.ts` (FAQs in 4 groups, metrics, steps…), `data/solutions.ts` (7 sectors) |
 | Pages | `ui/screens/`: Landing (`/`), Product, Solution (`/solutions`, `/solutions/:sector`), Security, Pilot, Company, and SimpleScreens (FAQ, Contact, 404) |
-| Styles | `styles/index.css` (base, home, scroll snap), `styles/site.css` (nav, mega-menu, inner-page system, status flow) |
+| Styles | `styles/index.css` imports, in order: `base/` (themes, basics), `home/` (home page), `site/` (nav, mega-menu, inner-page system, status flow), `pages/` (inner pages). One property per line; `npm run format:css` keeps it that way. |
 | Components | Atomic design under `ui/`: `atoms/`, `molecules/`, `organisms/`, `screens/`. Hooks in `lib/hooks/`. Same layout as the staff app. |
 
 **Routes:** `/`, `/product`, `/solutions`, `/solutions/banking` (plus the other sectors), `/security`, `/pilot`, `/company`, `/faq`, `/contact`, and a 404 page.

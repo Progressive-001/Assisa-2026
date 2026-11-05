@@ -1,0 +1,23 @@
+/* Section snapping: when the visitor stops scrolling near the start of a section,
+   the page settles there, just below the sticky header. "proximity" (not "mandatory")
+   so long sections still scroll freely and the visitor is never fought. */
+html {
+  scroll-snap-type: y proximity;
+  scroll-padding-top: 68px;
+}
+.hero,
+.page-anim > section,
+#pilot-contact {
+  scroll-snap-align: start;
+}
+.page-anim > section.statement {
+  scroll-snap-align: center;
+}
+#pilot-contact {
+  scroll-margin-top: 40px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

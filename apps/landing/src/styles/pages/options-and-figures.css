@@ -1,0 +1,156 @@
+/* ── Options along one line (integration) ──────────────────────────────────────── */
+.spec {
+  margin-bottom: clamp(88px, 9vw, 140px);
+}
+.spec-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-fog);
+}
+.spec-axis span:last-child {
+  color: var(--accent-ink);
+}
+.spec-track {
+  position: relative;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: clamp(24px, 3vw, 56px);
+}
+.spec-track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 9px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--color-smoke), var(--color-acid-lime));
+}
+.spec-stop {
+  position: relative;
+  min-width: 0;
+}
+.spec-dot {
+  position: relative;
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin-bottom: 34px;
+  border-radius: 50%;
+  background: var(--color-void);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-acid-lime) calc(25% + var(--i) * 25%), var(--color-smoke)), 0 0 0 7px var(--color-void);
+  transition: background 300ms, box-shadow 300ms;
+}
+.spec-stop:hover .spec-dot {
+  background: var(--color-acid-lime);
+  box-shadow: inset 0 0 0 2px var(--color-acid-lime), 0 0 0 7px var(--color-void), 0 0 28px rgba(228, 242, 34, 0.7);
+}
+.spec-tag {
+  display: block;
+  margin-bottom: 14px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-fog);
+}
+.spec-stop h3 {
+  margin-bottom: 12px;
+  font-size: clamp(20px, 1.7vw, 26px);
+  line-height: 1.2;
+  letter-spacing: -0.024em;
+}
+.spec-stop p {
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: var(--color-fog);
+}
+
+/* A sub-part inside a section (honest status) */
+.ps-sub {
+  margin-bottom: clamp(88px, 9vw, 140px);
+}
+.ps-sub-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px clamp(32px, 5vw, 96px);
+  align-items: end;
+  margin-bottom: 44px;
+}
+.ps-sub-head .ps-kicker {
+  margin-bottom: 0;
+}
+.ps-sub-head p {
+  font-size: clamp(18px, 1.4vw, 22px);
+  line-height: 1.5;
+  letter-spacing: -0.012em;
+  color: var(--color-mist);
+  max-width: 52ch;
+}
+
+/* ── Large figures ──────────────────────────────────────────────────────────────── */
+.stats {
+  list-style: none;
+  display: grid;
+  gap: 48px clamp(24px, 3vw, 56px);
+}
+.stats.n-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.stats.n-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.stats li {
+  position: relative;
+  min-width: 0;
+  padding-top: 30px;
+}
+.stats li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--color-smoke), transparent 90%);
+}
+.stats b {
+  display: block;
+  font-size: clamp(52px, 6.4vw, 108px);
+  line-height: 0.95;
+  font-weight: 510;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: linear-gradient(180deg, var(--color-paper) 30%, color-mix(in srgb, var(--color-paper) 75%, var(--color-void)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.stats.n-4 b {
+  font-size: clamp(44px, 4.6vw, 80px);
+}
+.stats.is-target b {
+  background-image: linear-gradient(180deg, #f4ff7a, var(--color-acid-lime) 55%, #a3b000);
+}
+:root[data-theme="light"] .stats.is-target b {
+  background-image: linear-gradient(180deg, #6f8400, #4a5800);
+}
+.stats.is-target li::before {
+  background: linear-gradient(90deg, var(--color-acid-lime), transparent 90%);
+}
+.stats span {
+  display: block;
+  margin-top: 20px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--color-fog);
+  max-width: 28ch;
+}

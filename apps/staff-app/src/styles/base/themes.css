@@ -1,0 +1,70 @@
+/* ── Themes ─────────────────────────────────────────────────────────────
+   Dark is the original console. Light remaps the design-system tokens (the same values as the public
+   site) and the few surface colours below. <html data-theme> is set before the page draws
+   (index.html, features/theme/theme.ts). The customer's parts (chat, read-back, the bank's form,
+   voice settings and comparison) stay light in both themes; in light they keep an edge so they
+   still read as cards. */
+:root {
+  color-scheme: dark;
+  --accent-ink: var(--color-acid-lime); /* lime as text */
+  --accent-line: var(--color-acid-lime); /* lime as a thin line: selected, focus, progress ring */
+  --accent-tint: rgba(228, 242, 34, 0.08); /* faint lime fill behind a selected chip or choice */
+  --accent-tint-2: rgba(232, 240, 40, 0.14); /* lime fill behind lime text: pills, step numbers */
+  --accent-edge: rgba(228, 242, 34, 0.45); /* soft lime outline */
+  --ink-amber: var(--color-amber);
+  --ink-amber-soft: #f3c27a;
+  --ink-teal: #9fe8f2;
+  --ink-red: #ff9a90;
+  --ink-red-strong: var(--color-coral-red);
+  --overlay-1: rgba(255, 255, 255, 0.04); /* hover and badge wash on a surface */
+  --overlay-2: rgba(255, 255, 255, 0.05); /* the current nav item */
+  --surface-hover: #1d1e20;
+  --line-input: var(--color-smoke); /* input and choice outlines */
+  --line-field: var(--color-graphite); /* the guest sign-up fields */
+  --input-glow: rgba(208, 214, 224, 0.15);
+  --shadow-card: var(--shadow-subtle); /* panels, tiles, cards */
+  --shadow-lift: none; /* cards with no edge in dark that need one in light */
+  --shadow-pop: 0 30px 80px rgba(0, 0, 0, 0.55); /* pop-ups */
+  --shadow-float: 0 14px 40px rgba(0, 0, 0, 0.5); /* the floating bar */
+  --shadow-avatar: rgba(0, 0, 0, 0.35);
+  --scrim: rgba(6, 7, 9, 0.62); /* behind a pop-up */
+  --cust-edge: none; /* the customer's light cards on the page */
+  --cust-edge-inset: none;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-void: #f6f7f9;
+  --color-carbon: #ffffff;
+  --color-obsidian: #f1f3f5;
+  --color-graphite: #e3e6ea;
+  --color-smoke: #cdd2d8;
+  --color-paper: #0b0c0e;
+  --color-bone: #1c1f24;
+  --color-mist: #2b3037;
+  --color-fog: #5c636d;
+  --color-ash: #7a818b;
+  --accent-ink: #5a6b00;
+  --accent-line: #7a8f00;
+  --accent-tint: rgba(200, 214, 0, 0.16);
+  --accent-tint-2: rgba(200, 214, 0, 0.22);
+  --accent-edge: rgba(122, 143, 0, 0.55);
+  --ink-amber: #9a5b00;
+  --ink-amber-soft: #9a5b00;
+  --ink-teal: #007c8c;
+  --ink-red: #c4302b;
+  --ink-red-strong: #c4302b;
+  --overlay-1: rgba(16, 20, 24, 0.045);
+  --overlay-2: rgba(16, 20, 24, 0.06);
+  --surface-hover: #e8ebee;
+  --line-input: #8a919b;
+  --line-field: #8a919b;
+  --input-glow: rgba(43, 48, 55, 0.14);
+  --shadow-card: inset 0 0 0 1px var(--color-graphite), 0 1px 2px rgba(16, 20, 24, 0.05);
+  --shadow-lift: inset 0 0 0 1px var(--color-graphite), 0 1px 2px rgba(16, 20, 24, 0.05);
+  --shadow-pop: 0 30px 80px rgba(16, 20, 24, 0.22);
+  --shadow-float: 0 14px 40px rgba(16, 20, 24, 0.18);
+  --shadow-avatar: rgba(16, 20, 24, 0.18);
+  --scrim: rgba(16, 20, 24, 0.4);
+  --cust-edge: 0 0 0 1px var(--cust-border), 0 1px 2px rgba(16, 20, 24, 0.05), 0 10px 28px -14px rgba(16, 20, 24, 0.18);
+  --cust-edge-inset: inset 0 0 0 1px var(--cust-border);
+}

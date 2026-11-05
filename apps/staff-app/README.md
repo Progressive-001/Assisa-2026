@@ -314,7 +314,7 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 | `ui/molecules/` | `EditField`, `FieldList`. |
 | `ui/organisms/` | `Shell` (page frame), `ChatPanel`, `VoiceSettings`, `StaffPanel`, `ComplaintForm` (live and print), `SendPanel`, `PrintSheet`, `RequestTable`. |
 | `ui/screens/` | Login, Dashboard, Requests, Request (the assisted request), RequestDetail. |
-| `styles/index.css` | All styles, on the design-system tokens. |
+| `styles/` | On the design-system tokens. `index.css` imports the rest in order: `base/`, `console/`, `request/`, `guest/`. Run `npm run format:css` from the repo root after editing. |
 | `../tests/` | All tests, by area: `assistant/` (conversation scenarios, corrections, privacy, read-back), `guest/`, `voice/`, `server/` (guest caps, voice profile, refused voices). |
 
 ## Before real use

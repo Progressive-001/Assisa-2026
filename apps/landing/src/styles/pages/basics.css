@@ -1,0 +1,27 @@
+/* Larger buttons for heroes and page endings */
+.btn-lg {
+  padding: 14px 22px;
+  font-size: 15px;
+  border-radius: 10px;
+}
+.btn-ghost.btn-lg {
+  padding: 13px 20px;
+  font-size: 15px;
+  font-weight: 510;
+  color: var(--color-paper);
+  background: rgb(var(--ov) / 0.03);
+}
+.btn-ghost.btn-lg:hover {
+  background: rgb(var(--ov) / 0.06);
+}
+
+/* Fade up into place on scroll (only once `html.rv-on` is set; see useReveal) */
+.rv-on .rv {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 800ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0ms), transform 800ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0ms);
+}
+.rv-on .rv.is-in {
+  opacity: 1;
+  transform: none;
+}

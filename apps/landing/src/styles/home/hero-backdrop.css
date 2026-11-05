@@ -1,0 +1,79 @@
+/* Hero: a faint grid across the whole section, fading out at every edge so there is no seam */
+.hero {
+  position: relative;
+  isolation: isolate;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: -68px 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: linear-gradient(rgb(var(--ov) / 0.04) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--ov) / 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: center top;
+  -webkit-mask-image: radial-gradient(80% 75% at 62% 42%, #000 35%, transparent 78%);
+  mask-image: radial-gradient(80% 75% at 62% 42%, #000 35%, transparent 78%);
+}
+
+/* Hero: a soft horizon of light and a faint grid behind the product preview, so the eye lands on it */
+.hero-demo {
+  position: relative;
+  isolation: isolate;
+}
+.hero-demo::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -12%;
+  right: -12%;
+  top: -16%;
+  height: 62%;
+  pointer-events: none;
+  background: radial-gradient(46% 52% at 50% 46%, rgba(228, 242, 34, 0.34), rgba(228, 242, 34, 0.1) 42%, transparent 70%), radial-gradient(30% 40% at 14% 62%, rgba(2, 184, 204, 0.3), transparent 72%), radial-gradient(28% 36% at 88% 64%, rgba(232, 161, 58, 0.22), transparent 72%);
+  filter: blur(34px);
+  animation: heroGlow 9s ease-in-out infinite alternate;
+}
+.hero-demo .mock-shell {
+  box-shadow: inset 0 0 0 1px var(--color-graphite), inset 0 1px 0 rgb(var(--ov) / 0.06), 0 30px 80px rgb(var(--shade) / calc(0.55 * var(--shade-k))), 0 0 0 1px rgba(228, 242, 34, 0.05);
+}
+.hero-demo .mock-shell {
+  position: relative;
+}
+.hero-demo .mock-shell::before {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: -1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(240, 255, 106, 0.95) 50%, transparent);
+  box-shadow: 0 0 22px 3px rgba(228, 242, 34, 0.4);
+}
+.hero-demo .mock-shell::after {
+  content: "";
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  top: -40px;
+  height: 80px;
+  pointer-events: none;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(228, 242, 34, 0.22), transparent 70%);
+  filter: blur(10px);
+}
+@keyframes heroGlow {
+  from {
+    opacity: 0.75;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-demo::before {
+    animation: none;
+  }
+}

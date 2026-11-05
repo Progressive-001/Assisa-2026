@@ -1,0 +1,93 @@
+/* Sectors strip under the hero */
+.sectors {
+  border-bottom: 0.5px solid var(--color-graphite);
+  background: rgb(var(--ov) / 0.012);
+}
+.sectors-in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 40px;
+  flex-wrap: wrap;
+  padding-top: 26px;
+  padding-bottom: 26px;
+}
+.sectors-label {
+  font-size: 14px;
+  color: var(--color-fog);
+  max-width: 360px;
+}
+.sectors-list {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+}
+.sectors-list li {
+  font-size: 15px;
+  font-weight: 510;
+  letter-spacing: -0.01em;
+  color: var(--color-fog);
+}
+.sectors-list .is-first {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-paper);
+}
+.sectors-list .is-first span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 400;
+  color: var(--color-acid-lime-text);
+  background: var(--color-acid-lime);
+  padding: 3px 8px;
+  border-radius: 9999px;
+}
+.sectors-list .sectors-next {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-fog);
+}
+
+.faq {
+  border-top: 0.5px solid var(--color-graphite);
+  margin-top: 22px;
+}
+.faq-item {
+  border-bottom: 0.5px solid var(--color-graphite);
+}
+.faq-q {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: var(--color-paper);
+  font-size: 16px;
+  font-weight: 510;
+  padding: 20px 4px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+}
+.faq-q span:last-child {
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+}
+.faq-a {
+  padding: 0 4px 20px;
+  color: var(--color-fog);
+  font-size: 15px;
+  max-width: 860px;
+}
+.faq-a[hidden] {
+  display: none;
+}
