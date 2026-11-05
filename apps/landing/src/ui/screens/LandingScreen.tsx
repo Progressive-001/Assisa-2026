@@ -12,13 +12,11 @@ import TrustSection from '../organisms/TrustSection'
 import { usePageTitle } from '../../app/router'
 import { useToast } from '../../app/toast'
 
-// The questions people ask before they click: trying first, data, systems, time, hardware.
+// The questions people ask before they click: trying first, data, systems, hardware. The rest are on /faq.
 const HOME_FAQS = [
   'Can we try Assisa before we commit?',
   'What about national ID numbers, PINs and passwords?',
   'Does Assisa replace our core or case-management system?',
-  'What if we have no API ready?',
-  'What does the pilot cost us in staff time?',
   'Do we need new hardware?',
 ]
 
@@ -40,7 +38,7 @@ export default function LandingScreen() {
       <FaqSection
         items={HOME_FAQS.map((q) => FAQS.find((f) => f.q === q)!)}
         title="Questions before you try."
-        lede="Straight answers on trying Assisa, your data, your systems and your team’s time."
+        lede="Straight answers. More on the FAQ page."
         more
       />
     </>

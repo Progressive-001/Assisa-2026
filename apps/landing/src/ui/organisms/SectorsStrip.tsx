@@ -9,7 +9,7 @@ export default function SectorsStrip() {
   return (
     <div className="sectors" aria-label="Who Assisa is for">
       <div className="wrap sectors-in">
-        <p className="sectors-label">One assisted-service layer for every institution that runs on forms</p>
+        <p className="sectors-label">For every institution that runs on forms</p>
         <ul className="sectors-list">
           <li className="is-first"><Link to={`/solutions/${first.slug}`}>{first.name} <span>First pilot</span></Link></li>
           <li className="sectors-next" aria-hidden="true">Next <ArrowIcon /></li>

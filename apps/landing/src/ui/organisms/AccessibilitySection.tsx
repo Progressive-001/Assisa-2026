@@ -97,7 +97,7 @@ export default function AccessibilitySection() {
       <div className="wrap">
         <SectionHead
           title="Works for every customer."
-          lede="Voice, text, touch or staff help: the customer chooses. Designed with older customers, low literacy and disability in mind, and tested with them before any pilot."
+          lede="Voice, text, touch or staff help. The customer chooses."
         />
 
         <div ref={spotRef} className="modes spot" role="group" aria-label="Accessibility and language support">
@@ -113,7 +113,7 @@ export default function AccessibilitySection() {
                 </div>
               ))}
             </div>
-            <p className="mode-p mode-foot">The customer can switch mid-way, and declining technology is never penalised. The institution’s normal route always remains.</p>
+            <p className="mode-p mode-foot">They can switch at any time, and the normal route is always there.</p>
           </article>
 
           <article className="mode mode-dark" {...cardProps(1)}>
@@ -127,8 +127,8 @@ export default function AccessibilitySection() {
                 </li>
               ))}
             </ul>
-            <p className="mode-p">English comes first, and is validated in the pilot. Each other language goes live only after native speakers test it: listening, names, numbers, dates and understanding.</p>
-            <blockquote className="mode-quote">We won’t advertise a language we haven’t proven. A misunderstood amount or date is worse than no voice at all.</blockquote>
+            <p className="mode-p">English first. Each other language goes live only after native speakers have tested it.</p>
+            <blockquote className="mode-quote">A misheard amount is worse than no voice at all.</blockquote>
           </article>
         </div>
       </div>

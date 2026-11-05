@@ -28,7 +28,7 @@ export default function PilotTeaser() {
       <div className="wrap">
         <SectionHead
           title="Start with a small pilot."
-          lede="2–3 branches, on the devices they already have, measured against your current process. Then you decide."
+          lede="Measured against your current process. Then you decide."
         />
 
         <div ref={ref} className={`tile pt${inView ? ' is-in' : ''}`}>
@@ -64,7 +64,7 @@ export default function PilotTeaser() {
           </div>
 
           <div className="pt-foot">
-            <p>Targets are measured against an agreed baseline. If Assisa does not beat it, we revise or stop.</p>
+            <p>If Assisa doesn’t beat your baseline, we change it or stop.</p>
             <div className="pt-actions">
               <Link className="pt-link" to="/pilot">See the full pilot programme <ArrowIcon /></Link>
               <Link className="btn btn-primary" to="/contact">Discuss a pilot <ArrowIcon /></Link>

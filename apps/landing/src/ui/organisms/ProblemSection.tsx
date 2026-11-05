@@ -14,7 +14,7 @@ const PROBLEMS: Problem[] = [
     id: 'who',
     label: 'Who struggles',
     title: 'People the form excludes',
-    body: 'The form assumes everyone can read, write and navigate the formal language of institutional forms. Many customers can’t.',
+    body: 'Forms assume everyone reads and writes formal language with ease. Many customers can’t.',
     detail: (
       <ul className="pc-chips">
         <li>Elderly customers</li>
@@ -30,7 +30,7 @@ const PROBLEMS: Problem[] = [
     id: 'cost',
     label: 'What it costs',
     title: 'Time, errors, rework',
-    body: 'Staff end up hand-completing paperwork instead of resolving the issue.',
+    body: 'Staff fill in paperwork instead of solving the problem.',
     detail: (
       <ul className="pc-list">
         <li>Longer service times</li>
@@ -47,9 +47,9 @@ const PROBLEMS: Problem[] = [
     body: '',
     detail: (
       <ol className="pc-flow">
-        <li><b>The institution</b><span>keeps control of what information it requires.</span></li>
-        <li><b>The customer</b><span>simply explains what they need, in their own words.</span></li>
-        <li><b>Assisa</b><span>translates between the two, and proves what was confirmed.</span></li>
+        <li><b>The institution</b><span>decides what information it needs.</span></li>
+        <li><b>The customer</b><span>explains in their own words.</span></li>
+        <li><b>Assisa</b><span>connects the two, and records what was confirmed.</span></li>
       </ol>
     ),
   },
@@ -63,8 +63,7 @@ export default function ProblemSection() {
       <div className="wrap">
         <h2>Forms stop people getting help.</h2>
         <p className="lede" style={{ maxWidth: 760 }}>
-          A customer may know exactly what they need, <i>“₦50,000 was deducted from my account and I did not authorise it”</i>,
-          and still be handed a form asking for categories, dates, reference numbers and formal descriptions before anyone can help.
+          The customer knows what happened: <i>“₦50,000 left my account and I didn’t authorise it.”</i> The form still wants categories and codes first.
         </p>
 
         <StackedDeck
