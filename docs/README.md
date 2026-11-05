@@ -1,12 +1,12 @@
 # docs/
 
-Product documentation for Assisa. The current baseline is
-[`prd/Assisa_PRD_v1.2.md`](prd/Assisa_PRD_v1.2.md) — build and review against that
-version. Earlier PRDs are kept for history and are superseded.
+| Document | Purpose |
+|---|---|
+| [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | Decisions, architecture and what's next |
+| [DEPLOY_VERCEL.md](DEPLOY_VERCEL.md) | Deploying the website and the staff app to Vercel |
+| [voice/FOCUSED_LISTENING.md](voice/FOCUSED_LISTENING.md) | How Assisa follows the customer's voice and not the room |
+| [voice/NAMES_AND_SLOW_LINES.md](voice/NAMES_AND_SLOW_LINES.md) | Getting names right, and the voice on slow connections |
 
-- `prd/` — Product Requirements Documents (v1.2 current; v1.1 kept for history).
-- `deliverables/` — PRD addendum, MVP user stories + acceptance criteria, importable
-  backlog (Jira/Linear), and the one-page bank pilot summary (PDF).
-
-Note: deliverables predate PRD v1.2 on offline behaviour, language rollout, and identity
-handoff. Aligning them is **parked** until instructed — v1.2 wins wherever they differ.
+**Private documents** (PRDs, plans, business deliverables) live in `docs/private/`, which git
+ignores: they stay on the owner's computer and are never pushed. Keep a backup of that folder
+elsewhere (for example a shared drive).
