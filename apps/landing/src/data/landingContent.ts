@@ -28,7 +28,7 @@ export const STEPS: Step[] = [
   {
     n: '03',
     tab: 'Extract & complete',
-    tabText: 'AI pulls out amount, date and issue; asks only what is missing.',
+    tabText: 'Assisa pulls out amount, date and issue; asks only what is missing.',
     title: 'Extract & complete, ask only what is missing',
     body: 'Assisa pulls out the complaint type, amount, and date, and turns “yesterday” into an exact date to check. Anything unclear is asked again or entered by staff.',
     never: 'Guess a low-confidence critical value and present it as fact.',
@@ -57,7 +57,7 @@ export type FaqGroup = 'pilot' | 'product' | 'data' | 'customers'
 export const FAQ_GROUPS: { id: FaqGroup; title: string; lede: string }[] = [
   { id: 'pilot', title: 'The pilot.', lede: 'What a pilot asks of your team, and what it does not.' },
   { id: 'product', title: 'Your systems.', lede: 'How Assisa fits beside what you already run.' },
-  { id: 'data', title: 'AI, data and security.', lede: 'What the AI may do, and what it never touches.' },
+  { id: 'data', title: 'Assisa, data and security.', lede: 'What Assisa may do, and what it never touches.' },
   { id: 'customers', title: 'Customers and languages.', lede: 'How every customer can take part.' },
 ]
 
@@ -76,7 +76,7 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'data',
     q: 'What about national ID numbers, PINs and passwords?',
-    a: 'Assisa never asks for PINs, passwords, OTPs, BVNs or NINs. If a customer starts to share one, it is removed from the text before any AI step and they are gently warned. Spoken audio does reach the speech-to-text provider before that check, which is why voice is switched on only once you approve that provider. Identity checks stay in your own approved process, with your staff.',
+    a: 'Assisa never asks for PINs, passwords, OTPs, BVNs or NINs. If a customer starts to share one, it is removed from the text before Assisa reads it, and they are gently warned. Spoken audio does reach the speech-to-text provider before that check, which is why voice is switched on only once you approve that provider. Identity checks stay in your own approved process, with your staff.',
   },
   {
     group: 'pilot',
@@ -96,7 +96,7 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'data',
     q: 'Does Assisa decide whether a complaint is valid?',
-    a: 'No. AI organises the information; it never decides validity, refunds, eligibility, account changes or identity results. Staff review every request and the customer confirms it before anything is sent.',
+    a: 'No. Assisa organises the information; it never decides validity, refunds, eligibility, account changes or identity results. Staff review every request and the customer confirms it before anything is sent.',
   },
   {
     group: 'customers',

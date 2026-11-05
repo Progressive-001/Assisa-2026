@@ -4,7 +4,7 @@ import useInView from '../../lib/hooks/useInView'
 import usePrefersReducedMotion from '../../lib/hooks/usePrefersReducedMotion'
 
 // Illustrative, synthetic requests. This preview never submits to an institution.
-type Field = { label: string; value: string; status: 'AI suggested' | 'Needs confirmation' | 'Not provided'; heard?: string }
+type Field = { label: string; value: string; status: 'Assisa suggested' | 'Needs confirmation' | 'Not provided'; heard?: string }
 type Scenario = {
   id: string
   name: string
@@ -29,10 +29,10 @@ const SCENARIOS: Scenario[] = [
     ],
     intent: { label: 'Trace a failed transfer' },
     fields: [
-      { label: 'Type', value: 'Failed transfer', status: 'AI suggested', heard: 'never received it' },
-      { label: 'Amount', value: '₦12,500', status: 'AI suggested', heard: '₦12,500' },
+      { label: 'Type', value: 'Failed transfer', status: 'Assisa suggested', heard: 'never received it' },
+      { label: 'Amount', value: '₦12,500', status: 'Assisa suggested', heard: '₦12,500' },
       { label: 'Date', value: '26 Oct 2026', status: 'Needs confirmation', heard: 'Monday' },
-      { label: 'Channel', value: 'Mobile app', status: 'AI suggested', heard: 'mobile app' },
+      { label: 'Channel', value: 'Mobile app', status: 'Assisa suggested', heard: 'mobile app' },
       { label: 'Reference', value: 'Not provided', status: 'Not provided' },
     ],
     readback: [
@@ -54,8 +54,8 @@ const SCENARIOS: Scenario[] = [
     ],
     intent: { label: 'Report an unauthorised debit' },
     fields: [
-      { label: 'Type', value: 'Unauthorised transaction', status: 'AI suggested', heard: 'did not authorise it' },
-      { label: 'Amount', value: '₦50,000', status: 'AI suggested', heard: '₦50,000' },
+      { label: 'Type', value: 'Unauthorised transaction', status: 'Assisa suggested', heard: 'did not authorise it' },
+      { label: 'Amount', value: '₦50,000', status: 'Assisa suggested', heard: '₦50,000' },
       { label: 'Date', value: '1 Nov 2026', status: 'Needs confirmation', heard: 'yesterday' },
       { label: 'Reference', value: 'Not provided', status: 'Not provided' },
     ],
@@ -77,8 +77,8 @@ const SCENARIOS: Scenario[] = [
     ],
     intent: { label: 'Report a card kept by an ATM' },
     fields: [
-      { label: 'Type', value: 'Card retained by ATM', status: 'AI suggested', heard: 'kept my card' },
-      { label: 'Location', value: 'Branch ATM', status: 'AI suggested', heard: 'ATM outside the branch' },
+      { label: 'Type', value: 'Card retained by ATM', status: 'Assisa suggested', heard: 'kept my card' },
+      { label: 'Location', value: 'Branch ATM', status: 'Assisa suggested', heard: 'ATM outside the branch' },
       { label: 'Date', value: '2 Nov 2026', status: 'Needs confirmation', heard: 'this morning' },
       { label: 'Reference', value: 'Not provided', status: 'Not provided' },
     ],
@@ -340,7 +340,7 @@ export default function HeroDemo({ showToast }: HeroDemoProps) {
               {intentShown ? (
                 <>
                   <span className="intent-v">{s.intent.label}</span>
-                  <span className="src">AI suggested</span>
+                  <span className="src">Assisa suggested</span>
                 </>
               ) : (
                 <span className="intent-wait">{understanding ? 'Understanding…' : 'Waiting for the customer'}</span>

@@ -44,7 +44,7 @@ function SaidToForm({ solution }: { solution: Solution }) {
 
 const SAFEGUARDS: Feature[] = [
   { key: 'confirm', icon: 'check', title: 'The customer confirms first', body: 'Nothing is sent until the customer has seen or heard it and said yes.' },
-  { key: 'secrets', icon: 'shield', title: 'No PIN, password or OTP', body: 'Never requested. If one is shared, it is removed before any AI step.' },
+  { key: 'secrets', icon: 'shield', title: 'No PIN, password or OTP', body: 'Never requested. If one is shared, it is removed before Assisa reads it.' },
   { key: 'honest', icon: 'flag', title: 'Honest status', body: '“Submitted” appears only when your system acknowledges it.' },
 ]
 
@@ -121,7 +121,7 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
       <PageEnd
         next={
           isPilot
-            ? { title: 'Security & privacy', desc: 'What AI may do, and what it never touches.', to: '/security' }
+            ? { title: 'Security & privacy', desc: 'What Assisa may do, and what it never touches.', to: '/security' }
             : { title: 'Banking, the first pilot', desc: 'See how the first workflow is being proven.', to: '/solutions/banking' }
         }
         title={isPilot ? 'Map your first workflow.' : `Shape Assisa for ${solution.name.toLowerCase()}.`}
