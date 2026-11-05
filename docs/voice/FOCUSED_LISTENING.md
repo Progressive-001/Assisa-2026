@@ -1,6 +1,6 @@
 # Focused listening: how Assisa listens to the customer and not the room
 
-**Status:** first milestone built (November 2026). It follows [FOCUSED_LISTENING_PLAN.md](FOCUSED_LISTENING_PLAN.md) (the plan); section numbers below (§) refer to that plan.
+**Status:** first milestone built (November 2026). It follows the focused-listening plan (private: `docs/private/voice/FOCUSED_LISTENING_PLAN.md`); section numbers below (§) refer to that plan.
 
 **In one line:** many sounds reach the microphone, but Assisa now follows one voice, the customer's. Other voices, room noise and her own echo are left out before anything is transcribed. Speech that might not be the customer's counts only if it really answers the question.
 

@@ -27,7 +27,7 @@ _Last updated: 29 Oct 2026. Paste or upload this file to bring an AI assistant u
 - Raw audio is not kept by default.
 - All demo data is synthetic and labelled as such. No real customers, no invented results.
 
-**Source of truth:** [docs/prd/Assisa_PRD_v1.2.md](prd/Assisa_PRD_v1.2.md). Wherever another source differs, v1.2 wins. The files in `docs/deliverables/` predate v1.2, and updating them to match is on hold until requested.
+**Source of truth:** PRD v1.2 (`docs/private/prd/Assisa_PRD_v1.2.md`; private, kept on the owner's computer and never pushed). Wherever another source differs, v1.2 wins. The old deliverables in `docs/private/deliverables/` predate v1.2, and updating them to match is on hold until requested.
 
 ## 2. Repo layout
 
@@ -38,8 +38,8 @@ Assisa-2026/
 │  ├─ landing/         Marketing site: Vite + React 19 + TypeScript  ← where the work is
 │  └─ staff-app/       Staff console prototype (dev port 5174): app/ · features/ · ui/{atoms,molecules,organisms,screens} · styles/
 └─ docs/
-   ├─ prd/             PRD v1.2 (current), v1.1 (history)
-   └─ deliverables/    PRD addendum, user stories, Jira backlog, one-page bank pilot summary
+   ├─ voice/           how listening and names work
+   └─ private/         PRDs, plans, deliverables (git-ignored: on the owner's computer only)
 ```
 
 npm workspaces live at the root. The root has no `start` script.
@@ -146,18 +146,19 @@ npx tsc -b && npx oxlint src && npx vite build
 
 ## 6. Next up
 1. **Register the brand** (see §8): the CAC company name, trademarks, domains and social handles.
-2. **Review the [PRD v1.3 proposal](prd/Assisa_PRD_v1.3_proposal.md)**, which adds two things:
+2. **Review the PRD v1.3 proposal** (`docs/private/prd/Assisa_PRD_v1.3_proposal.md`), which adds two things:
    - **Printable form handoff:** Assisa fills the institution's own form, it's printed, and the customer signs it by hand. This is now Option 1 on the Product page.
    - **Form upload:** institutions add their forms by upload, and a person approves the field mapping.
 
    It also lists the business-model questions and a discovery checklist. A self-serve public version is parked.
 3. **Staff app prototype: built, with a conversational assistant and natural voice.** The customer talks with Assisa (voice, text or tap); staff watch the bank's form fill in. Speaking: OpenAI's expressive voice (default; paid per use, instructions for tone and a Nigerian English accent) or Google Gemini (free but only a few messages a day), no fallback voice; listening: OpenAI's gpt-transcribe (default), the browser's service, or Whisper (private). Automated tests never spend API credit (sound off, or VOICE_MOCK=1 practice mode). See `apps/staff-app/README.md`. Next: demos and usability sessions, then decide what a real backend needs.
 4. **Contact form:** it's a demo only and shows a toast. It needs a real endpoint before launch.
-5. **Bring `docs/deliverables/` in line with PRD v1.2**, which is on hold until requested.
+5. **Bring the old deliverables (`docs/private/deliverables/`) in line with PRD v1.2**, which is on hold until requested.
 6. **Deployment:** decide on hosting and set `VITE_STAFF_APP_URL` for each environment (see `apps/landing/.env.example`).
 
 ## 7. How to help well on this project
 - **The audience:** decision-makers at banks and other institutions (operations, compliance, security). Keep the language plain and concrete, and avoid hype.
+- **Private documents:** PRDs, plans and deliverables live in `docs/private/` (git-ignored). Never commit them or move them back into the tracked docs.
 - **Product claims:** every claim must match PRD v1.2. Never invent customers, results, certifications or integrations.
 - **Pages:** new or changed pages must use the five-part page system and follow the one-full-version rule.
 - **Code style:** keep components small and typed, use the atomic folders, and keep text in `data/` where it's shared. There are no new CSS frameworks; use the existing tokens from `@assisa/design-system`.
@@ -166,10 +167,10 @@ npx tsc -b && npx oxlint src && npx vite build
 ## 8. Brand name: Assisa
 **Final name: Assisa** (decided 5 Nov 2026), for the product and the company. It reads as "assist" + "-a": she assists, which fits Assisa speaking as "she". It replaced "Assista", which is already used by Assista AI (an AI-agent startup, assista.us); "Asista" (customer-support software, India) and "Assistra" (an AI product-management tool) are taken too.
 
-**Where it's used:** the repo name (`Assisa-2026`, renamed 5 Nov 2026), all site copy, page titles, the logo, the staff app, the design-system guide, the READMEs, the PRDs (`docs/prd/Assisa_PRD_*`) and the package names (`@assisa/*`). The "working name" notes are gone from the site.
+**Where it's used:** the repo name (`Assisa-2026`, renamed 5 Nov 2026), all site copy, page titles, the logo, the staff app, the design-system guide, the READMEs, the PRDs (`docs/private/prd/`) and the package names (`@assisa/*`). The "working name" notes are gone from the site.
 
 **Where "Assista" stays:**
-- the files in `docs/deliverables/`, which predate v1.2 and are kept as they are.
+- the old deliverables in `docs/private/deliverables/`, which predate v1.2 and are kept as they are.
 
 **Still to do (checks, not guarantees; not legal advice):**
 - a web search (Oct and Nov 2026) found no tech company named "Assisa"; the closest are **ASISA**, a Spanish health insurer (matters if we expand into healthcare), and a small Belgian company named ASSISA;

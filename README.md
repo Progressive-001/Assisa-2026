@@ -87,18 +87,17 @@ Both apps deploy to Vercel from `main`. Setup, environment variables and checks 
 
 | Document | Purpose |
 |---|---|
-| [PRD v1.2](docs/prd/Assisa_PRD_v1.2.md) | Product requirements: the current baseline |
-| [PRD v1.3 proposal](docs/prd/Assisa_PRD_v1.3_proposal.md) | Printable-form handoff and form upload (proposed) |
 | [Project context](docs/PROJECT_CONTEXT.md) | Decisions, architecture and what's next |
-| [Landing claims audit](docs/landing-claims-audit.md) | Every public claim checked against the PRD |
 | [Deployment guide](docs/DEPLOY_VERCEL.md) | Vercel setup for both apps |
+| [Focused listening](docs/voice/FOCUSED_LISTENING.md) | How Assisa follows the customer's voice in a busy branch |
+| [Names and slow lines](docs/voice/NAMES_AND_SLOW_LINES.md) | Getting names right, and a smooth voice on slow connections |
 
-Earlier deliverables (user stories, backlog, executive summary) are in [`docs/deliverables`](docs/deliverables) and predate PRD v1.2.
+Product requirements, plans and business documents are kept privately, outside this repository.
 
 ## Contributing
 
 1. Branch from `main` and open a pull request.
-2. Keep product claims in line with PRD v1.2: no invented customers, results or certifications.
+2. Keep product claims in line with the product requirements: no invented customers, results or certifications.
 3. Use synthetic data only. No real customer data, bank integrations or identity providers until a pilot agreement says so.
 4. Make sure the CI checks pass.
 

@@ -20,3 +20,6 @@ dist-ssr/
 
 # Vercel (build output and the CLI's project link)
 .vercel/
+
+# Private documents (PRDs, plans, deliverables): kept on this laptop, never pushed
+docs/private/
