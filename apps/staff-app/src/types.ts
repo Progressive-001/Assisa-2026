@@ -66,6 +66,9 @@ export type FieldValue = {
   /** A critical detail changed after it was first given (by the customer or staff): the read-back
    *  names it and the customer must confirm it before anything is sent. */
   corrected?: boolean
+  /** The customer's name only: the title they gave with it ("Chief", "Mrs"), to address them by.
+   *  Kept apart, so the form's name field holds the name alone. */
+  title?: string
   by?: string
   at: number
 }

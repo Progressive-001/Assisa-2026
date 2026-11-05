@@ -3,6 +3,7 @@ import { fieldDef } from '../../data/workflow'
 import type { AssistedRequest, ChatMessage, FieldValue, IdentityState } from '../../types'
 import { afterIdentity, type Turn } from '../assistant/agent'
 import { sourceLabel, withCorrection } from './fields'
+import { splitTitle } from '../language/names'
 
 let messageId = 1
 
@@ -22,6 +23,12 @@ export function addAudit(r: AssistedRequest, actor: string, action: string, deta
 export function withValue(r: AssistedRequest, key: string, given: Omit<FieldValue, 'at' | 'by'>, actor: string): AssistedRequest {
   const def = fieldDef(key)
   const before = r.values[key]
+  // A title given with the name ("Chief Nwaeze"), however it came, is kept apart from the name.
+  if (key === 'customerName' && given.value) {
+    const split = splitTitle(given.value)
+    const title = split.title ?? given.title ?? before?.title
+    given = { ...given, value: split.name, ...(title ? { title } : {}) }
+  }
   // A staff change to a verified detail stays verified: staff checked it against the bank's record.
   const value = withCorrection(def, before, before?.verified && given.source === 'staff' ? { ...given, verified: true } : given)
   const same =
@@ -33,7 +40,8 @@ export function withValue(r: AssistedRequest, key: string, given: Omit<FieldValu
     before.confidence === value.confidence &&
     before.heard === value.heard &&
     before.corrected === value.corrected &&
-    before.verified === value.verified
+    before.verified === value.verified &&
+    before.title === value.title
   if (same) return r
   let next: AssistedRequest = {
     ...r,
@@ -82,6 +90,13 @@ export function resolveIdentity(r: AssistedRequest, actor: string): AssistedRequ
   return addAudit(next, actor, 'Name reviewed with the customer', `Name on the form: ${r.values.customerName?.value ?? ''}`)
 }
 
+/** "Said back and confirmed first time", "Confirmed after 1 correction", "Typed by the customer after 2 corrections". */
+export function nameTries({ tries, typed }: NonNullable<Turn['nameConfirmed']>): string {
+  const after = tries ? ` after ${tries} ${tries === 1 ? 'correction' : 'corrections'}` : ''
+  if (typed) return `Typed by the customer${after}`
+  return tries ? `Confirmed${after}` : 'Said back and confirmed first time'
+}
+
 /** Apply one turn of the conversation. */
 export function applyTurn(r: AssistedRequest, turn: Turn): AssistedRequest {
   let next = r
@@ -111,6 +126,8 @@ export function applyTurn(r: AssistedRequest, turn: Turn): AssistedRequest {
   // Listening wasn't sure the words were the customer's, and they didn't answer the question (no content kept).
   if (turn.unclear) next = addAudit(next, 'Assisa assistant', 'Asked the customer to repeat', 'The speech was unclear or in another voice')
   if (turn.unclear !== undefined) next = { ...next, unclearHeard: turn.unclear }
+  // How many tries the name took (never the name), to check names come out right within two tries.
+  if (turn.nameConfirmed) next = addAudit(next, 'Assisa assistant', 'Name confirmed', nameTries(turn.nameConfirmed))
   next = { ...next, phase: turn.phase, asking: 'asking' in turn ? turn.asking ?? null : next.asking }
   return addMessages(next, 'assistant', turn.say, turn.readback)
 }
