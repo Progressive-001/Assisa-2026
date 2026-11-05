@@ -333,6 +333,9 @@ textarea.input{resize:vertical;line-height:1.5}
   .msg-avatar.is-customer svg{width:24px}
 }
 .msg-live{opacity:.65;font-style:italic}
+/* Turning the customer's recording into text: a soft band of light passes over their bubble */
+.msg-live.is-reading{background-image:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.2) 50%,transparent 70%);background-size:250% 100%;animation:msgIn .32s cubic-bezier(.2,.8,.2,1) both,bubbleShine 1.3s linear infinite}
+@keyframes bubbleShine{from{background-position:120% 0}to{background-position:-20% 0}}
 /* Messages arrive one at a time, with a soft rise, and a typing indicator while the next is composed. */
 .msg{animation:msgIn .32s cubic-bezier(.2,.8,.2,1) both}
 @keyframes msgIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
@@ -446,6 +449,9 @@ button.cf-value:hover{background:#f5f7fa}
 button.cf-tick:hover i{background:#eef0f3}
 .cf-box.is-asked{background:#e6f7f9;box-shadow:0 0 0 2px #02b8cc}
 .cf-box.is-check{background:#fff4e2;box-shadow:0 0 0 2px #e8a13a}
+/* While Assisa reads the customer's words, the box about to fill shimmers (YouTube-style) */
+.cf-box.is-filling .cf-value,.cf-box.is-filling .cf-ticks{border-radius:4px;background:linear-gradient(90deg,#dceff2 0%,#f3fbfc 45%,#dceff2 90%);background-size:200% 100%;animation:cfShimmer 1.2s linear infinite}
+@keyframes cfShimmer{from{background-position:100% 0}to{background-position:-100% 0}}
 .cf-declare{margin-top:8px}
 .cf-confirm{margin-top:6px;font-weight:590;color:#8a5a00}
 .cf-confirm.is-on{color:#1a7a33}
@@ -702,7 +708,7 @@ button:hover .arrow-icon,button:focus-visible .arrow-icon,a:hover .arrow-icon,a:
   .guest-endbar{left:12px;right:12px;transform:none;justify-content:space-between;animation:none}
 }
 @keyframes geSheet{from{transform:translateY(100%)}to{transform:none}}
-@media (prefers-reduced-motion:reduce){.cf-live .cf-pop,.ge-overlay,.ge-card,.guest-endbar{animation:none}.ge-check svg{animation:none;stroke-dashoffset:0}.scenario{transition:none}}
+@media (prefers-reduced-motion:reduce){.cf-live .cf-pop,.ge-overlay,.ge-card,.guest-endbar,.cf-box.is-filling .cf-value,.cf-box.is-filling .cf-ticks,.msg-live.is-reading{animation:none}.ge-check svg{animation:none;stroke-dashoffset:0}.scenario{transition:none}}
 
 /* The conversation scrolls inside its own area, with our rail beside it. */
 .chat-scroll{flex:1;display:flex;flex-direction:column}

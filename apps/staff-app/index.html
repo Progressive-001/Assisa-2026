@@ -15,9 +15,32 @@
         document.documentElement.style.colorScheme = t
       })()
     </script>
+    <style>
+      /* First-load skeleton: a top bar and the welcome card's shape, shimmering, until the app's code
+         arrives and replaces it (React clears #root). Matters most for guests on slow mobile lines. */
+      html[data-theme="dark"]{background:#08090a}
+      html[data-theme="light"]{background:#f6f7f9}
+      .boot{--b:rgb(255 255 255 / .06);--s:rgb(255 255 255 / .11);min-height:100svh;padding:0 16px}
+      html[data-theme="light"] .boot{--b:rgb(15 23 42 / .06);--s:rgb(15 23 42 / .11)}
+      .boot i{display:block;border-radius:8px;background:linear-gradient(90deg,var(--b) 0%,var(--s) 45%,var(--b) 90%) 0 0/200% 100%;animation:bootShine 1.3s linear infinite}
+      @keyframes bootShine{from{background-position:100% 0}to{background-position:-100% 0}}
+      .boot-bar{display:flex;align-items:center;gap:16px;height:60px;max-width:1200px;margin:0 auto}
+      .boot-bar .b1{width:96px;height:24px}.boot-bar .b2{width:110px;height:34px;margin-left:auto;border-radius:99px}
+      .boot-main{max-width:720px;margin:clamp(32px,8vh,96px) auto 0;display:grid;justify-items:center;gap:16px}
+      .boot-main .av{width:64px;height:64px;border-radius:50%}
+      .boot-main .t{width:min(420px,80%);height:30px}.boot-main .l{width:min(560px,92%);height:16px}.boot-main .l.s{width:min(360px,70%)}
+      .boot-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%;margin-top:16px}
+      .boot-cards i{height:120px;border-radius:12px}
+      @media (max-width:640px){.boot-cards{grid-template-columns:1fr}.boot-cards i{height:76px}}
+      @media (prefers-reduced-motion:reduce){.boot i{animation:none}}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" role="status" aria-label="Loading">
+      <div class="boot-bar"><i class="b1"></i><i class="b2"></i></div>
+      <div class="boot-main"><i class="av"></i><i class="t"></i><i class="l"></i><i class="l s"></i>
+        <div class="boot-cards"><i></i><i></i><i></i></div></div>
+    </div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

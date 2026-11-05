@@ -349,68 +349,62 @@ main{overflow-x:clip}
 :root[data-theme="light"] .deck-card:is([data-depth="1"],[data-depth="2"],[data-depth="3"]){filter:none;background:var(--color-obsidian)}
 @media (min-width:981px){:root[data-theme="light"] .spot>[data-spot="off"]{filter:saturate(.7);opacity:.55}}
 
-/* ── Hero illustration: the branch scene ───────────────────────────────── */
-.scene{position:relative;margin:0;width:100%;max-width:700px;justify-self:end}
-.scene-art{display:block;width:100%;height:auto;filter:drop-shadow(0 30px 60px rgb(var(--shade) / calc(.5 * var(--shade-k))))}
-/* The room follows the theme: cool dusk in dark, warm daylight in light. The people never change. */
-.sc-wall-a{stop-color:#1f232a}.sc-wall-b{stop-color:#15181d}
-.sc-floor{fill:#101318}
-.sc-mullion{stroke:rgb(255 255 255 / .55);stroke-width:4}
-.sc-frame{fill:none;stroke:#2c323b;stroke-width:6}
-.sc-shadow{fill:rgb(0 0 0 / .35)}
-:root[data-theme="light"] .sc-wall-a{stop-color:#fbf4ea}
-:root[data-theme="light"] .sc-wall-b{stop-color:#f1e4d2}
-:root[data-theme="light"] .sc-floor{fill:#e6d5bf}
-:root[data-theme="light"] .sc-mullion{stroke:#fff}
-:root[data-theme="light"] .sc-frame{stroke:#fff}
-:root[data-theme="light"] .sc-shadow{fill:rgb(110 70 30 / .14)}
+/* ── Hero photos: two views of one branch, stacked like prints ─────────── */
+.hp{--peek:clamp(16px,2.4vw,30px);--back-t:translate(var(--peek),calc(-1 * var(--peek))) scale(.92);--back-f:brightness(.5) saturate(.7);
+  position:relative;margin:0;width:100%;max-width:840px;justify-self:end;display:grid;gap:16px}
+:root[data-theme="light"] .hp{--back-f:brightness(.9) saturate(.55) contrast(.92)}
+.hp-stack{position:relative;aspect-ratio:3/2;margin:var(--peek) var(--peek) 0 0}
+/* The blurred preview is the card's background, so the shape and colours show before the photo arrives */
+.hp-card{position:absolute;inset:0;border-radius:18px;overflow:hidden;transform-origin:100% 0;
+  background:var(--color-obsidian) center/cover no-repeat;
+  box-shadow:0 30px 70px -24px rgb(var(--shade) / calc(.7 * var(--shade-k)))}
+.hp-card img{display:block;width:100%;height:100%;object-fit:cover;transition:opacity .5s ease}
+.hp-card[data-loaded="false"] img{opacity:0}
+/* While the photo loads, a soft band of light sweeps across the blurred preview (YouTube-style) */
+.hp-shine{position:absolute;inset:0;pointer-events:none;overflow:hidden;transition:opacity .5s ease}
+.hp-shine::before{content:"";position:absolute;inset:0;transform:translateX(-100%);
+  background:linear-gradient(100deg,transparent 20%,rgb(255 255 255 / .16) 50%,transparent 80%);animation:hpShine 1.4s ease-in-out infinite}
+.hp-card[data-loaded="true"] .hp-shine{opacity:0}
+.hp-card[data-loaded="true"] .hp-shine::before{animation:none}
+@keyframes hpShine{to{transform:translateX(100%)}}
+.hp-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgb(var(--ov) / .1)}
+.hp-card[data-pos="front"]{z-index:2}
+.hp-card[data-pos="front"]::after{background:linear-gradient(90deg,transparent,rgba(240,255,106,.9) 50%,transparent) 50% 0/60% 1px no-repeat}
+.hp-card[data-pos="back"]{z-index:1;transform:var(--back-t);filter:var(--back-f)}
+/* The swap: the front photo steps aside and drops behind; the other comes forward */
+.hp-stack.is-live .hp-card[data-pos="front"]{animation:hpToFront .9s cubic-bezier(.2,.8,.2,1)}
+.hp-stack.is-live .hp-card[data-pos="back"]{animation:hpToBack .9s cubic-bezier(.2,.8,.2,1)}
+@keyframes hpToFront{from{transform:var(--back-t);filter:var(--back-f);z-index:2}to{transform:none;filter:none;z-index:2}}
+@keyframes hpToBack{
+  from{transform:none;filter:none;z-index:3}
+  45%{transform:translate(-4%,5%) scale(.95) rotate(-1.2deg);z-index:3}
+  46%{z-index:1}
+  to{transform:var(--back-t);filter:var(--back-f);z-index:1}}
+/* An honest label: the photos show how a branch could work, not a live bank */
+.hp-chip{position:absolute;z-index:4;left:14px;bottom:14px;display:flex;align-items:center;gap:7px;padding:5px 10px;border-radius:999px;
+  font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#e5e5e6;
+  background:rgb(8 9 10 / .6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.hp-chip i{width:6px;height:6px;border-radius:50%;background:#e4f222}
 
-/* Gentle loops: the iPad listens, words travel, the form fills, the confirm bar appears */
-.sc-wave rect{transform-box:fill-box;transform-origin:center;animation:scWave 1.1s ease-in-out infinite}
-@keyframes scWave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
-.sc-speech path{opacity:0;animation:scSpeak 2.4s ease-out infinite}
-.sc-speech path:nth-child(2){animation-delay:.25s}.sc-speech path:nth-child(3){animation-delay:.5s}
-@keyframes scSpeak{0%{opacity:0}20%{opacity:.95}70%,100%{opacity:0}}
-.sc-beam-path{animation:scBeam 1.2s linear infinite}
-@keyframes scBeam{to{stroke-dashoffset:-18}}
-.sc-fill{transform-box:fill-box;transform-origin:left center;transform:scaleX(0);animation:scFill 9s ease-in-out infinite}
-.sc-fill-1{animation-delay:.5s}.sc-fill-2{animation-delay:1s}.sc-fill-3{animation-delay:1.5s}
-@keyframes scFill{0%,12%{transform:scaleX(0)}22%,88%{transform:scaleX(1)}96%,100%{transform:scaleX(0)}}
-.sc-confirm{opacity:0;animation:scConfirm 9s ease-in-out infinite}
-@keyframes scConfirm{0%,40%{opacity:0;transform:translateY(3px)}48%,88%{opacity:1;transform:none}96%,100%{opacity:0}}
+/* The two tabs: a progress line on top sets the pace and pauses while the visitor hovers or focuses */
+.hp-tabs{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-right:var(--peek)}
+.hp-tab{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:0 0 2px;border:0;background:none;font:inherit;text-align:left;color:var(--color-fog);cursor:pointer;opacity:.72;transition:opacity 200ms ease}
+.hp-tab:hover,.hp-tab[aria-pressed="true"]{opacity:1}
+.hp-tab:focus-visible{outline:2px solid var(--accent-ink);outline-offset:6px;border-radius:6px}
+.hp-track{order:-1;display:block;width:100%;height:2px;margin-bottom:10px;border-radius:2px;overflow:hidden;background:var(--color-graphite)}
+.hp-fill{display:block;height:100%;background:var(--accent-ink);transform-origin:left center;animation:hpFill 7s linear}
+@keyframes hpFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.hp:hover .hp-fill,.hp:focus-within .hp-fill{animation-play-state:paused}
+.hp-n{font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;color:var(--color-fog)}
+.hp-tab b{font-size:15px;font-weight:600;color:var(--color-paper)}
+.hp-line{font-size:13px;line-height:1.45}
 
-/* Floating notes over the scene */
-.scene-note{position:absolute;max-width:260px;padding:12px 14px;border-radius:14px;font-size:13.5px;line-height:1.45;color:var(--color-mist);
-  background:rgb(var(--page-rgb) / .82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  box-shadow:inset 0 0 0 1px var(--color-graphite),0 18px 40px -16px rgb(var(--shade) / calc(.6 * var(--shade-k)))}
-.scene-note mark{background:rgba(228,242,34,.22);color:var(--color-paper);border-radius:4px;padding:0 3px}
-.sn-k{display:flex;align-items:center;gap:7px;margin-bottom:5px;font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-fog)}
-.sn-k i{width:7px;height:7px;border-radius:50%;background:var(--color-acid-lime);box-shadow:0 0 8px rgba(228,242,34,.7)}
-.scene-said{top:4%;right:-2%;animation:scFloat 6s ease-in-out infinite}
-.scene-form{bottom:9%;left:-4%;animation:scFloat 6s ease-in-out -3s infinite}
-.scene-form b{display:block;color:var(--color-paper);font-size:15px;font-weight:600}
-.sn-sub{display:block;margin-top:2px;font-size:12.5px;color:var(--color-fog)}
-@keyframes scFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-/* Details travelling from the iPad into the form */
-.scene-chips{position:absolute;left:54%;top:50%;width:0;height:0}
-.sc-chip{position:absolute;left:0;top:0;white-space:nowrap;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:600;color:#0b0c0e;background:var(--color-acid-lime);box-shadow:0 6px 16px -6px rgba(228,242,34,.7);opacity:0;animation:scChip 9s ease-in-out infinite}
-.sc-chip.c2{animation-delay:.5s}.sc-chip.c3{animation-delay:1s}
-@keyframes scChip{0%,6%{opacity:0;transform:translate(10px,28px) scale(.9)}12%{opacity:1}22%{opacity:1;transform:translate(-54px,-30px) scale(1)}28%,100%{opacity:0;transform:translate(-70px,-36px) scale(.9)}}
-.scene-cap{position:absolute;right:6%;bottom:0;font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-fog)}
-
-@media (max-width:980px){.scene{justify-self:center;margin-top:12px}}
-@media (max-width:640px){
-  .scene{display:grid;gap:10px}
-  .scene-note{position:static;max-width:none;animation:none;font-size:13px}
-  .scene-chips{display:none}
-  .scene-cap{position:static;text-align:right}
-}
+@media (max-width:980px){.hp{justify-self:center;max-width:720px;margin-top:8px}}
+@media (max-width:640px){.hp-tabs{gap:14px}.hp-line{font-size:12.5px}.hp-chip{left:10px;bottom:10px;font-size:10px}}
 @media (prefers-reduced-motion:reduce){
-  .sc-wave rect,.sc-speech path,.sc-beam-path,.scene-note{animation:none}
-  .sc-speech path{opacity:.8}
-  .sc-fill{animation:none;transform:none}
-  .sc-confirm{animation:none;opacity:1}
-  .sc-chip{display:none}
+  .hp-stack.is-live .hp-card{animation:none}
+  .hp-fill{animation:none}
+  .hp-shine::before{animation:none;transform:none;background:rgb(255 255 255 / .06)}
 }
 
 /* The live preview now has its own section */

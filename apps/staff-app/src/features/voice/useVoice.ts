@@ -21,6 +21,8 @@ import type { VoiceSettings } from './types'
 
 export const canSpeak = typeof window !== 'undefined' && typeof AudioContext !== 'undefined'
 export const canListen = canBrowserListen || canRecord
+/** Shown in the customer's bubble while their recording is turned into text. */
+export const UNDERSTANDING = 'Understanding…'
 
 /** The voice streams from the internet; a few seconds to start is normal (the typing dots cover it).
  *  On a slow line it can take much longer: she waits rather than skip the line. */
@@ -172,7 +174,7 @@ export function useVoice() {
           setHearing(false)
           if (stopEars.current === recording.stop) stopEars.current = null
           if (!turn) return along?.onNothing?.()
-          setInterim('Understanding…')
+          setInterim(UNDERSTANDING)
           const text = cleanTranscript(await toText(turn.audio))
           if (text) {
             listeningPause.set(null)
