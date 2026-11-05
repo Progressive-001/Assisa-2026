@@ -1,6 +1,6 @@
 import ArrowIcon from '../atoms/ArrowIcon'
 import { TRY_DEMO_URL } from '../../app/config'
-import BranchScene from './BranchScene'
+import HeroPhotos from './HeroPhotos'
 
 export default function HeroSection() {
   return (
@@ -27,7 +27,7 @@ export default function HeroSection() {
             <p className="hero-note">Assisa is a working name and is now preparing its first pilot.</p>
           </div>
 
-          <BranchScene />
+          <HeroPhotos />
         </div>
       </div>
     </div>

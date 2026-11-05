@@ -21,6 +21,10 @@ export default function ComplaintForm({ request, mode, onEdit }: Props) {
   const live = mode === 'live'
   const canEdit = live && !!onEdit && request.status === 'draft'
   const asked = request.phase === 'ask' ? request.asking?.key : undefined
+  // While Assisa reads the customer's latest message, the box it's about to fill shimmers:
+  // the box she asked about, the name, or the description while the customer tells what happened.
+  const next = request.phase === 'name' ? 'customerName' : request.phase === 'story' ? 'description' : undefined
+  const filling = live && request.pending ? (asked ?? next) : undefined
   const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version
   const printed = [...request.audit].reverse().find((e) => e.action === 'Printed the form' || e.action === 'Reprinted the form')
 
@@ -28,6 +32,7 @@ export default function ComplaintForm({ request, mode, onEdit }: Props) {
     const v = request.values[key]
     return [
       key === asked ? 'is-asked' : '',
+      key === filling ? 'is-filling' : '',
       needsCheck(fieldDef(key), v) ? 'is-check' : '',
       live && v?.source === 'ai-inferred' && !v.checked ? 'is-ai' : '',
       !v?.value && !v?.skipped ? 'is-empty' : '',

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
-import { canListen, canSpeak, useVoice, type OnHeard } from '../../features/voice/useVoice'
+import { canListen, canSpeak, UNDERSTANDING, useVoice, type OnHeard } from '../../features/voice/useVoice'
 import { focusOn, forgetVoices } from '../../features/voice/focus/session'
 import VoiceAudition from './VoiceAudition'
 import GuestAvatar from '../atoms/GuestAvatar'
@@ -340,7 +340,7 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
   )
   if (request.pending) lines.push({ key: 'pending', from: 'customer', body: request.pending })
   if (typing || request.pending) lines.push({ key: 'typing', from: 'assistant', className: 'msg-typing', label: 'Assisa is typing', body: <><i /><i /><i /></> })
-  if (voice.listening && (voice.interim || (!typing && !voice.speaking))) lines.push({ key: 'live', from: 'customer', className: 'msg-live', body: voice.interim || 'Listening…' })
+  if (voice.listening && (voice.interim || (!typing && !voice.speaking))) lines.push({ key: 'live', from: 'customer', className: voice.interim === UNDERSTANDING ? 'msg-live is-reading' : 'msg-live', body: voice.interim || 'Listening…' })
   // Whose picture shows the sound wave: Assisa's latest message while she speaks, or the
   // customer's latest line while they speak. Nobody talking, no wave.
   const lastFrom = (from: Who) => lines.findLastIndex((l) => l.from === from && l.key !== 'typing')
