@@ -1,0 +1,50 @@
+# Runs on every pull request and on main: stylesheet format, lint, tests and both builds.
+# No API keys are set here; the tests call no outside services and spend nothing.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Install scripts are skipped: none are needed to lint, test or build
+      # (they fetch native AI runtimes that only the browser build replaces).
+      - name: Install
+        run: npm ci --ignore-scripts
+
+      - name: Stylesheet format
+        run: npm run format:css -- --check
+
+      - name: Lint
+        run: |
+          npm run lint --workspace=@assisa/landing
+          npm run lint --workspace=@assisa/staff-app
+
+      - name: Tests
+        run: npm test --workspace=@assisa/staff-app
+
+      - name: Build the website
+        run: npm run build:landing
+
+      - name: Build the staff app
+        run: npm run build:staff-app
