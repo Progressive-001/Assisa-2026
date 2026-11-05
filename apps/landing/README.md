@@ -1,8 +1,8 @@
-# @assista/landing — Landing / Pilot Pitch Page
+# @assisa/landing — Landing / Pilot Pitch Page
 
 **Status: BUILT (v0.1, 28 Oct 2026) — build step 2, on our stack.**
 
-Vite + React + TypeScript. Shared tokens come from `@assista/design-system`
+Vite + React + TypeScript. Shared tokens come from `@assisa/design-system`
 (`design-system/`); this app must never redefine brand colours or fonts locally.
 
 ```bash

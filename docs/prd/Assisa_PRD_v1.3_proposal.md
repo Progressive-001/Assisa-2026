@@ -1,6 +1,6 @@
 # PRD v1.3 proposal: printable form handoff and form upload
 
-**Status:** Proposal, 30 Oct 2026. Not yet part of the baseline. [PRD v1.2](Assista_PRD_v1.2.md) stays the source of truth until this is approved and merged into it.
+**Status:** Proposal, 30 Oct 2026. Not yet part of the baseline. [PRD v1.2](Assisa_PRD_v1.2.md) stays the source of truth until this is approved and merged into it.
 
 **What this changes:** two additions. Everything else in v1.2 stays as it is:
 - staff-assisted service in the branch;

@@ -13,7 +13,7 @@ This revision incorporates the sensitive-identity handling requirements and clos
 - **Initial form factor:** responsive web application used by trained bank staff on an existing bank laptop, desktop, or tablet.
 - **MVP workflow:** one bank-approved complaint intake workflow. Select the exact complaint type after discovery; unauthorized-transaction complaints are a candidate, not an assumed final choice.
 - **Customer interaction:** staff-assisted voice, text, and touch; customer confirmation is required before submission.
-- **Identity data:** BVN/NIN verification is not part of Assista's ordinary AI conversation pipeline. Use only a bank-approved secure handoff when a workflow requires identity verification.
+- **Identity data:** BVN/NIN verification is not part of Assisa's ordinary AI conversation pipeline. Use only a bank-approved secure handoff when a workflow requires identity verification.
 - **Language:** English is the engineering baseline. Nigerian Pidgin and relevant local languages are tested during discovery and enabled for a pilot only when accuracy and customer comprehension meet agreed thresholds.
 - **Integration:** prototype against synthetic data and a mock adapter. A live pilot uses only a bank-approved handoff: secure structured export or authorized API, as selected by the bank.
 - **Network:** the MVP is online-only. It must fail safely and must never claim submission without a downstream acknowledgement.
@@ -22,8 +22,7 @@ This revision incorporates the sensitive-identity handling requirements and clos
 ## 1. Product Overview
 
 ### Working Product Name
-**Assista**  
-*Working name only. Final brand name will be decided later.*
+**Assisa**  
 
 ### Product Category
 B2B SaaS / Accessibility / Assisted-Service Infrastructure
@@ -104,7 +103,7 @@ Customer
 → Staff
 → Institution
 
-### Assista
+### Assisa
 
 Customer
 → Conversation
@@ -127,7 +126,7 @@ The first version will focus on:
 
 The platform will allow bank staff to assist customers in creating a structured complaint without forcing the customer to manually complete the entire complaint form. MVP includes one complaint workflow selected after research with the pilot bank; an unauthorized-transaction complaint is a candidate, not a fixed assumption.
 
-**Identity-data boundary for MVP:** Assista may collect ordinary complaint details required by the bank's approved process, but it must not independently collect or verify BVN or NIN. If a workflow requires a sensitive identifier or formal identity verification, the product must hand off to the bank's approved secure interface or staff-controlled process. The MVP should not send BVN/NIN to AI services or store them in general conversation records.
+**Identity-data boundary for MVP:** Assisa may collect ordinary complaint details required by the bank's approved process, but it must not independently collect or verify BVN or NIN. If a workflow requires a sensitive identifier or formal identity verification, the product must hand off to the bank's approved secure interface or staff-controlled process. The MVP should not send BVN/NIN to AI services or store them in general conversation records.
 
 ### Example
 
@@ -252,7 +251,7 @@ The workflow must show a clear consent/notice step and an identity gate before c
 
 1. Staff signs in through the approved staff authentication method.
 2. Staff selects **New Assisted Request** and the configured complaint workflow.
-3. Assista displays a short, bank-approved notice explaining the purpose of assistance, what information will be captured, how voice/text processing works, and what alternatives are available.
+3. Assisa displays a short, bank-approved notice explaining the purpose of assistance, what information will be captured, how voice/text processing works, and what alternatives are available.
 4. The customer provides the acknowledgement or consent required by the bank-approved process. Do not assume consent is the sole lawful basis for every processing activity; the institution's privacy/legal review determines the appropriate notice and legal basis.
 5. If the customer declines voice processing, offer an accessible text/touch or staff-assisted alternative without penalizing the customer.
 
@@ -263,8 +262,8 @@ The workflow checks its configuration to determine whether the bank requires an 
 - If no identity check is required for this workflow, continue to the complaint conversation.
 - If an identity check is required, staff routes the customer to the bank-approved identity-verification interface or staff-controlled procedure.
 - BVN/NIN entry must not appear as an ordinary conversational field and must not be sent to the ordinary generative-AI pipeline.
-- Where the approved integration supports it, Assista receives only a minimal result (for example, verified, not verified, pending, or an opaque scoped reference).
-- If no approved route is available, staff follows the bank's existing process. Assista must not invent a verification method or claim that verification succeeded.
+- Where the approved integration supports it, Assisa receives only a minimal result (for example, verified, not verified, pending, or an opaque scoped reference).
+- If no approved route is available, staff follows the bank's existing process. Assisa must not invent a verification method or claim that verification succeeded.
 
 ## Step 2: understand the request
 
@@ -302,7 +301,7 @@ The system must not invent missing values. Uncertain critical values must be ask
 
 ## Step 5: read back and confirm
 
-Assista presents or reads back the information that will be submitted. Critical fields include, where applicable, complaint category, transaction amount, date, and requested resolution.
+Assisa presents or reads back the information that will be submitted. Critical fields include, where applicable, complaint category, transaction amount, date, and requested resolution.
 
 The customer can confirm or correct the information. A confirmation is recorded for the fields and version of the request actually submitted. If an edit changes a critical field after confirmation, confirmation must be repeated.
 
@@ -318,7 +317,7 @@ The MVP may use one of these explicitly configured modes:
 2. **Pilot without an API:** staff reviews the structured output and transfers it into the bank's existing system using a bank-approved procedure. Any export must use the bank-approved format and secure channel.
 3. **Pilot with an API:** submit through an authorized, bank-approved integration in its approved environment.
 
-Assista must not represent a request as submitted merely because the user clicked Submit. It must receive an acknowledgement from the receiving workflow or clearly show **Not submitted / Pending**.
+Assisa must not represent a request as submitted merely because the user clicked Submit. It must receive an acknowledgement from the receiving workflow or clearly show **Not submitted / Pending**.
 
 ## Step 8: reference and outcome
 
@@ -360,7 +359,7 @@ Display or read the request back in plain language. Sensitive identifiers are ma
 
 ## Secure Identity Handoff
 
-BVN, NIN, and other identity-verification identifiers follow a separate bank-approved route. The route must be visually and technically separated from ordinary AI conversation processing. Where possible, Assista receives only the minimum verification status or a scoped opaque reference. If an authorized integration is unavailable, the bank's existing process is the fallback.
+BVN, NIN, and other identity-verification identifiers follow a separate bank-approved route. The route must be visually and technically separated from ordinary AI conversation processing. Where possible, Assisa receives only the minimum verification status or a scoped opaque reference. If an authorized integration is unavailable, the bank's existing process is the fallback.
 
 ---
 
@@ -721,11 +720,11 @@ BVN and NIN are not ordinary conversational fields. When an approved workflow re
 
 1. The interface explains the purpose of the identity check using bank-approved wording.
 2. The customer is routed to a bank-approved secure interface or staff-controlled verification process.
-3. The raw identifier bypasses Assista's ordinary generative-AI pipeline. If a permitted bank integration requires the value to pass through Assista, that exception must be explicitly documented, separately protected, approved by the bank, and reviewed before implementation; it is not the default design.
-4. Where supported, Assista receives only the minimum status or scoped opaque reference needed to continue.
-5. If the approved route is unavailable, ambiguous, or fails, Assista shows the exact state and staff follows the bank's existing process.
-6. Assista must never claim that BVN/NIN was verified without an authorized verification response.
-7. PINs, passwords, and OTPs are never requested by Assista.
+3. The raw identifier bypasses Assisa's ordinary generative-AI pipeline. If a permitted bank integration requires the value to pass through Assisa, that exception must be explicitly documented, separately protected, approved by the bank, and reviewed before implementation; it is not the default design.
+4. Where supported, Assisa receives only the minimum status or scoped opaque reference needed to continue.
+5. If the approved route is unavailable, ambiguous, or fails, Assisa shows the exact state and staff follows the bank's existing process.
+6. Assisa must never claim that BVN/NIN was verified without an authorized verification response.
+7. PINs, passwords, and OTPs are never requested by Assisa.
 8. Raw audio is not retained by default. Any speech provider's processing and retention behavior must be approved. If the required controls cannot be achieved, live voice intake is disabled and staff-assisted text/touch is used.
 9. If an identifier is unexpectedly detected in a transcript, quarantine and redact it before downstream LLM processing, logs, analytics, and review display. The team must not claim this control prevents upstream exposure unless the audio/transcription architecture proves it.
 
@@ -762,7 +761,7 @@ The architecture must physically separate ordinary conversation/AI processing fr
 
 ## Secure identity path
 
-When the configured workflow requires an identity check, the workflow engine routes the customer to the bank-approved secure identity interface or staff-controlled process. That route bypasses the ordinary AI extraction stage. Assista receives only the minimum approved verification status or opaque scoped reference needed to continue, where supported. Raw BVN/NIN values are not copied into ordinary request values or audit metadata by default.
+When the configured workflow requires an identity check, the workflow engine routes the customer to the bank-approved secure identity interface or staff-controlled process. That route bypasses the ordinary AI extraction stage. Assisa receives only the minimum approved verification status or opaque scoped reference needed to continue, where supported. Raw BVN/NIN values are not copied into ordinary request values or audit metadata by default.
 
 ## Implementation rules
 
@@ -846,7 +845,7 @@ The backend remains the core product regardless of device.
 
 # 22. Integration Strategy
 
-Assista must not assume every institution uses the same systems.
+Assisa must not assume every institution uses the same systems.
 
 ## Prototype
 
@@ -856,7 +855,7 @@ Assista must not assume every institution uses the same systems.
 
 ## Pilot integration decision
 
-The institution and Assista must choose and document one approved mode before the pilot:
+The institution and Assisa must choose and document one approved mode before the pilot:
 
 1. **Bank-controlled manual handoff:** staff reviews the structured output and enters it into the bank's existing complaint system. No unapproved export of sensitive data.
 2. **Approved structured export:** only if the bank approves the file format, encryption, transfer channel, access controls, and deletion procedure.
@@ -864,7 +863,7 @@ The institution and Assista must choose and document one approved mode before th
 
 Do not leave the pilot integration described only as "export or API" without selecting the actual mode, data fields, security controls, and owner.
 
-Identity-verification integration must be enabled only through an authorized bank relationship and approved interface. Assista must not independently access NIBSS, NIMC, or other identity services without required authorization, credentials, contracts, and technical approval.
+Identity-verification integration must be enabled only through an authorized bank relationship and approved interface. Assisa must not independently access NIBSS, NIMC, or other identity services without required authorization, credentials, contracts, and technical approval.
 
 Use adapters to isolate bank-specific integration details from the core workflow engine. The product must distinguish Draft, Pending, Submitted, Rejected, and Failed. A bank-generated reference is shown only after it has been received from the bank workflow.
 
@@ -916,7 +915,7 @@ Lead measures are activities the team can control. They predict progress but do 
 ## SHIP / VALIDATION
 
 - Train 100% of pilot staff before assisted use.
-- Record a manual-process baseline before introducing Assista.
+- Record a manual-process baseline before introducing Assisa.
 - Obtain written approval for the workflow, notice/consent wording, identity route, integration mode, and retention rules.
 
 ---
@@ -1150,7 +1149,7 @@ The MVP must be tested with synthetic data against at least these cases:
 31. Bank system is unavailable.
 32. Sensitive data is persisted in localStorage, browser cache, or offline queue.
 33. Staff edits a critical field after customer confirmation without reconfirmation.
-34. A fake or Assista-generated number is displayed as if it were the bank's official reference.
+34. A fake or Assisa-generated number is displayed as if it were the bank's official reference.
 35. A required notice/choice is missing or bypassed.
 
 Release evidence must include test results, known limitations, and remediation status. A prompt-only mitigation is not sufficient for a sensitive-data flow.
@@ -1174,7 +1173,7 @@ Additional bank services:
 - Service requests
 - Bank-approved identity-verification handoff where a workflow requires BVN/NIN
 
-BVN/NIN support must not mean that Assista automatically stores or processes raw identifiers. Each workflow requires a documented purpose, approved data flow, role permissions, retention rule, and bank sign-off.
+BVN/NIN support must not mean that Assisa automatically stores or processes raw identifiers. Each workflow requires a documented purpose, approved data flow, role permissions, retention rule, and bank sign-off.
 
 ## Phase 3
 

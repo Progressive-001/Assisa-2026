@@ -1,4 +1,4 @@
-# @assista/staff-app: Staff application prototype
+# @assisa/staff-app: Staff application prototype
 
 **Status: clickable prototype (30 Oct 2026).** One complete assisted complaint flow, with
 **synthetic data, a mock bank system and mock sign-in only.** It shows how the product works
@@ -270,7 +270,7 @@ since no staff member is there. Assisa never offers a guest a staff member.
   so a number said aloud reaches the speech service. A pilot needs a bank-approved speech service,
   or on-device listening (private listening, Whisper), before real customers.
 
-Tests: `npm test --workspace=@assista/staff-app` runs the conversation scenarios, including the
+Tests: `npm test --workspace=@assisa/staff-app` runs the conversation scenarios, including the
 full conversation from the live test end to end (`tests/assistant/endtoend.test.ts`). All tests live
 in `tests/` (Vitest), apart from the code they check: `assistant/`, `guest/`, `voice/` and `server/`.
 They call no services and spend nothing.
