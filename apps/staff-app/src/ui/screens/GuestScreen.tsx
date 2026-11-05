@@ -377,7 +377,7 @@ function Welcome({ onStart }: { onStart: (scenario: Scenario | null) => void }) 
 function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'thanks'; scenario: Scenario | null; onDone: () => void }) {
   const [d, setD] = useState<Onboarding>({ institution: '', name: '', role: '', email: '', startWith: START_WITH[0], locations: '2–3' })
   const [problems, setProblems] = useState<string[]>([])
-  const [sentOk, setSentOk] = useState(false)
+  const [sending, setSending] = useState(false)
   const field = (key: keyof Onboarding) => ({
     value: d[key],
     onChange: (e: { target: { value: string } }) => {
@@ -391,7 +391,11 @@ function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'th
     const found = checkOnboarding(d)
     setProblems(found)
     if (found.length) return
-    setSentOk((await submitOnboarding(d)).sent)
+    setSending(true)
+    const { sent } = await submitOnboarding(d)
+    setSending(false)
+    // Not sent: stay on the form, with their details, and say so.
+    if (!sent) return setProblems(['Your details didn’t reach us just now. Please try again in a moment.'])
     onDone()
   }
 
@@ -403,7 +407,6 @@ function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'th
           <GuestAvatar size={60} />
           <h1>Thank you, {d.name.split(' ')[0] || 'and welcome'}.</h1>
           <p>We’ll be in touch to set up Assisa for {d.startWith.toLowerCase()} at {d.institution}, on your own forms, starting in {d.locations === '1' ? 'one location' : `${d.locations} locations`}.</p>
-          {!sentOk && <p className="small muted">Prototype site: these details are not sent anywhere yet.</p>}
           <a className="primary ob-back" href={SITE_URL}>Back to the site</a>
         </div>
       </div>
@@ -443,8 +446,7 @@ function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'th
             </label>
           </div>
           {problems.length > 0 && <ul className="ob-problems" role="alert">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-          <button type="submit" className="primary ob-submit">Get started <ArrowIcon /></button>
-          <p className="small muted">Prototype site: submitting shows a confirmation and sends nothing yet.</p>
+          <button type="submit" className="primary ob-submit" disabled={sending}>{sending ? 'Sending…' : <>Get started <ArrowIcon /></>}</button>
         </form>
       </div>
     </div>
