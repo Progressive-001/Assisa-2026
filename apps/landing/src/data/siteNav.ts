@@ -74,7 +74,7 @@ export const NAV: NavEntry[] = [
     label: 'Resources',
     columns: 1,
     items: [
-      { label: 'Security & privacy', desc: 'What AI may do, and what it never touches', to: '/security', icon: 'shield' },
+      { label: 'Security & privacy', desc: 'What Assisa may do, and what it never touches', to: '/security', icon: 'shield' },
       { label: 'FAQ', desc: 'Questions institutions ask', to: '/faq', icon: 'question' },
       { label: 'Pilot guide', desc: 'Scope, timeline and what we measure', to: '/pilot', icon: 'map' },
       { label: 'Roadmap', desc: 'From banks to every institution', to: '/company#roadmap', icon: 'flag' },

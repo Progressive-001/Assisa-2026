@@ -115,7 +115,7 @@ export default function VoiceSettings({ onPreview, onClose, onCompare }: Props) 
         <label className={`vs-option${settings.understand === 'ai' ? ' is-on' : ''}${service.configured?.openai === false ? ' is-off' : ''}`}>
           <input type="radio" name="understand" disabled={service.configured?.openai === false} checked={settings.understand === 'ai'} onChange={() => setVoiceSettings({ understand: 'ai' })} />
           <span>
-            <b>AI understanding</b> <em>understands any sentence · recommended</em>
+            <b>Full understanding</b> <em>understands any sentence · recommended</em>
             <small>
               {service.configured?.openai === false
                 ? 'Not set up: add OPENAI_API_KEY to apps/staff-app/.env.local. Until then Assisa uses her own rules.'
@@ -127,7 +127,7 @@ export default function VoiceSettings({ onPreview, onClose, onCompare }: Props) 
           <input type="radio" name="understand" checked={settings.understand === 'rules'} onChange={() => setVoiceSettings({ understand: 'rules' })} />
           <span>
             <b>Assisa’s own rules</b> <em>free · on this laptop</em>
-            <small>Understands common ways of saying things. Also used whenever the AI is unavailable.</small>
+            <small>Understands common ways of saying things. Also used whenever full understanding is unavailable.</small>
           </span>
         </label>
       </fieldset>

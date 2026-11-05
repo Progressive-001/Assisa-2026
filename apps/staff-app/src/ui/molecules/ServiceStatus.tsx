@@ -26,7 +26,7 @@ export default function ServiceStatus() {
     lines.push(`Listening: ${listening === 'not-set-up' ? 'OpenAI listening isn’t set up.' : REFUSED_SHORT[listening]} The browser’s listening stands in.`)
   }
   if (settings.understand === 'ai' && ai.state === 'failed') {
-    lines.push(ai.detail?.includes('Guest limit') ? 'AI understanding: the demo’s hourly limit was reached; Assisa is using her own rules.' : `AI understanding failed (${ai.detail}); Assisa is using her own rules.`)
+    lines.push(ai.detail?.includes('Guest limit') ? 'Full understanding: the demo’s hourly limit was reached; Assisa is using her own rules.' : `Full understanding failed (${ai.detail}); Assisa is using her own rules.`)
   }
   if (!lines.length) return null
   return (

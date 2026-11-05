@@ -74,7 +74,7 @@ export function FaqScreen() {
       </section>
 
       <PageEnd
-        next={{ title: 'Security & privacy', desc: 'What AI may do, and what it never touches.', to: '/security' }}
+        next={{ title: 'Security & privacy', desc: 'What Assisa may do, and what it never touches.', to: '/security' }}
         title="Still have a question?"
         desc="Bring it to the working session. We would rather hear it early."
       />

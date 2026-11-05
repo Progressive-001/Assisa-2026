@@ -2,7 +2,7 @@ import PageSection from '../molecules/PageSection'
 
 const STAFF_FEATURES = [
   { b: 'One clear queue', t: 'new, in-progress, pending, and failed submissions, honestly labelled' },
-  { b: 'Every value shows its source', t: 'customer, AI-transcribed, AI-inferred, or staff-entered' },
+  { b: 'Every value shows its source', t: 'customer, transcribed, understood by Assisa, or staff-entered' },
   { b: 'Unclear fields flagged', t: 'for staff to check; every change is recorded in the audit trail' },
   { b: 'Submit stays locked', t: 'until the customer has confirmed the critical fields' },
 ]

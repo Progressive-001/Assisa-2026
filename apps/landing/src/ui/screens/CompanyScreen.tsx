@@ -11,7 +11,7 @@ import { usePageTitle } from '../../app/router'
 
 const PRINCIPLES: Principle[] = [
   { key: 'access', icon: 'wave', label: 'Accessibility', title: 'Accessibility is the core.', body: 'Built first for the people forms leave behind: elderly customers, low literacy, disabilities, unfamiliar language.' },
-  { key: 'people', icon: 'check', label: 'Human in the loop', title: 'AI assists, people decide.', body: 'AI organises information. Staff review it, the customer confirms it, and the institution decides.' },
+  { key: 'people', icon: 'check', label: 'Human in the loop', title: 'Assisa helps, people decide.', body: 'Assisa organises information. Staff review it, the customer confirms it, and the institution decides.' },
   { key: 'honest', icon: 'flag', label: 'Honesty', title: 'Honest by design.', body: 'Never “Submitted” without acknowledgement, never an invented reference, never a guess shown as fact.' },
   { key: 'evidence', icon: 'chart', label: 'Evidence', title: 'Prove it, then grow.', body: 'One workflow at a time, measured against today’s process, before anything expands.' },
 ]

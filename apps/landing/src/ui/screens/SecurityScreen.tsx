@@ -11,7 +11,7 @@ import { usePageTitle } from '../../app/router'
 // Content from PRD v1.2: §14 AI responsibilities, §16 security, §17 privacy, §18 audit.
 
 const AI_MAY: CompareSide = {
-  label: 'AI may',
+  label: 'Assisa may',
   title: 'Do limited, testable tasks',
   tone: 'yes',
   items: [
@@ -24,7 +24,7 @@ const AI_MAY: CompareSide = {
 }
 
 const AI_NEVER: CompareSide = {
-  label: 'AI never decides',
+  label: 'Assisa never decides',
   title: 'Anything that affects the customer’s outcome',
   tone: 'no',
   items: [
@@ -42,7 +42,7 @@ const SENSITIVE: Feature[] = [
     icon: 'shield',
     label: 'Never requested',
     title: 'PINs, passwords and OTPs',
-    body: 'Assisa never asks for them. If a customer starts to share one, it is removed from the text before any AI step and the customer is gently warned.',
+    body: 'Assisa never asks for them. If a customer starts to share one, it is removed from the text before Assisa reads it, and the customer is gently warned.',
   },
   {
     key: 'identity',
@@ -71,7 +71,7 @@ const AUDIT = [
   ['09:47', 'Institution reference received'],
 ]
 
-const SOURCES = ['Customer-provided', 'AI-transcribed', 'AI-inferred', 'Staff-entered', 'System-generated', 'Verification result']
+const SOURCES = ['Customer-provided', 'Transcribed', 'Understood by Assisa', 'Staff-entered', 'System-generated', 'Verification result']
 
 const CONTROLS = [
   'Encryption in transit (TLS) and at rest',
@@ -93,7 +93,7 @@ export default function SecurityScreen() {
     <>
       <PageHero
         crumbs={[{ label: 'Resources' }, { label: 'Security & privacy' }]}
-        title={<>AI organises. <em>People decide.</em></>}
+        title={<>Assisa organises. <em>People decide.</em></>}
         lede="Built for your security, privacy and compliance teams. Here is what Assisa does, what it never asks for, and what must be in place before any real customer data is used."
         actions={
           <>
@@ -104,11 +104,11 @@ export default function SecurityScreen() {
         visual={<RedactVisual />}
       />
 
-      <PageSection className="is-first" kicker="Responsibilities" title="What AI can and can’t do." lede="AI assists the workflow. Staff review every request, the customer confirms it, and your institution decides.">
+      <PageSection className="is-first" kicker="Responsibilities" title="What Assisa can and can’t do." lede="Assisa supports the workflow. Staff review every request, the customer confirms it, and your institution decides.">
         <Compare left={AI_MAY} right={AI_NEVER} />
       </PageSection>
 
-      <PageSection kicker="Sensitive data" title="Sensitive data has hard boundaries." lede="Built into how data moves, not left to an instruction to the AI. One thing to know: spoken audio reaches the speech provider before redaction.">
+      <PageSection kicker="Sensitive data" title="Sensitive data has hard boundaries." lede="Built into how data moves, not left to an instruction to Assisa. One thing to know: spoken audio reaches the speech provider before redaction.">
         <Features columns={3} items={SENSITIVE} />
       </PageSection>
 
