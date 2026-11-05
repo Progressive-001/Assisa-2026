@@ -33,7 +33,7 @@ import {
   type Correction,
 } from './corrections'
 import { aiChanges, GUESSABLE, readAI, safeReply, STORY_FIELDS, UNCONFIRMED } from './evidence'
-import { likelyName, mergeName, readName } from '../language/names'
+import { likelyName, mergeName, readName, spellOut, TITLES } from '../language/names'
 
 // The engine's parts, for code that already imports them from here.
 export type { ValueUpdate } from './answers'
@@ -61,14 +61,15 @@ export type Turn = {
   staffCheck?: { key: string; said?: string }
   /** Spoken answers in a row too unclear to use; 0 once one is understood. */
   unclear?: number
+  /** The customer's name is settled: how many times it was put right first, and whether it was typed.
+   *  Recorded in the audit trail without the name, to check names come out right within two tries. */
+  nameConfirmed?: { tries: number; typed?: boolean }
 }
 
 export const partOfDay = (now = new Date()) => {
   const h = now.getHours()
   return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'
 }
-
-const TITLES = /^(mr|mrs|miss|ms|dr|chief|alhaji|alhaja|pastor|prof|engr|barr|madam|sir|hajia|mallam|evangelist|deacon|deaconess|rev)\.?$/i
 
 /** How to address the customer: "Emmanuel", or "Mrs Okafor" when they give a title. */
 export function callName(values: Values): string {
@@ -273,6 +274,13 @@ function heardName(name: string | undefined, heard: boolean | undefined) {
 const NAME_MISSES = 2
 const NAME_IN_BOX = 'Let’s get it exactly right. I’ve put your name in the box below. Please correct it there, then tap Send.'
 
+/** A name said back with its letters, so the customer can check the spelling by ear:
+ *  "Nwaeze David, spelled N, W, A, E, Z, E". */
+function nameWithLetters(name: string) {
+  const letters = spellOut(name)
+  return letters ? `${name}, spelled ${letters}` : name
+}
+
 /**
  * Checking and putting right the customer's name, until it is exactly right:
  * - a spoken name (or a spoken correction) is always said back before it counts;
@@ -282,7 +290,7 @@ const NAME_IN_BOX = 'Let’s get it exactly right. I’ve put your name in the b
  * - a typed name is taken as it is.
  * Returns nothing for anything else ("yes", a question…), which the usual steps handle.
  */
-function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: ReturnType<typeof readAI>, how: How): Pick<Turn, 'say' | 'phase' | 'asking' | 'values' | 'readback'> | undefined {
+function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: ReturnType<typeof readAI>, how: How): Pick<Turn, 'say' | 'phase' | 'asking' | 'values' | 'readback' | 'nameConfirmed'> | undefined {
   const current = request.values.customerName?.value
   const said = nameFrom(text) ? readName(text) : undefined
   const spelled = !!said?.spelled.length
@@ -298,7 +306,7 @@ function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: 
       const box = missed >= NAME_MISSES
       return {
         values: [keep(name)],
-        say: [box ? `Thank you. I have ${name}. Is that right? If not, please correct it in the box below.` : `Thank you. So your name is ${name}. Is that right?`],
+        say: [box ? `Thank you. I have ${nameWithLetters(name)}. Is that right? If not, please correct it in the box below.` : `Thank you. So your name is ${nameWithLetters(name)}. Is that right?`],
         phase: 'ask',
         asking: { key: 'customerName', mode: 'check', resume: asking.resume, tries: missed, prefill: box ? name : undefined },
       }
@@ -306,13 +314,14 @@ function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: 
     // Typed: the customer's own spelling, taken as it is.
     const merged = merge(request.values, [keep(name)])
     const lead = asking.mode === 'check' ? `Thank you. I’ve corrected it to ${name}.` : 'Thank you.'
+    const nameConfirmed = { tries: missed, typed: true }
     if (asking.resume === 'name') {
       const after = afterName(merged)
-      return { values: [keep(name)], say: [lead, ...after.say], phase: after.phase, asking: null }
+      return { values: [keep(name)], say: [lead, ...after.say], phase: after.phase, asking: null, nameConfirmed }
     }
-    if (asking.resume === 'story') return { values: [keep(name)], say: [lead, 'Now, tell me what happened.'], phase: 'story', asking: null }
+    if (asking.resume === 'story') return { values: [keep(name)], say: [lead, 'Now, tell me what happened.'], phase: 'story', asking: null, nameConfirmed }
     const next = nextStep(merged)
-    return { values: [keep(name)], say: [lead, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+    return { values: [keep(name)], say: [lead, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback, nameConfirmed }
   }
 
   if (answer === 'no' && asking.mode === 'check') {
@@ -479,10 +488,10 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       const updates: ValueUpdate[] = [{ key: 'customerName', value: { value: name, source: 'customer', heard: text.trim().slice(0, 200) } }]
       // A spoken name can be misheard, especially a Yoruba, Igbo or Hausa one: say it back first.
       if (how.spoken) {
-        return { ...base, values: updates, say: [...pre, `Thank you. Just to be sure I got your name right: ${name}. Is that correct? If not, please spell it for me, or type it.`], phase: 'ask', asking: { key: 'customerName', mode: 'check', resume: 'name' } }
+        return { ...base, values: updates, say: [...pre, `Thank you. Just to be sure I got your name right: ${nameWithLetters(name)}. Is that correct? If not, please spell it for me, or type it.`], phase: 'ask', asking: { key: 'customerName', mode: 'check', resume: 'name' } }
       }
       const next = afterName(merge(request.values, updates))
-      return { ...base, values: updates, say: [...pre, ...next.say], phase: next.phase }
+      return { ...base, values: updates, say: [...pre, ...next.say], phase: next.phase, nameConfirmed: { tries: 0, typed: true } }
     }
 
     case 'identity': {
@@ -585,6 +594,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       }
       const updates: ValueUpdate[] = []
       let said = 'Thank you.'
+      let nameConfirmed: Turn['nameConfirmed']
 
       // An optional detail the customer doesn't have.
       // "I don't have one" needs the customer's own words saying so; the AI's reading alone isn't
@@ -606,6 +616,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         } else if (answer === 'yes') {
           updates.push({ key: def.key, value: { ...request.values[def.key], checked: true } })
           said = 'Thank you.'
+          if (def.key === 'customerName' && !asking.fix) nameConfirmed = { tries: asking.tries ?? 0 }
         } else if (answer === 'no') {
           const again =
             def.key === 'customerName' ? 'Sorry about that. Please spell your name for me, or type it.'
@@ -671,11 +682,11 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       if (asking.resume === 'name') {
         // The name is settled (confirmed, corrected or spelled): on to the identity check.
         const after = afterName(merged)
-        return { ...base, values: updates, say: [...pre, ...after.say], phase: after.phase, asking: null }
+        return { ...base, values: updates, say: [...pre, ...after.say], phase: after.phase, asking: null, nameConfirmed }
       }
       if (asking.resume === 'story') {
         // Asked because the customer corrected it before telling their story: back to the story.
-        return { ...base, values: updates, say: [...pre, said, 'Now, tell me what happened.'], phase: 'story', asking: null }
+        return { ...base, values: updates, say: [...pre, said, 'Now, tell me what happened.'], phase: 'story', asking: null, nameConfirmed }
       }
       if (asking.fix) {
         // A correction during the review: say what changed, update the card, ask about more changes.
@@ -683,7 +694,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         const line = updates[0] && updates[0].key === def.key ? correctionLines([{ def, update: updates[0] }]) : 'Thank you. I’ve corrected that.'
         return { ...base, values: updates, say: [...pre, line, ...after.say], phase: after.phase, asking: after.asking ?? null, readback: after.readback }
       }
-      return { ...base, values: updates, say: [...pre, said, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+      return { ...base, values: updates, say: [...pre, said, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback, nameConfirmed }
     }
 
     case 'other': {

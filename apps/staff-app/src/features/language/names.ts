@@ -25,6 +25,28 @@ const OTHERS = // Efik, Ibibio, Edo, Urhobo, Isoko, Ijaw, Tiv, Idoma, Itsekiri
 export const NIGERIAN_NAMES: readonly string[] = [YORUBA, IGBO, HAUSA, OTHERS].flatMap((s) => s.split(' '))
 const KNOWN = new Map(NIGERIAN_NAMES.map((n) => [n.toLowerCase(), n]))
 
+/** Titles people give with their name ("Mrs Okafor", "Chief Adebayo"). */
+export const TITLES = /^(mr|mrs|miss|ms|dr|chief|alhaji|alhaja|pastor|prof|engr|barr|madam|sir|hajia|mallam|evangelist|deacon|deaconess|rev)\.?$/i
+
+/** Hausa letters said as their plain letter when spelling ("Ɗanjuma" → D, A, N…). */
+const HOOKED: Record<string, string> = { ɓ: 'b', ɗ: 'd', ƙ: 'k', ƴ: 'y' }
+
+/**
+ * The letters of the name, for saying back: "Nwaeze David" → "N, W, A, E, Z, E". Someone who can't
+ * read the screen can then check the spelling by ear. Common English names ("David") and titles
+ * are left out: nobody needs them spelled. Tone marks are dropped ("Ìkẹyìn" → I, K, E, Y, I, N).
+ * Empty when there is nothing to spell.
+ */
+export function spellOut(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((part) => part.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[ɓɗƙƴ]/g, (c) => HOOKED[c]))
+    .filter((part) => part && !TITLES.test(part) && !ENGLISH_NAMES.has(part))
+    .map((part) => [...part.toUpperCase().replace(/[^A-Z]/g, '')].join(', '))
+    .filter(Boolean)
+    .join(', then ')
+}
+
 // ── Spelling ──
 
 /** Letters said as words, which only count next to other spelled letters. Words that are also
