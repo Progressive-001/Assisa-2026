@@ -16,7 +16,7 @@ import { ENGLISH_NAMES } from './nigerian'
 const YORUBA =
   'Abimbola Abiodun Adebayo Adebisi Adebola Adebowale Adedayo Adedeji Adegbite Adegoke Adekunle Adeleke Adeleye Ademola Ademuyiwa Adenike Adeola Adeolu Adeoye Aderonke Adesina Adesola Adetola Adetokunbo Adewale Adewumi Adeyemi Adeyinka Adio Afolabi Aina Ajayi Ajibola Akanbi Akande Akinde Akinola Akintola Akinwale Akinwumi Akinyemi Alabi Alake Amoke Anjola Awolowo Ayinde Ayobami Ayodeji Ayodele Ayokunle Ayomide Ayotunde Babajide Babalola Babatunde Bamidele Bankole Bimbo Bisi Bolaji Bolanle Bose Bukola Damilola Dayo Demilade Dotun Dupe Ebunoluwa Eniola Fashola Fawehinmi Fayemi Femi Folake Folarin Folasade Folashade Funke Funmilayo Funmilola Gbemisola Gbenga Ibukun Idowu Ifeoluwa Ige Ikeoluwa Iyabo Jumoke Kayode Kehinde Kemi Kolawole Kunle Labake Lanre Modupe Mojisola Moradeke Morenike Moyosore Niyi Nike Obafemi Obasanjo Odunayo Ogunbanjo Ogunbiyi Ogunde Ogundeyi Ogunlana Ogunleye Ogunsanya Ojo Oke Okunola Oladele Oladipo Olaide Olajide Olakunle Olamide Olamiposi Olaniyan Olanrewaju Olaoluwa Olatunde Olatunji Olawale Olayemi Olayinka Olufemi Olufunke Olugbenga Olumide Olusegun Oluwadamilare Oluwafemi Oluwafunmilayo Oluwakemi Oluwaseun Oluwaseyi Oluwatobi Oluwatoyin Oluwole Omolara Omotola Omowunmi Opeyemi Oreoluwa Oyebanji Oyedele Oyekan Oyelaran Oyeleke Oyerinde Oyewole Oyinkansola Oyindamola Ronke Rotimi Sade Segun Seun Seyi Shola Simisola Sola Soyinka Taiwo Temidayo Temitope Titilayo Tobi Toke Tolani Tolulope Tomiwa Tope Tosin Toyin Tunde Tunji Wale Wuraola Yejide Yemi Yetunde Yewande Yinka'
 const IGBO =
-  'Achebe Adaeze Adaku Adanna Adaobi Agu Akachi Amaka Amarachi Anayo Anozie Anyanwu Azikiwe Azubuike Chiamaka Chibueze Chibuike Chidera Chidi Chidiebere Chidinma Chidozie Chiemeka Chigozie Chijioke Chika Chikamso Chikodi Chima Chimamanda Chimezie Chinasa Chinedu Chinelo Chinonso Chinwe Chinyere Chioma Chisom Chizoba Chukwu Chukwudi Chukwuebuka Chukwuemeka Chukwuma Ebere Ebuka Echezona Eke Ekene Emeka Eze Ezeani Ezeh Ezekwesili Ezenwa Ezinne Ibe Ifeanyi Ifeoma Igwe Iheanacho Ihejirika Ijeoma Ikechukwu Ikenna Iroegbu Iwuchukwu Kelechi Kenechukwu Kosisochukwu Mbah Mmesoma Nkechi Nkem Nkiru Nnadi Nnaemeka Nnamdi Nneka Nnenna Ngozi Nwabudike Nwabueze Nwachukwu Nwadike Nwaeze Nwafor Nwagbara Nwaigwe Nwakaego Nwakanma Nwankwo Nwanna Nwaogu Nweke Nwogu Nwoke Nwokedi Nwoko Nwokocha Nwokolo Nwosu Nwoye Nzeribe Obi Obiageli Obiakor Obinna Obiora Odinaka Odogwu Ogbonna Ogbu Ojukwu Okafor Okechukwu Okeke Okonkwo Okorie Okoro Okoye Okpara Oluchi Onuoha Onwuka Onyeka Onyekachi Onyema Onyinye Somto Somtochukwu Tochukwu Uche Uchenna Udeh Ugochukwu Ugonna Ugwu Ujunwa Uzochukwu Uzoma'
+  'Achebe Ada Adaeze Adaku Adanna Adaobi Agu Akachi Amaka Amarachi Anayo Anozie Anyanwu Azikiwe Azubuike Chiamaka Chibueze Chibuike Chidera Chidi Chidiebere Chidinma Chidozie Chiemeka Chigozie Chijioke Chika Chikamso Chikodi Chima Chimamanda Chimezie Chinasa Chinedu Chinelo Chinonso Chinwe Chinyere Chioma Chisom Chizoba Chukwu Chukwudi Chukwuebuka Chukwuemeka Chukwuma Ebere Ebuka Echezona Eke Ekene Emeka Eze Ezeani Ezeh Ezekwesili Ezenwa Ezinne Ibe Ifeanyi Ifeoma Igwe Iheanacho Ihejirika Ijeoma Ikechukwu Ikenna Iroegbu Iwuchukwu Kelechi Kenechukwu Kosisochukwu Mbah Mmesoma Nkechi Nkem Nkiru Nnadi Nnaemeka Nnamdi Nneka Nnenna Ngozi Nwabudike Nwabueze Nwachukwu Nwadike Nwaeze Nwafor Nwagbara Nwaigwe Nwakaego Nwakanma Nwankwo Nwanna Nwaogu Nweke Nwogu Nwoke Nwokedi Nwoko Nwokocha Nwokolo Nwosu Nwoye Nzeribe Obi Obiageli Obiakor Obinna Obiora Odinaka Odogwu Ogbonna Ogbu Ojukwu Okafor Okechukwu Okeke Okonkwo Okorie Okoro Okoye Okpara Oluchi Onuoha Onwuka Onyeka Onyekachi Onyema Onyinye Somto Somtochukwu Tochukwu Uche Uchenna Udeh Ugochukwu Ugonna Ugwu Ujunwa Uzochukwu Uzoma'
 const HAUSA =
   'Abdullahi Abubakar Adamu Ahmed Aisha Aliyu Amina Aminu Asabe Bala Balarabe Bashir Bello Dahiru Danjuma Danladi Dauda Fatima Gambo Garba Hadiza Halima Haruna Hassan Hauwa Ibrahim Idris Isa Jamilu Jibril Kabir Kabiru Khadija Ladi Lawal Mahmud Maikano Maryam Muhammad Musa Mustapha Nafisa Nasiru Nuhu Rabiu Sadiq Sadiya Salisu Sani Shehu Suleiman Talatu Tanko Umar Usman Yahaya Yakubu Yusuf Zainab Zubairu'
 const OTHERS = // Efik, Ibibio, Edo, Urhobo, Isoko, Ijaw, Tiv, Idoma, Itsekiri
@@ -25,8 +25,21 @@ const OTHERS = // Efik, Ibibio, Edo, Urhobo, Isoko, Ijaw, Tiv, Idoma, Itsekiri
 export const NIGERIAN_NAMES: readonly string[] = [YORUBA, IGBO, HAUSA, OTHERS].flatMap((s) => s.split(' '))
 const KNOWN = new Map(NIGERIAN_NAMES.map((n) => [n.toLowerCase(), n]))
 
-/** Titles people give with their name ("Mrs Okafor", "Chief Adebayo"). */
-export const TITLES = /^(mr|mrs|miss|ms|dr|chief|alhaji|alhaja|pastor|prof|engr|barr|madam|sir|hajia|mallam|evangelist|deacon|deaconess|rev)\.?$/i
+/** Titles people give with their name ("Mrs Okafor", "Chief Adebayo", "Alhaji Musa"). Prince,
+ *  Princess, Eze and Igwe are left out: in Nigeria they are often the name itself. */
+export const TITLES =
+  /^(mr|mrs|miss|ms|dr|chief|alhaji|alhaja|hajia|hajiya|pastor|prof|engr|barr|madam|sir|mallam|evangelist|deacon|deaconess|rev|bishop|imam|elder|oba|emir)\.?$/i
+
+/**
+ * The title said with a name, kept apart from it: "Chief Nwaeze" → Nwaeze, with "Chief" to address
+ * the customer by. The form gets the name only. A title on its own is left as it is.
+ */
+export function splitTitle(name: string): { name: string; title?: string } {
+  const parts = name.trim().split(/\s+/)
+  const titles: string[] = []
+  while (parts.length > 1 && TITLES.test(parts[0])) titles.push(tidy(parts.shift()!.replace(/\.$/, '')))
+  return titles.length ? { name: parts.join(' '), title: titles.join(' ') } : { name: name.trim() }
+}
 
 /** Hausa letters said as their plain letter when spelling ("Ɗanjuma" → D, A, N…). */
 const HOOKED: Record<string, string> = { ɓ: 'b', ɗ: 'd', ƙ: 'k', ƴ: 'y' }
@@ -264,9 +277,13 @@ export function mergeName(current: string | undefined, said: SaidName): string |
   }
   const words = said.words
   if (!words.length) return undefined
-  // One word when there were more: they're putting one part right. Replace the part it sounds
-  // closest to (a common first name only when it really sounds like it).
   if (now.length > 1 && words.length === 1) {
+    // One word that is several parts heard apart ("Ola Miposi" + "O-L-A-M-I-P-O-S-I"): it replaces
+    // all of them, not just one.
+    const span = spanOf(now, words[0])
+    if (span) return [...now.slice(0, span[0]), words[0], ...now.slice(span[1])].join(' ')
+    // Otherwise they're putting one part right. Replace the part it sounds closest to (a common
+    // first name only when it really sounds like it).
     const at = closestPart(now, words[0], Infinity)
     if (at >= 0) return now.map((w, n) => (n === at ? words[0] : w)).join(' ')
   }
@@ -274,6 +291,27 @@ export function mergeName(current: string | undefined, said: SaidName): string |
 }
 
 const isGiven = (w: string) => ENGLISH_NAMES.has(w.toLowerCase())
+
+/** How far apart two spellings are, from 0 (the same) to 1. */
+const apart = (a: string, b: string) => distance(a.toLowerCase(), b.toLowerCase()) / Math.max(a.length, b.length)
+
+/** Two or more parts next to each other that one word sounds like, together, closer than it sounds
+ *  like any one part: [start, end), or undefined. */
+function spanOf(parts: string[], word: string): [number, number] | undefined {
+  const single = Math.min(...parts.map((p) => apart(p, word)))
+  let best: [number, number] | undefined
+  let bestScore = 0.34
+  for (let i = 0; i < parts.length; i++) {
+    for (let j = i + 2; j <= parts.length; j++) {
+      const score = apart(parts.slice(i, j).join(''), word)
+      if (score <= bestScore && score < single) {
+        bestScore = score
+        best = [i, j]
+      }
+    }
+  }
+  return best
+}
 
 /** Which part of the name a word is putting right: the one it sounds most like (a common first
  *  name counts as further away, unless it is close), or -1 when none is within `limit`. */
@@ -305,6 +343,39 @@ export function likelyName(word: string): string {
     if (near.length === 1) return near[0]
   }
   return word
+}
+
+/**
+ * A whole name as listening heard it, put right where it is known to go wrong: dropped sounds
+ * ("Waeze" → "Nwaeze", see `likelyName`), and a known name heard as two words or with a hyphen
+ * ("Ade Bayo", "Ola-Oluwa", "Chukwu Emeke" → "Adebayo", "Olaoluwa", "Chukwuemeka"). Only for a
+ * heard name: the name is said back with its letters, so a wrong join is caught and put right.
+ */
+export function likelyFullName(name: string): string {
+  const parts = name.split(/\s+/).filter(Boolean)
+  const out: string[] = []
+  for (let i = 0; i < parts.length; i++) {
+    // Two names that are each a name already ("Emeka Eze") stay two names.
+    const both = i + 1 < parts.length && KNOWN.has(parts[i].toLowerCase()) && KNOWN.has(parts[i + 1].toLowerCase())
+    const joined = i + 1 < parts.length && !both ? knownAsOne(parts[i] + parts[i + 1]) : undefined
+    if (joined) {
+      out.push(joined)
+      i++
+    } else {
+      out.push((/[-'’]/.test(parts[i]) && knownAsOne(parts[i])) || likelyName(parts[i]))
+    }
+  }
+  return out.join(' ')
+}
+
+/** The known name these letters make as one word (one slip allowed in a long one), if any. */
+function knownAsOne(text: string): string | undefined {
+  const key = text.replace(/[-'’]/g, '').toLowerCase()
+  if (key.length < 5) return undefined
+  const known = KNOWN.get(key)
+  if (known) return known
+  const near = likelyName(key)
+  return near !== key ? KNOWN.get(near.toLowerCase()) : undefined
 }
 
 /** Two spellings of the same name, roughly ("Waeze" and "Nwaeze"). */

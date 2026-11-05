@@ -3,6 +3,7 @@ import { fieldDef } from '../../data/workflow'
 import type { AssistedRequest, ChatMessage, FieldValue, IdentityState } from '../../types'
 import { afterIdentity, type Turn } from '../assistant/agent'
 import { sourceLabel, withCorrection } from './fields'
+import { splitTitle } from '../language/names'
 
 let messageId = 1
 
@@ -22,6 +23,12 @@ export function addAudit(r: AssistedRequest, actor: string, action: string, deta
 export function withValue(r: AssistedRequest, key: string, given: Omit<FieldValue, 'at' | 'by'>, actor: string): AssistedRequest {
   const def = fieldDef(key)
   const before = r.values[key]
+  // A title given with the name ("Chief Nwaeze"), however it came, is kept apart from the name.
+  if (key === 'customerName' && given.value) {
+    const split = splitTitle(given.value)
+    const title = split.title ?? given.title ?? before?.title
+    given = { ...given, value: split.name, ...(title ? { title } : {}) }
+  }
   // A staff change to a verified detail stays verified: staff checked it against the bank's record.
   const value = withCorrection(def, before, before?.verified && given.source === 'staff' ? { ...given, verified: true } : given)
   const same =
@@ -33,7 +40,8 @@ export function withValue(r: AssistedRequest, key: string, given: Omit<FieldValu
     before.confidence === value.confidence &&
     before.heard === value.heard &&
     before.corrected === value.corrected &&
-    before.verified === value.verified
+    before.verified === value.verified &&
+    before.title === value.title
   if (same) return r
   let next: AssistedRequest = {
     ...r,

@@ -33,7 +33,7 @@ import {
   type Correction,
 } from './corrections'
 import { aiChanges, GUESSABLE, readAI, safeReply, STORY_FIELDS, UNCONFIRMED } from './evidence'
-import { likelyName, mergeName, readName, spellOut, TITLES } from '../language/names'
+import { likelyFullName, mergeName, readName, spellOut, splitTitle, TITLES } from '../language/names'
 
 // The engine's parts, for code that already imports them from here.
 export type { ValueUpdate } from './answers'
@@ -76,6 +76,8 @@ export function callName(values: Values): string {
   const name = values.customerName?.value?.trim()
   if (!name) return ''
   const parts = name.split(/\s+/)
+  const title = values.customerName?.title
+  if (title) return `${title} ${parts[parts.length - 1]}`
   if (parts.length > 1 && TITLES.test(parts[0])) return `${parts[0]} ${parts[parts.length - 1]}`
   return parts[0]
 }
@@ -263,10 +265,16 @@ function ruleEvidence(def: FieldDef, said: string, value: string): number {
 
 const SENSITIVE_REPLY = 'Please don’t share numbers like that with me. I’ve removed it to keep you safe.'
 
-/** A name as listening heard it, with sounds it often drops put back ("Waeze" → "Nwaeze").
- *  Only for a name that was heard, not spelled or typed: those are the customer's own. */
-function heardName(name: string | undefined, heard: boolean | undefined) {
-  return name && heard ? name.split(/\s+/).map(likelyName).join(' ') : name
+/**
+ * The name to keep, and any title said with it ("Chief Nwaeze" → Nwaeze, "Chief"): the title is
+ * kept apart to address the customer by, never written on the form as part of the name.
+ * A name that was heard (not spelled or typed: those are the customer's own) also gets put right
+ * where listening is known to go wrong ("Waeze" → "Nwaeze", "Ade Bayo" → "Adebayo").
+ */
+function cleanName(name: string | undefined, heard: boolean | undefined): { name?: string; title?: string } {
+  if (!name) return {}
+  const split = splitTitle(name)
+  return { name: heard ? likelyFullName(split.name) : split.name, title: split.title }
 }
 
 /** After this many misses (the customer said the name read back was wrong), the name goes in the
@@ -294,10 +302,11 @@ function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: 
   const current = request.values.customerName?.value
   const said = nameFrom(text) ? readName(text) : undefined
   const spelled = !!said?.spelled.length
-  const name = heardName(said ? mergeName(current, said) : read?.values.get('customerName'), how.spoken && !spelled)
+  const { name, title } = cleanName(said ? mergeName(current, said) : read?.values.get('customerName'), how.spoken && !spelled)
   const answer = read?.intent === 'yes' ? 'yes' : read?.intent === 'no' ? 'no' : yesNo(text)
   const misses = asking.tries ?? 0
-  const keep = (value: string): ValueUpdate => ({ key: 'customerName', value: { value, source: 'customer', heard: text.trim().slice(0, 200) } })
+  const keepTitle = title ?? request.values.customerName?.title
+  const keep = (value: string): ValueUpdate => ({ key: 'customerName', value: { value, source: 'customer', heard: text.trim().slice(0, 200), ...(keepTitle && { title: keepTitle }) } })
 
   if (name && name !== current && answer !== 'yes') {
     // Correcting a name that was said back counts as a miss.
@@ -483,9 +492,9 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       // if it keeps every part ("Ogunde Ìkẹyìn" is not "Ogunde"). A spelled name is the customer's
       // own: it always wins.
       const spelled = !!readName(text)?.spelled.length
-      const name = heardName(!spelled && fromAI && (!said || fromAI.split(/\s+/).length >= said.split(/\s+/).length) ? fromAI : said, how.spoken && !spelled)
+      const { name, title } = cleanName(!spelled && fromAI && (!said || fromAI.split(/\s+/).length >= said.split(/\s+/).length) ? fromAI : said, how.spoken && !spelled)
       if (!name) return { ...base, say: [...pre, aiReply ? replyThen('May I know your name, please?') : 'Sorry, I didn’t quite catch your name. Could you say it again, or spell it for me?'], phase: 'name' }
-      const updates: ValueUpdate[] = [{ key: 'customerName', value: { value: name, source: 'customer', heard: text.trim().slice(0, 200) } }]
+      const updates: ValueUpdate[] = [{ key: 'customerName', value: { value: name, source: 'customer', heard: text.trim().slice(0, 200), ...(title && { title }) } }]
       // A spoken name can be misheard, especially a Yoruba, Igbo or Hausa one: say it back first.
       if (how.spoken) {
         return { ...base, values: updates, say: [...pre, `Thank you. Just to be sure I got your name right: ${nameWithLetters(name)}. Is that correct? If not, please spell it for me, or type it.`], phase: 'ask', asking: { key: 'customerName', mode: 'check', resume: 'name' } }
