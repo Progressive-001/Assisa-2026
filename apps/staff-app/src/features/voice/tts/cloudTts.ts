@@ -103,7 +103,7 @@ const clips = new Map<string, Clip>()
 
 // Bump the version whenever the voice's direction changes (server/voiceProfile.ts), so lines saved
 // earlier aren't played beside freshly made ones in a different style. Older versions are deleted.
-const CACHE = 'assisa-voice-v4'
+const CACHE = 'assisa-voice-v5'
 try {
   void caches.keys().then((names) => names.filter((n) => n.startsWith('assisa-voice-') && n !== CACHE).forEach((n) => void caches.delete(n)))
 } catch {

@@ -8,6 +8,7 @@ import { json, readBody, visitorOf } from './http.ts'
 import { demoStats, noteStep } from './demoStats.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
+import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
 import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/voice/codecs.ts'
 
 // The app's voice server: speaking (OpenAI or Google Gemini) and listening (OpenAI).
@@ -41,6 +42,11 @@ export type VoiceKeys = {
   staffPasscode?: string
   /** STATS_KEY: lets the owner read the demo step counts on a deployment (/api/demo/stats?key=…). */
   statsKey?: string
+  /** OPENAI_SPEECH=speech: the old speech model (gpt-4o-mini-tts, until 6 January 2027) instead of
+   *  the realtime voice. Default: realtime, falling back to the old model if it fails to start. */
+  openaiSpeech?: 'realtime' | 'speech'
+  /** For tests: a stand-in for OpenAI's realtime service. */
+  realtimeUrl?: string
   /** Where the limits are counted: Upstash when connected, else memory (counters.ts). */
   counters?: Counters
   /** The contact forms: email them to CONTACT_TO through Resend (contact.ts). */
@@ -58,6 +64,8 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     guestUnlimited: env.GUEST_LIMITS === 'off',
     staffPasscode: env.STAFF_PASSCODE || undefined,
     statsKey: env.STATS_KEY || undefined,
+    openaiSpeech: env.OPENAI_SPEECH === 'speech' ? 'speech' : 'realtime',
+    realtimeUrl: env.OPENAI_REALTIME_URL || undefined,
     counters: countersFromEnv(env),
     contact: contactFromEnv(env),
   }
@@ -207,10 +215,60 @@ export async function requestOpenAISpeech(key: string, text: string, voice: stri
   return { upstream: await ask(DEFAULT_OPENAI_VOICE), voice: DEFAULT_OPENAI_VOICE }
 }
 
-async function speakOpenAI(key: string, text: string, style: string, voice: string, pronounce: string, req: IncomingMessage, res: ServerResponse) {
+/** The day OpenAI shuts down gpt-4o-mini-tts: after it, the old speech model is no fallback. */
+const OLD_SPEECH_ENDS = Date.parse('2027-01-06T00:00:00Z')
+
+/** OpenAI's realtime voice (realtimeSpeech.ts). True if the line was spoken, or at least started:
+ *  false (nothing sent yet) lets the caller try the old speech model instead. */
+async function speakOpenAIRealtime(keys: VoiceKeys, text: string, voice: string, instructions: string, res: ServerResponse): Promise<boolean> {
   const started = Date.now()
+  const spoke = REALTIME_VOICES.includes(voice) ? voice : DEFAULT_OPENAI_VOICE
+  const stop = new AbortController()
+  res.on('close', () => {
+    if (!res.writableEnded) stop.abort() // the browser stopped listening
+  })
+  let first = true
+  try {
+    const said = await speakRealtime(
+      { key: keys.openai!, text, voice: spoke, instructions, url: keys.realtimeUrl },
+      (pcm) => {
+        if (first) {
+          first = false
+          res.setHeader('X-TTS-Voice', spoke)
+          startAudio(res, OPENAI_REALTIME_MODEL)
+          log('openai realtime speech', 200, started, 'first audio on its way')
+        }
+        res.write(pcm)
+      },
+      stop.signal,
+    )
+    res.end()
+    // Never the words: only whether the model read the line as written.
+    const note = [said.complete ? '' : 'cut short', said.sameWords === false ? 'its words differed from the line' : ''].filter(Boolean).join(', ')
+    log('openai realtime speech', 'done', started, note)
+    return true
+  } catch (e) {
+    const status = e instanceof RealtimeError ? e.status : 502
+    log('openai realtime speech', status, started, e instanceof Error ? e.message : 'failed')
+    if (!first) {
+      res.end()
+      return true
+    }
+    if (Date.now() >= OLD_SPEECH_ENDS) {
+      json(res, status === 429 ? 429 : 502, { error: 'Voice service unavailable', status, detail: e instanceof Error ? e.message : '' })
+      return true
+    }
+    return false
+  }
+}
+
+async function speakOpenAI(keys: VoiceKeys, text: string, style: string, voice: string, pronounce: string, req: IncomingMessage, res: ServerResponse) {
+  const key = keys.openai!
   // Assisa's voice profile, plus this line's feeling (tone.ts) and how to say its names.
   const instructions = openaiInstructions(style, pronounce)
+  // The realtime voice first; until 6 January 2027, the old speech model if it fails to start.
+  if (keys.openaiSpeech !== 'speech' && (await speakOpenAIRealtime(keys, text, openaiVoice(voice), instructions, res))) return
+  const started = Date.now()
   const { upstream, voice: spoke } = await requestOpenAISpeech(key, text, voice, instructions)
   res.setHeader('X-TTS-Voice', spoke)
   if (!upstream?.ok || !upstream.body) {
@@ -378,7 +436,7 @@ async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
   }
   if (provider === 'openai') {
     if (!keys.openai) return json(res, 503, { error: 'OPENAI_API_KEY is not set in apps/staff-app/.env.local' })
-    return speakOpenAI(keys.openai, text, style, voice, pronounce, req, res)
+    return speakOpenAI(keys, text, style, voice, pronounce, req, res)
   }
   if (!keys.gemini) return json(res, 503, { error: 'GEMINI_API_KEY is not set in apps/staff-app/.env.local' })
   return speakGemini(keys.gemini, text, style, voice, req, res)
