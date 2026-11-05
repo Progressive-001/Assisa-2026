@@ -80,7 +80,7 @@ count as cutting in (`stt/micRecorder.ts`). Typing, tapping an answer or the mic
 
 ### Understanding what the customer says: AI, checked by rules
 
-With **AI understanding** on (the default when OpenAI is set up; Voice settings → "How Assisa
+With **Full understanding** on (the default when OpenAI is set up; Voice settings → "How Assisa
 understands"), an OpenAI text model (`gpt-5.4-mini`, `OPENAI_UNDERSTAND_MODEL` to change it) reads each
 customer message with the conversation's context: the question being asked, Assisa's last lines,
 the details she has and the story so far. It says what the message means: an answer, a correction,
@@ -174,7 +174,7 @@ v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail 
 ## Guest mode: "Try the demo"
 
 The public site's **Try the demo** opens `/try` in this app: a guest space, with no staff sign-in,
-where anyone tries the real Assisa (AI understanding, voice, corrections, read-back) as a bank
+where anyone tries the real Assisa (full understanding, voice, corrections, read-back) as a bank
 customer with a complaint, using made-up details. A grey guest avatar marks guest mode; the bank's
 form fills in beside the chat (new details light up), and the bank's identity check is simulated,
 since no staff member is there. Assisa never offers a guest a staff member.
@@ -282,7 +282,7 @@ They call no services and spend nothing.
   - No reply means it stays **Pending**.
   - Unreachable means **Failed**: not sent, and safe to retry with the same request key, so it is never duplicated.
 - **Sandbox references** start with `SBX-`, so they can't be mistaken for real bank references.
-- **Where each value came from** is shown on every field: customer said, AI inferred (with a confidence score), or staff entered.
+- **Where each value came from** is shown on every field: customer said, Assisa understood (with a confidence score), or staff entered. The screens say "Assisa", never "AI".
 - **Nothing is invented.** Missing values are asked for. A low-confidence critical value must be checked with the customer before the request can move on.
 - **Nothing is stored in the browser.**
   - All state is in memory only: no localStorage and nothing in the URL.
@@ -303,7 +303,7 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 | `data/workflow.ts` | The one workflow: fields, follow-up questions, which are critical. Also the demo staff and sample phrases. |
 | `features/assistant/answers.ts`, `corrections.ts`, `evidence.ts` | The engine's parts: reading one answer (and how a detail is said aloud); corrections and details stated outright; checking the AI's reading and reply against what was said. |
 | `features/assistant/agent.ts` | The assistant: greeting, questions, checks, read-back, corrections, other services. Returns a `Turn`, so a real AI service can replace it without touching the screens. |
-| `features/assistant/interpret.ts`, `server/understand.ts` | AI understanding: asks an OpenAI model what a message means (practice mode and failures fall back to the rules). |
+| `features/assistant/interpret.ts`, `server/understand.ts` | Full understanding: asks an OpenAI model what a message means (practice mode and failures fall back to the rules). |
 | `features/assistant/understand.ts` | Reads amounts, dates, phone and account numbers, emails and addresses from words. `redact()` runs first. |
 | `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `tone.ts` (delivery notes), `speakable.ts`, `tts/cloudTts.ts` (OpenAI and Gemini voices, streaming, caching), `tts/player.ts`, `stt/` (OpenAI listening, browser listening, microphone recorder, Whisper worker). |
 | `server/voiceProxy.ts` | The voice endpoints: hold the API keys, stream speech from OpenAI or Gemini, transcribe answers with OpenAI, and practice mode for tests. |

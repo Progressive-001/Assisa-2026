@@ -50,7 +50,7 @@ export default function ComplaintForm({ request, mode, onEdit }: Props) {
         <span className="cf-label">
           {def.label}
           {!def.required && <em> (optional)</em>}
-          {live && v?.source === 'ai-inferred' && !v.checked && <i className="cf-ai" title={`Understood from the customer's words, ${Math.round((v.confidence ?? 1) * 100)}% sure`}>AI</i>}
+          {live && v?.source === 'ai-inferred' && !v.checked && <i className="cf-ai" title={`Understood from the customer's words, ${Math.round((v.confidence ?? 1) * 100)}% sure`}>Assisa</i>}
         </span>
         {editing === k ? (
           <EditField
@@ -81,7 +81,7 @@ export default function ComplaintForm({ request, mode, onEdit }: Props) {
       <div className={`cf-box cf-wide ${stateOf(k)}`}>
         <span className="cf-label">
           {def.label}
-          {live && request.values[k]?.source === 'ai-inferred' && !request.values[k]?.checked && <i className="cf-ai">AI</i>}
+          {live && request.values[k]?.source === 'ai-inferred' && !request.values[k]?.checked && <i className="cf-ai">Assisa</i>}
         </span>
         <div className="cf-ticks" role={canEdit ? 'radiogroup' : undefined} aria-label={def.label}>
           {def.options?.map((option) =>

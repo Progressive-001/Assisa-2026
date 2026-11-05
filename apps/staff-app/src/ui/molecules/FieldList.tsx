@@ -3,7 +3,7 @@ import { display, sourceLabel } from '../../features/request/fields'
 import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
 
 export function SourceChip({ value, def }: { value?: FieldValue; def: FieldDef }) {
-  if (def.route === 'staff-only' && !value) return <span className="src src-staff">Staff only · never sent to AI</span>
+  if (def.route === 'staff-only' && !value) return <span className="src src-staff">Staff only · never shared with Assisa</span>
   if (!value) return <span className="src src-missing">Missing</span>
   const pct = value.confidence !== undefined ? ` · ${Math.round(value.confidence * 100)}%` : ''
   return (

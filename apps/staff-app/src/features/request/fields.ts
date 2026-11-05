@@ -3,7 +3,7 @@ import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
 import { describe } from '../assistant/understand'
 
 export const sourceLabel = (source: FieldValue['source']) =>
-  ({ customer: 'Customer said', 'ai-inferred': 'AI inferred', staff: 'Staff entered', system: 'System' })[source]
+  ({ customer: 'Customer said', 'ai-inferred': 'Assisa understood', staff: 'Staff entered', system: 'System' })[source]
 
 /** A field value as people read it: ₦50,000, Thu 29 Oct 2026, 0803 123 4567. */
 export const display = (def: FieldDef, v?: FieldValue) => {

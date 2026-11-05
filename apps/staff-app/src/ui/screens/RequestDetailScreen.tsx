@@ -81,7 +81,7 @@ export default function RequestDetailScreen({ id }: { id: string }) {
               <div><dt>Notice</dt><dd>{request.notice ? NOTICE[request.notice.choice] : 'Not shown yet'}</dd></div>
               <div><dt>Identity</dt><dd>{IDENTITY[request.identity.state]}{request.identity.ref && <span className="mono-ref small"> {request.identity.ref}</span>}</dd></div>
               <div><dt>Customer confirmed</dt><dd>{request.confirmedVersion !== null && request.confirmedVersion === request.version ? `Yes, version ${request.confirmedVersion}` : 'No'}</dd></div>
-              <div><dt>Removed before AI</dt><dd>{request.quarantined ? `${request.quarantined} sensitive value${request.quarantined > 1 ? 's' : ''}` : 'None found'}</dd></div>
+              <div><dt>Hidden from Assisa</dt><dd>{request.quarantined ? `${request.quarantined} sensitive value${request.quarantined > 1 ? 's' : ''}` : 'None found'}</dd></div>
             </dl>
           </section>
           <section className="panel">
