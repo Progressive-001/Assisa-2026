@@ -36,4 +36,4 @@
 - the 30% staff-time target. It is kept as a PRD target and labelled "targets, not results";
 - the speech provider for any pilot;
 - where the contact form sends;
-- removing the "working name" notes once the brand checks are done.
+- ~~removing the "working name" notes~~ done 5 Nov 2026: Assisa is the final name.

@@ -27,13 +27,13 @@ _Last updated: 29 Oct 2026. Paste or upload this file to bring an AI assistant u
 - Raw audio is not kept by default.
 - All demo data is synthetic and labelled as such. No real customers, no invented results.
 
-**Source of truth:** [docs/prd/Assista_PRD_v1.2.md](prd/Assista_PRD_v1.2.md). Wherever another source differs, v1.2 wins. The files in `docs/deliverables/` predate v1.2, and updating them to match is on hold until requested.
+**Source of truth:** [docs/prd/Assisa_PRD_v1.2.md](prd/Assisa_PRD_v1.2.md). Wherever another source differs, v1.2 wins. The files in `docs/deliverables/` predate v1.2, and updating them to match is on hold until requested.
 
 ## 2. Repo layout
 
 ```
 Assista-2026/
-├─ design-system/      @assista/design-system: tokens.css, tokens.json, tailwind.theme.css ("Hybrid Linear" style)
+├─ design-system/      @assisa/design-system: tokens.css, tokens.json, tailwind.theme.css ("Hybrid Linear" style)
 ├─ apps/
 │  ├─ landing/         Marketing site: Vite + React 19 + TypeScript  ← where the work is
 │  └─ staff-app/       Staff console prototype (dev port 5174): app/ · features/ · ui/{atoms,molecules,organisms,screens} · styles/
@@ -145,7 +145,7 @@ npx tsc -b && npx oxlint src && npx vite build
   - no horizontal overflow and no console errors.
 
 ## 6. Next up
-1. **Finish the brand checks** for "Assisa" (see §8). After that, decide whether to drop the "working name" notes on the site and rename the `@assista/*` packages.
+1. **Register the brand** (see §8): the CAC company name, trademarks, domains and social handles.
 2. **Review the [PRD v1.3 proposal](prd/Assisa_PRD_v1.3_proposal.md)**, which adds two things:
    - **Printable form handoff:** Assisa fills the institution's own form, it's printed, and the customer signs it by hand. This is now Option 1 on the Product page.
    - **Form upload:** institutions add their forms by upload, and a person approves the field mapping.
@@ -160,23 +160,18 @@ npx tsc -b && npx oxlint src && npx vite build
 - **The audience:** decision-makers at banks and other institutions (operations, compliance, security). Keep the language plain and concrete, and avoid hype.
 - **Product claims:** every claim must match PRD v1.2. Never invent customers, results, certifications or integrations.
 - **Pages:** new or changed pages must use the five-part page system and follow the one-full-version rule.
-- **Code style:** keep components small and typed, use the atomic folders, and keep text in `data/` where it's shared. There are no new CSS frameworks; use the existing tokens from `@assista/design-system`.
+- **Code style:** keep components small and typed, use the atomic folders, and keep text in `data/` where it's shared. There are no new CSS frameworks; use the existing tokens from `@assisa/design-system`.
 - **Before calling a change done:** run `tsc`, `oxlint` and `vite build`, and check the result at phone width (about 500px) and desktop width.
 
 ## 8. Brand name: Assisa
-**Chosen name: Assisa.** It replaced "Assista", which is already used by Assista AI, a US automation company founded in 2023.
+**Final name: Assisa** (decided 5 Nov 2026), for the product and the company. It reads as "assist" + "-a": she assists, which fits Assisa speaking as "she". It replaced "Assista", which is already used by Assista AI (an AI-agent startup, assista.us); "Asista" (customer-support software, India) and "Assistra" (an AI product-management tool) are taken too.
 
-**Where it's changed:**
-- all site copy, page titles, the logo, the staff app, the design-system guide and the READMEs.
+**Where it's used:** all site copy, page titles, the logo, the staff app, the design-system guide, the READMEs, the PRDs (`docs/prd/Assisa_PRD_*`) and the package names (`@assisa/*`). The "working name" notes are gone from the site.
 
-**Where "Assista" stays on purpose:**
-- the package names `@assista/*`, because changing them breaks imports;
-- the repo name `Assista-2026`;
-- the PRD and deliverable files, which are kept as historical documents.
+**Where "Assista" stays:**
+- the repo name `Assista-2026` (renaming it on GitHub is the owner's call; GitHub redirects the old address);
+- the files in `docs/deliverables/`, which predate v1.2 and are kept as they are.
 
-**Still "working name" on the site:** the hero note, the footer, the Company page, the contact form and the design-system guide. These notes stay until the brand checks pass.
-
-**Brand checks still to do:**
-- a web search in Oct 2026 found no company named "Assisa";
-- the closest name is **ASISA**, a large Spanish health insurer, which matters if we expand into healthcare;
-- still to check: domains (assisa.com / .ai / .ng), trademarks (WIPO and Nigeria, classes 9 and 42), the CAC company register, and social-media handles.
+**Still to do (checks, not guarantees; not legal advice):**
+- a web search (Oct and Nov 2026) found no tech company named "Assisa"; the closest are **ASISA**, a Spanish health insurer (matters if we expand into healthcare), and a small Belgian company named ASSISA;
+- register or check: the CAC company name (e.g. "Assisa Technologies Ltd"), trademarks (Nigeria and WIPO, classes 9 and 42), domains (assisa.com / .ai / .ng) and social handles.

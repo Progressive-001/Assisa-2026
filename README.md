@@ -1,6 +1,6 @@
 # Assista-2026
 
-**Assisa** (working name) — an assisted-service platform that lets bank customers explain
+**Assisa** — an assisted-service platform that lets bank customers explain
 complaints naturally by voice, text, or staff help instead of filling complex forms.
 Staff-reviewed, customer-confirmed, accessibility-first.
 
@@ -27,7 +27,7 @@ Assista-2026/
 │   ├── landing/                ← pilot pitch page
 │   └── staff-app/              ← staff prototype (synthetic data, mock bank)
 └── docs/
-    ├── prd/                    Assista_PRD_v1.2.md is the current baseline
+    ├── prd/                    Assisa_PRD_v1.2.md is the current baseline
     └── deliverables/           historical addendum, stories/backlog, pilot summary
 ```
 
@@ -64,9 +64,9 @@ styles remain in each app; shared design tokens live in `design-system/`.
 
 | Document | Where |
 |---|---|
-| PRD v1.2 (current baseline) | `docs/prd/Assista_PRD_v1.2.md` |
-| PRD v1.1 (superseded, sensitive-identity update) | `docs/prd/Assista_PRD_v1.1_updated.md` |
-| PRD v1.1 Addendum | `docs/deliverables/01_Assista_PRD_v1.1_Addendum.docx` |
+| PRD v1.2 (current baseline) | `docs/prd/Assisa_PRD_v1.2.md` |
+| PRD v1.1 (superseded, sensitive-identity update) | `docs/prd/Assisa_PRD_v1.1_updated.md` |
+| PRD v1.1 Addendum | `docs/deliverables/01_Assisa_PRD_v1.1_Addendum.docx` |
 | MVP user stories + acceptance criteria | `docs/deliverables/02_Assista_MVP_User_Stories_and_Acceptance_Criteria.docx` |
 | Backlog (Jira/Linear import) | `docs/deliverables/02b_Assista_MVP_Backlog_Jira-Import.xlsx` |
 | One-page bank pilot summary | `docs/deliverables/03_Assista_One-Page_Executive_Summary_Bank_Pilot.pdf` |

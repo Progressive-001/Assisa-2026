@@ -1,5 +1,5 @@
 {
-  "name": "@assista/staff-app",
+  "name": "@assisa/staff-app",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -12,7 +12,7 @@
     "build:vercel": "tsc -b && vite build && node scripts/vercel-output.mjs"
   },
   "dependencies": {
-    "@assista/design-system": "0.1.0",
+    "@assisa/design-system": "0.1.0",
     "@huggingface/transformers": "^3.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

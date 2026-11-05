@@ -60,7 +60,7 @@ export default function SiteFooter() {
         </div>
 
         <div className="foot-bottom">
-          <span>Assisa · working name, final brand to be decided</span>
+          <span>© 2026 Assisa</span>
           <p>This site describes a product preparing for its first pilot. It does not constitute legal, regulatory, or security advice or certification.</p>
         </div>
       </div>

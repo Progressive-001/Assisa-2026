@@ -1,7 +1,7 @@
 # docs/
 
 Product documentation for Assisa. The current baseline is
-[`prd/Assista_PRD_v1.2.md`](prd/Assista_PRD_v1.2.md) — build and review against that
+[`prd/Assisa_PRD_v1.2.md`](prd/Assisa_PRD_v1.2.md) — build and review against that
 version. Earlier PRDs are kept for history and are superseded.
 
 - `prd/` — Product Requirements Documents (v1.2 current; v1.1 kept for history).

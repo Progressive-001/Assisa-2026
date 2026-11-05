@@ -50,7 +50,7 @@ export default function CompanyScreen() {
 
       <PageSection kicker="Who we are" title="A small team, preparing its first bank pilot." head="center">
         <div className="whois rv">
-          <p>Assisa is a working name; the final brand will be decided later. The product is led by Emmanuel, Product Owner.</p>
+          <p>The product is led by Emmanuel, Product Owner.</p>
           <Link className="btn btn-ghost btn-lg" to="/contact">Contact us <ArrowIcon /></Link>
         </div>
       </PageSection>

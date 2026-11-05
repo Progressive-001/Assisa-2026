@@ -24,7 +24,7 @@ export default function HeroSection() {
               <span className="chip"><span className="dot" />No core-system replacement</span>
               <span className="chip"><span className="dot" />Never asks for PIN or OTP</span>
             </div>
-            <p className="hero-note">Assisa is a working name and is now preparing its first pilot.</p>
+            <p className="hero-note">Assisa is preparing its first pilot.</p>
           </div>
 
           <HeroPhotos />

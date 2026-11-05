@@ -1,15 +1,15 @@
 {
-  "name": "assista-2026",
+  "name": "assisa",
   "private": true,
   "workspaces": [
     "apps/*",
     "design-system"
   ],
   "scripts": {
-    "dev:landing": "npm run dev --workspace=@assista/landing --",
-    "build:landing": "npm run build --workspace=@assista/landing",
-    "dev:staff-app": "npm run dev --workspace=@assista/staff-app --",
-    "build:staff-app": "npm run build --workspace=@assista/staff-app",
+    "dev:landing": "npm run dev --workspace=@assisa/landing --",
+    "build:landing": "npm run build --workspace=@assisa/landing",
+    "dev:staff-app": "npm run dev --workspace=@assisa/staff-app --",
+    "build:staff-app": "npm run build --workspace=@assisa/staff-app",
     "format:css": "node scripts/format-css.mjs"
   },
   "devDependencies": {

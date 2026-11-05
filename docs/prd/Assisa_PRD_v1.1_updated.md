@@ -7,8 +7,7 @@
 ## 1. Product Overview
 
 ### Working Product Name
-**Assista**  
-*Working name only. Final brand name will be decided later.*
+**Assisa**  
 
 ### Product Category
 B2B SaaS / Accessibility / Assisted-Service Infrastructure
@@ -89,7 +88,7 @@ Customer
 → Staff
 → Institution
 
-### Assista
+### Assisa
 
 Customer
 → Conversation
@@ -112,7 +111,7 @@ The first version will focus on:
 
 The platform will allow bank staff to assist customers in creating a structured complaint without forcing the customer to manually complete the entire complaint form.
 
-**Identity-data boundary for MVP:** Assista may collect ordinary complaint details required by the bank's approved process, but it must not independently collect or verify BVN or NIN. If a workflow requires a sensitive identifier or formal identity verification, the product must hand off to the bank's approved secure interface or staff-controlled process. The MVP should not send BVN/NIN to AI services or store them in general conversation records.
+**Identity-data boundary for MVP:** Assisa may collect ordinary complaint details required by the bank's approved process, but it must not independently collect or verify BVN or NIN. If a workflow requires a sensitive identifier or formal identity verification, the product must hand off to the bank's approved secure interface or staff-controlled process. The MVP should not send BVN/NIN to AI services or store them in general conversation records.
 
 ### Example
 
@@ -369,7 +368,7 @@ System displays or reads collected information before final submission. Sensitiv
 
 ## Secure Identity Handoff
 
-When a workflow requires BVN, NIN, or another sensitive identifier, the app routes the customer to a bank-approved secure interface or staff-controlled process. Where the integration supports it, Assista receives only the minimum verification result or scoped reference needed to continue, rather than the raw identifier. If no approved route is available, staff must use the bank's existing process.
+When a workflow requires BVN, NIN, or another sensitive identifier, the app routes the customer to a bank-approved secure interface or staff-controlled process. Where the integration supports it, Assisa receives only the minimum verification result or scoped reference needed to continue, rather than the raw identifier. If no approved route is available, staff must use the bank's existing process.
 
 ---
 
@@ -745,10 +744,10 @@ BVN and NIN are not ordinary form fields. When required by a bank-approved servi
 
 1. The workflow explains why identity verification is required and follows the bank's consent/notice process.
 2. The customer is routed to a bank-approved secure interface or staff-controlled verification procedure.
-3. The identity value is not sent to Assista's ordinary AI processing pipeline.
-4. Assista receives only the minimum result needed to continue, such as verified/not verified or a scoped reference, where the integration supports it.
+3. The identity value is not sent to Assisa's ordinary AI processing pipeline.
+4. Assisa receives only the minimum result needed to continue, such as verified/not verified or a scoped reference, where the integration supports it.
 5. If no approved integration is available, the bank's existing manual process remains the fallback. The product must not invent its own BVN/NIN verification method.
-6. PINs, passwords, and OTPs are never requested by Assista.
+6. PINs, passwords, and OTPs are never requested by Assisa.
 
 This is an architectural requirement, not just a user-interface instruction. It must be verified through data-flow review and testing before any live customer data is processed. Final implementation is subject to bank security, privacy, compliance, and legal approval.
 
@@ -882,7 +881,7 @@ The backend remains the core product regardless of device.
 
 # 22. Integration Strategy
 
-The platform should not assume every bank has the same system. Identity-verification integration must be enabled only through an authorized bank relationship and approved interface. Assista must not independently access NIBSS, NIMC, or other identity services without the required authorization, credentials, contracts, and technical approval.
+The platform should not assume every bank has the same system. Identity-verification integration must be enabled only through an authorized bank relationship and approved interface. Assisa must not independently access NIBSS, NIMC, or other identity services without the required authorization, credentials, contracts, and technical approval.
 
 Start with:
 
@@ -1168,7 +1167,7 @@ Additional bank services:
 - Service requests
 - Bank-approved identity-verification handoff where a workflow requires BVN/NIN
 
-BVN/NIN support must not mean that Assista automatically stores or processes raw identifiers. Each workflow requires a documented purpose, approved data flow, role permissions, retention rule, and bank sign-off.
+BVN/NIN support must not mean that Assisa automatically stores or processes raw identifiers. Each workflow requires a documented purpose, approved data flow, role permissions, retention rule, and bank sign-off.
 
 ## Phase 3
 
