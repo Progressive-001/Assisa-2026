@@ -87,7 +87,15 @@ export function feedbackEmail(f: Feedback) {
   }
 }
 
-export async function handleFeedback(settings: ContactSettings | undefined, counters: Counters, mock: boolean, req: IncomingMessage, res: ServerResponse) {
+/** `counted`: adds the answers to the demo's usage counts (demoStats.ts) once it is accepted. */
+export async function handleFeedback(
+  settings: ContactSettings | undefined,
+  counters: Counters,
+  mock: boolean,
+  req: IncomingMessage,
+  res: ServerResponse,
+  counted: (f: Feedback) => Promise<void> = async () => {},
+) {
   if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
   let data: Record<string, unknown>
   try {
@@ -107,6 +115,7 @@ export async function handleFeedback(settings: ContactSettings | undefined, coun
 
   // Practice mode first: trying it out doesn't use up the hourly limit.
   if (mock) {
+    await counted(feedback)
     console.info(`[feedback] practice mode: worked "${feedback.worked}", not emailed`)
     return json(res, 200, { sent: true, practice: true })
   }
@@ -122,6 +131,7 @@ export async function handleFeedback(settings: ContactSettings | undefined, coun
   if (!(await emailTeam(settings, { ...feedbackEmail(feedback), replyTo: feedback.email || undefined }, 'feedback'))) {
     return json(res, 502, { error: 'Your feedback could not be sent' })
   }
+  await counted(feedback)
   console.info(`[feedback] emailed (worked: ${feedback.worked}, helps: ${feedback.helps ?? '-'})`)
   return json(res, 200, { sent: true })
 }

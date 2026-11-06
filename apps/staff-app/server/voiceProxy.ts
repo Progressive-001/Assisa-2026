@@ -6,7 +6,7 @@ import { countersFromEnv, memoryCounters, type Counters } from './counters.ts'
 import { contactFromEnv, handleContact, type ContactSettings } from './contact.ts'
 import { handleFeedback } from './feedback.ts'
 import { json, readBody, visitorOf } from './http.ts'
-import { demoStats, noteStep } from './demoStats.ts'
+import { demoStats, noteFeedback, noteStep, statsPage, type Space } from './demoStats.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
@@ -76,6 +76,14 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
 const sameSecret = (a: string, b: string) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
 
 /** The request comes from the staff console with the right passcode (or none is needed). */
+/** A request from this machine itself (a laptop running the app), not through the internet. */
+function fromThisMachine(req: IncomingMessage) {
+  return /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress ?? '') && !req.headers['x-forwarded-for']
+}
+
+/** Where the demo's usage counts go: this machine's tries are kept apart from the live site's. */
+const spaceOf = (req: IncomingMessage): Space => (fromThisMachine(req) ? 'demo-local' : 'demo')
+
 function staffAllowed(keys: VoiceKeys, req: IncomingMessage) {
   if (!keys.staffPasscode) return true
   const given = req.headers['x-assisa-staff']
@@ -519,7 +527,9 @@ export function apiHandler(keys: VoiceKeys) {
     // The contact forms (the website's and the demo's "Get started"): emailed to the team.
     if (url === '/api/contact') return void handleContact(keys.contact, counters, !!keys.mock, req, res).catch(fail(res))
     // Feedback from "Try the demo": emailed to the team too.
-    if (url === '/api/feedback') return void handleFeedback(keys.contact, counters, !!keys.mock, req, res).catch(fail(res))
+    if (url === '/api/feedback') {
+      return void handleFeedback(keys.contact, counters, !!keys.mock, req, res, (f) => noteFeedback(counters, spaceOf(req), f)).catch(fail(res))
+    }
     // The deployed staff console asks for its passcode first (see staffAllowed).
     const staffOk = staffAllowed(keys, req)
     if (url === '/api/staff/check') return json(res, 200, { required: !!keys.staffPasscode, ok: staffOk })
@@ -528,19 +538,29 @@ export function apiHandler(keys: VoiceKeys) {
       return void readBody(req, 512)
         .then((body) => {
           const data = JSON.parse(body.toString('utf8') || '{}') as { demo?: unknown; step?: unknown }
-          if (!noteStep(data.demo, data.step)) return json(res, 400, { error: 'Unknown step' })
-          console.info(`[demo] reached "${String(data.step)}" (today: ${demoStats()[data.step as 'hello']})`)
-          return json(res, 200, { ok: true })
+          return noteStep(counters, spaceOf(req), data.demo, data.step, visitorOf(req)).then((ok) => {
+            if (!ok) return json(res, 400, { error: 'Unknown step' })
+            console.info(`[demo] reached "${String(data.step)}"`)
+            return json(res, 200, { ok: true })
+          })
         })
         .catch(() => json(res, 400, { error: 'Bad request' }))
     }
     if (url === '/api/demo/stats') {
       // Only for the owner: on this machine, or with the STATS_KEY on a deployment.
-      const from = req.socket.remoteAddress ?? ''
-      const local = /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(from) && !req.headers['x-forwarded-for']
       const key = new URL(req.url ?? '/', 'http://local').searchParams.get('key') ?? ''
-      if (!local && !(keys.statsKey && key && sameSecret(key, keys.statsKey))) return next()
-      return json(res, 200, demoStats())
+      if (!fromThisMachine(req) && !(keys.statsKey && key && sameSecret(key, keys.statsKey))) return next()
+      // A page in the browser; JSON for anything else. ?live=1 on this machine shows the live site's.
+      const live = new URL(req.url ?? '/', 'http://local').searchParams.get('live') === '1'
+      return void demoStats(counters, live ? 'demo' : spaceOf(req))
+        .then((stats) => {
+          if (!String(req.headers.accept ?? '').includes('text/html')) return json(res, 200, stats)
+          res.statusCode = 200
+          res.setHeader('Content-Type', 'text/html; charset=utf-8')
+          res.setHeader('Cache-Control', 'no-store')
+          res.end(statsPage(stats))
+        })
+        .catch(fail(res))
     }
     // Guests ("Try the demo") are capped per visitor and per day, before any paid call; anyone else
     // is the staff console, which needs the passcode on a public deployment.

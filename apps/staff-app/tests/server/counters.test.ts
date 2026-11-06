@@ -37,6 +37,17 @@ describe('counts in Upstash', () => {
     expect(await c.add('k', 60)).toBe(2)
   })
 
+  it('reads many counts in one request (0 for any not counted yet)', async () => {
+    const calls: unknown[] = []
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      calls.push(JSON.parse(String(init.body)))
+      return new Response(JSON.stringify([{ result: ['3', null, '12'] }]))
+    })
+    const c = upstashCounters('https://example.upstash.io', 't')
+    expect(await c.read(['a', 'b', 'c'])).toEqual([3, 0, 12])
+    expect(calls).toEqual([[['MGET', 'a', 'b', 'c']]])
+  })
+
   it('is used when either pair of settings is there', () => {
     expect(countersFromEnv({}).kind).toBe('memory')
     expect(countersFromEnv({ UPSTASH_REDIS_REST_URL: 'https://x', UPSTASH_REDIS_REST_TOKEN: 't' }).kind).toBe('shared')
