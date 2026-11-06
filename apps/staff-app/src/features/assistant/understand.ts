@@ -227,8 +227,19 @@ export function date(text: string, today = new Date()): Guess | undefined {
     return d
   }
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  // A day the customer rules out isn't the date: "last week Wednesday, not yesterday".
+  text = text.replace(new RegExp(`\\bnot\\s+(?:on\\s+)?(?:last\\s+week\\s+)?(?:day before yesterday|yesterday|today|this morning|this afternoon|last night|${WEEKDAYS.join('|')})\\b`, 'gi'), ' ')
 
-  let m = text.match(/\b(day before yesterday|yesterday|today|this morning|this afternoon|last night)\b/i)
+  // "Last week Wednesday" / "Wednesday last week": that day in the week before this one (weeks run
+  // Monday to Sunday), not the most recent Wednesday. Still checked with the customer.
+  let m = text.match(/\blast\s+week\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b|\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\s+(?:of\s+)?last\s+week\b/i)
+  if (m) {
+    const target = (WEEKDAYS.indexOf((m[1] ?? m[2]).toLowerCase()) + 6) % 7 // Monday 0 … Sunday 6
+    const sinceMonday = (today.getDay() + 6) % 7
+    return { value: iso(day(sinceMonday + 7 - target)), confidence: 0.78, heard: m[0] }
+  }
+
+  m = text.match(/\b(day before yesterday|yesterday|today|this morning|this afternoon|last night)\b/i)
   if (m) {
     const word = m[1].toLowerCase()
     const offset = word === 'day before yesterday' ? 2 : word === 'yesterday' || word === 'last night' ? 1 : 0
