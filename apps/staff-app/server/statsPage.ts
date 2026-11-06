@@ -487,7 +487,7 @@ nav svg{width:16px;height:16px}
 .live-dot{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500}
 .live-dot::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--up)}
 .side-note{margin:auto 6px 0;font-size:12px;color:var(--muted)}
-main{padding:28px clamp(16px,3vw,40px) 48px;max-width:1240px;width:100%}
+main{padding:28px clamp(16px,3vw,40px) 48px;max-width:1800px;width:100%;min-width:0}
 .head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 24px}
 h1{margin:0;font-size:26px;letter-spacing:-.02em;font-weight:650}
 .head p{margin:4px 0 0;color:var(--text-2)}
