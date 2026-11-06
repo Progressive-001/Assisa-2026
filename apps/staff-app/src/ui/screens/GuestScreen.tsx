@@ -234,7 +234,7 @@ export default function GuestScreen() {
           onClose={closeEnd}
         />
       )}
-      {asking && !(endShown && !endClosed) && <FeedbackDialog onClose={closeAsking}>{feedback}</FeedbackDialog>}
+      {asking && !(endShown && !endClosed) && <FeedbackDialog sent={feedbackSent} onClose={closeAsking}>{feedback}</FeedbackDialog>}
       {endShown && endClosed && (
         <div className="guest-endbar" role="region" aria-label="Demo finished">
           <span><span className="ge-tick" aria-hidden="true">✓</span> Demo finished</span>
@@ -362,7 +362,7 @@ function DemoComplete({ request, finished, details, messages, taken, feedback, o
 }
 
 /** Feedback on its own, from the top bar or the end bar: a small pop-up with the questions. */
-function FeedbackDialog({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+function FeedbackDialog({ children, sent, onClose }: { children: ReactNode; sent: boolean; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null)
   useEffect(() => closeRef.current?.focus({ preventScroll: true }), [])
   useEffect(() => {
@@ -372,10 +372,22 @@ function FeedbackDialog({ children, onClose }: { children: ReactNode; onClose: (
   }, [onClose])
   return (
     <div className="ge-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ge-card fb-dialog" role="dialog" aria-modal="true" aria-label="Your feedback">
+      <div className={`ge-card fb-dialog${sent ? ' is-sent' : ''}`} role="dialog" aria-modal="true" aria-label="Your feedback">
         <button ref={closeRef} type="button" className="fb-close" onClick={onClose} aria-label="Close">×</button>
-        <h2>How was Assisa for you?</h2>
-        {children}
+        {sent ? (
+          // Sent: the thank-you is the whole pop-up, with a way back.
+          <div className="fb-done" role="status">
+            <span className="fb-done-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5 10.2 16.5 18 8.5" /></svg></span>
+            <h2>Thank you for your feedback.</h2>
+            <p>It goes straight to the Assisa team, and helps us decide what to improve next.</p>
+            <button type="button" className="primary fb-done-btn" onClick={onClose}>Done</button>
+          </div>
+        ) : (
+          <>
+            <h2>How was Assisa for you?</h2>
+            {children}
+          </>
+        )}
       </div>
     </div>
   )

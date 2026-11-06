@@ -176,3 +176,55 @@
     animation: none;
   }
 }
+/* Sent, in the pop-up: the thank-you on its own */
+.fb-dialog.is-sent {
+  justify-items: center;
+  text-align: center;
+  width: min(420px, 100%);
+}
+.fb-done {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 8px 4px 2px;
+}
+.fb-done h2 {
+  padding-right: 0;
+}
+.fb-done p {
+  max-width: 320px;
+}
+.fb-done-tick {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  color: var(--color-acid-lime-text);
+  background: var(--color-acid-lime);
+  box-shadow: 0 0 0 8px var(--accent-tint-2);
+}
+.fb-done-tick svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  animation: geDraw 0.45s 0.15s ease-out forwards;
+}
+.fb-done-btn {
+  min-width: 140px;
+  margin-top: 6px;
+  padding: 12px 18px;
+  border-radius: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-done-tick svg {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
