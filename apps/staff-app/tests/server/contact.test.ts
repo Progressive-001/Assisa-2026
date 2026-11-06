@@ -1,0 +1,117 @@
+// The contact forms reach the team by email. Resend is never called here: the server runs with a
+// stand-in for fetch that records what would have been sent.
+import { createServer, type Server } from 'node:http'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { apiHandler, keysFromEnv } from '../../server/voiceProxy.ts'
+import { contactEmail, readContact } from '../../server/contact.ts'
+
+const realFetch = globalThis.fetch
+let emails: { body: Record<string, unknown>; auth: string }[] = []
+let resendStatus = 200
+
+/** One API server with the given settings, called with the real fetch; Resend calls are recorded. */
+async function serve(env: Record<string, string>) {
+  const handle = apiHandler(keysFromEnv(env))
+  const server = createServer((req, res) => handle(req, res, () => { res.statusCode = 404; res.end() }))
+  await new Promise<void>((done) => server.listen(0, done))
+  const address = server.address()
+  return { server, base: `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}` }
+}
+
+let live: { server: Server; base: string }
+let unset: { server: Server; base: string }
+beforeAll(async () => {
+  vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+    if (String(url).startsWith('https://api.resend.com/')) {
+      emails.push({ body: JSON.parse(String(init!.body)), auth: String((init!.headers as Record<string, string>).Authorization) })
+      return new Response('{"id":"x"}', { status: resendStatus })
+    }
+    return realFetch(url, init)
+  })
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  live = await serve({ RESEND_API_KEY: 're_test', CONTACT_TO: 'team@example.com' })
+  unset = await serve({})
+})
+afterAll(() => {
+  live.server.close()
+  unset.server.close()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+beforeEach(() => {
+  emails = []
+  resendStatus = 200
+})
+
+let ip = 1
+const send = (base: string, body: unknown, headers: Record<string, string> = {}) =>
+  realFetch(`${base}/api/contact`, {
+    method: 'POST',
+    // A new visitor each time, so the hourly limit doesn't get in the way (except where tested).
+    headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.0.0.${ip++}`, ...headers },
+    body: JSON.stringify(body),
+  })
+const pilot = { kind: 'pilot', institution: 'Example Bank Plc', name: 'Adaeze Okafor, Head of CX', email: 'adaeze@example.com' }
+
+describe('the contact forms', () => {
+  it('a pilot request is emailed to the team, with the visitor as the reply-to', async () => {
+    const r = await send(live.base, pilot)
+    expect(r.status).toBe(200)
+    expect(await r.json()).toEqual({ sent: true })
+    expect(emails).toHaveLength(1)
+    expect(emails[0].auth).toBe('Bearer re_test')
+    expect(emails[0].body).toMatchObject({ from: 'Assisa website <onboarding@resend.dev>', to: ['team@example.com'], reply_to: 'adaeze@example.com', subject: 'Pilot discussion: Example Bank Plc' })
+    expect(emails[0].body.text).toMatch(/Institution: Example Bank Plc\nName: Adaeze Okafor, Head of CX\nEmail: adaeze@example.com/)
+  })
+
+  it('"Get started" from the demo carries what they would start with', async () => {
+    await send(live.base, { kind: 'get-started', institution: 'City Hospital', name: 'Musa', email: 'm@example.com', role: 'Admin', startWith: 'Patient registration', locations: '2–3' })
+    expect(emails[0].body.subject).toBe('Get started: City Hospital')
+    expect(emails[0].body.text).toMatch(/Start with: Patient registration\nLocations to start: 2–3/)
+  })
+
+  it('a missing name or a bad email is refused, and nothing is sent', async () => {
+    expect((await send(live.base, { ...pilot, name: ' ' })).status).toBe(400)
+    expect((await send(live.base, { ...pilot, email: 'not-an-email' })).status).toBe(400)
+    expect(emails).toHaveLength(0)
+  })
+
+  it('a spam bot that fills in the hidden field is told it worked, and nothing is sent', async () => {
+    const r = await send(live.base, { ...pilot, website: 'http://spam.example' })
+    expect(r.status).toBe(200)
+    expect(emails).toHaveLength(0)
+  })
+
+  it('at most 5 messages per visitor an hour', async () => {
+    const same = { 'X-Forwarded-For': '192.0.2.50' }
+    for (let i = 0; i < 5; i++) expect((await send(live.base, pilot, same)).status).toBe(200)
+    expect((await send(live.base, pilot, same)).status).toBe(429)
+    expect(emails).toHaveLength(5)
+  })
+
+  it('says so honestly when it isn’t set up, or the email service fails', async () => {
+    expect((await send(unset.base, pilot)).status).toBe(503)
+    resendStatus = 403
+    expect((await send(live.base, pilot)).status).toBe(502)
+  })
+
+  it('the website (another address) may send it; other sites may not', async () => {
+    const pre = await realFetch(`${live.base}/api/contact`, { method: 'OPTIONS', headers: { Origin: 'https://assisa-site.vercel.app' } })
+    expect(pre.status).toBe(204)
+    expect(pre.headers.get('Access-Control-Allow-Origin')).toBe('https://assisa-site.vercel.app')
+    const ok = await send(live.base, pilot, { Origin: 'https://assisa-site.vercel.app' })
+    expect(ok.headers.get('Access-Control-Allow-Origin')).toBe('https://assisa-site.vercel.app')
+    expect((await send(live.base, pilot, { Origin: 'https://evil.example' })).status).toBe(403)
+  })
+})
+
+describe('the email', () => {
+  it('keeps every field on one line, so nothing can be slipped into the subject', () => {
+    const form = readContact({ ...pilot, institution: 'Bank\r\nBcc: x@example.com' })
+    expect('problem' in form).toBe(false)
+    if ('problem' in form) return
+    expect(contactEmail(form).subject).toBe('Pilot discussion: Bank Bcc: x@example.com')
+  })
+})

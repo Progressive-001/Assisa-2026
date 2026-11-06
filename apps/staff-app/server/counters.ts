@@ -1,0 +1,71 @@
+// Counters for the limits (guest caps, contact form), shared by every copy of the server.
+//
+// On Vercel the server restarts often and runs as several copies at once, so counts kept in memory
+// reset and the limits barely hold. With Upstash Redis connected, the counts live there and survive
+// restarts. Set either pair (Vercel's Upstash integration sets one of them for you):
+//   UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN, or KV_REST_API_URL + KV_REST_API_TOKEN.
+// Without them (a laptop, tests), or if Upstash can't be reached, counts are kept in memory.
+//
+// Keys hold no personal details: visitors are a short one-way hash of their address.
+
+export type Counters = {
+  /** Add one to `key` and return the new count. The count disappears `ttlSeconds` after the first add. */
+  add(key: string, ttlSeconds: number): Promise<number>
+  /** Where the counts are kept, for the status endpoint. */
+  readonly kind: 'shared' | 'memory'
+}
+
+/** Counts in this server's memory (reset on restart). */
+export function memoryCounters(now: () => number = Date.now): Counters {
+  const counts = new Map<string, { n: number; until: number }>()
+  return {
+    kind: 'memory',
+    async add(key, ttlSeconds) {
+      const t = now()
+      const seen = counts.get(key)
+      const entry = seen && seen.until > t ? seen : { n: 0, until: t + ttlSeconds * 1000 }
+      entry.n += 1
+      counts.set(key, entry)
+      // Keep the map small: forget counts that have run out.
+      if (counts.size > 5000) for (const [k, v] of counts) if (v.until <= t) counts.delete(k)
+      return entry.n
+    },
+  }
+}
+
+/** Counts in Upstash Redis (one request per count), falling back to memory if it can't be reached. */
+export function upstashCounters(url: string, token: string, fallback: Counters = memoryCounters()): Counters {
+  let warned = false
+  return {
+    kind: 'shared',
+    async add(key, ttlSeconds) {
+      try {
+        const response = await fetch(`${url.replace(/\/$/, '')}/pipeline`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify([
+            ['INCR', key],
+            ['EXPIRE', key, String(ttlSeconds), 'NX'],
+          ]),
+          signal: AbortSignal.timeout(2000),
+        })
+        if (!response.ok) throw new Error(`status ${response.status}`)
+        const out = (await response.json()) as { result?: unknown; error?: string }[]
+        const n = Number(out[0]?.result)
+        if (!Number.isFinite(n)) throw new Error(out[0]?.error ?? 'no count')
+        return n
+      } catch (e) {
+        if (!warned) console.warn(`[limits] shared counters unavailable, counting in memory: ${e instanceof Error ? e.message : String(e)}`)
+        warned = true
+        return fallback.add(key, ttlSeconds)
+      }
+    },
+  }
+}
+
+/** Upstash when it is set up, otherwise memory. */
+export function countersFromEnv(env: Record<string, string | undefined>): Counters {
+  const url = env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL
+  const token = env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN
+  return url && token ? upstashCounters(url, token) : memoryCounters()
+}

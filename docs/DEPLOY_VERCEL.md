@@ -44,6 +44,9 @@ In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026
 | `STATS_KEY` | any long random text | Lets you read the demo step counts at `/api/demo/stats?key=…`. |
 | `VITE_SITE_URL` | the site's address from step 1, ending in `/` | For the demo's "Exit" and "Back to the site" links. |
 | `GEMINI_API_KEY` | optional | Only if you use the Gemini voice. |
+| `RESEND_API_KEY` | your Resend key | Emails the contact forms (the site's pilot request and the demo's "Get started"). |
+| `CONTACT_TO` | the email address that receives them | Until a domain is verified in Resend, this must be the address the Resend account was created with. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | from the Upstash database's **REST API** section | Keeps the demo's limits through restarts. Connecting Upstash from Vercel's **Storage** tab adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` instead; either pair works. |
 
 - Never set `VOICE_MOCK` or `GUEST_LIMITS=off` on Vercel. They are for your own machine only.
 - Click **Deploy**. Note its address, for example `https://assisa-staff.vercel.app`.
@@ -61,10 +64,12 @@ In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026
 - Demo: pick a situation, choose **Type**, and tap the name when Assisa asks.
 - Staff console: open the staff app's address. It asks for the passcode, then shows the staff list.
 - Step counts: `https://<staff address>/api/demo/stats?key=<STATS_KEY>`.
+- Settings: `https://<staff address>/api/voice/status` shows `"limits": "shared"` once Upstash is connected, and `"contact": { "configured": true }` once the email settings are in.
+- Contact form: send one from the site's Contact page; the email arrives at `CONTACT_TO`.
 
 ## Good to know
 
 - **Plan.** Vercel's free (Hobby) plan is for personal, non-commercial projects. It's fine for testing. Move to Pro before using it with prospects or clients.
-- **Demo limits.** The guest caps and step counts live in the function's memory. They hold while an instance stays warm, but a new instance starts counting again. That's acceptable for testing. Before a wider launch, move them to shared storage (for example Upstash Redis from the Vercel Marketplace).
+- **Demo limits.** With Upstash connected, the guest caps and the contact form's limit are counted there, so restarts don't reset them. Without it they live in the function's memory and reset whenever a new instance starts. The demo step counts are still in memory.
 - **A bank pilot with real customers** will likely run where the bank's rules require, not on this test setup. The code carries over.
 - **Logs.** The function logs timings and counts only, never what anyone said. See them under the project's **Logs** tab.

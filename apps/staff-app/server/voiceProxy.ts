@@ -1,7 +1,10 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
-import { guestAllowed, type GuestService } from './guestLimits.ts'
+import { guestAllowed, setCounters, type GuestService } from './guestLimits.ts'
+import { countersFromEnv, memoryCounters, type Counters } from './counters.ts'
+import { contactFromEnv, handleContact, type ContactSettings } from './contact.ts'
+import { json, readBody, visitorOf } from './http.ts'
 import { demoStats, noteStep } from './demoStats.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
@@ -38,6 +41,10 @@ export type VoiceKeys = {
   staffPasscode?: string
   /** STATS_KEY: lets the owner read the demo step counts on a deployment (/api/demo/stats?key=…). */
   statsKey?: string
+  /** Where the limits are counted: Upstash when connected, else memory (counters.ts). */
+  counters?: Counters
+  /** The contact forms: email them to CONTACT_TO through Resend (contact.ts). */
+  contact?: ContactSettings
 }
 
 /** The server's settings, from environment variables (.env.local locally, Vercel's settings when deployed). */
@@ -51,6 +58,8 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     guestUnlimited: env.GUEST_LIMITS === 'off',
     staffPasscode: env.STAFF_PASSCODE || undefined,
     statsKey: env.STATS_KEY || undefined,
+    counters: countersFromEnv(env),
+    contact: contactFromEnv(env),
   }
 }
 
@@ -109,28 +118,6 @@ const log = (what: string, status: number | string, started: number, extra = '')
   console.info(`[voice] ${what} ${status} in ${Date.now() - started} ms${extra ? ` (${extra})` : ''}`)
 
 // ── Helpers ──
-
-function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    req.on('data', (c: Buffer) => {
-      size += c.length
-      if (size > limit) {
-        reject(new Error('too large'))
-        req.destroy()
-      } else chunks.push(c)
-    })
-    req.on('end', () => resolve(Buffer.concat(chunks)))
-    req.on('error', reject)
-  })
-}
-
-function json(res: ServerResponse, status: number, data: unknown) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(data))
-}
 
 /** From here on, audio written to `res` goes out squeezed with `codec`; anything else (an error
  *  in JSON) goes out as it is. A fixed line's audio may be cached by the CDN. */
@@ -455,6 +442,8 @@ export function apiHandler(keys: VoiceKeys) {
     if (!res.headersSent) json(res, 500, { error: 'Voice service error' })
     else res.end()
   }
+  const counters = keys.counters ?? memoryCounters()
+  setCounters(counters)
   const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const url = (req.url ?? '').split('?')[0]
     if (url === '/api/voice/status') {
@@ -464,8 +453,12 @@ export function apiHandler(keys: VoiceKeys) {
         openai: { configured: !!keys.openai || !!keys.mock },
         gemini: { configured: !!keys.gemini || !!keys.mock, available: keys.mock ? GEMINI_MODELS.length : ready },
         understand: { configured: !!keys.openai || !!keys.mock, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL },
+        limits: counters.kind,
+        contact: { configured: !!keys.contact?.resendKey && !!keys.contact.to },
       })
     }
+    // The contact forms (the website's and the demo's "Get started"): emailed to the team.
+    if (url === '/api/contact') return void handleContact(keys.contact, counters, !!keys.mock, req, res).catch(fail(res))
     // The deployed staff console asks for its passcode first (see staffAllowed).
     const staffOk = staffAllowed(keys, req)
     if (url === '/api/staff/check') return json(res, 200, { required: !!keys.staffPasscode, ok: staffOk })
@@ -494,20 +487,21 @@ export function apiHandler(keys: VoiceKeys) {
     if (service && req.headers['x-assisa-guest'] !== '1' && !staffOk) {
       return json(res, 401, { error: 'Staff passcode needed', status: 401, detail: 'Staff passcode needed' })
     }
-    if (service && req.headers['x-assisa-guest'] === '1' && !keys.guestUnlimited) {
-      const visitor = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? 'unknown').split(',')[0].trim()
-      if (!guestAllowed(service, visitor, keys.guestDailyLimit ?? 500)) {
-        console.info(`[guest] ${service} limit reached`)
-        return json(res, 429, { error: 'Guest limit reached', status: 429, detail: 'Guest limit reached' })
+    if (!service) return next()
+    void (async () => {
+      if (req.headers['x-assisa-guest'] === '1' && !keys.guestUnlimited) {
+        if (!(await guestAllowed(service, visitorOf(req), keys.guestDailyLimit ?? 500))) {
+          console.info(`[guest] ${service} limit reached`)
+          return json(res, 429, { error: 'Guest limit reached', status: 429, detail: 'Guest limit reached' })
+        }
       }
-    }
-    if (url === '/api/understand') {
-      if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
-      return void understandMessage(keys.openai, keys.understandModel || DEFAULT_UNDERSTAND_MODEL, !!keys.mock, req, res).catch(fail(res))
-    }
-    if (url !== '/api/tts' && url !== '/api/stt') return next()
-    if (req.method !== 'POST' && !(url === '/api/tts' && req.method === 'GET')) return json(res, 405, { error: 'POST only' })
-    void (url === '/api/tts' ? tts(keys, req, res) : stt(keys, req, res)).catch(fail(res))
+      if (url === '/api/understand') {
+        if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
+        return understandMessage(keys.openai, keys.understandModel || DEFAULT_UNDERSTAND_MODEL, !!keys.mock, req, res)
+      }
+      if (req.method !== 'POST' && !(url === '/api/tts' && req.method === 'GET')) return json(res, 405, { error: 'POST only' })
+      return url === '/api/tts' ? tts(keys, req, res) : stt(keys, req, res)
+    })().catch(fail(res))
   }
   return handler
 }

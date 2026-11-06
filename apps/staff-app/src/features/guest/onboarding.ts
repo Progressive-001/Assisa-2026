@@ -1,7 +1,5 @@
-// What a visitor tells us after trying the demo, to get their institution started.
-//
-// Where these details go is not decided yet (an email to the team, a Google Sheet, a CRM…). Until it
-// is, nothing is sent: the page says so honestly. Connect the destination here, in one place.
+// What a visitor tells us after trying the demo, to get their institution started. Sent to the
+// server's contact endpoint, which emails it to the team (server/contact.ts).
 
 export type Onboarding = {
   institution: string
@@ -25,8 +23,16 @@ export function checkOnboarding(d: Onboarding): string[] {
   return problems
 }
 
-/** Send the details to the team. Not connected yet: returns { sent: false } and sends nothing. */
+/** Send the details to the team. `sent: false` when they didn't arrive (offline, or not set up). */
 export async function submitOnboarding(details: Onboarding): Promise<{ sent: boolean }> {
-  void details
-  return { sent: false }
+  try {
+    const response = await fetch('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'get-started', ...details, page: 'Try the demo' }),
+    })
+    return { sent: response.ok }
+  } catch {
+    return { sent: false }
+  }
 }
