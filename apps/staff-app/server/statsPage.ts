@@ -399,7 +399,7 @@ function frame(view: View, nonce: string, content?: Parts) {
   const staticLink = `${linkTo(view, {})}${view.key || view.live || view.days !== 14 || view.worked || view.only || view.all ? '&amp;' : '?'}static=1`
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Demo insights · Assisa</title><meta name="robots" content="noindex"><style>${STYLE}</style></head><body>
+<title>Demo insights · Assisa</title><meta name="robots" content="noindex"><link rel="icon" type="image/svg+xml" href="${FAVICON}"><style>${STYLE}</style></head><body>
 <div class="app">
 <aside class="side">
 <div class="brand"><span class="mark">A</span><div><b>Assisa</b><small>Demo insights</small></div></div>
@@ -459,6 +459,9 @@ const hide=()=>{on&&on.classList.remove('hover');on=null;t.classList.remove('on'
 document.addEventListener('pointermove',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');el?show(el,e.clientX,e.clientY):hide()});
 document.addEventListener('focusin',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(!el)return hide();const r=el.getBoundingClientRect();show(el,r.left+r.width/2,r.top)});
 document.addEventListener('focusout',hide);addEventListener('scroll',hide,{passive:true})})()`
+
+// The app's icon (public/favicon.svg), built into the page: its policy allows only built-in images.
+const FAVICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="7" fill="#08090a"/><rect x="3.5" y="3.5" width="25" height="25" rx="6" fill="none" stroke="#e4f222" stroke-width="2"/><text x="16" y="22" font-family="monospace" font-size="15" fill="#e4f222" text-anchor="middle">A</text></svg>')}`
 
 const STYLE = `
 :root{color-scheme:dark;--page:#08090a;--side:#0c0d0e;--card:#121314;--raise:#17181a;--line:#232528;--line-2:#2e3034;--text:#ededee;--text-2:#b4b8bf;--muted:#80858e;

@@ -207,6 +207,7 @@ describe('the endpoints', () => {
     expect([...html.matchAll(/data-part="(\w+)" aria-busy="true"/g)].map((m) => m[1])).toEqual(['tiles', 'charts', 'feedback', 'inbox'])
     expect(html).toMatch(/class="sk sk-col"/) // the chart's skeleton is columns, like the chart
     expect(html).toMatch(/Open it without scripts/)
+    expect(html).toContain('<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,') // its tab icon, built in
     expect(page.headers.get('content-security-policy')).toMatch(/connect-src 'self'/) // it may ask only this server
     // What it asks for: the four sections and the small texts, drawn on the server.
     const parts = (await (await fetch(`${base}/api/demo/stats?key=owner-key&parts=1`, { headers: { ...outside, Accept: 'application/json' } })).json()) as {
