@@ -41,12 +41,12 @@ In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026
 |---|---|---|
 | `OPENAI_API_KEY` | your OpenAI key | Best as a separate key in its own OpenAI project, with a low monthly budget (for example $10), so a mistake can't run up the bill. |
 | `STAFF_PASSCODE` | a passcode you choose | **Required on a public address.** The staff console asks for it before it can use voice or AI. The demo doesn't need it. |
-| `STATS_KEY` | any long random text | Lets you see who used the demo at `/api/demo/stats?key=…`. |
+| `STATS_KEY` | any long random text | Opens the demo dashboard (who used it, and their feedback) at `/api/demo/stats?key=…`. Keep it private: anyone with it can read the feedback. |
 | `VITE_SITE_URL` | the site's address from step 1, ending in `/` | For the demo's "Exit" and "Back to the site" links. |
 | `GEMINI_API_KEY` | optional | Only if you use the Gemini voice. |
 | `RESEND_API_KEY` | your Resend key | Emails the contact forms (the site's pilot request and the demo's "Get started") and the demo's feedback. |
 | `CONTACT_TO` | the email address that receives them | Until a domain is verified in Resend, this must be the address the Resend account was created with. |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | from the Upstash database's **REST API** section | Keeps the demo's limits and usage counts through restarts. Connecting Upstash from Vercel's **Storage** tab adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` instead; either pair works. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | from the Upstash database's **REST API** section | Keeps the demo's limits, usage counts and feedback through restarts. Connecting Upstash from Vercel's **Storage** tab adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` instead; either pair works. |
 
 - Never set `VOICE_MOCK` or `GUEST_LIMITS=off` on Vercel. They are for your own machine only.
 - Click **Deploy**. Note its address, for example `https://assisa-staff.vercel.app`.
@@ -63,7 +63,7 @@ In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026
 - Site: open the address; "Try the demo" should open the demo.
 - Demo: pick a situation, choose **Type**, and tap the name when Assisa asks.
 - Staff console: open the staff app's address. It asks for the passcode, then shows the staff list.
-- Demo usage: open `https://<staff address>/api/demo/stats?key=<STATS_KEY>` in the browser. It shows how many people used the demo, how far their demos got, and what their feedback says, all time and day by day. Counts only: nothing anyone said is kept. On your own machine, `http://localhost:<port>/api/demo/stats` shows that machine's tries, and `?live=1` the live site's.
+- Demo dashboard: open `https://<staff address>/api/demo/stats?key=<STATS_KEY>` in the browser. It shows how many people used the demo, how far their demos got, charts by day, what the feedback says, and everything people wrote (newest first, with filters), plus **Download feedback (CSV)** for Excel or Google Sheets. Feedback is kept for 12 months, then removed; nothing anyone said in the demo is kept. Each feedback is also emailed to `CONTACT_TO`. On your own machine, `http://localhost:<port>/api/demo/stats` shows that machine's tries, and `?live=1` the live site's.
 - Settings: `https://<staff address>/api/voice/status` shows `"limits": "shared"` once Upstash is connected, and `"contact": { "configured": true }` once the email settings are in.
 - Contact form: send one from the site's Contact page; the email arrives at `CONTACT_TO`.
 

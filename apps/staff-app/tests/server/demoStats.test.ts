@@ -1,7 +1,9 @@
 import { createServer, type Server } from 'node:http'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryCounters, type Counters } from '../../server/counters.ts'
-import { demoStats, noteFeedback, noteStep, statsPage } from '../../server/demoStats.ts'
+import { demoStats, noteFeedback, noteStep } from '../../server/demoStats.ts'
+import { memoryFeedbackStore } from '../../server/feedbackStore.ts'
+import { feedbackCsv, statsPage, viewOf } from '../../server/statsPage.ts'
 import { apiHandler, keysFromEnv } from '../../server/voiceProxy.ts'
 
 // "Try the demo" usage: how many people, how far their demos get, what the feedback says.
@@ -60,14 +62,71 @@ describe('demo usage counts', () => {
     expect((await demoStats(counters, 'demo', t0)).allTime.started).toBe(0)
   })
 
-  it('the page shows the numbers', async () => {
+  it('days roll over at midnight in Lagos', async () => {
+    await noteStep(counters, 'demo', 'demo-latenight', 'hello', '10.0.0.1', Date.parse('2026-11-04T23:30:00Z')) // 00:30 on 5 Nov in Lagos
+    expect((await demoStats(counters, 'demo', Date.parse('2026-11-05T09:00:00Z'))).days[0]).toMatchObject({ date: '2026-11-05', started: 1 })
+  })
+})
+
+const sample = (worked: 'yes' | 'partly' | 'no', note: string, extra = {}) => ({
+  worked,
+  note,
+  email: '',
+  demo: { ended: 'finished' as const, details: 7, messages: 9, seconds: 192, situation: 'My transfer didn’t arrive', device: 'phone' as const },
+  ...extra,
+})
+
+describe('the dashboard', () => {
+  const t0 = Date.parse('2026-11-04T10:00:00Z')
+  const view = viewOf(new URLSearchParams('key=k1'), 'demo')
+
+  it('shows the numbers, the charts and what people wrote', async () => {
+    const counters = memoryCounters()
+    const store = memoryFeedbackStore()
     await noteStep(counters, 'demo', 'demo-aaaaaaaa', 'hello', '10.0.0.1', t0)
     await noteStep(counters, 'demo', 'demo-aaaaaaaa', 'done', '10.0.0.1', t0)
-    const page = statsPage(await demoStats(counters, 'demo', t0))
-    expect(page).toMatch(/<title>Assisa demo: usage<\/title>/)
+    await noteFeedback(counters, 'demo', { worked: 'partly', helps: 'yes' }, t0)
+    await store.add('demo', sample('partly', 'It asked my name twice.', { helps: 'yes', who: 'bank-staff', email: 'ada@example.com' }), t0)
+    const page = statsPage(await demoStats(counters, 'demo', t0), await store.list('demo', 500, t0), view)
+    expect(page).toMatch(/<title>Assisa demo dashboard<\/title>/)
     expect(page).toMatch(/<b>1<\/b><span>People<\/span>/)
-    expect(page).toMatch(/Finished the form<\/span><small>100% of demos/)
-    expect(page).toMatch(/<td>2026-11-04<\/td><td>1<\/td><td>1<\/td>/)
+    expect(page).toMatch(/<b>100%<\/b><span>Finished the form<\/span><small>1 of 1 demos/)
+    expect(page).toMatch(/aria-label="People per day"/)
+    expect(page).toMatch(/It asked my name twice\./)
+    expect(page).toMatch(/Worked: Partly[\s\S]*Would help: Yes[\s\S]*Works at a bank/)
+    expect(page).toMatch(/href="mailto:ada@example\.com"/)
+    // Links keep the key, so filters and the download work on the live site.
+    expect(page).toMatch(/href="\/api\/demo\/feedback\.csv\?key=k1"/)
+    expect(page).toMatch(/href="\/api\/demo\/stats\?key=k1&amp;worked=no"/)
+  })
+
+  it('what people wrote can never become part of the page', () => {
+    const page = statsPage(
+      { space: 'demo', allTime: { people: 0, started: 0, explained: 0, checked: 0, finished: 0, feedback: 0, worked: { yes: 0, partly: 0, no: 0 }, helps: { yes: 0, maybe: 0, no: 0 } }, days: [] },
+      [{ ...sample('no', '<script>alert(1)</script> & "quotes"', { email: 'a"onmouseover="x@example.com' }), id: 'x', at: t0 }],
+      view,
+    )
+    expect(page).not.toMatch(/<script>/)
+    expect(page).toMatch(/&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; &quot;quotes&quot;/)
+    expect(page).not.toMatch(/a"onmouseover/)
+  })
+
+  it('filters by the first answer', async () => {
+    const store = memoryFeedbackStore()
+    await store.add('demo', sample('yes', 'Loved it'), t0)
+    await store.add('demo', sample('no', 'Did not hear me'), t0 + 1)
+    const stats = await demoStats(memoryCounters(), 'demo', t0)
+    const onlyNo = statsPage(stats, await store.list('demo', 500, t0 + 2), viewOf(new URLSearchParams('worked=no'), 'demo'))
+    expect(onlyNo).toMatch(/Did not hear me/)
+    expect(onlyNo).not.toMatch(/Loved it/)
+  })
+
+  it('the spreadsheet: one row each, quoted, and nothing a spreadsheet would run', () => {
+    const csv = feedbackCsv([{ ...sample('partly', '=HYPERLINK("http://evil")', { helps: 'maybe', email: 'ada@example.com' }), id: 'x', at: t0 }])
+    const [head, row] = csv.replace(/^\uFEFF/, '').trim().split('\r\n')
+    expect(head).toMatch(/^"Date \(Lagos\)","Worked","Would help","Who","What they wrote","Email"/)
+    expect(row).toMatch(/"Partly","Maybe","","'=HYPERLINK\(""http:\/\/evil""\)","ada@example.com","Finished the form","7","9","3:12","My transfer didn’t arrive","phone"/)
+    expect(csv.startsWith('\uFEFF')).toBe(true)
   })
 })
 
@@ -97,7 +156,29 @@ describe('the endpoints', () => {
     expect(json).toMatchObject({ space: 'demo', allTime: { people: 1, started: 1 } })
     const page = await fetch(`${base}/api/demo/stats?key=owner-key`, { headers: { ...outside, Accept: 'text/html' } })
     expect(page.headers.get('content-type')).toMatch(/text\/html/)
-    expect(await page.text()).toMatch(/Who used the demo/)
+    expect(page.headers.get('content-security-policy')).toMatch(/default-src 'none'/)
+    expect(await page.text()).toMatch(/Assisa demo dashboard/)
+  })
+
+  it('feedback is kept and shown (practice mode: not emailed), and downloads as a spreadsheet', async () => {
+    const r = await fetch(`${base}/api/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...outside },
+      body: JSON.stringify({ worked: 'no', note: 'It stopped hearing me', demo: { ended: 'time' }, took: 5000 }),
+    })
+    expect(r.status).toBe(200)
+    const json = (await (await fetch(`${base}/api/demo/stats?key=owner-key`, { headers: outside })).json()) as { feedback: { note: string }[]; allTime: { feedback: number } }
+    expect(json.feedback.map((f) => f.note)).toContain('It stopped hearing me')
+    expect(json.allTime.feedback).toBe(1)
+    const csv = await fetch(`${base}/api/demo/feedback.csv?key=owner-key`, { headers: outside })
+    expect(csv.headers.get('content-type')).toMatch(/text\/csv/)
+    expect(csv.headers.get('content-disposition')).toMatch(/attachment; filename="assisa-demo-feedback-/)
+    expect(await csv.text()).toMatch(/It stopped hearing me/)
+  })
+
+  it('without the key, neither the page nor the spreadsheet is there', async () => {
+    expect((await fetch(`${base}/api/demo/stats?key=wrong`, { headers: outside })).status).toBe(404)
+    expect((await fetch(`${base}/api/demo/feedback.csv`, { headers: outside })).status).toBe(404)
   })
 
   it('on this machine, the counts are this machine’s own; ?live=1 shows the live site’s', async () => {

@@ -6,8 +6,8 @@
 // anything said. Kept in the shared counters (Upstash), so restarts don't lose them; without Upstash,
 // in memory. Counts from this machine (a laptop) are kept apart from the live site's.
 //
-// The owner reads them at /api/demo/stats (a page in the browser, JSON otherwise): on this machine,
-// or with ?key=STATS_KEY on a deployment.
+// The owner reads them at /api/demo/stats (the page is statsPage.ts; JSON for anything but a
+// browser), with the feedback itself (feedbackStore.ts): on this machine, or with ?key=STATS_KEY.
 
 import type { Counters } from './counters.ts'
 import { visitorKey } from './guestLimits.ts'
@@ -22,7 +22,9 @@ const ALWAYS = 10 * 365 * DAY // all-time counts
 /** Where a count lives: the live site's counts, or this machine's (kept apart). */
 export type Space = 'demo' | 'demo-local'
 
-const today = (now: number) => new Date(now).toISOString().slice(0, 10)
+/** The day in Lagos (UTC+1, no summer time): days roll over at midnight in Nigeria. */
+const LAGOS_MS = 60 * 60 * 1000
+const today = (now: number) => new Date(now + LAGOS_MS).toISOString().slice(0, 10)
 
 /** Note that a demo reached a step. Each demo counts once per step; the first step ("hello", the
  *  demo started) also counts the person, once a day and once ever. False if not a valid step or id. */
@@ -80,55 +82,4 @@ export async function demoStats(counters: Counters, space: Space, now = Date.now
       return { date, ...named(Object.fromEntries(DAILY.map((t, i) => [t, values[at + i]]))) }
     }),
   }
-}
-
-const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : '–')
-
-/** The counts as a simple page for the owner. Numbers and dates only, nothing anyone typed. */
-export function statsPage(s: DemoStats) {
-  const a = s.allTime
-  const card = (label: string, value: number, note = '') => `<div class="card"><b>${value}</b><span>${label}</span>${note ? `<small>${note}</small>` : ''}</div>`
-  const row = (label: string, parts: [string, number][]) => {
-    const total = parts.reduce((sum, [, n]) => sum + n, 0)
-    return `<tr><th>${label}</th>${parts.map(([name, n]) => `<td><b>${n}</b> ${name} <small>${pct(n, total)}</small></td>`).join('')}</tr>`
-  }
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Assisa demo: usage</title><meta name="robots" content="noindex">
-<style>
-:root{color-scheme:dark;--bg:#08090a;--card:#121314;--line:#26282b;--text:#e5e5e6;--muted:#8a8f98;--lime:#e4f222}
-@media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#f6f7f9;--card:#fff;--line:#e3e6ea;--text:#0b0c0e;--muted:#5c636d;--lime:#5a6b00}}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
-main{max-width:960px;margin:0 auto;padding:32px 16px 48px}
-h1{margin:0 0 4px;font-size:26px}h2{margin:32px 0 12px;font-size:17px}
-p{margin:0;color:var(--muted)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:20px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:2px}
-.card b{font-size:30px;color:var(--lime);font-weight:600}.card span{font-weight:600}.card small{color:var(--muted)}
-.scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-th,td{padding:10px 12px;text-align:left;border-top:1px solid var(--line);white-space:nowrap}
-thead th{border-top:0;color:var(--muted);font-weight:500;font-size:13px}
-td small{color:var(--muted)}
-</style></head><body><main>
-<h1>Who used the demo</h1>
-<p>${s.space === 'demo-local' ? 'Counts from this computer only (the live site’s are kept apart).' : 'The live demo.'} People are counted by a one-way code of their address; nothing they said is kept.</p>
-<div class="cards">
-${card('People', a.people, 'different people, all time')}
-${card('Demos started', a.started)}
-${card('Explained their problem', a.explained, pct(a.explained, a.started) + ' of demos')}
-${card('Reached the check', a.checked, pct(a.checked, a.started) + ' of demos')}
-${card('Finished the form', a.finished, pct(a.finished, a.started) + ' of demos')}
-${card('Gave feedback', a.feedback)}
-</div>
-<h2>What the feedback says (all time)</h2>
-<div class="scroll"><table><tbody>
-${row('Did Assisa understand them and fill the form?', [['yes', a.worked.yes], ['partly', a.worked.partly], ['no', a.worked.no]])}
-${row('Would it help customers at a bank?', [['yes', a.helps.yes], ['maybe', a.helps.maybe], ['no', a.helps.no]])}
-</tbody></table></div>
-<p style="margin-top:8px">What people wrote arrives by email.</p>
-<h2>Day by day (last ${s.days.length} days)</h2>
-<div class="scroll"><table><thead><tr><th>Day</th><th>People</th><th>Started</th><th>Explained</th><th>Checked</th><th>Finished</th><th>Feedback</th></tr></thead><tbody>
-${s.days.map((d) => `<tr><td>${d.date}</td><td>${d.people}</td><td>${d.started}</td><td>${d.explained}</td><td>${d.checked}</td><td>${d.finished}</td><td>${d.feedback}</td></tr>`).join('\n')}
-</tbody></table></div>
-</main></body></html>`
 }

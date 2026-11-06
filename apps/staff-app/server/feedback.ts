@@ -1,6 +1,6 @@
 // Feedback from "Try the demo": did Assisa work for them, would it help, and what we should improve.
-// Emailed to the team through Resend, like the contact forms (same settings: RESEND_API_KEY,
-// CONTACT_TO, CONTACT_FROM).
+// Kept for the owner's page (/api/demo/stats, feedbackStore.ts), and emailed to the team through
+// Resend like the contact forms (same settings: RESEND_API_KEY, CONTACT_TO, CONTACT_FROM).
 //
 //   POST /api/feedback  { worked, helps?, who?, note?, email?, demo, took } → { sent }
 //
@@ -87,14 +87,15 @@ export function feedbackEmail(f: Feedback) {
   }
 }
 
-/** `counted`: adds the answers to the demo's usage counts (demoStats.ts) once it is accepted. */
+/** `keep`: saves it and adds it to the demo's usage counts, once it is accepted. Saved first, so
+ *  an email that fails (or isn't set up) loses nothing: the email is only the alert. */
 export async function handleFeedback(
   settings: ContactSettings | undefined,
   counters: Counters,
   mock: boolean,
   req: IncomingMessage,
   res: ServerResponse,
-  counted: (f: Feedback) => Promise<void> = async () => {},
+  keep: (f: Feedback) => Promise<void> = async () => {},
 ) {
   if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
   let data: Record<string, unknown>
@@ -115,8 +116,8 @@ export async function handleFeedback(
 
   // Practice mode first: trying it out doesn't use up the hourly limit.
   if (mock) {
-    await counted(feedback)
-    console.info(`[feedback] practice mode: worked "${feedback.worked}", not emailed`)
+    await keep(feedback)
+    console.info(`[feedback] practice mode: worked "${feedback.worked}", kept, not emailed`)
     return json(res, 200, { sent: true, practice: true })
   }
   const hour = Math.floor(Date.now() / 3_600_000)
@@ -124,14 +125,12 @@ export async function handleFeedback(
     console.warn('[feedback] over the hourly limit for this visitor: not emailed')
     return json(res, 429, { error: 'You’ve sent feedback several times this hour, so we’ve paused it. Please try again in an hour.' })
   }
+  await keep(feedback)
   if (!settings?.resendKey || !settings.to) {
-    console.warn('[feedback] not set up: RESEND_API_KEY and CONTACT_TO are needed')
-    return json(res, 503, { error: 'Feedback is not set up yet' })
+    console.warn('[feedback] kept, not emailed: RESEND_API_KEY and CONTACT_TO are needed for the email')
+    return json(res, 200, { sent: true })
   }
-  if (!(await emailTeam(settings, { ...feedbackEmail(feedback), replyTo: feedback.email || undefined }, 'feedback'))) {
-    return json(res, 502, { error: 'Your feedback could not be sent' })
-  }
-  await counted(feedback)
-  console.info(`[feedback] emailed (worked: ${feedback.worked}, helps: ${feedback.helps ?? '-'})`)
+  const emailed = await emailTeam(settings, { ...feedbackEmail(feedback), replyTo: feedback.email || undefined }, 'feedback')
+  console.info(`[feedback] kept${emailed ? ' and emailed' : ' (the email failed)'} (worked: ${feedback.worked}, helps: ${feedback.helps ?? '-'})`)
   return json(res, 200, { sent: true })
 }

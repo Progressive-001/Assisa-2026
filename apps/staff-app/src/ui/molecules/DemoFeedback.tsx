@@ -12,7 +12,8 @@ import {
 /**
  * A few quick questions after the demo, so we learn whether Assisa solves the problem: did it work,
  * would it help, and what should we improve. The first question shows on its own; answering it
- * opens the rest (all optional). Sent to the team by email; nothing said in the demo goes with it.
+ * opens the rest (all optional). Kept for the owner's dashboard (12 months) and emailed to the team;
+ * nothing said in the demo goes with it.
  */
 export default function DemoFeedback({ demo, sent, onSent }: { demo: DemoFacts; sent: boolean; onSent: () => void }) {
   const [a, setA] = useState<FeedbackAnswers>({ note: '', email: '' })
@@ -78,7 +79,7 @@ export default function DemoFeedback({ demo, sent, onSent }: { demo: DemoFacts; 
           </label>
           {problem && <p className="fb-problem" role="alert">{problem}</p>}
           <button type="submit" className="primary fb-send" disabled={sending}>{sending ? 'Sending…' : 'Send feedback'}</button>
-          <p className="fb-privacy">Only your answers here are sent. Nothing you said in the demo is included.</p>
+          <p className="fb-privacy">Your answers here are kept for up to 12 months to improve Assisa. Nothing you said in the demo is included.</p>
         </div>
       )}
       {!a.worked && problem && <p className="fb-problem" role="alert">{problem}</p>}
