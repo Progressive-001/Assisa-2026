@@ -33,6 +33,6 @@ describe('onboarding after the demo', () => {
     expect(checkOnboarding({ ...ok, institution: ' ', email: 'not-an-email' })).toHaveLength(2)
   })
   it('sends nothing until a destination is chosen', async () => {
-    expect(await submitOnboarding(ok)).toEqual({ sent: false })
+    expect(await submitOnboarding(ok, 30_000)).toEqual({ sent: false })
   })
 })

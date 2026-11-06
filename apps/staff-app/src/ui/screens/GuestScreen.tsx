@@ -378,6 +378,10 @@ function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'th
   const [d, setD] = useState<Onboarding>({ institution: '', name: '', role: '', email: '', startWith: START_WITH[0], locations: '2–3' })
   const [problems, setProblems] = useState<string[]>([])
   const [sending, setSending] = useState(false)
+  const opened = useRef(0) // when the form appeared
+  useEffect(() => {
+    opened.current = Date.now()
+  }, [])
   const field = (key: keyof Onboarding) => ({
     value: d[key],
     onChange: (e: { target: { value: string } }) => {
@@ -392,7 +396,7 @@ function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'th
     setProblems(found)
     if (found.length) return
     setSending(true)
-    const { sent } = await submitOnboarding(d)
+    const { sent } = await submitOnboarding(d, Date.now() - opened.current)
     setSending(false)
     // Not sent: stay on the form, with their details, and say so.
     if (!sent) return setProblems(['Your details didn’t reach us just now. Please try again in a moment.'])
