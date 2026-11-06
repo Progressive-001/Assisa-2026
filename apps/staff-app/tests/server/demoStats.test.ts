@@ -87,17 +87,22 @@ describe('the dashboard', () => {
     await noteStep(counters, 'demo', 'demo-aaaaaaaa', 'done', '10.0.0.1', t0)
     await noteFeedback(counters, 'demo', { worked: 'partly', helps: 'yes' }, t0)
     await store.add('demo', sample('partly', 'It asked my name twice.', { helps: 'yes', who: 'bank-staff', email: 'ada@example.com' }), t0)
-    const page = statsPage(await demoStats(counters, 'demo', t0), await store.list('demo', 500, t0), view)
-    expect(page).toMatch(/<title>Assisa demo dashboard<\/title>/)
-    expect(page).toMatch(/<b>1<\/b><span>People<\/span>/)
-    expect(page).toMatch(/<b>100%<\/b><span>Finished the form<\/span><small>1 of 1 demos/)
+    const page = statsPage(await demoStats(counters, 'demo', t0, 28), await store.list('demo', 500, t0), view, 'n0nce', t0)
+    expect(page).toMatch(/<title>Demo insights · Assisa<\/title>/)
+    expect(page).toMatch(/<span class="tile-l">People<\/span><b class="tile-v">1<\/b>/)
+    expect(page).toMatch(/<span class="tile-l">Finished the form<\/span><b class="tile-v">100%<\/b>/)
+    expect(page).toMatch(/class="delta up" title="vs previous 14 days">.*\+1/) // nobody the 14 days before
     expect(page).toMatch(/aria-label="People per day"/)
+    expect(page).toMatch(/Finished the form<\/b><small>Confirmed it was right/) // the journey
+    expect(page).toMatch(/Net −?\+?\d+/) // the answers, centred on the middle one
     expect(page).toMatch(/It asked my name twice\./)
-    expect(page).toMatch(/Worked: Partly[\s\S]*Would help: Yes[\s\S]*Works at a bank/)
-    expect(page).toMatch(/href="mailto:ada@example\.com"/)
-    // Links keep the key, so filters and the download work on the live site.
-    expect(page).toMatch(/href="\/api\/demo\/feedback\.csv\?key=k1"/)
-    expect(page).toMatch(/href="\/api\/demo\/stats\?key=k1&amp;worked=no"/)
+    expect(page).toMatch(/Worked: Partly[\s\S]*Would help: Yes/)
+    expect(page).toMatch(/Works at a bank/)
+    expect(page).toMatch(/href="mailto:ada@example\.com\?subject=Your%20feedback%20on%20the%20Assisa%20demo"/)
+    // Links keep the key, so the filters and the export work on the live site.
+    expect(page).toMatch(/href="\/api\/demo\/feedback\.csv\?key=k1&amp;days=14"/)
+    expect(page).toMatch(/href="\/api\/demo\/stats\?key=k1&amp;worked=no#inbox"/)
+    expect(page).toMatch(/<script nonce="n0nce">/)
   })
 
   it('what people wrote can never become part of the page', () => {
@@ -105,20 +110,35 @@ describe('the dashboard', () => {
       { space: 'demo', allTime: { people: 0, started: 0, explained: 0, checked: 0, finished: 0, feedback: 0, worked: { yes: 0, partly: 0, no: 0 }, helps: { yes: 0, maybe: 0, no: 0 } }, days: [] },
       [{ ...sample('no', '<script>alert(1)</script> & "quotes"', { email: 'a"onmouseover="x@example.com' }), id: 'x', at: t0 }],
       view,
+      'n0nce',
+      t0,
     )
     expect(page).not.toMatch(/<script>/)
     expect(page).toMatch(/&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; &quot;quotes&quot;/)
     expect(page).not.toMatch(/a"onmouseover/)
+    // The hover script puts its text in with textContent, never as markup.
+    expect(page).toMatch(/textContent=s\[0\]/)
+    expect(page).not.toMatch(/innerHTML/)
   })
 
-  it('filters by the first answer', async () => {
+  it('the period, and the inbox filters', async () => {
     const store = memoryFeedbackStore()
     await store.add('demo', sample('yes', 'Loved it'), t0)
     await store.add('demo', sample('no', 'Did not hear me'), t0 + 1)
-    const stats = await demoStats(memoryCounters(), 'demo', t0)
-    const onlyNo = statsPage(stats, await store.list('demo', 500, t0 + 2), viewOf(new URLSearchParams('worked=no'), 'demo'))
+    await store.add('demo', sample('no', 'Long ago'), t0 - 20 * 86_400_000)
+    const stats = await demoStats(memoryCounters(), 'demo', t0, 28)
+    const onlyNo = statsPage(stats, await store.list('demo', 500, t0 + 2), viewOf(new URLSearchParams('worked=no'), 'demo'), 'n', t0 + 2)
     expect(onlyNo).toMatch(/Did not hear me/)
     expect(onlyNo).not.toMatch(/Loved it/)
+    expect(onlyNo).not.toMatch(/Long ago/) // before the last 14 days
+    const withEmail = statsPage(stats, await store.list('demo', 500, t0 + 2), viewOf(new URLSearchParams('only=email'), 'demo'), 'n', t0 + 2)
+    expect(withEmail).toMatch(/No feedback here yet/)
+  })
+
+  it('on this machine it can switch to the live site’s counts; on the live site it can’t', () => {
+    const empty = { space: 'demo-local' as const, allTime: { people: 0, started: 0, explained: 0, checked: 0, finished: 0, feedback: 0, worked: { yes: 0, partly: 0, no: 0 }, helps: { yes: 0, maybe: 0, no: 0 } }, days: [] }
+    expect(statsPage(empty, [], viewOf(new URLSearchParams(''), 'demo-local', true), 'n', t0)).toMatch(/href="\/api\/demo\/stats\?live=1">Live site/)
+    expect(statsPage({ ...empty, space: 'demo' }, [], viewOf(new URLSearchParams('key=k'), 'demo', false), 'n', t0)).not.toMatch(/live=1/)
   })
 
   it('the spreadsheet: one row each, quoted, and nothing a spreadsheet would run', () => {
@@ -156,8 +176,12 @@ describe('the endpoints', () => {
     expect(json).toMatchObject({ space: 'demo', allTime: { people: 1, started: 1 } })
     const page = await fetch(`${base}/api/demo/stats?key=owner-key`, { headers: { ...outside, Accept: 'text/html' } })
     expect(page.headers.get('content-type')).toMatch(/text\/html/)
-    expect(page.headers.get('content-security-policy')).toMatch(/default-src 'none'/)
-    expect(await page.text()).toMatch(/Assisa demo dashboard/)
+    const policy = page.headers.get('content-security-policy') ?? ''
+    expect(policy).toMatch(/default-src 'none'/)
+    const nonce = policy.match(/'nonce-([^']+)'/)?.[1]
+    const html = await page.text()
+    expect(html).toMatch(/Demo insights/)
+    expect(html).toContain(`<script nonce="${nonce}">`) // only the page's own script may run
   })
 
   it('feedback is kept and shown (practice mode: not emailed), and downloads as a spreadsheet', async () => {

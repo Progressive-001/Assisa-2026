@@ -1,26 +1,45 @@
 // The owner's dashboard for "Try the demo", at /api/demo/stats in the browser: who used it, how far
-// their demos got, what the feedback says, and everything people wrote. Also the feedback as a
-// spreadsheet (/api/demo/feedback.csv). The counts come from demoStats.ts, the feedback from
+// their demos got, what the feedback says, and an inbox of everything people wrote. Also the feedback
+// as a spreadsheet (/api/demo/feedback.csv). Counts come from demoStats.ts, feedback from
 // feedbackStore.ts.
 //
-// Plain HTML, drawn on the server: no scripts, nothing loaded from elsewhere. What people wrote is
-// escaped before it reaches the page (and the page is served with a policy that runs no scripts).
+// Drawn on the server. What people wrote is escaped before it reaches the page, and the page runs
+// one small script of our own (hover details, put in with textContent), allowed by a nonce: nothing
+// else can run, and nothing is loaded from elsewhere.
 
 import type { DayCounts, DemoStats, Space } from './demoStats.ts'
 import { ENDED, HELPS, WHO, WORKED } from './feedback.ts'
 import type { FeedbackRecord } from './feedbackStore.ts'
 
-/** What the page shows: whose counts, how many days, which feedback; and the key, for its links. */
-export type View = { space: Space; days: 14 | 30; worked?: keyof typeof WORKED; key: string; live: boolean }
+export const PERIODS = [7, 14, 30, 90] as const
+export type Period = (typeof PERIODS)[number]
 
-export function viewOf(query: URLSearchParams, space: Space): View {
+/** What the page shows. The key (for its links) and whether it may switch to the live site's counts. */
+export type View = {
+  space: Space
+  days: Period
+  worked?: keyof typeof WORKED
+  only?: 'comments' | 'email'
+  all: boolean
+  key: string
+  live: boolean
+  /** Opened on this machine: it can switch between this machine's tries and the live site's. */
+  local: boolean
+}
+
+export function viewOf(query: URLSearchParams, space: Space, local = false): View {
+  const days = Number(query.get('days'))
   const worked = query.get('worked')
+  const only = query.get('only')
   return {
     space,
-    days: query.get('days') === '30' ? 30 : 14,
+    days: (PERIODS as readonly number[]).includes(days) ? (days as Period) : 14,
     worked: worked && Object.hasOwn(WORKED, worked) ? (worked as keyof typeof WORKED) : undefined,
+    only: only === 'comments' || only === 'email' ? only : undefined,
+    all: query.get('all') === '1',
     key: query.get('key') ?? '',
     live: query.get('live') === '1',
+    local,
   }
 }
 
@@ -28,194 +47,509 @@ const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;'
 /** Everything from people's own words goes through this before it reaches the page. */
 export const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c])
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0)
+const num = (n: number) => n.toLocaleString('en-GB')
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-const when = (at: number) =>
-  new Date(at).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const LAGOS = { timeZone: 'Africa/Lagos' } as const
+const when = (at: number) => new Date(at).toLocaleString('en-GB', { ...LAGOS, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 const dayLabel = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+/** Midnight in Lagos (UTC+1) at the start of a day. */
+const startOf = (date: string) => Date.parse(`${date}T00:00:00+01:00`)
+
+/** When a period of `days` days (today included, Lagos time) began. */
+export const periodStart = (days: number, now = Date.now()) => startOf(new Date(now + 60 * 60 * 1000 - (days - 1) * 86_400_000).toISOString().slice(0, 10))
+
+function ago(at: number, now: number) {
+  const m = Math.max(0, Math.round((now - at) / 60000))
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m} min ago`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h} h ago`
+  const d = Math.round(h / 24)
+  return d < 30 ? `${d} day${d === 1 ? '' : 's'} ago` : when(at).split(',')[0]
+}
 
 /** A link to this page with some of the view changed (the key and ?live carried along). */
-function linkTo(view: View, change: Partial<View>, path = '/api/demo/stats') {
+function linkTo(view: View, change: Partial<View>, path = '/api/demo/stats', hash = '') {
   const v = { ...view, ...change }
   const q = new URLSearchParams()
   if (v.key) q.set('key', v.key)
   if (v.live) q.set('live', '1')
-  if (path === '/api/demo/stats' && v.days !== 14) q.set('days', String(v.days))
-  if (path === '/api/demo/stats' && v.worked) q.set('worked', v.worked)
+  if (path === '/api/demo/stats') {
+    if (v.days !== 14) q.set('days', String(v.days))
+    if (v.worked) q.set('worked', v.worked)
+    if (v.only) q.set('only', v.only)
+    if (v.all) q.set('all', '1')
+  } else q.set('days', String(v.days))
   const s = q.toString()
-  return esc(`${path}${s ? `?${s}` : ''}`)
+  return esc(`${path}${s ? `?${s}` : ''}${hash}`)
 }
 
-/** People per day, as bars (oldest on the left). */
+/** Hover and focus details: "value|what it is", shown by the page's script. */
+const tip = (value: string, label: string) => `data-tip="${esc(`${value}|${label}`)}" tabindex="0"`
+
+// ── Pieces ────────────────────────────────────────────────────────────
+
+type Sums = Omit<DayCounts, 'date'>
+const sumOf = (days: DayCounts[]): Sums => {
+  const keys = ['people', 'started', 'explained', 'checked', 'finished', 'feedback'] as const
+  return Object.fromEntries(keys.map((k) => [k, days.reduce((n, d) => n + d[k], 0)])) as Sums
+}
+
+/** The change against the previous period, coloured by whether it is better (up is better here). */
+function delta(cur: number, prev: number, unit: 'count' | 'pts', days: number) {
+  const diff = Math.round(cur - prev)
+  const vs = `vs previous ${days} days`
+  if (!diff) return `<span class="delta flat" title="${vs}">No change</span>`
+  const text = `${diff > 0 ? '+' : '−'}${num(Math.abs(diff))}${unit === 'pts' ? ' pts' : ''}`
+  return `<span class="delta ${diff > 0 ? 'up' : 'down'}" title="${vs}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="${diff > 0 ? 'M5 2 9 8H1z' : 'M5 8 1 2h8z'}"/></svg>${text}<small> ${vs}</small></span>`
+}
+
+/** A small trend line: the period's days, oldest to newest, the last one marked. */
+function sparkline(values: number[]) {
+  if (values.length < 2) return ''
+  const w = 120
+  const h = 30
+  const top = Math.max(1, ...values)
+  const pts = values.map((v, i) => [+((i / (values.length - 1)) * (w - 6) + 3).toFixed(1), +(h - 4 - (v / top) * (h - 8)).toFixed(1)])
+  const line = pts.map((p) => p.join(',')).join(' ')
+  const [lx, ly] = pts[pts.length - 1]
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${line}"/><circle cx="${lx}" cy="${ly}" r="3.5"/></svg>`
+}
+
+function tile(label: string, value: string, sub: string, deltaHtml: string, trend: number[]) {
+  return `<div class="tile"><span class="tile-l">${label}</span><b class="tile-v">${value}</b><div class="tile-row">${deltaHtml}${sparkline(trend)}</div><small class="tile-s">${sub}</small></div>`
+}
+
+/** People per day, as columns (oldest on the left). Hover or focus a column for its day. */
 function dayChart(days: DayCounts[]) {
   const list = [...days].reverse()
   const top = Math.max(1, ...list.map((d) => d.people))
-  const w = 640
-  const h = 180
-  const gap = 4
-  const bw = (w - gap * (list.length - 1)) / list.length
-  const bars = list
+  const step = top <= 4 ? 1 : Math.ceil(top / 4)
+  const max = Math.ceil(top / step) * step
+  const w = 680
+  const plot = 250
+  const left = 28
+  const h = plot + 26
+  const slot = (w - left) / list.length
+  const bw = Math.min(24, slot - 4)
+  const y = (v: number) => +(plot - (v / max) * (plot - 12)).toFixed(1)
+  const grid = Array.from({ length: max / step + 1 }, (_, i) => i * step)
+    .map((v) => `<line x1="${left}" x2="${w}" y1="${y(v)}" y2="${y(v)}" class="${v ? 'grid' : 'base'}"/><text x="${left - 8}" y="${y(v) + 4}" class="ytick">${v}</text>`)
+    .join('')
+  const every = list.length <= 14 ? 1 : list.length <= 30 ? 3 : 10
+  const cols = list
     .map((d, i) => {
-      const bh = Math.max(1, Math.round((d.people / top) * (h - 44)))
-      const x = +(i * (bw + gap)).toFixed(1)
-      const mid = +(x + bw / 2).toFixed(1)
-      const label = list.length <= 14 || i % 3 === 0 ? `<text x="${mid}" y="${h - 4}" class="ax">${esc(dayLabel(d.date))}</text>` : ''
-      const value = d.people ? `<text x="${mid}" y="${h - 22 - bh}" class="val">${d.people}</text>` : ''
-      const tip = `${esc(dayLabel(d.date))}: ${d.people} people, ${d.started} demos, ${d.finished} finished`
-      return `<rect x="${x}" y="${h - 18 - bh}" width="${bw.toFixed(1)}" height="${bh}" rx="3" class="${d.people ? 'bar' : 'bar0'}"><title>${tip}</title></rect>${value}${label}`
+      const cx = left + slot * i + slot / 2
+      const x = +(cx - bw / 2).toFixed(1)
+      const bh = d.people ? Math.max(3, plot - y(d.people)) : 0
+      const r = Math.min(4, bw / 2, bh)
+      const yTop = plot - bh
+      // Rounded at the data end, square at the baseline.
+      const bar = bh
+        ? `<path class="col" d="M${x},${plot} V${yTop + r} Q${x},${yTop} ${x + r},${yTop} H${x + bw - r} Q${x + bw},${yTop} ${x + bw},${yTop + r} V${plot} Z"/>`
+        : ''
+      // Counted back from the newest day, so the labels never crowd at the end.
+      const label = (list.length - 1 - i) % every === 0 ? `<text x="${cx}" y="${h - 6}" class="xtick${((list.length - 1 - i) / every) % 2 ? ' alt' : ''}">${esc(dayLabel(d.date))}</text>` : ''
+      const value = d.people && (list.length <= 14 || d.people === top) ? `<text x="${cx}" y="${yTop - 6}" class="cap">${d.people}</text>` : ''
+      const hit = `<rect class="hit" x="${(cx - slot / 2).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${plot}" ${tip(`${d.people} ${d.people === 1 ? 'person' : 'people'}`, `${dayLabel(d.date)} · ${d.started} demos · ${d.finished} finished`)}/>`
+      return `${bar}${value}${label}${hit}`
     })
     .join('')
-  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="People per day">${bars}</svg>`
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="People per day">${grid}${cols}</svg>`
 }
 
-/** Where demos stop: how many of those started reached each step. */
-function funnel(started: number, steps: [string, number][]) {
+/** The journey: of the demos started, how many reached each step, and where they left. */
+function journey(s: Sums) {
+  const steps: [string, string, number][] = [
+    ['Started a demo', 'Chose a situation and began', s.started],
+    ['Explained the problem', 'Told Assisa what happened', s.explained],
+    ['Reached the check', 'Assisa read the form back', s.checked],
+    ['Finished the form', 'Confirmed it was right', s.finished],
+  ]
   return steps
-    .map(([label, n]) => {
-      const width = started ? Math.max(pct(n, started), n ? 2 : 0) : 0
-      return `<div class="fn"><span class="fn-l">${label}</span><span class="fn-t"><i style="width:${width}%"></i></span><b>${n}</b><small>${started ? `${pct(n, started)}%` : '–'}</small></div>`
+    .map(([label, hint, n], i) => {
+      const width = s.started ? Math.max(pct(n, s.started), n ? 3 : 0) : 0
+      const prev = i ? steps[i - 1][2] : 0
+      const gone = i ? Math.max(0, prev - n) : 0
+      const link = i
+        ? `<div class="jr-link"><span>${prev ? `${pct(n, prev)}% continued` : '–'}</span>${gone ? `<span class="jr-drop">${num(gone)} left here</span>` : ''}</div>`
+        : ''
+      return `${link}<div class="jr" ${tip(`${num(n)} demos`, `${label} · ${s.started ? pct(n, s.started) : 0}% of those started`)}>
+<div class="jr-n">${i + 1}</div>
+<div class="jr-main"><div class="jr-top"><span><b>${label}</b><small>${hint}</small></span><span class="jr-val"><b>${num(n)}</b><small>${s.started ? `${pct(n, s.started)}%` : '–'}</small></span></div>
+<div class="jr-track"><i style="width:${width}%"></i></div></div></div>`
     })
     .join('')
 }
 
-/** One question's answers, as one bar split into its parts. */
-function split(parts: [string, number, string][]) {
-  const total = parts.reduce((sum, [, n]) => sum + n, 0)
-  if (!total) return '<p class="muted">No answers yet.</p>'
-  const bar = parts.map(([label, n, tone]) => (n ? `<i class="${tone}" style="width:${pct(n, total)}%" title="${label}: ${n}"></i>` : '')).join('')
-  const key = parts.map(([label, n, tone]) => `<span><i class="${tone}"></i>${label} <b>${n}</b> <small>${pct(n, total)}%</small></span>`).join('')
-  return `<div class="split">${bar}</div><div class="split-key">${key}</div>`
+/** Answers on an ordered scale (No · Partly · Yes), centred on the middle answer. */
+function sentiment(rows: { q: string; n: number; no: number; mid: number; yes: number; midLabel: string }[]) {
+  const shares = rows.map((r) => ({ ...r, noS: pct(r.no, r.n), midS: r.n ? (r.mid / r.n) * 100 : 0, yesS: pct(r.yes, r.n) }))
+  const side = Math.max(1, ...shares.map((r) => Math.max(r.noS + r.midS / 2, r.yesS + r.midS / 2)))
+  const k = 50 / side // the same scale for every row
+  const seg = (cls: string, share: number, n: number, label: string, total: number) =>
+    share ? `<i class="${cls}" style="width:${(share * k).toFixed(2)}%" ${tip(`${num(n)} · ${Math.round(share)}%`, `${label} (${total} answers)`)}>${share * k >= 9 ? `<em>${Math.round(share)}%</em>` : ''}</i>` : ''
+  const body = shares
+    .map((r) => {
+      if (!r.n) return `<div class="sv"><p class="sv-q">${r.q}</p><p class="muted">No answers in this period yet.</p></div>`
+      const start = 50 - (r.noS + r.midS / 2) * k
+      const net = r.yesS - r.noS
+      return `<div class="sv"><div class="sv-head"><p class="sv-q">${r.q}</p><span class="sv-net" title="Yes minus No, as a share of the answers">Net ${net > 0 ? '+' : net < 0 ? '−' : ''}${Math.abs(net)}</span></div>
+<div class="sv-track"><span class="sv-mid" aria-hidden="true"></span><span class="sv-bar" style="margin-left:${start.toFixed(2)}%">${seg('neg', r.noS, r.no, 'No', r.n)}${seg('neu', r.midS, r.mid, r.midLabel, r.n)}${seg('pos', r.yesS, r.yes, 'Yes', r.n)}</span></div>
+<p class="sv-foot"><span><i class="neg"></i>No <b>${r.no}</b></span><span><i class="neu"></i>${r.midLabel} <b>${r.mid}</b></span><span><i class="pos"></i>Yes <b>${r.yes}</b></span><span class="muted">${r.n} answer${r.n === 1 ? '' : 's'}</span></p></div>`
+    })
+    .join('')
+  return body
 }
 
-const TONE: Record<string, string> = { yes: 'good', partly: 'mid', maybe: 'mid', no: 'bad' }
+/** A breakdown, largest first, as thin ranked bars (one hue). Past five, the rest is "Other". */
+function ranked(title: string, entries: [string, number][]) {
+  const sorted = entries.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
+  const rows = sorted.length > 5 ? [...sorted.slice(0, 4), ['Other', sorted.slice(4).reduce((n, [, v]) => n + v, 0)] as [string, number]] : sorted
+  const total = rows.reduce((n, [, v]) => n + v, 0)
+  const top = Math.max(1, ...rows.map(([, n]) => n))
+  const list = rows.length
+    ? rows
+        .map(
+          ([label, n]) =>
+            `<li ${tip(`${n} · ${pct(n, total)}%`, label)}><span class="rk-l">${esc(label)}</span><b>${n}<small> · ${pct(n, total)}%</small></b><span class="rk-t"><i style="width:${Math.max(3, (n / top) * 100).toFixed(1)}%"></i></span></li>`,
+        )
+        .join('')
+    : '<li class="muted">Nothing yet.</li>'
+  return `<div class="rk"><p class="rk-h">${title}</p><ul>${list}</ul></div>`
+}
 
-function feedbackCard(r: FeedbackRecord) {
+const VERDICT: Record<string, { tone: string; icon: string }> = {
+  yes: { tone: 'pos', icon: '<path d="M3.5 8.5 6.5 11.5 12.5 4.5"/>' },
+  partly: { tone: 'neu', icon: '<path d="M4 8h8"/>' },
+  maybe: { tone: 'neu', icon: '<path d="M4 8h8"/>' },
+  no: { tone: 'neg', icon: '<path d="m4.5 4.5 7 7m0-7-7 7"/>' },
+}
+const pill = (answer: string, text: string) => {
+  const v = VERDICT[answer]
+  return `<span class="pill ${v.tone}"><svg viewBox="0 0 16 16" aria-hidden="true">${v.icon}</svg>${esc(text)}</span>`
+}
+
+function inboxRow(r: FeedbackRecord, now: number) {
   const d = r.demo
-  const facts = [ENDED[d.ended], `${d.details} details`, `${d.messages} messages`, mmss(d.seconds), d.situation ? `“${d.situation}”` : '', `on a ${d.device}`]
-    .filter(Boolean)
-    .map(esc)
-    .join(' · ')
-  const tags = [
-    `<span class="tag ${TONE[r.worked]}">Worked: ${esc(WORKED[r.worked])}</span>`,
-    r.helps ? `<span class="tag ${TONE[r.helps]}">Would help: ${esc(HELPS[r.helps])}</span>` : '',
-    r.who ? `<span class="tag">${esc(WHO[r.who])}</span>` : '',
-  ].join('')
-  return `<article class="fb">
-<header>${tags}<time>${esc(when(r.at))}</time></header>
-${r.note ? `<p class="note">${esc(r.note)}</p>` : '<p class="note muted">Nothing written.</p>'}
-<footer><span>${facts}</span>${r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ''}</footer>
+  const who = r.email || 'Anonymous'
+  const initial = r.email ? r.email[0].toUpperCase() : '?'
+  const facts = [ENDED[d.ended], `${d.details} details`, `${d.messages} messages`, mmss(d.seconds), d.device === 'phone' ? 'Phone' : 'Computer'].map(esc).join(' · ')
+  const reply = r.email
+    ? `<a class="reply" href="mailto:${esc(r.email)}?subject=${encodeURIComponent('Your feedback on the Assisa demo')}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4 2.5 8l4 4M3 8h6.5A4 4 0 0 1 13.5 12v.5"/></svg>Reply</a>`
+    : ''
+  return `<article class="row">
+<div class="who"><span class="avatar${r.email ? '' : ' anon'}" aria-hidden="true">${esc(initial)}</span><div><b>${esc(who)}</b><small>${r.who ? esc(WHO[r.who]) : 'Didn’t say who they are'}</small></div></div>
+<div class="verdict">${pill(r.worked, `Worked: ${WORKED[r.worked]}`)}${r.helps ? pill(r.helps, `Would help: ${HELPS[r.helps]}`) : ''}</div>
+<div class="msg">${r.note ? `<p>${esc(r.note)}</p>` : '<p class="muted">No comment written.</p>'}<small>${d.situation ? `<span class="sit">${esc(d.situation)}</span>` : ''}${facts}</small></div>
+<div class="meta"><time title="${esc(when(r.at))} (Lagos)">${esc(ago(r.at, now))}</time>${reply}</div>
 </article>`
 }
 
-const STYLE = `
-:root{color-scheme:dark;--bg:#08090a;--card:#121314;--line:#26282b;--text:#e5e5e6;--muted:#8a8f98;--lime:#e4f222;--good:#9be15d;--mid:#f0b45a;--bad:#ff8a7a;--track:#1d1f22}
-@media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#f6f7f9;--card:#fff;--line:#e3e6ea;--text:#0b0c0e;--muted:#5c636d;--lime:#5a6b00;--good:#3d8a1f;--mid:#b06d00;--bad:#c2412f;--track:#eceef1}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:1040px;margin:0 auto;padding:28px 16px 56px}
-a{color:var(--lime)}
-h1{margin:0;font-size:26px;letter-spacing:-.01em}
-h2{margin:0 0 14px;font-size:17px}
-.muted,small{color:var(--muted)}
-.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px}
-.top p{margin:4px 0 0;color:var(--muted)}
-.actions{display:flex;flex-wrap:wrap;gap:8px}
-.chip,.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);color:var(--text);text-decoration:none;font-size:14px;background:var(--card)}
-.chip.on{border-color:var(--lime);color:var(--lime)}
-.btn{background:var(--lime);border-color:var(--lime);color:#0b0c0e;font-weight:600}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:22px 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:2px}
-.card b{font-size:30px;line-height:1.1;color:var(--lime);font-weight:650}
-.card span{font-weight:600}
-.grid{display:grid;grid-template-columns:3fr 2fr;gap:12px}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0;margin-top:12px}
-.grid .panel{margin-top:0}
-svg{width:100%;height:auto;display:block}
-.bar{fill:var(--lime)}
-.bar0{fill:var(--track)}
-.ax{font-size:10px;fill:var(--muted);text-anchor:middle}
-.val{font-size:11px;fill:var(--text);text-anchor:middle;font-weight:600}
-.fn{display:grid;grid-template-columns:150px 1fr 40px 44px;align-items:center;gap:10px;padding:7px 0}
-.fn-l{font-size:14px}
-.fn b,.fn small{text-align:right}
-.fn-t{height:10px;border-radius:99px;background:var(--track);overflow:hidden}
-.fn-t i{display:block;height:100%;border-radius:99px;background:var(--lime)}
-.q{margin:0 0 8px;font-weight:600}
-.split{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--track);gap:2px}
-.split i{display:block;height:100%}
-.good{background:var(--good)}
-.mid{background:var(--mid)}
-.bad{background:var(--bad)}
-.split-key{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 18px;font-size:14px}
-.split-key span{display:inline-flex;align-items:center;gap:6px}
-.split-key i{width:9px;height:9px;border-radius:50%;display:inline-block}
-.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
-.fb{border-top:1px solid var(--line);padding:14px 0}
-.fb header{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.fb time{margin-left:auto;font-size:13px;color:var(--muted)}
-.tag{font-size:12.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:none}
-.tag.good{color:var(--good);border-color:currentColor;background:none}
-.tag.mid{color:var(--mid);border-color:currentColor;background:none}
-.tag.bad{color:var(--bad);border-color:currentColor;background:none}
-.note{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.fb footer{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;font-size:13px;color:var(--muted)}
-.fb footer a{overflow-wrap:anywhere}
-.foot{margin-top:18px;font-size:13px;color:var(--muted)}
-@media (max-width:760px){.grid{grid-template-columns:1fr}.fn{grid-template-columns:110px 1fr 32px 40px}}
-`
+const NAV_ICON = {
+  overview: '<path d="M2.5 13.5h11M4.5 11V7.5M8 11V4.5M11.5 11V9"/>',
+  journey: '<path d="M2.5 4.5h11M4 8h8M5.5 11.5h5"/>',
+  feedback: '<path d="M8 13.5c3 0 5.5-2.2 5.5-5S11 3.5 8 3.5 2.5 5.7 2.5 8.5c0 1.1.4 2.1 1 3l-.5 2 2-.6c.9.4 1.9.6 3 .6Z"/>',
+  inbox: '<path d="M2.5 9.5 4.5 3.5h7l2 6v3h-11zM2.5 9.5h3.5l.8 1.5h2.4l.8-1.5h3.5"/>',
+}
+const navIcon = (k: keyof typeof NAV_ICON) => `<svg viewBox="0 0 16 16" aria-hidden="true">${NAV_ICON[k]}</svg>`
 
-/** The owner's page: who used the demo, how far they got, and what their feedback says. */
-export function statsPage(s: DemoStats, feedback: FeedbackRecord[], view: View) {
-  const a = s.allTime
-  const sum = (k: keyof Omit<DayCounts, 'date'>) => s.days.reduce((n, d) => n + d[k], 0)
-  const period = { people: sum('people'), started: sum('started'), explained: sum('explained'), checked: sum('checked'), finished: sum('finished') }
-  const answered = a.worked.yes + a.worked.partly + a.worked.no
-  const shown = view.worked ? feedback.filter((r) => r.worked === view.worked) : feedback
-  const count = (w: keyof typeof WORKED) => feedback.filter((r) => r.worked === w).length
-  const card = (label: string, value: string | number, note = '') => `<div class="card"><b>${value}</b><span>${label}</span>${note ? `<small>${note}</small>` : ''}</div>`
-  const filter = (label: string, worked: View['worked'], n: number) =>
-    `<a class="chip${view.worked === worked ? ' on' : ''}" href="${linkTo(view, { worked })}">${label} <small>${n}</small></a>`
-  const period14 = `<a class="chip${view.days === 14 ? ' on' : ''}" href="${linkTo(view, { days: 14 })}">Last 14 days</a>`
-  const period30 = `<a class="chip${view.days === 30 ? ' on' : ''}" href="${linkTo(view, { days: 30 })}">Last 30 days</a>`
-  const csv = `<a class="btn" href="${linkTo(view, {}, '/api/demo/feedback.csv')}">Download feedback (CSV)</a>`
+// ── The page ──────────────────────────────────────────────────────────
+
+/** `stats` holds twice the period (this one, then the one before, newest first), for the changes. */
+export function statsPage(stats: DemoStats, feedback: FeedbackRecord[], view: View, nonce: string, now = Date.now()) {
+  const D = view.days
+  const cur = stats.days.slice(0, D)
+  const prev = stats.days.slice(D, D * 2)
+  const c = sumOf(cur)
+  const p = sumOf(prev)
+  const from = cur.length ? startOf(cur[cur.length - 1].date) : 0
+  const prevFrom = prev.length ? startOf(prev[prev.length - 1].date) : from
+  const fb = feedback.filter((r) => r.at >= from)
+  const fbPrev = feedback.filter((r) => r.at >= prevFrom && r.at < from)
+  const trend = (k: keyof Sums) => [...cur].reverse().map((d) => d[k])
+  const rateTrend = (k: keyof Sums) => [...cur].reverse().map((d) => (d.started ? (d[k] / d.started) * 100 : 0))
+  const score = (list: FeedbackRecord[]) => (list.length ? pct(list.filter((r) => r.worked === 'yes').length, list.length) : 0)
+
+  // The inbox: this period, filtered.
+  const count = (w: string) => fb.filter((r) => r.worked === w).length
+  const filtered = fb.filter((r) => (!view.worked || r.worked === view.worked) && (view.only !== 'comments' || r.note) && (view.only !== 'email' || r.email))
+  const shown = view.all ? filtered : filtered.slice(0, 50)
+  const chip = (label: string, change: Partial<View>, on: boolean, n?: number) =>
+    `<a class="chip${on ? ' on' : ''}" href="${linkTo(view, { ...change, all: false }, '/api/demo/stats', '#inbox')}">${label}${n === undefined ? '' : ` <small>${n}</small>`}</a>`
+
+  const tally = <K extends string>(get: (r: FeedbackRecord) => K | undefined, names: Record<K, string>) =>
+    Object.entries(
+      fb.reduce<Record<string, number>>((acc, r) => {
+        const k = get(r)
+        if (k) acc[names[k]] = (acc[names[k]] ?? 0) + 1
+        return acc
+      }, {}),
+    ) as [string, number][]
+
+  const periods = PERIODS.map((d) => `<a class="seg${d === D ? ' on' : ''}" href="${linkTo(view, { days: d, all: false })}"${d === D ? ' aria-current="true"' : ''}>${d} days</a>`).join('')
+  const source = view.local
+    ? `<div class="source"><p>Showing</p><div class="segs"><a class="seg${view.space === 'demo-local' ? ' on' : ''}" href="${linkTo({ ...view, live: false }, {})}">This computer</a><a class="seg${view.space === 'demo' ? ' on' : ''}" href="${linkTo({ ...view, live: true }, {})}">Live site</a></div></div>`
+    : '<div class="source"><p>Showing</p><span class="live-dot">Live demo</span></div>'
+  const a = stats.allTime
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Assisa demo dashboard</title><meta name="robots" content="noindex"><style>${STYLE}</style></head><body><main>
-<div class="top">
-<div><h1>Assisa demo dashboard</h1><p>${s.space === 'demo-local' ? 'Tries from this computer only (the live site’s are kept apart).' : 'The live demo.'}</p></div>
-<div class="actions">${period14}${period30}${csv}</div>
-</div>
+<title>Demo insights · Assisa</title><meta name="robots" content="noindex"><style>${STYLE}</style></head><body>
+<div class="app">
+<aside class="side">
+<div class="brand"><span class="mark">A</span><div><b>Assisa</b><small>Demo insights</small></div></div>
+<nav aria-label="Sections">
+<a href="#overview">${navIcon('overview')}Overview</a>
+<a href="#journey">${navIcon('journey')}Journey</a>
+<a href="#feedback">${navIcon('feedback')}Feedback</a>
+<a href="#inbox">${navIcon('inbox')}Inbox <span class="count">${fb.length}</span></a>
+</nav>
+${source}
+<p class="side-note">All time: ${num(a.people)} people · ${num(a.started)} demos · ${num(a.feedback)} feedback</p>
+</aside>
 
-<div class="cards">
-${card('People', a.people, 'different people, all time')}
-${card('Demos started', a.started, 'all time')}
-${card('Finished the form', `${pct(a.finished, a.started)}%`, `${a.finished} of ${a.started} demos`)}
-${card('Gave feedback', a.feedback, `${pct(a.feedback, a.started)}% of demos`)}
-${card('Said Assisa worked', answered ? `${pct(a.worked.yes, answered)}%` : '–', answered ? `${a.worked.yes} yes, ${a.worked.partly} partly, ${a.worked.no} no` : 'no answers yet')}
-</div>
+<main>
+<header class="head" id="overview">
+<div><h1>Demo insights</h1><p>Who tried the Assisa demo, how far they got, and what they told us.</p></div>
+<div class="filters"><div class="segs" role="group" aria-label="Period">${periods}</div><a class="btn" href="${linkTo(view, {}, '/api/demo/feedback.csv')}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8m-3.5-3.5L8 10.5 11.5 7M3 13.5h10"/></svg>Export CSV</a></div>
+</header>
+<p class="updated">Last ${D} days · updated ${esc(new Date(now).toLocaleTimeString('en-GB', { ...LAGOS, hour: '2-digit', minute: '2-digit' }))} (Lagos)</p>
 
-<div class="grid">
-<section class="panel"><h2>People per day <small>· last ${view.days} days · ${period.people} people, ${period.started} demos</small></h2>${dayChart(s.days)}</section>
-<section class="panel"><h2>Where demos stop <small>· last ${view.days} days</small></h2>${funnel(period.started, [
-    ['Started', period.started],
-    ['Explained the problem', period.explained],
-    ['Reached the check', period.checked],
-    ['Finished the form', period.finished],
-  ])}</section>
-</div>
-
-<section class="panel"><h2>What the feedback says <small>· all time</small></h2>
-<p class="q">Did Assisa understand them and fill in the form?</p>${split([['Yes', a.worked.yes, 'good'], ['Partly', a.worked.partly, 'mid'], ['No', a.worked.no, 'bad']])}
-<p class="q">Would it help customers at a bank?</p>${split([['Yes', a.helps.yes, 'good'], ['Maybe', a.helps.maybe, 'mid'], ['No', a.helps.no, 'bad']])}
+<section class="tiles" aria-label="Key numbers">
+${tile('People', num(c.people), 'Visitors each day, added up', delta(c.people, p.people, 'count', D), trend('people'))}
+${tile('Demos started', num(c.started), `${num(c.explained)} explained their problem`, delta(c.started, p.started, 'count', D), trend('started'))}
+${tile('Finished the form', `${pct(c.finished, c.started)}%`, `${num(c.finished)} of ${num(c.started)} demos`, delta(pct(c.finished, c.started), pct(p.finished, p.started), 'pts', D), rateTrend('finished'))}
+${tile('Gave feedback', num(c.feedback), `${pct(c.feedback, c.started)}% of demos`, delta(c.feedback, p.feedback, 'count', D), trend('feedback'))}
+${tile('Said Assisa worked', fb.length ? `${score(fb)}%` : '–', fb.length ? `${count('yes')} of ${fb.length} answers` : 'No answers yet', fb.length || fbPrev.length ? delta(score(fb), score(fbPrev), 'pts', D) : '<span class="delta flat">–</span>', [])}
 </section>
 
-<section class="panel"><h2>What people wrote <small>· newest first</small></h2>
-<div class="filters">${filter('All', undefined, feedback.length)}${filter('Worked: yes', 'yes', count('yes'))}${filter('Partly', 'partly', count('partly'))}${filter('No', 'no', count('no'))}</div>
-${shown.length ? shown.map(feedbackCard).join('\n') : '<p class="muted">No feedback here yet.</p>'}
+<div class="duo">
+<section class="card">
+<div class="card-h"><h2>People per day</h2><small>${num(c.people)} people · ${num(c.started)} demos</small></div>
+${dayChart(cur)}
+<details class="as-table"><summary>Show as a table</summary><table><thead><tr><th>Day</th><th>People</th><th>Started</th><th>Explained</th><th>Checked</th><th>Finished</th><th>Feedback</th></tr></thead><tbody>
+${cur.map((d) => `<tr><td>${esc(dayLabel(d.date))}</td><td>${d.people}</td><td>${d.started}</td><td>${d.explained}</td><td>${d.checked}</td><td>${d.finished}</td><td>${d.feedback}</td></tr>`).join('')}
+</tbody></table></details>
+</section>
+<section class="card" id="journey">
+<div class="card-h"><h2>The journey</h2><small>Where demos stop</small></div>
+${journey(c)}
+</section>
+</div>
+
+<section class="card" id="feedback">
+<div class="card-h"><h2>What the feedback says</h2><small>${fb.length} answer${fb.length === 1 ? '' : 's'} in the last ${D} days</small></div>
+<div class="feedback-grid">
+<div class="sentiment">${sentiment([
+    { q: 'Did Assisa understand them and fill in the form?', n: fb.length, no: count('no'), mid: count('partly'), yes: count('yes'), midLabel: 'Partly' },
+    {
+      q: 'Would it help customers at a bank?',
+      n: fb.filter((r) => r.helps).length,
+      no: fb.filter((r) => r.helps === 'no').length,
+      mid: fb.filter((r) => r.helps === 'maybe').length,
+      yes: fb.filter((r) => r.helps === 'yes').length,
+      midLabel: 'Maybe',
+    },
+  ])}</div>
+<div class="breakdowns">
+${ranked('Who they are', tally((r) => r.who, WHO))}
+${ranked('Situation they played', tally((r) => r.demo.situation || undefined, Object.fromEntries(fb.map((r) => [r.demo.situation, r.demo.situation]))))}
+${ranked('How their demo ended', tally((r) => r.demo.ended, ENDED))}
+${ranked('Device', tally((r) => r.demo.device, { phone: 'Phone', computer: 'Computer' }))}
+</div>
+</div>
+</section>
+
+<section class="card inbox" id="inbox">
+<div class="card-h"><h2>Inbox</h2><small>Everything people wrote, newest first</small></div>
+<div class="chips">
+${chip('All', { worked: undefined }, !view.worked, fb.length)}${chip('Worked', { worked: 'yes' }, view.worked === 'yes', count('yes'))}${chip('Partly', { worked: 'partly' }, view.worked === 'partly', count('partly'))}${chip('Didn’t work', { worked: 'no' }, view.worked === 'no', count('no'))}
+<span class="chips-gap"></span>
+${chip('With a comment', { only: view.only === 'comments' ? undefined : 'comments' }, view.only === 'comments')}${chip('Can reply', { only: view.only === 'email' ? undefined : 'email' }, view.only === 'email')}
+</div>
+${shown.length ? `<div class="rows">${shown.map((r) => inboxRow(r, now)).join('\n')}</div>` : '<p class="empty">No feedback here yet. When people finish the demo and answer the questions, it shows up here.</p>'}
+${filtered.length > shown.length ? `<a class="more" href="${linkTo(view, { all: true }, '/api/demo/stats', '#inbox')}">Show all ${filtered.length}</a>` : ''}
 </section>
 
 <p class="foot">Feedback is kept for 12 months, then removed. Only what people answered in the feedback questions is kept, never what they said in the demo. People are counted by a one-way code of their address.</p>
-</main></body></html>`
+</main>
+</div>
+<script nonce="${nonce}">${SCRIPT}</script>
+</body></html>`
 }
+
+// The hover layer: one tooltip, its text put in with textContent (never as markup).
+const SCRIPT = `(()=>{const t=document.createElement('div');t.className='tip';t.setAttribute('role','tooltip');document.body.append(t);
+const fill=el=>{const s=(el.getAttribute('data-tip')||'').split('|');t.textContent='';const b=document.createElement('b');b.textContent=s[0];const p=document.createElement('span');p.textContent=s.slice(1).join('|');t.append(b,p)};
+const place=(x,y)=>{const r=t.getBoundingClientRect();let l=x+14,tp=y-r.height-12;if(l+r.width>innerWidth-8)l=x-r.width-14;if(tp<8)tp=y+16;t.style.left=l+'px';t.style.top=tp+'px'};
+let on=null;const show=(el,x,y)=>{if(on!==el){on&&on.classList.remove('hover');on=el;el.classList.add('hover');fill(el)}t.classList.add('on');place(x,y)};
+const hide=()=>{on&&on.classList.remove('hover');on=null;t.classList.remove('on')};
+document.addEventListener('pointermove',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');el?show(el,e.clientX,e.clientY):hide()});
+document.addEventListener('focusin',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(!el)return hide();const r=el.getBoundingClientRect();show(el,r.left+r.width/2,r.top)});
+document.addEventListener('focusout',hide);addEventListener('scroll',hide,{passive:true})})()`
+
+const STYLE = `
+:root{color-scheme:dark;--page:#08090a;--side:#0c0d0e;--card:#121314;--raise:#17181a;--line:#232528;--line-2:#2e3034;--text:#ededee;--text-2:#b4b8bf;--muted:#80858e;
+--accent:#e4f222;--accent-ink:#0b0c0e;--accent-soft:rgba(228,242,34,.1);--pos:#3987e5;--neu:#4a4b4f;--neg:#e66767;--up:#0ca30c;--down:#e66767;--grid:#222427;--base:#383a3e;--shadow:0 1px 0 rgba(255,255,255,.03) inset}
+@media (prefers-color-scheme:light){:root{color-scheme:light;--page:#f4f5f7;--side:#ffffff;--card:#ffffff;--raise:#f7f8fa;--line:#e5e7eb;--line-2:#d7dae0;--text:#0b0c0e;--text-2:#40454d;--muted:#6b717b;
+--accent:#5a6b00;--accent-ink:#ffffff;--accent-soft:rgba(90,107,0,.08);--pos:#2a78d6;--neu:#c9ccd1;--neg:#e34948;--up:#006300;--down:#c2412f;--grid:#eceef1;--base:#c3c6cc;--shadow:0 1px 2px rgba(15,23,42,.05)}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--page);color:var(--text);font:14.5px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+small,.muted{color:var(--muted)}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:22px;padding:22px 16px;background:var(--side);border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;padding:0 6px}
+.brand b{display:block;font-size:15px}
+.brand small{display:block;font-size:12.5px}
+.mark{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-weight:700}
+nav{display:grid;gap:2px}
+nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--text-2);text-decoration:none;font-weight:500}
+nav a:hover{background:var(--raise);color:var(--text)}
+nav svg,.btn svg,.reply svg,.pill svg,.delta svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+nav svg{width:16px;height:16px}
+.count{margin-left:auto;font-size:12px;padding:1px 7px;border-radius:99px;background:var(--raise);color:var(--text-2);font-variant-numeric:tabular-nums}
+.source{display:flex;flex-wrap:wrap;gap:6px;padding:12px;border:1px solid var(--line);border-radius:10px}
+.source p{width:100%;margin:0 0 2px;font-size:12px;color:var(--muted)}
+.live-dot{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500}
+.live-dot::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--up)}
+.side-note{margin:auto 6px 0;font-size:12px;color:var(--muted)}
+main{padding:28px clamp(16px,3vw,40px) 48px;max-width:1240px;width:100%}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 24px}
+h1{margin:0;font-size:26px;letter-spacing:-.02em;font-weight:650}
+.head p{margin:4px 0 0;color:var(--text-2)}
+.filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.segs{display:inline-flex;padding:3px;border-radius:10px;background:var(--card);border:1px solid var(--line)}
+.seg{padding:6px 12px;border-radius:7px;font-size:13px;font-weight:500;color:var(--text-2);text-decoration:none;white-space:nowrap}
+.seg:hover{color:var(--text)}
+.seg.on{background:var(--raise);color:var(--text);box-shadow:inset 0 0 0 1px var(--line-2)}
+.source .segs{display:grid;grid-template-columns:1fr 1fr;width:100%;background:var(--page)}
+.source .seg{text-align:center;padding:6px 4px}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:13.5px;text-decoration:none}
+.btn svg{width:15px;height:15px}
+.updated{margin:10px 0 0;font-size:12.5px;color:var(--muted)}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:18px 0 12px}
+.tile{display:grid;gap:4px;padding:16px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);min-width:0}
+.tile-l{font-size:13px;color:var(--text-2);font-weight:500}
+.tile-v{font-size:30px;line-height:1.15;font-weight:650;letter-spacing:-.02em}
+.tile-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
+.tile-s{font-size:12.5px}
+.delta{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.delta small{display:none}
+.delta svg{width:9px;height:9px;fill:currentColor;stroke:none}
+.delta.up{color:var(--up)}
+.delta.down{color:var(--down)}
+.delta.flat{color:var(--muted);font-weight:500}
+.spark{width:84px;height:26px;flex:none}
+.spark polyline{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;opacity:.7}
+.spark circle{fill:var(--accent);stroke:var(--card);stroke-width:2}
+.duo{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px}
+.card{padding:18px 20px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);min-width:0;margin-top:12px}
+.duo .card{margin-top:0}
+.card-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;margin-bottom:14px}
+h2{margin:0;font-size:15.5px;font-weight:600}
+.card-h small{font-size:12.5px}
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.grid{stroke:var(--grid);stroke-width:1}
+.base{stroke:var(--base);stroke-width:1}
+.ytick{font-size:10.5px;fill:var(--muted);text-anchor:end;font-variant-numeric:tabular-nums}
+.xtick{font-size:10.5px;fill:var(--muted);text-anchor:middle}
+.cap{font-size:11px;fill:var(--text-2);text-anchor:middle;font-weight:600}
+.col{fill:var(--accent)}
+.hit{fill:transparent;cursor:default;outline:none}
+.hit.hover,.hit:focus-visible{fill:var(--accent-soft)}
+.as-table{margin-top:10px;font-size:13px}
+.as-table summary{cursor:pointer;color:var(--muted);width:max-content}
+.as-table table{width:100%;margin-top:8px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.as-table th,.as-table td{padding:6px 8px;text-align:right;border-top:1px solid var(--line)}
+.as-table th:first-child,.as-table td:first-child{text-align:left}
+.as-table th{color:var(--muted);font-weight:500}
+.jr{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:center;padding:4px;border-radius:10px;outline:none}
+.jr.hover,.jr:focus-visible{background:var(--raise)}
+.jr-n{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-size:12.5px;font-weight:600;color:var(--text-2);box-shadow:inset 0 0 0 1.5px var(--line-2)}
+.jr:last-of-type .jr-n{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+.jr-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-end;margin-bottom:6px}
+.jr-top b{display:block;font-size:14px;font-weight:600}
+.jr-top small{display:block;font-size:12px}
+.jr-val{text-align:right;white-space:nowrap}
+.jr-val b{display:inline;font-size:16px;margin-right:6px}
+.jr-val small{display:inline;font-size:12.5px}
+.jr-track{height:8px;border-radius:99px;background:var(--grid);overflow:hidden}
+.jr-track i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.jr-link{display:flex;gap:10px;align-items:center;margin:2px 0 2px 17px;padding:4px 0 4px 23px;border-left:1.5px dashed var(--line-2);font-size:12px;color:var(--muted)}
+.jr-drop{padding:1px 8px;border-radius:99px;background:rgba(230,103,103,.12);color:var(--down);font-weight:500}
+.feedback-grid{display:grid;gap:26px}
+.sentiment{display:grid;grid-template-columns:1fr 1fr;gap:20px 40px}
+.breakdowns{padding-top:22px;border-top:1px solid var(--line)}
+.sv-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.sv-q{margin:0 0 10px;font-weight:600}
+.sv-net{font-size:12.5px;font-weight:600;color:var(--text-2);padding:2px 9px;border-radius:99px;background:var(--raise);white-space:nowrap}
+.sv-track{position:relative;height:30px}
+.sv-mid{position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--base)}
+.sv-bar{position:relative;display:flex;gap:2px;height:100%}
+.sv-bar i{position:relative;display:flex;align-items:center;justify-content:center;height:100%;border-radius:4px;outline:none}
+.sv-bar i.hover,.sv-bar i:focus-visible{filter:brightness(1.15)}
+.sv-bar em{font-style:normal;font-size:12px;font-weight:600;color:#fff}
+.sv-bar i.neu em{color:var(--text)}
+.pos{background:var(--pos)}
+.neu{background:var(--neu)}
+.neg{background:var(--neg)}
+.sv-foot{display:flex;flex-wrap:wrap;gap:4px 16px;margin:10px 0 0;font-size:13px;color:var(--text-2)}
+.sv-foot span{display:inline-flex;align-items:center;gap:6px}
+.sv-foot i{width:10px;height:10px;border-radius:3px}
+.breakdowns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 28px;align-content:start}
+.rk-h{margin:0 0 8px;font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.rk ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.rk li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 10px;padding:3px 4px;font-size:13px;border-radius:6px;outline:none}
+.rk li.hover,.rk li:focus-visible{background:var(--raise)}
+.rk-l{overflow-wrap:anywhere}
+.rk-t{grid-column:1/-1;height:6px;border-radius:99px;background:var(--grid);overflow:hidden}
+.rk-t i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--pos)}
+.rk li b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rk li b small{font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.chips-gap{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);color:var(--text-2);text-decoration:none;font-size:13px;font-weight:500}
+.chip:hover{color:var(--text);border-color:var(--line-2)}
+.chip.on{color:var(--text);background:var(--accent-soft);border-color:var(--accent)}
+.chip small{font-variant-numeric:tabular-nums}
+.rows{display:grid}
+.row{display:grid;grid-template-columns:minmax(180px,1.1fr) minmax(170px,.9fr) minmax(0,2.2fr) 96px;gap:16px;align-items:start;padding:14px 4px;border-top:1px solid var(--line)}
+.row:hover{background:linear-gradient(90deg,transparent,var(--raise) 8%,var(--raise) 92%,transparent)}
+.who{display:flex;gap:10px;align-items:center;min-width:0}
+.who b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who small{display:block;font-size:12.5px}
+.who div{min-width:0}
+.avatar{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;box-shadow:inset 0 0 0 1px var(--accent)}
+.avatar.anon{background:var(--raise);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line-2)}
+.verdict{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 7px;border-radius:99px;font-size:12.5px;font-weight:500;background:none;border:1px solid var(--line-2);color:var(--text)}
+.pill svg{width:13px;height:13px;stroke-width:2}
+.pill.pos svg{color:var(--pos)}
+.pill.neg svg{color:var(--neg)}
+.pill.neu svg{color:var(--muted)}
+.msg p{margin:0 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg small{font-size:12.5px}
+.sit{display:inline-block;margin-right:8px;padding:0 7px;border-radius:5px;background:var(--raise);color:var(--text-2)}
+.meta{display:grid;justify-items:end;gap:8px;font-size:12.5px;color:var(--muted)}
+.reply{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:8px;border:1px solid var(--line-2);color:var(--text);text-decoration:none;font-weight:500}
+.reply:hover{border-color:var(--accent)}
+.reply svg{width:13px;height:13px}
+.empty{margin:18px 0 6px;color:var(--muted)}
+.more{display:inline-block;margin-top:12px;font-weight:600;color:var(--text)}
+.foot{margin:22px 0 0;font-size:12.5px;color:var(--muted)}
+.tip{position:fixed;z-index:10;pointer-events:none;display:grid;gap:1px;padding:8px 11px;border-radius:9px;background:var(--text);color:var(--page);font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;transition:opacity .12s}
+.tip.on{opacity:1}
+.tip b{font-size:14px}
+.tip span{opacity:.75}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+@media (max-width:1180px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.breakdowns{grid-template-columns:1fr 1fr}}
+@media (max-width:980px){.app{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px;border-right:0;border-bottom:1px solid var(--line);padding:14px 16px}nav{display:flex;flex-wrap:wrap}.source,.side-note{display:none}.duo{grid-template-columns:1fr}.row{grid-template-columns:1fr auto;gap:8px 12px}.verdict,.msg{grid-column:1/-1}.meta{grid-row:1;grid-column:2}}
+@media (max-width:760px){.sentiment{grid-template-columns:1fr}}
+@media (max-width:640px){.tiles{grid-template-columns:1fr 1fr}.tile:last-child{grid-column:1/-1}.tile-v{font-size:24px}.breakdowns{grid-template-columns:1fr}nav a{padding:6px 8px}.brand small{display:none}.chips-gap{display:none}.xtick,.ytick{font-size:21px}.xtick.alt,.cap{display:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.tip{transition:none}}
+`
 
 /** The feedback as a spreadsheet (CSV), newest first. Opens in Excel or Google Sheets. */
 export function feedbackCsv(rows: FeedbackRecord[]) {

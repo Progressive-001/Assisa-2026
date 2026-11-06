@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { guestAllowed, setCounters, type GuestService } from './guestLimits.ts'
@@ -7,7 +7,7 @@ import { contactFromEnv, handleContact, type ContactSettings } from './contact.t
 import { handleFeedback, type Feedback } from './feedback.ts'
 import { json, readBody, visitorOf } from './http.ts'
 import { demoStats, noteFeedback, noteStep, type Space } from './demoStats.ts'
-import { feedbackCsv, statsPage, viewOf } from './statsPage.ts'
+import { feedbackCsv, periodStart, statsPage, viewOf } from './statsPage.ts'
 import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from './feedbackStore.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
@@ -560,13 +560,15 @@ export function apiHandler(keys: VoiceKeys) {
       const key = query.get('key') ?? ''
       if (!fromThisMachine(req) && !(keys.statsKey && key && sameSecret(key, keys.statsKey))) return next()
       // ?live=1 on this machine shows the live site's.
-      const view = viewOf(query, query.get('live') === '1' ? 'demo' : spaceOf(req))
+      const view = viewOf(query, query.get('live') === '1' ? 'demo' : spaceOf(req), fromThisMachine(req))
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('X-Robots-Tag', 'noindex')
       if (url === '/api/demo/feedback.csv') {
         return void feedbackStore
           .list(view.space, 2000)
-          .then((rows) => {
+          .then((all) => {
+            // The period shown on the page (?days=…), or all 12 months without it.
+            const rows = query.has('days') ? all.filter((r) => r.at >= periodStart(view.days)) : all
             res.statusCode = 200
             res.setHeader('Content-Type', 'text/csv; charset=utf-8')
             res.setHeader('Content-Disposition', `attachment; filename="assisa-demo-feedback-${new Date().toISOString().slice(0, 10)}.csv"`)
@@ -575,14 +577,17 @@ export function apiHandler(keys: VoiceKeys) {
           .catch(fail(res))
       }
       // A page in the browser; JSON for anything else.
-      return void Promise.all([demoStats(counters, view.space, Date.now(), view.days), feedbackStore.list(view.space, 500)])
+      // Twice the period: this one, and the one before it for the changes.
+      return void Promise.all([demoStats(counters, view.space, Date.now(), view.days * 2), feedbackStore.list(view.space, 2000)])
         .then(([stats, feedback]) => {
           if (!String(req.headers.accept ?? '').includes('text/html')) return json(res, 200, { ...stats, feedback })
           res.statusCode = 200
           res.setHeader('Content-Type', 'text/html; charset=utf-8')
-          // The page runs no scripts and loads nothing: what people wrote can't do anything there.
-          res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'")
-          res.end(statsPage(stats, feedback, view))
+          // Only the page's own script runs (by its nonce), and nothing is loaded from elsewhere: what
+          // people wrote can't do anything there.
+          const nonce = randomBytes(16).toString('base64')
+          res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src data:; form-action 'none'; base-uri 'none'`)
+          res.end(statsPage(stats, feedback, view, nonce))
         })
         .catch(fail(res))
     }
