@@ -14,9 +14,11 @@
 :root[data-theme="light"] .hp {
   --back-f: brightness(0.9) saturate(0.55) contrast(0.92);
 }
+/* 16:9, the videos' shape: the photos lose a thin strip top and bottom, so a video's first frame
+   sits exactly on its photo */
 .hp-stack {
   position: relative;
-  aspect-ratio: 3/2;
+  aspect-ratio: 16/9;
   margin: var(--peek) var(--peek) 0 0;
 }
 /* The blurred preview is the card's background, so the shape and colours show before the photo arrives */
@@ -38,6 +40,21 @@
 }
 .hp-card[data-loaded="false"] img {
   opacity: 0;
+}
+/* The video lies over its photo, hidden until it plays; the photo shows through until then */
+.hp-card video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+.hp-card[data-video="on"] video {
+  opacity: 1;
 }
 /* While the photo loads, a soft band of light sweeps across the blurred preview (YouTube-style) */
 .hp-shine {
