@@ -141,6 +141,9 @@ export default function HeroPhotos() {
             onClick={playing ? stop : play}
             aria-label={playing ? 'Loading the video. Press to cancel' : `Play the video: ${shot.title}`}
           >
+            {/* Rings ripple out from the button, like a wave, to invite a press. */}
+            {!playing && <span className="hp-wave" aria-hidden="true"><i /><i /><i /></span>}
+            {/* The triangle's centre of mass sits at the circle's centre (x 12), so it looks centred. */}
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
           </button>
         )}
