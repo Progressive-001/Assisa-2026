@@ -20,7 +20,7 @@ export default function ContactForm() {
       const response = await fetch(CONTACT_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: 'pilot', institution: data.org, name: data.name, email: data.email, website: data.website, page: location.href }),
+        body: JSON.stringify({ kind: 'pilot', institution: data.org, name: data.name, email: data.email, website: data.leave_this_empty, page: location.href }),
       })
       if (!response.ok) throw new Error(String(response.status))
       showToast('Thank you. We’ll be in touch within two working days.')
@@ -46,8 +46,9 @@ export default function ContactForm() {
         <label htmlFor="email">Work email</label>
         <input id="email" name="email" type="email" autoComplete="email" placeholder="you@institution.example" required />
       </div>
-      {/* Left empty by people; only spam bots fill it in. */}
-      <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: '-9999px' }} />
+      {/* Left empty by people; only spam bots fill it in. An odd name on purpose: browsers autofill
+          fields called "website", and a customer’s message would be dropped as spam. */}
+      <input name="leave_this_empty" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: '-9999px' }} />
       <button className="btn btn-primary" type="submit" style={{ width: '100%' }} disabled={sending}>
         {sending ? 'Sending…' : <>Request a pilot discussion <ArrowIcon /></>}
       </button>
