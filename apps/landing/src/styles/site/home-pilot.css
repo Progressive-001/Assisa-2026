@@ -1,147 +1,197 @@
-/* Home: short pilot summary (full version on /pilot). Two balanced halves and a footer row. */
+/* Home: the pilot in plain words (full version on /pilot). Three steps joined by a line, three goals,
+   and the promise with the buttons. */
 .pt {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   margin-top: 36px;
   padding: 0;
   overflow: hidden;
 }
-.pt-half {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  padding: clamp(24px, 2.4vw, 36px) clamp(24px, 2.6vw, 40px);
-}
-.pt-targets {
-  border-left: 0.5px solid var(--color-graphite);
+.pt-part {
+  display: grid;
+  gap: 28px;
+  padding: clamp(24px, 2.6vw, 40px);
 }
 .pt-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 12px 20px;
   min-height: 30px;
 }
-.pt-scope {
+
+/* The pilot in short: four small facts */
+.pt-facts {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pt-facts li {
+  padding: 6px 12px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  line-height: 1.2;
+  color: var(--color-mist);
+  background: rgb(var(--ov) / 0.05);
+  box-shadow: inset 0 0 0 0.5px rgb(var(--ov) / 0.14);
+}
+
+/* The three steps: a numbered dot each, joined by a line that draws itself on screen */
+.pt-steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+}
+.pt-step {
+  --c: var(--color-fog);
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.pt-live {
+  --c: var(--ink-blue);
+}
+.pt-decide {
+  --c: var(--accent-ink);
+}
+.pt-dot {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 10px;
+  border-radius: 50%;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c);
+  box-shadow: inset 0 0 0 1.5px var(--c);
+}
+.pt-decide .pt-dot {
+  color: #0b0c0e;
+  background: var(--color-acid-lime);
+  box-shadow: 0 0 0 5px rgb(228 242 34 / 0.14);
+}
+.pt-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 17px;
+  left: 48px;
+  right: -16px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--c), var(--c-next));
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-delay: calc(var(--i) * 300ms);
+}
+.pt-prep {
+  --c-next: var(--ink-blue);
+}
+.pt-live {
+  --c-next: var(--accent-ink);
+}
+.pt.is-in .pt-step::after {
+  transform: none;
+}
+.pt-when {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c);
+}
+.pt-step b {
+  font-size: 18px;
+  font-weight: 590;
+  letter-spacing: -0.01em;
+  color: var(--color-paper);
+}
+.pt-step p {
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--color-mist);
+}
+
+/* What success looks like: three goals, each a big number said plainly */
+.pt-goals {
+  border-top: 0.5px solid var(--color-graphite);
+  background: rgb(var(--ov) / 0.015);
+}
+.pt-goals ul {
   list-style: none;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
-.pt-scope b {
-  display: block;
-  font-size: clamp(34px, 3vw, 46px);
-  font-weight: 510;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  color: var(--color-paper);
-}
-.pt-scope span {
-  display: block;
-  margin-top: 8px;
-  font-size: 13.5px;
-  color: var(--color-fog);
-}
-.pt-bar {
-  list-style: none;
-  display: flex;
+.pt-goals li {
+  display: grid;
+  align-content: start;
   gap: 4px;
-  margin-top: auto;
+  padding: 20px 22px;
+  border-radius: 14px;
+  background: rgb(var(--ov) / 0.03);
+  box-shadow: inset 0 0 0 0.5px rgb(var(--ov) / 0.1);
 }
-.pt-bar li {
-  flex: var(--w) 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.pt-bar .pt-decide {
-  flex-basis: 56px;
-  flex-grow: 0;
-}
-.pt-bar i {
-  display: block;
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--seg);
-  transform-origin: left;
-  transform: scaleX(0);
-  transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  transition-delay: calc(var(--i) * 260ms);
-}
-.pt.is-in .pt-bar i {
-  transform: none;
-}
-.pt-bar span {
-  font-size: 12.5px;
-  line-height: 1.35;
-  color: var(--color-fog);
-  white-space: nowrap;
-}
-.pt-bar span b {
-  display: block;
+.pt-pre {
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 400;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--seg-label, var(--color-fog));
+  color: var(--color-fog);
 }
-.pt-prep {
-  --seg: rgba(255, 255, 255, 0.22);
-}
-.pt-live {
-  --seg: linear-gradient(90deg, rgba(124, 196, 255, 0.55), #7cc4ff);
-  --seg-label: var(--ink-blue);
-}
-.pt-decide {
-  --seg: var(--color-acid-lime);
-  --seg-label: var(--accent-ink);
-}
-.pt-decide span {
-  text-align: right;
-}
-.pt-targets ul {
-  list-style: none;
-  display: grid;
-}
-.pt-targets li {
-  display: grid;
-  grid-template-columns: 76px 1fr;
-  align-items: baseline;
-  gap: 14px;
-  padding: 12px 0;
-  border-top: 0.5px solid var(--color-graphite);
-}
-.pt-targets li:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-.pt-targets li b {
-  font-size: 24px;
+.pt-goals b {
+  font-size: clamp(30px, 2.6vw, 40px);
   font-weight: 510;
-  letter-spacing: -0.02em;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
   color: var(--accent-ink);
 }
-.pt-targets li span {
-  font-size: 15px;
-  line-height: 1.45;
+.pt-goals p {
+  margin-top: 6px;
+  font-size: 14.5px;
+  line-height: 1.5;
   color: var(--color-mist);
 }
+
+/* The promise, and the way on */
 .pt-foot {
-  grid-column: 1/-1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px 32px;
-  padding: 18px clamp(24px, 2.6vw, 40px);
+  gap: 16px 32px;
+  padding: 20px clamp(24px, 2.6vw, 40px);
   border-top: 0.5px solid var(--color-graphite);
-  background: rgb(var(--ov) / 0.015);
 }
-.pt-foot p {
-  font-size: 14px;
-  color: var(--color-fog);
+.pt-promise {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-mist);
+}
+.pt-promise strong {
+  font-weight: 590;
+  color: var(--color-paper);
+}
+.pt-promise svg {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 12px;
+  fill: none;
+  stroke: var(--accent-ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  background: rgb(var(--accent-ink-rgb) / 0.1);
 }
 .pt-actions {
   display: flex;
@@ -161,25 +211,46 @@
 .pt-link:hover .arrow-icon {
   transform: translateX(3px);
 }
-@media (max-width: 980px) {
-  .pt {
+
+/* Narrow screens: the steps stack, joined by a line down the left */
+@media (max-width: 760px) {
+  .pt-steps {
     grid-template-columns: 1fr;
+    gap: 22px;
   }
-  .pt-targets {
-    border-left: 0;
-    border-top: 0.5px solid var(--color-graphite);
+  .pt-step {
+    padding-left: 52px;
   }
-}
-@media (max-width: 640px) {
-  .pt-scope b {
-    font-size: 30px;
+  .pt-dot {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin-bottom: 0;
   }
-  .pt-bar span {
-    white-space: normal;
+  .pt-step:not(:last-child)::after {
+    top: 44px;
+    bottom: -14px;
+    left: 17px;
+    right: auto;
+    width: 2px;
+    height: auto;
+    background: linear-gradient(180deg, var(--c), var(--c-next));
+    transform-origin: top;
+    transform: scaleY(0);
+  }
+  .pt-goals ul {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .pt-promise {
+    align-items: flex-start;
+  }
+  .pt-actions {
+    margin-left: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pt-bar i {
+  .pt-step:not(:last-child)::after {
     transform: none;
     transition: none;
   }
