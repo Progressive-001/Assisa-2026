@@ -4,8 +4,8 @@
 // the conversation engine, the same for OpenAI and Gemini, and this never changes a word or a value.
 // The text-to-speech model reads each line exactly as written; it doesn't decide, ask or interpret.
 
-/** OpenAI's expressive speech model: it follows tone, accent and pace instructions.
- *  OpenAI retires it on 6 January 2027 (its realtime models replace it; not a drop-in change). */
+/** OpenAI's older speech model. Assisa now speaks with the realtime model (realtimeSpeech.ts); this
+ *  one is only the fallback until OpenAI shuts it down on 6 January 2027. */
 export const OPENAI_TTS_MODEL = 'gpt-4o-mini-tts'
 
 /** Voices Assisa may use (keep in step with VOICES in src/features/voice/tts/cloudTts.ts). */
