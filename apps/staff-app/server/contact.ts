@@ -13,7 +13,8 @@
 //   SITE_ORIGINS    optional, extra website addresses allowed to send the form (comma-separated);
 //                   https://assisa-site.vercel.app and localhost are always allowed
 //
-// Spam: a hidden field people never fill in ("website"), and at most 5 messages per visitor an hour.
+// Spam: a form sent faster than a person could fill it in is dropped, and at most 5 messages per
+// visitor an hour.
 // Nothing is stored: the details go into the email only, and the logs say only whether it was sent.
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -41,6 +42,9 @@ type Kind = keyof typeof KINDS
 
 /** The form's fields, tidied: one line each, a sensible length. */
 export type ContactForm = { kind: Kind; institution: string; name: string; email: string; role: string; startWith: string; locations: string; page: string }
+
+/** Faster than any person can fill the form in (it counts from when the form appeared). */
+export const MIN_FILL_MS = 1500
 
 const line = (v: unknown, max = 200) => (typeof v === 'string' ? v.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '')
 const EMAIL = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]+$/
@@ -115,9 +119,12 @@ export async function handleContact(settings: ContactSettings | undefined, count
   } catch {
     return json(res, 400, { error: 'Bad request' })
   }
-  // The hidden field: only a bot fills it in. Answer as if sent, and send nothing.
-  if (line(data.website)) {
-    console.warn('[contact] hidden field filled in: not emailed (a spam bot, or the browser filled it in)')
+  // A person takes a few seconds to fill the form in; a spam bot sends it at once, or posts here
+  // without the form at all. Answer as if sent, and send nothing. (A hidden field for bots to fill
+  // in didn't work: browsers' autofill and password managers filled it in for real people too.)
+  const took = typeof data.took === 'number' && Number.isFinite(data.took) ? data.took : undefined
+  if (took === undefined || took < MIN_FILL_MS) {
+    console.warn(`[contact] sent ${took === undefined ? 'without the form' : `${Math.round(took)} ms after the form opened`}: not emailed (likely a spam bot)`)
     return json(res, 200, { sent: true })
   }
 

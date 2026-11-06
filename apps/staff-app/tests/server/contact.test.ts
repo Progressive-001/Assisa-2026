@@ -53,7 +53,7 @@ const send = (base: string, body: unknown, headers: Record<string, string> = {})
     headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.0.0.${ip++}`, ...headers },
     body: JSON.stringify(body),
   })
-const pilot = { kind: 'pilot', institution: 'Example Bank Plc', name: 'Adaeze Okafor, Head of CX', email: 'adaeze@example.com' }
+const pilot = { kind: 'pilot', institution: 'Example Bank Plc', name: 'Adaeze Okafor, Head of CX', email: 'adaeze@example.com', took: 20_000 }
 
 describe('the contact forms', () => {
   it('a pilot request is emailed to the team, with the visitor as the reply-to', async () => {
@@ -67,7 +67,7 @@ describe('the contact forms', () => {
   })
 
   it('"Get started" from the demo carries what they would start with', async () => {
-    await send(live.base, { kind: 'get-started', institution: 'City Hospital', name: 'Musa', email: 'm@example.com', role: 'Admin', startWith: 'Patient registration', locations: '2–3' })
+    await send(live.base, { kind: 'get-started', institution: 'City Hospital', name: 'Musa', email: 'm@example.com', role: 'Admin', startWith: 'Patient registration', locations: '2–3', took: 60_000 })
     expect(emails[0].body.subject).toBe('Get started: City Hospital')
     expect(emails[0].body.text).toMatch(/Start with: Patient registration\nLocations to start: 2–3/)
   })
@@ -78,10 +78,17 @@ describe('the contact forms', () => {
     expect(emails).toHaveLength(0)
   })
 
-  it('a spam bot that fills in the hidden field is told it worked, and nothing is sent', async () => {
-    const r = await send(live.base, { ...pilot, website: 'http://spam.example' })
-    expect(r.status).toBe(200)
+  it('a spam bot (sent at once, or without the form) is told it worked, and nothing is sent', async () => {
+    const tooFast = await send(live.base, { ...pilot, took: 300 })
+    expect(tooFast.status).toBe(200)
+    const { took: _, ...noForm } = pilot
+    expect((await send(live.base, noForm)).status).toBe(200)
     expect(emails).toHaveLength(0)
+  })
+
+  it('a field the browser filled in by itself no longer stops a real message (5 Nov live test)', async () => {
+    await send(live.base, { ...pilot, website: 'https://example.com', leave_this_empty: 'Emmanuel' })
+    expect(emails).toHaveLength(1)
   })
 
   it('at most 5 messages per visitor an hour', async () => {

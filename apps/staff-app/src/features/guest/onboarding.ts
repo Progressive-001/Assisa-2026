@@ -24,12 +24,13 @@ export function checkOnboarding(d: Onboarding): string[] {
 }
 
 /** Send the details to the team. `sent: false` when they didn't arrive (offline, or not set up). */
-export async function submitOnboarding(details: Onboarding): Promise<{ sent: boolean }> {
+/** `took`: how long since the form appeared, in ms (a form sent at once is taken for a spam bot). */
+export async function submitOnboarding(details: Onboarding, took: number): Promise<{ sent: boolean }> {
   try {
     const response = await fetch('/api/contact', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind: 'get-started', ...details, page: 'Try the demo' }),
+      body: JSON.stringify({ kind: 'get-started', ...details, page: 'Try the demo', took }),
     })
     return { sent: response.ok }
   } catch {
