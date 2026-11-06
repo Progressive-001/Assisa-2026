@@ -14,9 +14,11 @@
 :root[data-theme="light"] .hp {
   --back-f: brightness(0.9) saturate(0.55) contrast(0.92);
 }
+/* 16:9, the videos' shape: the photos lose a thin strip top and bottom, so a video's first frame
+   sits exactly on its photo */
 .hp-stack {
   position: relative;
-  aspect-ratio: 3/2;
+  aspect-ratio: 16/9;
   margin: var(--peek) var(--peek) 0 0;
 }
 /* The blurred preview is the card's background, so the shape and colours show before the photo arrives */
@@ -38,6 +40,21 @@
 }
 .hp-card[data-loaded="false"] img {
   opacity: 0;
+}
+/* The video lies over its photo, hidden until it plays; it fades back to the photo when it ends */
+.hp-card video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+.hp-card[data-video="on"] video {
+  opacity: 1;
 }
 /* While the photo loads, a soft band of light sweeps across the blurred preview (YouTube-style) */
 .hp-shine {
@@ -150,6 +167,125 @@
   background: #e4f222;
 }
 
+/* The play button in the middle of the photo: frosted white glass, its edge lighting up lime on
+   hover; a lime ring turns round it while the video arrives */
+.hp-play {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 50%;
+  width: 88px;
+  height: 88px;
+  margin: -44px 0 0 -44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid rgb(255 255 255 / 0.55);
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(255 255 255 / 0.2);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 16px 44px -14px rgb(0 0 0 / 0.65);
+  cursor: pointer;
+  transition: transform 200ms ease, background 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+.hp-play:hover {
+  transform: scale(1.06);
+  border-color: #e4f222;
+  background: rgb(255 255 255 / 0.28);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 0 0 6px rgb(228 242 34 / 0.18), 0 16px 44px -14px rgb(0 0 0 / 0.65);
+}
+.hp-play:focus-visible,
+.hp-stop:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 4px;
+}
+.hp-play svg {
+  width: 34px;
+  height: 34px;
+  fill: currentColor;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
+}
+/* The wave: three rings grow out of the button and fade, one after another, round and round */
+.hp-wave {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hp-wave i {
+  position: absolute;
+  inset: -1.5px;
+  border: 2px solid rgb(255 255 255 / 0.9);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: 0 0 12px rgb(255 255 255 / 0.25);
+  opacity: 0;
+  animation: hpWave 2.7s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+.hp-wave i:nth-child(2) {
+  animation-delay: 0.9s;
+}
+.hp-wave i:nth-child(3) {
+  animation-delay: 1.8s;
+}
+@keyframes hpWave {
+  0% {
+    transform: scale(1);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+.hp-play[data-state="loading"]::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid transparent;
+  border-top-color: #e4f222;
+  border-radius: 50%;
+  animation: hpSpin 0.9s linear infinite;
+}
+@keyframes hpSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* While the video plays: a small stop button in the corner */
+.hp-stop {
+  position: absolute;
+  z-index: 4;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e5e5e6;
+  background: rgb(8 9 10 / 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+.hp-stop i {
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: currentColor;
+}
+/* The photos don't swap while a video plays */
+.hp.is-playing .hp-fill {
+  animation-play-state: paused;
+}
+
 /* The two tabs: a progress line on top sets the pace and pauses while the visitor hovers or focuses */
 .hp-tabs {
   display: grid;
@@ -245,6 +381,20 @@
     bottom: 10px;
     font-size: 10px;
   }
+  .hp-stop {
+    right: 10px;
+    bottom: 10px;
+    font-size: 10px;
+  }
+  .hp-play {
+    width: 68px;
+    height: 68px;
+    margin: -34px 0 0 -34px;
+  }
+  .hp-play svg {
+    width: 28px;
+    height: 28px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .hp-stack.is-live .hp-card {
@@ -252,6 +402,12 @@
   }
   .hp-fill {
     animation: none;
+  }
+  .hp-play[data-state="loading"]::after {
+    animation-duration: 2.4s;
+  }
+  .hp-wave {
+    display: none;
   }
   .hp-shine::before {
     animation: none;
