@@ -1,12 +1,14 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { guestAllowed, setCounters, type GuestService } from './guestLimits.ts'
 import { countersFromEnv, memoryCounters, type Counters } from './counters.ts'
 import { contactFromEnv, handleContact, type ContactSettings } from './contact.ts'
-import { handleFeedback } from './feedback.ts'
+import { handleFeedback, type Feedback } from './feedback.ts'
 import { json, readBody, visitorOf } from './http.ts'
-import { demoStats, noteFeedback, noteStep, statsPage, type Space } from './demoStats.ts'
+import { demoStats, noteFeedback, noteStep, type Space } from './demoStats.ts'
+import { dashboardParts, feedbackCsv, loadingPage, periodStart, statsPage, viewOf } from './statsPage.ts'
+import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from './feedbackStore.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
@@ -41,7 +43,7 @@ export type VoiceKeys = {
   /** STAFF_PASSCODE: on a public deployment, the staff console needs this before it can use the
    *  paid services, so nobody else can run up the bill through it. Unset: no passcode (local use). */
   staffPasscode?: string
-  /** STATS_KEY: lets the owner read the demo step counts on a deployment (/api/demo/stats?key=…). */
+  /** STATS_KEY: lets the owner see the demo's usage and feedback on a deployment (/api/demo/stats?key=…). */
   statsKey?: string
   /** OPENAI_SPEECH=speech: the old speech model (gpt-4o-mini-tts, until 6 January 2027) instead of
    *  the realtime voice. Default: realtime, falling back to the old model if it fails to start. */
@@ -52,6 +54,8 @@ export type VoiceKeys = {
   counters?: Counters
   /** The contact forms: email them to CONTACT_TO through Resend (contact.ts). */
   contact?: ContactSettings
+  /** Where the demo's feedback is kept: Upstash when connected, else memory (feedbackStore.ts). */
+  feedbackStore?: FeedbackStore
 }
 
 /** The server's settings, from environment variables (.env.local locally, Vercel's settings when deployed). */
@@ -69,13 +73,13 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     realtimeUrl: env.OPENAI_REALTIME_URL || undefined,
     counters: countersFromEnv(env),
     contact: contactFromEnv(env),
+    feedbackStore: feedbackStoreFromEnv(env),
   }
 }
 
 /** Same text, compared without leaking how much of it matched. */
 const sameSecret = (a: string, b: string) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
 
-/** The request comes from the staff console with the right passcode (or none is needed). */
 /** A request from this machine itself (a laptop running the app), not through the internet. */
 function fromThisMachine(req: IncomingMessage) {
   return /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress ?? '') && !req.headers['x-forwarded-for']
@@ -84,6 +88,7 @@ function fromThisMachine(req: IncomingMessage) {
 /** Where the demo's usage counts go: this machine's tries are kept apart from the live site's. */
 const spaceOf = (req: IncomingMessage): Space => (fromThisMachine(req) ? 'demo-local' : 'demo')
 
+/** The request comes from the staff console with the right passcode (or none is needed). */
 function staffAllowed(keys: VoiceKeys, req: IncomingMessage) {
   if (!keys.staffPasscode) return true
   const given = req.headers['x-assisa-staff']
@@ -511,6 +516,7 @@ export function apiHandler(keys: VoiceKeys) {
   }
   const counters = keys.counters ?? memoryCounters()
   setCounters(counters)
+  const feedbackStore = keys.feedbackStore ?? memoryFeedbackStore()
   const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const url = (req.url ?? '').split('?')[0]
     if (url === '/api/voice/status') {
@@ -528,7 +534,9 @@ export function apiHandler(keys: VoiceKeys) {
     if (url === '/api/contact') return void handleContact(keys.contact, counters, !!keys.mock, req, res).catch(fail(res))
     // Feedback from "Try the demo": emailed to the team too.
     if (url === '/api/feedback') {
-      return void handleFeedback(keys.contact, counters, !!keys.mock, req, res, (f) => noteFeedback(counters, spaceOf(req), f)).catch(fail(res))
+      const space = spaceOf(req)
+      const keep = async (f: Feedback) => void (await Promise.all([feedbackStore.add(space, f), noteFeedback(counters, space, f)]))
+      return void handleFeedback(keys.contact, counters, !!keys.mock, req, res, keep).catch(fail(res))
     }
     // The deployed staff console asks for its passcode first (see staffAllowed).
     const staffOk = staffAllowed(keys, req)
@@ -546,19 +554,47 @@ export function apiHandler(keys: VoiceKeys) {
         })
         .catch(() => json(res, 400, { error: 'Bad request' }))
     }
-    if (url === '/api/demo/stats') {
+    if (url === '/api/demo/stats' || url === '/api/demo/feedback.csv') {
       // Only for the owner: on this machine, or with the STATS_KEY on a deployment.
-      const key = new URL(req.url ?? '/', 'http://local').searchParams.get('key') ?? ''
+      const query = new URL(req.url ?? '/', 'http://local').searchParams
+      const key = query.get('key') ?? ''
       if (!fromThisMachine(req) && !(keys.statsKey && key && sameSecret(key, keys.statsKey))) return next()
-      // A page in the browser; JSON for anything else. ?live=1 on this machine shows the live site's.
-      const live = new URL(req.url ?? '/', 'http://local').searchParams.get('live') === '1'
-      return void demoStats(counters, live ? 'demo' : spaceOf(req))
-        .then((stats) => {
-          if (!String(req.headers.accept ?? '').includes('text/html')) return json(res, 200, stats)
-          res.statusCode = 200
-          res.setHeader('Content-Type', 'text/html; charset=utf-8')
-          res.setHeader('Cache-Control', 'no-store')
-          res.end(statsPage(stats))
+      // ?live=1 on this machine shows the live site's.
+      const view = viewOf(query, query.get('live') === '1' ? 'demo' : spaceOf(req), fromThisMachine(req))
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('X-Robots-Tag', 'noindex')
+      if (url === '/api/demo/feedback.csv') {
+        return void feedbackStore
+          .list(view.space, 2000)
+          .then((all) => {
+            // The period shown on the page (?days=…), or all 12 months without it.
+            const rows = query.has('days') ? all.filter((r) => r.at >= periodStart(view.days)) : all
+            res.statusCode = 200
+            res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+            res.setHeader('Content-Disposition', `attachment; filename="assisa-demo-feedback-${new Date().toISOString().slice(0, 10)}.csv"`)
+            res.end(feedbackCsv(rows))
+          })
+          .catch(fail(res))
+      }
+      const html = String(req.headers.accept ?? '').includes('text/html')
+      // Only the page's own script runs (by its nonce), it may ask only this server for the numbers,
+      // and nothing is loaded from elsewhere: what people wrote can't do anything there.
+      const page = (body: (nonce: string) => string) => {
+        const nonce = randomBytes(16).toString('base64')
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'`)
+        res.end(body(nonce))
+      }
+      // In the browser the page opens at once, with a skeleton of each section; it then asks for the
+      // sections (?parts=1). ?static=1 draws it all on the server (for a browser without scripts).
+      if (html && query.get('static') !== '1' && query.get('parts') !== '1') return page((nonce) => loadingPage(view, nonce))
+      // Twice the period: this one, and the one before it for the changes.
+      return void Promise.all([demoStats(counters, view.space, Date.now(), view.days * 2), feedbackStore.list(view.space, 2000)])
+        .then(([stats, feedback]) => {
+          if (query.get('parts') === '1') return json(res, 200, dashboardParts(stats, feedback, view))
+          if (!html) return json(res, 200, { ...stats, feedback })
+          page((nonce) => statsPage(stats, feedback, view, nonce))
         })
         .catch(fail(res))
     }

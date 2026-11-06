@@ -92,9 +92,15 @@ export function upstashCounters(url: string, token: string, fallback: Counters =
   }
 }
 
-/** Upstash when it is set up, otherwise memory. */
-export function countersFromEnv(env: Record<string, string | undefined>): Counters {
+/** Upstash's address and token, when either pair of settings is there. */
+export function upstashFromEnv(env: Record<string, string | undefined>): { url: string; token: string } | undefined {
   const url = env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL
   const token = env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN
-  return url && token ? upstashCounters(url, token) : memoryCounters()
+  return url && token ? { url, token } : undefined
+}
+
+/** Upstash when it is set up, otherwise memory. */
+export function countersFromEnv(env: Record<string, string | undefined>): Counters {
+  const upstash = upstashFromEnv(env)
+  return upstash ? upstashCounters(upstash.url, upstash.token) : memoryCounters()
 }
