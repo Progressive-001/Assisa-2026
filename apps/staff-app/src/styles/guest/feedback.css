@@ -1,0 +1,230 @@
+/* Feedback after the demo: one question first, the rest opens once it is answered */
+.fb {
+  width: 100%;
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 16px;
+  text-align: left;
+  background: var(--color-carbon);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.fb.is-open {
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+.fb-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+.fb-more {
+  display: grid;
+  gap: 14px;
+  animation: fbOpen 0.3s ease;
+}
+.fb-group {
+  display: grid;
+  gap: 8px;
+}
+.fb-q {
+  font-size: 15px;
+  font-weight: 510;
+  line-height: 1.4;
+  color: var(--color-bone);
+}
+.fb-opt {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-fog);
+}
+.fb-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fb-choice {
+  padding: 8px 14px;
+  font-size: 14px;
+}
+/* The first question: three big, equal answers */
+.fb-choices.is-big {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.fb-choices.is-big .fb-choice {
+  padding: 12px 10px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 510;
+}
+.fb-field {
+  display: grid;
+  gap: 8px;
+}
+.fb-field textarea,
+.fb-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--radius-inputs);
+  padding: 11px 12px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--color-bone);
+  background: var(--color-obsidian);
+  box-shadow: inset 0 0 0 1px var(--line-field);
+}
+.fb-field textarea {
+  resize: vertical;
+  min-height: 84px;
+  line-height: 1.45;
+}
+.fb-field textarea:focus,
+.fb-field input:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.fb-problem {
+  font-size: 14px;
+  color: var(--ink-red);
+}
+.fb-send {
+  width: 100%;
+  padding: 13px 16px;
+  font-size: 15px;
+  border-radius: 12px;
+}
+.fb-privacy {
+  font-size: 12.5px;
+  color: var(--color-fog);
+}
+/* Sent */
+.fb-thanks {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--color-mist);
+}
+.fb-thanks b {
+  color: var(--color-bone);
+  font-weight: 590;
+}
+.fb-thanks-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 13px;
+  color: var(--color-acid-lime-text);
+  background: var(--color-acid-lime);
+}
+/* Feedback on its own (from the top bar or the end bar) */
+.fb-dialog {
+  text-align: left;
+  justify-items: stretch;
+}
+.fb-dialog h2 {
+  padding-right: 32px;
+}
+.fb-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--color-fog);
+}
+.fb-close:hover {
+  color: var(--color-paper);
+  background: var(--overlay-1);
+}
+.guest-endbar .link {
+  font-size: 14px;
+}
+@keyframes fbOpen {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 480px) {
+  .fb {
+    padding: 14px;
+  }
+  .fb-choices.is-big .fb-choice {
+    padding: 11px 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-more {
+    animation: none;
+  }
+}
+/* Sent, in the pop-up: the thank-you on its own */
+.fb-dialog.is-sent {
+  justify-items: center;
+  text-align: center;
+  width: min(420px, 100%);
+}
+.fb-done {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 8px 4px 2px;
+}
+.fb-done h2 {
+  padding-right: 0;
+}
+.fb-done p {
+  max-width: 320px;
+}
+.fb-done-tick {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  color: var(--color-acid-lime-text);
+  background: var(--color-acid-lime);
+  box-shadow: 0 0 0 8px var(--accent-tint-2);
+}
+.fb-done-tick svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  animation: geDraw 0.45s 0.15s ease-out forwards;
+}
+.fb-done-btn {
+  min-width: 140px;
+  margin-top: 6px;
+  padding: 12px 18px;
+  border-radius: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-done-tick svg {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

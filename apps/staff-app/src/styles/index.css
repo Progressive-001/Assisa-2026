@@ -23,3 +23,4 @@
 @import "./guest/welcome.css"; /* Welcome, Plan a trial, dropdowns */
 @import "./guest/small-screens.css"; /* Phones, scroll rails, desktop fit */
 @import "./guest/extras.css"; /* Form side, tap-to-try, what staff see, staff passcode */
+@import "./guest/feedback.css"; /* Feedback after the demo */

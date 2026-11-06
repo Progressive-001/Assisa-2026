@@ -1,4 +1,5 @@
-// Counters for the limits (guest caps, contact form), shared by every copy of the server.
+// Counters for the limits (guest caps, contact form) and the demo's usage counts, shared by every
+// copy of the server.
 //
 // On Vercel the server restarts often and runs as several copies at once, so counts kept in memory
 // reset and the limits barely hold. With Upstash Redis connected, the counts live there and survive
@@ -11,6 +12,8 @@
 export type Counters = {
   /** Add one to `key` and return the new count. The count disappears `ttlSeconds` after the first add. */
   add(key: string, ttlSeconds: number): Promise<number>
+  /** The current counts for `keys` (0 for any not counted yet), in the same order. */
+  read(keys: string[]): Promise<number[]>
   /** Where the counts are kept, for the status endpoint. */
   readonly kind: 'shared' | 'memory'
 }
@@ -29,6 +32,13 @@ export function memoryCounters(now: () => number = Date.now): Counters {
       // Keep the map small: forget counts that have run out.
       if (counts.size > 5000) for (const [k, v] of counts) if (v.until <= t) counts.delete(k)
       return entry.n
+    },
+    async read(keys) {
+      const t = now()
+      return keys.map((k) => {
+        const seen = counts.get(k)
+        return seen && seen.until > t ? seen.n : 0
+      })
     },
   }
 }
@@ -58,6 +68,25 @@ export function upstashCounters(url: string, token: string, fallback: Counters =
         if (!warned) console.warn(`[limits] shared counters unavailable, counting in memory: ${e instanceof Error ? e.message : String(e)}`)
         warned = true
         return fallback.add(key, ttlSeconds)
+      }
+    },
+    async read(keys) {
+      if (!keys.length) return []
+      try {
+        const response = await fetch(`${url.replace(/\/$/, '')}/pipeline`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify([['MGET', ...keys]]),
+          signal: AbortSignal.timeout(4000),
+        })
+        if (!response.ok) throw new Error(`status ${response.status}`)
+        const out = (await response.json()) as { result?: unknown; error?: string }[]
+        const values = out[0]?.result
+        if (!Array.isArray(values)) throw new Error(out[0]?.error ?? 'no counts')
+        return values.map((v) => Number(v) || 0)
+      } catch (e) {
+        console.warn(`[limits] shared counters unavailable for reading: ${e instanceof Error ? e.message : String(e)}`)
+        return fallback.read(keys)
       }
     },
   }
