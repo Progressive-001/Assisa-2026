@@ -46,8 +46,8 @@ export type ContactForm = { kind: Kind; institution: string; name: string; email
 /** Faster than any person can fill the form in (it counts from when the form appeared). */
 export const MIN_FILL_MS = 1500
 
-const line = (v: unknown, max = 200) => (typeof v === 'string' ? v.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '')
-const EMAIL = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]+$/
+export const line = (v: unknown, max = 200) => (typeof v === 'string' ? v.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '')
+export const EMAIL = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]+$/
 
 /** The form, or the reason it can't be sent. */
 export function readContact(data: Record<string, unknown>): ContactForm | { problem: string } {
@@ -144,19 +144,24 @@ export async function handleContact(settings: ContactSettings | undefined, count
     return json(res, 503, { error: 'The contact form is not set up yet' })
   }
 
-  const email = contactEmail(form)
-  const sent = await fetch(RESEND, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${settings.resendKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: settings.from, to: [settings.to], reply_to: form.email, subject: email.subject, text: email.text }),
-    signal: AbortSignal.timeout(10_000),
-  }).catch(() => null)
-  if (!sent?.ok) {
-    // Resend's own message says what is wrong with the setup (never the visitor's details).
-    const detail = sent ? (await sent.text().catch(() => '')).slice(0, 300) : 'network error'
-    console.error(`[contact] email not sent: ${sent?.status ?? 0} ${detail}`)
+  if (!(await emailTeam(settings, { ...contactEmail(form), replyTo: form.email }, 'contact'))) {
     return json(res, 502, { error: 'The message could not be sent' })
   }
   console.info(`[contact] "${form.kind}" emailed`)
   return json(res, 200, { sent: true })
+}
+
+/** Email the team through Resend. False (and logged under `tag`) if it didn't go. */
+export async function emailTeam(settings: ContactSettings, email: { subject: string; text: string; replyTo?: string }, tag: string) {
+  const sent = await fetch(RESEND, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${settings.resendKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: settings.from, to: [settings.to], ...(email.replyTo ? { reply_to: email.replyTo } : {}), subject: email.subject, text: email.text }),
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => null)
+  if (sent?.ok) return true
+  // Resend's own message says what is wrong with the setup (never the visitor's details).
+  const detail = sent ? (await sent.text().catch(() => '')).slice(0, 300) : 'network error'
+  console.error(`[${tag}] email not sent: ${sent?.status ?? 0} ${detail}`)
+  return false
 }

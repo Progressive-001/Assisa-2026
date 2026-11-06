@@ -4,6 +4,7 @@ import type { Plugin } from 'vite'
 import { guestAllowed, setCounters, type GuestService } from './guestLimits.ts'
 import { countersFromEnv, memoryCounters, type Counters } from './counters.ts'
 import { contactFromEnv, handleContact, type ContactSettings } from './contact.ts'
+import { handleFeedback } from './feedback.ts'
 import { json, readBody, visitorOf } from './http.ts'
 import { demoStats, noteStep } from './demoStats.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
@@ -517,6 +518,8 @@ export function apiHandler(keys: VoiceKeys) {
     }
     // The contact forms (the website's and the demo's "Get started"): emailed to the team.
     if (url === '/api/contact') return void handleContact(keys.contact, counters, !!keys.mock, req, res).catch(fail(res))
+    // Feedback from "Try the demo": emailed to the team too.
+    if (url === '/api/feedback') return void handleFeedback(keys.contact, counters, !!keys.mock, req, res).catch(fail(res))
     // The deployed staff console asks for its passcode first (see staffAllowed).
     const staffOk = staffAllowed(keys, req)
     if (url === '/api/staff/check') return json(res, 200, { required: !!keys.staffPasscode, ok: staffOk })

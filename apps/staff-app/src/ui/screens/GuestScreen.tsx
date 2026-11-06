@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import ArrowIcon from '../atoms/ArrowIcon'
 import { useStore } from '../../app/store'
 import { GUEST_LIMITS } from '../../features/guest/guest'
+import type { DemoFacts } from '../../features/guest/feedback'
 import { checkOnboarding, START_WITH, submitOnboarding, type Onboarding } from '../../features/guest/onboarding'
 import { SCENARIOS, type Scenario } from '../../features/guest/scenarios'
 import { opaqueRef } from '../../features/request/fields'
@@ -15,6 +16,7 @@ import ComplaintForm from '../organisms/ComplaintForm'
 import PrintSheet from '../organisms/PrintSheet'
 import ScrollRail from '../atoms/ScrollRail'
 import StaffView from '../molecules/StaffView'
+import DemoFeedback from '../molecules/DemoFeedback'
 
 // "Try the demo": a guest tries the real Assisa for a few minutes, as a bank customer with a
 // complaint, using made-up details. A welcome first (what happens, a situation to play), then the
@@ -63,6 +65,10 @@ export default function GuestScreen() {
   const [endShown, setEndShown] = useState(false)
   const [endClosed, setEndClosed] = useState(false)
   const closeEnd = useCallback(() => setEndClosed(true), [])
+  // Feedback: asked in the end pop-up, and open any time from the top bar ("Feedback").
+  const [feedbackSent, setFeedbackSent] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const closeAsking = useCallback(() => setAsking(false), [])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -110,6 +116,15 @@ export default function GuestScreen() {
   const detailsFilled = request ? Object.entries(request.values).filter(([k, v]) => k !== 'description' && v.value).length : 0
   const lastAt = sent.at(-1)?.at ?? startedAt ?? now
   const taken = startedAt ? Math.min(LIMIT_MS, lastAt - startedAt) : 0
+  // What goes with their feedback: how the demo went, in counts (nothing they said).
+  const facts: DemoFacts = {
+    ended: finished ? 'finished' : msLeft === 0 ? 'time' : messagesLeft === 0 ? 'messages' : 'early',
+    details: detailsFilled,
+    messages: sent.length,
+    seconds: Math.round(taken / 1000),
+    situation: scenario?.title ?? 'Their own situation',
+  }
+  const feedback = <DemoFeedback demo={facts} sent={feedbackSent} onSent={() => setFeedbackSent(true)} />
 
   // Count how far demos get: each step once per demo, as it's reached.
   const reachedStep = stage === 'try' && request ? stepOf(request.phase) : -1
@@ -166,6 +181,7 @@ export default function GuestScreen() {
           <span className="guest-count" title="Messages left in the demo">
             <b>{messagesLeft}</b> message{messagesLeft === 1 ? '' : 's'} left
           </span>
+          {!feedbackSent && <button type="button" className="link" onClick={() => setAsking(true)}>Feedback</button>}
           <a className="link" href={SITE_URL}>Exit</a>
           <ThemeToggle />
         </div>
@@ -213,13 +229,16 @@ export default function GuestScreen() {
           details={detailsFilled}
           messages={sent.length}
           taken={taken}
+          feedback={feedback}
           onStart={() => setStage('onboarding')}
           onClose={closeEnd}
         />
       )}
+      {asking && !(endShown && !endClosed) && <FeedbackDialog onClose={closeAsking}>{feedback}</FeedbackDialog>}
       {endShown && endClosed && (
         <div className="guest-endbar" role="region" aria-label="Demo finished">
           <span><span className="ge-tick" aria-hidden="true">✓</span> Demo finished</span>
+          {!feedbackSent && <button type="button" className="link" onClick={() => setAsking(true)}>Give feedback</button>}
           <button type="button" className="primary" onClick={() => setStage('onboarding')}>Get started <ArrowIcon /></button>
         </div>
       )}
@@ -276,13 +295,14 @@ function Situation({ scenario, where, request, locked, onSay }: {
 const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`
 
 /** The end of the demo: what the guest just did, what Assisa made of their words, and one clear next step. */
-function DemoComplete({ request, finished, details, messages, taken, onStart, onClose }: {
-  request: AssistedRequest; finished: boolean; details: number; messages: number; taken: number; onStart: () => void; onClose: () => void
+function DemoComplete({ request, finished, details, messages, taken, feedback, onStart, onClose }: {
+  request: AssistedRequest; finished: boolean; details: number; messages: number; taken: number; feedback: ReactNode; onStart: () => void; onClose: () => void
 }) {
   // What Assisa took from the guest's own words (private details masked, as in the read-back).
   const words = readbackCard(request.values).filter((row) => row.display && request.values[row.key]?.source !== 'staff').slice(0, 8)
   const startRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => startRef.current?.focus(), [])
+  // Focus the main button without scrolling past the feedback questions above it.
+  useEffect(() => startRef.current?.focus({ preventScroll: true }), [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -316,6 +336,8 @@ function DemoComplete({ request, finished, details, messages, taken, onStart, on
           <div><dt>Time</dt><dd>{mmss(taken)}</dd></div>
         </dl>
 
+        {feedback}
+
         {words.length > 0 && (
           <div className="ge-words">
             <p className="ge-words-k">From your own words, Assisa filled in</p>
@@ -334,6 +356,26 @@ function DemoComplete({ request, finished, details, messages, taken, onStart, on
           <span aria-hidden="true">·</span>
           <a className="link" href={SITE_URL}>Back to the site</a>
         </div>
+      </div>
+    </div>
+  )
+}
+
+/** Feedback on its own, from the top bar or the end bar: a small pop-up with the questions. */
+function FeedbackDialog({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => closeRef.current?.focus({ preventScroll: true }), [])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="ge-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="ge-card fb-dialog" role="dialog" aria-modal="true" aria-label="Your feedback">
+        <button ref={closeRef} type="button" className="fb-close" onClick={onClose} aria-label="Close">×</button>
+        <h2>How was Assisa for you?</h2>
+        {children}
       </div>
     </div>
   )
