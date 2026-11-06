@@ -200,6 +200,29 @@ describe('the endpoints', () => {
     expect(await csv.text()).toMatch(/It stopped hearing me/)
   })
 
+  it('in the browser it opens at once with a skeleton of each section, then loads them in order', async () => {
+    const page = await fetch(`${base}/api/demo/stats?key=owner-key`, { headers: { ...outside, Accept: 'text/html' } })
+    const html = await page.text()
+    // The four sections, in the order they appear, each a skeleton until its numbers arrive.
+    expect([...html.matchAll(/data-part="(\w+)" aria-busy="true"/g)].map((m) => m[1])).toEqual(['tiles', 'charts', 'feedback', 'inbox'])
+    expect(html).toMatch(/class="sk sk-col"/) // the chart's skeleton is columns, like the chart
+    expect(html).toMatch(/Open it without scripts/)
+    expect(page.headers.get('content-security-policy')).toMatch(/connect-src 'self'/) // it may ask only this server
+    // What it asks for: the four sections and the small texts, drawn on the server.
+    const parts = (await (await fetch(`${base}/api/demo/stats?key=owner-key&parts=1`, { headers: { ...outside, Accept: 'application/json' } })).json()) as {
+      slots: Record<string, string>
+      parts: Record<string, string>
+    }
+    expect(Object.keys(parts.parts)).toEqual(['tiles', 'charts', 'feedback', 'inbox'])
+    expect(parts.parts.tiles).toMatch(/class="tile-l">People</)
+    expect(parts.parts.inbox).toMatch(/id="inbox"/)
+    expect(parts.slots.updated).toMatch(/^Last 14 days · updated/)
+    // Without scripts: the whole page, drawn on the server.
+    const whole = await (await fetch(`${base}/api/demo/stats?key=owner-key&static=1`, { headers: { ...outside, Accept: 'text/html' } })).text()
+    expect(whole).not.toMatch(/data-part=/)
+    expect(whole).toMatch(/class="tile-l">People</)
+  })
+
   it('without the key, neither the page nor the spreadsheet is there', async () => {
     expect((await fetch(`${base}/api/demo/stats?key=wrong`, { headers: outside })).status).toBe(404)
     expect((await fetch(`${base}/api/demo/feedback.csv`, { headers: outside })).status).toBe(404)

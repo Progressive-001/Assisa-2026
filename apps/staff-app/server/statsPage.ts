@@ -262,9 +262,22 @@ const NAV_ICON = {
 const navIcon = (k: keyof typeof NAV_ICON) => `<svg viewBox="0 0 16 16" aria-hidden="true">${NAV_ICON[k]}</svg>`
 
 // ── The page ──────────────────────────────────────────────────────────
+//
+// It opens at once as its frame (sidebar, header, period control) with a skeleton of each section,
+// shaped like the section it stands for. The page then asks for the numbers (?parts=1) and the
+// sections replace their skeletons one after another: the key numbers, the charts, the feedback,
+// then the inbox. Without scripts, a link opens the whole page drawn on the server (?static=1).
 
-/** `stats` holds twice the period (this one, then the one before, newest first), for the changes. */
-export function statsPage(stats: DemoStats, feedback: FeedbackRecord[], view: View, nonce: string, now = Date.now()) {
+/** The four sections, in the order they appear, and the small texts in the frame. */
+export type Parts = {
+  slots: { inboxCount: string; allTime: string; updated: string }
+  parts: { tiles: string; charts: string; feedback: string; inbox: string }
+}
+const ORDER = ['tiles', 'charts', 'feedback', 'inbox'] as const
+
+/** The sections, drawn from the counts. `stats` holds twice the period (this one, then the one
+ *  before, newest first), for the changes. */
+export function dashboardParts(stats: DemoStats, feedback: FeedbackRecord[], view: View, now = Date.now()): Parts {
   const D = view.days
   const cur = stats.days.slice(0, D)
   const prev = stats.days.slice(D, D * 2)
@@ -293,44 +306,17 @@ export function statsPage(stats: DemoStats, feedback: FeedbackRecord[], view: Vi
         return acc
       }, {}),
     ) as [string, number][]
-
-  const periods = PERIODS.map((d) => `<a class="seg${d === D ? ' on' : ''}" href="${linkTo(view, { days: d, all: false })}"${d === D ? ' aria-current="true"' : ''}>${d} days</a>`).join('')
-  const source = view.local
-    ? `<div class="source"><p>Showing</p><div class="segs"><a class="seg${view.space === 'demo-local' ? ' on' : ''}" href="${linkTo({ ...view, live: false }, {})}">This computer</a><a class="seg${view.space === 'demo' ? ' on' : ''}" href="${linkTo({ ...view, live: true }, {})}">Live site</a></div></div>`
-    : '<div class="source"><p>Showing</p><span class="live-dot">Live demo</span></div>'
   const a = stats.allTime
 
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Demo insights · Assisa</title><meta name="robots" content="noindex"><style>${STYLE}</style></head><body>
-<div class="app">
-<aside class="side">
-<div class="brand"><span class="mark">A</span><div><b>Assisa</b><small>Demo insights</small></div></div>
-<nav aria-label="Sections">
-<a href="#overview">${navIcon('overview')}Overview</a>
-<a href="#journey">${navIcon('journey')}Journey</a>
-<a href="#feedback">${navIcon('feedback')}Feedback</a>
-<a href="#inbox">${navIcon('inbox')}Inbox <span class="count">${fb.length}</span></a>
-</nav>
-${source}
-<p class="side-note">All time: ${num(a.people)} people · ${num(a.started)} demos · ${num(a.feedback)} feedback</p>
-</aside>
-
-<main>
-<header class="head" id="overview">
-<div><h1>Demo insights</h1><p>Who tried the Assisa demo, how far they got, and what they told us.</p></div>
-<div class="filters"><div class="segs" role="group" aria-label="Period">${periods}</div><a class="btn" href="${linkTo(view, {}, '/api/demo/feedback.csv')}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8m-3.5-3.5L8 10.5 11.5 7M3 13.5h10"/></svg>Export CSV</a></div>
-</header>
-<p class="updated">Last ${D} days · updated ${esc(new Date(now).toLocaleTimeString('en-GB', { ...LAGOS, hour: '2-digit', minute: '2-digit' }))} (Lagos)</p>
-
-<section class="tiles" aria-label="Key numbers">
+  const tiles = `<section class="tiles" aria-label="Key numbers">
 ${tile('People', num(c.people), 'Visitors each day, added up', delta(c.people, p.people, 'count', D), trend('people'))}
 ${tile('Demos started', num(c.started), `${num(c.explained)} explained their problem`, delta(c.started, p.started, 'count', D), trend('started'))}
 ${tile('Finished the form', `${pct(c.finished, c.started)}%`, `${num(c.finished)} of ${num(c.started)} demos`, delta(pct(c.finished, c.started), pct(p.finished, p.started), 'pts', D), rateTrend('finished'))}
 ${tile('Gave feedback', num(c.feedback), `${pct(c.feedback, c.started)}% of demos`, delta(c.feedback, p.feedback, 'count', D), trend('feedback'))}
 ${tile('Said Assisa worked', fb.length ? `${score(fb)}%` : '–', fb.length ? `${count('yes')} of ${fb.length} answers` : 'No answers yet', fb.length || fbPrev.length ? delta(score(fb), score(fbPrev), 'pts', D) : '<span class="delta flat">–</span>', [])}
-</section>
+</section>`
 
-<div class="duo">
+  const charts = `<div class="duo">
 <section class="card">
 <div class="card-h"><h2>People per day</h2><small>${num(c.people)} people · ${num(c.started)} demos</small></div>
 ${dayChart(cur)}
@@ -342,9 +328,9 @@ ${cur.map((d) => `<tr><td>${esc(dayLabel(d.date))}</td><td>${d.people}</td><td>$
 <div class="card-h"><h2>The journey</h2><small>Where demos stop</small></div>
 ${journey(c)}
 </section>
-</div>
+</div>`
 
-<section class="card" id="feedback">
+  const feedbackSection = `<section class="card" id="feedback">
 <div class="card-h"><h2>What the feedback says</h2><small>${fb.length} answer${fb.length === 1 ? '' : 's'} in the last ${D} days</small></div>
 <div class="feedback-grid">
 <div class="sentiment">${sentiment([
@@ -365,9 +351,9 @@ ${ranked('How their demo ended', tally((r) => r.demo.ended, ENDED))}
 ${ranked('Device', tally((r) => r.demo.device, { phone: 'Phone', computer: 'Computer' }))}
 </div>
 </div>
-</section>
+</section>`
 
-<section class="card inbox" id="inbox">
+  const inbox = `<section class="card inbox" id="inbox">
 <div class="card-h"><h2>Inbox</h2><small>Everything people wrote, newest first</small></div>
 <div class="chips">
 ${chip('All', { worked: undefined }, !view.worked, fb.length)}${chip('Worked', { worked: 'yes' }, view.worked === 'yes', count('yes'))}${chip('Partly', { worked: 'partly' }, view.worked === 'partly', count('partly'))}${chip('Didn’t work', { worked: 'no' }, view.worked === 'no', count('no'))}
@@ -376,14 +362,93 @@ ${chip('With a comment', { only: view.only === 'comments' ? undefined : 'comment
 </div>
 ${shown.length ? `<div class="rows">${shown.map((r) => inboxRow(r, now)).join('\n')}</div>` : '<p class="empty">No feedback here yet. When people finish the demo and answer the questions, it shows up here.</p>'}
 ${filtered.length > shown.length ? `<a class="more" href="${linkTo(view, { all: true }, '/api/demo/stats', '#inbox')}">Show all ${filtered.length}</a>` : ''}
-</section>
+</section>`
+
+  return {
+    slots: {
+      inboxCount: num(fb.length),
+      allTime: `All time: ${num(a.people)} people · ${num(a.started)} demos · ${num(a.feedback)} feedback`,
+      updated: `Last ${D} days · updated ${new Date(now).toLocaleTimeString('en-GB', { ...LAGOS, hour: '2-digit', minute: '2-digit' })} (Lagos)`,
+    },
+    parts: { tiles, charts, feedback: feedbackSection, inbox },
+  }
+}
+
+// ── The skeletons: each the shape of the section it stands for ─────────
+
+const sk = (cls: string, style = '') => `<i class="sk ${cls}"${style ? ` style="${style}"` : ''}></i>`
+const SKELETON: Record<(typeof ORDER)[number], string> = {
+  tiles: `<section class="tiles">${Array.from({ length: 5 }, () => `<div class="tile">${sk('sk-t', 'width:45%')}${sk('sk-v')}<div class="tile-row">${sk('sk-t', 'width:30%')}${sk('sk-spark')}</div>${sk('sk-t', 'width:70%')}</div>`).join('')}</section>`,
+  charts: `<div class="duo"><section class="card"><div class="card-h">${sk('sk-h')}${sk('sk-t', 'width:22%')}</div><div class="sk-cols">${[46, 38, 24, 46, 30, 56, 34, 56, 50, 50, 40, 66, 56, 66].map((h) => sk('sk-col', `height:${h * 1.6}%`)).join('')}</div>${sk('sk-t', 'width:18%;margin-top:14px')}</section>
+<section class="card"><div class="card-h">${sk('sk-h')}${sk('sk-t', 'width:28%')}</div>${[100, 84, 59, 48].map((w) => `<div class="sk-jr">${sk('sk-dot')}<div>${sk('sk-t', 'width:42%')}${sk('sk-t', 'width:30%;margin-top:6px')}${sk('sk-track', `width:${w}%`)}</div></div>`).join('')}</section></div>`,
+  feedback: `<section class="card"><div class="card-h">${sk('sk-h')}${sk('sk-t', 'width:16%')}</div><div class="feedback-grid"><div class="sentiment">${Array.from({ length: 2 }, () => `<div class="sv">${sk('sk-t', 'width:60%')}${sk('sk-v', 'margin:14px 0')}${sk('sk-bar')}${sk('sk-t', 'width:45%;margin-top:14px')}</div>`).join('')}</div>
+<div class="breakdowns">${Array.from({ length: 4 }, () => `<div class="rk">${sk('sk-t', 'width:50%')}${[80, 55, 35].map((w) => `${sk('sk-t', 'width:70%;margin-top:14px')}${sk('sk-track', `width:${w}%`)}`).join('')}</div>`).join('')}</div></div></section>`,
+  inbox: `<section class="card"><div class="card-h">${sk('sk-h')}${sk('sk-t', 'width:24%')}</div><div class="chips">${[52, 74, 64, 92].map((w) => sk('sk-chip', `width:${w}px`)).join('')}</div><div class="rows">${Array.from({ length: 4 }, () => `<div class="row"><div class="who">${sk('sk-avatar')}<div style="flex:1">${sk('sk-t', 'width:70%')}${sk('sk-t', 'width:50%;margin-top:6px')}</div></div><div>${sk('sk-chip', 'width:110px')}${sk('sk-chip', 'width:130px;margin-top:6px')}</div><div>${sk('sk-t', 'width:85%')}${sk('sk-t', 'width:60%;margin-top:8px')}</div><div>${sk('sk-t', 'width:60%;margin-left:auto')}</div></div>`).join('')}</div></section>`,
+}
+
+/** The page's frame, with each section either drawn (`content`) or as its skeleton (to be loaded). */
+function frame(view: View, nonce: string, content?: Parts) {
+  const periods = PERIODS.map((d) => `<a class="seg${d === view.days ? ' on' : ''}" href="${linkTo(view, { days: d, all: false })}"${d === view.days ? ' aria-current="true"' : ''}>${d} days</a>`).join('')
+  const source = view.local
+    ? `<div class="source"><p>Showing</p><div class="segs"><a class="seg${view.space === 'demo-local' ? ' on' : ''}" href="${linkTo({ ...view, live: false }, {})}">This computer</a><a class="seg${view.space === 'demo' ? ' on' : ''}" href="${linkTo({ ...view, live: true }, {})}">Live site</a></div></div>`
+    : '<div class="source"><p>Showing</p><span class="live-dot">Live demo</span></div>'
+  const slot = (name: keyof Parts['slots'], cls: string, tag = 'span') =>
+    content ? `<${tag} class="${cls}">${esc(content.slots[name])}</${tag}>` : `<${tag} class="${cls}" data-slot="${name}">${name === 'inboxCount' ? '·' : ''}</${tag}>`
+  const part = (name: (typeof ORDER)[number]) =>
+    content ? `<div class="part">${content.parts[name]}</div>` : `<div class="part is-loading" data-part="${name}" aria-busy="true">${SKELETON[name]}</div>`
+  const staticLink = `${linkTo(view, {})}${view.key || view.live || view.days !== 14 || view.worked || view.only || view.all ? '&amp;' : '?'}static=1`
+
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo insights · Assisa</title><meta name="robots" content="noindex"><style>${STYLE}</style></head><body>
+<div class="app">
+<aside class="side">
+<div class="brand"><span class="mark">A</span><div><b>Assisa</b><small>Demo insights</small></div></div>
+<nav aria-label="Sections">
+<a href="#overview">${navIcon('overview')}Overview</a>
+<a href="#journey">${navIcon('journey')}Journey</a>
+<a href="#feedback">${navIcon('feedback')}Feedback</a>
+<a href="#inbox">${navIcon('inbox')}Inbox ${slot('inboxCount', 'count')}</a>
+</nav>
+${source}
+${slot('allTime', 'side-note', 'p')}
+</aside>
+
+<main>
+<header class="head" id="overview">
+<div><h1>Demo insights</h1><p>Who tried the Assisa demo, how far they got, and what they told us.</p></div>
+<div class="filters"><div class="segs" role="group" aria-label="Period">${periods}</div><a class="btn" href="${linkTo(view, {}, '/api/demo/feedback.csv')}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8m-3.5-3.5L8 10.5 11.5 7M3 13.5h10"/></svg>Export CSV</a></div>
+</header>
+${content ? `<p class="updated">${esc(content.slots.updated)}</p>` : `<p class="updated" data-slot="updated">Loading the last ${view.days} days…</p>`}
+${content ? '' : `<p class="sr-only" role="status" data-status>Loading the dashboard.</p><noscript><p class="load-error">This page loads its numbers with a script. <a href="${staticLink}">Open it without scripts</a>.</p></noscript>`}
+${ORDER.map(part).join('\n')}
 
 <p class="foot">Feedback is kept for 12 months, then removed. Only what people answered in the feedback questions is kept, never what they said in the demo. People are counted by a one-way code of their address.</p>
 </main>
 </div>
-<script nonce="${nonce}">${SCRIPT}</script>
+<script nonce="${nonce}">${SCRIPT}${content ? '' : LOADER}</script>
 </body></html>`
 }
+
+/** The whole page, drawn on the server (for ?static=1, and for tests). */
+export function statsPage(stats: DemoStats, feedback: FeedbackRecord[], view: View, nonce: string, now = Date.now()) {
+  return frame(view, nonce, dashboardParts(stats, feedback, view, now))
+}
+
+/** The page as it first opens: the frame at once, each section as its skeleton until it loads. */
+export function loadingPage(view: View, nonce: string) {
+  return frame(view, nonce)
+}
+
+// The loader: asks for the sections, then puts them in one after another. The small texts go in
+// with textContent; the sections are drawn (and everything people wrote escaped) on the server.
+const LOADER = `;(()=>{const parts=[...document.querySelectorAll('[data-part]')];if(!parts.length)return;
+const status=document.querySelector('[data-status]');const gap=matchMedia('(prefers-reduced-motion: reduce)').matches?0:240;
+const u=new URL(location.href);u.searchParams.set('parts','1');u.hash='';
+const fail=()=>{const el=parts[0];el.classList.remove('is-loading');el.removeAttribute('aria-busy');el.innerHTML='';const p=document.createElement('p');p.className='load-error';p.textContent='The numbers didn’t load. ';const a=document.createElement('a');a.href=location.href;a.textContent='Try again';p.append(a);el.append(p);parts.slice(1).forEach(x=>x.remove());if(status)status.textContent='The dashboard didn’t load.'};
+fetch(u,{headers:{Accept:'application/json'}}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
+for(const [k,v] of Object.entries(d.slots||{}))document.querySelectorAll('[data-slot="'+k+'"]').forEach(e=>{e.textContent=v});
+parts.forEach((el,i)=>setTimeout(()=>{el.innerHTML=d.parts[el.dataset.part]||'';el.classList.remove('is-loading');el.classList.add('is-in');el.removeAttribute('aria-busy');
+if(i===parts.length-1){if(status)status.textContent='The dashboard has loaded.';if(location.hash){const t=document.getElementById(location.hash.slice(1));t&&t.scrollIntoView()}}},i*gap))}).catch(fail)})()`
 
 // The hover layer: one tooltip, its text put in with textContent (never as markup).
 const SCRIPT = `(()=>{const t=document.createElement('div');t.className='tip';t.setAttribute('role','tooltip');document.body.append(t);
@@ -397,9 +462,9 @@ document.addEventListener('focusout',hide);addEventListener('scroll',hide,{passi
 
 const STYLE = `
 :root{color-scheme:dark;--page:#08090a;--side:#0c0d0e;--card:#121314;--raise:#17181a;--line:#232528;--line-2:#2e3034;--text:#ededee;--text-2:#b4b8bf;--muted:#80858e;
---accent:#e4f222;--accent-ink:#0b0c0e;--accent-soft:rgba(228,242,34,.1);--pos:#3987e5;--neu:#4a4b4f;--neg:#e66767;--up:#0ca30c;--down:#e66767;--grid:#222427;--base:#383a3e;--track:#26282c;--neu-ink:#ffffff;--shadow:0 1px 0 rgba(255,255,255,.03) inset}
+--accent:#e4f222;--accent-ink:#0b0c0e;--accent-soft:rgba(228,242,34,.1);--pos:#3987e5;--neu:#4a4b4f;--neg:#e66767;--up:#0ca30c;--down:#e66767;--grid:#222427;--base:#383a3e;--track:#26282c;--neu-ink:#ffffff;--sk:#18191c;--sk-2:#24262a;--shadow:0 1px 0 rgba(255,255,255,.03) inset}
 @media (prefers-color-scheme:light){:root{color-scheme:light;--page:#f4f5f7;--side:#ffffff;--card:#ffffff;--raise:#f7f8fa;--line:#e5e7eb;--line-2:#d7dae0;--text:#0b0c0e;--text-2:#40454d;--muted:#6b717b;
---accent:#5a6b00;--accent-ink:#ffffff;--accent-soft:rgba(90,107,0,.08);--pos:#2a78d6;--neu:#c9ccd1;--neg:#e34948;--up:#006300;--down:#c2412f;--grid:#eceef1;--base:#c3c6cc;--track:#e3e6ea;--neu-ink:#0b0c0e;--shadow:0 1px 2px rgba(15,23,42,.05)}}
+--accent:#5a6b00;--accent-ink:#ffffff;--accent-soft:rgba(90,107,0,.08);--pos:#2a78d6;--neu:#c9ccd1;--neg:#e34948;--up:#006300;--down:#c2412f;--grid:#eceef1;--base:#c3c6cc;--track:#e3e6ea;--neu-ink:#0b0c0e;--sk:#eceef1;--sk-2:#f7f8fa;--shadow:0 1px 2px rgba(15,23,42,.05)}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--page);color:var(--text);font:14.5px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
@@ -559,7 +624,26 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
 @media (max-width:980px){.app{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px;border-right:0;border-bottom:1px solid var(--line);padding:14px 16px}nav{display:flex;flex-wrap:wrap}.source,.side-note{display:none}.duo{grid-template-columns:1fr}.row{grid-template-columns:1fr auto;gap:8px 12px}.verdict,.msg{grid-column:1/-1}.meta{grid-row:1;grid-column:2}}
 @media (max-width:760px){.sentiment{grid-template-columns:1fr}}
 @media (max-width:640px){.tiles{grid-template-columns:1fr 1fr}.tile:last-child{grid-column:1/-1}.tile-v{font-size:24px}.breakdowns{grid-template-columns:1fr}nav a{padding:6px 8px}.brand small{display:none}.chips-gap{display:none}.xtick,.ytick{font-size:21px}.xtick.alt,.cap{display:none}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.tip{transition:none}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sk{display:block;border-radius:6px;background:linear-gradient(90deg,var(--sk) 0%,var(--sk-2) 45%,var(--sk) 90%) 0 0/200% 100%;animation:skShine 1.3s linear infinite}
+.sk-t{height:11px}
+.sk-v{height:28px;width:55%;margin:4px 0}
+.sk-h{height:15px;width:32%}
+.sk-spark{height:22px;width:84px}
+.sk-cols{display:flex;align-items:flex-end;justify-content:space-around;gap:8px;aspect-ratio:680/250;padding:12px 0 0 4%;border-bottom:1px solid var(--base)}
+.sk-col{flex:1;max-width:24px;border-radius:4px 4px 0 0}
+.sk-jr{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:center;padding:13px 4px}
+.sk-dot{width:28px;height:28px;border-radius:50%}
+.sk-track{height:8px;border-radius:99px;margin-top:10px}
+.sk-bar{height:28px;border-radius:4px}
+.sk-chip{display:inline-block;height:28px;border-radius:99px;vertical-align:middle}
+.sk-avatar{flex:none;width:34px;height:34px;border-radius:50%}
+.part.is-in{animation:partIn .45s cubic-bezier(.2,.8,.2,1)}
+.load-error{margin:12px 0 0;padding:16px 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text-2)}
+.load-error a{color:var(--accent);font-weight:600}
+@keyframes skShine{from{background-position:100% 0}to{background-position:-100% 0}}
+@keyframes partIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.tip{transition:none}.sk{animation:none}.part.is-in{animation:none}}
 `
 
 /** The feedback as a spreadsheet (CSV), newest first. Opens in Excel or Google Sheets. */

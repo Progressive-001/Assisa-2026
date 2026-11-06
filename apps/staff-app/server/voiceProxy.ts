@@ -7,7 +7,7 @@ import { contactFromEnv, handleContact, type ContactSettings } from './contact.t
 import { handleFeedback, type Feedback } from './feedback.ts'
 import { json, readBody, visitorOf } from './http.ts'
 import { demoStats, noteFeedback, noteStep, type Space } from './demoStats.ts'
-import { feedbackCsv, periodStart, statsPage, viewOf } from './statsPage.ts'
+import { dashboardParts, feedbackCsv, loadingPage, periodStart, statsPage, viewOf } from './statsPage.ts'
 import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from './feedbackStore.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
@@ -576,18 +576,25 @@ export function apiHandler(keys: VoiceKeys) {
           })
           .catch(fail(res))
       }
-      // A page in the browser; JSON for anything else.
+      const html = String(req.headers.accept ?? '').includes('text/html')
+      // Only the page's own script runs (by its nonce), it may ask only this server for the numbers,
+      // and nothing is loaded from elsewhere: what people wrote can't do anything there.
+      const page = (body: (nonce: string) => string) => {
+        const nonce = randomBytes(16).toString('base64')
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'`)
+        res.end(body(nonce))
+      }
+      // In the browser the page opens at once, with a skeleton of each section; it then asks for the
+      // sections (?parts=1). ?static=1 draws it all on the server (for a browser without scripts).
+      if (html && query.get('static') !== '1' && query.get('parts') !== '1') return page((nonce) => loadingPage(view, nonce))
       // Twice the period: this one, and the one before it for the changes.
       return void Promise.all([demoStats(counters, view.space, Date.now(), view.days * 2), feedbackStore.list(view.space, 2000)])
         .then(([stats, feedback]) => {
-          if (!String(req.headers.accept ?? '').includes('text/html')) return json(res, 200, { ...stats, feedback })
-          res.statusCode = 200
-          res.setHeader('Content-Type', 'text/html; charset=utf-8')
-          // Only the page's own script runs (by its nonce), and nothing is loaded from elsewhere: what
-          // people wrote can't do anything there.
-          const nonce = randomBytes(16).toString('base64')
-          res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src data:; form-action 'none'; base-uri 'none'`)
-          res.end(statsPage(stats, feedback, view, nonce))
+          if (query.get('parts') === '1') return json(res, 200, dashboardParts(stats, feedback, view))
+          if (!html) return json(res, 200, { ...stats, feedback })
+          page((nonce) => statsPage(stats, feedback, view, nonce))
         })
         .catch(fail(res))
     }
