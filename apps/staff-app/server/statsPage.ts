@@ -182,37 +182,44 @@ function journey(s: Sums) {
     .join('')
 }
 
-/** Answers on an ordered scale (No · Partly · Yes), centred on the middle answer. */
+/** One question's answers: the share who said yes, then one bar split Yes · middle · No. */
 function sentiment(rows: { q: string; n: number; no: number; mid: number; yes: number; midLabel: string }[]) {
-  const shares = rows.map((r) => ({ ...r, noS: pct(r.no, r.n), midS: r.n ? (r.mid / r.n) * 100 : 0, yesS: pct(r.yes, r.n) }))
-  const side = Math.max(1, ...shares.map((r) => Math.max(r.noS + r.midS / 2, r.yesS + r.midS / 2)))
-  const k = 50 / side // the same scale for every row
-  const seg = (cls: string, share: number, n: number, label: string, total: number) =>
-    share ? `<i class="${cls}" style="width:${(share * k).toFixed(2)}%" ${tip(`${num(n)} · ${Math.round(share)}%`, `${label} (${total} answers)`)}>${share * k >= 9 ? `<em>${Math.round(share)}%</em>` : ''}</i>` : ''
-  const body = shares
+  return rows
     .map((r) => {
-      if (!r.n) return `<div class="sv"><p class="sv-q">${r.q}</p><p class="muted">No answers in this period yet.</p></div>`
-      const start = 50 - (r.noS + r.midS / 2) * k
-      const net = r.yesS - r.noS
-      return `<div class="sv"><div class="sv-head"><p class="sv-q">${r.q}</p><span class="sv-net" title="Yes minus No, as a share of the answers">Net ${net > 0 ? '+' : net < 0 ? '−' : ''}${Math.abs(net)}</span></div>
-<div class="sv-track"><span class="sv-mid" aria-hidden="true"></span><span class="sv-bar" style="margin-left:${start.toFixed(2)}%">${seg('neg', r.noS, r.no, 'No', r.n)}${seg('neu', r.midS, r.mid, r.midLabel, r.n)}${seg('pos', r.yesS, r.yes, 'Yes', r.n)}</span></div>
-<p class="sv-foot"><span><i class="neg"></i>No <b>${r.no}</b></span><span><i class="neu"></i>${r.midLabel} <b>${r.mid}</b></span><span><i class="pos"></i>Yes <b>${r.yes}</b></span><span class="muted">${r.n} answer${r.n === 1 ? '' : 's'}</span></p></div>`
+      if (!r.n) return `<div class="sv"><p class="sv-q">${r.q}</p><p class="sv-empty">No answers in this period yet.</p></div>`
+      const parts: [string, string, number][] = [
+        ['pos', 'Yes', r.yes],
+        ['neu', r.midLabel, r.mid],
+        ['neg', 'No', r.no],
+      ]
+      const net = pct(r.yes, r.n) - pct(r.no, r.n)
+      const bar = parts
+        .filter(([, , n]) => n)
+        .map(([tone, label, n]) => {
+          const share = (n / r.n) * 100
+          return `<i class="${tone}" style="flex:${n} 1 0" ${tip(`${n} · ${Math.round(share)}%`, `${label} (${r.n} answers)`)}>${share >= 12 ? `<em>${Math.round(share)}%</em>` : ''}</i>`
+        })
+        .join('')
+      const legend = parts.map(([tone, label, n]) => `<span><i class="${tone}"></i>${label} <b>${n}</b></span>`).join('')
+      return `<div class="sv">
+<div class="sv-head"><p class="sv-q">${r.q}</p><span class="sv-n">${r.n} answer${r.n === 1 ? '' : 's'}</span></div>
+<p class="sv-big"><b>${pct(r.yes, r.n)}%</b> said yes<span class="sv-net" title="Yes minus No, as a share of the answers: above 0, more said yes than no">Net ${net > 0 ? '+' : net < 0 ? '−' : ''}${Math.abs(net)}</span></p>
+<div class="sbar" role="img" aria-label="${esc(`${r.q} Yes ${r.yes}, ${r.midLabel} ${r.mid}, No ${r.no}`)}">${bar}</div>
+<p class="sv-foot">${legend}</p></div>`
     })
     .join('')
-  return body
 }
 
-/** A breakdown, largest first, as thin ranked bars (one hue). Past five, the rest is "Other". */
+/** A breakdown, largest first, as thin bars of each one's share. Past five, the rest is "Other". */
 function ranked(title: string, entries: [string, number][]) {
   const sorted = entries.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
   const rows = sorted.length > 5 ? [...sorted.slice(0, 4), ['Other', sorted.slice(4).reduce((n, [, v]) => n + v, 0)] as [string, number]] : sorted
   const total = rows.reduce((n, [, v]) => n + v, 0)
-  const top = Math.max(1, ...rows.map(([, n]) => n))
-  const list = rows.length
+    const list = rows.length
     ? rows
         .map(
           ([label, n]) =>
-            `<li ${tip(`${n} · ${pct(n, total)}%`, label)}><span class="rk-l">${esc(label)}</span><b>${n}<small> · ${pct(n, total)}%</small></b><span class="rk-t"><i style="width:${Math.max(3, (n / top) * 100).toFixed(1)}%"></i></span></li>`,
+            `<li ${tip(`${n} · ${pct(n, total)}%`, label)}><span class="rk-l">${esc(label)}</span><b>${n}<small> · ${pct(n, total)}%</small></b><span class="rk-t"><i style="width:${Math.max(2, (n / total) * 100).toFixed(1)}%"></i></span></li>`,
         )
         .join('')
     : '<li class="muted">Nothing yet.</li>'
@@ -390,9 +397,9 @@ document.addEventListener('focusout',hide);addEventListener('scroll',hide,{passi
 
 const STYLE = `
 :root{color-scheme:dark;--page:#08090a;--side:#0c0d0e;--card:#121314;--raise:#17181a;--line:#232528;--line-2:#2e3034;--text:#ededee;--text-2:#b4b8bf;--muted:#80858e;
---accent:#e4f222;--accent-ink:#0b0c0e;--accent-soft:rgba(228,242,34,.1);--pos:#3987e5;--neu:#4a4b4f;--neg:#e66767;--up:#0ca30c;--down:#e66767;--grid:#222427;--base:#383a3e;--shadow:0 1px 0 rgba(255,255,255,.03) inset}
+--accent:#e4f222;--accent-ink:#0b0c0e;--accent-soft:rgba(228,242,34,.1);--pos:#3987e5;--neu:#4a4b4f;--neg:#e66767;--up:#0ca30c;--down:#e66767;--grid:#222427;--base:#383a3e;--track:#26282c;--neu-ink:#ffffff;--shadow:0 1px 0 rgba(255,255,255,.03) inset}
 @media (prefers-color-scheme:light){:root{color-scheme:light;--page:#f4f5f7;--side:#ffffff;--card:#ffffff;--raise:#f7f8fa;--line:#e5e7eb;--line-2:#d7dae0;--text:#0b0c0e;--text-2:#40454d;--muted:#6b717b;
---accent:#5a6b00;--accent-ink:#ffffff;--accent-soft:rgba(90,107,0,.08);--pos:#2a78d6;--neu:#c9ccd1;--neg:#e34948;--up:#006300;--down:#c2412f;--grid:#eceef1;--base:#c3c6cc;--shadow:0 1px 2px rgba(15,23,42,.05)}}
+--accent:#5a6b00;--accent-ink:#ffffff;--accent-soft:rgba(90,107,0,.08);--pos:#2a78d6;--neu:#c9ccd1;--neg:#e34948;--up:#006300;--down:#c2412f;--grid:#eceef1;--base:#c3c6cc;--track:#e3e6ea;--neu-ink:#0b0c0e;--shadow:0 1px 2px rgba(15,23,42,.05)}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--page);color:var(--text);font:14.5px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
@@ -479,32 +486,36 @@ h2{margin:0;font-size:15.5px;font-weight:600}
 .jr-track i{display:block;height:100%;border-radius:99px;background:var(--accent)}
 .jr-link{display:flex;gap:10px;align-items:center;margin:2px 0 2px 17px;padding:4px 0 4px 23px;border-left:1.5px dashed var(--line-2);font-size:12px;color:var(--muted)}
 .jr-drop{padding:1px 8px;border-radius:99px;background:rgba(230,103,103,.12);color:var(--down);font-weight:500}
-.feedback-grid{display:grid;gap:26px}
-.sentiment{display:grid;grid-template-columns:1fr 1fr;gap:20px 40px}
-.breakdowns{padding-top:22px;border-top:1px solid var(--line)}
+.feedback-grid{display:grid;gap:12px}
+.sentiment{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
 .sv-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.sv-q{margin:0 0 10px;font-weight:600}
-.sv-net{font-size:12.5px;font-weight:600;color:var(--text-2);padding:2px 9px;border-radius:99px;background:var(--raise);white-space:nowrap}
-.sv-track{position:relative;height:30px}
-.sv-mid{position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--base)}
-.sv-bar{position:relative;display:flex;gap:2px;height:100%}
-.sv-bar i{position:relative;display:flex;align-items:center;justify-content:center;height:100%;border-radius:4px;outline:none}
-.sv-bar i.hover,.sv-bar i:focus-visible{filter:brightness(1.15)}
-.sv-bar em{font-style:normal;font-size:12px;font-weight:600;color:#fff}
-.sv-bar i.neu em{color:var(--text)}
+.sv{padding:16px 18px;border-radius:12px;background:var(--raise);border:1px solid var(--line)}
+.sv-q{margin:0;font-weight:600}
+.sv-n{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.sv-big{display:flex;align-items:baseline;gap:8px;margin:10px 0 12px;color:var(--text-2)}
+.sv-big b{font-size:32px;line-height:1;font-weight:650;letter-spacing:-.02em;color:var(--text)}
+.sv-empty{margin:12px 0 0;color:var(--muted)}
+.sbar{display:flex;gap:2px;height:28px}
+.sbar i{display:flex;align-items:center;min-width:6px;padding:0 9px;border-radius:4px;outline:none}
+.sbar i.hover,.sbar i:focus-visible{filter:brightness(1.12)}
+.sbar em{font-style:normal;font-size:12.5px;font-weight:600;color:#fff}
+.sbar i.neu em{color:var(--neu-ink)}
+.sv-net{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--text-2);padding:2px 9px;border-radius:99px;background:var(--card);border:1px solid var(--line);white-space:nowrap;cursor:help}
 .pos{background:var(--pos)}
 .neu{background:var(--neu)}
 .neg{background:var(--neg)}
-.sv-foot{display:flex;flex-wrap:wrap;gap:4px 16px;margin:10px 0 0;font-size:13px;color:var(--text-2)}
+.sv-foot{display:flex;flex-wrap:wrap;gap:4px 16px;margin:12px 0 0;font-size:13px;color:var(--text-2)}
 .sv-foot span{display:inline-flex;align-items:center;gap:6px}
 .sv-foot i{width:10px;height:10px;border-radius:3px}
-.breakdowns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 28px;align-content:start}
-.rk-h{margin:0 0 8px;font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.breakdowns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-content:start}
+.rk{padding:14px 16px;border-radius:12px;background:var(--raise);border:1px solid var(--line)}
+.rk-h{margin:0 0 10px;font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .rk ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .rk li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 10px;padding:3px 4px;font-size:13px;border-radius:6px;outline:none}
-.rk li.hover,.rk li:focus-visible{background:var(--raise)}
+.rk li.hover,.rk li:focus-visible{background:var(--card)}
 .rk-l{overflow-wrap:anywhere}
-.rk-t{grid-column:1/-1;height:6px;border-radius:99px;background:var(--grid);overflow:hidden}
+.rk-t{grid-column:1/-1;height:6px;border-radius:99px;background:var(--track);overflow:hidden}
 .rk-t i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--pos)}
 .rk li b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rk li b small{font-weight:400}
