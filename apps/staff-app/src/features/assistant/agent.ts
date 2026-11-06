@@ -18,7 +18,7 @@ import type { Heard } from '../voice/focus/turn'
 import { complaintTypeIn, date, declines, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
-import { hint, LOST, nameFrom, norm, present, UNSURE, ORDER, parseAnswer, sayValue, yesNo, type Values, type ValueUpdate } from './answers'
+import { hint, LOST, nameFrom, norm, OPTION_WORDS, present, UNSURE, ORDER, parseAnswer, sayValue, yesNo, type Values, type ValueUpdate } from './answers'
 import {
   changeLine,
   answerPart,
@@ -26,6 +26,9 @@ import {
   CORRECTING,
   correctionIn,
   correctionLines,
+  digitSwap,
+  removedWord,
+  swapPair,
   mentionsIn,
   looksLikeStory,
   statedDetails,
@@ -404,7 +407,10 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
     const fix = aiChanges(read, request.values, current, includeNew)
     if (fix) return guardVerified(fix)
     // The AI saw a correction but nothing usable came of it (a letter swap, say): the rules may.
-    return read.intent === 'correction' || read.intent === 'add_detail' ? guardVerified(correctionIn(request.values, text, current)) : undefined
+    // So may the customer's own words, when they put a word or digits right outright ("it is
+    // Olumore, not Olumoro", "remove the word Number"), even if the AI read the message as an answer.
+    const plain = !!(swapPair(text) || removedWord(text) || digitSwap(text))
+    return read.intent === 'correction' || read.intent === 'add_detail' || plain ? guardVerified(correctionIn(request.values, text, current)) : undefined
   }
   /** A detail confirmed against the bank's identity record is never changed by what the customer
    *  says: a different version is held for the staff member to check. */
@@ -549,7 +555,10 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       const merged = merge(request.values, updates)
       const next = nextStep(merged)
       // What happened to the money is unclear: ask, with the options, instead of choosing one.
-      if (outcomeUnclear(story) && next.asking?.key === 'complaintType' && next.asking.mode === 'ask') next.say = [CLARIFY_OUTCOME]
+      if (outcomeUnclear(story) && next.asking?.key === 'complaintType' && next.asking.mode === 'ask') {
+        next.say = [CLARIFY_OUTCOME]
+        next.asking = { ...next.asking, tries: 1 } // asked once: not again in the same words
+      }
       const fixedSay = fixed.map((c, i) => changeLine(c.def, c.update.value.value, !!c.adding, i > 0))
       return { ...base, narrative: story, values: updates, say: [...pre, ...fixedSay, acknowledge(g, merged), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
     }
@@ -618,6 +627,14 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
 
       if (asking.mode === 'check') {
         const answer = read?.intent === 'yes' ? 'yes' : read?.intent === 'no' ? 'no' : yesNo(text)
+        const have = request.values[def.key]
+        if (direct && answer !== 'yes' && have?.value === direct) {
+          // What they said still comes to the same value: nothing was corrected, so don't say it was.
+          // Ask plainly, and how to say it differently if it's wrong.
+          const now = sayValue(def, direct)
+          const ask = now ? `I still have ${now}. Is that right?` : `Is the ${def.label.toLowerCase()} on the screen right?`
+          return { ...base, say: [...pre, `${ask} If not, please tell me the right ${def.label.toLowerCase()}. ${hint(def)}`.trim()], phase: 'ask', asking }
+        }
         if (direct && answer !== 'yes') {
           updates.push({ key: def.key, value: { value: direct, source: 'customer' } })
           const now = sayValue(def, direct)
@@ -637,7 +654,17 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         }
       } else {
         // Asked what happened, and the answer leaves it unclear: ask, don't pick a type.
-        if (def.key === 'complaintType' && outcomeUnclear(text)) return { ...base, say: [...pre, CLARIFY_OUTCOME], phase: 'ask', asking: { ...asking, tries: 0 } }
+        // "So I think it is something else" is a plain answer, even with the unclear part before it.
+        // Asked once already: don't repeat the same question; offer the buttons and the staff member.
+        if (def.key === 'complaintType' && outcomeUnclear(text) && !OPTION_WORDS['Something else'].test(t)) {
+          if (asking.tries) return { ...base, say: [...pre, 'I’m sorry, I’m having trouble with this one. You can tap one of the answers below, or the staff member can fill it in for you.'], phase: 'ask', asking: { ...asking, tries: asking.tries + 1 } }
+          return { ...base, say: [...pre, CLARIFY_OUTCOME], phase: 'ask', asking: { ...asking, tries: 1 } }
+        }
+        if (def.key === 'complaintType' && outcomeUnclear(text)) {
+          updates.push({ key: def.key, value: { value: 'Something else', source: 'customer', heard: text.trim().slice(0, 300) } })
+          const next = nextStep(merge(request.values, updates))
+          return { ...base, values: updates, say: [...pre, echo(def, 'Something else', turnNo), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+        }
         if (!direct) {
           // "Yes, I have it": they have it, so ask them to say it, like a person would.
           const saysYes = read ? read.intent === 'yes' : yesNo(text) === 'yes'

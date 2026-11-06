@@ -4,7 +4,8 @@
 import { fieldDef, WORKFLOW } from '../../data/workflow'
 import type { FieldDef } from '../../types'
 import { nameFrom, norm, ORDER, parseAnswer, sayValue, type Values, type ValueUpdate } from './answers'
-import { declines, digitWords, understand } from './understand'
+import { date, declines, digitWords, understand } from './understand'
+import { distance } from '../language/names'
 
 /** Words that point at each detail when the customer asks for a correction. */
 export const FIELD_WORDS: Record<string, RegExp> = {
@@ -34,7 +35,7 @@ export function affirmed(text: string): string {
 // carries on where she was.
 
 /** The customer is putting something right ("no…", "sorry…", "I made a mistake", Pidgin "no be so"). */
-export const CORRECTING = /^(no|nope|sorry|wait|actually|oops|abeg)\b|\b(mistaken?|wrong|not right|incorrect|i meant|i mean|should be|supposed to be|correct (that|it|this|my)|change (that|it|this|my)|no be so|no be am)\b/
+export const CORRECTING = /^(no|nope|sorry|wait|actually|oops|abeg|i said)\b|\b(mistaken?|wrong|not right|incorrect|i meant|i mean|should be|supposed to be|correct (that|it|this|my)|change (that|it|this|my)|no be so|no be am)\b/
 
 /** Stronger: they clearly say a detail is wrong, even without giving the right one yet. */
 export const SAYS_WRONG = /\b(mistaken?|wrong|not right|incorrect|correct (that|it|this|my)|change (that|it|this|my)|fix|no be so|no be am)\b/
@@ -62,7 +63,7 @@ export const sameCase = (model: string, word: string) =>
   model === model.toUpperCase() && /\p{L}/u.test(model) ? word.toUpperCase() : model[0] === model[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1).toLowerCase() : word.toLowerCase()
 
 /** Put the right part in place of the wrong one, or nothing if the wrong part isn't in this value. */
-export function applySwap(value: string, { good, bad }: { good: string; bad: string }, letters: boolean): string | undefined {
+export function applySwap(value: string, { good, bad }: { good: string; bad: string }, letters: boolean, near = false): string | undefined {
   if (bad.length === 1 && good.length === 1) {
     // A letter: "it's R, not Y" changes that letter (only for the detail just given).
     // If that letter appears more than once, don't guess which one: the caller asks instead.
@@ -70,8 +71,26 @@ export function applySwap(value: string, { good, bad }: { good: string; bad: str
     return value.replace(new RegExp(escapeRe(bad), 'i'), (x) => sameCase(x, good))
   }
   const re = new RegExp(`(^|[^\\p{L}\\d])(${escapeRe(bad)})(?=$|[^\\p{L}\\d])`, 'iu')
-  if (!re.test(value)) return undefined
-  return value.replace(re, (_, pre: string, found: string) => pre + sameCase(found, good))
+  if (re.test(value)) return value.replace(re, (_, pre: string, found: string) => pre + sameCase(found, good))
+  // Said slightly differently from how it's written ("Olumoro" for "Olomoro" on the screen): the one
+  // word in the value that is a letter or so away from it.
+  if (!near || bad.length < 4 || !/^\p{L}+$/u.test(bad)) return undefined
+  const close = (value.match(/\p{L}+/gu) ?? []).filter((w) => distance(w.toLowerCase(), bad.toLowerCase()) <= (bad.length >= 8 ? 2 : 1))
+  if (new Set(close.map((w) => w.toLowerCase())).size !== 1) return undefined
+  return applySwap(value, { good, bad: close[0] }, letters)
+}
+
+/** "Remove the word Number", "take out 'Close'": the word to drop from a detail. */
+export function removedWord(text: string): string | undefined {
+  return text.match(/\b(?:remove|take out|take away|delete|drop)\s+(?:the\s+word\s+|that\s+(?:word\s+)?|the\s+)?[“"']?(\p{L}{2,})/iu)?.[1]
+}
+
+/** The value without that word (and the space or comma it leaves), or nothing if it isn't there once. */
+export function withoutWord(value: string, word: string): string | undefined {
+  const re = new RegExp(`(^|[^\\p{L}\\d])${escapeRe(word)}(?=$|[^\\p{L}\\d])`, 'giu')
+  if ((value.match(re) ?? []).length !== 1) return undefined
+  const left = value.replace(re, '$1').replace(/\s{2,}/g, ' ').replace(/^[\s,]+|\s+(?=,)/g, '').trim()
+  return left && left !== value ? left : undefined
 }
 
 /** The details the customer has given, most recent first. */
@@ -259,7 +278,8 @@ export function correctionIn(values: Values, text: string, current?: string, opt
   // ("My name is Oluwatosin, not Tosin" is a one-word swap inside the name, handled below.)
   const stated = statedChanges(values, text, current)
   if (stated && 'update' in stated && !(swap && stated.update.value.value.toLowerCase() === swap.good.toLowerCase())) return stated
-  const correcting = opts.assume || CORRECTING.test(t) || !!swap || !!digits
+  const remove = removedWord(text)
+  const correcting = opts.assume || CORRECTING.test(t) || !!swap || !!digits || !!remove
   if (!correcting && !OFFERING.test(t)) return undefined
   const change = (def: FieldDef, value: string, adding = false) => ({ def, update: { key: def.key, value: { value, source: 'customer' as const } }, adding })
   const said = affirmed(text).replace(/^((no|nope|sorry|wait|actually|oops|abeg|oh)\b[\s,.!]*)+/i, '')
@@ -299,12 +319,25 @@ export function correctionIn(values: Values, text: string, current?: string, opt
       if (fresh && fresh !== values[key].value) return change(def, fresh)
     }
   }
-  // 3. "It's Oluwatosin, not Tosin": the detail that holds the wrong word, starting with the latest.
-  if (swap) {
+  // 3. "It's Oluwatosin, not Tosin", "remove the word Number": the detail that holds the wrong
+  //    word, starting with the latest. Both can come in one message, for the same detail.
+  //    The word as written comes first; one said a letter or so differently only after that.
+  const swapped = (near: boolean) => {
     for (const [i, key] of recent.entries()) {
-      const fresh = applySwap(values[key].value, swap, i === 0)
-      if (fresh && fresh !== values[key].value) return change(fieldDef(key), fresh)
+      const was = values[key].value
+      const fresh = swap && applySwap((remove && withoutWord(was, remove)) || was, swap, i === 0, near)
+      if (fresh && fresh !== was) return change(fieldDef(key), fresh)
     }
+  }
+  const removed = () => {
+    for (const key of recent) {
+      const fresh = remove && withoutWord(values[key].value, remove)
+      if (fresh) return change(fieldDef(key), fresh)
+    }
+  }
+  const put = (swap && (swapped(false) ?? swapped(true))) || removed()
+  if (put) return put
+  if (swap) {
     // A letter that appears more than once in the latest detail: ask for that detail again.
     if (swap.bad.length === 1 && recent[0]) return { ask: fieldDef(recent[0]) }
   }
@@ -312,7 +345,8 @@ export function correctionIn(values: Values, text: string, current?: string, opt
   //    to the question being asked.
   if (current && parseAnswer(fieldDef(current), text)) return undefined
   // Only with real digits (or an email): "I don't have one" is not an amount of ₦1.
-  if (declines(text) || !/\d|@/.test(said)) return undefined
+  // A day said in words counts too: "I said last week Wednesday, not yesterday".
+  if (declines(text) || !(/\d|@/.test(said) || date(said))) return undefined
   const kinds = ['money', 'date', 'phone', 'email', 'account']
   const fits = recent
     .map(fieldDef)
