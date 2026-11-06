@@ -116,7 +116,10 @@ export async function handleContact(settings: ContactSettings | undefined, count
     return json(res, 400, { error: 'Bad request' })
   }
   // The hidden field: only a bot fills it in. Answer as if sent, and send nothing.
-  if (line(data.website)) return json(res, 200, { sent: true })
+  if (line(data.website)) {
+    console.warn('[contact] hidden field filled in: not emailed (a spam bot, or the browser filled it in)')
+    return json(res, 200, { sent: true })
+  }
 
   const form = readContact(data)
   if ('problem' in form) return json(res, 400, { error: form.problem })
