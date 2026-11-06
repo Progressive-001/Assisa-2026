@@ -38,7 +38,7 @@ export function checkFeedback(a: FeedbackAnswers): string | undefined {
 const device = () => ((globalThis as { matchMedia?: (q: string) => { matches: boolean } }).matchMedia?.('(max-width: 760px)').matches ? 'phone' : 'computer')
 
 /** Send the feedback. `took`: how long since the questions appeared, in ms (spam check).
- *  `error` is the server's reason when it says one (e.g. a bad email). */
+ *  `error` is the server's reason when it says one (a bad email, too many this hour). */
 export async function submitFeedback(answers: FeedbackAnswers, demo: DemoFacts, took: number): Promise<{ sent: boolean; error?: string }> {
   try {
     const response = await fetch('/api/feedback', {
@@ -48,7 +48,8 @@ export async function submitFeedback(answers: FeedbackAnswers, demo: DemoFacts, 
     })
     if (response.ok) return { sent: true }
     const body = (await response.json().catch(() => ({}))) as { error?: string }
-    return { sent: false, error: response.status === 400 ? body.error : undefined }
+    // A reason worth showing (a bad email, too many this hour); else the general message.
+    return { sent: false, error: response.status === 400 || response.status === 429 ? body.error : undefined }
   } catch {
     return { sent: false }
   }

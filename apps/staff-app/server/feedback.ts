@@ -105,13 +105,15 @@ export async function handleFeedback(settings: ContactSettings | undefined, coun
   const feedback = readFeedback(data)
   if ('problem' in feedback) return json(res, 400, { error: feedback.problem })
 
-  const hour = Math.floor(Date.now() / 3_600_000)
-  if ((await counters.add(`assisa:feedback:${visitorKey(visitorOf(req))}:${hour}`, 60 * 60)) > PER_HOUR) {
-    return json(res, 429, { error: 'Thanks, we have your feedback already. Please try again later.' })
-  }
+  // Practice mode first: trying it out doesn't use up the hourly limit.
   if (mock) {
     console.info(`[feedback] practice mode: worked "${feedback.worked}", not emailed`)
     return json(res, 200, { sent: true, practice: true })
+  }
+  const hour = Math.floor(Date.now() / 3_600_000)
+  if ((await counters.add(`assisa:feedback:${visitorKey(visitorOf(req))}:${hour}`, 60 * 60)) > PER_HOUR) {
+    console.warn('[feedback] over the hourly limit for this visitor: not emailed')
+    return json(res, 429, { error: 'You’ve sent feedback several times this hour, so we’ve paused it. Please try again in an hour.' })
   }
   if (!settings?.resendKey || !settings.to) {
     console.warn('[feedback] not set up: RESEND_API_KEY and CONTACT_TO are needed')

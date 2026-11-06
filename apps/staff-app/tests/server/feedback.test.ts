@@ -96,10 +96,18 @@ describe('demo feedback', () => {
     expect(emails).toHaveLength(5)
   })
 
-  it('practice mode sends nothing', async () => {
-    const r = await send(practice.base, full)
-    expect(await r.json()).toEqual({ sent: true, practice: true })
+  it('practice mode sends nothing, and doesn’t use up the hourly limit', async () => {
+    const same = { 'X-Forwarded-For': '192.0.2.78' }
+    for (let i = 0; i < 8; i++) expect(await (await send(practice.base, full, same)).json()).toEqual({ sent: true, practice: true })
     expect(emails).toHaveLength(0)
+  })
+
+  it('over the limit, it says why (5 Nov: a tester saw only “didn’t reach us”)', async () => {
+    const same = { 'X-Forwarded-For': '192.0.2.79' }
+    for (let i = 0; i < 5; i++) await send(live.base, full, same)
+    const over = await send(live.base, full, same)
+    expect(over.status).toBe(429)
+    expect(((await over.json()) as { error: string }).error).toMatch(/several times this hour/)
   })
 })
 
