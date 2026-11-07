@@ -310,8 +310,14 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
 - **Three forms of a private detail** (`present` in `features/assistant/answers.ts`, policy in
   `data/workflow.ts`): the exact value, which is what is submitted (`features/request/payload.ts`);
   the screen form in the customer's read-back (`••••••4884`, `••••5004`, `emmanueltosin••••@gmail.com`,
-  `•••, Abeokuta, Ogun State`); and the spoken form ("ending in 4884"; the email and address are not
-  said aloud). The staff form shows full values for staff to check.
+  `•••, Abeokuta, Ogun State`); and the spoken form ("ending in 4884"; the address is not said aloud,
+  and the read-back never says the email). The staff form shows full values for staff to check.
+- **A spoken email is spelled back once, before it counts** (`spellBack` in
+  `features/assistant/agent.ts`): "Let me spell it back, so you can check: A, D, E, 2, 2, 1, at gmail
+  dot com. Is that right?", so a customer who can't read the screen can check it by ear. This happens
+  however the email came (an answer, a correction, after the read-back); "yes" carries on where Assisa
+  was. After two misses it also goes in the typing box. A typed email isn't spelled. A spelled line is
+  never kept as a saved voice clip (`features/voice/keepable.ts`).
 - **No listening during the identity check** (`micAllowed`); the customer can still type.
 - **Corrections at any point** (`correctionIn` in `features/assistant/corrections.ts`). A message is
   checked for corrections before it is taken as an answer. Each detail named gets its own part of the

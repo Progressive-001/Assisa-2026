@@ -91,7 +91,7 @@ describe('the full conversation recovers from every correction without restartin
     expect(lastSaid(r)).not.toContain('emmanueltosinthirtyseventeen')
     say('Emmanuel Tosin thirty seventeen at gmail dot com')
     expect(r.asking).toMatchObject({ key: 'email', mode: 'check' })
-    expect(lastSaid(r)).toMatch(/the numbers in your email are 3017/)
+    expect(lastSaid(r)).toContain('E, M, M, A, N, U, E, L, T, O, S, I, N, 3, 0, 1, 7, at gmail dot com')
     say('Yes')
     expect(r.values.email).toMatchObject({ value: 'emmanueltosin3017@gmail.com', checked: true })
 

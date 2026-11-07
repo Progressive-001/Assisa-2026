@@ -18,7 +18,7 @@ import type { Heard } from '../voice/focus/turn'
 import { complaintTypeIn, date, declines, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
-import { hint, LOST, nameFrom, norm, OPTION_WORDS, present, UNSURE, ORDER, parseAnswer, sayValue, yesNo, type Values, type ValueUpdate } from './answers'
+import { hint, LOST, nameFrom, norm, OPTION_WORDS, present, UNSURE, ORDER, parseAnswer, sayValue, spellEmail, yesNo, type Values, type ValueUpdate } from './answers'
 import {
   changeLine,
   answerPart,
@@ -148,7 +148,7 @@ function checkQuestion(def: FieldDef, v: FieldValue) {
   }
   // Numbers in an email said as words ("thirty seventeen") could be written more than one way.
   if (def.kind === 'email' && v.heard && emailNumberWords(v.heard)) {
-    return `Just to be sure, the numbers in your email are ${(v.value.split('@')[0].match(/\d+/g) ?? []).join(' and ')}, written as digits. Is that right?`
+    return `Just to be sure, let me spell your email back: ${spellEmail(v.value)}. Is that right?`
   }
   if (def.kind === 'date') return v.heard ? `Just to be sure, you said “${v.heard}”. Do you mean ${formatDate(v.value)}?` : `Just to be sure, was it on ${formatDate(v.value)}?`
   if (def.key === 'complaintType') return MEANS[v.value] ? `Just to make sure I understand: ${MEANS[v.value]} Is that right?` : `Just to be sure, is this about ${v.value.toLowerCase()}?`
@@ -374,9 +374,41 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
     !turn.values?.length && turn.phase === request.phase && !turn.notice && !turn.otherService && !turn.confirm && !turn.removed && !turn.staffCheck && !turn.narrative
   // From a voice that may not be the customer's, a number in passing ("counter four") is not an amount.
   const passing = doubtful && (turn.values ?? []).some((u) => fieldDef(u.key)?.kind === 'money' && !plainAmount(raw))
-  if (!doubtful || (!tookNothing && !passing)) return { ...turn, unclear: 0 }
+  if (!doubtful || (!tookNothing && !passing)) return spellBack(request, { ...turn, unclear: 0 }, how)
   const unclear = (request.unclearHeard ?? 0) + 1
   return { say: [unclear >= 2 ? unclearOffer() : UNCLEAR], phase: request.phase, asking: request.asking, unclear }
+}
+
+/** After this many misses, a spoken email also goes in the typing box to correct. */
+const EMAIL_MISSES = 2
+
+/**
+ * A spoken email is spelled back before it counts, so a customer who can't read the screen can
+ * check it by ear: "Let me spell it back: A, D, E, 2, 2, 1, at gmail dot com. Is that right?"
+ * (The rest of the form shows it masked, and the read-back never says it.) This catches a new
+ * email however it came (an answer, a correction, a "no, it's …"), and asks before moving on;
+ * "yes" then carries on exactly where Assisa was. A typed email is the customer's own: not spelled.
+ */
+function spellBack(request: AssistedRequest, turn: Turn, how: How): Turn {
+  if (!how.spoken || !['ask', 'readback', 'correct'].includes(request.phase)) return turn
+  const update = turn.values?.find((u) => u.key === 'email')
+  const value = update?.value.value
+  if (!value || update.value.skipped || update.value.checked || value === request.values.email?.value) return turn
+  if (turn.asking?.key === 'email' && turn.asking.mode === 'check') return turn // already being checked
+  const was = request.asking?.key === 'email' ? request.asking : undefined
+  const misses = (was?.misses ?? 0) + (was?.mode === 'check' ? 1 : 0)
+  const fix = !!was?.fix || request.phase !== 'ask' || !!request.asking?.fix
+  const box = misses >= EMAIL_MISSES
+  const lead = request.values.email?.value ? 'Thank you, I’ve changed your email address.' : 'Thank you.'
+  const ask = `Let me spell it back, so you can check: ${spellEmail(value)}. Is that right?${box ? ' If not, please correct it in the box below.' : ''}`
+  const pre = turn.say[0] === SENSITIVE_REPLY ? [SENSITIVE_REPLY] : []
+  return {
+    ...turn,
+    say: [...pre, `${lead} ${ask}`],
+    phase: 'ask',
+    asking: { key: 'email', mode: 'check', fix: fix || undefined, resume: was?.resume, misses, prefill: box ? value : undefined },
+    readback: undefined,
+  }
 }
 
 /** An amount said as an amount: with naira or a size word, or as (nearly) the whole answer. */
@@ -648,7 +680,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
             def.key === 'customerName' ? 'Sorry about that. Please spell your name for me, or type it.'
             : def.options ? `Sorry about that. ${def.simpler ?? def.question}`
             : `Sorry about that. What’s the right ${def.label.toLowerCase()}?`
-          return { ...base, say: [...pre, again, def.options || def.key === 'customerName' ? '' : hint(def)].filter(Boolean), phase: 'ask', asking: { key: def.key, mode: 'ask', resume: asking.resume } }
+          return { ...base, say: [...pre, again, def.options || def.key === 'customerName' ? '' : hint(def)].filter(Boolean), phase: 'ask', asking: { key: def.key, mode: 'ask', resume: asking.resume, fix: asking.fix, misses: (asking.misses ?? 0) + 1 } }
         } else {
           return { ...base, say: [...pre, aiReply ? replyThen(checkQuestion(def, request.values[def.key])) : 'Sorry, is that a yes or a no?'], phase: 'ask', asking }
         }
