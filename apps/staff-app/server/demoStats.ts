@@ -17,7 +17,8 @@ export type DemoStep = (typeof DEMO_STEPS)[number]
 
 const DAY = 24 * 60 * 60
 const KEEP_DAYS = 400 * DAY // daily counts: over a year
-const ALWAYS = 10 * 365 * DAY // all-time counts
+const ALWAYS = 3 * 365 * DAY // all-time totals: numbers only, nothing about a person
+const PERSON = 365 * DAY // the one-way code that counts each person once
 
 /** Where a count lives: the live site's counts, or this machine's (kept apart). */
 export type Space = 'demo' | 'demo-local'
@@ -38,7 +39,7 @@ export async function noteStep(counters: Counters, space: Space, demo: unknown, 
     const person = visitorKey(visitor)
     counts.push(
       counters.add(`assisa:${space}:person-day:${date}:${person}`, 2 * DAY).then((n) => (n === 1 ? counters.add(`assisa:${space}:day:${date}:people`, KEEP_DAYS) : n)),
-      counters.add(`assisa:${space}:person:${person}`, ALWAYS).then((n) => (n === 1 ? counters.add(`assisa:${space}:all:people`, ALWAYS) : n)),
+      counters.add(`assisa:${space}:person:${person}`, PERSON).then((n) => (n === 1 ? counters.add(`assisa:${space}:all:people`, ALWAYS) : n)),
     )
   }
   await Promise.all(counts)

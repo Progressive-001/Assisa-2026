@@ -631,6 +631,29 @@
   display: grid;
   gap: 12px;
 }
+/* Each step: a numbered badge, then the words */
+.onboard-next li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  color: var(--color-mist);
+}
+.onboard-next b {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-tint-2);
+  color: var(--accent-ink);
+  font-size: 12px;
+}
+.onboard-next strong {
+  color: var(--color-bone);
+  font-weight: 590;
+}
 .onboard {
   width: 100%;
   background: var(--color-carbon);

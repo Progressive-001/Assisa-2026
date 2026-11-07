@@ -102,8 +102,8 @@ const PARTS: Part[] = [
           <dd>
             How many demos start, how far they get (hello, explain, check, done) and how many different people try it. A demo is known by a
             random code made for that one demo, and a person by a one-way code made from their network address, never the address itself. No
-            names, nothing said. Daily counts are kept for about 13 months; the all-time totals, and the one-way codes that let us count each
-            person once, for up to 10 years. The same kind of code limits how much of the demo each visitor can use in an hour.
+            names, nothing said. The one-way codes that let us count each person once are kept for 12 months, daily counts for about 13
+            months, and the all-time totals, which are only numbers, for 3 years. The same kind of code limits how much of the demo each visitor can use in an hour.
           </dd>
         </dl>
       </>
@@ -183,7 +183,8 @@ const PARTS: Part[] = [
           <li>Object to how we use them, or withdraw a choice you made.</li>
         </ul>
         <p>
-          To ask, reply to any email from us, or write to us from the <Link to="/contact">contact page</Link> and say what you would like.
+          To ask, email <a href="mailto:emmanueloyerinde881@gmail.com">emmanueloyerinde881@gmail.com</a>, reply to any email from us, or
+          write to us from the <Link to="/contact">contact page</Link>, and say what you would like.
           We reply within two working days. If you are not satisfied with our answer, you can complain to the Nigeria Data Protection
           Commission.
         </p>

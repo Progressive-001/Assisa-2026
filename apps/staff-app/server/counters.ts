@@ -27,6 +27,7 @@ export function memoryCounters(now: () => number = Date.now): Counters {
       const t = now()
       const seen = counts.get(key)
       const entry = seen && seen.until > t ? seen : { n: 0, until: t + ttlSeconds * 1000 }
+      entry.until = Math.min(entry.until, t + ttlSeconds * 1000)
       entry.n += 1
       counts.set(key, entry)
       // Keep the map small: forget counts that have run out.
@@ -56,6 +57,8 @@ export function upstashCounters(url: string, token: string, fallback: Counters =
           body: JSON.stringify([
             ['INCR', key],
             ['EXPIRE', key, String(ttlSeconds), 'NX'],
+            // A count saved under a longer rule is brought down to today's: nothing outlives what we promise.
+            ['EXPIRE', key, String(ttlSeconds), 'LT'],
           ]),
           signal: AbortSignal.timeout(2000),
         })
