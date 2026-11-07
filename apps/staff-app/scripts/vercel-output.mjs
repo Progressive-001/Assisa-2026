@@ -61,6 +61,8 @@ writeFileSync(
           headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' },
           continue: true,
         },
+        // The install-as-app manifest, with the type phones expect.
+        { src: '^/manifest\\.webmanifest$', headers: { 'Content-Type': 'application/manifest+json' }, continue: true },
         { src: '^/api/(.*)$', dest: '/api?__path=$1' },
         { handle: 'filesystem' },
         // The app's own pages (/try, /requests…) are all index.html.
