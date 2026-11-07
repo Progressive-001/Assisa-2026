@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "test": "vitest run",
     "preview": "vite preview",
+    "staff:add": "node scripts/staff-add.mjs",
     "build:vercel": "tsc -b && vite build && node scripts/vercel-output.mjs"
   },
   "dependencies": {

@@ -1,7 +1,7 @@
 # @assisa/staff-app: Staff application prototype
 
 **Status: clickable prototype (30 Oct 2026).** One complete assisted complaint flow, with
-**synthetic data, a mock bank system and mock sign-in only.** It shows how the product works
+**synthetic data and a mock bank system only**, and a pilot staff sign-in (see Staff sign-in). It shows how the product works
 and makes it easy to demo. It is not ready for real customers.
 
 ```bash
@@ -199,6 +199,56 @@ since no staff member is there. Assisa never offers a guest a staff member.
   are in memory: a production backend needs them in shared storage.
 - Code: `ui/screens/GuestScreen.tsx`, `features/guest/`, `ui/atoms/GuestAvatar.tsx`.
 
+## Staff sign-in
+
+For an early pilot, staff sign in with their **work email and a password**, for the bank's own email
+domains only. The bank's single sign-in (SSO or Active Directory, with its roles) replaces this later
+(PRD v1.2 §8, §11). Accounts are given out by the Assisa team; nobody registers themselves.
+
+- **Roles:** `staff` see their own branch's requests; `manager` see every branch's (with a Branch
+  column). The rule is in `features/staff/access.ts`, shared by the console and the server.
+- **The session** is a signed, httpOnly cookie (HMAC with `STAFF_SESSION_SECRET`; SameSite=Lax;
+  Secure everywhere but localhost). It ends after 10 minutes without activity, the console's own
+  inactivity timeout, on the server too, and after 12 hours however active. Signing out ends it on
+  the server, not just in the browser; so does removing the account or changing its password.
+- **Refusals all read the same:** "That email and password don't match", whether the email is unknown,
+  outside the bank's domains, or the password is wrong. After 5 wrong tries for one email from one
+  address (or 30 from one address), sign-in pauses for 15 minutes. Counts are in the shared counters
+  (Upstash when connected).
+- **What it guards:** the console's paid services (understanding, voice, listening) need a staff
+  session. "Try the demo" stays public, with its guest caps.
+- **Without staff accounts** (a laptop, the current demo deployment) nothing changes: the console offers
+  the demo sign-in with synthetic staff, labelled **Demo**, behind `STAFF_PASSCODE` when that is set.
+
+**Turning it on** (Vercel → Settings → Environment Variables, then redeploy; or `.env.local` and restart
+the dev server). All four are needed; with any missing, nobody can sign in and the log says why:
+
+| Setting | What |
+|---|---|
+| `STAFF_ACCOUNTS` | The accounts, one line of JSON written by `npm run staff:add` (scrypt hashes, never passwords). |
+| `ALLOWED_STAFF_DOMAINS` | The bank's email domains, comma-separated, e.g. `examplebank.com`. |
+| `STAFF_SESSION_SECRET` | 32+ random characters, e.g. `openssl rand -base64 48`. |
+| `STAFF_SESSION_SECRET_PREVIOUS` | Optional, only while rotating the secret. |
+
+**Adding a staff member** (from the repo root):
+
+```bash
+npm run staff:add -- --email a.johnson@examplebank.com --name "A. Johnson" --branch "Ikoyi Branch" --role staff --domains examplebank.com
+# asks for the password twice, without showing it; or add --generate for a strong one, shown once
+```
+
+It keeps the list in `apps/staff-app/staff-accounts.local.json` (git-ignored; keep it, it's how the
+next `staff:add` knows the others) and prints the new `STAFF_ACCOUNTS` line to paste into Vercel.
+The same email again updates that person (new branch, role or password; a new password ends their
+open sessions).
+`npm run staff:add -- --remove a.johnson@examplebank.com` takes someone out. Give each person their
+password privately, never by email with the address.
+
+**Rotating the session secret:** set `STAFF_SESSION_SECRET_PREVIOUS` to the current secret and
+`STAFF_SESSION_SECRET` to a new one, redeploy, and remove the previous one a day later; nobody is
+signed out. If the secret may have leaked, replace it without keeping the old one: everyone signs in
+again.
+
 ## Privacy and evidence safeguards
 
 - **Redaction first.** BVN/NIN, card numbers, PINs, OTPs and passwords are removed before anything
@@ -306,6 +356,7 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 | `features/assistant/interpret.ts`, `server/understand.ts` | Full understanding: asks an OpenAI model what a message means (practice mode and failures fall back to the rules). |
 | `features/assistant/understand.ts` | Reads amounts, dates, phone and account numbers, emails and addresses from words. `redact()` runs first. |
 | `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `tone.ts` (delivery notes), `speakable.ts`, `tts/cloudTts.ts` (OpenAI and Gemini voices, streaming, caching), `tts/player.ts`, `stt/` (OpenAI listening, browser listening, microphone recorder, Whisper worker). |
+| `features/staff/`, `server/staffAuth.ts`, `staffAccounts.ts`, `staffSession.ts` | Staff sign-in: roles and branch scoping, accounts and password hashes, the signed session cookie, and the sign-in endpoints. `scripts/staff-add.mjs` adds accounts. |
 | `server/voiceProxy.ts` | The voice endpoints: hold the API keys, stream speech from OpenAI or Gemini, transcribe answers with OpenAI, and practice mode for tests. |
 | `features/language/nigerian.ts` | Yorùbá, Igbo and Hausa sound rules: respells Nigerian names for the voice. |
 | `features/request/` | `requestOps.ts` (applying a turn, confirmation rules), `fields.ts` (display, needs-check, blockers). |
@@ -320,7 +371,7 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 ## Before real use
 
 The PRD's conditions still apply:
-- the bank's sign-in and approved notice wording;
+- the bank's own sign-in (the email and password accounts are for an early pilot) and approved notice wording;
 - an approved speech service before voice is switched on;
 - a real backend over a documented REST contract, never a direct database connection;
 - the bank's chosen way of receiving requests;

@@ -68,22 +68,65 @@
   gap: 8px;
   align-items: center;
 }
-.side-actions .ghost {
-  flex: 1;
-}
-.who {
-  display: grid;
-  gap: 1px;
-  font-size: 13px;
-  color: var(--color-fog);
-}
-.who b {
-  color: var(--color-paper);
-  font-weight: 510;
-  font-size: 14px;
-}
 .main-col {
   min-width: 0;
+}
+/* Who is signed in, above the prototype banner */
+.staff-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 34px;
+  border-bottom: 0.5px solid var(--color-graphite);
+  background: var(--color-carbon);
+}
+.staff-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 510;
+  color: var(--accent-ink);
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+.staff-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 7px;
+  row-gap: 2px;
+  font-size: 14px;
+  color: var(--color-fog);
+}
+.staff-who b {
+  color: var(--color-paper);
+  font-weight: 510;
+}
+.staff-tag {
+  margin-left: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pills);
+  font-size: 12px;
+  color: var(--color-mist);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.staff-tag.is-demo {
+  color: var(--ink-amber);
+  box-shadow: inset 0 0 0 1px rgba(232, 161, 58, 0.45);
+}
+.staff-out {
+  flex: none;
+}
+@media (max-width: 520px) {
+  .staff-label {
+    display: none;
+  }
 }
 .proto-bar {
   padding: 8px 34px;

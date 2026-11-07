@@ -10,6 +10,7 @@
     "build:landing": "npm run build --workspace=@assisa/landing",
     "dev:staff-app": "npm run dev --workspace=@assisa/staff-app --",
     "build:staff-app": "npm run build --workspace=@assisa/staff-app",
+    "staff:add": "npm run staff:add --workspace=@assisa/staff-app --",
     "format:css": "node scripts/format-css.mjs"
   },
   "devDependencies": {

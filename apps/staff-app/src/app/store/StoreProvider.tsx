@@ -9,6 +9,8 @@ import { addAudit, addMessages, applyIdentity, applyTurn, resolveIdentity, withV
 import { StoreContext, TIMEOUT_MS, type Store, type View } from './index'
 import type { AssistedRequest, Staff } from '../../types'
 import { setGuest } from '../../features/guest/guest'
+import { visibleRequests } from '../../features/staff/access'
+import { fetchMe, signOutOnServer } from '../../features/staff/staffApi'
 
 /** Who a guest is, for the request's records ("Try the demo"). */
 const GUEST: Staff = { id: 'guest', name: 'Guest demo', role: 'Guest', branch: 'Demo' }
@@ -26,15 +28,24 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
   const [remaining, setRemaining] = useState(TIMEOUT_MS)
   const lastActive = useRef(0)
 
+  // A staff account's session lives on the server too (an httpOnly cookie): it is told of activity
+  // (at most every 30 s) so both time out together, and ended there on sign-out.
+  const accountSession = useRef(false)
+  const lastPing = useRef(0)
+
   const signIn = useCallback((staff: Staff) => {
     setSession(staff)
     setRequests(seedRequests())
     setView({ name: 'dashboard' })
     setNotice(null)
     lastActive.current = Date.now()
+    lastPing.current = Date.now()
+    accountSession.current = !!staff.email
   }, [])
 
   const signOut = useCallback((reason?: string) => {
+    if (accountSession.current) void signOutOnServer()
+    accountSession.current = false
     setSession(null)
     setRequests([]) // drafts and conversations leave memory with the session
     setView({ name: 'dashboard' })
@@ -52,9 +63,17 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
     const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
     events.forEach((e) => window.addEventListener(e, touch, { passive: true }))
     const timer = window.setInterval(() => {
-      const left = TIMEOUT_MS - (Date.now() - lastActive.current)
+      const now = Date.now()
+      const left = TIMEOUT_MS - (now - lastActive.current)
       setRemaining(left)
-      if (left <= 0) signOut('Signed out after 10 minutes without activity. Drafts were cleared.')
+      if (left <= 0) return signOut(`Signed out after ${Math.round(TIMEOUT_MS / 60_000)} minutes without activity. Drafts were cleared.`)
+      if (accountSession.current && lastActive.current > lastPing.current && now - lastPing.current >= 30_000) {
+        lastPing.current = now
+        void fetchMe().then((me) => {
+          // The server ended the session (timed out, signed out elsewhere, or the account changed).
+          if (accountSession.current && me.mode === 'accounts' && !me.staff) signOut('Your session ended. Please sign in again. Drafts were cleared.')
+        })
+      }
     }, 1000)
     return () => {
       events.forEach((e) => window.removeEventListener(e, touch))
@@ -189,8 +208,8 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
     setView({ name: 'dashboard' })
   }, [])
 
-  // Staff only see their own branch (PRD v1.2 §11, organisation/branch scoping).
-  const scoped = useMemo(() => (session ? requests.filter((r) => r.branch === session.branch) : []), [requests, session])
+  // Staff only see their own branch; managers see every branch (PRD v1.2 §11, organisation/branch scoping).
+  const scoped = useMemo(() => visibleRequests(requests, session), [requests, session])
 
   const value = useMemo<Store>(
     () => ({ session, signIn, signOut, notice, requests: scoped, view, go, startRequest, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining }),
