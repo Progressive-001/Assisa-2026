@@ -87,12 +87,12 @@ const CONTROLS = [
 ]
 
 export default function SecurityScreen() {
-  usePageTitle('Security & privacy · Assisa')
+  usePageTitle('Security · Assisa')
 
   return (
     <>
       <PageHero
-        crumbs={[{ label: 'Resources' }, { label: 'Security & privacy' }]}
+        crumbs={[{ label: 'Resources' }, { label: 'Security' }]}
         title={<>Assisa organises. <em>People decide.</em></>}
         lede="Built for your security, privacy and compliance teams. Here is what Assisa does, what it never asks for, and what must be in place before any real customer data is used."
         actions={

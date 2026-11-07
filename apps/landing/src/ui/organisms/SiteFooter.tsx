@@ -10,8 +10,7 @@ const COLUMNS = [
       { label: 'How it works', to: '/product#how' },
       { label: 'Live demo', to: '/' },
       { label: 'Integrations', to: '/product#connect' },
-      { label: 'Security & privacy', to: '/security' },
-      { label: 'Privacy notice', to: '/privacy' },
+      { label: 'Security', to: '/security' },
     ],
   },
   {
@@ -61,7 +60,10 @@ export default function SiteFooter() {
         </div>
 
         <div className="foot-bottom">
-          <span>© 2026 Assisa</span>
+          <span className="foot-legal">
+            © 2026 Assisa
+            <Link to="/privacy">Privacy notice</Link>
+          </span>
           <p>This site describes a product preparing for its first pilot. It does not constitute legal, regulatory, or security advice or certification.</p>
         </div>
       </div>

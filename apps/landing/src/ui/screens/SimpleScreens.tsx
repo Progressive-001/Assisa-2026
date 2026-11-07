@@ -38,7 +38,7 @@ export function FaqScreen() {
         actions={
           <>
             <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
-            <Link className="btn btn-ghost btn-lg" to="/security">Security &amp; privacy</Link>
+            <Link className="btn btn-ghost btn-lg" to="/security">Security</Link>
           </>
         }
       />
@@ -74,7 +74,7 @@ export function FaqScreen() {
       </section>
 
       <PageEnd
-        next={{ title: 'Security & privacy', desc: 'What Assisa may do, and what it never touches.', to: '/security' }}
+        next={{ title: 'Security', desc: 'What Assisa may do with customer data, and what it never touches.', to: '/security' }}
         title="Still have a question?"
         desc="Bring it to the working session. We would rather hear it early."
       />
