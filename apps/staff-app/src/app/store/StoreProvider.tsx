@@ -119,13 +119,17 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
   const report = useCallback(
     (trouble?: unknown) => {
       const firstRefusal = [...refused.current.entries()][0]
+      // The server answered, but won't let this console in (e.g. the staff session has ended).
+      const shut = trouble instanceof SaveError && !trouble.retry
       setSaving({
-        state: trouble ? 'waiting' : firstRefusal ? 'refused' : 'saved',
+        state: shut ? 'refused' : trouble ? 'waiting' : firstRefusal ? 'refused' : 'saved',
         storage: storage.current,
         savedIds: new Set(onServer.current.keys()),
         unsaved: unsavedIn(latest.current),
         savedAt: trouble ? 0 : Date.now(),
-        message: trouble
+        message: shut
+          ? `Saved requests aren’t available: ${trouble.message}. What you’ve entered stays on this screen.`
+          : trouble
           ? loaded.current
             ? 'Saved requests can’t be reached right now. What you’ve entered stays on this screen and is saved as soon as the connection is back.'
             : 'Saved requests can’t be loaded right now. You can still start a new request: it is saved as soon as the connection is back.'
@@ -166,6 +170,8 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
           failures.current += 1
           if (staffRef.current !== staff) return false
           report(e)
+          // Refused (not down): trying again by itself won't help; "Try again now" still can.
+          if (e instanceof SaveError && !e.retry) return false
           // The server or the connection is down: try again by itself, waiting a little longer each time.
           retryTimer.current = window.setTimeout(() => void flushRef.current(), RETRY_MS[Math.min(failures.current, RETRY_MS.length) - 1])
           return false
