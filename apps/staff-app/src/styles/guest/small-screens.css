@@ -93,8 +93,7 @@
   .guest-role.is-later > .gr-try {
     display: none;
   }
-  .welcome-steps,
-  .welcome-scenarios,
+  .choices-2,
   .onboard-wrap,
   .ob-row {
     grid-template-columns: 1fr;
@@ -151,8 +150,12 @@
     animation: none;
     stroke-dashoffset: 0;
   }
-  .scenario {
+  .choice,
+  .choice .arrow-icon {
     transition: none;
+  }
+  .start-step {
+    animation: none;
   }
 }
 

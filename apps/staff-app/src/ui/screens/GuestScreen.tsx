@@ -5,7 +5,7 @@ import { useStore } from '../../app/store'
 import { GUEST_LIMITS } from '../../features/guest/guest'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { checkOnboarding, START_WITH, submitOnboarding, type Onboarding } from '../../features/guest/onboarding'
-import { SCENARIOS, type Scenario } from '../../features/guest/scenarios'
+import { LANGUAGES, LANGUAGES_SOON, lineFor, NEEDS_SOON, situationsFor, type Lang, type Scenario } from '../../features/guest/scenarios'
 import { opaqueRef } from '../../features/request/fields'
 import type { AssistedRequest, Phase } from '../../types'
 import { readbackCard } from '../../features/assistant/agent'
@@ -19,7 +19,7 @@ import StaffView from '../molecules/StaffView'
 import DemoFeedback from '../molecules/DemoFeedback'
 
 // "Try the demo": a guest tries the real Assisa for a few minutes, as a bank customer with a
-// complaint, using made-up details. A welcome first (what happens, a situation to play), then the
+// complaint, using made-up details. Three quick choices first (language, what for, a situation), then the
 // chat with the bank's form filling itself beside it, then "Get started".
 
 /** Where "Back to the site" goes: the public site (the landing app). */
@@ -50,6 +50,7 @@ export default function GuestScreen() {
   const request = requests[0]
   const [stage, setStage] = useState<Stage>('welcome')
   const [scenario, setScenario] = useState<Scenario | null>(null)
+  const [lang, setLang] = useState<Lang>('english')
   const [tab, setTab] = useState<'chat' | 'form'>('chat')
   // Beside the chat: the bank's form, or what the bank's staff see.
   const [view, setView] = useState<'form' | 'staff'>('form')
@@ -137,8 +138,9 @@ export default function GuestScreen() {
   if (stage === 'welcome') {
     return (
       <Welcome
-        onStart={(s) => {
+        onStart={(s, l) => {
           setScenario(s)
+          setLang(l)
           setStage('try')
         }}
       />
@@ -198,12 +200,12 @@ export default function GuestScreen() {
       <div className={`guest-body show-${tab}`}>
         <div className="guest-chat">
           {/* On a phone, the situation sits above the chat; on a wide screen, beside it (above the form). */}
-          {scenario && <Situation scenario={scenario} where="in-chat" request={request} locked={over} onSay={sayForMe} />}
+          {scenario && <Situation scenario={scenario} lang={lang} where="in-chat" request={request} locked={over} onSay={sayForMe} />}
           <ChatPanel request={request} locked={over} outbox={outbox} />
         </div>
         <div className="scroll-wrap guest-form-wrap">
           <aside ref={formArea} className="guest-form" aria-label="The bank’s form, filling itself as you talk">
-            {scenario && <Situation scenario={scenario} where="in-form" request={request} locked={over} onSay={sayForMe} />}
+            {scenario && <Situation scenario={scenario} lang={lang} where="in-form" request={request} locked={over} onSay={sayForMe} />}
             <div className="gf-head">
               <p className="guest-form-label">
                 <span className="gf-spark" aria-hidden="true">✦</span>
@@ -251,24 +253,25 @@ export default function GuestScreen() {
  * Tap-to-try: when Assisa is ready for it, the try-saying line, or the detail she has just asked
  * for, becomes a button that sends it for the guest (as if typed; it counts as a message).
  */
-function Situation({ scenario, where, request, locked, onSay }: {
-  scenario: Scenario; where: 'in-chat' | 'in-form'; request: AssistedRequest; locked: boolean; onSay: (text: string) => void
+function Situation({ scenario, lang, where, request, locked, onSay }: {
+  scenario: Scenario; lang: Lang; where: 'in-chat' | 'in-form'; request: AssistedRequest; locked: boolean; onSay: (text: string) => void
 }) {
   const busy = locked || !!request.pending
+  const line = lineFor(scenario, lang)
   const storyNow = !busy && request.phase === 'story'
   const askedKey = request.phase === 'name' ? 'customerName' : request.phase === 'ask' && request.asking?.mode === 'ask' ? request.asking.key : undefined
   return (
     // On a phone, the story and "try saying" fold away once the story has been told (the chat
     // needs the room); the details stay, for answering Assisa's questions.
     <details className={'guest-role ' + where + (['greet', 'name', 'story'].includes(request.phase) ? '' : ' is-later')} open>
-      <summary><b>Your situation</b> <span className="muted">· {scenario.title}</span>{scenario.pidgin && <span className="gr-tag">In Pidgin</span>}</summary>
+      <summary><b>Your situation</b> <span className="muted">· {scenario.title}</span>{lang === 'pidgin' && <span className="gr-tag">In Pidgin</span>}</summary>
       <p>{scenario.story}</p>
       {storyNow ? (
-        <button type="button" className="gr-try gr-try-btn" onClick={() => onSay(scenario.tryLine)}>
-          <span className="gr-try-k">Tap to say</span> “{scenario.tryLine}”
+        <button type="button" className="gr-try gr-try-btn" onClick={() => onSay(line)}>
+          <span className="gr-try-k">Tap to say</span> “{line}”
         </button>
       ) : (
-        <p className="gr-try"><span className="muted">Try saying:</span> “{scenario.tryLine}”</p>
+        <p className="gr-try"><span className="muted">Try saying:</span> “{line}”</p>
       )}
       <dl className="gr-details">
         {scenario.details.map((d) => {
@@ -393,35 +396,90 @@ function FeedbackDialog({ children, sent, onClose }: { children: ReactNode; sent
   )
 }
 
-/** The first screen: what happens, and a situation to play (with made-up details). */
-function Welcome({ onStart }: { onStart: (scenario: Scenario | null) => void }) {
+/**
+ * The first screen: three quick choices, one at a time (which language, what for, which situation),
+ * so a guest reads one short question at a time. What they picked stays on screen, and each pick can
+ * be changed.
+ */
+function Welcome({ onStart }: { onStart: (scenario: Scenario | null, lang: Lang) => void }) {
+  const [lang, setLang] = useState<Lang | null>(null)
+  const [need, setNeed] = useState(false) // a complaint: the only thing the demo does for now
+  const step = !lang ? 0 : !need ? 1 : 2
+  const back = () => (step === 2 ? setNeed(false) : setLang(null))
+  const langLabel = LANGUAGES.find((l) => l.id === lang)?.label
+
   return (
     <div className="guest guest-center">
       <ThemeToggle className="guest-theme" />
-      <div className="welcome">
-        <GuestAvatar size={96} />
+      <div className="start">
+        <GuestAvatar size={64} />
         <p className="guest-pill">Guest demo · {GUEST_LIMITS.minutes} minutes</p>
-        <h1>Talk to Assisa like a bank customer.</h1>
-        <p className="welcome-lede">Explain a problem in your own words, by voice or by typing. Assisa fills in the bank’s complaint form for you, then checks it with you.</p>
-
-        <ol className="welcome-steps">
-          <li><b>1</b><span><strong>You explain</strong> what happened, the way you’d tell a person.</span></li>
-          <li><b>2</b><span><strong>Assisa fills the form</strong>, asking only for what’s missing.</span></li>
-          <li><b>3</b><span><strong>You check it</strong>, correct anything, and confirm.</span></li>
+        <ol className="start-steps" aria-label="Steps">
+          {['Language', 'What for', 'Situation'].map((label, i) => (
+            <li key={label} className={i < step ? 'is-done' : i === step ? 'is-now' : ''} aria-current={i === step ? 'step' : undefined}>
+              <span>{i < step ? '✓' : i + 1}</span>
+              {label}
+            </li>
+          ))}
         </ol>
 
-        <p className="welcome-pick">Pick a situation to play. We’ll give you made-up details to use.</p>
-        <div className="welcome-scenarios">
-          {SCENARIOS.map((s) => (
-            <button key={s.id} type="button" className="scenario" onClick={() => onStart(s)}>
-              <strong>{s.title}{s.pidgin && <span className="gr-tag">In Pidgin</span>}</strong>
-              <span>{s.story}</span>
-              <em>Start <ArrowIcon /></em>
-            </button>
-          ))}
-        </div>
-        <button type="button" className="link welcome-own" onClick={() => onStart(null)}>Or make up your own situation</button>
-        <p className="small muted welcome-note">Please don’t use your real name, phone or account number. Nothing you say is kept.</p>
+        <section key={step} className="start-step" aria-live="polite">
+          {step === 0 && (
+            <>
+              <h1>Which language will you speak?</h1>
+              <p className="start-lede">You’ll play a bank customer. Assisa fills the bank’s form as you talk.</p>
+              <div className="choices">
+                {LANGUAGES.map((l) => (
+                  <button key={l.id} type="button" className="choice" onClick={() => setLang(l.id)}>
+                    <span className="choice-text"><strong>{l.label}</strong><small>{l.note}</small></span>
+                    <ArrowIcon />
+                  </button>
+                ))}
+              </div>
+              <p className="start-soon"><span>Coming soon</span> {LANGUAGES_SOON.join(' · ')}</p>
+            </>
+          )}
+
+          {step === 1 && (
+            <>
+              <h1>What do you need help with?</h1>
+              <div className="choices">
+                <button type="button" className="choice" onClick={() => setNeed(true)}>
+                  <span className="choice-text"><strong>Make a complaint</strong><small>Money taken, a failed transfer, a double charge.</small></span>
+                  <ArrowIcon />
+                </button>
+              </div>
+              <p className="start-soon"><span>Coming soon</span> {NEEDS_SOON.join(' · ')}</p>
+            </>
+          )}
+
+          {step === 2 && lang && (
+            <>
+              <h1>Pick a situation to play.</h1>
+              <p className="start-lede">We’ll give you made-up details to use.</p>
+              <div className="choices choices-2">
+                {situationsFor(lang).map((s) => (
+                  <button key={s.id} type="button" className="choice" onClick={() => onStart(s, lang)}>
+                    <span className="choice-text"><strong>{s.title}</strong><small>{s.hint}</small></span>
+                    <ArrowIcon />
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="link start-own" onClick={() => onStart(null, lang)}>Or make up your own</button>
+            </>
+          )}
+        </section>
+
+        {step > 0 && (
+          <div className="start-picked">
+            <button type="button" className="link start-back" onClick={back}><ArrowIcon /> Back</button>
+            <span className="start-chips">
+              <button type="button" className="start-chip" onClick={() => { setNeed(false); setLang(null) }} title="Change language">{langLabel}</button>
+              {step > 1 && <button type="button" className="start-chip" onClick={() => setNeed(false)} title="Change">Complaint</button>}
+            </span>
+          </div>
+        )}
+        <p className="small muted start-note">Use made-up details only. Nothing you say is kept.</p>
       </div>
     </div>
   )
