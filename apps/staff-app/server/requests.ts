@@ -1,0 +1,305 @@
+// The staff console's saved requests: a small REST API (PRD v1.2 §19: the browser talks to a
+// documented service, never to the database).
+//
+//   GET    /api/requests            → { requests, storage }  your branch's requests, newest first
+//   POST   /api/requests            { request } → 201 { request }   a new request
+//   GET    /api/requests/:id        → { request }
+//   PATCH  /api/requests/:id        { change } → { request }   only the parts that changed
+//   DELETE /api/requests/:id        → { ok }   a draft only; its history stays
+//   GET    /api/requests/:id/audit  → { entries }  who did what, when (field names, never values)
+//
+// Who may use it: the staff console only (requestsAccess in voiceProxy.ts decides). Demo guests
+// ("Try the demo") never read or write staff requests. With staff accounts (STAFF_ACCOUNTS), the
+// signed-in staff member; without them, the demo sign-in, behind STAFF_PASSCODE, or with no passcode
+// set, from this machine only. Staff see and change their own branch's requests, managers every
+// branch's (canSeeBranch). Every change is checked against the request's shape: unknown fields are
+// refused.
+
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
+import { canSeeBranch, type StaffRole } from '../src/features/staff/access.ts'
+import { json, readBody } from './http.ts'
+import type { RequestStore, SavedRequest } from './requestStore.ts'
+
+export const MAX_BODY = 512 * 1024 // a long conversation is well under this
+const MAX_LIST = 500
+
+/** The staff member making the call: who they are, their branch, and what they may see. */
+export type Actor = { id: string; name: string; branch: string; access?: StaffRole }
+
+export type Access = {
+  /** "Try the demo": never allowed here. */
+  guest: boolean
+  /** A staff session; or, with the demo sign-in, the passcode (or this machine, with none set). */
+  allowed: boolean
+  /** Who is signed in, when known. */
+  actor?: Actor
+  /** What is needed when not allowed ("Staff sign-in needed"). */
+  needed?: string
+}
+
+/** With the demo sign-in (no staff accounts): which of the demo staff the console says is signed in. */
+export function demoActorOf(req: IncomingMessage): Actor | undefined {
+  const id = req.headers['x-assisa-staff-id']
+  const staff = typeof id === 'string' ? STAFF.find((s) => s.id === id) : undefined
+  return staff && { id: staff.id, name: staff.name, branch: staff.branch, access: staff.access }
+}
+
+// ── The request's shape ──
+// Each check returns what is wrong (with where), or null.
+
+type Check = (v: unknown, at: string) => string | null
+
+const plain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const text = (max: number): Check => (v, at) => (typeof v === 'string' && v.length <= max ? null : `${at} must be text of at most ${max} characters`)
+const number: Check = (v, at) => (typeof v === 'number' && Number.isFinite(v) ? null : `${at} must be a number`)
+const flag: Check = (v, at) => (typeof v === 'boolean' ? null : `${at} must be true or false`)
+const oneOf = (...options: string[]): Check => (v, at) => (typeof v === 'string' && options.includes(v) ? null : `${at} must be one of: ${options.join(', ')}`)
+const orNull = (check: Check): Check => (v, at) => (v === null ? null : check(v, at))
+const list = (max: number, item: Check): Check => (v, at) => {
+  if (!Array.isArray(v)) return `${at} must be a list`
+  if (v.length > max) return `${at} has more than ${max} items`
+  for (let i = 0; i < v.length; i++) {
+    const wrong = item(v[i], `${at}[${i}]`)
+    if (wrong) return wrong
+  }
+  return null
+}
+const shape = (fields: Record<string, Check>, required: string[] = []): Check => (v, at) => {
+  if (!plain(v)) return `${at} must be an object`
+  for (const key of Object.keys(v)) {
+    if (!(key in fields)) return `Unknown field: ${at}.${key}`
+    const wrong = fields[key](v[key], `${at}.${key}`)
+    if (wrong) return wrong
+  }
+  const missing = required.find((key) => !(key in v))
+  return missing ? `${at}.${missing} is missing` : null
+}
+
+const FIELD_KEYS = new Set(WORKFLOW.fields.map((f) => f.key))
+const fieldValue = shape(
+  {
+    value: text(4000),
+    source: oneOf('customer', 'ai-inferred', 'staff', 'system'),
+    confidence: number,
+    heard: text(1000),
+    checked: flag,
+    skipped: flag,
+    verified: flag,
+    corrected: flag,
+    title: text(60),
+    by: text(80),
+    at: number,
+  },
+  ['value', 'source', 'at'],
+)
+const values: Check = (v, at) => {
+  if (!plain(v)) return `${at} must be an object`
+  for (const key of Object.keys(v)) {
+    if (!FIELD_KEYS.has(key)) return `Unknown field: ${at}.${key}`
+    const wrong = fieldValue(v[key], `${at}.${key}`)
+    if (wrong) return wrong
+  }
+  return null
+}
+const STATUSES = ['draft', 'pending', 'submitted', 'rejected', 'failed', 'printed']
+
+/** Every part of a request that is saved, and what it may hold. `pending` (a message Assisa is still
+ *  reading) is never saved. */
+const FIELDS: Record<string, Check> = {
+  id: (v, at) => (typeof v === 'string' && /^AR-[A-Z0-9]{3,12}$/.test(v) ? null : `${at} must look like AR-XXXXXX`),
+  workflowId: oneOf(WORKFLOW.id),
+  branch: text(80),
+  staffName: text(80),
+  createdAt: number,
+  status: oneOf(...STATUSES),
+  phase: oneOf('greet', 'name', 'identity', 'other', 'story', 'ask', 'staff', 'readback', 'correct', 'confirmed', 'closed'),
+  asking: orNull(shape({ key: text(40), mode: oneOf('ask', 'check'), tries: number, fix: flag, resume: oneOf('story', 'name'), unsure: flag, prefill: text(200) }, ['key', 'mode'])),
+  chat: list(1000, shape({ id: number, from: oneOf('assistant', 'customer'), text: text(4000), at: number, readback: flag }, ['id', 'from', 'text', 'at'])),
+  otherService: text(400),
+  staffChecks: list(50, shape({ key: text(40), said: text(400), at: number }, ['key', 'at'])),
+  notice: orNull(shape({ choice: oneOf('voice-or-text', 'text-touch', 'staff-assisted'), at: number }, ['choice', 'at'])),
+  identity: shape(
+    { state: oneOf('not-checked', 'verified', 'not-verified', 'unavailable', 'needs-review'), ref: text(120), at: number, bankName: text(200), disputedName: text(200), disputes: number },
+    ['state'],
+  ),
+  narrative: text(20000),
+  unclearHeard: number,
+  quarantined: number,
+  values,
+  version: number,
+  confirmedVersion: orNull(number),
+  handoff: oneOf('sandbox', 'print'),
+  idempotencyKey: text(100),
+  reference: text(120),
+  referenceSource: oneOf('sandbox', 'staff'),
+  reason: text(1000),
+  audit: list(3000, shape({ at: number, actor: text(80), action: text(200), detail: text(1000) }, ['at', 'actor', 'action'])),
+  /** A synthetic example request (local use without storage). */
+  example: flag,
+}
+const REQUIRED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'status', 'phase', 'asking', 'chat', 'notice', 'identity', 'narrative', 'quarantined', 'values', 'version', 'confirmedVersion', 'handoff', 'idempotencyKey', 'audit']
+/** Set when the request is started, never changed after. */
+const FIXED = new Set(['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'idempotencyKey', 'example'])
+/** May be cleared by a change (sent as null). The others that allow null keep it as a value. */
+const CLEARABLE = new Set(['otherService', 'staffChecks', 'unclearHeard', 'reference', 'referenceSource', 'reason'])
+
+type Checked<T> = { ok: true; value: T } | { ok: false; error: string }
+
+/** A whole new request. */
+export function checkNew(body: unknown): Checked<SavedRequest> {
+  if (!plain(body)) return { ok: false, error: 'The request must be an object' }
+  const wrong = shape(FIELDS, REQUIRED)(body, 'request')
+  return wrong ? { ok: false, error: wrong } : { ok: true, value: body as SavedRequest }
+}
+
+/** A change to a request: only the parts that changed (null clears an optional one). */
+export function checkChange(body: unknown): Checked<Record<string, unknown>> {
+  if (!plain(body)) return { ok: false, error: 'The change must be an object' }
+  const keys = Object.keys(body)
+  if (!keys.length) return { ok: false, error: 'Nothing to change' }
+  for (const key of keys) {
+    if (!(key in FIELDS)) return { ok: false, error: `Unknown field: change.${key}` }
+    if (FIXED.has(key)) return { ok: false, error: `change.${key} can’t be changed` }
+    if (body[key] === null && CLEARABLE.has(key)) continue
+    const wrong = FIELDS[key](body[key], `change.${key}`)
+    if (wrong) return { ok: false, error: wrong }
+  }
+  return { ok: true, value: body }
+}
+
+/** Apply a checked change. */
+export function applyChange(request: SavedRequest, change: Record<string, unknown>): SavedRequest {
+  const next: SavedRequest = { ...request }
+  for (const [key, value] of Object.entries(change)) {
+    if (value === null && CLEARABLE.has(key)) delete next[key]
+    else next[key] = value
+  }
+  return next
+}
+
+/** Bookkeeping that changes with everything else; not worth a line in the history. */
+const QUIET = new Set(['version', 'audit', 'status'])
+
+/** The NAMES of what changed (never the values): `amount` as `values.amount`, the rest by name. */
+export function changedFields(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  const names: string[] = []
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (QUIET.has(key)) continue
+    if (key === 'values') {
+      const a = plain(before.values) ? before.values : {}
+      const b = plain(after.values) ? after.values : {}
+      for (const field of new Set([...Object.keys(a), ...Object.keys(b)])) if (!same(a[field], b[field])) names.push(`values.${field}`)
+    } else if (!same(before[key], after[key])) names.push(key)
+  }
+  return names
+}
+
+// ── The API ──
+
+const ROUTE = /^\/api\/requests(?:\/([^/]+))?(\/audit)?\/?$/
+
+/** Handles /api/requests…; false when the address isn't one of its own. */
+export function isRequestsPath(url: string) {
+  return ROUTE.test(url)
+}
+
+export async function handleRequests(store: RequestStore, access: Access, req: IncomingMessage, res: ServerResponse, url: string): Promise<void> {
+  res.setHeader('Cache-Control', 'no-store')
+  const route = url.match(ROUTE)
+  if (!route) return json(res, 404, { error: 'Not found' })
+  if (access.guest) return json(res, 403, { error: 'The demo doesn’t use saved requests' })
+  if (!access.allowed) return json(res, 401, { error: access.needed ?? 'Staff sign-in needed' })
+  const actor = access.actor
+  if (!actor) return json(res, 401, { error: 'Sign in to the staff console first' })
+  const who = { id: actor.id, name: actor.name }
+  const sees = (branch: unknown) => typeof branch === 'string' && canSeeBranch(actor, branch)
+  const id = route[1] ? decodeURIComponent(route[1]) : undefined
+  const method = req.method ?? 'GET'
+
+  const body = async (): Promise<unknown> => {
+    // Said to be too large: answered before reading it (a body that grows past the limit is cut off).
+    if (Number(req.headers['content-length']) > MAX_BODY) throw new BadInput(413, 'Too large')
+    const raw = await readBody(req, MAX_BODY).catch(() => undefined)
+    if (raw === undefined) throw new BadInput(413, 'Too large')
+    try {
+      return JSON.parse(raw.toString('utf8') || 'null')
+    } catch {
+      throw new BadInput(400, 'Not valid JSON')
+    }
+  }
+  /** A request this person may see, or nothing (another branch's is "not found", not "forbidden"). */
+  const own = async (id: string) => {
+    const r = await store.get(id)
+    return r && sees(r.branch) ? r : undefined
+  }
+
+  try {
+    if (!id) {
+      if (method === 'GET') {
+        const all = await store.list(MAX_LIST)
+        return json(res, 200, { requests: all.filter((r) => sees(r.branch)), storage: store.kind })
+      }
+      if (method === 'POST') {
+        const given = await body()
+        const checked = checkNew(plain(given) ? given.request : undefined)
+        if (!checked.ok) return json(res, 400, { error: checked.error })
+        const request = checked.value
+        if (!sees(request.branch)) return json(res, 403, { error: 'Requests can only be started for your own branch' })
+        if (request.example) return json(res, 400, { error: 'Example requests can’t be saved' })
+        if (await store.get(request.id)) return json(res, 409, { error: 'A request with this ID already exists' })
+        await store.put(request, { at: Date.now(), requestId: request.id, branch: request.branch, actor: who, action: 'created', status: { to: request.status } })
+        return json(res, 201, { request })
+      }
+      return json(res, 405, { error: 'GET or POST only' })
+    }
+
+    if (route[2]) {
+      if (method !== 'GET') return json(res, 405, { error: 'GET only' })
+      if (!(await own(id))) {
+        // A discarded draft has no request any more, but its history stays readable by its branch.
+        const entries = await store.history(id)
+        if (!entries.some((e) => e.action === 'discarded') || !entries.every((e) => sees(e.branch))) return json(res, 404, { error: 'Not found' })
+        return json(res, 200, { entries })
+      }
+      return json(res, 200, { entries: await store.history(id) })
+    }
+
+    const request = await own(id)
+    if (!request) return json(res, 404, { error: 'Not found' })
+    if (method === 'GET') return json(res, 200, { request })
+    if (method === 'PATCH') {
+      const given = await body()
+      const checked = checkChange(plain(given) ? given.change : undefined)
+      if (!checked.ok) return json(res, 400, { error: checked.error })
+      if (request.example) return json(res, 400, { error: 'Example requests can’t be changed' })
+      const next = applyChange(request, checked.value)
+      const fields = changedFields(request, next)
+      const status = next.status !== request.status ? { from: request.status, to: next.status } : undefined
+      if (!fields.length && !status && JSON.stringify(next) === JSON.stringify(request)) return json(res, 200, { request })
+      await store.put(next, { at: Date.now(), requestId: id, branch: request.branch, actor: who, action: 'changed', ...(fields.length ? { fields } : {}), ...(status ? { status } : {}) })
+      return json(res, 200, { request: next })
+    }
+    if (method === 'DELETE') {
+      if (request.status !== 'draft') return json(res, 409, { error: 'Only a draft can be discarded' })
+      if (request.example) return json(res, 400, { error: 'Example requests can’t be discarded' })
+      await store.remove(id, { at: Date.now(), requestId: id, branch: request.branch, actor: who, action: 'discarded', status: { from: 'draft', to: 'discarded' } })
+      return json(res, 200, { ok: true })
+    }
+    return json(res, 405, { error: 'GET, PATCH or DELETE only' })
+  } catch (e) {
+    if (e instanceof BadInput) return json(res, e.status, { error: e.message })
+    // The storage couldn't be reached: say so, so the console keeps the request on screen and retries.
+    console.error(`[requests] storage unavailable: ${e instanceof Error ? e.message : String(e)}`)
+    return json(res, 503, { error: 'Saved requests are unavailable right now' })
+  }
+}
+
+class BadInput extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}

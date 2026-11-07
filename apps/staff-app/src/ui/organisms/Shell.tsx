@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useStore, WARN_MS } from '../../app/store'
 import { useVoicePreload } from '../../features/voice/useVoice'
 import ThemeToggle from '../atoms/ThemeToggle'
+import { SaveBanner, SaveIndicator } from '../molecules/SaveState'
 
 /** "A. Johnson" → "AJ". */
 const initials = (name: string) =>
@@ -16,7 +17,14 @@ const initials = (name: string) =>
 export default function Shell({ children }: { children: ReactNode }) {
   // Start downloading the natural voice in the background as soon as staff sign in.
   useVoicePreload()
-  const { session, signOut, view, go, startRequest, remaining, requests } = useStore()
+  const { session, signOut, view, go, startRequest, remaining, requests, saving } = useStore()
+  // Changes the server doesn't have yet: signing out would clear them from this screen, so ask first.
+  const [confirmOut, setConfirmOut] = useState(false)
+  const atRisk = (saving.state === 'waiting' || saving.state === 'refused') && saving.unsaved > 0
+  const out = () => {
+    if (atRisk && !confirmOut) return setConfirmOut(true)
+    signOut()
+  }
   const draft = view.name === 'new' ? requests.find((r) => r.id === view.id) : undefined
   const nav = [
     { label: 'Dashboard', active: view.name === 'dashboard', onClick: () => go({ name: 'dashboard' }) },
@@ -37,6 +45,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             </button>
           ))}
         </nav>
+        <SaveIndicator />
         <div className="side-foot">
           <div className="side-actions">
             <ThemeToggle />
@@ -55,17 +64,23 @@ export default function Shell({ children }: { children: ReactNode }) {
               <span>{session.branch}</span>
               <span className={`staff-tag${session.email ? '' : ' is-demo'}`}>{!session.email ? 'Demo' : session.access === 'manager' ? 'Manager · all branches' : session.role}</span>
             </p>
-            <button type="button" className="ghost small-btn staff-out" onClick={() => signOut('Signed out. Drafts were cleared.')}>Sign out</button>
+            <button type="button" className="ghost small-btn staff-out" onClick={out}>{confirmOut && atRisk ? 'Sign out anyway' : 'Sign out'}</button>
           </header>
+        )}
+        {confirmOut && atRisk && (
+          <p className="out-warn" role="alert">
+            <b>{saving.unsaved === 1 ? 'One request has' : `${saving.unsaved} requests have`} changes that aren’t saved yet.</b> Signing out clears them from this screen. Stay signed in and they are saved as soon as the connection is back.
+          </p>
         )}
         <div className="proto-bar" role="note">
           <span className="mono">PROTOTYPE</span> Synthetic data and a mock bank system only. Nothing here is a real customer, request or reference.
         </div>
         {remaining <= WARN_MS && (
           <div className="timeout-bar" role="alert">
-            No activity for a while. You will be signed out in {Math.max(0, Math.ceil(remaining / 1000))}s and drafts will be cleared. Move the mouse or press a key to stay signed in.
+            No activity for a while. You will be signed out in {Math.max(0, Math.ceil(remaining / 1000))}s and this screen will be cleared. Move the mouse or press a key to stay signed in.
           </div>
         )}
+        <SaveBanner />
         <main className="main" id="main">{children}</main>
       </div>
     </div>

@@ -7,7 +7,8 @@ import type { Status } from '../../types'
 const FILTERS: (Status | 'all')[] = ['all', 'draft', 'pending', 'printed', 'failed', 'rejected', 'submitted']
 
 export default function RequestsScreen() {
-  const { requests, session } = useStore()
+  const { requests, session, saving } = useStore()
+  const loading = saving.state === 'loading' && !requests.length
   const [filter, setFilter] = useState<Status | 'all'>('all')
   const shown = [...requests].filter((r) => filter === 'all' || r.status === filter).sort((a, b) => b.createdAt - a.createdAt)
 
@@ -28,7 +29,7 @@ export default function RequestsScreen() {
         ))}
       </div>
       <section className="panel">
-        <RequestTable requests={shown} />
+        <RequestTable requests={shown} loading={loading} />
       </section>
     </>
   )

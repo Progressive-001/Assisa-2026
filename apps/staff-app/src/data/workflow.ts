@@ -1,4 +1,4 @@
-import type { Staff, Workflow } from '../types'
+import type { Staff, Workflow } from '../types.ts'
 
 // The one MVP workflow (PRD v1.2 §4). The exact complaint type is chosen with the pilot bank;
 // "unrecognised transaction" is the PRD's candidate, used here with synthetic data only.

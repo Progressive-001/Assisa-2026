@@ -10,6 +10,8 @@ let messageId = 1
 export function addMessages(r: AssistedRequest, from: ChatMessage['from'], texts: string[], readbackLast = false): AssistedRequest {
   if (!texts.length) return r
   const at = Date.now()
+  // After the next one in this conversation too: a saved one, loaded after a reload, has its own.
+  messageId = Math.max(messageId, (r.chat.at(-1)?.id ?? 0) + 1)
   const added = texts.map((text, i) => ({ id: messageId++, from, text, at, readback: readbackLast && i === texts.length - 1 ? true : undefined }))
   return { ...r, chat: [...r.chat, ...added] }
 }
