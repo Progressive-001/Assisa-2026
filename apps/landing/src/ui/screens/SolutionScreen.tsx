@@ -99,7 +99,7 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
       <PageSection
         kicker="In every sector"
         title="The same safeguards, everywhere."
-        lede={<>The full detail is on <Link className="inline-link" to="/security">Security &amp; privacy</Link>.</>}
+        lede={<>The full detail is on <Link className="inline-link" to="/security">Security</Link>.</>}
       >
         <Features columns={3} items={SAFEGUARDS} />
         <nav className="sector-links rv" aria-label="Other sectors">
@@ -121,7 +121,7 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
       <PageEnd
         next={
           isPilot
-            ? { title: 'Security & privacy', desc: 'What Assisa may do, and what it never touches.', to: '/security' }
+            ? { title: 'Security', desc: 'What Assisa may do with customer data, and what it never touches.', to: '/security' }
             : { title: 'Banking, the first pilot', desc: 'See how the first workflow is being proven.', to: '/solutions/banking' }
         }
         title={isPilot ? 'Map your first workflow.' : `Shape Assisa for ${solution.name.toLowerCase()}.`}

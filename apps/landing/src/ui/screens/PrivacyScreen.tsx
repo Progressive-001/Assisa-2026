@@ -272,14 +272,14 @@ export default function PrivacyScreen() {
             ))}
             <p className="pv-more">
               How Assisa will handle customer data in a pilot, from redaction to the audit trail, is on{' '}
-              <Link to="/security">Security &amp; privacy <ArrowIcon /></Link>
+              <Link to="/security">Security <ArrowIcon /></Link>
             </p>
           </div>
         </div>
       </section>
 
       <PageEnd
-        next={{ title: 'Security & privacy', desc: 'What Assisa may do, and what it never touches.', to: '/security' }}
+        next={{ title: 'Security', desc: 'What Assisa may do with customer data, and what it never touches.', to: '/security' }}
         title="A question about your details?"
         desc="Ask us. We would rather answer it before you need to."
         cta="Contact us"

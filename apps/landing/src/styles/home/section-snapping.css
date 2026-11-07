@@ -13,6 +13,11 @@ html {
 .page-anim > section.statement {
   scroll-snap-align: center;
 }
+/* The very bottom is a resting place too. Without it, stopping at the footer snapped the page back
+   up to the start of the last section. */
+footer {
+  scroll-snap-align: end;
+}
 #pilot-contact {
   scroll-margin-top: 40px;
 }
