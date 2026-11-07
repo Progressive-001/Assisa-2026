@@ -5,7 +5,7 @@ import { useStore } from '../../app/store'
 import { GUEST_LIMITS } from '../../features/guest/guest'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { checkOnboarding, START_WITH, submitOnboarding, type Onboarding } from '../../features/guest/onboarding'
-import { SCENARIOS, type Scenario } from '../../features/guest/scenarios'
+import { LANGUAGES, LANGUAGES_SOON, lineFor, NEEDS_SOON, SCENARIOS, situationsFor, storyFor, titleFor, type Lang, type Scenario } from '../../features/guest/scenarios'
 import { opaqueRef } from '../../features/request/fields'
 import type { AssistedRequest, Phase } from '../../types'
 import { readbackCard } from '../../features/assistant/agent'
@@ -19,7 +19,7 @@ import StaffView from '../molecules/StaffView'
 import DemoFeedback from '../molecules/DemoFeedback'
 
 // "Try the demo": a guest tries the real Assisa for a few minutes, as a bank customer with a
-// complaint, using made-up details. A welcome first (what happens, a situation to play), then the
+// complaint, using made-up details. Three quick choices first (language, what for, a situation), then the
 // chat with the bank's form filling itself beside it, then "Get started".
 
 /** Where "Back to the site" goes: the public site (the landing app). */
@@ -50,6 +50,7 @@ export default function GuestScreen() {
   const request = requests[0]
   const [stage, setStage] = useState<Stage>('welcome')
   const [scenario, setScenario] = useState<Scenario | null>(null)
+  const [lang, setLang] = useState<Lang>('english')
   const [tab, setTab] = useState<'chat' | 'form'>('chat')
   // Beside the chat: the bank's form, or what the bank's staff see.
   const [view, setView] = useState<'form' | 'staff'>('form')
@@ -122,7 +123,7 @@ export default function GuestScreen() {
     details: detailsFilled,
     messages: sent.length,
     seconds: Math.round(taken / 1000),
-    situation: scenario?.title ?? 'Their own situation',
+    situation: (scenario?.title ?? 'Their own situation') + (lang === 'pidgin' ? ' (in Pidgin)' : ''),
   }
   const feedback = <DemoFeedback demo={facts} sent={feedbackSent} onSent={() => setFeedbackSent(true)} />
 
@@ -137,8 +138,10 @@ export default function GuestScreen() {
   if (stage === 'welcome') {
     return (
       <Welcome
-        onStart={(s) => {
+        request={request}
+        onStart={(s, l) => {
           setScenario(s)
+          setLang(l)
           setStage('try')
         }}
       />
@@ -198,12 +201,12 @@ export default function GuestScreen() {
       <div className={`guest-body show-${tab}`}>
         <div className="guest-chat">
           {/* On a phone, the situation sits above the chat; on a wide screen, beside it (above the form). */}
-          {scenario && <Situation scenario={scenario} where="in-chat" request={request} locked={over} onSay={sayForMe} />}
+          {scenario && <Situation scenario={scenario} lang={lang} where="in-chat" request={request} locked={over} onSay={sayForMe} />}
           <ChatPanel request={request} locked={over} outbox={outbox} />
         </div>
         <div className="scroll-wrap guest-form-wrap">
           <aside ref={formArea} className="guest-form" aria-label="The bank’s form, filling itself as you talk">
-            {scenario && <Situation scenario={scenario} where="in-form" request={request} locked={over} onSay={sayForMe} />}
+            {scenario && <Situation scenario={scenario} lang={lang} where="in-form" request={request} locked={over} onSay={sayForMe} />}
             <div className="gf-head">
               <p className="guest-form-label">
                 <span className="gf-spark" aria-hidden="true">✦</span>
@@ -251,24 +254,25 @@ export default function GuestScreen() {
  * Tap-to-try: when Assisa is ready for it, the try-saying line, or the detail she has just asked
  * for, becomes a button that sends it for the guest (as if typed; it counts as a message).
  */
-function Situation({ scenario, where, request, locked, onSay }: {
-  scenario: Scenario; where: 'in-chat' | 'in-form'; request: AssistedRequest; locked: boolean; onSay: (text: string) => void
+function Situation({ scenario, lang, where, request, locked, onSay }: {
+  scenario: Scenario; lang: Lang; where: 'in-chat' | 'in-form'; request: AssistedRequest; locked: boolean; onSay: (text: string) => void
 }) {
   const busy = locked || !!request.pending
+  const line = lineFor(scenario, lang)
   const storyNow = !busy && request.phase === 'story'
   const askedKey = request.phase === 'name' ? 'customerName' : request.phase === 'ask' && request.asking?.mode === 'ask' ? request.asking.key : undefined
   return (
     // On a phone, the story and "try saying" fold away once the story has been told (the chat
     // needs the room); the details stay, for answering Assisa's questions.
     <details className={'guest-role ' + where + (['greet', 'name', 'story'].includes(request.phase) ? '' : ' is-later')} open>
-      <summary><b>Your situation</b> <span className="muted">· {scenario.title}</span>{scenario.pidgin && <span className="gr-tag">In Pidgin</span>}</summary>
-      <p>{scenario.story}</p>
+      <summary><b>Your situation</b> <span className="muted">· {titleFor(scenario, lang)}</span>{lang === 'pidgin' && <span className="gr-tag">In Pidgin</span>}</summary>
+      <p>{storyFor(scenario, lang)}</p>
       {storyNow ? (
-        <button type="button" className="gr-try gr-try-btn" onClick={() => onSay(scenario.tryLine)}>
-          <span className="gr-try-k">Tap to say</span> “{scenario.tryLine}”
+        <button type="button" className="gr-try gr-try-btn" onClick={() => onSay(line)}>
+          <span className="gr-try-k">Tap to say</span> “{line}”
         </button>
       ) : (
-        <p className="gr-try"><span className="muted">Try saying:</span> “{scenario.tryLine}”</p>
+        <p className="gr-try"><span className="muted">Try saying:</span> “{line}”</p>
       )}
       <dl className="gr-details">
         {scenario.details.map((d) => {
@@ -393,35 +397,187 @@ function FeedbackDialog({ children, sent, onClose }: { children: ReactNode; sent
   )
 }
 
-/** The first screen: what happens, and a situation to play (with made-up details). */
-function Welcome({ onStart }: { onStart: (scenario: Scenario | null) => void }) {
+/** The three choices before the demo, in order. */
+const START_STEPS = ['Language', 'What for', 'Situation'] as const
+
+/**
+ * The first screen: three quick choices, one at a time (which language, what for, which situation),
+ * so a guest reads one short question at a time. Beside it (on a wide screen), "Your demo" fills in
+ * with each pick, and a still picture shows what Assisa does: your words become the bank's form.
+ */
+function Welcome({ request, onStart }: { request: AssistedRequest; onStart: (scenario: Scenario | null, lang: Lang) => void }) {
+  const [lang, setLang] = useState<Lang | null>(null)
+  const [formOpen, setFormOpen] = useState(false)
+  const closeForm = useCallback(() => setFormOpen(false), [])
+  const [need, setNeed] = useState(false) // a complaint: the only thing the demo does for now
+  const step = !lang ? 0 : !need ? 1 : 2
+  const goTo = (i: number) => {
+    if (i < 2) setNeed(false)
+    if (i < 1) setLang(null)
+  }
+  const langLabel = LANGUAGES.find((l) => l.id === lang)?.label
+  const picks = [langLabel, need ? 'A complaint' : undefined]
+  const sample = SCENARIOS[0]
+
   return (
     <div className="guest guest-center">
       <ThemeToggle className="guest-theme" />
-      <div className="welcome">
-        <GuestAvatar size={96} />
-        <p className="guest-pill">Guest demo · {GUEST_LIMITS.minutes} minutes</p>
-        <h1>Talk to Assisa like a bank customer.</h1>
-        <p className="welcome-lede">Explain a problem in your own words, by voice or by typing. Assisa fills in the bank’s complaint form for you, then checks it with you.</p>
+      <div className="start">
+        <aside className="start-side" aria-label="Your demo">
+          <div className="ss-who">
+            <GuestAvatar size={46} />
+            <div>
+              <p className="ss-k">Guest demo · {GUEST_LIMITS.minutes} minutes</p>
+              <p className="ss-v">You play a bank customer</p>
+            </div>
+          </div>
 
-        <ol className="welcome-steps">
-          <li><b>1</b><span><strong>You explain</strong> what happened, the way you’d tell a person.</span></li>
-          <li><b>2</b><span><strong>Assisa fills the form</strong>, asking only for what’s missing.</span></li>
-          <li><b>3</b><span><strong>You check it</strong>, correct anything, and confirm.</span></li>
-        </ol>
+          <ol className="ss-plan">
+            {START_STEPS.map((label, i) => (
+              <li key={label} className={i < step ? 'is-done' : i === step ? 'is-now' : ''}>
+                <span className="ss-n">{i < step ? '✓' : i + 1}</span>
+                <span className="ss-label">{label}</span>
+                {i < step ? (
+                  <button type="button" className="ss-pick" onClick={() => goTo(i)} title="Change">{picks[i]} <span>Change</span></button>
+                ) : (
+                  <span className="ss-wait">{i === step ? 'Now' : ''}</span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </aside>
 
-        <p className="welcome-pick">Pick a situation to play. We’ll give you made-up details to use.</p>
-        <div className="welcome-scenarios">
-          {SCENARIOS.map((s) => (
-            <button key={s.id} type="button" className="scenario" onClick={() => onStart(s)}>
-              <strong>{s.title}{s.pidgin && <span className="gr-tag">In Pidgin</span>}</strong>
-              <span>{s.story}</span>
-              <em>Start <ArrowIcon /></em>
-            </button>
-          ))}
+        <div className="start-main">
+          <div className="start-bar" role="progressbar" aria-label="Steps" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step + 1}>
+            <p>Step {step + 1} of 3 · {START_STEPS[step]}</p>
+            <span>{START_STEPS.map((label, i) => <i key={label} className={i <= step ? 'is-on' : ''} />)}</span>
+          </div>
+
+          <section key={step} className="start-step" aria-live="polite">
+            {step === 0 && (
+              <>
+                <h1>Which language will you speak?</h1>
+                <div className="choices">
+                  {LANGUAGES.map((l) => (
+                    <button key={l.id} type="button" className="choice" onClick={() => setLang(l.id)}>
+                      <span className="choice-mark">{l.id === 'english' ? 'EN' : 'PG'}</span>
+                      <span className="choice-text"><strong>{l.label}</strong><small>{l.note}</small></span>
+                      <ArrowIcon />
+                    </button>
+                  ))}
+                  {LANGUAGES_SOON.map((l) => (
+                    <button key={l.label} type="button" className="choice is-soon" disabled>
+                      <span className="choice-mark">{l.mark}</span>
+                      <span className="choice-text"><strong>{l.label}</strong><small>Not in the demo yet.</small></span>
+                      <span className="choice-soon">Coming soon</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {step === 1 && (
+              <>
+                <h1>What do you need help with?</h1>
+                <div className="choices">
+                  <button type="button" className="choice" onClick={() => setNeed(true)}>
+                    <span className="choice-mark">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /><path d="M12 8v4M12 15.5v.5" /></svg>
+                    </span>
+                    <span className="choice-text"><strong>Make a complaint</strong><small>Money taken, a failed transfer, a double charge.</small></span>
+                    <ArrowIcon />
+                  </button>
+                  {NEEDS_SOON.map((n) => (
+                    <button key={n.label} type="button" className="choice is-soon" disabled>
+                      <span className="choice-mark">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={n.icon} /></svg>
+                      </span>
+                      <span className="choice-text"><strong>{n.label}</strong><small>{n.note}</small></span>
+                      <span className="choice-soon">Coming soon</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {step === 2 && lang && (
+              <>
+                <h1>Pick a situation to play.</h1>
+                <p className="start-lede">We’ll give you made-up details to use.</p>
+                <div className={`choices ${situationsFor(lang).length === 3 ? 'choices-3' : 'choices-2'}`}>
+                  {situationsFor(lang).map((s) => (
+                    <button key={s.id} type="button" className="choice choice-case" onClick={() => onStart(s, lang)}>
+                      <span className="choice-amt">{s.amount}</span>
+                      <strong>{titleFor(s, lang)}</strong>
+                      <ArrowIcon />
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="link start-own" onClick={() => onStart(null, lang)}>Or make up your own</button>
+              </>
+            )}
+          </section>
+
+          {step > 0 && (
+            <div className="start-picked">
+              <button type="button" className="link start-back" onClick={() => goTo(step - 1)}><ArrowIcon /> Back</button>
+              <span className="start-chips">
+                {picks.slice(0, step).map((p, i) => <button key={i} type="button" className="start-chip" onClick={() => goTo(i)} title="Change">{p}</button>)}
+              </span>
+            </div>
+          )}
+          <p className="small muted start-note">Use made-up details only. Nothing you say is kept.</p>
         </div>
-        <button type="button" className="link welcome-own" onClick={() => onStart(null)}>Or make up your own situation</button>
-        <p className="small muted welcome-note">Please don’t use your real name, phone or account number. Nothing you say is kept.</p>
+
+        {/* What you'll fill: a picture of Assisa at work, then (once a complaint is picked) the form itself */}
+        <aside className="start-form" aria-label="Your form">
+          {step < 2 ? (
+            <figure className="ss-preview" aria-hidden="true">
+              <p className="ss-bubble">“{lineFor(sample, lang ?? 'english')}”</p>
+              <svg className="ss-flow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v16M6 14l6 6 6-6" /></svg>
+              <div className="ss-form">
+                <p className="ss-form-t">Customer complaint form</p>
+                <div><span>What happened</span><b>Transfer not received</b><i>Assisa</i></div>
+                <div><span>Amount</span><b>{sample.amount}</b><i>Assisa</i></div>
+              </div>
+              <figcaption>You talk. Assisa fills the bank’s form.</figcaption>
+            </figure>
+          ) : (
+            // A complaint chosen: the bank's own form, blank, as if picked up at the counter.
+            <div className="ss-yourform">
+              <p className="ss-k">Your form</p>
+              <p className="ss-v">Customer complaint form</p>
+              <p className="ss-note">The bank’s own form. Assisa fills it in as you talk.</p>
+              <div className="ss-paper" onClick={() => setFormOpen(true)}>
+                <div className="ss-paper-page" inert><ComplaintForm request={request} mode="print" /></div>
+                <button type="button" className="ss-paper-open" onClick={() => setFormOpen(true)}>See the whole form</button>
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+      {formOpen && <FormDialog request={request} onClose={closeForm} />}
+    </div>
+  )
+}
+
+/** The whole blank form, at full size: what the customer would pick up at the counter. */
+function FormDialog({ request, onClose }: { request: AssistedRequest; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => closeRef.current?.focus({ preventScroll: true }), [])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="ge-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="ge-card form-dialog" role="dialog" aria-modal="true" aria-label="Customer complaint form">
+        <button ref={closeRef} type="button" className="fb-close" onClick={onClose} aria-label="Close">×</button>
+        <h2>Customer complaint form</h2>
+        <p className="muted">This is the form you’ll fill. You won’t type into it: Assisa fills it in as you talk, then checks it with you.</p>
+        <div className="form-dialog-page"><PrintSheet request={request} /></div>
+        <button type="button" className="primary form-dialog-ok" onClick={onClose}>Got it</button>
       </div>
     </div>
   )
