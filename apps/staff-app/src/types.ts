@@ -100,7 +100,9 @@ export type Asking = { key: string; mode: 'ask' | 'check'; tries?: number; fix?:
   /** The customer said they're not sure; the options were offered once. */
   unsure?: boolean
   /** Put in the typing box for the customer to correct (after listening missed their name twice). */
-  prefill?: string }
+  prefill?: string
+  /** How many times the customer has said the value read back to them was wrong. */
+  misses?: number }
 
 export type ChatMessage = {
   id: number

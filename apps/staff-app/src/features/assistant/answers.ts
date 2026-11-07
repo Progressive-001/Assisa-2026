@@ -44,6 +44,16 @@ function masked(def: FieldDef, value: string, full: string): string {
   return full
 }
 
+/** An email spelled out for the voice, so someone who can't read the screen can check it by ear:
+ *  "ade.221@gmail.com" → "A, D, E, dot, 2, 2, 1, at gmail dot com". The part before the @ letter
+ *  by letter (that's where mistakes hide); the provider as words. */
+export function spellEmail(email: string): string {
+  const [local, domain] = email.toLowerCase().split('@')
+  const MARKS: Record<string, string> = { '.': 'dot', _: 'underscore', '-': 'dash', '+': 'plus' }
+  const letters = [...(local ?? '')].map((c) => MARKS[c] ?? c.toUpperCase()).join(', ')
+  return domain ? `${letters}, at ${domain.split('.').join(' dot ')}` : letters
+}
+
 export function sayValue(def: FieldDef, value: string): string | undefined {
   if (def.spoken === 'omit') return undefined
   if (def.spoken === 'masked') return `ending in ${value.replace(/\D/g, '').slice(-4)}`
