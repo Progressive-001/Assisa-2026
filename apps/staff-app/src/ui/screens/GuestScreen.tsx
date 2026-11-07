@@ -445,30 +445,6 @@ function Welcome({ request, onStart }: { request: AssistedRequest; onStart: (sce
               </li>
             ))}
           </ol>
-
-          {step < 2 ? (
-            <figure className="ss-preview" aria-hidden="true">
-              <p className="ss-bubble">“{lineFor(sample, lang ?? 'english')}”</p>
-              <svg className="ss-flow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v16M6 14l6 6 6-6" /></svg>
-              <div className="ss-form">
-                <p className="ss-form-t">Customer complaint form</p>
-                <div><span>What happened</span><b>Transfer not received</b><i>Assisa</i></div>
-                <div><span>Amount</span><b>{sample.amount}</b><i>Assisa</i></div>
-              </div>
-              <figcaption>You talk. Assisa fills the bank’s form.</figcaption>
-            </figure>
-          ) : (
-            // A complaint chosen: the bank's own form, blank, as if picked up at the counter.
-            <div className="ss-yourform">
-              <p className="ss-k">Your form</p>
-              <p className="ss-v">Customer complaint form</p>
-              <p className="ss-note">The bank’s own form. Assisa fills it in as you talk.</p>
-              <div className="ss-paper" onClick={() => setFormOpen(true)}>
-                <div className="ss-paper-page" inert><ComplaintForm request={request} mode="print" /></div>
-                <button type="button" className="ss-paper-open" onClick={() => setFormOpen(true)}>See the whole form</button>
-              </div>
-            </div>
-          )}
         </aside>
 
         <div className="start-main">
@@ -528,7 +504,7 @@ function Welcome({ request, onStart }: { request: AssistedRequest; onStart: (sce
               <>
                 <h1>Pick a situation to play.</h1>
                 <p className="start-lede">We’ll give you made-up details to use.</p>
-                <div className="choices choices-2">
+                <div className={`choices ${situationsFor(lang).length === 3 ? 'choices-3' : 'choices-2'}`}>
                   {situationsFor(lang).map((s) => (
                     <button key={s.id} type="button" className="choice choice-case" onClick={() => onStart(s, lang)}>
                       <span className="choice-amt">{s.amount}</span>
@@ -552,6 +528,33 @@ function Welcome({ request, onStart }: { request: AssistedRequest; onStart: (sce
           )}
           <p className="small muted start-note">Use made-up details only. Nothing you say is kept.</p>
         </div>
+
+        {/* What you'll fill: a picture of Assisa at work, then (once a complaint is picked) the form itself */}
+        <aside className="start-form" aria-label="Your form">
+          {step < 2 ? (
+            <figure className="ss-preview" aria-hidden="true">
+              <p className="ss-bubble">“{lineFor(sample, lang ?? 'english')}”</p>
+              <svg className="ss-flow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v16M6 14l6 6 6-6" /></svg>
+              <div className="ss-form">
+                <p className="ss-form-t">Customer complaint form</p>
+                <div><span>What happened</span><b>Transfer not received</b><i>Assisa</i></div>
+                <div><span>Amount</span><b>{sample.amount}</b><i>Assisa</i></div>
+              </div>
+              <figcaption>You talk. Assisa fills the bank’s form.</figcaption>
+            </figure>
+          ) : (
+            // A complaint chosen: the bank's own form, blank, as if picked up at the counter.
+            <div className="ss-yourform">
+              <p className="ss-k">Your form</p>
+              <p className="ss-v">Customer complaint form</p>
+              <p className="ss-note">The bank’s own form. Assisa fills it in as you talk.</p>
+              <div className="ss-paper" onClick={() => setFormOpen(true)}>
+                <div className="ss-paper-page" inert><ComplaintForm request={request} mode="print" /></div>
+                <button type="button" className="ss-paper-open" onClick={() => setFormOpen(true)}>See the whole form</button>
+              </div>
+            </div>
+          )}
+        </aside>
       </div>
       {formOpen && <FormDialog request={request} onClose={closeForm} />}
     </div>

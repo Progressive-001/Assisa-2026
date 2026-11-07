@@ -4,21 +4,54 @@
 .guest-center:has(> .start) {
   align-content: start;
 }
+/* Two columns (your picks and the form on the left, the question on the right); three on a
+   wide screen, with the form large on the right. */
 .start {
   align-self: start;
   margin-top: clamp(0px, 6vh, 72px);
-  width: min(1040px, 100%);
+  width: min(1520px, 100%);
   display: grid;
   grid-template-columns: 340px minmax(0, 1fr);
-  gap: 32px;
+  grid-template-areas: "side main" "form main";
+  gap: 16px 32px;
   align-items: start;
   text-align: left;
+}
+.start-side {
+  grid-area: side;
+}
+.start-main {
+  grid-area: main;
+}
+.start-form {
+  grid-area: form;
+  padding: 22px;
+  border-radius: var(--radius-cards);
+  background: var(--color-carbon);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+/* The picture sits straight on the card, not in a box of its own */
+.start-form > .ss-preview {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+@media (min-width: 1360px) {
+  .start {
+    grid-template-columns: 300px minmax(0, 1fr) 440px;
+    grid-template-areas: "side main form";
+  }
+  .start-form .ss-paper {
+    height: 560px;
+  }
+  /* 600px of paper in the wider column */
+  .start-form .ss-paper-page {
+    zoom: 0.66;
+  }
 }
 
 /* Your demo */
 .start-side {
-  position: sticky;
-  top: 24px;
   display: grid;
   gap: 18px;
   padding: 22px;
@@ -327,6 +360,9 @@
 .choices-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.choices-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .choice {
   display: flex;
   align-items: center;
@@ -482,13 +518,17 @@
   .start {
     margin-top: 0;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "side" "form" "main";
     gap: 18px;
   }
-  .start-side {
-    position: static;
+  .start-side,
+  .start-form {
     padding: 0;
     background: none;
     box-shadow: none;
+  }
+  .start-form:has(> .ss-preview) {
+    display: none;
   }
   .ss-plan,
   .ss-preview {
@@ -537,7 +577,8 @@
   .start-chips {
     display: flex;
   }
-  .choices-2 {
+  .choices-2,
+  .choices-3 {
     grid-template-columns: minmax(0, 1fr);
   }
   .choice-case {
