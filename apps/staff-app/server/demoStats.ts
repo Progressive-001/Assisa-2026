@@ -2,7 +2,7 @@
 // and what their feedback says, so we can see whether Assisa solves the problem.
 //
 // Counts only. A demo is known by a random id made in the visitor's browser for that one demo, and a
-// person by a short one-way hash of their address (as for the limits): never an address, a name, or
+// person by a short keyed one-way code of their address (as for the limits): never an address, a name, or
 // anything said. Kept in the shared counters (Upstash), so restarts don't lose them; without Upstash,
 // in memory. Counts from this machine (a laptop) are kept apart from the live site's.
 //
@@ -18,7 +18,9 @@ export type DemoStep = (typeof DEMO_STEPS)[number]
 const DAY = 24 * 60 * 60
 const KEEP_DAYS = 400 * DAY // daily counts: over a year
 const ALWAYS = 3 * 365 * DAY // all-time totals: numbers only, nothing about a person
-const PERSON = 365 * DAY // the one-way code that counts each person once
+// The keyed one-way code that counts each person once. (Codes made before the key were kept as
+// "person:"; scripts/tidy-visitor-codes.mjs removes them.)
+const PERSON = 365 * DAY
 
 /** Where a count lives: the live site's counts, or this machine's (kept apart). */
 export type Space = 'demo' | 'demo-local'
@@ -38,8 +40,8 @@ export async function noteStep(counters: Counters, space: Space, demo: unknown, 
   if (step === 'hello') {
     const person = visitorKey(visitor)
     counts.push(
-      counters.add(`assisa:${space}:person-day:${date}:${person}`, 2 * DAY).then((n) => (n === 1 ? counters.add(`assisa:${space}:day:${date}:people`, KEEP_DAYS) : n)),
-      counters.add(`assisa:${space}:person:${person}`, PERSON).then((n) => (n === 1 ? counters.add(`assisa:${space}:all:people`, ALWAYS) : n)),
+      counters.add(`assisa:${space}:visitor-day:${date}:${person}`, 2 * DAY).then((n) => (n === 1 ? counters.add(`assisa:${space}:day:${date}:people`, KEEP_DAYS) : n)),
+      counters.add(`assisa:${space}:visitor:${person}`, PERSON).then((n) => (n === 1 ? counters.add(`assisa:${space}:all:people`, ALWAYS) : n)),
     )
   }
   await Promise.all(counts)
