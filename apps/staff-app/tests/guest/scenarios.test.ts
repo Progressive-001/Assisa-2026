@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AssistedRequest, FieldValue } from '../../src/types'
 import { respond } from '../../src/features/assistant/agent'
-import { lineFor, SCENARIOS, situationsFor } from '../../src/features/guest/scenarios'
+import { lineFor, SCENARIOS, situationsFor, storyFor, titleFor } from '../../src/features/guest/scenarios'
 
 const v = (value: string): FieldValue => ({ value, source: 'customer', at: 1 })
 const atStory = (name: string) => ({ phase: 'story', values: { customerName: v(name) }, asking: null, chat: [] }) as unknown as AssistedRequest
@@ -38,8 +38,19 @@ describe('demo situations', () => {
     expect(situationsFor('pidgin').map((s) => s.id)).toEqual(['pidgin', 'transfer', 'twice', 'atm'])
     expect(lineFor(SCENARIOS[0], 'english')).toBe(SCENARIOS[0].tryLine)
   })
-  it('the amount on each card is the one in its story', () => {
-    for (const s of SCENARIOS) expect(s.story).toContain(s.amount)
+  it('the amount on each card is the one in its story, in both languages', () => {
+    for (const s of SCENARIOS) {
+      expect(s.story).toContain(s.amount)
+      expect(storyFor(s, 'pidgin')).toContain(s.amount)
+    }
+  })
+  it('in Pidgin, every situation has a Pidgin title and story', () => {
+    for (const s of situationsFor('pidgin')) {
+      if (s.pidgin) continue // written in Pidgin already
+      expect(titleFor(s, 'pidgin')).not.toBe(s.title)
+      expect(storyFor(s, 'pidgin')).not.toBe(s.story)
+    }
+    expect(titleFor(SCENARIOS[0], 'english')).toBe(SCENARIOS[0].title)
   })
   it('every situation has the details Assisa asks for', () => {
     for (const s of SCENARIOS) expect(s.details.map((d) => d.label)).toEqual(['Name', 'Phone', 'Account', 'Address'])

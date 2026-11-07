@@ -5,7 +5,7 @@ import { useStore } from '../../app/store'
 import { GUEST_LIMITS } from '../../features/guest/guest'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { checkOnboarding, START_WITH, submitOnboarding, type Onboarding } from '../../features/guest/onboarding'
-import { LANGUAGES, LANGUAGES_SOON, lineFor, NEEDS_SOON, SCENARIOS, situationsFor, type Lang, type Scenario } from '../../features/guest/scenarios'
+import { LANGUAGES, LANGUAGES_SOON, lineFor, NEEDS_SOON, SCENARIOS, situationsFor, storyFor, titleFor, type Lang, type Scenario } from '../../features/guest/scenarios'
 import { opaqueRef } from '../../features/request/fields'
 import type { AssistedRequest, Phase } from '../../types'
 import { readbackCard } from '../../features/assistant/agent'
@@ -123,7 +123,7 @@ export default function GuestScreen() {
     details: detailsFilled,
     messages: sent.length,
     seconds: Math.round(taken / 1000),
-    situation: scenario?.title ?? 'Their own situation',
+    situation: (scenario?.title ?? 'Their own situation') + (lang === 'pidgin' ? ' (in Pidgin)' : ''),
   }
   const feedback = <DemoFeedback demo={facts} sent={feedbackSent} onSent={() => setFeedbackSent(true)} />
 
@@ -264,8 +264,8 @@ function Situation({ scenario, lang, where, request, locked, onSay }: {
     // On a phone, the story and "try saying" fold away once the story has been told (the chat
     // needs the room); the details stay, for answering Assisa's questions.
     <details className={'guest-role ' + where + (['greet', 'name', 'story'].includes(request.phase) ? '' : ' is-later')} open>
-      <summary><b>Your situation</b> <span className="muted">· {scenario.title}</span>{lang === 'pidgin' && <span className="gr-tag">In Pidgin</span>}</summary>
-      <p>{scenario.story}</p>
+      <summary><b>Your situation</b> <span className="muted">· {titleFor(scenario, lang)}</span>{lang === 'pidgin' && <span className="gr-tag">In Pidgin</span>}</summary>
+      <p>{storyFor(scenario, lang)}</p>
       {storyNow ? (
         <button type="button" className="gr-try gr-try-btn" onClick={() => onSay(line)}>
           <span className="gr-try-k">Tap to say</span> “{line}”
@@ -516,7 +516,7 @@ function Welcome({ onStart }: { onStart: (scenario: Scenario | null, lang: Lang)
                   {situationsFor(lang).map((s) => (
                     <button key={s.id} type="button" className="choice choice-case" onClick={() => onStart(s, lang)}>
                       <span className="choice-amt">{s.amount}</span>
-                      <strong>{s.title}</strong>
+                      <strong>{titleFor(s, lang)}</strong>
                       <ArrowIcon />
                     </button>
                   ))}
