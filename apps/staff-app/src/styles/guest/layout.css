@@ -387,6 +387,39 @@
   color: var(--color-fog);
   font-size: 14px;
 }
+/* The end, in two steps: the quick questions, then the result */
+.ge-step {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-fog);
+}
+.ge-askcard h2 {
+  padding: 0 24px;
+}
+.ge-askcard .fb {
+  width: 100%;
+}
+.ge-skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 14px;
+}
+.ge-skip .arrow-icon {
+  width: 15px;
+  height: 15px;
+}
+.ge-thanks {
+  padding: 6px 14px;
+  border-radius: var(--radius-pills);
+  background: var(--accent-tint-2);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 510;
+}
 .guest-endbar {
   position: fixed;
   left: 50%;

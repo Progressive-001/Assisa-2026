@@ -233,6 +233,7 @@ export default function GuestScreen() {
           messages={sent.length}
           taken={taken}
           feedback={feedback}
+          feedbackSent={feedbackSent}
           onStart={() => setStage('onboarding')}
           onClose={closeEnd}
         />
@@ -299,23 +300,49 @@ function Situation({ scenario, lang, where, request, locked, onSay }: {
 const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`
 
 /** The end of the demo: what the guest just did, what Assisa made of their words, and one clear next step. */
-function DemoComplete({ request, finished, details, messages, taken, feedback, onStart, onClose }: {
-  request: AssistedRequest; finished: boolean; details: number; messages: number; taken: number; feedback: ReactNode; onStart: () => void; onClose: () => void
+/**
+ * The end of the demo, in two short steps: first a few quick questions (while it's fresh; easy to
+ * skip, and skipped if they already gave feedback), then the result and one clear next step.
+ */
+function DemoComplete({ request, finished, details, messages, taken, feedback, feedbackSent, onStart, onClose }: {
+  request: AssistedRequest; finished: boolean; details: number; messages: number; taken: number; feedback: ReactNode; feedbackSent: boolean; onStart: () => void; onClose: () => void
 }) {
+  const [sentBefore] = useState(feedbackSent)
+  const [skipped, setSkipped] = useState(false)
+  // Sending the feedback moves straight on to the result.
+  const showResult = skipped || feedbackSent
+  const closeRef = useRef<HTMLButtonElement>(null)
   // What Assisa took from the guest's own words (private details masked, as in the read-back).
   const words = readbackCard(request.values).filter((row) => row.display && request.values[row.key]?.source !== 'staff').slice(0, 8)
   const startRef = useRef<HTMLButtonElement>(null)
-  // Focus the main button without scrolling past the feedback questions above it.
-  useEffect(() => startRef.current?.focus({ preventScroll: true }), [])
+  // Focus the close button on the questions, and the main button on the result.
+  useEffect(() => (showResult ? startRef : closeRef).current?.focus({ preventScroll: true }), [showResult])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
+  if (!showResult) {
+    return (
+      <div className="ge-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+        <div className="ge-card ge-askcard" role="dialog" aria-modal="true" aria-labelledby="ge-title">
+          <button ref={closeRef} type="button" className="fb-close" onClick={onClose} aria-label="Close">×</button>
+          <p className="ge-step">Step 1 of 2</p>
+          <p className="guest-pill">{finished ? 'Demo complete' : 'Time’s up'}</p>
+          <h2 id="ge-title">{finished ? 'Done! One quick question first.' : 'Time’s up. One quick question first.'}</h2>
+          <p className="ge-lede">It helps us make Assisa better. Your result is next.</p>
+          {feedback}
+          <button type="button" className="link ge-skip" onClick={() => setSkipped(true)}>Skip to your result <ArrowIcon /></button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="ge-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="ge-card" role="dialog" aria-modal="true" aria-labelledby="ge-title">
+        {!sentBefore && <p className="ge-step">Step 2 of 2</p>}
         <div className="ge-badge-row">
           <span className="ge-avatar">
             <GuestAvatar size={64} />
@@ -340,7 +367,7 @@ function DemoComplete({ request, finished, details, messages, taken, feedback, o
           <div><dt>Time</dt><dd>{mmss(taken)}</dd></div>
         </dl>
 
-        {feedback}
+        {feedbackSent && !sentBefore && <p className="ge-thanks" role="status"><span aria-hidden="true">✓</span> Thanks for your feedback.</p>}
 
         {words.length > 0 && (
           <div className="ge-words">
@@ -357,6 +384,12 @@ function DemoComplete({ request, finished, details, messages, taken, feedback, o
           <button type="button" className="link" onClick={() => window.print()}>Save the form as PDF</button>
           <span aria-hidden="true">·</span>
           <button type="button" className="link" onClick={onClose}>See the filled form</button>
+          {!feedbackSent && (
+            <>
+              <span aria-hidden="true">·</span>
+              <button type="button" className="link" onClick={() => setSkipped(false)}>Give feedback</button>
+            </>
+          )}
           <span aria-hidden="true">·</span>
           <a className="link" href={SITE_URL}>Back to the site</a>
         </div>
@@ -513,7 +546,13 @@ function Welcome({ request, onStart }: { request: AssistedRequest; onStart: (sce
                     </button>
                   ))}
                 </div>
-                <button type="button" className="link start-own" onClick={() => onStart(null, lang)}>Or make up your own</button>
+                <button type="button" className="choice choice-own" onClick={() => onStart(null, lang)}>
+                  <span className="choice-mark">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
+                  </span>
+                  <span className="choice-text"><strong>Or make up your own</strong><small>Tell Assisa about any money problem, in your own words.</small></span>
+                  <ArrowIcon />
+                </button>
               </>
             )}
           </section>

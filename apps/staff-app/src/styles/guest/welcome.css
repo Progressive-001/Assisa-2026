@@ -466,8 +466,16 @@
 .choice-case strong {
   font-size: 15px;
 }
-.start-own {
-  margin-top: 2px;
+/* Your own situation: a full-width card under the others, dashed, so it reads as a different kind of choice */
+.choice-own {
+  background: transparent;
+  box-shadow: none;
+  border: 1px dashed var(--color-fog);
+}
+.choice-own:hover,
+.choice-own:focus-visible {
+  box-shadow: none;
+  border-color: var(--accent-line);
 }
 .start-picked {
   width: 100%;
