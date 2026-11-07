@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
-import { guestAllowed, setCounters, type GuestService } from './guestLimits.ts'
+import { guestAllowed, setCounters, setVisitorSecret, visitorSecretFrom, type GuestService } from './guestLimits.ts'
 import { countersFromEnv, memoryCounters, type Counters } from './counters.ts'
 import { contactFromEnv, handleContact, type ContactSettings } from './contact.ts'
 import { handleFeedback, type Feedback } from './feedback.ts'
@@ -68,6 +68,8 @@ export type VoiceKeys = {
   staff?: StaffAuth
   /** Where the staff console's requests are kept: Upstash when connected, else memory (requestStore.ts). */
   requestStore?: RequestStore
+  /** The key for visitors' one-way codes (VISITOR_SECRET, else the Upstash token; guestLimits.ts). */
+  visitorSecret?: string
 }
 
 /** The server's settings, from environment variables (.env.local locally, Vercel's settings when deployed). */
@@ -89,6 +91,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     feedbackStore: feedbackStoreFromEnv(env),
     staff: staffAuthFromEnv(env),
     requestStore: requestStoreFromEnv(env),
+    visitorSecret: visitorSecretFrom(env),
   }
 }
 
@@ -563,6 +566,7 @@ export function apiHandler(keys: VoiceKeys) {
   }
   const counters = keys.counters ?? memoryCounters()
   setCounters(counters)
+  setVisitorSecret(keys.visitorSecret)
   const feedbackStore = keys.feedbackStore ?? memoryFeedbackStore()
   const costStore = keys.costStore ?? memoryCostStore()
   const requestStore = keys.requestStore ?? memoryRequestStore()
