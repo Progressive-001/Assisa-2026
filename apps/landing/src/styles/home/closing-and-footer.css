@@ -37,6 +37,31 @@
   color: var(--color-fog);
   text-align: center;
 }
+/* How the details are used: one quiet line under the button, with a link to the privacy page */
+.privacy-note {
+  max-width: 52ch;
+  margin: 0 auto;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--color-fog);
+  text-align: center;
+  text-wrap: pretty;
+}
+.contact-note + .privacy-note {
+  margin-top: -8px;
+}
+.privacy-note a {
+  color: var(--color-mist);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--ov) / 0.28);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+.privacy-note a:hover {
+  color: var(--color-bone);
+  text-decoration-color: currentColor;
+}
 .contact-form input {
   width: 100%;
   background: rgb(var(--ov) / 0.03);

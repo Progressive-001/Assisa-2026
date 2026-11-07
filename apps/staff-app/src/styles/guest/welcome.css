@@ -724,3 +724,25 @@
   padding: 12px 16px;
   font-size: 15px;
 }
+/* How the details are used: one quiet line under a form's button, with a link to the privacy page */
+.privacy-note {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--color-fog);
+  text-wrap: pretty;
+}
+.privacy-note a {
+  color: var(--color-mist);
+  text-decoration: underline;
+  text-decoration-color: var(--color-smoke);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.privacy-note a:hover {
+  color: var(--color-bone);
+  text-decoration-color: currentColor;
+}
+.ob-privacy {
+  text-align: center;
+  margin-top: -2px;
+}

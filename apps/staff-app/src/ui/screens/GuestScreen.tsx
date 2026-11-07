@@ -17,13 +17,13 @@ import PrintSheet from '../organisms/PrintSheet'
 import ScrollRail from '../atoms/ScrollRail'
 import StaffView from '../molecules/StaffView'
 import DemoFeedback from '../molecules/DemoFeedback'
+import PrivacyNote from '../atoms/PrivacyNote'
+import { SITE_URL } from '../../features/guest/site'
 
 // "Try the demo": a guest tries the real Assisa for a few minutes, as a bank customer with a
 // complaint, using made-up details. Three quick choices first (language, what for, a situation), then the
 // chat with the bank's form filling itself beside it, then "Get started".
 
-/** Where "Back to the site" goes: the public site (the landing app). */
-const SITE_URL: string = import.meta.env.VITE_SITE_URL || (import.meta.env.DEV ? 'http://localhost:5173/' : '/')
 const LIMIT_MS = GUEST_LIMITS.minutes * 60 * 1000
 
 const STEPS = ['Say hello', 'Explain', 'Check', 'Done'] as const
@@ -700,6 +700,7 @@ function OnboardingPage({ stage, scenario, onDone }: { stage: 'onboarding' | 'th
           </div>
           {problems.length > 0 && <ul className="ob-problems" role="alert">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
           <button type="submit" className="primary ob-submit" disabled={sending}>{sending ? 'Sending…' : <>Get started <ArrowIcon /></>}</button>
+          <PrivacyNote className="ob-privacy" />
         </form>
       </div>
     </div>

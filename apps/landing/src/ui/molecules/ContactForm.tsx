@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useToast } from '../../app/toast'
 import { STAFF_APP_URL } from '../../app/config'
 import ArrowIcon from '../atoms/ArrowIcon'
+import Link from '../atoms/Link'
 
 /** Where the form goes: the staff app's API, which emails it to the team (server/contact.ts). */
 const CONTACT_URL = `${STAFF_APP_URL.replace(/\/?$/, '/')}api/contact`
@@ -55,6 +56,10 @@ export default function ContactForm() {
         {sending ? 'Sending…' : <>Request a pilot discussion <ArrowIcon /></>}
       </button>
       <p className="contact-note">We reply within two working days.</p>
+      <p className="privacy-note">
+        We use these details only to reply to you about Assisa. We never sell them or share them for marketing.{' '}
+        <Link to="/privacy">How we handle your data</Link>
+      </p>
     </form>
   )
 }

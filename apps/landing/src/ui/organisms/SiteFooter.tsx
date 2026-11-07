@@ -11,6 +11,7 @@ const COLUMNS = [
       { label: 'Live demo', to: '/' },
       { label: 'Integrations', to: '/product#connect' },
       { label: 'Security & privacy', to: '/security' },
+      { label: 'Privacy notice', to: '/privacy' },
     ],
   },
   {
