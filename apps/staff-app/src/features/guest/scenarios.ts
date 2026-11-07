@@ -6,8 +6,8 @@ export type Scenario = {
   title: string
   /** What happened, in the guest's role. */
   story: string
-  /** The gist, in a few words, for the card they pick it from. */
-  hint: string
+  /** The amount involved, shown large on the card they pick it from. */
+  amount: string
   /** Something they could say to start. */
   tryLine: string
   /** The same, in Nigerian Pidgin (when the situation is in English). */
@@ -23,7 +23,7 @@ export const SCENARIOS: Scenario[] = [
     id: 'transfer',
     title: 'My transfer didn’t arrive',
     story: 'Yesterday you sent ₦250,000 to your brother on the mobile app. It left your account, but he never received it.',
-    hint: '₦250,000 sent on the app, never received',
+    amount: '₦250,000',
     tryLine: 'I sent two fifty thousand to my brother yesterday on the app, but he never got it.',
     pidginLine: 'I send two fifty thousand give my brother yesterday for the app, but e never reach am.',
     details: [
@@ -37,7 +37,7 @@ export const SCENARIOS: Scenario[] = [
     id: 'twice',
     title: 'I was charged twice',
     story: 'On Monday you paid ₦18,500 at a supermarket with your card, and you were debited twice.',
-    hint: '₦18,500 at a supermarket, debited twice',
+    amount: '₦18,500',
     tryLine: 'I paid 18,500 naira at the supermarket on Monday and they charged me two times.',
     pidginLine: 'I pay 18,500 naira for supermarket on Monday, and dem charge me two times.',
     details: [
@@ -51,7 +51,7 @@ export const SCENARIOS: Scenario[] = [
     id: 'atm',
     title: 'The ATM didn’t give me cash',
     story: 'This morning you tried to withdraw ₦20,000 at an ATM. Your account was debited, but no cash came out.',
-    hint: '₦20,000 debited, no cash came out',
+    amount: '₦20,000',
     tryLine: 'The ATM took 20,000 naira from my account this morning but it did not give me the money.',
     pidginLine: 'This morning the ATM no give me money, but dem don remove 20,000 naira from my account.',
     details: [
@@ -65,7 +65,7 @@ export const SCENARIOS: Scenario[] = [
     id: 'pidgin',
     title: 'Money comot from my account',
     story: 'Yesterday you saw that ₦45,000 left your account, but you didn’t send it to anybody. Tell Assisa in Pidgin, the way you’d say it.',
-    hint: '₦45,000 left your account, not by you',
+    amount: '₦45,000',
     tryLine: 'Na yesterday I see say 45k don commot from my account, I no send am to anybody.',
     details: [
       { label: 'Name', value: 'Chinedu Eze' },

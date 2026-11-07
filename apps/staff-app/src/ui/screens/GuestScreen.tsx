@@ -5,7 +5,7 @@ import { useStore } from '../../app/store'
 import { GUEST_LIMITS } from '../../features/guest/guest'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { checkOnboarding, START_WITH, submitOnboarding, type Onboarding } from '../../features/guest/onboarding'
-import { LANGUAGES, LANGUAGES_SOON, lineFor, NEEDS_SOON, situationsFor, type Lang, type Scenario } from '../../features/guest/scenarios'
+import { LANGUAGES, LANGUAGES_SOON, lineFor, NEEDS_SOON, SCENARIOS, situationsFor, type Lang, type Scenario } from '../../features/guest/scenarios'
 import { opaqueRef } from '../../features/request/fields'
 import type { AssistedRequest, Phase } from '../../types'
 import { readbackCard } from '../../features/assistant/agent'
@@ -396,90 +396,132 @@ function FeedbackDialog({ children, sent, onClose }: { children: ReactNode; sent
   )
 }
 
+/** The three choices before the demo, in order. */
+const START_STEPS = ['Language', 'What for', 'Situation'] as const
+
 /**
  * The first screen: three quick choices, one at a time (which language, what for, which situation),
- * so a guest reads one short question at a time. What they picked stays on screen, and each pick can
- * be changed.
+ * so a guest reads one short question at a time. Beside it (on a wide screen), "Your demo" fills in
+ * with each pick, and a still picture shows what Assisa does: your words become the bank's form.
  */
 function Welcome({ onStart }: { onStart: (scenario: Scenario | null, lang: Lang) => void }) {
   const [lang, setLang] = useState<Lang | null>(null)
   const [need, setNeed] = useState(false) // a complaint: the only thing the demo does for now
   const step = !lang ? 0 : !need ? 1 : 2
-  const back = () => (step === 2 ? setNeed(false) : setLang(null))
+  const goTo = (i: number) => {
+    if (i < 2) setNeed(false)
+    if (i < 1) setLang(null)
+  }
   const langLabel = LANGUAGES.find((l) => l.id === lang)?.label
+  const picks = [langLabel, need ? 'A complaint' : undefined]
+  const sample = SCENARIOS[0]
 
   return (
     <div className="guest guest-center">
       <ThemeToggle className="guest-theme" />
       <div className="start">
-        <GuestAvatar size={64} />
-        <p className="guest-pill">Guest demo · {GUEST_LIMITS.minutes} minutes</p>
-        <ol className="start-steps" aria-label="Steps">
-          {['Language', 'What for', 'Situation'].map((label, i) => (
-            <li key={label} className={i < step ? 'is-done' : i === step ? 'is-now' : ''} aria-current={i === step ? 'step' : undefined}>
-              <span>{i < step ? '✓' : i + 1}</span>
-              {label}
-            </li>
-          ))}
-        </ol>
-
-        <section key={step} className="start-step" aria-live="polite">
-          {step === 0 && (
-            <>
-              <h1>Which language will you speak?</h1>
-              <p className="start-lede">You’ll play a bank customer. Assisa fills the bank’s form as you talk.</p>
-              <div className="choices">
-                {LANGUAGES.map((l) => (
-                  <button key={l.id} type="button" className="choice" onClick={() => setLang(l.id)}>
-                    <span className="choice-text"><strong>{l.label}</strong><small>{l.note}</small></span>
-                    <ArrowIcon />
-                  </button>
-                ))}
-              </div>
-              <p className="start-soon"><span>Coming soon</span> {LANGUAGES_SOON.join(' · ')}</p>
-            </>
-          )}
-
-          {step === 1 && (
-            <>
-              <h1>What do you need help with?</h1>
-              <div className="choices">
-                <button type="button" className="choice" onClick={() => setNeed(true)}>
-                  <span className="choice-text"><strong>Make a complaint</strong><small>Money taken, a failed transfer, a double charge.</small></span>
-                  <ArrowIcon />
-                </button>
-              </div>
-              <p className="start-soon"><span>Coming soon</span> {NEEDS_SOON.join(' · ')}</p>
-            </>
-          )}
-
-          {step === 2 && lang && (
-            <>
-              <h1>Pick a situation to play.</h1>
-              <p className="start-lede">We’ll give you made-up details to use.</p>
-              <div className="choices choices-2">
-                {situationsFor(lang).map((s) => (
-                  <button key={s.id} type="button" className="choice" onClick={() => onStart(s, lang)}>
-                    <span className="choice-text"><strong>{s.title}</strong><small>{s.hint}</small></span>
-                    <ArrowIcon />
-                  </button>
-                ))}
-              </div>
-              <button type="button" className="link start-own" onClick={() => onStart(null, lang)}>Or make up your own</button>
-            </>
-          )}
-        </section>
-
-        {step > 0 && (
-          <div className="start-picked">
-            <button type="button" className="link start-back" onClick={back}><ArrowIcon /> Back</button>
-            <span className="start-chips">
-              <button type="button" className="start-chip" onClick={() => { setNeed(false); setLang(null) }} title="Change language">{langLabel}</button>
-              {step > 1 && <button type="button" className="start-chip" onClick={() => setNeed(false)} title="Change">Complaint</button>}
-            </span>
+        <aside className="start-side" aria-label="Your demo">
+          <div className="ss-who">
+            <GuestAvatar size={46} />
+            <div>
+              <p className="ss-k">Guest demo · {GUEST_LIMITS.minutes} minutes</p>
+              <p className="ss-v">You play a bank customer</p>
+            </div>
           </div>
-        )}
-        <p className="small muted start-note">Use made-up details only. Nothing you say is kept.</p>
+
+          <ol className="ss-plan">
+            {START_STEPS.map((label, i) => (
+              <li key={label} className={i < step ? 'is-done' : i === step ? 'is-now' : ''}>
+                <span className="ss-n">{i < step ? '✓' : i + 1}</span>
+                <span className="ss-label">{label}</span>
+                {i < step ? (
+                  <button type="button" className="ss-pick" onClick={() => goTo(i)} title="Change">{picks[i]} <span>Change</span></button>
+                ) : (
+                  <span className="ss-wait">{i === step ? 'Now' : ''}</span>
+                )}
+              </li>
+            ))}
+          </ol>
+
+          <figure className="ss-preview" aria-hidden="true">
+            <p className="ss-bubble">“{lineFor(sample, lang ?? 'english')}”</p>
+            <svg className="ss-flow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v16M6 14l6 6 6-6" /></svg>
+            <div className="ss-form">
+              <p className="ss-form-t">Customer complaint form</p>
+              <div><span>What happened</span><b>Transfer not received</b><i>Assisa</i></div>
+              <div><span>Amount</span><b>{sample.amount}</b><i>Assisa</i></div>
+            </div>
+            <figcaption>You talk. Assisa fills the bank’s form.</figcaption>
+          </figure>
+        </aside>
+
+        <div className="start-main">
+          <div className="start-bar" role="progressbar" aria-label="Steps" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step + 1}>
+            <p>Step {step + 1} of 3 · {START_STEPS[step]}</p>
+            <span>{START_STEPS.map((label, i) => <i key={label} className={i <= step ? 'is-on' : ''} />)}</span>
+          </div>
+
+          <section key={step} className="start-step" aria-live="polite">
+            {step === 0 && (
+              <>
+                <h1>Which language will you speak?</h1>
+                <div className="choices">
+                  {LANGUAGES.map((l) => (
+                    <button key={l.id} type="button" className="choice" onClick={() => setLang(l.id)}>
+                      <span className="choice-mark">{l.id === 'english' ? 'EN' : 'PG'}</span>
+                      <span className="choice-text"><strong>{l.label}</strong><small>{l.note}</small></span>
+                      <ArrowIcon />
+                    </button>
+                  ))}
+                </div>
+                <p className="start-soon"><span>Coming soon</span> {LANGUAGES_SOON.map((l) => <em key={l}>{l}</em>)}</p>
+              </>
+            )}
+
+            {step === 1 && (
+              <>
+                <h1>What do you need help with?</h1>
+                <div className="choices">
+                  <button type="button" className="choice" onClick={() => setNeed(true)}>
+                    <span className="choice-mark">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /><path d="M12 8v4M12 15.5v.5" /></svg>
+                    </span>
+                    <span className="choice-text"><strong>Make a complaint</strong><small>Money taken, a failed transfer, a double charge.</small></span>
+                    <ArrowIcon />
+                  </button>
+                </div>
+                <p className="start-soon"><span>Coming soon</span> {NEEDS_SOON.map((n) => <em key={n}>{n}</em>)}</p>
+              </>
+            )}
+
+            {step === 2 && lang && (
+              <>
+                <h1>Pick a situation to play.</h1>
+                <p className="start-lede">We’ll give you made-up details to use.</p>
+                <div className="choices choices-2">
+                  {situationsFor(lang).map((s) => (
+                    <button key={s.id} type="button" className="choice choice-case" onClick={() => onStart(s, lang)}>
+                      <span className="choice-amt">{s.amount}</span>
+                      <strong>{s.title}</strong>
+                      <ArrowIcon />
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="link start-own" onClick={() => onStart(null, lang)}>Or make up your own</button>
+              </>
+            )}
+          </section>
+
+          {step > 0 && (
+            <div className="start-picked">
+              <button type="button" className="link start-back" onClick={() => goTo(step - 1)}><ArrowIcon /> Back</button>
+              <span className="start-chips">
+                {picks.slice(0, step).map((p, i) => <button key={i} type="button" className="start-chip" onClick={() => goTo(i)} title="Change">{p}</button>)}
+              </span>
+            </div>
+          )}
+          <p className="small muted start-note">Use made-up details only. Nothing you say is kept.</p>
+        </div>
       </div>
     </div>
   )

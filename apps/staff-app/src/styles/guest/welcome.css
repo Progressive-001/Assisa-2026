@@ -1,81 +1,237 @@
-/* Welcome: three quick choices, one question at a time */
+/* Welcome: three quick choices, one question at a time. On a wide screen, "Your demo" sits
+   beside them: each pick, and a still picture of what Assisa does. */
 /* Kept at the top (not centred), so it doesn't jump as each step changes height. */
 .guest-center:has(> .start) {
   align-content: start;
 }
 .start {
   align-self: start;
-  margin-top: clamp(0px, 7vh, 88px);
-  width: min(680px, 100%);
-  text-align: center;
+  margin-top: clamp(0px, 6vh, 72px);
+  width: min(1040px, 100%);
   display: grid;
-  justify-items: center;
-  gap: 14px;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+  text-align: left;
 }
-.start-steps {
+
+/* Your demo */
+.start-side {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 18px;
+  padding: 22px;
+  border-radius: var(--radius-cards);
+  background: radial-gradient(120% 55% at 0% 0%, var(--accent-tint-2) 0%, transparent 62%), var(--color-carbon);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.ss-who {
   display: flex;
-  justify-content: center;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
+}
+.ss-k {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+.ss-v {
+  margin-top: 3px;
+  font-size: 15px;
+  font-weight: 590;
+  color: var(--color-bone);
+}
+.ss-plan {
   list-style: none;
   padding: 0;
-  margin: 4px 0 0;
-  font-size: 13px;
+  margin: 0;
+}
+.ss-plan li {
+  display: grid;
+  grid-template-columns: 26px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid var(--color-graphite);
+  font-size: 14px;
   color: var(--color-fog);
 }
-.start-steps li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.start-steps li + li::before {
-  content: "";
-  width: 22px;
-  height: 1px;
-  background: var(--color-graphite);
-  margin-right: 2px;
-}
-.start-steps span {
-  display: inline-grid;
+.ss-n {
+  display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 590;
   box-shadow: inset 0 0 0 1px var(--color-graphite);
 }
-.start-steps .is-now {
+.ss-plan .is-now {
   color: var(--color-bone);
 }
-.start-steps .is-now span {
+.ss-plan .is-now .ss-n {
   background: var(--color-acid-lime);
   color: var(--color-acid-lime-text);
   box-shadow: none;
 }
-.start-steps .is-done span {
+.ss-plan .is-done .ss-n {
   background: var(--accent-tint-2);
   color: var(--accent-ink);
   box-shadow: none;
 }
+.ss-pick {
+  justify-self: end;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 590;
+  color: var(--color-bone);
+  cursor: pointer;
+}
+.ss-pick span {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-fog);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ss-pick:hover span,
+.ss-pick:focus-visible span {
+  color: var(--accent-ink);
+}
+.ss-wait {
+  justify-self: end;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+
+/* The picture: what you say becomes a line on the bank's form */
+.ss-preview {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--color-obsidian);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.ss-bubble {
+  justify-self: end;
+  max-width: 92%;
+  padding: 10px 13px;
+  border-radius: 14px 14px 4px 14px;
+  background: #1c1f24;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ss-flow {
+  justify-self: center;
+  width: 18px;
+  height: 18px;
+  color: var(--accent-ink);
+}
+.ss-form {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #111111;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.ss-form-t {
+  padding-bottom: 6px;
+  border-bottom: 2px solid #111111;
+  font-size: 13px;
+  font-weight: 650;
+}
+.ss-form div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.ss-form span {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #5c636d;
+}
+.ss-form b {
+  font-size: 13px;
+  font-weight: 590;
+}
+.ss-form i {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: var(--radius-pills);
+  background: rgba(200, 214, 0, 0.3);
+  color: #4a5600;
+}
+.ss-preview figcaption {
+  margin-top: 4px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-fog);
+}
+
+/* The question */
+.start-main {
+  display: grid;
+  gap: 16px;
+  padding-top: 4px;
+}
+.start-bar p {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-fog);
+}
+.start-bar span {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.start-bar i {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--color-graphite);
+}
+.start-bar i.is-on {
+  background: var(--accent-line);
+}
 .start-step {
   width: 100%;
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: 12px;
-  margin-top: 14px;
+  margin-top: 8px;
   animation: startIn 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .start-step h1 {
-  font-size: clamp(26px, 3.6vw, 34px);
-  line-height: 1.15;
+  font-size: clamp(28px, 3.4vw, 40px);
+  line-height: 1.12;
   color: var(--color-bone);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 .start-lede {
   font-size: 16px;
   color: var(--color-mist);
-  max-width: 520px;
   margin-top: -4px;
 }
 .choices {
@@ -90,7 +246,7 @@
 .choice {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   width: 100%;
   text-align: left;
   background: var(--color-carbon);
@@ -100,6 +256,24 @@
   color: var(--color-mist);
   cursor: pointer;
   transition: box-shadow 0.15s, transform 0.15s;
+}
+.choice-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--accent-tint-2);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.choice-mark svg {
+  width: 22px;
+  height: 22px;
 }
 .choice-text {
   flex: 1;
@@ -131,7 +305,30 @@
 .choice:focus-visible .arrow-icon {
   transform: translateX(3px);
 }
+/* A situation: the amount, large, then what happened */
+.choice-case {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px 12px;
+  min-height: 112px;
+}
+.choice-amt {
+  grid-column: 1 / -1;
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-bone);
+}
+.choice-case strong {
+  font-size: 15px;
+}
 .start-soon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
   color: var(--color-fog);
 }
@@ -140,10 +337,13 @@
   font-size: 10px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  padding: 2px 7px;
-  margin-right: 6px;
+  margin-right: 2px;
+}
+.start-soon em {
+  font-style: normal;
+  padding: 3px 10px;
   border-radius: var(--radius-pills);
-  box-shadow: inset 0 0 0 1px var(--color-graphite);
+  border: 1px dashed var(--color-graphite);
 }
 .start-own {
   margin-top: 2px;
@@ -154,7 +354,6 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-top: 6px;
   padding-top: 14px;
   border-top: 1px solid var(--color-graphite);
 }
@@ -169,7 +368,7 @@
   transform: scaleX(-1);
 }
 .start-chips {
-  display: flex;
+  display: none;
   gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -190,8 +389,35 @@
   box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 .start-note {
-  max-width: 520px;
-  margin-top: 4px;
+  margin-top: -4px;
+}
+/* Phones and narrow windows: one column; "Your demo" shrinks to who you are, and the picks
+   show as chips beside "Back". */
+@media (max-width: 900px) {
+  .start {
+    margin-top: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .start-side {
+    position: static;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .ss-plan,
+  .ss-preview {
+    display: none;
+  }
+  .start-chips {
+    display: flex;
+  }
+  .choices-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .choice-case {
+    min-height: 0;
+  }
 }
 @keyframes startIn {
   from {

@@ -38,8 +38,8 @@ describe('demo situations', () => {
     expect(situationsFor('pidgin').map((s) => s.id)).toEqual(['pidgin', 'transfer', 'twice', 'atm'])
     expect(lineFor(SCENARIOS[0], 'english')).toBe(SCENARIOS[0].tryLine)
   })
-  it('every situation has a short hint for its card', () => {
-    for (const s of SCENARIOS) expect(s.hint.length).toBeLessThanOrEqual(45)
+  it('the amount on each card is the one in its story', () => {
+    for (const s of SCENARIOS) expect(s.story).toContain(s.amount)
   })
   it('every situation has the details Assisa asks for', () => {
     for (const s of SCENARIOS) expect(s.details.map((d) => d.label)).toEqual(['Name', 'Phone', 'Account', 'Address'])
