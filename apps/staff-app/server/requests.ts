@@ -114,7 +114,7 @@ const FIELDS: Record<string, Check> = {
   createdAt: number,
   status: oneOf(...STATUSES),
   phase: oneOf('greet', 'name', 'identity', 'other', 'story', 'ask', 'staff', 'readback', 'correct', 'confirmed', 'closed'),
-  asking: orNull(shape({ key: text(40), mode: oneOf('ask', 'check'), tries: number, fix: flag, resume: oneOf('story', 'name'), unsure: flag, prefill: text(200) }, ['key', 'mode'])),
+  asking: orNull(shape({ key: text(40), mode: oneOf('ask', 'check'), tries: number, fix: flag, resume: oneOf('story', 'name'), unsure: flag, prefill: text(200), misses: number }, ['key', 'mode'])),
   chat: list(1000, shape({ id: number, from: oneOf('assistant', 'customer'), text: text(4000), at: number, readback: flag }, ['id', 'from', 'text', 'at'])),
   otherService: text(400),
   staffChecks: list(50, shape({ key: text(40), said: text(400), at: number }, ['key', 'at'])),
