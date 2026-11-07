@@ -120,7 +120,7 @@ Set in **Voice settings** (chat header), remembered on the laptop.
 
 | | Default | Alternatives |
 |---|---|---|
-| **Speaking** | **OpenAI voice** (`gpt-4o-mini-tts`): expressive, follows written instructions. Each message gets a delivery note from its content (`features/voice/tone.ts`: sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks), plus a standing direction: an experienced customer-care officer talking face to face across the counter, relaxed and kind, with a smile in the voice, natural breaths and pauses, slowing a little for amounts, dates and numbers, in warm Nigerian English. Assisa's lines are written to be spoken: short, with contractions and natural acknowledgements ("Okay", "Alright", "Sorry about that"). Voice "marin" by default (OpenAI's recommended best quality). Paid per use, roughly a few US cents a conversation. | **Google Gemini voice**: warm and expressive, but its free tier allows only a few messages a day; the server works through four Gemini models as allowances run out. |
+| **Speaking** | **OpenAI voice** (`gpt-realtime-2.1-mini`, through OpenAI's Realtime API; `server/realtimeSpeech.ts`): told that every message is a line to read aloud word for word, not a conversation to join. If it can't start, the older `gpt-4o-mini-tts` says the line instead, until OpenAI shuts it down on 6 January 2027. Each message gets a delivery note from its content (`features/voice/tone.ts`: sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks), plus a standing direction: an experienced customer-care officer talking face to face across the counter, relaxed and kind, with a smile in the voice, natural breaths and pauses, slowing a little for amounts, dates and numbers, in warm Nigerian English. Assisa's lines are written to be spoken: short, with contractions and natural acknowledgements ("Okay", "Alright", "Sorry about that"). Voice "marin" by default (OpenAI's recommended best quality). Paid per use, roughly a few US cents a conversation. | **Google Gemini voice**: warm and expressive, but its free tier allows only a few messages a day; the server works through four Gemini models as allowances run out. |
 | **Listening** | **OpenAI listening** (`gpt-transcribe`): records one answer (stops when the customer pauses), sends it as a short WAV with hints for local words (naira, POS, BVN, Ikoyi…). About half a US cent a minute. | **Browser listening** (free; audio goes to Google or Microsoft), **private listening** with Whisper (on the laptop, slower). |
 
 **Nigerian names, emails and Pidgin.** `features/language/nigerian.ts` holds the sound rules of
@@ -146,12 +146,12 @@ laptop and never paid for twice. Automated tests run against a separate practice
 `OPENAI_API_KEY=sk-…` and optionally `GEMINI_API_KEY=…`, then restart the app. They are read only by
 the server endpoints in `server/voiceProxy.ts` (`/api/voice/status`, `/api/tts`, `/api/stt`), inside
 the dev and preview servers; they never reach the browser. OpenAI doesn't train on API data by
-default (it keeps it up to 30 days for abuse checks). **Note:** OpenAI retires `gpt-4o-mini-tts` on
-6 January 2027. Its replacement, `gpt-realtime-2.1-mini`, works only through the Realtime API (not
-`/v1/audio/speech`), so it is a change of workflow, not a one-line swap: plan it before then.
+default (it keeps it up to 30 days for abuse checks). `OPENAI_SPEECH=speech` makes Assisa speak with
+the older `gpt-4o-mini-tts` instead of the realtime model; it stops working when OpenAI shuts that
+model down on 6 January 2027.
 
-**Assisa's voice (OpenAI).** One place: `server/voiceProfile.ts` holds the model, the voices and
-Assisa's speaking profile (warm, calm Nigerian English, never exaggerated; a measured pace; names,
+**Assisa's voice (OpenAI).** One place: `server/voiceProfile.ts` holds the voices and Assisa's
+speaking profile (the realtime model and its voices are in `server/realtimeSpeech.ts`) (warm, calm Nigerian English, never exaggerated; a measured pace; names,
 amounts and numbers said slowly and exactly as written). It shapes delivery only: what Assisa says
 comes from the same conversation engine for OpenAI and Gemini. Change the profile there and bump
 `CACHE` in `features/voice/tts/cloudTts.ts`. If OpenAI refuses a voice (Gleam isn't on its
@@ -193,10 +193,11 @@ since no staff member is there. Assisa never offers a guest a staff member.
 - **Onboarding sends nothing yet:** where the details should go (an email, a Google Sheet, a CRM) is
   not decided, and the page says so. Connect it in one place: `features/guest/onboarding.ts`.
 - **Your OpenAI credit is capped for guests:** every AI and voice request from a guest carries the
-  `X-Assisa-Guest` header, and the server allows each visitor 40 understanding, 60 voice and 30
-  listening calls an hour, and all guests together `GUEST_DAILY_LIMIT` calls a day (default 500).
-  Over a cap, Assisa carries on with her own rules and text (`server/guestLimits.ts`). The counters
-  are in memory: a production backend needs them in shared storage.
+  `X-Assisa-Guest` header, and the server allows each visitor 40 understanding, 120 voice (two full
+  demos) and 30 listening calls an hour, and all guests together `GUEST_DAILY_LIMIT` calls a day
+  (default 500). Over a cap, Assisa carries on with her own rules and text (`server/guestLimits.ts`).
+  The counts are kept in Upstash when it is connected, so restarts don't reset them; otherwise in
+  the server's memory.
 - Code: `ui/screens/GuestScreen.tsx`, `features/guest/`, `ui/atoms/GuestAvatar.tsx`.
 
 ## Staff sign-in
@@ -420,7 +421,7 @@ costs in OpenAI services, so the daily guest cap and pricing can be set from rea
 - **Nothing is stored in the browser.**
   - Requests are saved on the server (see "Saved requests" above); in the browser they are in memory only: no localStorage and nothing in the URL.
   - Signing out, or 10 minutes without activity, clears the screen (after saving the last changes). A warning appears 1 minute before.
-- **Voice is shown but switched off** until a speech service is approved for customer data.
+- **Voice is for the demo and testing.** With real customers, it stays off until the bank approves a speech service for customer data (see "Before real use").
 - **The printed form:**
   - fits one A4 page;
   - the signature line stays blank;
