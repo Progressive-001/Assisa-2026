@@ -4,7 +4,7 @@
 import { WORKFLOW } from '../../data/workflow'
 import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
 import { display } from '../request/fields'
-import { accountIn, addressIn, amountIn, date, emailIn, nameIn, phoneIn, referenceIn } from './understand'
+import { accountIn, addressIn, amountIn, date, declines, emailIn, nameIn, phoneIn, referenceIn } from './understand'
 
 export type ValueUpdate = { key: string; value: Omit<FieldValue, 'at' | 'by'> }
 
@@ -85,7 +85,12 @@ export const OPTION_WORDS: Record<string, RegExp> = {
 export function matchOption(def: FieldDef, text: string): string | undefined {
   const t = norm(text)
   const options = def.options ?? []
-  return options.find((o) => norm(o) === t) ?? options.find((o) => OPTION_WORDS[o]?.test(t))
+  const exact = options.find((o) => norm(o) === t) ?? options.find((o) => OPTION_WORDS[o]?.test(t))
+  if (exact || options.some((o) => OPTION_WORDS[o])) return exact
+  // A form's own options (no word lists of their own): the one option named in what was said,
+  // "Mastercard, please" → "Mastercard". Two named is not an answer.
+  const named = options.filter((o) => new RegExp(`(^|[^\\p{L}\\d])${norm(o).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\d])`, 'u').test(t))
+  return named.length === 1 ? named[0] : undefined
 }
 
 export function yesNo(text: string): 'yes' | 'no' | undefined {
@@ -121,7 +126,22 @@ export function parseAnswer(def: FieldDef, text: string): string | undefined {
   if (def.kind === 'address') return addressIn(text)
   if (def.kind === 'reference') return referenceIn(text)
   if (def.key === 'customerName') return nameFrom(text)
+  if (def.kind === 'text' || def.kind === 'longtext') return freeText(text, def.kind === 'longtext' ? 2000 : 300)
   return undefined
+}
+
+/** A plain written answer ("Teacher", "My mother, Mrs Ada Eze"), for a detail with no special
+ *  format. Not an answer: "no", "I don't know", "what do you mean?", or a bare yes. */
+export function freeText(text: string, max: number): string | undefined {
+  const t = text
+    .replace(/[’‘]/g, "'")
+    .replace(/^\s*(?:it'?s|it is|my (?:\p{L}+ ){0,3}\p{L}+ is|i am an?|i'?m an?)\s+/iu, '')
+    .replace(/[\s.!]+$/, '')
+    .trim()
+  if (!t || /\?\s*$/.test(text) || declines(text) || UNSURE.test(norm(text)) || LOST.test(norm(text))) return undefined
+  if (/^(yes|yeah|yep|ok|okay|sure|no|nope)$/i.test(t)) return undefined
+  if (!/\p{L}|\d/u.test(t)) return undefined
+  return (t[0].toUpperCase() + t.slice(1)).slice(0, max)
 }
 
 export function hint(def: FieldDef) {

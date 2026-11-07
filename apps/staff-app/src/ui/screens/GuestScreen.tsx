@@ -13,7 +13,7 @@ import { readbackCard } from '../../features/assistant/agent'
 import GuestAvatar from '../atoms/GuestAvatar'
 import ThemeToggle from '../atoms/ThemeToggle'
 import ChatPanel, { type Outbox } from '../organisms/ChatPanel'
-import ComplaintForm from '../organisms/ComplaintForm'
+import BankForm from '../organisms/BankForm'
 import PrintSheet from '../organisms/PrintSheet'
 import ScrollRail from '../atoms/ScrollRail'
 import StaffView from '../molecules/StaffView'
@@ -220,7 +220,7 @@ export default function GuestScreen() {
                 <button type="button" role="tab" aria-selected={view === 'staff'} className={view === 'staff' ? 'is-on' : ''} onClick={() => setView('staff')}>What staff see</button>
               </div>
             </div>
-            {view === 'form' ? <ComplaintForm request={request} mode="live" /> : <StaffView request={request} />}
+            {view === 'form' ? <BankForm request={request} mode="live" /> : <StaffView request={request} />}
           </aside>
           <ScrollRail target={formArea} />
         </div>
@@ -591,7 +591,7 @@ function Welcome({ request, onStart }: { request: AssistedRequest; onStart: (sce
               <p className="ss-v">Customer complaint form</p>
               <p className="ss-note">The bank’s own form. Assisa fills it in as you talk.</p>
               <div className="ss-paper" onClick={() => setFormOpen(true)}>
-                <div className="ss-paper-page" inert><ComplaintForm request={request} mode="print" /></div>
+                <div className="ss-paper-page" inert><BankForm request={request} mode="print" /></div>
                 <button type="button" className="ss-paper-open" onClick={() => setFormOpen(true)}>See the whole form</button>
               </div>
             </div>

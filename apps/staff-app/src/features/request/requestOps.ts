@@ -83,7 +83,7 @@ export function applyIdentity(r: AssistedRequest, state: IdentityState, ref?: st
     }
     if (profile) next = addAudit({ ...next, values }, 'Bank identity check (mock)', 'Details from the bank’s records', `${Object.keys(profile).length} details${onRecord ? ', including the name on record' : ''}`)
   }
-  return applyTurn(next, afterIdentity(state, next.values))
+  return applyTurn(next, afterIdentity(state, next.values, formOf(next)))
 }
 
 /** The staff member has reviewed a disputed name with the customer (and corrected the form if needed). */

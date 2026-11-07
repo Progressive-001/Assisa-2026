@@ -2,7 +2,7 @@
 // Used by the engine (agent.ts).
 
 import { WORKFLOW } from '../../data/workflow'
-import { askOrder, field } from '../../data/forms'
+import { askOrder, field, isComplaint } from '../../data/forms'
 import type { FieldDef, Workflow } from '../../types'
 import { nameFrom, norm, parseAnswer, sayValue, type Values, type ValueUpdate } from './answers'
 import { date, declines, digitWords, understand } from './understand'
@@ -210,6 +210,16 @@ export const MENTION: Record<string, RegExp> = {
   complaintType: /\bwhat happened\b|\bcomplaint type\b/gi,
   resolution: /\bwhat i want\b|\bwhat the customer wants\b|\bresolution\b/gi,
 }
+/** On a form other than the complaint, a detail with no special words is named by its label:
+ *  "the occupation", "my date of birth". */
+export const labelPattern = (label: string, flags = 'giu') =>
+  new RegExp(`(?<![\\p{L}\\d])${escapeRe(label.trim().toLowerCase()).replace(/\s+/g, '\\s+')}(?![\\p{L}\\d])`, flags)
+
+/** How the customer names this detail on this form. */
+export function mentionOf(def: FieldDef, form: Workflow): RegExp | undefined {
+  return MENTION[def.key] ?? (isComplaint(form) ? undefined : labelPattern(def.label))
+}
+
 /** "The name is correct": that detail is fine, not being corrected. */
 const FINE = /\b(?:is|are|was)\s+(?:all\s+)?(?:correct|right|fine|ok(?:ay)?|good)\b|\bnothing wrong\b/i
 
@@ -219,9 +229,10 @@ type Mention = { def: FieldDef; at: number; end: number; part: string }
 export function mentionsIn(text: string, except?: string, form: Workflow = WORKFLOW): Mention[] {
   const found: { def: FieldDef; at: number }[] = []
   for (const key of askOrder(form)) {
-    if (key === except || !MENTION[key]) continue
     const def = field(form, key)!
-    for (const m of text.matchAll(MENTION[key])) found.push({ def, at: m.index })
+    const re = mentionOf(def, form)
+    if (key === except || !re) continue
+    for (const m of text.matchAll(re)) found.push({ def, at: m.index })
   }
   found.sort((a, b) => a.at - b.at)
   // One mention per detail (the first), each running to the next detail named.
@@ -262,7 +273,11 @@ function valueFrom(def: FieldDef, part: string, old?: string): string | undefine
   }
   const after = part.match(/\b(?:should be|should read|it(?:'|’)?s|it is|it was|is now|change (?:it|that) to|to be)\s+(?!wrong|incorrect|not right|correct|right|fine)(.+)$/i)?.[1]
   const said = (s: string) => affirmed(s).replace(/^((no|nope|sorry|wait|actually|oops|abeg|oh)\b[\s,.!]*)+/i, '')
-  for (const candidate of [after && said(after), said(part)]) {
+  // A plain written detail ("the occupation should be Teacher"): never the label itself.
+  const plain = (def.kind === 'text' || def.kind === 'longtext') && def.key !== 'customerName'
+  const rest = plain ? part.replace(labelPattern(def.label), ' ').replace(/^[\s,:-]*(?:(?:is|was|na)\b)?[\s,:-]*/i, '').trim() : part
+  if (plain && !after && !rest) return undefined
+  for (const candidate of [after && said(after), said(rest)]) {
     if (!candidate) continue
     const value = def.key === 'customerName' ? nameFrom(candidate) : parseAnswer(def, candidate)
     if (value) return value
@@ -296,7 +311,8 @@ export function correctionIn(values: Values, text: string, current?: string, opt
 
   // 0. A detail they skipped and now want to give: "I have an email address", "you are mistaken,
   //    I'd like to fill in my email". Take it if they said it, otherwise ask for it.
-  const skipped = form.fields.find((f) => f.key !== current && values[f.key]?.skipped && FIELD_WORDS[f.key]?.test(t))
+  const named = (f: FieldDef) => (FIELD_WORDS[f.key] ?? (isComplaint(form) ? undefined : labelPattern(f.label, 'iu')))?.test(t)
+  const skipped = form.fields.find((f) => f.key !== current && values[f.key]?.skipped && named(f))
   if (skipped) {
     const given = parseAnswer(skipped, said)
     return given ? change(skipped, given, true) : { ask: skipped, adding: true }

@@ -1,7 +1,7 @@
 import { LOW_CONFIDENCE } from '../../data/workflow'
 import { formOf } from '../../data/forms'
 import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
-import { describe } from '../assistant/understand'
+import { formatDate, formatMoney } from '../../lib/format'
 
 export const sourceLabel = (source: FieldValue['source']) =>
   ({ customer: 'Customer said', 'ai-inferred': 'Assisa understood', staff: 'Staff entered', system: 'System' })[source]
@@ -10,7 +10,9 @@ export const sourceLabel = (source: FieldValue['source']) =>
 export const display = (def: FieldDef, v?: FieldValue) => {
   if (v?.skipped) return 'Not provided'
   if (!v || v.value === '') return ''
-  return describe(def.key, v.value)
+  if (def.kind === 'money') return formatMoney(v.value)
+  if (def.kind === 'date') return formatDate(v.value)
+  return v.value
 }
 
 /** Mark a critical detail that changed after it was first given, so the read-back asks the

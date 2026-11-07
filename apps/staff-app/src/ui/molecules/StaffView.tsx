@@ -1,7 +1,7 @@
 import { formOf } from '../../data/forms'
 import { blockers, needsCheck } from '../../features/request/fields'
 import type { AssistedRequest } from '../../types'
-import ComplaintForm from '../organisms/ComplaintForm'
+import BankForm from '../organisms/BankForm'
 
 const at = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
@@ -59,7 +59,7 @@ export default function StaffView({ request }: { request: AssistedRequest }) {
           </ol>
         </div>
       )}
-      <ComplaintForm request={request} mode="live" />
+      <BankForm request={request} mode="live" />
     </section>
   )
 }

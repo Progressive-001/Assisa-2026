@@ -266,6 +266,13 @@ button.cf-tick:hover i {
   border-left-color: #999;
   color: #555;
 }
+/* Boxes the customer fills in by hand at the counter: dashed, and left empty. */
+.cf-hand h3 {
+  border-left-color: #999;
+}
+.cf-hand .cf-value {
+  border-bottom-style: dashed;
+}
 .cf-foot {
   margin-top: 16px;
   padding-top: 7px;

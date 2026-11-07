@@ -1,10 +1,10 @@
 import { SAMPLES } from '../../data/workflow'
-import { formOf } from '../../data/forms'
+import { formOf, isComplaint } from '../../data/forms'
 import { awaitingCustomer } from '../../features/assistant/agent'
 import { blockers, needsCheck, opaqueRef } from '../../features/request/fields'
 import { useStore } from '../../app/store'
 import type { AssistedRequest, IdentityState } from '../../types'
-import ComplaintForm from './ComplaintForm'
+import BankForm from './BankForm'
 import ServiceStatus from '../molecules/ServiceStatus'
 import ListeningFocus from '../molecules/ListeningFocus'
 import SendPanel from './SendPanel'
@@ -104,7 +104,7 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
       )}
 
       {/* The bank's form, filling in live as the customer talks. Click any box to correct it. */}
-      <ComplaintForm
+      <BankForm
         request={request}
         mode="live"
         onEdit={(key, value) => {
@@ -118,7 +118,7 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
         </button>
       )}
 
-      {request.status === 'draft' && awaitingCustomer(request.phase) && (
+      {request.status === 'draft' && awaitingCustomer(request.phase) && isComplaint(form) && (
         <details className="demo">
           <summary>Demo: say something for the customer</summary>
           <div className="replies">

@@ -5,7 +5,7 @@ import { fieldDef, LOW_CONFIDENCE, WORKFLOW } from '../../data/workflow'
 import { askOrder, field } from '../../data/forms'
 import type { FieldDef, Workflow } from '../../types'
 import { matchOption, nameFrom, parseAnswer, type Values, type ValueUpdate } from './answers'
-import { MENTION, type Correction } from './corrections'
+import { mentionOf, type Correction } from './corrections'
 import type { Intent, Interpretation } from './interpret'
 import { amountIn, complaintTypeIn, date, digitWords, type Understanding } from './understand'
 
@@ -154,7 +154,10 @@ export function readAI(ai: Interpretation | undefined, values: Values, text: str
     if (d.is_correction) read.correcting.add(def.key)
   }
   // A detail to ask about must be one the customer named; "something is wrong" names none.
-  const named = (k: string) => !!MENTION[k] && new RegExp(MENTION[k].source, 'i').test(text)
+  const named = (k: string) => {
+    const re = mentionOf(field(form, k)!, form)
+    return !!re && new RegExp(re.source, re.flags.replace('g', '')).test(text)
+  }
   read.askFor = ai.ask_for.filter((k) => order.includes(k) && !read.values.has(k) && (named(k) || values[k]?.skipped)).map((k) => field(form, k)!)
   for (const k of ai.declined) if (order.includes(k) && !field(form, k)!.required) read.declined.add(k)
   const story = ai.story?.trim()

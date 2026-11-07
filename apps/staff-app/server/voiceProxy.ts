@@ -158,6 +158,8 @@ const NIGERIAN_NAMES = [
 ]
 const EMAIL_WORDS = ['gmail', 'yahoo', 'hotmail', 'outlook', 'dot com']
 const STT_CONTEXT = 'A customer at a Nigerian bank branch describing a complaint about a transaction, in Nigerian English or Nigerian Pidgin: amounts in naira, dates, phone and account numbers, Yoruba, Igbo and Hausa names, and addresses.'
+/** For any other form the bank has published. */
+const FORM_STT_CONTEXT = 'A customer at a Nigerian bank branch answering the questions on a bank form, in Nigerian English or Nigerian Pidgin: names, dates, amounts in naira, phone and account numbers, Yoruba, Igbo and Hausa names, occupations and addresses.'
 
 /** What the customer is about to say, in the transcriber's own terms. */
 const EXPECT_CONTEXT: Record<string, string> = {
@@ -505,6 +507,7 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, o
   const started = Date.now()
   const query = new URL(req.url ?? '', 'http://local').searchParams
   const expect = query.get('expect') ?? 'general'
+  const context = query.get('topic') === 'form' ? FORM_STT_CONTEXT : STT_CONTEXT
   const names = (query.get('names') ?? '')
     .split(',')
     .flatMap((n) => n.trim().split(/\s+/))
@@ -530,7 +533,7 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, o
     const form = new FormData()
     form.append('model', OPENAI_STT_MODEL)
     form.append('file', new Blob([new Uint8Array(audio)], { type: 'audio/wav' }), 'answer.wav')
-    form.append('prompt', [STT_CONTEXT, EXPECT_CONTEXT[expect]].filter(Boolean).join(' '))
+    form.append('prompt', [context, EXPECT_CONTEXT[expect]].filter(Boolean).join(' '))
     if (withHints) {
       form.append('languages[]', 'en')
       const words = [...names, ...KEYWORDS]
