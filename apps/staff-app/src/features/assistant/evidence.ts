@@ -110,13 +110,38 @@ export function evidenceFor(def: FieldDef, value: string, heard: string, text: s
 }
 
 /** The AI's interpretation, with every value checked; nothing if it couldn't tell. */
+/**
+ * The AI may take the customer's name at the start of a spoken email for the name itself, and
+ * keep only the rest: "Adeniyi Adejumo, two two one at gmail dot com" → "221@gmail.com". When
+ * Assisa's own reading of the words is the same address with the customer's name in front
+ * ("adeniyiadejumo221@gmail.com"), that is the email they said. Only their name counts as the
+ * missing part, so other words ("the email should be…") never get into an address.
+ */
+export function emailWithName(aiEmail: string, text: string, names: string[]): string {
+  const own = parseAnswer(fieldDef('email'), text)
+  if (!own || own === aiEmail) return aiEmail
+  const [aiLocal, aiDomain] = aiEmail.split('@')
+  const [ownLocal, ownDomain] = own.split('@')
+  if (aiDomain !== ownDomain || !ownLocal.endsWith(aiLocal) || ownLocal === aiLocal) return aiEmail
+  const front = ownLocal.slice(0, ownLocal.length - aiLocal.length).replace(/[._-]+$/, '')
+  const squash = (s: string) => plain(s).replace(/[^a-z]/g, '')
+  const isName = names.some((n) => {
+    const parts = plain(n).split(/\s+/).map(squash).filter(Boolean)
+    return parts.length > 0 && (front === parts.join('') || front === [...parts].reverse().join('') || parts.includes(front))
+  })
+  return isName ? own : aiEmail
+}
+
 export function readAI(ai: Interpretation | undefined, values: Values, text: string): AIRead | undefined {
   if (!ai || ai.intent === 'unclear') return undefined
   const read: AIRead = { intent: ai.intent, values: new Map(), heard: new Map(), evidence: new Map(), correcting: new Set(), askFor: [], declined: new Set() }
+  // The customer's name, as Assisa has it or as said in this message: emails often start with it.
+  const names = [values.customerName?.value, ai.details.find((d) => d.field === 'customerName')?.value].filter((n): n is string => typeof n === 'string' && !!n.trim())
   for (const d of ai.details) {
     if (!ORDER.includes(d.field) || typeof d.value !== 'string') continue
     const def = fieldDef(d.field)
-    const value = def.key === 'customerName' ? nameFrom(d.value) : parseAnswer(def, d.value)
+    let value = def.key === 'customerName' ? nameFrom(d.value) : parseAnswer(def, d.value)
+    if (value && def.kind === 'email') value = emailWithName(value, text, names)
     if (!value) continue
     const evidence = evidenceFor(def, value, d.value, text, values[def.key]?.value)
     if (evidence === undefined) continue
