@@ -138,6 +138,7 @@ export default function GuestScreen() {
   if (stage === 'welcome') {
     return (
       <Welcome
+        request={request}
         onStart={(s, l) => {
           setScenario(s)
           setLang(l)
@@ -404,8 +405,10 @@ const START_STEPS = ['Language', 'What for', 'Situation'] as const
  * so a guest reads one short question at a time. Beside it (on a wide screen), "Your demo" fills in
  * with each pick, and a still picture shows what Assisa does: your words become the bank's form.
  */
-function Welcome({ onStart }: { onStart: (scenario: Scenario | null, lang: Lang) => void }) {
+function Welcome({ request, onStart }: { request: AssistedRequest; onStart: (scenario: Scenario | null, lang: Lang) => void }) {
   const [lang, setLang] = useState<Lang | null>(null)
+  const [formOpen, setFormOpen] = useState(false)
+  const closeForm = useCallback(() => setFormOpen(false), [])
   const [need, setNeed] = useState(false) // a complaint: the only thing the demo does for now
   const step = !lang ? 0 : !need ? 1 : 2
   const goTo = (i: number) => {
@@ -443,16 +446,29 @@ function Welcome({ onStart }: { onStart: (scenario: Scenario | null, lang: Lang)
             ))}
           </ol>
 
-          <figure className="ss-preview" aria-hidden="true">
-            <p className="ss-bubble">“{lineFor(sample, lang ?? 'english')}”</p>
-            <svg className="ss-flow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v16M6 14l6 6 6-6" /></svg>
-            <div className="ss-form">
-              <p className="ss-form-t">Customer complaint form</p>
-              <div><span>What happened</span><b>Transfer not received</b><i>Assisa</i></div>
-              <div><span>Amount</span><b>{sample.amount}</b><i>Assisa</i></div>
+          {step < 2 ? (
+            <figure className="ss-preview" aria-hidden="true">
+              <p className="ss-bubble">“{lineFor(sample, lang ?? 'english')}”</p>
+              <svg className="ss-flow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v16M6 14l6 6 6-6" /></svg>
+              <div className="ss-form">
+                <p className="ss-form-t">Customer complaint form</p>
+                <div><span>What happened</span><b>Transfer not received</b><i>Assisa</i></div>
+                <div><span>Amount</span><b>{sample.amount}</b><i>Assisa</i></div>
+              </div>
+              <figcaption>You talk. Assisa fills the bank’s form.</figcaption>
+            </figure>
+          ) : (
+            // A complaint chosen: the bank's own form, blank, as if picked up at the counter.
+            <div className="ss-yourform">
+              <p className="ss-k">Your form</p>
+              <p className="ss-v">Customer complaint form</p>
+              <p className="ss-note">The bank’s own form. Assisa fills it in as you talk.</p>
+              <div className="ss-paper" onClick={() => setFormOpen(true)}>
+                <div className="ss-paper-page" inert><ComplaintForm request={request} mode="print" /></div>
+                <button type="button" className="ss-paper-open" onClick={() => setFormOpen(true)}>See the whole form</button>
+              </div>
             </div>
-            <figcaption>You talk. Assisa fills the bank’s form.</figcaption>
-          </figure>
+          )}
         </aside>
 
         <div className="start-main">
@@ -536,6 +552,29 @@ function Welcome({ onStart }: { onStart: (scenario: Scenario | null, lang: Lang)
           )}
           <p className="small muted start-note">Use made-up details only. Nothing you say is kept.</p>
         </div>
+      </div>
+      {formOpen && <FormDialog request={request} onClose={closeForm} />}
+    </div>
+  )
+}
+
+/** The whole blank form, at full size: what the customer would pick up at the counter. */
+function FormDialog({ request, onClose }: { request: AssistedRequest; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => closeRef.current?.focus({ preventScroll: true }), [])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="ge-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="ge-card form-dialog" role="dialog" aria-modal="true" aria-label="Customer complaint form">
+        <button ref={closeRef} type="button" className="fb-close" onClick={onClose} aria-label="Close">×</button>
+        <h2>Customer complaint form</h2>
+        <p className="muted">This is the form you’ll fill. You won’t type into it: Assisa fills it in as you talk, then checks it with you.</p>
+        <div className="form-dialog-page"><PrintSheet request={request} /></div>
+        <button type="button" className="primary form-dialog-ok" onClick={onClose}>Got it</button>
       </div>
     </div>
   )

@@ -151,7 +151,8 @@
     stroke-dashoffset: 0;
   }
   .choice,
-  .choice .arrow-icon {
+  .choice .arrow-icon,
+  .ss-paper {
     transition: none;
   }
   .start-step {
