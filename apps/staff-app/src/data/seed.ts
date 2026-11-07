@@ -1,7 +1,8 @@
-import type { AssistedRequest, FieldValue, Status } from '../types'
-import { todayIso } from '../lib/format'
+import type { AssistedRequest, FieldValue, Status } from '../types.ts'
+import { todayIso } from '../lib/format.ts'
 
-// Synthetic requests so the dashboard is not empty. Names and numbers are invented.
+// Synthetic example requests, so the console isn't empty on a laptop with no storage connected
+// (server/requestStore.ts starts with them). Names and numbers are invented; each is marked `example`.
 const HOUR = 3_600_000
 
 function daysAgo(n: number) {
@@ -75,6 +76,7 @@ export function seedRequests(): AssistedRequest[] {
       reference: s.reference,
       referenceSource: s.reference ? 'sandbox' : undefined,
       reason: s.reason,
+      example: true,
       audit: [
         { at, actor: s.staffName, action: 'Request started' },
         { at: at + 60_000, actor: 'Customer', action: 'Confirmed the read-back' },

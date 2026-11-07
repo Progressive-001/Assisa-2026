@@ -2,9 +2,11 @@ import { createContext, useContext } from 'react'
 import type { AssistedRequest, FieldValue, IdentityState, Staff } from '../../types'
 import type { Heard } from '../../features/voice/focus/turn'
 import { IDLE_MS } from '../../features/staff/access'
+import type { Storage } from '../../features/request/saved'
 
-// All state lives in memory. Nothing about a request is written to localStorage, the URL,
-// or any cache, and everything is cleared on sign-out or timeout (PRD v1.2 §8, §11).
+// Requests are saved through the API (server/requests.ts, PRD v1.2 §19). In the browser they live
+// in memory only: nothing about a request is written to localStorage, the URL or any cache, and the
+// screen is cleared on sign-out or timeout (PRD v1.2 §8, §11).
 
 export type View =
   | { name: 'dashboard' }
@@ -15,6 +17,22 @@ export type View =
 /** Inactivity before the session ends and drafts are cleared (the server ends it at the same time). */
 export const TIMEOUT_MS = IDLE_MS
 export const WARN_MS = 60_000
+
+/** Saving the console's requests. `off`: not saved (the demo). `loading`: reading them after sign-in.
+ *  `waiting`: the server can't be reached; what was entered stays on screen and is saved when it can be.
+ *  `refused`: the server wouldn't take a change (it says why). */
+export type SaveStatus = {
+  state: 'off' | 'loading' | 'saving' | 'saved' | 'waiting' | 'refused'
+  /** Where the server keeps them, once known. */
+  storage?: Storage
+  /** The requests already on the server. */
+  savedIds: ReadonlySet<string>
+  /** Requests with changes not saved yet. */
+  unsaved: number
+  /** When the last save finished, to refresh what is shown from the server. */
+  savedAt: number
+  message?: string
+}
 
 export type Store = {
   session: Staff | null
@@ -44,6 +62,9 @@ export type Store = {
   resume: (id: string) => void
   discard: (id: string) => void
   remaining: number
+  saving: SaveStatus
+  /** Try saving again now (and again what the server refused). */
+  retrySave: () => void
 }
 
 export const StoreContext = createContext<Store | null>(null)

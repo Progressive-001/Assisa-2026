@@ -4,6 +4,7 @@ import StatusBadge from '../atoms/StatusBadge'
 import { WORKFLOW } from '../../data/workflow'
 import { formatDateTime, STATUS } from '../../lib/format'
 import { useStore } from '../../app/store'
+import RequestHistory from '../organisms/RequestHistory'
 
 const IDENTITY = {
   'not-checked': 'Not checked',
@@ -21,7 +22,7 @@ export default function RequestDetailScreen({ id }: { id: string }) {
     return (
       <div className="panel">
         <h2>Request not found</h2>
-        <p className="muted">It may be from another branch, or it was cleared when the session ended.</p>
+        <p className="muted">It may be from another branch, or the draft was discarded.</p>
         <button type="button" className="link" onClick={() => go({ name: 'requests' })}>← Back to requests</button>
       </div>
     )
@@ -35,6 +36,7 @@ export default function RequestDetailScreen({ id }: { id: string }) {
           <p className="mono">{WORKFLOW.name.toUpperCase()} · {request.branch.toUpperCase()}</p>
           <h1 className="h-ref">{request.id}</h1>
           <p className="muted">{STATUS[request.status].hint}</p>
+          {request.example && <p className="small example-note"><span className="tag-example">Example</span> Synthetic, to show how the console works. Changes to it aren’t saved.</p>}
         </div>
         <StatusBadge status={request.status} />
       </header>
@@ -96,6 +98,7 @@ export default function RequestDetailScreen({ id }: { id: string }) {
               ))}
             </ol>
           </section>
+          <RequestHistory id={request.id} />
         </aside>
       </div>
     </>

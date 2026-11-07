@@ -1,4 +1,4 @@
-import type { Status } from '../types'
+import type { Status } from '../types.ts'
 
 export const formatMoney = (value: string) => {
   const n = Number(value)

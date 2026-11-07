@@ -22,7 +22,7 @@ export default function RequestScreen({ id }: { id: string }) {
     return (
       <div className="panel">
         <h2>This request is no longer available</h2>
-        <p className="muted">It was closed, or cleared when the session ended.</p>
+        <p className="muted">It was closed, or the draft was discarded.</p>
         <button type="button" className="link" onClick={() => go({ name: 'dashboard' })}>← Dashboard</button>
       </div>
     )

@@ -11,6 +11,8 @@ import { demoStats, noteFeedback, noteStep, type Space } from './demoStats.ts'
 import { dashboardParts, feedbackCsv, loadingPage, periodStart, statsPage, viewOf } from './statsPage.ts'
 import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from './feedbackStore.ts'
 import { handleStaffAuth, staffAuthFromEnv, staffOf, type StaffAuth } from './staffAuth.ts'
+import { demoActorOf, handleRequests, isRequestsPath, type Access } from './requests.ts'
+import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
@@ -25,6 +27,7 @@ import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/v
 //   GET  /api/tts?…         the same for a fixed line (nothing personal), which the CDN may cache
 //   POST /api/stt           WAV audio (16 kHz mono), or μ-law audio on a slow line → { text }
 //   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
+//   /api/requests…          the staff console's saved requests and their history (see requests.ts)
 //
 // The same handler runs inside the Vite dev and preview servers (voiceProxy) and, once deployed, as
 // one Vercel Function (server/vercel.ts). A pilot needs the same endpoints in the bank-approved
@@ -63,6 +66,8 @@ export type VoiceKeys = {
   /** Staff accounts (STAFF_ACCOUNTS and friends, staffAuth.ts). Set: the console needs a staff
    *  session, and the passcode no longer applies. Unset: demo sign-in, behind the passcode if any. */
   staff?: StaffAuth
+  /** Where the staff console's requests are kept: Upstash when connected, else memory (requestStore.ts). */
+  requestStore?: RequestStore
 }
 
 /** The server's settings, from environment variables (.env.local locally, Vercel's settings when deployed). */
@@ -83,6 +88,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     contact: contactFromEnv(env),
     feedbackStore: feedbackStoreFromEnv(env),
     staff: staffAuthFromEnv(env),
+    requestStore: requestStoreFromEnv(env),
   }
 }
 
@@ -104,6 +110,20 @@ async function staffAllowed(keys: VoiceKeys, counters: Counters, req: IncomingMe
   if (!keys.staffPasscode) return true
   const given = req.headers['x-assisa-staff']
   return typeof given === 'string' && given.length > 0 && sameSecret(given, keys.staffPasscode)
+}
+
+/** Who may use the saved requests (requests.ts). With staff accounts: the signed-in staff member, by
+ *  their account's branch and role. Otherwise the demo sign-in, behind the passcode, or with none
+ *  set, from this machine only (saved requests hold customers' details, unlike the voice). */
+async function requestsAccess(keys: VoiceKeys, counters: Counters, req: IncomingMessage): Promise<Access> {
+  const guest = req.headers['x-assisa-guest'] === '1'
+  if (guest) return { guest, allowed: false }
+  if (keys.staff) {
+    const account = (await staffOf(keys.staff, counters, req))?.account
+    return { guest, allowed: !!account, needed: 'Staff sign-in needed', actor: account && { id: account.email, name: account.name, branch: account.branch, access: account.role } }
+  }
+  const allowed = keys.staffPasscode ? await staffAllowed(keys, counters, req) : fromThisMachine(req)
+  return { guest, allowed, needed: 'Staff passcode needed', actor: demoActorOf(req) }
 }
 
 const MAX_TEXT = 1200
@@ -545,6 +565,7 @@ export function apiHandler(keys: VoiceKeys) {
   setCounters(counters)
   const feedbackStore = keys.feedbackStore ?? memoryFeedbackStore()
   const costStore = keys.costStore ?? memoryCostStore()
+  const requestStore = keys.requestStore ?? memoryRequestStore()
   const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const url = (req.url ?? '').split('?')[0]
     if (url === '/api/voice/status') {
@@ -573,6 +594,12 @@ export function apiHandler(keys: VoiceKeys) {
     if (url === '/api/staff/check') {
       return void staffAllowed(keys, counters, req)
         .then((ok) => json(res, 200, { required: !!keys.staff || !!keys.staffPasscode, ok }))
+        .catch(fail(res))
+    }
+    // The staff console's saved requests and their history (requests.ts). Never for demo guests.
+    if (isRequestsPath(url)) {
+      return void requestsAccess(keys, counters, req)
+        .then((access) => handleRequests(requestStore, access, req, res, url))
         .catch(fail(res))
     }
     // "Try the demo" step counts (no content): a demo reached a step; today's totals for the owner.

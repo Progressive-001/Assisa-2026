@@ -14,6 +14,7 @@
 @import "./base/base.css"; /* Reset and text styles */
 @import "./base/controls.css"; /* Buttons, sign-in, theme switch */
 @import "./console/shell.css"; /* Shell, panels, badges, table, inputs, alerts, request detail */
+@import "./console/saved.css"; /* Saving requests, loading shimmer, examples, a request's history */
 @import "./request/conversation.css"; /* The conversation and the staff panel */
 @import "./request/complaint-form.css"; /* The bank complaint form, live on screen */
 @import "./request/print-sheet.css"; /* The printable A4 form */

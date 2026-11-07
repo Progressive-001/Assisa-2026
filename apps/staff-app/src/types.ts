@@ -1,5 +1,5 @@
 // Shared types for the staff prototype. Everything here is synthetic (PRD v1.2 §11).
-import type { StaffRole } from './features/staff/access'
+import type { StaffRole } from './features/staff/access.ts'
 
 /** Where a value came from. Shown next to every field (PRD v1.2 §11, assisted intake). */
 export type Source = 'customer' | 'ai-inferred' | 'staff' | 'system'
@@ -172,4 +172,6 @@ export type AssistedRequest = {
   referenceSource?: 'sandbox' | 'staff'
   reason?: string
   audit: AuditEvent[]
+  /** A synthetic example (local use, nothing saved yet): shown as an example, never changed. */
+  example?: boolean
 }

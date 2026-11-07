@@ -215,8 +215,8 @@ domains only. The bank's single sign-in (SSO or Active Directory, with its roles
   outside the bank's domains, or the password is wrong. After 5 wrong tries for one email from one
   address (or 30 from one address), sign-in pauses for 15 minutes. Counts are in the shared counters
   (Upstash when connected).
-- **What it guards:** the console's paid services (understanding, voice, listening) need a staff
-  session. "Try the demo" stays public, with its guest caps.
+- **What it guards:** the console's paid services (understanding, voice, listening) and its saved
+  requests need a staff session. "Try the demo" stays public, with its guest caps.
 - **Without staff accounts** (a laptop, the current demo deployment) nothing changes: the console offers
   the demo sign-in with synthetic staff, labelled **Demo**, behind `STAFF_PASSCODE` when that is set.
 
@@ -248,6 +248,51 @@ password privately, never by email with the address.
 `STAFF_SESSION_SECRET` to a new one, redeploy, and remove the previous one a day later; nobody is
 signed out. If the secret may have leaked, replace it without keeping the old one: everyone signs in
 again.
+
+## Saved requests and their history
+
+The console's requests are saved on the server, so they survive a refresh, a sign-out and a
+restart, with an append-only history of who did what, and when (PRD v1.2 §18). The browser goes
+through a small REST API, never to the storage itself (PRD v1.2 §19):
+
+| Call | What it does |
+|---|---|
+| `GET /api/requests` | The requests you may see (your branch's; a manager's: every branch's), newest first, and where they are kept (`storage`: `shared` or `memory`). |
+| `POST /api/requests` `{ request }` | Save a new request (201). The same ID twice: 409. |
+| `GET /api/requests/:id` | One request. Another branch's is "not found". |
+| `PATCH /api/requests/:id` `{ change }` | Save only the parts that changed; `null` clears an optional one. |
+| `DELETE /api/requests/:id` | Discard a draft. Its history stays. |
+| `GET /api/requests/:id/audit` | Its history: `{ at, requestId, branch, actor: { id, name }, action, fields?, status? }`, oldest first. |
+
+- **Where they are kept.** In Upstash Redis when it is connected (the same settings as the demo's
+  limits: see `.env.example` and `docs/DEPLOY_VERCEL.md`): `assisa:requests:<id>` (the request, as
+  JSON), `assisa:requests:index` (a sorted set by when each was started) and `assisa:requests:<id>:audit` (the history, a list that is only ever
+  appended to). A request and its history line are written in one transaction. Without Upstash
+  (a laptop, tests) they are kept in the server's memory, and the console says so ("Kept until the
+  server restarts"). Nothing expires on its own yet: the retention period is for the bank to set.
+- **The history names, never values.** Each line says when, which staff member's console saved it,
+  what happened (started, changed, discarded) and the NAMES of what changed (`values.amount`,
+  `chat`…), with the status before and after. Never what a detail was changed to.
+- **Who may use it.** The staff console only: demo guests are refused (403), even for reading. With
+  staff accounts (above), the signed-in staff member, by their account: staff see and change their own
+  branch's requests, managers every branch's (`canSeeBranch`, the console's own rule). Without staff
+  accounts, the demo sign-in (`X-Assisa-Staff-Id`), behind `STAFF_PASSCODE`; with no passcode set,
+  only this machine. `requestsAccess` in `server/voiceProxy.ts` is the one place that decides, so
+  the bank's own sign-in can replace it later.
+- **Checked on the way in.** Every part of a request is checked against its shape and size (text
+  lengths, list lengths, the workflow's own field names); unknown fields are refused, as is a body
+  over 512 KB. What was set when a request was started (ID, branch, staff member, request key) can't
+  be changed.
+- **If the server can't be reached,** nothing is lost from the screen: the console says calmly that
+  changes aren't saved yet, keeps everything on screen, and saves by itself as soon as it can (or at
+  "Try again now"). Signing out with changes not saved asks first; closing the tab asks the browser's
+  "Leave site?". Nothing is ever kept in the browser's own storage. If Upstash fails, the server says
+  so (503) rather than quietly keeping requests in memory.
+- **Example requests.** A laptop with no storage connected starts with the synthetic examples from
+  `data/seed.ts`, each marked "Example": they are never saved or changed on the server.
+- Code: `server/requests.ts` (the API and its checks), `server/requestStore.ts` (memory and Upstash),
+  `features/request/saved.ts` (the console's side), `ui/organisms/RequestHistory.tsx`,
+  `ui/molecules/SaveState.tsx`. Tests: `tests/server/requests.test.ts`, `tests/request/saved.test.ts`.
 
 ## Privacy and evidence safeguards
 
@@ -322,7 +367,7 @@ again.
 
 Tests: `npm test --workspace=@assisa/staff-app` runs the conversation scenarios, including the
 full conversation from the live test end to end (`tests/assistant/endtoend.test.ts`). All tests live
-in `tests/` (Vitest), apart from the code they check: `assistant/`, `guest/`, `voice/` and `server/`.
+in `tests/` (Vitest), apart from the code they check: `assistant/`, `guest/`, `request/`, `voice/` and `server/`.
 They call no services and spend nothing.
 
 ## What one demo conversation costs
@@ -373,8 +418,8 @@ costs in OpenAI services, so the daily guest cap and pricing can be set from rea
 - **Where each value came from** is shown on every field: customer said, Assisa understood (with a confidence score), or staff entered. The screens say "Assisa", never "AI".
 - **Nothing is invented.** Missing values are asked for. A low-confidence critical value must be checked with the customer before the request can move on.
 - **Nothing is stored in the browser.**
-  - All state is in memory only: no localStorage and nothing in the URL.
-  - Signing out, or 10 minutes without activity, clears everything. A warning appears 1 minute before.
+  - Requests are saved on the server (see "Saved requests" above); in the browser they are in memory only: no localStorage and nothing in the URL.
+  - Signing out, or 10 minutes without activity, clears the screen (after saving the last changes). A warning appears 1 minute before.
 - **Voice is shown but switched off** until a speech service is approved for customer data.
 - **The printed form:**
   - fits one A4 page;
@@ -387,7 +432,7 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 
 | Path | What it is |
 |---|---|
-| `app/App.tsx`, `app/store/` | Screen switching; in-memory state, audit trail, branch scoping, inactivity timeout. |
+| `app/App.tsx`, `app/store/` | Screen switching; state, saving to the server, audit trail, branch scoping, inactivity timeout. |
 | `data/workflow.ts` | The one workflow: fields, follow-up questions, which are critical. Also the demo staff and sample phrases. |
 | `features/assistant/answers.ts`, `corrections.ts`, `evidence.ts` | The engine's parts: reading one answer (and how a detail is said aloud); corrections and details stated outright; checking the AI's reading and reply against what was said. |
 | `features/assistant/agent.ts` | The assistant: greeting, questions, checks, read-back, corrections, other services. Returns a `Turn`, so a real AI service can replace it without touching the screens. |
@@ -397,20 +442,21 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 | `features/staff/`, `server/staffAuth.ts`, `staffAccounts.ts`, `staffSession.ts` | Staff sign-in: roles and branch scoping, accounts and password hashes, the signed session cookie, and the sign-in endpoints. `scripts/staff-add.mjs` adds accounts. |
 | `server/voiceProxy.ts` | The voice endpoints: hold the API keys, stream speech from OpenAI or Gemini, transcribe answers with OpenAI, and practice mode for tests. |
 | `features/language/nigerian.ts` | Yorùbá, Igbo and Hausa sound rules: respells Nigerian names for the voice. |
-| `features/request/` | `requestOps.ts` (applying a turn, confirmation rules), `fields.ts` (display, needs-check, blockers). |
+| `features/request/` | `requestOps.ts` (applying a turn, confirmation rules), `fields.ts` (display, needs-check, blockers), `saved.ts` (loading and saving requests, their history in words). |
+| `server/requests.ts`, `server/requestStore.ts` | The saved-requests API (checks, branch scoping, history) and where requests are kept (Upstash or memory). |
 | `features/bank/mockBank.ts` | Mock bank system with idempotency keys. |
 | `ui/atoms/` | `StatusBadge`, `FieldInput`. |
-| `ui/molecules/` | `EditField`, `FieldList`. |
-| `ui/organisms/` | `Shell` (page frame), `ChatPanel`, `VoiceSettings`, `StaffPanel`, `ComplaintForm` (live and print), `SendPanel`, `PrintSheet`, `RequestTable`. |
+| `ui/molecules/` | `EditField`, `FieldList`, `SaveState` (the save line and the "not saved yet" banner). |
+| `ui/organisms/` | `Shell` (page frame), `ChatPanel`, `VoiceSettings`, `StaffPanel`, `ComplaintForm` (live and print), `SendPanel`, `PrintSheet`, `RequestTable`, `RequestHistory`. |
 | `ui/screens/` | Login, Dashboard, Requests, Request (the assisted request), RequestDetail. |
 | `styles/` | On the design-system tokens. `index.css` imports the rest in order: `base/`, `console/`, `request/`, `guest/`. Run `npm run format:css` from the repo root after editing. |
-| `../tests/` | All tests, by area: `assistant/` (conversation scenarios, corrections, privacy, read-back), `guest/`, `voice/`, `server/` (guest caps, voice profile, refused voices). |
+| `../tests/` | All tests, by area: `assistant/` (conversation scenarios, corrections, privacy, read-back), `guest/`, `request/` (saving), `voice/`, `server/` (guest caps, voice profile, refused voices, saved requests). |
 
 ## Before real use
 
 The PRD's conditions still apply:
 - the bank's own sign-in (the email and password accounts are for an early pilot) and approved notice wording;
 - an approved speech service before voice is switched on;
-- a real backend over a documented REST contract, never a direct database connection;
+- a real backend over a documented REST contract, never a direct database connection (the saved-requests API above is that contract's first part; the bank chooses where it runs and how long requests are kept);
 - the bank's chosen way of receiving requests;
 - a security and privacy review.

@@ -18,7 +18,8 @@ const greeting = () => {
 
 // PRD v1.2 §11, dashboard.
 export default function DashboardScreen() {
-  const { session, requests, startRequest, go } = useStore()
+  const { session, requests, startRequest, go, saving } = useStore()
+  const loading = saving.state === 'loading' && !requests.length
   const recent = [...requests].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6)
 
   return (
@@ -38,7 +39,7 @@ export default function DashboardScreen() {
           return (
             <button key={tile.label} type="button" className="tile-stat" onClick={() => go({ name: 'requests' })}>
               <span className="mono">{tile.label.toUpperCase()}</span>
-              <strong>{count}</strong>
+              {loading ? <strong className="shimmer shimmer-count" aria-label="Loading" /> : <strong>{count}</strong>}
               <p>{tile.note}</p>
             </button>
           )
@@ -50,7 +51,7 @@ export default function DashboardScreen() {
           <h2>Recent activity</h2>
           <button type="button" className="link" onClick={() => go({ name: 'requests' })}>All requests <ArrowIcon /></button>
         </div>
-        <RequestTable requests={recent} />
+        <RequestTable requests={recent} loading={loading} />
       </section>
     </>
   )

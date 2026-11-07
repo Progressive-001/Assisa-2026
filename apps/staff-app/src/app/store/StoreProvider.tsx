@@ -1,24 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { seedRequests } from '../../data/seed'
 import { fieldDef } from '../../data/workflow'
 import { nextStep, opening, readback, respond } from '../../features/assistant/agent'
 import { interpret, wantsAI } from '../../features/assistant/interpret'
 import { redact } from '../../features/assistant/understand'
 import { needsCheck } from '../../features/request/fields'
 import { addAudit, addMessages, applyIdentity, applyTurn, resolveIdentity, withValue } from '../../features/request/requestOps'
-import { StoreContext, TIMEOUT_MS, type Store, type View } from './index'
+import { StoreContext, TIMEOUT_MS, type SaveStatus, type Store, type View } from './index'
 import type { AssistedRequest, Staff } from '../../types'
 import { setGuest } from '../../features/guest/guest'
 import { visibleRequests } from '../../features/staff/access'
 import { fetchMe, signOutOnServer } from '../../features/staff/staffApi'
+import { changeBetween, changeRequest, createRequest, discardRequest, loadRequests, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
 
 /** Who a guest is, for the request's records ("Try the demo"). */
 const GUEST: Staff = { id: 'guest', name: 'Guest demo', role: 'Guest', branch: 'Demo' }
 
-// All state lives in memory. Nothing about a request is written to localStorage, the URL,
-// or any cache, and everything is cleared on sign-out or timeout (PRD v1.2 §8, §11).
+// Requests are saved through the API (server/requests.ts). In the browser they live in memory only:
+// nothing about a request is written to localStorage, the URL or any cache, and the screen is
+// cleared on sign-out or timeout (PRD v1.2 §8, §11).
 
-let nextId = 1042
+/** After a change, wait this long for more before saving (a conversation changes a lot at once). */
+const SAVE_AFTER_MS = 700
+/** When the server can't be reached, try again after these waits (then every minute). */
+const RETRY_MS = [2000, 5000, 15000, 30000, 60000]
+/** The parts of a request set when it is started, sent again if the server already has it. */
+const FIXED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'idempotencyKey'] as const
+const NOT_SAVING: SaveStatus = { state: 'off', savedIds: new Set(), unsaved: 0, savedAt: 0 }
 
 export function StoreProvider({ children, guest = false }: { children: ReactNode; /** "Try the demo": no sign-in, one request. */ guest?: boolean }) {
   const [session, setSession] = useState<Staff | null>(guest ? GUEST : null)
@@ -33,25 +40,229 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
   const accountSession = useRef(false)
   const lastPing = useRef(0)
 
-  const signIn = useCallback((staff: Staff) => {
-    setSession(staff)
-    setRequests(seedRequests())
-    setView({ name: 'dashboard' })
-    setNotice(null)
-    lastActive.current = Date.now()
-    lastPing.current = Date.now()
-    accountSession.current = !!staff.email
+  // ── Saving (not in the demo) ──
+  const [saving, setSaving] = useState<SaveStatus>(NOT_SAVING)
+  // The latest requests, for saving and for the AI step (which run outside a state update).
+  const latest = useRef(requests)
+  useEffect(() => {
+    latest.current = requests
+  }, [requests])
+  const staffRef = useRef<Staff | null>(null)
+  /** Each request as the server last had it. */
+  const onServer = useRef(new Map<string, Record<string, unknown>>())
+  const loaded = useRef(false)
+  const storage = useRef<Storage | undefined>(undefined)
+  const toDiscard = useRef(new Set<string>())
+  /** Changes the server refused, and why: not sent again until staff try again. */
+  const refused = useRef(new Map<string, string>())
+  const running = useRef<Promise<boolean> | null>(null)
+  const again = useRef(false)
+  const failures = useRef(0)
+  const retryTimer = useRef(0)
+  /** The latest `flush`, for the retry timer it sets for itself. */
+  const flushRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true))
+
+  /** How many requests have changes the server doesn't have yet. */
+  const unsavedIn = useCallback(
+    (list: AssistedRequest[]) =>
+      list.filter((r) => !r.example && JSON.stringify(savedForm(r)) !== JSON.stringify(onServer.current.get(r.id))).length + toDiscard.current.size,
+    [],
+  )
+
+  /** Save what changed in `list` (default: what is on screen), for `staff`. True when all of it is saved. */
+  const save = useCallback(async (staff: Staff, list?: AssistedRequest[]): Promise<boolean> => {
+    if (!loaded.current) {
+      const got = await loadRequests(staff)
+      storage.current = got.storage
+      onServer.current = new Map(got.requests.map((r) => [r.id, savedForm(r)]))
+      loaded.current = true
+      // Anything started while the server couldn't be reached stays, alongside what it has.
+      setRequests((here) => {
+        const ids = new Set(here.map((r) => r.id))
+        return [...here, ...got.requests.filter((r) => !ids.has(r.id))]
+      })
+    }
+    for (const id of [...toDiscard.current]) {
+      await discardRequest(staff, id).catch((e: unknown) => {
+        if (!(e instanceof SaveError && e.status === 404)) throw e
+      })
+      toDiscard.current.delete(id)
+      onServer.current.delete(id)
+    }
+    for (const r of list ?? latest.current) {
+      if (r.example || refused.current.has(r.id)) continue
+      const form = savedForm(r)
+      let before = onServer.current.get(r.id)
+      try {
+        if (!before) {
+          try {
+            await createRequest(staff, form)
+          } catch (e) {
+            // Saved already (its answer was lost on the way): send it as a change instead.
+            if (!(e instanceof SaveError && e.status === 409)) throw e
+            before = Object.fromEntries(FIXED.map((k) => [k, form[k]]))
+          }
+        }
+        if (before) {
+          const change = changeBetween(before, form)
+          if (Object.keys(change).length) await changeRequest(staff, r.id, change)
+        }
+        onServer.current.set(r.id, form)
+      } catch (e) {
+        if (e instanceof SaveError && !e.retry) refused.current.set(r.id, e.message)
+        else throw e
+      }
+    }
+    return refused.current.size === 0
   }, [])
 
-  const signOut = useCallback((reason?: string) => {
-    if (accountSession.current) void signOutOnServer()
-    accountSession.current = false
-    setSession(null)
-    setRequests([]) // drafts and conversations leave memory with the session
-    setView({ name: 'dashboard' })
-    setNotice(reason ?? null)
-    window.speechSynthesis?.cancel()
-  }, [])
+  const report = useCallback(
+    (trouble?: unknown) => {
+      const firstRefusal = [...refused.current.entries()][0]
+      setSaving({
+        state: trouble ? 'waiting' : firstRefusal ? 'refused' : 'saved',
+        storage: storage.current,
+        savedIds: new Set(onServer.current.keys()),
+        unsaved: unsavedIn(latest.current),
+        savedAt: trouble ? 0 : Date.now(),
+        message: trouble
+          ? loaded.current
+            ? 'Saved requests can’t be reached right now. What you’ve entered stays on this screen and is saved as soon as the connection is back.'
+            : 'Saved requests can’t be loaded right now. You can still start a new request: it is saved as soon as the connection is back.'
+          : firstRefusal
+            ? `${firstRefusal[0]} couldn’t be saved: ${firstRefusal[1]}.`
+            : undefined,
+      })
+    },
+    [unsavedIn],
+  )
+
+  /** Save now, for the signed-in staff member; one save at a time (a change during one goes next). */
+  const flush = useCallback((): Promise<boolean> => {
+    const staff = staffRef.current
+    if (!staff || guest) return Promise.resolve(true)
+    if (running.current) {
+      again.current = true
+      return running.current
+    }
+    window.clearTimeout(retryTimer.current)
+    setSaving((s) => ({ ...s, state: loaded.current ? 'saving' : 'loading' }))
+    const run = async () => {
+      let ok = true
+      do {
+        again.current = false
+        ok = await save(staff)
+      } while (again.current && staffRef.current === staff)
+      return ok
+    }
+    const done = run()
+      .then(
+        (ok) => {
+          failures.current = 0
+          if (staffRef.current === staff) report()
+          return ok
+        },
+        (e: unknown) => {
+          failures.current += 1
+          if (staffRef.current !== staff) return false
+          report(e)
+          // The server or the connection is down: try again by itself, waiting a little longer each time.
+          retryTimer.current = window.setTimeout(() => void flushRef.current(), RETRY_MS[Math.min(failures.current, RETRY_MS.length) - 1])
+          return false
+        },
+      )
+      .finally(() => {
+        running.current = null
+      })
+    running.current = done
+    return done
+  }, [guest, save, report])
+  useEffect(() => {
+    flushRef.current = flush
+  }, [flush])
+
+  const retrySave = useCallback(() => {
+    refused.current.clear()
+    failures.current = 0
+    void flush()
+  }, [flush])
+
+  // Save shortly after each change.
+  useEffect(() => {
+    if (!session || guest) return
+    const timer = window.setTimeout(() => void flush(), SAVE_AFTER_MS)
+    return () => window.clearTimeout(timer)
+  }, [requests, session, guest, flush])
+
+  // Back online: save. Closing the tab with changes not saved yet: the browser asks first.
+  useEffect(() => {
+    if (guest) return
+    const online = () => void flush()
+    const leaving = (e: BeforeUnloadEvent) => {
+      if (staffRef.current && unsavedIn(latest.current) > 0) e.preventDefault()
+    }
+    window.addEventListener('online', online)
+    window.addEventListener('beforeunload', leaving)
+    return () => {
+      window.removeEventListener('online', online)
+      window.removeEventListener('beforeunload', leaving)
+    }
+  }, [guest, flush, unsavedIn])
+
+  const signIn = useCallback(
+    (staff: Staff) => {
+      staffRef.current = staff
+      onServer.current = new Map()
+      loaded.current = false
+      storage.current = undefined
+      toDiscard.current.clear()
+      refused.current.clear()
+      failures.current = 0
+      setSession(staff)
+      setRequests([])
+      setView({ name: 'dashboard' })
+      setNotice(null)
+      setSaving({ ...NOT_SAVING, state: 'loading' })
+      lastActive.current = Date.now()
+      lastPing.current = Date.now()
+      accountSession.current = !!staff.email
+      void flush()
+    },
+    [flush],
+  )
+
+  const signOut = useCallback(
+    (reason?: string) => {
+      const staff = staffRef.current
+      const last = latest.current
+      const wasLoaded = loaded.current
+      const account = accountSession.current
+      accountSession.current = false
+      staffRef.current = null
+      window.clearTimeout(retryTimer.current)
+      setSession(null)
+      setRequests([]) // drafts and conversations leave the browser's memory with the session
+      setView({ name: 'dashboard' })
+      setNotice(reason ?? 'Signed out.')
+      setSaving(NOT_SAVING)
+      window.speechSynthesis?.cancel()
+      if (!staff || guest || !wasLoaded) {
+        if (account) void signOutOnServer()
+        return
+      }
+      // Save the last changes first (after any save already on its way), then end the session on the
+      // server (a staff account's), then say whether it worked.
+      void (running.current ?? Promise.resolve(true))
+        .then(() => save(staff, last))
+        .catch(() => false)
+        .then(async (ok) => {
+          if (account) await signOutOnServer()
+          if (staffRef.current) return // someone signed in again meanwhile
+          setNotice(`${reason ?? 'Signed out.'} ${ok ? 'Your requests are saved.' : 'Some recent changes couldn’t be saved.'}`)
+        })
+    },
+    [guest, save],
+  )
 
   // Inactivity timeout (PRD v1.2 §11, session timeout and safe screen lock). Not for a guest: the
   // demo has its own time limit, and nothing real is on screen.
@@ -66,12 +277,12 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
       const now = Date.now()
       const left = TIMEOUT_MS - (now - lastActive.current)
       setRemaining(left)
-      if (left <= 0) return signOut(`Signed out after ${Math.round(TIMEOUT_MS / 60_000)} minutes without activity. Drafts were cleared.`)
+      if (left <= 0) return signOut(`Signed out after ${Math.round(TIMEOUT_MS / 60_000)} minutes without activity.`)
       if (accountSession.current && lastActive.current > lastPing.current && now - lastPing.current >= 30_000) {
         lastPing.current = now
         void fetchMe().then((me) => {
           // The server ended the session (timed out, signed out elsewhere, or the account changed).
-          if (accountSession.current && me.mode === 'accounts' && !me.staff) signOut('Your session ended. Please sign in again. Drafts were cleared.')
+          if (accountSession.current && me.mode === 'accounts' && !me.staff) signOut('Your session ended. Please sign in again.')
         })
       }
     }, 1000)
@@ -104,11 +315,6 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
     [update],
   )
 
-  // The latest requests, for the AI step (which runs outside a state update).
-  const latest = useRef(requests)
-  useEffect(() => {
-    latest.current = requests
-  }, [requests])
   // One customer message at a time per request, in the order they were sent.
   const queue = useRef(new Map<string, Promise<void>>())
 
@@ -168,7 +374,7 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
 
   const startRequest = useCallback(() => {
     if (!session) return
-    const id = `AR-${nextId++}`
+    const id = newRequestId()
     const now = Date.now()
     const blank: AssistedRequest = {
       id,
@@ -202,18 +408,28 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
     if (requests.length === 0) startRequest()
   }, [guest, requests.length, startRequest])
 
-  const discard = useCallback((id: string) => {
-    window.speechSynthesis?.cancel()
-    setRequests((all) => all.filter((r) => r.id !== id || r.status !== 'draft'))
-    setView({ name: 'dashboard' })
-  }, [])
+  const discard = useCallback(
+    (id: string) => {
+      window.speechSynthesis?.cancel()
+      const draft = latest.current.find((r) => r.id === id && r.status === 'draft')
+      setRequests((all) => all.filter((r) => r.id !== id || r.status !== 'draft'))
+      setView({ name: 'dashboard' })
+      // Saved already: removed on the server too (its history stays there).
+      if (draft && onServer.current.has(id)) {
+        toDiscard.current.add(id)
+        refused.current.delete(id)
+        void flush()
+      }
+    },
+    [flush],
+  )
 
   // Staff only see their own branch; managers see every branch (PRD v1.2 §11, organisation/branch scoping).
   const scoped = useMemo(() => visibleRequests(requests, session), [requests, session])
 
   const value = useMemo<Store>(
-    () => ({ session, signIn, signOut, notice, requests: scoped, view, go, startRequest, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining }),
-    [session, signIn, signOut, notice, scoped, view, go, startRequest, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining],
+    () => ({ session, signIn, signOut, notice, requests: scoped, view, go, startRequest, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave }),
+    [session, signIn, signOut, notice, scoped, view, go, startRequest, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave],
   )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

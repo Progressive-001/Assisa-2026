@@ -74,5 +74,6 @@ In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026
 
 - **Plan.** Vercel's free (Hobby) plan is for personal, non-commercial projects. It's fine for testing. Move to Pro before using it with prospects or clients.
 - **Demo limits.** With Upstash connected, the guest caps and the contact form's limit are counted there, so restarts don't reset them. Without it they live in the function's memory and reset whenever a new instance starts. The demo step counts are still in memory.
+- **Saved requests.** The staff console saves its requests, with a history of who changed what and when, in the same Upstash database (no extra settings). Without Upstash they live in the function's memory and are lost whenever a new instance starts, and the console says so under its menu ("Kept until the server restarts"; with Upstash: "Kept on the server"). They need a staff session (with staff accounts) or, without accounts, `STAFF_PASSCODE`: with neither, the deployment refuses them. Demo guests never see or change them.
 - **A bank pilot with real customers** will likely run where the bank's rules require, not on this test setup. The code carries over.
 - **Logs.** The function logs timings and counts only, never what anyone said. See them under the project's **Logs** tab.
