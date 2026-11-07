@@ -10,6 +10,23 @@ body {
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  /* Installed on an iPhone, the app runs full screen: keep the page clear of the notch and rounded corners
+     (all zero in an ordinary browser tab). */
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
+}
+/* The strip behind the iPhone's status bar (clock, battery) stays dark in both themes, so its white text reads. */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  height: env(safe-area-inset-top);
+  background: #08090a;
+  pointer-events: none;
 }
 button,
 input,
