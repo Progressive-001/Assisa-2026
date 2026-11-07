@@ -513,7 +513,13 @@ function Welcome({ request, onStart }: { request: AssistedRequest; onStart: (sce
                     </button>
                   ))}
                 </div>
-                <button type="button" className="link start-own" onClick={() => onStart(null, lang)}>Or make up your own</button>
+                <button type="button" className="choice choice-own" onClick={() => onStart(null, lang)}>
+                  <span className="choice-mark">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
+                  </span>
+                  <span className="choice-text"><strong>Or make up your own</strong><small>Tell Assisa about any money problem, in your own words.</small></span>
+                  <ArrowIcon />
+                </button>
               </>
             )}
           </section>
