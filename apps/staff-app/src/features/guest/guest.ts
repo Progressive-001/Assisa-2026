@@ -45,10 +45,17 @@ export async function checkStaffPass(): Promise<{ required: boolean; ok: boolean
   }
 }
 
-/** Added to every AI and voice request: a guest's requests get the guest caps; the staff
- *  console's carry its passcode (when one is set). */
+// The demo under way: its random id (the one its step counts use; nothing personal), sent with its
+// paid requests so the server can add up what one demo conversation costs (server/costs.ts).
+let demo = ''
+export const setGuestDemo = (id: string) => {
+  demo = id
+}
+
+/** Added to every AI and voice request: a guest's requests get the guest caps (and carry their
+ *  demo's id); the staff console's carry its passcode (when one is set). */
 export const guestHeaders = (): Record<string, string> => {
-  if (guest) return { 'X-Assisa-Guest': '1' }
+  if (guest) return demo ? { 'X-Assisa-Guest': '1', 'X-Assisa-Demo': demo } : { 'X-Assisa-Guest': '1' }
   const pass = staffPass()
   return pass ? { 'X-Assisa-Staff': pass } : {}
 }

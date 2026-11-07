@@ -38,6 +38,9 @@ export type Spoken = {
   complete: boolean
   /** The model's transcript has the line's words (undefined: no transcript came). */
   sameWords: boolean | undefined
+  /** What OpenAI says the line used (`response.usage` in `response.done`: text and audio tokens,
+   *  in and out), for the cost per conversation (costs.ts). Undefined if it stopped before then. */
+  usage?: unknown
 }
 
 /** Why the realtime voice failed; `status` is 429 for no credit or too many requests. */
@@ -61,7 +64,7 @@ export function sameWords(line: string, said: string): boolean {
   return want.filter((w) => got.has(w)).length / want.length >= 0.9
 }
 
-type ServerEvent = { type?: string; delta?: string; response?: { status?: string }; error?: { message?: string; code?: string } }
+type ServerEvent = { type?: string; delta?: string; response?: { status?: string; usage?: unknown }; error?: { message?: string; code?: string } }
 
 /**
  * Say one line. Each piece of audio goes to `onAudio` as it arrives. Rejects (with a RealtimeError)
@@ -75,6 +78,7 @@ export function speakRealtime(line: RealtimeLine, onAudio: (pcm: Buffer) => void
     let transcript = ''
     let asked = false
     let settled = false
+    let usage: unknown
 
     const finish = (failure?: RealtimeError) => {
       if (settled) return
@@ -84,7 +88,7 @@ export function speakRealtime(line: RealtimeLine, onAudio: (pcm: Buffer) => void
       ws.on('error', () => {}) // a late socket error after closing is of no interest
       ws.terminate()
       if (failure && audio === 0) return reject(failure)
-      resolve({ complete: !failure, sameWords: transcript ? sameWords(line.text, transcript) : undefined })
+      resolve({ complete: !failure, sameWords: transcript ? sameWords(line.text, transcript) : undefined, usage })
     }
     const waiting = setTimeout(() => finish(new RealtimeError('no audio in time')), line.firstAudioMs ?? 10_000)
     signal?.addEventListener('abort', () => finish(new RealtimeError('cancelled')))
@@ -131,6 +135,7 @@ export function speakRealtime(line: RealtimeLine, onAudio: (pcm: Buffer) => void
           return
         case 'response.done': {
           const status = event.response?.status
+          usage = event.response?.usage
           return finish(status && status !== 'completed' ? new RealtimeError(`response ${status}`) : undefined)
         }
         case 'error': {

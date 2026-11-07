@@ -203,18 +203,18 @@ describe('the endpoints', () => {
   it('in the browser it opens at once with a skeleton of each section, then loads them in order', async () => {
     const page = await fetch(`${base}/api/demo/stats?key=owner-key`, { headers: { ...outside, Accept: 'text/html' } })
     const html = await page.text()
-    // The four sections, in the order they appear, each a skeleton until its numbers arrive.
-    expect([...html.matchAll(/data-part="(\w+)" aria-busy="true"/g)].map((m) => m[1])).toEqual(['tiles', 'charts', 'feedback', 'inbox'])
+    // The five sections, in the order they appear, each a skeleton until its numbers arrive.
+    expect([...html.matchAll(/data-part="(\w+)" aria-busy="true"/g)].map((m) => m[1])).toEqual(['tiles', 'charts', 'feedback', 'costs', 'inbox'])
     expect(html).toMatch(/class="sk sk-col"/) // the chart's skeleton is columns, like the chart
     expect(html).toMatch(/Open it without scripts/)
     expect(html).toContain('<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,') // its tab icon, built in
     expect(page.headers.get('content-security-policy')).toMatch(/connect-src 'self'/) // it may ask only this server
-    // What it asks for: the four sections and the small texts, drawn on the server.
+    // What it asks for: the five sections and the small texts, drawn on the server.
     const parts = (await (await fetch(`${base}/api/demo/stats?key=owner-key&parts=1`, { headers: { ...outside, Accept: 'application/json' } })).json()) as {
       slots: Record<string, string>
       parts: Record<string, string>
     }
-    expect(Object.keys(parts.parts)).toEqual(['tiles', 'charts', 'feedback', 'inbox'])
+    expect(Object.keys(parts.parts)).toEqual(['tiles', 'charts', 'feedback', 'costs', 'inbox'])
     expect(parts.parts.tiles).toMatch(/class="tile-l">People</)
     expect(parts.parts.inbox).toMatch(/id="inbox"/)
     expect(parts.slots.updated).toMatch(/^Last 14 days · updated/)

@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { practiceUnderstanding, usageFromResponses, type Usage } from './costs.ts'
 
 // Understanding: an OpenAI text model reads the customer's message, in the context of the
 // conversation, and says what it means: an answer, a correction, their story, something else.
@@ -134,7 +135,9 @@ function outputText(data: unknown): string | undefined {
   return undefined
 }
 
-export async function understandMessage(key: string | undefined, model: string, mock: boolean, req: IncomingMessage, res: ServerResponse) {
+/** `onUsage` hears what each answered call used (undefined: no usage report), for the cost per
+ *  conversation (costs.ts); in practice mode, made-up usage of a plausible size. */
+export async function understandMessage(key: string | undefined, model: string, mock: boolean, req: IncomingMessage, res: ServerResponse, onUsage?: (usage: Usage | undefined) => void) {
   const started = Date.now()
   let body: { context?: Context; text?: string }
   try {
@@ -145,13 +148,16 @@ export async function understandMessage(key: string | undefined, model: string, 
   const text = String(body.text ?? '').slice(0, 1500).trim()
   const context = body.context
   if (!text || !context?.fields?.length) return reply(res, 400, { error: 'Nothing to understand' })
+  const input = JSON.stringify({ context, message: text })
   // Practice mode: spend nothing; the engine uses its own rules.
-  if (mock) return reply(res, 200, { ai: null, mock: true })
+  if (mock) {
+    onUsage?.(practiceUnderstanding(model, INSTRUCTIONS.length + input.length))
+    return reply(res, 200, { ai: null, mock: true })
+  }
   if (!key) return reply(res, 503, { error: 'OPENAI_API_KEY is not set in apps/staff-app/.env.local' })
 
   const keys = context.fields.map((f) => f.key).filter((k) => /^[a-zA-Z]{2,30}$/.test(k))
   const optional = context.fields.filter((f) => !f.required).map((f) => f.key)
-  const input = JSON.stringify({ context, message: text })
   // Fast first: no reasoning. If this model doesn't take that setting, try the next one (a refused
   // request costs nothing).
   const efforts: (string | null)[] = ['none', 'minimal', null]
@@ -183,6 +189,7 @@ export async function understandMessage(key: string | undefined, model: string, 
     return reply(res, status === 429 ? 429 : 502, { error: 'Understanding service unavailable', status, detail })
   }
   const data = (await upstream.json().catch(() => ({}))) as { usage?: { input_tokens?: number; output_tokens?: number } }
+  onUsage?.(usageFromResponses(model, data.usage))
   let ai: unknown = null
   try {
     ai = JSON.parse(outputText(data) ?? 'null')
