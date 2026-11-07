@@ -8,6 +8,7 @@ import {
   type DemoFacts,
   type FeedbackAnswers,
 } from '../../features/guest/feedback'
+import PrivacyNote from '../atoms/PrivacyNote'
 
 /**
  * A few quick questions after the demo, so we learn whether Assisa solves the problem: did it work,
@@ -79,7 +80,7 @@ export default function DemoFeedback({ demo, sent, onSent }: { demo: DemoFacts; 
           </label>
           {problem && <p className="fb-problem" role="alert">{problem}</p>}
           <button type="submit" className="primary fb-send" disabled={sending}>{sending ? 'Sending…' : 'Send feedback'}</button>
-          <p className="fb-privacy">Your answers here are kept for up to 12 months to improve Assisa. Nothing you said in the demo is included.</p>
+          <PrivacyNote className="fb-privacy">Your answers here are kept for up to 12 months to improve Assisa. Nothing you said in the demo is included.</PrivacyNote>
         </div>
       )}
       {!a.worked && problem && <p className="fb-problem" role="alert">{problem}</p>}

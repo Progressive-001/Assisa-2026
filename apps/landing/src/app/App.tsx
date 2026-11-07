@@ -5,6 +5,7 @@ import useReveal from '../lib/hooks/useReveal'
 import CompanyScreen from '../ui/screens/CompanyScreen'
 import LandingScreen from '../ui/screens/LandingScreen'
 import PilotScreen from '../ui/screens/PilotScreen'
+import PrivacyScreen from '../ui/screens/PrivacyScreen'
 import ProductScreen from '../ui/screens/ProductScreen'
 import SecurityScreen from '../ui/screens/SecurityScreen'
 import { ContactScreen, FaqScreen, NotFoundScreen } from '../ui/screens/SimpleScreens'
@@ -28,6 +29,8 @@ function Page({ path }: { path: string }) {
       return <FaqScreen />
     case '/contact':
       return <ContactScreen />
+    case '/privacy':
+      return <PrivacyScreen />
   }
   const solution = path.startsWith('/solutions/') ? findSolution(path.slice('/solutions/'.length)) : undefined
   return solution ? <SolutionScreen key={solution.slug} solution={solution} /> : <NotFoundScreen />

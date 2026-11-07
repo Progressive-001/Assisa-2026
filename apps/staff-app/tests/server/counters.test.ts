@@ -26,7 +26,7 @@ describe('counts in Upstash', () => {
     const c = upstashCounters('https://example.upstash.io/', 'token-1')
     expect(c.kind).toBe('shared')
     expect(await c.add('assisa:k', 3600)).toBe(7)
-    expect(calls).toEqual([{ url: 'https://example.upstash.io/pipeline', body: [['INCR', 'assisa:k'], ['EXPIRE', 'assisa:k', '3600', 'NX']], auth: 'Bearer token-1' }])
+    expect(calls).toEqual([{ url: 'https://example.upstash.io/pipeline', body: [['INCR', 'assisa:k'], ['EXPIRE', 'assisa:k', '3600', 'NX'], ['EXPIRE', 'assisa:k', '3600', 'LT']], auth: 'Bearer token-1' }])
   })
 
   it('when Upstash can’t be reached, counting carries on in memory', async () => {

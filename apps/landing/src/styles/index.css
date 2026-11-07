@@ -3,7 +3,7 @@
    base/   themes and the basics every page uses
    home/   the home page
    site/   navigation and the system the inner pages share
-   pages/  the inner pages: Product, Solutions, Security, Pilot, Company, FAQ, Contact
+   pages/  the inner pages: Product, Solutions, Security, Pilot, Company, FAQ, Contact, Privacy
 
    Keep the order below: later files build on, and sometimes override, earlier ones.
    Run `npm run format:css` from the repo root after editing. */
@@ -53,6 +53,7 @@
 @import "./pages/security.css"; /* Security */
 @import "./pages/solutions.css"; /* Solutions */
 @import "./pages/faq-and-contact.css"; /* FAQ and Contact */
+@import "./pages/privacy.css"; /* Privacy */
 @import "./pages/page-ending.css"; /* Page ending and "Up next" */
 @import "./pages/hero-pictures.css"; /* Hero pictures for each page */
 @import "./pages/responsive.css"; /* Tablet and phone sizes, and reduced motion */

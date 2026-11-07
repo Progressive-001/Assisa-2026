@@ -76,6 +76,7 @@ export const NAV: NavEntry[] = [
     items: [
       { label: 'Security & privacy', desc: 'What Assisa may do, and what it never touches', to: '/security', icon: 'shield' },
       { label: 'FAQ', desc: 'Questions institutions ask', to: '/faq', icon: 'question' },
+      { label: 'Privacy notice', desc: 'What this site and the demo do with your details', to: '/privacy', icon: 'check' },
       { label: 'Pilot guide', desc: 'Scope, timeline and what we measure', to: '/pilot', icon: 'map' },
       { label: 'Roadmap', desc: 'From banks to every institution', to: '/company#roadmap', icon: 'flag' },
     ],

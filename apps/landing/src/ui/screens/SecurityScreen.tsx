@@ -142,7 +142,8 @@ export default function SecurityScreen() {
         <p className="fine-print">
           These are release requirements, not implemented controls or a certification. Live use requires your institution’s
           security, privacy and legal review, an approved speech-provider and data-flow assessment, persistent audited storage,
-          and technical tests before any real customer data is processed.
+          and technical tests before any real customer data is processed. What this website and the demo do with your own details is in
+          the <Link to="/privacy">privacy notice</Link>.
         </p>
       </PageSection>
 
