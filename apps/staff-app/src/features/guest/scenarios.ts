@@ -85,10 +85,21 @@ export const LANGUAGES: { id: Lang; label: string; note: string }[] = [
   { id: 'pidgin', label: 'Pidgin', note: 'Assisa understands Pidgin and answers in simple English.' },
 ]
 /** Shown as "coming soon", so visitors see where it's going. */
-export const LANGUAGES_SOON = ['Yorùbá', 'Igbo', 'Hausa']
+export const LANGUAGES_SOON = [
+  { label: 'Yorùbá', mark: 'YO' },
+  { label: 'Igbo', mark: 'IG' },
+  { label: 'Hausa', mark: 'HA' },
+]
 
 /** What the guest needs. The demo does complaints; the rest are coming. */
-export const NEEDS_SOON = ['Open an account', 'Update my details', 'Replace my card']
+export const NEEDS_SOON = [
+  // A person with a plus: a new account.
+  { label: 'Open an account', note: 'Savings or current account.', icon: 'M15 19a6 6 0 0 0-12 0M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M16 11h6' },
+  // A pencil: change your details.
+  { label: 'Update my details', note: 'Phone number, address or email.', icon: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4' },
+  // A bank card.
+  { label: 'Replace my card', note: 'Lost, stolen, damaged or expired.', icon: 'M3 6h18v12H3zM3 10h18M7 15h4' },
+]
 
 /** The situations offered in a language: in Pidgin, every situation (with its Pidgin line). */
 export const situationsFor = (lang: Lang) => (lang === 'pidgin' ? [...SCENARIOS.filter((s) => s.pidgin), ...SCENARIOS.filter((s) => !s.pidgin)] : SCENARIOS.filter((s) => !s.pidgin))

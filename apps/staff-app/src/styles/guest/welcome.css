@@ -305,6 +305,28 @@
 .choice:focus-visible .arrow-icon {
   transform: translateX(3px);
 }
+/* Not in the demo yet: shown like the others, but greyed out and not clickable */
+.choice.is-soon {
+  cursor: not-allowed;
+  opacity: 0.5;
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+  transform: none;
+}
+.choice.is-soon .choice-mark {
+  background: var(--color-obsidian);
+  color: var(--color-fog);
+}
+.choice-soon {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 9px;
+  border-radius: var(--radius-pills);
+  border: 1px dashed var(--color-fog);
+  color: var(--color-fog);
+}
 /* A situation: the amount, large, then what happened */
 .choice-case {
   display: grid;
@@ -323,27 +345,6 @@
 }
 .choice-case strong {
   font-size: 15px;
-}
-.start-soon {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--color-fog);
-}
-.start-soon span {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  margin-right: 2px;
-}
-.start-soon em {
-  font-style: normal;
-  padding: 3px 10px;
-  border-radius: var(--radius-pills);
-  border: 1px dashed var(--color-graphite);
 }
 .start-own {
   margin-top: 2px;

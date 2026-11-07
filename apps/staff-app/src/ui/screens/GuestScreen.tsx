@@ -473,8 +473,14 @@ function Welcome({ onStart }: { onStart: (scenario: Scenario | null, lang: Lang)
                       <ArrowIcon />
                     </button>
                   ))}
+                  {LANGUAGES_SOON.map((l) => (
+                    <button key={l.label} type="button" className="choice is-soon" disabled>
+                      <span className="choice-mark">{l.mark}</span>
+                      <span className="choice-text"><strong>{l.label}</strong><small>Not in the demo yet.</small></span>
+                      <span className="choice-soon">Coming soon</span>
+                    </button>
+                  ))}
                 </div>
-                <p className="start-soon"><span>Coming soon</span> {LANGUAGES_SOON.map((l) => <em key={l}>{l}</em>)}</p>
               </>
             )}
 
@@ -489,8 +495,16 @@ function Welcome({ onStart }: { onStart: (scenario: Scenario | null, lang: Lang)
                     <span className="choice-text"><strong>Make a complaint</strong><small>Money taken, a failed transfer, a double charge.</small></span>
                     <ArrowIcon />
                   </button>
+                  {NEEDS_SOON.map((n) => (
+                    <button key={n.label} type="button" className="choice is-soon" disabled>
+                      <span className="choice-mark">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={n.icon} /></svg>
+                      </span>
+                      <span className="choice-text"><strong>{n.label}</strong><small>{n.note}</small></span>
+                      <span className="choice-soon">Coming soon</span>
+                    </button>
+                  ))}
                 </div>
-                <p className="start-soon"><span>Coming soon</span> {NEEDS_SOON.map((n) => <em key={n}>{n}</em>)}</p>
               </>
             )}
 
