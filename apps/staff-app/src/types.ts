@@ -1,4 +1,5 @@
 // Shared types for the staff prototype. Everything here is synthetic (PRD v1.2 §11).
+import type { StaffRole } from './features/staff/access'
 
 /** Where a value came from. Shown next to every field (PRD v1.2 §11, assisted intake). */
 export type Source = 'customer' | 'ai-inferred' | 'staff' | 'system'
@@ -110,7 +111,17 @@ export type ChatMessage = {
   readback?: boolean
 }
 
-export type Staff ={ id: string; name: string; role: string; branch: string }
+export type Staff = {
+  id: string
+  name: string
+  /** How the role reads on screen ("Customer service officer", "Manager"). */
+  role: string
+  branch: string
+  /** What they may see: staff their own branch, managers every branch (features/staff/access.ts). */
+  access?: StaffRole
+  /** Signed in with a staff account (email and password); absent for the demo sign-in. */
+  email?: string
+}
 
 export type AssistedRequest = {
   /** Assisa's own draft ID. Never shown as, or mistaken for, a bank reference. */

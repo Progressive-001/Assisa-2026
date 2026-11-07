@@ -9,6 +9,7 @@ import { json, readBody, visitorOf } from './http.ts'
 import { demoStats, noteFeedback, noteStep, type Space } from './demoStats.ts'
 import { dashboardParts, feedbackCsv, loadingPage, periodStart, statsPage, viewOf } from './statsPage.ts'
 import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from './feedbackStore.ts'
+import { handleStaffAuth, staffAuthFromEnv, staffOf, type StaffAuth } from './staffAuth.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
@@ -56,6 +57,9 @@ export type VoiceKeys = {
   contact?: ContactSettings
   /** Where the demo's feedback is kept: Upstash when connected, else memory (feedbackStore.ts). */
   feedbackStore?: FeedbackStore
+  /** Staff accounts (STAFF_ACCOUNTS and friends, staffAuth.ts). Set: the console needs a staff
+   *  session, and the passcode no longer applies. Unset: demo sign-in, behind the passcode if any. */
+  staff?: StaffAuth
 }
 
 /** The server's settings, from environment variables (.env.local locally, Vercel's settings when deployed). */
@@ -74,6 +78,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     counters: countersFromEnv(env),
     contact: contactFromEnv(env),
     feedbackStore: feedbackStoreFromEnv(env),
+    staff: staffAuthFromEnv(env),
   }
 }
 
@@ -88,8 +93,10 @@ function fromThisMachine(req: IncomingMessage) {
 /** Where the demo's usage counts go: this machine's tries are kept apart from the live site's. */
 const spaceOf = (req: IncomingMessage): Space => (fromThisMachine(req) ? 'demo-local' : 'demo')
 
-/** The request comes from the staff console with the right passcode (or none is needed). */
-function staffAllowed(keys: VoiceKeys, req: IncomingMessage) {
+/** The request comes from a signed-in staff member (with staff accounts set up); otherwise from the
+ *  staff console with the right passcode (or none is needed). */
+async function staffAllowed(keys: VoiceKeys, counters: Counters, req: IncomingMessage) {
+  if (keys.staff) return !!(await staffOf(keys.staff, counters, req))
   if (!keys.staffPasscode) return true
   const given = req.headers['x-assisa-staff']
   return typeof given === 'string' && given.length > 0 && sameSecret(given, keys.staffPasscode)
@@ -538,9 +545,15 @@ export function apiHandler(keys: VoiceKeys) {
       const keep = async (f: Feedback) => void (await Promise.all([feedbackStore.add(space, f), noteFeedback(counters, space, f)]))
       return void handleFeedback(keys.contact, counters, !!keys.mock, req, res, keep).catch(fail(res))
     }
+    // Staff sign-in, sign-out and "who am I" (staffAuth.ts).
+    const staffRoute = handleStaffAuth(keys.staff, counters, url, req, res)
+    if (staffRoute) return void staffRoute.catch(fail(res))
     // The deployed staff console asks for its passcode first (see staffAllowed).
-    const staffOk = staffAllowed(keys, req)
-    if (url === '/api/staff/check') return json(res, 200, { required: !!keys.staffPasscode, ok: staffOk })
+    if (url === '/api/staff/check') {
+      return void staffAllowed(keys, counters, req)
+        .then((ok) => json(res, 200, { required: !!keys.staff || !!keys.staffPasscode, ok }))
+        .catch(fail(res))
+    }
     // "Try the demo" step counts (no content): a demo reached a step; today's totals for the owner.
     if (url === '/api/demo/step' && req.method === 'POST') {
       return void readBody(req, 512)
@@ -599,13 +612,14 @@ export function apiHandler(keys: VoiceKeys) {
         .catch(fail(res))
     }
     // Guests ("Try the demo") are capped per visitor and per day, before any paid call; anyone else
-    // is the staff console, which needs the passcode on a public deployment.
+    // is the staff console, which needs a staff session (or, without staff accounts, the passcode).
     const service: GuestService | undefined = url === '/api/understand' ? 'understand' : url === '/api/tts' ? 'tts' : url === '/api/stt' ? 'stt' : undefined
-    if (service && req.headers['x-assisa-guest'] !== '1' && !staffOk) {
-      return json(res, 401, { error: 'Staff passcode needed', status: 401, detail: 'Staff passcode needed' })
-    }
     if (!service) return next()
     void (async () => {
+      if (req.headers['x-assisa-guest'] !== '1' && !(await staffAllowed(keys, counters, req))) {
+        const why = keys.staff ? 'Staff sign-in needed' : 'Staff passcode needed'
+        return json(res, 401, { error: why, status: 401, detail: why })
+      }
       if (req.headers['x-assisa-guest'] === '1' && !keys.guestUnlimited) {
         if (!(await guestAllowed(service, visitorOf(req), keys.guestDailyLimit ?? 500))) {
           console.info(`[guest] ${service} limit reached`)

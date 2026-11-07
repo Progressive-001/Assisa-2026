@@ -4,6 +4,8 @@ dist/
 dist-ssr/
 *.log
 *.local
+# Staff accounts kept on this machine by `npm run staff:add` (password hashes only, but private)
+*.local.json
 
 .vscode/*
 !.vscode/extensions.json

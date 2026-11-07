@@ -133,6 +133,205 @@
 .login-foot {
   margin-top: 24px;
 }
+.login-lead {
+  margin-top: 8px;
+  color: var(--color-fog);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.login-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.login-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 510;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-amber);
+  padding: 3px 8px;
+  border-radius: var(--radius-pills);
+  background: rgba(232, 161, 58, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(232, 161, 58, 0.45);
+}
+.login-list-head {
+  font-size: 13px;
+  color: var(--color-fog);
+}
+.login-checking {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+  font-size: 14px;
+}
+.login-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+.login-field {
+  display: grid;
+  gap: 7px;
+}
+.login-field label {
+  font-size: 13px;
+  font-weight: 510;
+  color: var(--color-mist);
+}
+.login-field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 13px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-obsidian);
+  color: var(--color-bone);
+  box-shadow: inset 0 0 0 1px var(--line-input);
+  font: inherit;
+  font-size: 15px;
+  transition: box-shadow 0.15s;
+}
+.login-field input::placeholder {
+  color: var(--color-ash);
+}
+.login-field input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--accent-line), 0 0 0 4px var(--accent-tint);
+}
+.login-field input[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--ink-red);
+}
+.login-field input:disabled {
+  opacity: 0.5;
+}
+.login-password {
+  position: relative;
+}
+.login-password input {
+  padding-right: 86px;
+}
+.login-show {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--color-fog);
+}
+.login-show svg {
+  width: 17px;
+  height: 17px;
+}
+.login-show:hover:not(:disabled) {
+  color: var(--color-paper);
+  background: var(--overlay-1);
+}
+.login-show:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-dark);
+}
+.login-hint {
+  font-size: 13px;
+  color: var(--ink-amber);
+}
+.login-alert {
+  margin-top: 2px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-paper);
+  background: rgba(229, 72, 77, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(229, 72, 77, 0.45);
+}
+.login-card > .login-alert {
+  margin-top: 18px;
+}
+.login-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 4px;
+  font-size: 15px;
+}
+.login-submit:disabled {
+  cursor: progress;
+}
+.login-submit .login-spinner {
+  border-color: currentColor;
+  border-right-color: transparent;
+}
+.login-retry {
+  margin-top: 14px;
+}
+.login-spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--color-smoke);
+  border-right-color: transparent;
+  animation: loginSpin 0.8s linear infinite;
+}
+@keyframes loginSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.login-facts {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 0.5px solid var(--color-graphite);
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-fog);
+}
+.login-facts li {
+  position: relative;
+  padding-left: 16px;
+}
+.login-facts li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-line);
+}
+@media (max-width: 480px) {
+  .login {
+    place-items: start center;
+    padding: 72px 16px 24px;
+  }
+  .login-card {
+    padding: 26px 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-spinner {
+    animation-duration: 2.4s;
+  }
+  .login-field input {
+    transition: none;
+  }
+}
 
 /* The theme switch: a sun in dark (to light), a moon in light (to dark) */
 .theme-toggle {

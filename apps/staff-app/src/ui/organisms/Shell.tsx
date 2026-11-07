@@ -3,7 +3,16 @@ import { useStore, WARN_MS } from '../../app/store'
 import { useVoicePreload } from '../../features/voice/useVoice'
 import ThemeToggle from '../atoms/ThemeToggle'
 
-// The staff console frame: sidebar, prototype banner, timeout warning.
+/** "A. Johnson" → "AJ". */
+const initials = (name: string) =>
+  name
+    .split(/[\s.]+/)
+    .filter(Boolean)
+    .map((w) => w[0]!.toUpperCase())
+    .slice(0, 2)
+    .join('')
+
+// The staff console frame: sidebar, who is signed in, prototype banner, timeout warning.
 export default function Shell({ children }: { children: ReactNode }) {
   // Start downloading the natural voice in the background as soon as staff sign in.
   useVoicePreload()
@@ -29,19 +38,26 @@ export default function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="side-foot">
-          <div className="who">
-            <b>{session?.name}</b>
-            <span>{session?.role}</span>
-            <span>{session?.branch}</span>
-          </div>
           <div className="side-actions">
-            <button type="button" className="ghost" onClick={() => signOut('Signed out. Drafts were cleared.')}>Sign out</button>
             <ThemeToggle />
           </div>
         </div>
       </aside>
 
       <div className="main-col">
+        {session && (
+          <header className="staff-bar" aria-label="Your session">
+            <span className="staff-avatar" aria-hidden="true">{initials(session.name)}</span>
+            <p className="staff-who">
+              <span className="staff-label">Signed in as</span>
+              <b>{session.name}</b>
+              <span className="staff-sep" aria-hidden="true">·</span>
+              <span>{session.branch}</span>
+              <span className={`staff-tag${session.email ? '' : ' is-demo'}`}>{!session.email ? 'Demo' : session.access === 'manager' ? 'Manager · all branches' : session.role}</span>
+            </p>
+            <button type="button" className="ghost small-btn staff-out" onClick={() => signOut('Signed out. Drafts were cleared.')}>Sign out</button>
+          </header>
+        )}
         <div className="proto-bar" role="note">
           <span className="mono">PROTOTYPE</span> Synthetic data and a mock bank system only. Nothing here is a real customer, request or reference.
         </div>

@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { AssistedRequest, FieldValue, IdentityState, Staff } from '../../types'
 import type { Heard } from '../../features/voice/focus/turn'
+import { IDLE_MS } from '../../features/staff/access'
 
 // All state lives in memory. Nothing about a request is written to localStorage, the URL,
 // or any cache, and everything is cleared on sign-out or timeout (PRD v1.2 §8, §11).
@@ -11,8 +12,8 @@ export type View =
   | { name: 'requests' }
   | { name: 'request'; id: string }
 
-/** Inactivity before the session ends and drafts are cleared. */
-export const TIMEOUT_MS = 10 * 60_000
+/** Inactivity before the session ends and drafts are cleared (the server ends it at the same time). */
+export const TIMEOUT_MS = IDLE_MS
 export const WARN_MS = 60_000
 
 export type Store = {

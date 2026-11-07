@@ -66,10 +66,12 @@ export const fieldDef = (key: string) => WORKFLOW.fields.find((f) => f.key === k
 /** Below this, a critical AI-inferred value must be checked with the customer. */
 export const LOW_CONFIDENCE = 0.8
 
-// Synthetic staff for the mock sign-in. The pilot uses the bank's approved sign-in.
+// Synthetic staff for the demo sign-in, used only when the server has no staff accounts (a laptop,
+// the demo deployment). A pilot signs in with staff accounts (server/staffAuth.ts), and later with
+// the bank's own sign-in.
 export const STAFF: Staff[] = [
-  { id: 'aj', name: 'A. Johnson', role: 'Customer service officer', branch: 'Ikoyi Branch' },
-  { id: 'tb', name: 'T. Bello', role: 'Customer service officer', branch: 'Yaba Branch' },
+  { id: 'aj', name: 'A. Johnson', role: 'Customer service officer', branch: 'Ikoyi Branch', access: 'staff' },
+  { id: 'tb', name: 'T. Bello', role: 'Customer service officer', branch: 'Yaba Branch', access: 'staff' },
 ]
 
 // Sample phrases for the demo, in place of live voice. All synthetic.

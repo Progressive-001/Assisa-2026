@@ -40,10 +40,8 @@
     display: flex;
     align-items: center;
   }
-  .who {
-    display: none;
-  }
   .main,
+  .staff-bar,
   .proto-bar,
   .timeout-bar {
     padding-left: 18px;
