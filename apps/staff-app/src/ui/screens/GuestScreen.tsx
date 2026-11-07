@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { createPortal } from 'react-dom'
 import ArrowIcon from '../atoms/ArrowIcon'
 import { useStore } from '../../app/store'
-import { GUEST_LIMITS } from '../../features/guest/guest'
+import { GUEST_LIMITS, setGuestDemo } from '../../features/guest/guest'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { checkOnboarding, START_WITH, submitOnboarding, type Onboarding } from '../../features/guest/onboarding'
 import { LANGUAGES, LANGUAGES_SOON, lineFor, NEEDS_SOON, SCENARIOS, situationsFor, storyFor, titleFor, type Lang, type Scenario } from '../../features/guest/scenarios'
@@ -59,6 +59,8 @@ export default function GuestScreen() {
   const sayForMe = useCallback((text: string) => setOutbox((o) => ({ text, id: (o?.id ?? 0) + 1 })), [])
   const formArea = useRef<HTMLElement>(null)
   const demoId = useRef(newDemoId())
+  // Its paid requests carry the same id, so the server can add up what this conversation costs.
+  useEffect(() => setGuestDemo(demoId.current), [])
   const counted = useRef(-1)
   const [now, setNow] = useState(() => Date.now())
   const told = useRef(false)

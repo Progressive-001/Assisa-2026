@@ -325,6 +325,44 @@ full conversation from the live test end to end (`tests/assistant/endtoend.test.
 in `tests/` (Vitest), apart from the code they check: `assistant/`, `guest/`, `voice/` and `server/`.
 They call no services and spend nothing.
 
+## What one demo conversation costs
+
+The demo dashboard (`/api/demo/stats`) has a **Cost per conversation** section: what one guest demo
+costs in OpenAI services, so the daily guest cap and pricing can be set from real numbers.
+
+- **How it is measured:** after each paid call a guest makes, the server reads the usage OpenAI
+  sends back and prices it with the table in `server/prices.ts`:
+  - listening (`gpt-transcribe`): the seconds of audio heard, at $0.0045 a minute;
+  - understanding (`gpt-5.4-mini`): the tokens in (cached ones cheaper) and out;
+  - speaking (`gpt-realtime-2.1-mini`): the text and audio tokens in its `response.done` report.
+    The old speech model (the fallback until 6 January 2027) reports no usage, so it is estimated
+    from the length of the audio. Gemini voices use their free allowance and aren't priced.
+- **Per conversation:** each call is added to its demo's total, by the same random id the step
+  counts use (the browser sends it as `X-Assisa-Demo`). Only numbers are kept: dollars and call
+  counts per service, when the demo began and whether it reached Done. Never what was said, the
+  audio, an address or a name. Kept in Upstash when connected (else memory): all-time totals, and the
+  last 200 conversations for the average, median and highest (`server/costs.ts`).
+- **What the dashboard shows:** average, median and highest per full demo (one that reached Done;
+  until there is one, every conversation), the split between listening, understanding and speaking,
+  the latest conversations as columns, how many were measured, and the most today's guest cap could
+  cost a day (`GUEST_DAILY_LIMIT` calls, each priced like the costliest kind of call). A call with no
+  usage report (cut short) or no price is counted apart, never as free.
+- **Practice mode** (`VOICE_MOCK=1`) spends nothing: the stand-in services report made-up usage of a
+  plausible size, kept apart from the real numbers, and the section says **Practice data**.
+- **Prices:** checked on 7 November 2026 on [OpenAI's price list](https://developers.openai.com/api/docs/pricing).
+  To update, change `server/prices.ts` (the rates and the `PRICES_CHECKED` date) and redeploy.
+
+**Taking the real measurement** (spends a little OpenAI credit, so only when you choose):
+
+1. Deploy, with Upstash connected, so the numbers survive restarts and all copies of the server
+   share them.
+2. On the live site, run three full demos with **Try the demo**: talk to the end and confirm the
+   form (Done), speaking rather than typing, as a guest would. Use a different situation each time.
+3. Open `/api/demo/stats?key=<STATS_KEY>` and read **Cost per conversation**: the average per full
+   demo is the number to plan with; the highest shows how far one demo can go.
+4. To size the cap, compare the most a day with what you are willing to spend, and change
+   `GUEST_DAILY_LIMIT` in Vercel's settings if needed.
+
 ## Rules it demonstrates
 
 - **Honest status:**

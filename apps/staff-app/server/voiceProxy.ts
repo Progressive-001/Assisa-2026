@@ -6,6 +6,7 @@ import { countersFromEnv, memoryCounters, type Counters } from './counters.ts'
 import { contactFromEnv, handleContact, type ContactSettings } from './contact.ts'
 import { handleFeedback, type Feedback } from './feedback.ts'
 import { json, readBody, visitorOf } from './http.ts'
+import { costNoter, costReport, costStoreFromEnv, memoryCostStore, practiceListening, practiceSpeaking, usageFromRealtime, usageFromSpeechAudio, usageFromTranscription, type CostStore, type Usage } from './costs.ts'
 import { demoStats, noteFeedback, noteStep, type Space } from './demoStats.ts'
 import { dashboardParts, feedbackCsv, loadingPage, periodStart, statsPage, viewOf } from './statsPage.ts'
 import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from './feedbackStore.ts'
@@ -53,6 +54,8 @@ export type VoiceKeys = {
   realtimeUrl?: string
   /** Where the limits are counted: Upstash when connected, else memory (counters.ts). */
   counters?: Counters
+  /** What each demo conversation costs (costs.ts): Upstash when connected, else memory. */
+  costStore?: CostStore
   /** The contact forms: email them to CONTACT_TO through Resend (contact.ts). */
   contact?: ContactSettings
   /** Where the demo's feedback is kept: Upstash when connected, else memory (feedbackStore.ts). */
@@ -76,6 +79,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     openaiSpeech: env.OPENAI_SPEECH === 'speech' ? 'speech' : 'realtime',
     realtimeUrl: env.OPENAI_REALTIME_URL || undefined,
     counters: countersFromEnv(env),
+    costStore: costStoreFromEnv(env),
     contact: contactFromEnv(env),
     feedbackStore: feedbackStoreFromEnv(env),
     staff: staffAuthFromEnv(env),
@@ -195,20 +199,26 @@ function startAudio(res: ServerResponse, model: string) {
   res.setHeader('Cache-Control', 'no-store')
 }
 
-/** Pass a raw audio stream straight through to the browser as it arrives. */
+/** Pass a raw audio stream straight through to the browser as it arrives; how many bytes it was. */
 async function pipe(body: ReadableStream<Uint8Array>, req: IncomingMessage, res: ServerResponse) {
   const reader = body.getReader()
   req.on('close', () => void reader.cancel().catch(() => {}))
+  let bytes = 0
   try {
     for (;;) {
       const { done, value } = await reader.read()
       if (done) break
+      bytes += value.length
       res.write(value)
     }
   } finally {
     res.end()
   }
+  return bytes
 }
+
+/** Hears what a paid call used, for the cost per conversation (costs.ts); undefined: no report. */
+type OnUsage = (usage: Usage | undefined) => void
 
 // ── Speaking: OpenAI ──
 
@@ -241,7 +251,7 @@ const OLD_SPEECH_ENDS = Date.parse('2027-01-06T00:00:00Z')
 
 /** OpenAI's realtime voice (realtimeSpeech.ts). True if the line was spoken, or at least started:
  *  false (nothing sent yet) lets the caller try the old speech model instead. */
-async function speakOpenAIRealtime(keys: VoiceKeys, text: string, voice: string, instructions: string, res: ServerResponse): Promise<boolean> {
+async function speakOpenAIRealtime(keys: VoiceKeys, text: string, voice: string, instructions: string, res: ServerResponse, onUsage?: OnUsage): Promise<boolean> {
   const started = Date.now()
   const spoke = REALTIME_VOICES.includes(voice) ? voice : DEFAULT_OPENAI_VOICE
   const stop = new AbortController()
@@ -264,6 +274,7 @@ async function speakOpenAIRealtime(keys: VoiceKeys, text: string, voice: string,
       stop.signal,
     )
     res.end()
+    onUsage?.(usageFromRealtime(OPENAI_REALTIME_MODEL, said.usage))
     // Never the words: only whether the model read the line as written.
     const note = [said.complete ? '' : 'cut short', said.sameWords === false ? 'its words differed from the line' : ''].filter(Boolean).join(', ')
     log('openai realtime speech', 'done', started, note)
@@ -273,6 +284,7 @@ async function speakOpenAIRealtime(keys: VoiceKeys, text: string, voice: string,
     log('openai realtime speech', status, started, e instanceof Error ? e.message : 'failed')
     if (!first) {
       res.end()
+      onUsage?.(undefined) // cut short: no usage report came
       return true
     }
     if (Date.now() >= OLD_SPEECH_ENDS) {
@@ -283,12 +295,12 @@ async function speakOpenAIRealtime(keys: VoiceKeys, text: string, voice: string,
   }
 }
 
-async function speakOpenAI(keys: VoiceKeys, text: string, style: string, voice: string, pronounce: string, req: IncomingMessage, res: ServerResponse) {
+async function speakOpenAI(keys: VoiceKeys, text: string, style: string, voice: string, pronounce: string, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
   const key = keys.openai!
   // Assisa's voice profile, plus this line's feeling (tone.ts) and how to say its names.
   const instructions = openaiInstructions(style, pronounce)
   // The realtime voice first; until 6 January 2027, the old speech model if it fails to start.
-  if (keys.openaiSpeech !== 'speech' && (await speakOpenAIRealtime(keys, text, openaiVoice(voice), instructions, res))) return
+  if (keys.openaiSpeech !== 'speech' && (await speakOpenAIRealtime(keys, text, openaiVoice(voice), instructions, res, onUsage))) return
   const started = Date.now()
   const { upstream, voice: spoke } = await requestOpenAISpeech(key, text, voice, instructions)
   res.setHeader('X-TTS-Voice', spoke)
@@ -301,7 +313,8 @@ async function speakOpenAI(keys: VoiceKeys, text: string, style: string, voice: 
   }
   log('openai speech', 200, started, 'first audio on its way')
   startAudio(res, OPENAI_TTS_MODEL)
-  await pipe(upstream.body, req, res)
+  const bytes = await pipe(upstream.body, req, res)
+  onUsage?.(usageFromSpeechAudio(OPENAI_TTS_MODEL, bytes, text))
 }
 
 // ── Speaking: Gemini ──
@@ -428,7 +441,7 @@ export const fixedLine = (text: string, pronounce: string) => !pronounce && !/[\
  *  audio, so the CDN keeps them for a year (the app's voice version is in the address). */
 const FIXED_CACHE = 'public, max-age=86400, s-maxage=31536000, immutable'
 
-async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
+async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
   let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown }
   const fixed = req.method === 'GET'
   if (fixed) {
@@ -452,18 +465,20 @@ async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
   squeeze(res, codec, fixed)
 
   if (keys.mock) {
+    // Practice usage, as if the realtime voice had said it (Gemini's free allowance isn't priced).
+    if (provider === 'openai') onUsage?.(practiceSpeaking(OPENAI_REALTIME_MODEL, text, openaiInstructions(style, pronounce).length))
     startAudio(res, 'practice-mode')
     return res.end(mockSpeech(text))
   }
   if (provider === 'openai') {
     if (!keys.openai) return json(res, 503, { error: 'OPENAI_API_KEY is not set in apps/staff-app/.env.local' })
-    return speakOpenAI(keys, text, style, voice, pronounce, req, res)
+    return speakOpenAI(keys, text, style, voice, pronounce, req, res, onUsage)
   }
   if (!keys.gemini) return json(res, 503, { error: 'GEMINI_API_KEY is not set in apps/staff-app/.env.local' })
   return speakGemini(keys.gemini, text, style, voice, req, res)
 }
 
-async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
+async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
   const started = Date.now()
   const query = new URL(req.url ?? '', 'http://local').searchParams
   const expect = query.get('expect') ?? 'general'
@@ -481,7 +496,11 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
   // On a slow line the browser sends the answer as μ-law (half the size): back to a WAV file here.
   if (/x-mulaw/i.test(String(req.headers['content-type'] ?? ''))) audio = wav16k(decodeToPcm16(new Uint8Array(audio), 'mulaw'))
   if (audio.length < 1000) return json(res, 400, { error: 'No audio' })
-  if (keys.mock) return json(res, 200, { text: 'I would like to speak, please.' })
+  const seconds = Math.max(0, audio.length - 44) / 32000 // 16 kHz, 16-bit mono WAV
+  if (keys.mock) {
+    onUsage?.(practiceListening(OPENAI_STT_MODEL, seconds))
+    return json(res, 200, { text: 'I would like to speak, please.' })
+  }
   if (!keys.openai) return json(res, 503, { error: 'OPENAI_API_KEY is not set in apps/staff-app/.env.local' })
 
   const send = (withHints: boolean) => {
@@ -507,7 +526,8 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse) {
     log('openai listening', status, started, expect)
     return json(res, status === 429 ? 429 : 502, { error: 'Listening service unavailable', status, detail })
   }
-  const data = (await upstream.json().catch(() => ({}))) as { text?: string }
+  const data = (await upstream.json().catch(() => ({}))) as { text?: string; usage?: unknown }
+  onUsage?.(usageFromTranscription(OPENAI_STT_MODEL, data.usage, seconds))
   const text = (data.text ?? '').trim()
   log('openai listening', 200, started, `${expect}, ${(audio.length / 32000).toFixed(1)} s audio, ${text.length} characters`)
   return json(res, 200, { text })
@@ -524,6 +544,7 @@ export function apiHandler(keys: VoiceKeys) {
   const counters = keys.counters ?? memoryCounters()
   setCounters(counters)
   const feedbackStore = keys.feedbackStore ?? memoryFeedbackStore()
+  const costStore = keys.costStore ?? memoryCostStore()
   const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const url = (req.url ?? '').split('?')[0]
     if (url === '/api/voice/status') {
@@ -561,6 +582,7 @@ export function apiHandler(keys: VoiceKeys) {
           const data = JSON.parse(body.toString('utf8') || '{}') as { demo?: unknown; step?: unknown }
           return noteStep(counters, spaceOf(req), data.demo, data.step, visitorOf(req)).then((ok) => {
             if (!ok) return json(res, 400, { error: 'Unknown step' })
+            if (data.step === 'done') void costStore.finished(spaceOf(req), !!keys.mock, String(data.demo)).catch(() => {})
             console.info(`[demo] reached "${String(data.step)}"`)
             return json(res, 200, { ok: true })
           })
@@ -603,11 +625,14 @@ export function apiHandler(keys: VoiceKeys) {
       // sections (?parts=1). ?static=1 draws it all on the server (for a browser without scripts).
       if (html && query.get('static') !== '1' && query.get('parts') !== '1') return page((nonce) => loadingPage(view, nonce))
       // Twice the period: this one, and the one before it for the changes.
-      return void Promise.all([demoStats(counters, view.space, Date.now(), view.days * 2), feedbackStore.list(view.space, 2000)])
-        .then(([stats, feedback]) => {
-          if (query.get('parts') === '1') return json(res, 200, dashboardParts(stats, feedback, view))
-          if (!html) return json(res, 200, { ...stats, feedback })
-          page((nonce) => statsPage(stats, feedback, view, nonce))
+      // What a conversation costs: practice numbers in practice mode, kept apart from the real ones.
+      const capPerDay = keys.guestUnlimited ? undefined : (keys.guestDailyLimit ?? 500)
+      return void Promise.all([demoStats(counters, view.space, Date.now(), view.days * 2), feedbackStore.list(view.space, 2000), costStore.summary(view.space, !!keys.mock)])
+        .then(([stats, feedback, costSummary]) => {
+          const costs = costReport(costSummary, capPerDay)
+          if (query.get('parts') === '1') return json(res, 200, dashboardParts(stats, feedback, view, Date.now(), costs))
+          if (!html) return json(res, 200, { ...stats, feedback, costs })
+          page((nonce) => statsPage(stats, feedback, view, nonce, Date.now(), costs))
         })
         .catch(fail(res))
     }
@@ -626,12 +651,15 @@ export function apiHandler(keys: VoiceKeys) {
           return json(res, 429, { error: 'Guest limit reached', status: 429, detail: 'Guest limit reached' })
         }
       }
+      // A guest's paid calls are added to their demo's cost (numbers only; see costs.ts).
+      const guestDemo = req.headers['x-assisa-guest'] === '1' ? req.headers['x-assisa-demo'] : undefined
+      const noteCost = costNoter(costStore, spaceOf(req), !!keys.mock, guestDemo, url === '/api/understand' ? 'understanding' : url === '/api/tts' ? 'speaking' : 'listening')
       if (url === '/api/understand') {
         if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
-        return understandMessage(keys.openai, keys.understandModel || DEFAULT_UNDERSTAND_MODEL, !!keys.mock, req, res)
+        return understandMessage(keys.openai, keys.understandModel || DEFAULT_UNDERSTAND_MODEL, !!keys.mock, req, res, noteCost)
       }
       if (req.method !== 'POST' && !(url === '/api/tts' && req.method === 'GET')) return json(res, 405, { error: 'POST only' })
-      return url === '/api/tts' ? tts(keys, req, res) : stt(keys, req, res)
+      return url === '/api/tts' ? tts(keys, req, res, noteCost) : stt(keys, req, res, noteCost)
     })().catch(fail(res))
   }
   return handler
