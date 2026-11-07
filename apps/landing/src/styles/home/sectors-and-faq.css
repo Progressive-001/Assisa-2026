@@ -6,37 +6,39 @@
 .sectors-in {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px 40px;
-  flex-wrap: wrap;
+  gap: 16px 40px;
   padding-top: 26px;
   padding-bottom: 26px;
 }
 .sectors-label {
+  flex: none;
   font-size: 14px;
   color: var(--color-fog);
-  max-width: 360px;
+  max-width: 260px;
 }
-.sectors-list {
-  list-style: none;
+.sectors-row {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px 28px;
+  gap: 22px;
 }
-.sectors-list li {
-  font-size: 15px;
-  font-weight: 510;
-  letter-spacing: -0.01em;
-  color: var(--color-fog);
-}
-.sectors-list .is-first {
+.sectors-first,
+.sectors-move a {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  font-size: 17px;
+  font-weight: 510;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: color 150ms ease;
+}
+.sectors-first {
+  flex: none;
   color: var(--color-paper);
 }
-.sectors-list .is-first span {
+.sectors-badge {
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.1em;
@@ -47,13 +49,112 @@
   padding: 3px 8px;
   border-radius: 9999px;
 }
-.sectors-list .sectors-next {
+.sectors-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--color-mist);
+  background: rgb(var(--ov) / 0.06);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.sectors-ic .nav-icon {
+  width: 17px;
+  height: 17px;
+}
+.sectors-first .sectors-ic {
+  color: var(--color-acid-lime-text);
+  background: var(--color-acid-lime);
+  box-shadow: none;
+}
+.sectors-next {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 400;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-fog);
+}
+/* The sectors that come next, on a loop: two copies side by side, moved left by one copy's width. */
+.sectors-track {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.sectors-move {
+  display: flex;
+  width: max-content;
+  animation: sectorsMove 30s linear infinite;
+}
+.sectors-track:hover .sectors-move,
+.sectors-track:focus-within .sectors-move {
+  animation-play-state: paused;
+}
+.sectors-move ul {
+  list-style: none;
+  display: flex;
+  gap: 36px;
+  padding-right: 36px;
+}
+.sectors-move a {
+  color: var(--color-mist);
+}
+.sectors-move a:hover,
+.sectors-move a:focus-visible {
+  color: var(--color-paper);
+}
+@keyframes sectorsMove {
+  to {
+    transform: translateX(-50%);
+  }
+}
+/* Less motion: the list stands still and wraps, with no repeated copy. */
+@media (prefers-reduced-motion: reduce) {
+  .sectors-track {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .sectors-move {
+    animation: none;
+    width: auto;
+  }
+  .sectors-move ul {
+    flex-wrap: wrap;
+    gap: 12px 28px;
+    padding-right: 0;
+  }
+  .sectors-move ul[aria-hidden] {
+    display: none;
+  }
+}
+@media (max-width: 980px) {
+  .sectors-in {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sectors-label {
+    max-width: none;
+  }
+}
+@media (max-width: 640px) {
+  .sectors-row {
+    flex-wrap: wrap;
+    gap: 14px 18px;
+  }
+  .sectors-track {
+    flex-basis: 100%;
+  }
+  .sectors-first,
+  .sectors-move a {
+    font-size: 16px;
+  }
 }
 
 .faq {
