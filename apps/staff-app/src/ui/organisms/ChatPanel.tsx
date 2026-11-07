@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { formOf } from '../../data/forms'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { canListen, canSpeak, UNDERSTANDING, useVoice, type OnHeard } from '../../features/voice/useVoice'
 import { focusOn, forgetVoices } from '../../features/voice/focus/session'
@@ -307,7 +308,7 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
   const visible = request.chat.filter((m) => m.from === 'customer' || m.id <= shownUpTo)
 
   // Everything in the conversation, in order, so each run of messages ends with who said it.
-  const card = readbackCard(request.values)
+  const card = readbackCard(request.values, formOf(request))
   const corrected = card.filter((row) => row.corrected)
   const lines: Line[] = visible.map((m) =>
     m.readback && m.id === lastReadback

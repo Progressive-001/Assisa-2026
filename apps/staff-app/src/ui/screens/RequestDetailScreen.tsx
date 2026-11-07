@@ -1,7 +1,7 @@
 import FieldList from '../molecules/FieldList'
 import SendPanel from '../organisms/SendPanel'
 import StatusBadge from '../atoms/StatusBadge'
-import { WORKFLOW } from '../../data/workflow'
+import { formOf } from '../../data/forms'
 import { formatDateTime, STATUS } from '../../lib/format'
 import { useStore } from '../../app/store'
 import RequestHistory from '../organisms/RequestHistory'
@@ -33,7 +33,7 @@ export default function RequestDetailScreen({ id }: { id: string }) {
       <button type="button" className="link back" onClick={() => go({ name: 'requests' })}>← Requests</button>
       <header className="top">
         <div>
-          <p className="mono">{WORKFLOW.name.toUpperCase()} · {request.branch.toUpperCase()}</p>
+          <p className="mono">{formOf(request).name.toUpperCase()} · {request.branch.toUpperCase()}</p>
           <h1 className="h-ref">{request.id}</h1>
           <p className="muted">{STATUS[request.status].hint}</p>
           {request.example && <p className="small example-note"><span className="tag-example">Example</span> Synthetic, to show how the console works. Changes to it aren’t saved.</p>}

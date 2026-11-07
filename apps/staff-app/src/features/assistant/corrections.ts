@@ -1,9 +1,10 @@
 // Corrections at any moment, and details stated outright ("my name is …"), like with a person.
 // Used by the engine (agent.ts).
 
-import { fieldDef, WORKFLOW } from '../../data/workflow'
-import type { FieldDef } from '../../types'
-import { nameFrom, norm, ORDER, parseAnswer, sayValue, type Values, type ValueUpdate } from './answers'
+import { WORKFLOW } from '../../data/workflow'
+import { askOrder, field } from '../../data/forms'
+import type { FieldDef, Workflow } from '../../types'
+import { nameFrom, norm, parseAnswer, sayValue, type Values, type ValueUpdate } from './answers'
 import { date, declines, digitWords, understand } from './understand'
 import { distance } from '../language/names'
 
@@ -94,8 +95,8 @@ export function withoutWord(value: string, word: string): string | undefined {
 }
 
 /** The details the customer has given, most recent first. */
-export function givenRecently(values: Values, except?: string) {
-  return ORDER.filter((k) => k !== except && values[k]?.value && !values[k].skipped).sort((a, b) => (values[b].at ?? 0) - (values[a].at ?? 0))
+export function givenRecently(values: Values, except?: string, form: Workflow = WORKFLOW) {
+  return askOrder(form).filter((k) => k !== except && values[k]?.value && !values[k].skipped).sort((a, b) => (values[b].at ?? 0) - (values[a].at ?? 0))
 }
 
 /** `adding`: a detail not given before (or skipped) that they now give. `also`: more details stated
@@ -135,15 +136,16 @@ export const CLAUSE_END = /[;!?]|\.(?=\s|$)|,?\s+not\b|,\s*(?:and|but|so|please|
 export type Stated = { def: FieldDef; value: string; start: number; end: number; append?: boolean }
 
 /** Every detail the customer states outright in this message. */
-export function statedDetails(text: string): Stated[] {
+export function statedDetails(text: string, form: Workflow = WORKFLOW): Stated[] {
   const out: Stated[] = []
   for (const { key, re, append } of STATEMENTS) {
+    const def = field(form, key)
+    if (!def) continue // not a detail on this form
     for (const m of text.matchAll(re)) {
       const from = m.index + m[0].length
       const rest = text.slice(from)
       const stop = rest.search(CLAUSE_END)
       const clause = (stop < 0 ? rest : rest.slice(0, stop)).trim()
-      const def = fieldDef(key)
       const value = key === 'customerName' ? nameFrom(clause) : parseAnswer(def, clause)
       if (value && !out.some((o) => o.start <= m.index && m.index < o.end)) out.push({ def, value, start: m.index, end: from + (stop < 0 ? rest.length : stop), append })
     }
@@ -159,9 +161,9 @@ export function withoutStatements(text: string, stated: Stated[]) {
 }
 
 /** Stated details that change something, as corrections (the first one leads). */
-export function statedChanges(values: Values, text: string, current?: string): Correction | undefined {
+export function statedChanges(values: Values, text: string, current?: string, form: Workflow = WORKFLOW): Correction | undefined {
   const changes: Correction[] = []
-  for (const s of statedDetails(text)) {
+  for (const s of statedDetails(text, form)) {
     if (s.def.key === current || changes.some((c) => 'def' in c && c.def.key === s.def.key)) continue
     const old = values[s.def.key]
     if (s.append) {
@@ -214,11 +216,12 @@ const FINE = /\b(?:is|are|was)\s+(?:all\s+)?(?:correct|right|fine|ok(?:ay)?|good
 type Mention = { def: FieldDef; at: number; end: number; part: string }
 
 /** The details named in the message, each with its own part of it, in order. */
-export function mentionsIn(text: string, except?: string): Mention[] {
+export function mentionsIn(text: string, except?: string, form: Workflow = WORKFLOW): Mention[] {
   const found: { def: FieldDef; at: number }[] = []
-  for (const key of ORDER) {
+  for (const key of askOrder(form)) {
     if (key === except || !MENTION[key]) continue
-    for (const m of text.matchAll(MENTION[key])) found.push({ def: fieldDef(key), at: m.index })
+    const def = field(form, key)!
+    for (const m of text.matchAll(MENTION[key])) found.push({ def, at: m.index })
   }
   found.sort((a, b) => a.at - b.at)
   // One mention per detail (the first), each running to the next detail named.
@@ -231,8 +234,8 @@ export function mentionsIn(text: string, except?: string): Mention[] {
 
 /** The part of the message before it starts talking about other details: the answer to the
  *  question being asked ("123 Main Street. Also, my phone number is wrong." → "123 Main Street."). */
-export function answerPart(text: string, current: string): string {
-  const first = mentionsIn(text, current)[0]
+export function answerPart(text: string, current: string, form: Workflow = WORKFLOW): string {
+  const first = mentionsIn(text, current, form)[0]
   if (!first) return text
   const before = text.slice(0, first.at)
   const cut = Math.max(before.search(/[.;!?][^.;!?]*$/), before.search(/,\s*(?:and|but|also|plus)\b[^,]*$/i))
@@ -267,16 +270,23 @@ function valueFrom(def: FieldDef, part: string, old?: string): string | undefine
   return undefined
 }
 
-type Opts = { /** Every message is a correction (after "something is wrong" at the read-back). */ assume?: boolean }
+type Opts = {
+  /** Every message is a correction (after "something is wrong" at the read-back). */
+  assume?: boolean
+  /** The request's form (the complaint form if not given). */
+  form?: Workflow
+}
 
 /** If the customer is correcting details (any, not only the one asked now), what to change. */
 export function correctionIn(values: Values, text: string, current?: string, opts: Opts = {}): Correction | undefined {
+  const form = opts.form ?? WORKFLOW
+  const def = (key: string) => field(form, key)!
   const t = norm(text)
   const swap = swapPair(text)
   const digits = digitSwap(text)
   // "My name is …", "my phone number is …": said outright, so compare with what we have.
   // ("My name is Oluwatosin, not Tosin" is a one-word swap inside the name, handled below.)
-  const stated = statedChanges(values, text, current)
+  const stated = statedChanges(values, text, current, form)
   if (stated && 'update' in stated && !(swap && stated.update.value.value.toLowerCase() === swap.good.toLowerCase())) return stated
   const remove = removedWord(text)
   const correcting = opts.assume || CORRECTING.test(t) || !!swap || !!digits || !!remove
@@ -286,7 +296,7 @@ export function correctionIn(values: Values, text: string, current?: string, opt
 
   // 0. A detail they skipped and now want to give: "I have an email address", "you are mistaken,
   //    I'd like to fill in my email". Take it if they said it, otherwise ask for it.
-  const skipped = WORKFLOW.fields.find((f) => f.key !== current && values[f.key]?.skipped && FIELD_WORDS[f.key]?.test(t))
+  const skipped = form.fields.find((f) => f.key !== current && values[f.key]?.skipped && FIELD_WORDS[f.key]?.test(t))
   if (skipped) {
     const given = parseAnswer(skipped, said)
     return given ? change(skipped, given, true) : { ask: skipped, adding: true }
@@ -297,7 +307,7 @@ export function correctionIn(values: Values, text: string, current?: string, opt
   //    end in 5044, and the email should be …". A detail said to be fine is left alone.
   const updates: ReturnType<typeof change>[] = []
   const asks: FieldDef[] = []
-  for (const m of mentionsIn(text, current)) {
+  for (const m of mentionsIn(text, current, form)) {
     if (FINE.test(m.part) && !SAYS_WRONG.test(m.part)) continue
     const old = values[m.def.key]?.value
     const fresh = (swap && old && applySwap(old, swap, true)) || valueFrom(m.def, m.part, old)
@@ -308,15 +318,15 @@ export function correctionIn(values: Values, text: string, current?: string, opt
   if (asks.length) return { ask: asks[0] }
 
   // 2. No detail named. Digits put right inside a number: "not five four, it is four four".
-  const recent = givenRecently(values, current)
+  const recent = givenRecently(values, current, form)
   if (digits) {
     for (const key of recent) {
-      const def = fieldDef(key)
-      if (!['phone', 'account', 'reference'].includes(def.kind)) continue
+      const d = def(key)
+      if (!['phone', 'account', 'reference'].includes(d.kind)) continue
       const now = values[key].value.replace(/\W/g, '')
       if (now.split(digits.bad).length !== 2) continue
-      const fresh = parseAnswer(def, now.replace(digits.bad, digits.good))
-      if (fresh && fresh !== values[key].value) return change(def, fresh)
+      const fresh = parseAnswer(d, now.replace(digits.bad, digits.good))
+      if (fresh && fresh !== values[key].value) return change(d, fresh)
     }
   }
   // 3. "It's Oluwatosin, not Tosin", "remove the word Number": the detail that holds the wrong
@@ -326,32 +336,33 @@ export function correctionIn(values: Values, text: string, current?: string, opt
     for (const [i, key] of recent.entries()) {
       const was = values[key].value
       const fresh = swap && applySwap((remove && withoutWord(was, remove)) || was, swap, i === 0, near)
-      if (fresh && fresh !== was) return change(fieldDef(key), fresh)
+      if (fresh && fresh !== was) return change(def(key), fresh)
     }
   }
   const removed = () => {
     for (const key of recent) {
       const fresh = remove && withoutWord(values[key].value, remove)
-      if (fresh) return change(fieldDef(key), fresh)
+      if (fresh) return change(def(key), fresh)
     }
   }
   const put = (swap && (swapped(false) ?? swapped(true))) || removed()
   if (put) return put
   if (swap) {
     // A letter that appears more than once in the latest detail: ask for that detail again.
-    if (swap.bad.length === 1 && recent[0]) return { ask: fieldDef(recent[0]) }
+    if (swap.bad.length === 1 && recent[0]) return { ask: def(recent[0]) }
   }
   // 4. "Sorry, 150,000": a value only one detail already given can hold, when it isn't the answer
   //    to the question being asked.
-  if (current && parseAnswer(fieldDef(current), text)) return undefined
+  const asked = current ? field(form, current) : undefined
+  if (asked && parseAnswer(asked, text)) return undefined
   // Only with real digits (or an email): "I don't have one" is not an amount of ₦1.
   // A day said in words counts too: "I said last week Wednesday, not yesterday".
   if (declines(text) || !(/\d|@/.test(said) || date(said))) return undefined
   const kinds = ['money', 'date', 'phone', 'email', 'account']
   const fits = recent
-    .map(fieldDef)
-    .filter((def) => kinds.includes(def.kind))
-    .map((def) => ({ def, value: parseAnswer(def, said) }))
+    .map(def)
+    .filter((d) => kinds.includes(d.kind))
+    .map((d) => ({ def: d, value: parseAnswer(d, said) }))
     .filter((f): f is { def: FieldDef; value: string } => !!f.value && f.value !== values[f.def.key].value)
   if (fits.length === 1) return change(fits[0].def, fits[0].value)
   return undefined

@@ -3,7 +3,7 @@
 // switched off, not set up, offline or slow, this returns nothing and Assisa uses her own rules.
 
 import { useSyncExternalStore } from 'react'
-import { WORKFLOW } from '../../data/workflow'
+import { formOf } from '../../data/forms'
 import type { AssistedRequest } from '../../types'
 import { getVoiceSettings } from '../voice/settings'
 import { voiceState } from '../voice/tts/cloudTts'
@@ -83,7 +83,7 @@ export function aiPayload(request: AssistedRequest, raw: string) {
     assistant: request.chat.filter((m) => m.from === 'assistant' && !m.readback).slice(-3).map((m) => hideNumbers(m.text)),
     known,
     story: request.values.description?.value ?? '',
-    fields: WORKFLOW.fields.map((f) => ({ key: f.key, label: f.label, kind: f.kind, options: f.options, required: f.required })),
+    fields: formOf(request).fields.map((f) => ({ key: f.key, label: f.label, kind: f.kind, options: f.options, required: f.required })),
   }
   return { context, text }
 }

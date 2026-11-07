@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { fieldDef } from '../../data/workflow'
+import { field, formOf } from '../../data/forms'
 import { nextStep, opening, readback, respond } from '../../features/assistant/agent'
 import { interpret, wantsAI } from '../../features/assistant/interpret'
 import { redact } from '../../features/assistant/understand'
@@ -357,8 +357,9 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
     (id, lead) =>
       update(id, (r) => {
         // The gate: ask for anything still missing or unsure before reading back.
-        const step = nextStep(r.values)
-        const turn = step.readback ? readback(r.values) : step
+        const form = formOf(r)
+        const step = nextStep(r.values, form)
+        const turn = step.readback ? readback(r.values, form) : step
         return applyTurn(r, { ...turn, say: lead ? [lead, ...turn.say] : turn.say })
       }),
     [update],
@@ -369,10 +370,11 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
     (id) =>
       update(id, (r) => {
         if (r.phase !== 'ask' || !r.asking) return r
-        const def = fieldDef(r.asking.key)
+        const form = formOf(r)
+        const def = field(form, r.asking.key)
         const v = r.values[r.asking.key]
-        if (!v?.value || needsCheck(def, v)) return r
-        const next = nextStep(r.values)
+        if (!def || !v?.value || needsCheck(def, v)) return r
+        const next = nextStep(r.values, form)
         return applyTurn(r, { ...next, say: ['Thank you. The staff member has filled that in.', ...next.say] })
       }),
     [update],

@@ -1,4 +1,4 @@
-import { WORKFLOW } from '../../data/workflow'
+import { formOf } from '../../data/forms'
 import { display, sourceLabel } from '../../features/request/fields'
 import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
 
@@ -19,7 +19,7 @@ export function SourceChip({ value, def }: { value?: FieldValue; def: FieldDef }
 export default function FieldList({ request }: { request: AssistedRequest }) {
   return (
     <dl className="fields">
-      {WORKFLOW.fields.map((def) => {
+      {formOf(request).fields.map((def) => {
         const v = request.values[def.key]
         return (
           <div key={def.key} className="f-row">

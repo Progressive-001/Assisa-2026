@@ -48,6 +48,17 @@ export type Workflow = {
   identityRequired: boolean
   identityReason: string
   fields: FieldDef[]
+  /** The institution the form belongs to, as printed on it. */
+  institution?: string
+  /** A published form's version, counted from 1. */
+  version?: number
+  /** The read-back card's order, when it differs from the form's own order. */
+  reviewOrder?: string[]
+  /** The form's sections, as printed, for the paper layout. */
+  sections?: { title: string; keys: string[] }[]
+  /** Boxes on the form the customer fills in by hand at the counter (a signature, a PIN box…):
+   *  never asked for, listed on the printout. */
+  handwritten?: string[]
 }
 
 export type FieldValue = {

@@ -1,4 +1,4 @@
-import { WORKFLOW } from '../../data/workflow'
+import { formOf } from '../../data/forms'
 import { blockers, needsCheck } from '../../features/request/fields'
 import type { AssistedRequest } from '../../types'
 import ComplaintForm from '../organisms/ComplaintForm'
@@ -11,7 +11,7 @@ const at = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit'
  * check (simulated here), what staff still check, and what happened, then the form itself.
  */
 export default function StaffView({ request }: { request: AssistedRequest }) {
-  const fields = WORKFLOW.fields.filter((f) => f.key !== 'description')
+  const fields = formOf(request).fields.filter((f) => f.key !== 'description')
   const { missing, unsure } = blockers(request)
   const filled = fields.filter((f) => (request.values[f.key]?.value || request.values[f.key]?.skipped) && !needsCheck(f, request.values[f.key])).length
   const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version

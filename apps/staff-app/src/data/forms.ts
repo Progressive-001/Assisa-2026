@@ -1,0 +1,49 @@
+// The forms Assisa can fill in: the built-in complaint form, plus any form an institution has
+// published (uploaded, read by Assisa, and approved by staff). A request names its form by
+// `workflowId`; everything that asks, checks or reads back a detail looks the form up here.
+// A published form never changes (publishing again makes a new id), so a request always finds the
+// exact form it started with.
+
+import type { AssistedRequest, FieldDef, Workflow } from '../types'
+import { REVIEW_ORDER, WORKFLOW } from './workflow'
+
+const published = new Map<string, Workflow>()
+
+/** Add the institution's published forms (loaded at sign-in). The complaint form is always there. */
+export function registerForms(list: Workflow[]) {
+  for (const form of list) if (form.id !== WORKFLOW.id) published.set(form.id, form)
+}
+
+/** Every form a new request may use, the complaint form first. */
+export const allForms = (): Workflow[] => [WORKFLOW, ...published.values()]
+
+/** Shown when a request's form isn't loaded (retired, or not yet fetched). It asks nothing and
+ *  never falls back to the complaint form, so no detail lands on the wrong form. */
+export const MISSING_FORM: Workflow = {
+  id: 'missing',
+  name: 'Form not available',
+  summary: 'This form isn’t available on this device.',
+  identityRequired: false,
+  identityReason: '',
+  fields: [],
+}
+
+export function formById(id: string | undefined): Workflow {
+  if (!id || id === WORKFLOW.id) return WORKFLOW
+  return published.get(id) ?? MISSING_FORM
+}
+
+export const formOf = (request: { workflowId?: AssistedRequest['workflowId'] }) => formById(request.workflowId)
+
+export const isComplaint = (form: Workflow) => form.id === WORKFLOW.id
+
+/** One detail on the form, or nothing if the form has no such detail. */
+export const field = (form: Workflow, key: string): FieldDef | undefined => form.fields.find((f) => f.key === key)
+
+/** The details Assisa asks for, in the form's order. On the complaint form the customer's own
+ *  account (a long text) comes from their story instead. */
+export const askOrder = (form: Workflow): string[] => form.fields.filter((f) => !(isComplaint(form) && f.kind === 'longtext')).map((f) => f.key)
+
+/** The read-back card's order. */
+export const reviewOrder = (form: Workflow): string[] =>
+  isComplaint(form) ? REVIEW_ORDER : (form.reviewOrder ?? form.fields.filter((f) => f.kind !== 'longtext').map((f) => f.key)).filter((k) => field(form, k))
