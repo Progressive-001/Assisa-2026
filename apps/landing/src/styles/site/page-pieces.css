@@ -413,16 +413,6 @@
   font-weight: 510;
   color: var(--accent-ink);
 }
-.sectors-list a {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: inherit;
-  transition: color 150ms ease;
-}
-.sectors-list a:hover {
-  color: var(--color-paper);
-}
 
 /* Security */
 .audit {
