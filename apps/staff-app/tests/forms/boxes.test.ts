@@ -157,8 +157,9 @@ describe('a reading cut off before its end', () => {
 describe('what a real reading of the debit card form showed', () => {
   // The end of a terms page: a signature line, and the date line just under it.
   const terms: Layout = {
-    words: [word('(ACCOUNT NAME )', box(0.826, 0.591, 0.107, 0.008)), word('AUTHORISED SIGNATORY:', box(0.531, 0.7, 0.151, 0.008)), word('DATE:', box(0.531, 0.72, 0.037, 0.008))],
-    spots: [spot('line', box(0.531, 0.583, 0.292, 0.016)), spot('line', box(0.677, 0.692, 0.231, 0.016)), spot('line', box(0.567, 0.712, 0.178, 0.016))],
+    words: [word('I,', box(0.531, 0.571, 0.006, 0.008)), word('(ACCOUNT NAME )', box(0.826, 0.591, 0.107, 0.008)), word('AUTHORISED SIGNATORY:', box(0.531, 0.7, 0.151, 0.008)), word('DATE:', box(0.531, 0.72, 0.037, 0.008))],
+    // "I, …………" then "………… (ACCOUNT NAME)": two lines, the name starting on the first.
+    spots: [spot('line', box(0.534, 0.563, 0.399, 0.016)), spot('line', box(0.531, 0.583, 0.292, 0.016)), spot('line', box(0.677, 0.692, 0.231, 0.016)), spot('line', box(0.567, 0.712, 0.178, 0.016))],
   }
 
   it('a signature guessed far down the page keeps its own line; the date gets the DATE line', () => {
@@ -169,7 +170,7 @@ describe('what a real reading of the debit card form showed', () => {
     expect(date.box).toEqual(box(0.567, 0.712, 0.178, 0.016))
   })
 
-  it('“Others (Specify)” keeps its space once tidied to “Others”; the name asked again is written again', () => {
+  it('“Others (Specify)” keeps its space once tidied to “Others”; the name asked again is written again, from the line it starts on', () => {
     const page1: Layout = {
       words: [word('Verve', box(0.3, 0.2, 0.04, 0.01)), word('Others (Specify)', box(0.4, 0.2, 0.1, 0.01)), word('Account Name', box(0.55, 0.26, 0.1, 0.01))],
       spots: [spot('tick', box(0.345, 0.198, 0.012, 0.012)), spot('box', box(0.51, 0.195, 0.15, 0.018)), spot('comb', box(0.55, 0.28, 0.38, 0.03), 15)],
@@ -187,6 +188,6 @@ describe('what a real reading of the debit card form showed', () => {
     const card = r.form.fields.find((f) => f.key === 'cardType')!
     expect(card.options).toEqual(['Verve', 'Others'])
     expect(card.place?.writeIn).toEqual({ Others: box(0.51, 0.195, 0.15, 0.018) })
-    expect(r.form.fields.find((f) => f.key === 'customerName')?.place?.also).toEqual([{ page: 2, box: box(0.531, 0.583, 0.292, 0.016) }])
+    expect(r.form.fields.find((f) => f.key === 'customerName')?.place?.also).toEqual([{ page: 2, box: box(0.534, 0.563, 0.399, 0.016) }])
   })
 })

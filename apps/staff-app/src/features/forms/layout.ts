@@ -789,8 +789,11 @@ function copies(found: Found[], pages: { layout?: Layout }[], taken: Set<Spot>) 
       for (const label of [after, before]) {
         const mine = owners.get(words(label.map((w) => w.text).join(' ')))
         if (mine?.length !== 1 || (mine[0].page === p + 1 && overlap(mine[0].box!, s) > 0)) continue
-        mine[0].copies = [...(mine[0].copies ?? []), { page: p + 1, box: s }]
         taken.add(spot)
+        // Its label printed after it: the writing may start on the line above ("I, …… / …… (ACCOUNT NAME)").
+        const start = label === after ? lineAbove(spot, layout.spots, taken) : undefined
+        if (start) taken.add(start)
+        mine[0].copies = [...(mine[0].copies ?? []), { page: p + 1, box: (start ?? spot).box }]
         break
       }
     }
@@ -798,7 +801,24 @@ function copies(found: Found[], pages: { layout?: Layout }[], taken: Set<Spot>) 
 }
 
 /** Write in the spot: the part of it after a label printed inside it; more of it for a long answer. */
+/** A line whose label is printed after it ("……… (ACCOUNT NAME)") is often the second of two: the
+ *  writing starts on the free line just above, lined up with it ("I, ………"). */
+function lineAbove(spot: Spot, spots: Spot[], taken: Set<Spot>): Spot | undefined {
+  if (spot.kind !== 'line') return undefined
+  const s = spot.box
+  return spots.find((o) => o.kind === 'line' && o !== spot && !taken.has(o) && o.box.y < s.y && s.y - (o.box.y + o.box.h) <= 0.02 && Math.abs(o.box.x - s.x) <= 0.02 && o.box.w >= s.w * 0.6)
+}
+
 function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken: Set<Spot>) {
+  // Its label printed after it: start on the line above, when there is one lined up with it.
+  if (label && spot.kind === 'line' && label.x >= spot.box.x + spot.box.w - 0.01) {
+    const start = lineAbove(spot, spots, taken)
+    if (start) {
+      taken.add(start)
+      f.box = start.box
+      return
+    }
+  }
   let box = spot.box
   if (spot.kind === 'comb') {
     let cells = spot.cells ?? []
