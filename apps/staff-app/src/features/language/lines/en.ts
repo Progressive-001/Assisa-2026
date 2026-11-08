@@ -1,0 +1,219 @@
+// Every line Assisa says to the customer, in English. Fixed lines are strings; a line with values in
+// it is a small function, so each language words the whole sentence its own way.
+//
+// `to`: how Assisa addresses the customer inside a line, with its comma (", Emmanuel"), or empty
+// when the name isn't known yet. `label`: a detail's name as said in a sentence ("phone number").
+
+export const EN = {
+  // ── Greeting ────────────────────────────────────────────────────────
+  greeting: (v: { partOfDay: 'morning' | 'afternoon' | 'evening'; guest: boolean }) =>
+    `Good ${v.partOfDay}. I’m Assisa, the bank’s digital assistant, and I’m here to make this easier. ${v.guest ? 'You can speak or type.' : 'You can speak, type, or have a staff member help.'} How would you like to continue?`,
+  chooseHow: 'Sorry, would you like to talk to me, type, or have the staff member type for you?',
+  chosePaper: 'That’s alright. The staff member will give you the paper form.',
+  choseVoice: 'Alright, just talk to me. You can cut in any time.',
+  choseText: 'Okay, type your answers, or tap one I suggest.',
+  choseStaff: 'No problem. Just tell the staff member, and they’ll type it.',
+  demoNotice: 'This is a demo, so nothing is sent to a bank, and nothing you typed is kept.',
+
+  // ── Safety ──────────────────────────────────────────────────────────
+  safety: 'Before we begin, never share your PIN, password, OTP, BVN or NIN with me. If the bank needs to confirm who you are, the staff member will do it securely.',
+  sensitive: 'Please don’t share numbers like that with me. I’ve removed it to keep you safe.',
+  /** A phone number misheard by a digit looks like a BVN or NIN: it was removed, so ask again. */
+  misheardPhone: 'Sorry, that number didn’t sound like a Nigerian mobile number, so I left it out. Could you say it again slowly, or type it?',
+  unclear: 'Sorry, I didn’t catch that clearly. Could you say it again, please?',
+  unclearOffer: (v: { guest: boolean }) =>
+    `It’s a little noisy here, so I may be missing what you say. You can type your answer below${v.guest ? '' : ', or the staff member can help you'}. Or try again, speaking close to the screen.`,
+
+  // ── Name ────────────────────────────────────────────────────────────
+  askName: 'May I know your name, please?',
+  /** The customer's name as a detail inside a sentence ("your name", "the name"). */
+  nameLabel: 'name',
+  niceToMeet: (v: { to: string }) => `Nice to meet you${v.to}.`,
+  nameNotCaught: 'Sorry, I didn’t quite catch your name. Could you say it again, or spell it for me?',
+  /** A name said back with its letters: "Nwaeze David, spelled N, W, A, E, Z, E". */
+  nameWithLetters: (v: { name: string; letters: string }) => `${v.name}, spelled ${v.letters}`,
+  nameCheck: (v: { name: string }) => `Thank you. Just to be sure I got your name right: ${v.name}. Is that correct? If not, please spell it for me, or type it.`,
+  nameHeardAgain: (v: { name: string }) => `Thank you. So your name is ${v.name}. Is that right?`,
+  nameHeardBox: (v: { name: string }) => `Thank you. I have ${v.name}. Is that right? If not, please correct it in the box below.`,
+  nameTypedCorrected: (v: { name: string }) => `Thank you. I’ve corrected it to ${v.name}.`,
+  spellName: 'Sorry about that. Please spell your name for me, letter by letter, or type it.',
+  spellOrTypeName: 'Sorry about that. Please spell your name for me, or type it.',
+  nameInBox: 'Let’s get it exactly right. I’ve put your name in the box below. Please correct it there, then tap Send.',
+
+  // ── Identity ────────────────────────────────────────────────────────
+  identityCheck: 'The staff member will quickly confirm your details on the bank’s system.',
+  identityConfirming: 'The staff member is just confirming your details.',
+  identityBearWithMe: 'Please bear with me a moment. The staff member is just confirming your details.',
+  cantContinue: (v: { to: string }) => `I’m so sorry${v.to}, we can’t continue here today. The staff member will help you the usual way.`,
+  heldDetail: (v: { label: string }) => `I have your ${v.label} from the bank’s records. I’ll ask the staff member to review it with you.`,
+  heldName: 'I have a different name on the bank’s record. Since you’ve said it isn’t correct, I’ll ask the staff member to review it before we continue.',
+  heldNameAgain: 'I understand. The staff member will review your name with you.',
+  fromRecords: (v: { label: string; said?: string }) => `From the bank’s records, I have your ${v.label}${v.said ? `, ${v.said}` : ''}. Is that still right?`,
+  staffAddsRecords: (v: { to: string }) => `Thank you${v.to}. The staff member will now add a few details from the bank’s records.`,
+  staffFilledIn: 'Thank you. The staff member has filled that in.',
+  reviewNameFirst: 'Before you confirm, the staff member needs to review your name with you. Please bear with them for a moment.',
+
+  // ── The story (the complaint) ───────────────────────────────────────
+  whatHelp: 'What can I help you with today?',
+  thankYou: (v: { to: string }) => `Thank you${v.to}.`,
+  thankYouWhatHelp: (v: { to: string }) => `Thank you${v.to}. What can I help you with today?`,
+  tellWhatHappened: 'Now, tell me what happened.',
+  tellInOwnWords: 'Of course. Just tell me what happened, in your own words.',
+  haveThat: 'Thank you, I have that.',
+  didntFollow: 'Sorry, I didn’t quite follow.',
+  storyPrompt: 'Please tell me what happened with your money or account. For example, “I sent 20,000 naira and it didn’t arrive.”',
+  sorrySoFar: (v: { to: string; parts: string }) => `Oh, I’m sorry to hear that${v.to}. Okay, so far I have: ${v.parts}.`,
+  /** A date among what Assisa has so far: "on 3 October". */
+  onDate: (v: { date: string }) => `on ${v.date}`,
+  sorryGoingThrough: (v: { to: string }) => `I’m sorry you’re going through this${v.to}. Let’s sort it out.`,
+  /** What each complaint type means, in plain words, to check it with the customer. */
+  means: {
+    'Transfer not received': 'the money left your account, but the person you sent it to hasn’t received it.',
+    'Unrecognised debit': 'money was taken from your account for something you didn’t do or approve.',
+    'Debited twice': 'you were charged twice for one payment.',
+    'ATM debited, no cash': 'the ATM took the money from your account but didn’t give you the cash.',
+  } as Record<string, string>,
+  /** Asked instead of guessing when what happened to the money is unclear. */
+  clarifyOutcome: 'Just to make sure I understand: did the money leave your account but not reach the person, or is it still showing in your balance? Please pick the one that fits best, or tell me in your own words.',
+
+  // ── Asking ──────────────────────────────────────────────────────────
+  /** The form's name in a sentence: "account opening form". */
+  formTitle: (v: { name: string }) => `${v.name} form`,
+  letsFillIn: (v: { form: string }) => `Let’s fill in your ${v.form} together. I’ll ask one question at a time.`,
+  whatIsThe: (v: { label: string }) => `What is the ${v.label}?`,
+  thanks: 'Thank you.',
+  okay: 'Okay.',
+  thatsOkay: 'That’s okay.',
+  thatsOkayUnsure: (v: { question: string }) => `That’s okay. ${v.question} If you don’t know it, the staff member can help you find it.`,
+  didntGetThat: 'Sorry, I didn’t quite get that.',
+  putAnotherWay: 'Of course, let me put it another way.',
+  troubleTap: 'I’m sorry, I’m having trouble with this one. You can tap one of the answers below, or the staff member can fill it in for you.',
+  troubleType: 'I’m sorry, I’m having trouble with this one. You can type it, or the staff member can fill it in for you.',
+  yesOrNo: 'Sorry, is that a yes or a no?',
+  continueWithout: 'That’s alright. We can continue without it.',
+  markNotKnown: 'No problem. I’ll mark it as not known for now.',
+  tooLong: (v: { room: number; address: boolean }) =>
+    `That’s a little long for the boxes on the form: there’s room for ${v.room} letters and spaces. ${v.address ? 'Could you give me a shorter version, maybe without the state?' : 'Could you give me a shorter version?'}`,
+  staffShortens: 'Thank you. It’s longer than the boxes on the form, so the staff member will help shorten it there.',
+  sameAs: (v: { from: string; label: string }) => `Thank you. I’ve used your ${v.from} for the ${v.label}.`,
+  writtenSmaller: 'It’s a little long for the boxes on the form, so it will be written smaller there.',
+  staffAddsMissing: 'That’s alright. The staff member will help you with it before the form is sent.',
+  whichWriteIn: (v: { label: string }) => `Which ${v.label} would you like? Please tell me.`,
+  whichWriteInAgain: (v: { label: string }) => `Sorry, I didn’t quite get that. Which ${v.label} would you like?`,
+  notedWriteIn: (v: { detail: string }) => `Thank you. I’ve noted ${v.detail}.`,
+  staffWritesIn: 'That’s alright. The staff member can write it in.',
+
+  // ── Checking what was heard ─────────────────────────────────────────
+  spellEmailCheck: (v: { spelled: string }) => `Just to be sure, let me spell your email back: ${v.spelled}. Is that right?`,
+  dateHeardCheck: (v: { heard: string; date: string }) => `Just to be sure, you said “${v.heard}”. Do you mean ${v.date}?`,
+  dateCheck: (v: { date: string }) => `Just to be sure, was it on ${v.date}?`,
+  meansCheck: (v: { means: string }) => `Just to make sure I understand: ${v.means} Is that right?`,
+  aboutCheck: (v: { what: string }) => `Just to be sure, is this about ${v.what}?`,
+  choiceCheck: (v: { value: string }) => `Just to be sure, did you mean “${v.value}”?`,
+  endsInCheck: (v: { label: string; digits: string }) => `Just to be sure, does your ${v.label} end in ${v.digits}?`,
+  onScreenCheck: (v: { label: string }) => `Just to be sure, is the ${v.label} on the screen right?`,
+  valueCheck: (v: { label: string; value: string }) => `Just to be sure, is the ${v.label} ${v.value}?`,
+  emailChanged: 'Thank you, I’ve changed your email address.',
+  spellBack: (v: { spelled: string; box: boolean }) => `Let me spell it back, so you can check: ${v.spelled}. Is that right?${v.box ? ' If not, please correct it in the box below.' : ''}`,
+
+  // ── Acknowledging an answer ─────────────────────────────────────────
+  // `opener` is `okay` or `thanks`, for a little variation.
+  notedResolution: (v: { opener: string; shown: string }) => `${v.opener} I’ll note that you’d like the bank to ${v.shown}.`,
+  notedField: (v: { opener: string; label: string; shown: string }) => `${v.opener} I’ve noted your ${v.label}, ${v.shown}.`,
+  notedFieldOnScreen: (v: { opener: string; label: string }) => `${v.opener} I’ve noted your ${v.label}.`,
+  noted: (v: { opener: string; shown: string }) => `${v.opener} I’ve noted ${v.shown}.`,
+
+  // ── Examples (hints) ────────────────────────────────────────────────
+  hintMoney: 'For example, “50,000 naira”.',
+  hintDate: 'For example, “yesterday” or “3 October”.',
+  hintPhone: 'For example, “0803 123 4567”.',
+  hintAccount: 'It’s the 10-digit number for your account.',
+  hintEmail: 'For example, “ada at gmail dot com”, or just say no.',
+  hintAddress: 'For example, “12 Allen Avenue, Ikeja, Lagos”.',
+  hintReference: 'It’s on your receipt or alert, for example “FT2345678”. Or just say you don’t have one.',
+  hintName: 'For example, “Ada Eze”.',
+  hintOptions: (v: { options: string }) => `You can say: ${v.options}.`,
+
+  // ── Corrections ─────────────────────────────────────────────────────
+  askYour: (v: { label: string }) => `Of course. What’s your ${v.label}?`,
+  askCorrect: (v: { label: string }) => `Of course. What’s the correct ${v.label}?`,
+  sorryAboutThat: 'Sorry about that.',
+  whatsTheRight: (v: { label: string }) => `Sorry about that. What’s the right ${v.label}?`,
+  stillHave: (v: { value: string }) => `I still have ${v.value}. Is that right?`,
+  isOnScreenRight: (v: { label: string }) => `Is the ${v.label} on the screen right?`,
+  tellRight: (v: { label: string }) => `If not, please tell me the right ${v.label}.`,
+  sorryCorrectedTo: (v: { value: string }) => `Sorry about that. I’ve corrected it to ${v.value}.`,
+  sorryCorrectedOnScreen: 'Sorry about that. I’ve corrected it. Please check it on the screen.',
+  correctedThat: 'Thank you. I’ve corrected that.',
+  correctedSeveral: (v: { labels: string }) => `Got it. I’ve corrected your ${v.labels}.`,
+  /** A detail in a sentence: "your phone number". */
+  yourDetail: (v: { label: string }) => `your ${v.label}`,
+  alsoNoted: (v: { what: string; shown?: string; masked: boolean }) => `I’ve also noted ${v.what}${v.shown ? (v.masked ? `, ${v.shown}` : `: ${v.shown}`) : ''}.`,
+  alsoCorrected: (v: { what: string; shown?: string; masked: boolean }) => `I’ve also corrected ${v.what}${v.shown ? (v.masked ? `, ${v.shown}` : ` to ${v.shown}`) : ''}.`,
+  thankYouName: (v: { name?: string }) => `Thank you, ${v.name}.`,
+  notedYour: (v: { what: string; shown?: string; masked: boolean }) => `Thank you. I’ve noted ${v.what}${v.shown ? (v.masked ? `, ${v.shown}` : `: ${v.shown}`) : ''}.`,
+  correctedName: (v: { name?: string }) => `Of course. I’ve corrected your name to ${v.name}.`,
+  correctedThe: (v: { label: string }) => `Of course. I’ve corrected the ${v.label}.`,
+  correctedTheEndsIn: (v: { label: string; digits: string }) => `Of course. I’ve corrected the ${v.label}. It now ends in ${v.digits}.`,
+  correctedTheTo: (v: { label: string; value: string }) => `Of course. I’ve corrected the ${v.label} to ${v.value}.`,
+  whichToCorrect: 'Which detail would you like to correct?',
+  noProblemWhichToCorrect: 'No problem. Which detail would you like to correct?',
+  ofCourseWhichToCorrect: 'Of course. Which detail would you like to correct?',
+  whichToCorrectHow: 'No problem. Which detail would you like to correct? You can tap it below, or say it, like “the email”.',
+  reviewUpdated: 'The review on your screen has been updated. Is there anything else you’d like to change?',
+  aboutDetailIs: (v: { label: string; value: string }) => `The ${v.label} is ${v.value}.`,
+  aboutDetailEndsIn: (v: { label: string; said: string }) => `The ${v.label} is the one ${v.said}.`,
+  aboutDetailOnScreen: (v: { label: string }) => `Your ${v.label} is on the screen.`,
+  anythingElseToChange: 'If that’s not right, just tell me the right one. Is there anything else you’d like to change?',
+
+  // ── Read-back ───────────────────────────────────────────────────────
+  thatsEverything: (v: { to: string }) => `Thank you${v.to}, that’s everything. Let me read it back.`,
+  /** Two or more items: "A and B". */
+  both: (v: { items: string[] }) => v.items.join(' and '),
+  /** Two or more items: "A, B and C". */
+  series: (v: { items: string[] }) => `${v.items.slice(0, -1).join(', ')} and ${v.items.at(-1)}`,
+  readbackIs: (v: { label: string; value: string }) => `Your ${v.label} is ${v.value}.`,
+  readbackEndsIn: (v: { label: string; digits: string }) => `Your ${v.label} ends in ${v.digits}.`,
+  readbackAllAre: (v: { labels: string; value: string }) => `Your ${v.labels} are all ${v.value}.`,
+  readbackAllEndIn: (v: { labels: string; digits: string }) => `Your ${v.labels} all end in ${v.digits}.`,
+  /** In the complaint's read-back: "your phone number is 0803…", "your account number ends in 4302". */
+  yourDetailIs: (v: { label: string; value: string }) => `your ${v.label} is ${v.value}`,
+  yourDetailEndsIn: (v: { label: string; digits: string }) => `your ${v.label} ends in ${v.digits}`,
+  complaintReadback: (v: { type: string; amount: string; date: string; channel: string; resolution: string; name: string; about: string; checks: string }) =>
+    `${v.type}: ${v.amount}, on ${v.date}, ${v.channel}. You’d like the bank to ${v.resolution}. Your name is ${v.name}${v.about ? `, ${v.about}` : ''}.${v.checks ? ` ${v.checks}` : ''} Is everything correct?`,
+  checkOnScreen: (v: { details: string }) => `Please check ${v.details} on the screen.`,
+  /** A corrected detail named in the read-back: "the phone number, now ending in 5044". */
+  correctedItem: (v: { label: string; said?: string }) => `the ${v.label}${v.said ? `, now ${v.said}` : ''}`,
+  youCorrected: (v: { details: string }) => `You corrected ${v.details}. Please make sure that’s right too.`,
+  isEverythingCorrect: 'Is everything correct?',
+  correctNow: (v: { corrected: string }) => `Thank you.${v.corrected ? ` You corrected ${v.corrected}.` : ''} Is everything on the screen correct now?`,
+  justToConfirm: 'Just to confirm: is everything on the screen correct?',
+  sayYesIfCorrect: 'Please say yes if everything is correct, or no if something needs changing.',
+  confirmed: (v: { to: string; guest: boolean }) =>
+    `Thank you for confirming${v.to}. ${v.guest ? 'In the real service, a staff member would now send this to the bank.' : 'The staff member will now send this to the bank for you.'}`,
+  readAgainChanged: 'A detail was changed, so let me read it back to you again.',
+  readAgainStaffChanged: 'The staff member changed a detail, so let me read it back again.',
+
+  // ── Something else ──────────────────────────────────────────────────
+  otherForm: (v: { what: string; to: string; form: string }) => `I understand you’d like to ${v.what}${v.to}. I can only help with the ${v.form} here, but the staff member will help you with that.`,
+  otherComplaint: (v: { what: string; to: string }) => `I understand you’d like to ${v.what}${v.to}. I can only help with transaction complaints for now, but the staff member will help you with that.`,
+  carryOnForm: (v: { form: string }) => `Would you like to carry on with your ${v.form}?`,
+  alsoComplaint: 'Do you also have a complaint about a transaction?',
+  haveComplaint: 'Do you have a complaint about a transaction?',
+  sayYesOrNo: 'Please say yes or no.',
+  carryOn: 'Of course. Let’s carry on.',
+  staffHelpsOther: (v: { to: string }) => `No problem${v.to}. The staff member will help you with that now. Have a lovely day!`,
+  bearWithMeStep: 'Please bear with me a moment. The staff member is just finishing a step.',
+
+  // ── Sending and goodbye ─────────────────────────────────────────────
+  /** What the bank received, for a complaint (another form is named by its title). */
+  complaint: 'complaint',
+  received: (v: { to: string; sent: string; reference: string; goodbye: string }) =>
+    `Good news${v.to}! The bank has received your ${v.sent}. Your reference number is ${v.reference}, and the staff member will write it down for you. ${v.goodbye}`,
+  declined: (v: { to: string }) => `I’m so sorry${v.to}. The bank’s system couldn’t accept this complaint. But the staff member will explain what happens next.`,
+  waitingForBank: (v: { to: string }) => `Okay, I’ve sent it${v.to}. We’re just waiting for the bank to confirm they’ve received it.`,
+  bankUnreachable: (v: { to: string }) => `I’m so sorry${v.to}, I couldn’t reach the bank’s system, so nothing was sent. The staff member will try again now.`,
+  printing: (v: { to: string }) => `Your form is printing now${v.to}. Please check it carefully, then sign it.`,
+  logged: (v: { to: string; reference: string; goodbye: string }) => `Thank you${v.to}. Your signed form has been logged, and your reference number is ${v.reference}. ${v.goodbye}`,
+  goodbye: (v: { to: string }) => `Thank you so much for your patience${v.to}. Have a lovely day!`,
+}

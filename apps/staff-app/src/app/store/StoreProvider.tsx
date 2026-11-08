@@ -12,6 +12,10 @@ import { setGuest } from '../../features/guest/guest'
 import { visibleRequests } from '../../features/staff/access'
 import { fetchMe, signOutOnServer } from '../../features/staff/staffApi'
 import { changeBetween, changeRequest, createRequest, discardRequest, loadRequests, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
+import { linesFor } from '../../features/language/lines'
+
+/** Every line Assisa says. */
+const L = linesFor()
 
 /** Who a guest is, for the request's records ("Try the demo"). */
 const GUEST: Staff = { id: 'guest', name: 'Guest demo', role: 'Guest', branch: 'Demo' }
@@ -379,7 +383,7 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
         const v = r.values[r.asking.key]
         if (!def || !v?.value || needsCheck(def, v)) return r
         const next = nextStep(r.values, form)
-        return applyTurn(r, { ...next, say: ['Thank you. The staff member has filled that in.', ...next.say] })
+        return applyTurn(r, { ...next, say: [L.staffFilledIn, ...next.say] })
       }),
     [update],
   )

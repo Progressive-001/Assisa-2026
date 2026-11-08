@@ -10,6 +10,7 @@ import { LANGUAGES, LANGUAGES_SOON, lineFor, NEEDS_SOON, SCENARIOS, situationsFo
 import { opaqueRef } from '../../features/request/fields'
 import type { AssistedRequest, Phase } from '../../types'
 import { readbackCard } from '../../features/assistant/agent'
+import { linesFor } from '../../features/language/lines'
 import GuestAvatar from '../atoms/GuestAvatar'
 import ThemeToggle from '../atoms/ThemeToggle'
 import ChatPanel, { type Outbox } from '../organisms/ChatPanel'
@@ -92,7 +93,7 @@ export default function GuestScreen() {
   useEffect(() => {
     if (phase === 'confirmed' && id && !told.current) {
       told.current = true
-      say(id, 'This is a demo, so nothing is sent to a bank, and nothing you typed is kept.')
+      say(id, linesFor().demoNotice)
     }
   }, [phase, id, say])
 

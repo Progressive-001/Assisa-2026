@@ -7,6 +7,10 @@ import type { FieldDef, Workflow } from '../../types'
 import { nameFrom, norm, parseAnswer, sayValue, type Values, type ValueUpdate } from './answers'
 import { date, declines, digitWords, understand } from './understand'
 import { distance } from '../language/names'
+import { linesFor } from '../language/lines'
+
+/** Every line Assisa says. */
+const L = linesFor()
 
 /** Words that point at each detail when the customer asks for a correction. */
 export const FIELD_WORDS: Record<string, RegExp> = {
@@ -388,34 +392,34 @@ export function correctionIn(values: Values, text: string, current?: string, opt
  *  email address." for several, the detail and its new value for one. */
 export function correctionLines(all: { def: FieldDef; update: ValueUpdate; adding?: boolean }[]): string {
   if (all.length > 1 && all.every((c) => !c.adding)) {
-    const what = all.map((c) => (c.def.key === 'customerName' ? 'name' : c.def.label.toLowerCase()))
-    return `Got it. I’ve corrected your ${what.slice(0, -1).join(', ')} and ${what.at(-1)}.`
+    const what = all.map((c) => (c.def.key === 'customerName' ? L.nameLabel : c.def.label.toLowerCase()))
+    return L.correctedSeveral({ labels: L.series({ items: what }) })
   }
   return all.map((c, i) => changeLine(c.def, c.update.value.value, !!c.adding, i > 0)).join(' ')
 }
 
 /** Asking for a detail the customer says is wrong, or wants to give now. */
 export function askLine(def: FieldDef, adding: boolean): string {
-  const what = def.key === 'customerName' ? 'name' : def.label.toLowerCase()
-  return adding ? `Of course. What’s your ${what}?` : `Of course. What’s the correct ${what}?`
+  const label = def.key === 'customerName' ? L.nameLabel : def.label.toLowerCase()
+  return adding ? L.askYour({ label }) : L.askCorrect({ label })
 }
 
 /** What Assisa says once a detail is changed or added; `more` for the second one in a sentence. */
 export function changeLine(def: FieldDef, value: string, adding: boolean, more: boolean) {
   const shown = sayValue(def, value)
-  const what = def.key === 'customerName' ? 'your name' : `your ${def.label.toLowerCase()}`
-  const tail = shown ? (def.spoken === 'masked' ? `, ${shown}` : `: ${shown}`) : ''
-  if (more) return adding ? `I’ve also noted ${what}${tail}.` : `I’ve also corrected ${what}${tail ? (def.spoken === 'masked' ? tail : ` to ${shown}`) : ''}.`
-  if (adding) return def.key === 'customerName' ? `Thank you, ${shown}.` : `Thank you. I’ve noted ${what}${tail}.`
+  const what = L.yourDetail({ label: def.key === 'customerName' ? L.nameLabel : def.label.toLowerCase() })
+  const masked = def.spoken === 'masked'
+  if (more) return adding ? L.alsoNoted({ what, shown, masked }) : L.alsoCorrected({ what, shown, masked })
+  if (adding) return def.key === 'customerName' ? L.thankYouName({ name: shown }) : L.notedYour({ what, shown, masked })
   return correctedLine(def, value)
 }
 
 /** What Assisa says once a detail is corrected. */
 export function correctedLine(def: FieldDef, value: string) {
   const shown = sayValue(def, value)
-  if (def.key === 'customerName') return `Of course. I’ve corrected your name to ${shown}.`
-  const what = `the ${def.label.toLowerCase()}`
-  if (!shown) return `Of course. I’ve corrected ${what}.`
-  if (def.spoken === 'masked') return `Of course. I’ve corrected ${what}. It now ends in ${shown.replace(/^ending in /, '')}.`
-  return `Of course. I’ve corrected ${what} to ${shown}.`
+  if (def.key === 'customerName') return L.correctedName({ name: shown })
+  const label = def.label.toLowerCase()
+  if (!shown) return L.correctedThe({ label })
+  if (def.spoken === 'masked') return L.correctedTheEndsIn({ label, digits: shown.replace(/^ending in /, '') })
+  return L.correctedTheTo({ label, value: shown })
 }
