@@ -626,7 +626,37 @@ const union = (list: Box[]): Box => {
 }
 
 /** Where a label is printed. exact: it is one printed word or phrase; whole: nothing else is on its line. */
-type Hit = { box: Box; exact: boolean; whole: boolean; at: string }
+type Hit = { box: Box; exact: boolean; whole: boolean; at: string; /** One letter off in a word ("AUTORISED"). */ close?: boolean }
+
+/** The same word, or one letter off in a longer word: a misprint on the form ("AUTORISED") or a
+ *  letter misread off the page. */
+function sameWord(a: string, b: string): boolean {
+  if (a === b) return true
+  if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1) return false
+  // One letter added, dropped or changed.
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i)
+}
+
+/** The whole label, each word the same or one letter off: where an exact search found nothing there. */
+function closeHits(all: string[], lines: TextLine[], skip: Set<string>): Hit[] {
+  const hits: Hit[] = []
+  lines.forEach((line, li) => {
+    const tokens: { w: string; from: number }[] = []
+    for (const m of line.text.matchAll(/\S+/g)) tokens.push({ w: m[0], from: m.index })
+    for (let t = 0; t + all.length <= tokens.length; t++) {
+      const run = tokens.slice(t, t + all.length)
+      if (!run.every((r, k) => sameWord(r.w, all[k])) || run.every((r, k) => r.w === all[k])) continue
+      const from = run[0].from
+      const end = run[run.length - 1].from + run[run.length - 1].w.length
+      if (skip.has(`${li}:${from}`)) continue
+      const covered = line.parts.filter((p) => p.to > from && p.from < end)
+      hits.push({ box: union(covered.map((p) => p.box)), exact: false, whole: from === 0 && end === line.text.length, at: `${li}:${from}`, close: true })
+    }
+  })
+  return hits
+}
 
 /** Where these words are printed on the page: every place, as whole words. A long label that isn't
  *  found whole is looked for by its first words (it may run onto a second line). */
@@ -644,6 +674,9 @@ function find(text: string, lines: TextLine[]): Hit[] {
         hits.push({ box: union(covered.map((p) => p.box)), exact, whole: i === 0 && end === line.text.length, at: `${li}:${i}` })
       }
     })
+    // The whole label also where it is printed one letter off ("AUTORISED SIGNATORY" beside
+    // "AUTHORISED SIGNATORY"): a second box with the same label takes it.
+    if (n === all.length) hits.push(...closeHits(all, lines, new Set(hits.map((h) => h.at))))
     if (hits.length) return hits
   }
   return []
@@ -700,6 +733,8 @@ const TICKED = new Set(['choice', 'multi_choice', 'yes_no'])
 export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }[]): void {
   const taken = new Set<Spot>()
   const labelsUsed = new Set<string>()
+  // Each box put in a place found on its page; any other is never left at the reading's guess.
+  const anchored = new Set<Found>()
   type Pair = { f: Found; spot: Spot; score: number; label?: Box }
   for (const [p, page] of pages.entries()) {
     const layout = page.layout
@@ -722,7 +757,7 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
       const printed = f.printed_text ? find(f.printed_text, lines) : []
       const hits = printed.length ? printed : find(f.label, lines)
       const guess = f.box && centre(f.box)
-      const near = (h: Hit) => (guess ? Math.hypot(centre(h.box).x - guess.x, (centre(h.box).y - guess.y) * page.ratio) : 0) + (h.whole ? 0 : 10)
+      const near = (h: Hit) => (guess ? Math.hypot(centre(h.box).x - guess.x, (centre(h.box).y - guess.y) * page.ratio) : 0) + (h.whole ? 0 : 10) + (h.close ? 5 : 0)
       const free = hits.filter((h) => !labelsUsed.has(`${p}:${h.at}`))
       const twins = repeated.get(words(f.printed_text || f.label)) ?? []
       const inOrder = (a: Hit, b: Hit) => Math.floor(centre(a.box).x * 2) - Math.floor(centre(b.box).x * 2) || a.box.y - b.box.y
@@ -752,9 +787,17 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
       placed.add(pair.f)
       taken.add(pair.spot)
       put(pair.f, pair.spot, pair.label, layout.spots, taken)
+      anchored.add(pair.f)
     }
     // Tick boxes: each option's square, beside the option's words.
-    for (const f of here.filter((f) => TICKED.has(f.kind))) ticks(f, labelOf.get(f), lines, layout.spots, taken, page.ratio)
+    for (const f of here.filter((f) => TICKED.has(f.kind))) if (ticks(f, labelOf.get(f), lines, layout.spots, taken, page.ratio)) anchored.add(f)
+  }
+  // Not found on its page: no place at all (staff put it on the page), never the reading's guess,
+  // which is often far off.
+  for (const f of found) {
+    if (anchored.has(f) || !pages[f.page - 1]?.layout) continue
+    f.box = null
+    f.option_boxes = []
   }
   copies(found, pages, taken)
 }
@@ -766,7 +809,10 @@ function copies(found: Found[], pages: { layout?: Layout }[], taken: Set<Spot>) 
   const owners = new Map<string, Found[]>()
   for (const f of found) {
     const k = words(f.printed_text)
-    if (k && f.box && !TICKED.has(f.kind)) owners.set(k, [...(owners.get(k) ?? []), f])
+    // Only a name, written again on a later page ("(ACCOUNT NAME)" at the end of the terms): any other
+    // detail repeated by its label (a "Date" on every page) is a different answer, not a copy.
+    const aName = f.kind === 'name' || /\bname\b/i.test(f.label)
+    if (k && f.box && aName && !TICKED.has(f.kind)) owners.set(k, [...(owners.get(k) ?? []), f])
   }
   for (const [p, page] of pages.entries()) {
     const layout = page.layout
@@ -788,7 +834,7 @@ function copies(found: Found[], pages: { layout?: Layout }[], taken: Set<Spot>) 
       }
       for (const label of [after, before]) {
         const mine = owners.get(words(label.map((w) => w.text).join(' ')))
-        if (mine?.length !== 1 || (mine[0].page === p + 1 && overlap(mine[0].box!, s) > 0)) continue
+        if (mine?.length !== 1 || mine[0].page >= p + 1) continue
         taken.add(spot)
         // Its label printed after it: the writing may start on the line above ("I, …… / …… (ACCOUNT NAME)").
         const start = label === after ? lineAbove(spot, layout.spots, taken) : undefined
@@ -885,7 +931,7 @@ function squareBy(t: Box, s: Box, ratio: number): number | undefined {
   return over ? Math.max(0, up) + 0.01 : undefined
 }
 
-function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[], taken: Set<Spot>, ratio: number) {
+function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[], taken: Set<Spot>, ratio: number): boolean {
   const options = f.options.length ? f.options : f.kind === 'yes_no' ? ['Yes', 'No'] : []
   type Pair = { option: string; spot: Spot; score: number }
   const pairs: Pair[] = []
@@ -952,9 +998,10 @@ function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[
     writeIns.push({ option, ...best.spot.box })
   }
   if (writeIns.length) f.write_ins = writeIns
-  if (!out.length && !writeIns.length) return
+  if (!out.length && !writeIns.length) return false
   // An option without a square of its own gets no tick: a guess there ticks the wrong place.
   f.option_boxes = out
   const all = [...out, ...writeIns]
   f.box = union(label ? [label, ...all] : all)
+  return true
 }

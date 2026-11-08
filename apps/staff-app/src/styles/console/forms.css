@@ -553,7 +553,7 @@ button.fm-row:hover {
 .pe-box.is-moving {
   box-shadow: 0 0 0 3px rgba(122, 143, 0, 0.35);
 }
-/* Each box carries only its question's number, on its left edge, so nothing covers the form; pointing
+/* Each box carries only its question's number, just inside its left end (the empty space to write in), so it never covers the printed words; pointing
    at the box shows its name above it. */
 .pe-box:hover,
 .pe-box.is-moving {
@@ -561,7 +561,7 @@ button.fm-row:hover {
 }
 .pe-n {
   position: absolute;
-  left: -8px;
+  left: 3px;
   top: 50%;
   transform: translateY(-50%);
   min-width: 16px;
