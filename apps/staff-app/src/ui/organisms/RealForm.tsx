@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { at, fit, nameParts, tickedFor, usePages, written } from '../../features/forms/realPage'
-import { inBoxes, squeezed } from '../../features/forms/cells'
+import { inBoxes } from '../../features/forms/cells'
 import type { AssistedRequest, FieldDef, Workflow } from '../../types'
 
 // The bank's real form: the pages staff uploaded, with each answer written in its own box, as if
@@ -64,8 +64,9 @@ export default function RealForm({ request, form, live, canEdit, onEditKey, edit
               const specified = v?.value && !v.skipped ? v.value.match(/^([^:]+):\s*(.+)$/) : null
               const writeIn = specified && place.writeIn?.[specified[1]]
               if (writeIn) ink.push(<span key="write-in" className="rf-ink" style={{ ...at(writeIn), fontSize: fit(writeIn, ratio, specified[2]) }}>{specified[2]}</span>)
-              // One character to a box: laid out by words and rows; if it doesn't fit, as much as fits.
-              const letters = place.cells?.length && text ? (inBoxes(def, text, place.cells) ?? squeezed(def, text, place.cells)) : []
+              // One character to a box, laid out by words and rows. Too long for the boxes: written whole, smaller,
+              // across them (a cut-off answer would lose part of it).
+              const letters = place.cells?.length && text ? (inBoxes(def, text, place.cells) ?? []) : []
               if (chosen.length) {
                 // A tick in the box for each option chosen.
                 for (const o of chosen) {

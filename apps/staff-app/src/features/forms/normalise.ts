@@ -224,6 +224,33 @@ function placeOf(f: RawField, pages: number, options?: string[]): Place | undefi
   return place
 }
 
+/** Every box once. The reading sometimes lists one box twice, once for each answer to an earlier
+ *  question ("Main account number" only if Savings, and again only if Current): those are one box,
+ *  asked whatever the answer, so they would otherwise take each other's places on the page. */
+function oneEach(fields: RawField[]): RawField[] {
+  const out: RawField[] = []
+  const near = (a: Box | null, b: Box | null) => !!a && !!b && Math.abs(a.x - b.x) < 0.02 && Math.abs(a.y - b.y) < 0.02
+  // Split by answer: both "only if" the same earlier box, for different answers.
+  const byAnswer = (a: RawField, b: RawField) => !!a.only_if && !!b.only_if && words(a.only_if.box) === words(b.only_if.box) && words(a.only_if.answer) !== words(b.only_if.answer)
+  for (const f of fields) {
+    const twin = out.find(
+      (o) =>
+        o.kind === f.kind &&
+        o.page === f.page &&
+        words(o.label) === words(f.label) &&
+        words(o.printed_text) === words(f.printed_text) &&
+        (byAnswer(o, f) || (near(o.box, f.box) && (!o.only_if || !f.only_if || words(o.only_if.box) === words(f.only_if.box)))),
+    )
+    if (!twin) {
+      out.push(f)
+      continue
+    }
+    // The same box for another answer: it applies whatever the answer is.
+    if (twin.only_if && f.only_if && words(twin.only_if.answer) !== words(f.only_if.answer)) twin.only_if = null
+  }
+  return out
+}
+
 function rawField(v: unknown): RawField | undefined {
   if (!plain(v)) return undefined
   const label = clean(v.label, 80)
@@ -264,7 +291,7 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
   const sectionsIn = (Array.isArray(raw.sections) ? raw.sections : []).filter(plain).slice(0, 20)
   const pages = pageList.map(({ w, h }) => ({ w, h }))
   // Every box, read; then each put in its place on the page from what is printed there (layout.ts).
-  const read = sectionsIn.map((s) => (Array.isArray(s.fields) ? s.fields : []).map(rawField).filter((f): f is RawField => !!f))
+  const read = sectionsIn.map((s) => oneEach((Array.isArray(s.fields) ? s.fields : []).map(rawField).filter((f): f is RawField => !!f)))
   if (pageList.some((p) => p.layout)) anchor(read.flat(), pageList.map((p) => ({ layout: p.layout, ratio: p.h / p.w })))
 
   const fields: FieldDef[] = []

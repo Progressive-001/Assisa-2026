@@ -247,8 +247,8 @@ sections: the form's sections in order, each with its title as printed, and ever
 - question: what a kind, patient member of staff would ask to fill this box: one short question in plain Nigerian English, at most 20 words, easy for someone who can't read. For an optional box, add that it's fine to skip it.
 - simpler: the same question in even simpler words, with a short example if it helps.
 - ask_for: for an optional box asked as "Do you have ...?", what to say when they say yes but don't give it yet ("Great. What's your email address?"); otherwise null.
-- only_if: when the box only applies after a certain answer to an earlier box ("Please indicate account number" under "US Dollar Domiciliary Account ☐" is only for someone with that account): the earlier box's label, exactly as you wrote it, and the answer that makes this box needed ("Yes", or the option's words). Otherwise null.
-- question: when two boxes would get the same question (two "Date" boxes, one for each signatory), say whose or which in each ("What date goes with the first signatory's name?").
+- only_if: when the box only applies after a certain answer to an earlier box ("Please indicate account number" under "US Dollar Domiciliary Account ☐" is only for someone with that account): the earlier box's label, exactly as you wrote it, and the answer that makes this box needed ("Yes", or the option's words). Otherwise null. A box that applies whatever the earlier answer is (the account number under "Savings ☐ Current ☐") has no only_if. Never list a box twice, one for each answer: every box printed on the form is listed exactly once.
+- question: when two boxes would get the same question (two "Date" boxes, one for each signatory), say whose or which in each ("What date goes with the first signatory's name?"); never "here". Use the plain words people use: "account number", "phone number", "email address".
 
 Where each box is, so Assisa can write the answer on the real form: the images are the form's pages, in order (the first image is page 1).
 - page: the page the box is on, counted from 1 (0 if the form is text from a Word document).
@@ -256,7 +256,7 @@ Where each box is, so Assisa can write the answer on the real form: the images a
 - option_boxes: for tick boxes, each printed option and its tick square, the same way; otherwise an empty list.
 Be precise: the answer will be written exactly there.
 
-Never write a question that asks for a PIN, password, OTP, card number, BVN, NIN or other ID number: still list the box, with its sensitive value, and Assisa will leave it for the customer to fill in by hand. Never include numbers, links, email addresses or the word "AI" in a question.`
+Never write a question that asks for a PIN, password, OTP, card number, BVN, NIN or other ID number: still list the box, with its sensitive value, and Assisa will leave it for the customer to fill in by hand. Never put digits (like 0803 or 1990), a web link, an actual email address (like name@mail.com) or the word "AI" in a question. The words "number", "phone", "email" and "address" are fine, and clearer than anything else.`
 
 export type FormRead = { ok: true; reading: Reading; usage?: Usage; pages: Page[]; raw: unknown } | { ok: false; status: number; error: string; detail?: string; /** What was used before it failed (a reading cut short still costs). */ usage?: Usage }
 

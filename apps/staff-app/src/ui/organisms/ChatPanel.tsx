@@ -10,6 +10,7 @@ import VoiceSettings from './VoiceSettings'
 import { awaitingCustomer, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
 import { isGuest } from '../../features/guest/guest'
 import { keepable } from '../../features/voice/keepable'
+import { isEcho } from '../../features/voice/echo'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
 
@@ -154,6 +155,14 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
 
   // Listening knows what is coming (an email, a phone number…) so it waits for spelled details.
   const heard: OnHeard = (said, how) => {
+    // Assisa's own voice from the speaker, not the customer's (it was doubted, and it is her last
+    // line): carry on as if nothing was heard, and listen again for the customer.
+    const last = [...latest.current.chat].reverse().find((m) => m.from === 'assistant')?.text
+    if (how && (how.focus === 'unsure' || how.overlap) && isEcho(said, last)) {
+      paused.current?.settle('resume')
+      if (!revealing.current && !voice.earsOpen()) listenNow()
+      return
+    }
     // Words came through: it was the customer cutting in. The rest of what she was saying is shown as text.
     if (paused.current) cutIn()
     converse(latest.current.id, said, true, how)
