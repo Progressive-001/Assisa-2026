@@ -258,7 +258,7 @@ Be precise: the answer will be written exactly there.
 
 Never write a question that asks for a PIN, password, OTP, card number, BVN, NIN or other ID number: still list the box, with its sensitive value, and Assisa will leave it for the customer to fill in by hand. Never include numbers, links, email addresses or the word "AI" in a question.`
 
-export type FormRead = { ok: true; reading: Reading; usage?: Usage; pages: Page[]; raw: unknown } | { ok: false; status: number; error: string; detail?: string }
+export type FormRead = { ok: true; reading: Reading; usage?: Usage; pages: Page[]; raw: unknown } | { ok: false; status: number; error: string; detail?: string; /** What was used before it failed (a reading cut short still costs). */ usage?: Usage }
 
 /** Made-up usage of a plausible size, for practice mode: a page or two read, and the form described. */
 const practiceUsage = (model: string, files: Upload[]): Usage => ({ model, textIn: 1500 + files.length * 1800, textOut: 2600 })
@@ -313,7 +313,7 @@ export async function readForm(o: { key?: string; model: string; mock: boolean; 
   const usage = usageFromResponses(o.model, data.usage)
   // The reading stopped before its end (a long form, out of room): not a form without questions.
   if (data.status === 'incomplete') {
-    return { ok: false, status: 502, error: 'This form is long, and Assisa couldn’t finish reading it. Please try again.', detail: `incomplete: ${data.incomplete_details?.reason ?? 'unknown'}` }
+    return { ok: false, status: 502, error: 'This form is long, and Assisa couldn’t finish reading it. Please try again.', detail: `incomplete: ${data.incomplete_details?.reason ?? 'unknown'}`, usage }
   }
   let raw: unknown
   try {
@@ -321,7 +321,7 @@ export async function readForm(o: { key?: string; model: string; mock: boolean; 
   } catch {
     raw = null
   }
-  if (raw === null) return { ok: false, status: 502, error: 'The form couldn’t be read just now. Please try again.', detail: `no form in the reply (${data.status ?? 'no status'})` }
+  if (raw === null) return { ok: false, status: 502, error: 'The form couldn’t be read just now. Please try again.', detail: `no form in the reply (${data.status ?? 'no status'})`, usage }
   return { ok: true, reading: normalise(raw, o.id, pages.map(({ w, h, layout }) => ({ w, h, layout }))), usage, pages, raw }
 }
 

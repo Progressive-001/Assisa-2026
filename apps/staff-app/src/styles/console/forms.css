@@ -307,6 +307,18 @@ button.fm-row:hover {
   gap: 12px;
   margin-top: 14px;
 }
+/* What was found on each page, under the numbers. */
+.fm-pages {
+  margin: 10px 0 0;
+  color: var(--color-fog);
+}
+.fm-pages b {
+  color: var(--color-paper);
+  font-weight: 510;
+}
+.fm-pages.is-warn {
+  color: rgb(232, 161, 58);
+}
 .fm-facts div {
   display: grid;
   gap: 2px;

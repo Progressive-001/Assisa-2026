@@ -30,6 +30,8 @@ export default function FormScreen({ id }: { id: string }) {
   const draft = status === 'draft'
   const asked = form.fields.filter((f) => f.route !== 'staff-only')
   const staffOnly = form.fields.filter((f) => f.route === 'staff-only')
+  // The questions on each page of the real form (page 1 first).
+  const perPage = (form.pages ?? []).map((_, i) => form.fields.filter((f) => f.place?.page === i + 1).length)
   const sections = form.sections?.length ? form.sections : [{ title: 'Questions', keys: form.fields.map((f) => f.key) }]
   const numbers = new Map(form.fields.map((f, i) => [f.key, i + 1]))
 
@@ -80,6 +82,15 @@ export default function FormScreen({ id }: { id: string }) {
         <div><strong>{staffOnly.length}</strong><span>filled in by the staff member</span></div>
         <div><strong>{form.identityRequired ? 'Yes' : 'No'}</strong><span>bank identity check first</span></div>
       </section>
+
+      {!record.reading.practice && (form.pages?.length ?? 0) > 0 && (
+        // What was found on each page, so a page Assisa skipped shows at once.
+        <p className={`small fm-pages${perPage.includes(0) ? ' is-warn' : ''}`}>
+          <b>{form.pages!.length === 1 ? 'One page' : `${form.pages!.length} pages`} read.</b>{' '}
+          {perPage.map((n, i) => `Page ${i + 1}: ${n === 1 ? '1 question' : `${n} questions`}`).join(' · ')}
+          {perPage.includes(0) && ` · Nothing was found on page ${perPage.flatMap((n, i) => (n ? [] : [i + 1])).join(', ')}: check it, and upload the form again if it has boxes to fill.`}
+        </p>
+      )}
 
       {(record.left.length > 0 || record.notes.length > 0) && (
         <section className="panel fm-left">

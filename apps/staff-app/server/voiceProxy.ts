@@ -15,6 +15,7 @@ import { demoActorOf, FIELD_KEYS, handleRequests, isRequestsPath, type Access, t
 import { handleForms, isFormsPath } from './forms.ts'
 import { DEFAULT_FORM_MODEL } from './formReader.ts'
 import { formStoreFromEnv, memoryFormStore, type FormStore } from './formStore.ts'
+import { formUsageFromEnv, formUsageReport, memoryFormUsage, type FormUsageStore } from './formUsage.ts'
 import { WORKFLOW } from '../src/data/workflow.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
@@ -76,6 +77,8 @@ export type VoiceKeys = {
   visitorSecret?: string
   /** The institution's forms, read from uploads (formStore.ts): Upstash when connected, else memory. */
   formStore?: FormStore
+  /** What reading uploaded forms uses, for the demo dashboard (formUsage.ts): Upstash when connected, else memory. */
+  formUsage?: FormUsageStore
   /** The model that reads uploaded forms (OPENAI_FORM_MODEL, default gpt-5.4-mini). */
   formModel?: string
 }
@@ -101,6 +104,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     requestStore: requestStoreFromEnv(env),
     visitorSecret: visitorSecretFrom(env),
     formStore: formStoreFromEnv(env),
+    formUsage: formUsageFromEnv(env),
     formModel: env.OPENAI_FORM_MODEL || undefined,
   }
 }
@@ -584,6 +588,7 @@ export function apiHandler(keys: VoiceKeys) {
   const costStore = keys.costStore ?? memoryCostStore()
   const requestStore = keys.requestStore ?? memoryRequestStore()
   const formStore = keys.formStore ?? memoryFormStore()
+  const formUsage = keys.formUsage ?? memoryFormUsage()
   /** A form's details, for checking saved requests: the complaint form's, or a published form's. */
   const formKeys: FormKeys = async (id, forNew) => {
     if (id === WORKFLOW.id) return FIELD_KEYS
@@ -629,7 +634,7 @@ export function apiHandler(keys: VoiceKeys) {
     }
     // The institution's forms: read from an upload, checked, published by staff (forms.ts). Staff only.
     if (isFormsPath(url)) {
-      const deps = { store: formStore, counters, key: keys.openai, model: keys.formModel || DEFAULT_FORM_MODEL, mock: !!keys.mock }
+      const deps = { store: formStore, counters, key: keys.openai, model: keys.formModel || DEFAULT_FORM_MODEL, mock: !!keys.mock, usage: formUsage, space: spaceOf(req) }
       return void requestsAccess(keys, counters, req)
         .then((access) => handleForms(deps, access, req, res, url))
         .catch(fail(res))
@@ -686,12 +691,15 @@ export function apiHandler(keys: VoiceKeys) {
       // Twice the period: this one, and the one before it for the changes.
       // What a conversation costs: practice numbers in practice mode, kept apart from the real ones.
       const capPerDay = keys.guestUnlimited ? undefined : (keys.guestDailyLimit ?? 500)
-      return void Promise.all([demoStats(counters, view.space, Date.now(), view.days * 2), feedbackStore.list(view.space, 2000), costStore.summary(view.space, !!keys.mock)])
-        .then(([stats, feedback, costSummary]) => {
+      // Forms read: if the store can't be reached, the rest of the page still shows.
+      const formsRead = formUsage.summary(view.space).catch(() => undefined)
+      return void Promise.all([demoStats(counters, view.space, Date.now(), view.days * 2), feedbackStore.list(view.space, 2000), costStore.summary(view.space, !!keys.mock), formsRead])
+        .then(([stats, feedback, costSummary, formsSummary]) => {
           const costs = costReport(costSummary, capPerDay)
-          if (query.get('parts') === '1') return json(res, 200, dashboardParts(stats, feedback, view, Date.now(), costs))
-          if (!html) return json(res, 200, { ...stats, feedback, costs })
-          page((nonce) => statsPage(stats, feedback, view, nonce, Date.now(), costs))
+          const forms = formsSummary && formUsageReport(formsSummary, view.days)
+          if (query.get('parts') === '1') return json(res, 200, dashboardParts(stats, feedback, view, Date.now(), costs, forms))
+          if (!html) return json(res, 200, { ...stats, feedback, costs, forms })
+          page((nonce) => statsPage(stats, feedback, view, nonce, Date.now(), costs, forms))
         })
         .catch(fail(res))
     }

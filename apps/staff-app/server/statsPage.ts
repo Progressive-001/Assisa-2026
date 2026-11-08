@@ -14,6 +14,8 @@ import { ENDED, HELPS, WHO, WORKED } from './feedback.ts'
 import type { FeedbackRecord } from './feedbackStore.ts'
 import type { CostReport } from './costs.ts'
 import { COST_SKELETON, COST_STYLE, costSection } from './costPage.ts'
+import type { FormUsageReport } from './formUsage.ts'
+import { FORMS_SKELETON, FORMS_STYLE, formsSection } from './formUsagePage.ts'
 
 export const PERIODS = [7, 14, 30, 90] as const
 export type Period = (typeof PERIODS)[number]
@@ -262,6 +264,7 @@ const NAV_ICON = {
   journey: '<path d="M2.5 4.5h11M4 8h8M5.5 11.5h5"/>',
   feedback: '<path d="M8 13.5c3 0 5.5-2.2 5.5-5S11 3.5 8 3.5 2.5 5.7 2.5 8.5c0 1.1.4 2.1 1 3l-.5 2 2-.6c.9.4 1.9.6 3 .6Z"/>',
   costs: '<circle cx="8" cy="8" r="5.5"/><path d="M9.8 6.2c-.3-.6-1-1-1.8-1-1 0-1.8.6-1.8 1.4 0 1.9 3.6 1 3.6 2.9 0 .8-.8 1.4-1.8 1.4-.8 0-1.5-.4-1.8-1M8 4v1.2M8 10.9V12"/>',
+  forms: '<path d="M4 2.5h5.5L12 5v8.5H4zM9.5 2.5V5H12M6 8h4M6 10.5h4"/>',
   inbox: '<path d="M2.5 9.5 4.5 3.5h7l2 6v3h-11zM2.5 9.5h3.5l.8 1.5h2.4l.8-1.5h3.5"/>',
 }
 const navIcon = (k: keyof typeof NAV_ICON) => `<svg viewBox="0 0 16 16" aria-hidden="true">${NAV_ICON[k]}</svg>`
@@ -276,13 +279,13 @@ const navIcon = (k: keyof typeof NAV_ICON) => `<svg viewBox="0 0 16 16" aria-hid
 /** The four sections, in the order they appear, and the small texts in the frame. */
 export type Parts = {
   slots: { inboxCount: string; allTime: string; updated: string }
-  parts: { tiles: string; charts: string; feedback: string; costs: string; inbox: string }
+  parts: { tiles: string; charts: string; feedback: string; costs: string; forms: string; inbox: string }
 }
-const ORDER = ['tiles', 'charts', 'feedback', 'costs', 'inbox'] as const
+const ORDER = ['tiles', 'charts', 'feedback', 'costs', 'forms', 'inbox'] as const
 
 /** The sections, drawn from the counts. `stats` holds twice the period (this one, then the one
  *  before, newest first), for the changes. `costs`: what a demo conversation costs (costs.ts). */
-export function dashboardParts(stats: DemoStats, feedback: FeedbackRecord[], view: View, now = Date.now(), costs?: CostReport): Parts {
+export function dashboardParts(stats: DemoStats, feedback: FeedbackRecord[], view: View, now = Date.now(), costs?: CostReport, forms?: FormUsageReport): Parts {
   const D = view.days
   const cur = stats.days.slice(0, D)
   const prev = stats.days.slice(D, D * 2)
@@ -375,7 +378,7 @@ ${filtered.length > shown.length ? `<a class="more" href="${linkTo(view, { all: 
       allTime: `All time: ${num(a.people)} people · ${num(a.started)} demos · ${num(a.feedback)} feedback`,
       updated: `Last ${D} days · updated ${new Date(now).toLocaleTimeString('en-GB', { ...LAGOS, hour: '2-digit', minute: '2-digit' })} (Lagos)`,
     },
-    parts: { tiles, charts, feedback: feedbackSection, costs: costSection(costs), inbox },
+    parts: { tiles, charts, feedback: feedbackSection, costs: costSection(costs), forms: formsSection(forms), inbox },
   }
 }
 
@@ -389,6 +392,7 @@ const SKELETON: Record<(typeof ORDER)[number], string> = {
   feedback: `<section class="card"><div class="card-h">${sk('sk-h')}${sk('sk-t', 'width:16%')}</div><div class="feedback-grid"><div class="sentiment">${Array.from({ length: 2 }, () => `<div class="sv">${sk('sk-t', 'width:60%')}${sk('sk-v', 'margin:14px 0')}${sk('sk-bar')}${sk('sk-t', 'width:45%;margin-top:14px')}</div>`).join('')}</div>
 <div class="breakdowns">${Array.from({ length: 4 }, () => `<div class="rk">${sk('sk-t', 'width:50%')}${[80, 55, 35].map((w) => `${sk('sk-t', 'width:70%;margin-top:14px')}${sk('sk-track', `width:${w}%`)}`).join('')}</div>`).join('')}</div></div></section>`,
   costs: COST_SKELETON,
+  forms: FORMS_SKELETON,
   inbox: `<section class="card"><div class="card-h">${sk('sk-h')}${sk('sk-t', 'width:24%')}</div><div class="chips">${[52, 74, 64, 92].map((w) => sk('sk-chip', `width:${w}px`)).join('')}</div><div class="rows">${Array.from({ length: 4 }, () => `<div class="row"><div class="who">${sk('sk-avatar')}<div style="flex:1">${sk('sk-t', 'width:70%')}${sk('sk-t', 'width:50%;margin-top:6px')}</div></div><div>${sk('sk-chip', 'width:110px')}${sk('sk-chip', 'width:130px;margin-top:6px')}</div><div>${sk('sk-t', 'width:85%')}${sk('sk-t', 'width:60%;margin-top:8px')}</div><div>${sk('sk-t', 'width:60%;margin-left:auto')}</div></div>`).join('')}</div></section>`,
 }
 
@@ -405,7 +409,7 @@ function frame(view: View, nonce: string, content?: Parts) {
   const staticLink = `${linkTo(view, {})}${view.key || view.live || view.days !== 14 || view.worked || view.only || view.all ? '&amp;' : '?'}static=1`
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Demo insights · Assisa</title><meta name="robots" content="noindex"><link rel="icon" type="image/svg+xml" href="${FAVICON}"><style>${STYLE}${COST_STYLE}</style></head><body>
+<title>Demo insights · Assisa</title><meta name="robots" content="noindex"><link rel="icon" type="image/svg+xml" href="${FAVICON}"><style>${STYLE}${COST_STYLE}${FORMS_STYLE}</style></head><body>
 <div class="app">
 <aside class="side">
 <div class="brand"><span class="mark">A</span><div><b>Assisa</b><small>Demo insights</small></div></div>
@@ -414,6 +418,7 @@ function frame(view: View, nonce: string, content?: Parts) {
 <a href="#journey">${navIcon('journey')}Journey</a>
 <a href="#feedback">${navIcon('feedback')}Feedback</a>
 <a href="#costs">${navIcon('costs')}Cost</a>
+<a href="#forms">${navIcon('forms')}Forms</a>
 <a href="#inbox">${navIcon('inbox')}Inbox ${slot('inboxCount', 'count')}</a>
 </nav>
 ${source}
@@ -437,8 +442,8 @@ ${ORDER.map(part).join('\n')}
 }
 
 /** The whole page, drawn on the server (for ?static=1, and for tests). */
-export function statsPage(stats: DemoStats, feedback: FeedbackRecord[], view: View, nonce: string, now = Date.now(), costs?: CostReport) {
-  return frame(view, nonce, dashboardParts(stats, feedback, view, now, costs))
+export function statsPage(stats: DemoStats, feedback: FeedbackRecord[], view: View, nonce: string, now = Date.now(), costs?: CostReport, forms?: FormUsageReport) {
+  return frame(view, nonce, dashboardParts(stats, feedback, view, now, costs, forms))
 }
 
 /** The page as it first opens: the frame at once, each section as its skeleton until it loads. */
