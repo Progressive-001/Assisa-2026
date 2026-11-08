@@ -23,9 +23,18 @@ export const ASSISA_VOICE_PROFILE = [
   'Consistency: this is one person speaking throughout one conversation. Keep exactly the same voice, accent, pitch, speed and loudness in every line; only the warmth may shift a little with the feeling below. Never act or change character.',
 ]
 
-/** The instructions for one line: Assisa's profile, the line's feeling (tone.ts) and how to say any names in it. */
-export function openaiInstructions(style = '', pronounce = ''): string {
-  return [...ASSISA_VOICE_PROFILE, style && `Feeling for this line (subtle): ${style}.`, pronounce && `Pronunciation: ${pronounce}`]
+/** The accent when the customer chose Nigerian Pidgin, in place of the English one. */
+export const PIDGIN_ACCENT =
+  'Language and accent: the line is in Nigerian Pidgin. Speak it the way a respectful Lagos bank officer speaks Pidgin to a customer: relaxed, natural and warm, with a Nigerian accent and rhythm. Say Pidgin words as Nigerians say them ("wetin", "abeg", "dey", "una", "no wahala"), never as British or American English. Never exaggerate it or make it comic.'
+
+/** How Gemini is told the same (its style note is short). */
+export const PIDGIN_STYLE = 'speaking natural, respectful Nigerian Pidgin with a Nigerian accent'
+
+/** The instructions for one line: Assisa's profile, the line's feeling (tone.ts) and how to say any names in it.
+ *  `language`: 'pcm' when the conversation is in Nigerian Pidgin. */
+export function openaiInstructions(style = '', pronounce = '', language = 'en'): string {
+  const profile = language === 'pcm' ? ASSISA_VOICE_PROFILE.map((line) => (line.startsWith('Accent:') ? PIDGIN_ACCENT : line)) : ASSISA_VOICE_PROFILE
+  return [...profile, style && `Feeling for this line (subtle): ${style}.`, pronounce && `Pronunciation: ${pronounce}`]
     .filter(Boolean)
     .join(' ')
 }

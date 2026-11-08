@@ -47,8 +47,8 @@ export type Store = {
   forms: FormRecord[]
   view: View
   go: (view: View) => void
-  /** A new request, on the complaint form or on a published form. */
-  startRequest: (formId?: string) => void
+  /** A new request, on the complaint form or on a published form, in English or Nigerian Pidgin. */
+  startRequest: (formId?: string, language?: 'en' | 'pcm') => void
   patch: (id: string, change: Partial<AssistedRequest>, audit?: { action: string; detail?: string; actor?: string }) => void
   setValue: (id: string, key: string, value: Omit<FieldValue, 'at' | 'by'>, actor?: string) => void
   /** The customer says something; the assistant answers. */

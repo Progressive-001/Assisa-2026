@@ -85,12 +85,12 @@ export const SCENARIOS: Scenario[] = [
   },
 ]
 
-/** The language the guest will speak. Assisa understands both, and answers in simple English. */
+/** The language the guest will speak. Assisa understands both, and answers in the one chosen. */
 export type Lang = 'english' | 'pidgin'
 
 export const LANGUAGES: { id: Lang; label: string; note: string }[] = [
   { id: 'english', label: 'English', note: 'Speak or type as you normally would.' },
-  { id: 'pidgin', label: 'Pidgin', note: 'Assisa understands Pidgin and answers in simple English.' },
+  { id: 'pidgin', label: 'Pidgin', note: 'Talk to Assisa in Pidgin, and she go answer you in Pidgin.' },
 ]
 /** Shown as "coming soon", so visitors see where it's going. */
 export const LANGUAGES_SOON = [

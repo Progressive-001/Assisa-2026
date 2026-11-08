@@ -8,10 +8,9 @@ import { useStore } from '../../app/store'
 import type { AssistedRequest, Handoff } from '../../types'
 import PrintSheet from './PrintSheet'
 import StatusBadge from '../atoms/StatusBadge'
-import { linesFor } from '../../features/language/lines'
+import { linesFor, speaking } from '../../features/language/lines'
 
 /** Every line Assisa says. */
-const L = linesFor()
 
 const HANDOFFS: { id: Handoff; title: string; body: string }[] = [
   { id: 'sandbox', title: 'Bank system (sandbox)', body: 'Send to a mock bank system. Submitted only when it acknowledges.' },
@@ -32,7 +31,10 @@ export default function SendPanel({ request }: { request: AssistedRequest }) {
   const name = callName(request.values)
   // What the bank received: the complaint, or this form by its name.
   const form = formOf(request)
-  const sent = isComplaint(form) ? L.complaint : formTitle(form)
+  // Said in the conversation's own language (English or Pidgin).
+  const L = linesFor(request.language)
+  const theirs = <T,>(say: () => T) => speaking(request.language, say)
+  const sent = isComplaint(form) ? L.complaint : theirs(() => formTitle(form))
   const to = name ? `, ${name}` : ''
   // Confirmed by the customer, and no disputed name still waiting for the staff member's review.
   const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version && request.identity.state !== 'needs-review'
@@ -44,7 +46,7 @@ export default function SendPanel({ request }: { request: AssistedRequest }) {
     setDuplicate('duplicate' in result && result.duplicate)
     if (result.kind === 'acknowledged') {
       patch(request.id, { status: 'submitted', reference: result.reference, referenceSource: 'sandbox' }, { actor: 'Bank system', action: 'Acknowledged', detail: `Sandbox reference ${result.reference}` })
-      say(request.id, L.received({ to, sent, reference: result.reference, goodbye: goodbye(request.values) }))
+      say(request.id, L.received({ to, sent, reference: result.reference, goodbye: theirs(() => goodbye(request.values)) }))
     } else if (result.kind === 'rejected') {
       patch(request.id, { status: 'rejected', reason: result.reason }, { actor: 'Bank system', action: 'Declined', detail: result.reason })
       say(request.id, L.declined({ to }))
@@ -88,7 +90,7 @@ export default function SendPanel({ request }: { request: AssistedRequest }) {
     const ref = reference.trim()
     if (!ref) return
     patch(request.id, { status: 'submitted', reference: ref, referenceSource: 'staff' }, { actor, action: 'Recorded bank reference', detail: `${ref} (from the bank’s paper process)` })
-    say(request.id, L.logged({ to, reference: ref, goodbye: goodbye(request.values) }))
+    say(request.id, L.logged({ to, reference: ref, goodbye: theirs(() => goodbye(request.values)) }))
   }
 
   if (!confirmed && !locked && request.status !== 'pending' && request.status !== 'printed') {

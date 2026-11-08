@@ -39,7 +39,7 @@ const PHRASES: RegExp[] = [
 export function kindWords(text: string): boolean {
   const t = text.toLowerCase().replace(/[’‘]/g, "'").trim()
   if (offTopic(t)) return false
-  return /^(?:(?:ok(?:ay)?|wow|ah|oh)[,.!\s]+)?(?:thank(?:s| you)(?: (?:so|very) much)?|you(?:'re| are) (?:very |so |really )?(?:helpful|kind|nice|good|great|amazing|wonderful|patient|smart|doing well)|well done|good job|nice one|you (?:try|do well|dey try)|god bless you)[\s,.!]*(?:(?:thank(?:s| you)|ma|sir|o|oh|assisa)[\s,.!]*)*$/.test(t)
+  return /^(?:(?:ok(?:ay)?|wow|ah|oh)[,.!\s]+)?(?:th?ank(?:s| you)(?: (?:so|very) much)?|you(?:'re| are) (?:very |so |really )?(?:helpful|kind|nice|good|great|amazing|wonderful|patient|smart|doing well)|well done|good job|nice one|you (?:try|do well|dey try|too much)|god (?:go )?bless you)[\s,.!]*(?:(?:thank(?:s| you)|ma|sir|o|oh|assisa)[\s,.!]*)*$/.test(t)
 }
 
 /** A message romantic, sexual or abusive, with nothing to do with the form. */

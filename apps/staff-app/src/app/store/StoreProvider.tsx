@@ -12,10 +12,10 @@ import { setGuest } from '../../features/guest/guest'
 import { visibleRequests } from '../../features/staff/access'
 import { fetchMe, signOutOnServer } from '../../features/staff/staffApi'
 import { changeBetween, changeRequest, createRequest, discardRequest, loadRequests, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
-import { linesFor } from '../../features/language/lines'
+import { lines, speaking, type Language } from '../../features/language/lines'
 
 /** Every line Assisa says. */
-const L = linesFor()
+const L = lines
 
 /** Who a guest is, for the request's records ("Try the demo"). */
 const GUEST: Staff = { id: 'guest', name: 'Guest demo', role: 'Guest', branch: 'Demo' }
@@ -313,12 +313,17 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
 
   const update = useCallback((id: string, change: (r: AssistedRequest) => AssistedRequest) => {
     lastActive.current = Date.now() // speaking counts as activity too
-    setRequests((all) => all.map((r) => (r.id === id ? change(r) : r)))
+    // Every change to a conversation is made in its own language: what Assisa says comes from it.
+    setRequests((all) => all.map((r) => (r.id === id ? speaking(r.language, () => change(r)) : r)))
   }, [])
 
   const patch = useCallback<Store['patch']>(
     (id, change, audit) => update(id, (r) => {
-      const next = { ...r, ...change }
+      let next = { ...r, ...change }
+      // Another language chosen before the customer has said anything: Assisa greets them in it.
+      if (change.language && change.language !== (r.language ?? 'en') && r.phase === 'greet' && !r.chat.some((m) => m.from === 'customer')) {
+        next = speaking(next.language, () => applyTurn({ ...next, chat: [] }, opening()))
+      }
       return audit ? addAudit(next, audit.actor ?? r.staffName, audit.action, audit.detail) : next
     }),
     [update],
@@ -388,7 +393,7 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
     [update],
   )
 
-  const startRequest = useCallback((formId?: string) => {
+  const startRequest = useCallback((formId?: string, language: Language = 'en') => {
     if (!session) return
     // The complaint form, or one the institution published.
     const form = formById(formId)
@@ -413,10 +418,12 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
       version: 0,
       confirmedVersion: null,
       handoff: 'sandbox',
+      ...(language === 'pcm' ? { language } : {}),
       idempotencyKey: crypto.randomUUID(),
-      audit: [{ at: now, actor: session.name, action: 'Request started', detail: form.id === 'txn-complaint' ? 'Transaction complaint' : form.name }],
+      audit: [{ at: now, actor: session.name, action: 'Request started', detail: `${form.id === 'txn-complaint' ? 'Transaction complaint' : form.name}${language === 'pcm' ? ', in Pidgin' : ''}` }],
     }
-    setRequests((all) => [applyTurn(blank, opening()), ...all])
+    // Greeted in the chosen language.
+    setRequests((all) => [speaking(language, () => applyTurn(blank, opening())), ...all])
     setView({ name: 'new', id })
   }, [session])
 

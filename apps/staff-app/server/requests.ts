@@ -132,6 +132,8 @@ const FIELDS: Record<string, Check> = {
   version: number,
   confirmedVersion: orNull(number),
   handoff: oneOf('sandbox', 'print'),
+  /** The language Assisa speaks in this conversation: English, or Nigerian Pidgin. */
+  language: oneOf('en', 'pcm'),
   idempotencyKey: text(100),
   reference: text(120),
   referenceSource: oneOf('sandbox', 'staff'),

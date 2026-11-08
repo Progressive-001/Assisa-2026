@@ -32,7 +32,8 @@ const CHARS_PER_SECOND = 14
 
 /** Options for one message. `keep`: it holds no personal details, so its audio may be kept on this laptop.
  *  `names`: the customer's name, so the voice says it the Nigerian way. */
-export type SpeakOptions = { keep?: boolean; names?: string[] }
+/** `language`: the conversation's, so a Pidgin line is said with a Pidgin accent. */
+export type SpeakOptions = { keep?: boolean; names?: string[]; language?: 'en' | 'pcm' }
 
 /** What the customer is about to say: listening waits longer for spelled details and is primed for them. */
 export type ListenOptions = { expect: string; patient: boolean; names: string[]; topic?: 'complaint' | 'form' }
@@ -113,7 +114,7 @@ export function useVoice() {
 
       // One clip per message, so the voice can carry its feeling across the whole message.
       const said = speakable(text)
-      const get = () => prepareSpeech(settings.provider, said, styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []))
+      const get = () => prepareSpeech(settings.provider, said, styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []), options.language === 'pcm' ? 'pcm' : '')
       const play = () => playSpeech(get(), () => run.current === token, begin, START_WAIT_MS, said.length / CHARS_PER_SECOND)
       let result = await play()
       // A dropped connection: try once more before showing it as text only (never skip a line lightly).
@@ -127,7 +128,7 @@ export function useVoice() {
   const prepare = useCallback((text: string, options: SpeakOptions = {}) => {
     const settings = getVoiceSettings()
     if (!canUse(settings.provider)) return
-    prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []))
+    prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []), options.language === 'pcm' ? 'pcm' : '')
   }, [])
 
   const stop = useCallback(() => stopEars.current?.(), [])

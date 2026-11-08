@@ -7,9 +7,6 @@ import { formOf } from '../../data/forms'
 import { useStore } from '../../app/store'
 import { linesFor } from '../../features/language/lines'
 
-/** Every line Assisa says. */
-const L = linesFor()
-
 // One screen for the whole request: the customer talks with the assistant on the left,
 // staff watch the form fill in and step in on the right.
 export default function RequestScreen({ id }: { id: string }) {
@@ -19,8 +16,8 @@ export default function RequestScreen({ id }: { id: string }) {
   // Staff changed a critical detail after the customer confirmed: confirm again (PRD v1.2 §8 step 5).
   const reconfirm = request?.phase === 'confirmed' && request.status === 'draft' && request.confirmedVersion === null
   useEffect(() => {
-    if (reconfirm) readBack(id, L.readAgainStaffChanged)
-  }, [reconfirm, id, readBack])
+    if (reconfirm) readBack(id, linesFor(request?.language).readAgainStaffChanged)
+  }, [reconfirm, id, readBack, request?.language])
 
   if (!request) {
     return (

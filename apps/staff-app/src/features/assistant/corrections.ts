@@ -7,10 +7,10 @@ import type { FieldDef, Workflow } from '../../types'
 import { nameFrom, norm, parseAnswer, sayValue, type Values, type ValueUpdate } from './answers'
 import { date, declines, digitWords, understand } from './understand'
 import { distance } from '../language/names'
-import { linesFor } from '../language/lines'
+import { lines } from '../language/lines'
 
 /** Every line Assisa says. */
-const L = linesFor()
+const L = lines
 
 /** Words that point at each detail when the customer asks for a correction. */
 export const FIELD_WORDS: Record<string, RegExp> = {
@@ -420,6 +420,6 @@ export function correctedLine(def: FieldDef, value: string) {
   if (def.key === 'customerName') return L.correctedName({ name: shown })
   const label = def.label.toLowerCase()
   if (!shown) return L.correctedThe({ label })
-  if (def.spoken === 'masked') return L.correctedTheEndsIn({ label, digits: shown.replace(/^ending in /, '') })
+  if (def.spoken === 'masked') return L.correctedTheEndsIn({ label, digits: shown.replace(/\D/g, '') })
   return L.correctedTheTo({ label, value: shown })
 }

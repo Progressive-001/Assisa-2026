@@ -48,7 +48,7 @@ const stepOf = (phase: Phase) =>
 type Stage = 'welcome' | 'try' | 'onboarding' | 'thanks'
 
 export default function GuestScreen() {
-  const { requests, identity, say } = useStore()
+  const { requests, identity, say, patch } = useStore()
   const request = requests[0]
   const [stage, setStage] = useState<Stage>('welcome')
   const [scenario, setScenario] = useState<Scenario | null>(null)
@@ -89,13 +89,14 @@ export default function GuestScreen() {
     return () => window.clearTimeout(t)
   }, [phase, id, identity])
 
-  // Confirmed: in the real service, staff would send it to the bank. Say so once.
+  // Confirmed: in the real service, staff would send it to the bank. Say so once, in their language.
+  const language = request?.language
   useEffect(() => {
     if (phase === 'confirmed' && id && !told.current) {
       told.current = true
-      say(id, linesFor().demoNotice)
+      say(id, linesFor(language).demoNotice)
     }
-  }, [phase, id, say])
+  }, [phase, id, say, language])
 
   // How many details are on the form, shown on the "Form" tab on a phone.
   const filled = request ? Object.entries(request.values).filter(([k, v]) => k !== 'description' && (v.value || v.skipped)).length : 0
@@ -146,6 +147,8 @@ export default function GuestScreen() {
         onStart={(s, l) => {
           setScenario(s)
           setLang(l)
+          // Chose Pidgin: Assisa talks with them in Pidgin from here on.
+          patch(request.id, { language: l === 'pidgin' ? 'pcm' : 'en' })
           setStage('try')
         }}
       />

@@ -421,9 +421,10 @@ export function referenceIn(text: string): string | undefined {
   return compact.length >= 6 && compact.length <= 40 && /\d/.test(compact) ? compact : undefined
 }
 
-/** "No", "I don't have one", "skip": for optional details. */
+/** "No", "I don't have one", "skip": for optional details. Also Pidgin: "I no get am", "e no dey",
+ *  "I no get any", "make we skip am", "leave am". */
 export const declines = (text: string) =>
-  /^(no|nope|none|nil|skip|not really|not sure|no idea|i'?m not sure|i can'?t remember|i don'?t have( one| it| any)?|don'?t have( one| it| any)?|i have none|no email|no reference|not available|i don'?t know|i no (get|have|know)( am| one)?|no get)\b/i.test(
+  /^(no|nope|none|nil|skip|not really|not sure|no idea|i'?m not sure|i can'?t remember|i don'?t have( one| it| any)?|don'?t have( one| it| any)?|i have none|no email|no reference|not available|i don'?t know|i no (get|have|know|sabi|remember)( am| one| any| anything)?|no get|e no dey|nothing dey|i no fit remember|make we (skip|leave) (am|it|that one)|leave (am|that one)|skip am)\b/i.test(
     text.replace(/[’]/g, "'").trim(),
   )
 
