@@ -202,9 +202,9 @@ describe('each box in the place its label says', () => {
     expect(occupation.box).toEqual(line.box)
   })
 
-  it('a label that isn’t on the page, and no place under the guess: the guess stays', () => {
+  it('a label that isn’t on the page, and no place under the guess: no place at all (never the guess; staff put it on the page)', () => {
     const [f] = on({ words: [word('Branch', box(0.1, 0.1, 0.05, 0.01))], spots: [] }, [found('Occupation', 'text', { box: box(0.25, 0.3, 0.3, 0.03) })])
-    expect(f.box).toEqual(box(0.25, 0.3, 0.3, 0.03))
+    expect(f.box).toBeNull()
   })
 })
 

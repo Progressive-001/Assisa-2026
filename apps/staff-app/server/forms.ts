@@ -182,6 +182,6 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
     if (e instanceof BadInput) return json(res, e.status, { error: e.message })
     // Storage can't be reached: say so, so the console keeps what it has and tries again.
     console.error(`[forms] storage: ${e instanceof Error ? e.message : String(e)}`)
-    return json(res, 503, { error: 'Forms can’t be reached just now' })
+    return json(res, 503, { error: 'Forms can’t be reached just now. Please check the internet connection, then try again.' })
   }
 }
