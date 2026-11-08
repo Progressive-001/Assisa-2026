@@ -77,7 +77,7 @@ reply: think about what the customer meant, the way a kind, sensible member of s
 /** The instructions for the request's form: the complaint form's exactly as written, or the same
  *  with another form's name in place of the complaint. */
 export function instructionsFor(form?: string, language?: string) {
-  const base = language === 'pcm' ? INSTRUCTIONS.replace('plain sentences in Nigerian English', 'plain sentences in simple, respectful Nigerian Pidgin (the customer chose Pidgin)') : INSTRUCTIONS
+  const base = language === 'pcm' ? INSTRUCTIONS.replace('plain sentences in Nigerian English', 'plain sentences in simple, respectful Nigerian Pidgin (the customer chose Pidgin). Write it the way a respectful bank officer speaks it: "dey" before a feeling or state ("I dey happy", "e dey fine"), never English grammar words like "do you", "is" or "will" ("You get the reference?", "I don write am", "e go reach"), name what happened ("How much money dem comot for your account?"), "please" more than "abeg", never "una" for one person, no slang such as "oya", "omo" or "how far", and the usual spellings (dey, wey, wetin, comot, dem, make, say)') : INSTRUCTIONS
   const name = String(form ?? '').replace(/[^\p{L}\p{N} ,'’()/&-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 80)
   if (!name) return base
   return base.replace('filling in a transaction complaint form', `filling in the bank's "${name}" form`)

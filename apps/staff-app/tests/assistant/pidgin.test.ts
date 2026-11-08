@@ -39,9 +39,9 @@ describe('a whole conversation in Pidgin', () => {
       r = speaking('pcm', () => applyTurn(r, respond(r, text)))
       return lastSaid(r)
     }
-    expect(lastSaid(r)).toContain('Na me be Assisa')
+    expect(lastSaid(r)).toContain('My name na Assisa')
 
-    expect(say('Make I talk')).toContain('Abeg, wetin be your name?')
+    expect(say('Make I talk')).toContain('Please, wetin be your name?')
     expect(r.notice?.choice).toBe('voice-or-text')
     say('Oyerinde Emmanuel')
     r = speaking('pcm', () => applyIdentity(r, 'verified', 'IDV-test'))
@@ -53,7 +53,7 @@ describe('a whole conversation in Pidgin', () => {
     expect(say('6th of September 2025')).toContain('You get the transaction reference or session ID?')
     expect(say('I no get am')).toContain('wetin you want make the bank do for you?')
     expect(r.values.txnRef?.skipped).toBe(true)
-    expect(say('Make dem return my money')).toContain('Which phone number the bank fit take reach you')
+    expect(say('Make dem return my money')).toContain('Which phone number the bank fit use reach you')
     expect(r.values.resolution?.value).toBe('Refund or reverse it')
     expect(say('0902 054 5004')).toContain('wey end with 5004')
     say('I no get email')
@@ -65,7 +65,7 @@ describe('a whole conversation in Pidgin', () => {
     // A correction, then "na only that", then confirmed.
     expect(say('No, something no correct')).toBe('No problem. Which one you wan correct?')
     say('The phone number')
-    expect(say('0902 044 5004')).toContain('E now end with 5004')
+    expect(say('0902 044 5004')).toContain('Now e end with 5004')
     expect(r.values.phone?.value).toBe('0902 044 5004')
     say('No, na only that')
     expect(r.confirmedVersion).toBeNull()
@@ -94,7 +94,7 @@ describe('a whole conversation in Pidgin', () => {
   it('an English conversation is just as before', () => {
     const r = newRequest('en')
     expect(quickReplies(r)).toEqual(['Speak', 'Type', 'Staff will type for me', 'I’d rather use the paper form'])
-    expect(lastSaid(r)).not.toContain('Na me be')
+    expect(lastSaid(r)).not.toContain('My name na')
     const asked = speaking('en', () => applyTurn(applyTurn(r, respond(r, 'Speak')), respond(applyTurn(r, respond(r, 'Speak')), 'Ada Eze')))
     expect(lastSaid(asked)).not.toMatch(/\b(dey|wetin|abeg)\b/)
   })
