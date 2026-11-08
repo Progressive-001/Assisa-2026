@@ -18,7 +18,10 @@
     gap: 12px;
   }
   .guest-limits {
+    flex-wrap: wrap;
     justify-content: space-between;
+    column-gap: 16px;
+    row-gap: 10px;
   }
   .guest-steps li {
     padding: 4px 6px;
