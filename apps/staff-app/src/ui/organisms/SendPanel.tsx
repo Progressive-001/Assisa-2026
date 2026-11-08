@@ -8,6 +8,10 @@ import { useStore } from '../../app/store'
 import type { AssistedRequest, Handoff } from '../../types'
 import PrintSheet from './PrintSheet'
 import StatusBadge from '../atoms/StatusBadge'
+import { linesFor } from '../../features/language/lines'
+
+/** Every line Assisa says. */
+const L = linesFor()
 
 const HANDOFFS: { id: Handoff; title: string; body: string }[] = [
   { id: 'sandbox', title: 'Bank system (sandbox)', body: 'Send to a mock bank system. Submitted only when it acknowledges.' },
@@ -28,8 +32,8 @@ export default function SendPanel({ request }: { request: AssistedRequest }) {
   const name = callName(request.values)
   // What the bank received: the complaint, or this form by its name.
   const form = formOf(request)
-  const sent = isComplaint(form) ? 'complaint' : formTitle(form)
-  const comma = name ? `, ${name}` : ''
+  const sent = isComplaint(form) ? L.complaint : formTitle(form)
+  const to = name ? `, ${name}` : ''
   // Confirmed by the customer, and no disputed name still waiting for the staff member's review.
   const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version && request.identity.state !== 'needs-review'
   const actor = session?.name ?? request.staffName
@@ -40,16 +44,16 @@ export default function SendPanel({ request }: { request: AssistedRequest }) {
     setDuplicate('duplicate' in result && result.duplicate)
     if (result.kind === 'acknowledged') {
       patch(request.id, { status: 'submitted', reference: result.reference, referenceSource: 'sandbox' }, { actor: 'Bank system', action: 'Acknowledged', detail: `Sandbox reference ${result.reference}` })
-      say(request.id, `Good news${comma}! The bank has received your ${sent}. Your reference number is ${result.reference}, and the staff member will write it down for you. ${goodbye(request.values)}`)
+      say(request.id, L.received({ to, sent, reference: result.reference, goodbye: goodbye(request.values) }))
     } else if (result.kind === 'rejected') {
       patch(request.id, { status: 'rejected', reason: result.reason }, { actor: 'Bank system', action: 'Declined', detail: result.reason })
-      say(request.id, `I’m so sorry${comma}. The bank’s system couldn’t accept this complaint. But the staff member will explain what happens next.`)
+      say(request.id, L.declined({ to }))
     } else if (result.kind === 'no-reply') {
       patch(request.id, { status: 'pending' }, { actor: 'System', action: 'No acknowledgement yet', detail: 'Stays Pending. Not submitted.' })
-      say(request.id, `Okay, I’ve sent it${comma}. We’re just waiting for the bank to confirm they’ve received it.`)
+      say(request.id, L.waitingForBank({ to }))
     } else {
       patch(request.id, { status: 'failed' }, { actor: 'System', action: 'Not sent', detail: 'Bank system unreachable. Safe to retry with the same request key.' })
-      say(request.id, `I’m so sorry${comma}, I couldn’t reach the bank’s system, so nothing was sent. The staff member will try again now.`)
+      say(request.id, L.bankUnreachable({ to }))
     }
   }
 
@@ -76,7 +80,7 @@ export default function SendPanel({ request }: { request: AssistedRequest }) {
   const print = () => {
     const first = request.status !== 'printed'
     patch(request.id, { status: 'printed' }, { actor, action: first ? 'Printed the form' : 'Reprinted the form', detail: first ? 'Printed, not yet submitted' : 'Marked as a reprint' })
-    if (first) say(request.id, `Your form is printing now${comma}. Please check it carefully, then sign it.`)
+    if (first) say(request.id, L.printing({ to }))
     window.setTimeout(() => window.print(), 50)
   }
 
@@ -84,7 +88,7 @@ export default function SendPanel({ request }: { request: AssistedRequest }) {
     const ref = reference.trim()
     if (!ref) return
     patch(request.id, { status: 'submitted', reference: ref, referenceSource: 'staff' }, { actor, action: 'Recorded bank reference', detail: `${ref} (from the bank’s paper process)` })
-    say(request.id, `Thank you${comma}. Your signed form has been logged, and your reference number is ${ref}. ${goodbye(request.values)}`)
+    say(request.id, L.logged({ to, reference: ref, goodbye: goodbye(request.values) }))
   }
 
   if (!confirmed && !locked && request.status !== 'pending' && request.status !== 'printed') {
@@ -93,7 +97,7 @@ export default function SendPanel({ request }: { request: AssistedRequest }) {
         <b>The customer hasn’t confirmed the latest version.</b> Something changed after they confirmed. Assisa will read it back to them before you can send.
         {request.status === 'draft' && (
           <div>
-            <button type="button" className="secondary" onClick={() => readBack(request.id, 'A detail was changed, so let me read it back to you again.')}>
+            <button type="button" className="secondary" onClick={() => readBack(request.id, L.readAgainChanged)}>
               Read it back to the customer again
             </button>
           </div>

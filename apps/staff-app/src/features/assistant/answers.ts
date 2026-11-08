@@ -5,6 +5,10 @@ import { WORKFLOW } from '../../data/workflow'
 import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
 import { display } from '../request/fields'
 import { accountIn, addressIn, amountIn, date, declines, emailIn, nameIn, phoneIn, referenceIn } from './understand'
+import { linesFor } from '../language/lines'
+
+/** Every line Assisa says. */
+const L = linesFor()
 
 export type ValueUpdate = { key: string; value: Omit<FieldValue, 'at' | 'by'> }
 
@@ -145,15 +149,15 @@ export function freeText(text: string, max: number): string | undefined {
 }
 
 export function hint(def: FieldDef) {
-  if (def.kind === 'money') return 'For example, “50,000 naira”.'
-  if (def.kind === 'date') return 'For example, “yesterday” or “3 October”.'
-  if (def.kind === 'phone') return 'For example, “0803 123 4567”.'
-  if (def.kind === 'account') return 'It’s the 10-digit number for your account.'
-  if (def.kind === 'email') return 'For example, “ada at gmail dot com”, or just say no.'
-  if (def.kind === 'address') return 'For example, “12 Allen Avenue, Ikeja, Lagos”.'
-  if (def.kind === 'reference') return 'It’s on your receipt or alert, for example “FT2345678”. Or just say you don’t have one.'
-  if (def.key === 'customerName') return 'For example, “Ada Eze”.'
-  if (def.options) return `You can say: ${def.options.join(', ')}.`
+  if (def.kind === 'money') return L.hintMoney
+  if (def.kind === 'date') return L.hintDate
+  if (def.kind === 'phone') return L.hintPhone
+  if (def.kind === 'account') return L.hintAccount
+  if (def.kind === 'email') return L.hintEmail
+  if (def.kind === 'address') return L.hintAddress
+  if (def.kind === 'reference') return L.hintReference
+  if (def.key === 'customerName') return L.hintName
+  if (def.options) return L.hintOptions({ options: def.options.join(', ') })
   return ''
 }
 
