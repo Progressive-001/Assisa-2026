@@ -139,16 +139,22 @@ function startForm(lead: string[], values: Values, form: Workflow): Pick<Turn, '
 function sameAs(text: string, def: FieldDef, form: Workflow, values: Values): { label: string; value: string } | undefined {
   const m = text.match(/\bsame\s+(?:as|with)\s+(?:my|the|your|our)?\s*(.+?)[\s.!]*$/i)
   if (!m) return undefined
-  const said = m[1].toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w && !['the', 'my', 'your', 'our', 'one', 'above', 'i', 'gave'].includes(w))
-  if (!said.length) return undefined
   const has = (f: FieldDef) => f.key !== def.key && !!values[f.key]?.value && !values[f.key]?.skipped
-  if (said.includes('name') && def.key !== 'customerName') {
-    const name = form.fields.find((f) => f.key === 'customerName')
-    if (name && has(name)) return { label: name.label, value: values[name.key].value }
-  }
   const fits = (f: FieldDef) => f.kind === def.kind || (f.kind === 'text' && def.kind === 'text')
-  const matched = form.fields.filter((f) => has(f) && fits(f) && said.every((w) => f.label.toLowerCase().split(/[^a-z]+/).some((l) => l.includes(w))))
-  return matched.length === 1 ? { label: matched[0].label, value: values[matched[0].key].value } : undefined
+  // "Same as my phone number, my mobile number": each one named is tried; they must agree.
+  const found: FieldDef[] = []
+  for (const part of m[1].toLowerCase().split(/,|\bor\b|\band\b/)) {
+    const said = part.replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w && !['the', 'my', 'your', 'our', 'one', 'above', 'i', 'gave', 'is', 'it'].includes(w))
+    if (!said.length) continue
+    if (said.includes('name') && def.key !== 'customerName') {
+      const name = form.fields.find((f) => f.key === 'customerName')
+      if (name && has(name)) found.push(name)
+      continue
+    }
+    found.push(...form.fields.filter((f) => has(f) && fits(f) && said.every((w) => f.label.toLowerCase().split(/[^a-z]+/).some((l) => l.includes(w)))))
+  }
+  const answers = new Set(found.map((f) => values[f.key].value))
+  return found.length && answers.size === 1 ? { label: found[0].label, value: values[found[0].key].value } : undefined
 }
 
 /** A name or label inside a sentence: "Main account type" → "main account type", but a name in
@@ -215,7 +221,7 @@ export function nextStep(values: Values, form: Workflow = WORKFLOW): Pick<Turn, 
     // From the bank's records (after the identity check): confirm it, don't ask for it again.
     if (v?.value && v.source === 'system' && !v.checked) return { say: [checkQuestion(def, v)], phase: 'ask', asking: { key, mode: 'check' } }
     // Optional details are asked once; "I don't have one" is a fine answer.
-    if (!v?.value && !(v?.skipped && !def.required)) return { say: [def.question ?? `What is the ${def.label.toLowerCase()}?`], phase: 'ask', asking: { key, mode: 'ask' } }
+    if (!v?.value && !v?.skipped) return { say: [def.question ?? `What is the ${def.label.toLowerCase()}?`], phase: 'ask', asking: { key, mode: 'ask' } }
     if (needsCheck(def, v)) return { say: [checkQuestion(def, v)], phase: 'ask', asking: { key, mode: 'check' } }
   }
   // The customer has given everything; details from the bank's records are still to come.
@@ -334,8 +340,9 @@ function echo(def: FieldDef, value: string, turnNo: number, form: Workflow) {
   if (def.key === 'resolution') return `${opener} I’ll note that you’d like the bank to ${shown.toLowerCase()}.`
   if (def.spoken === 'masked') return `${opener} I’ve noted your ${label}, ${sayValue(def, value)}.`
   if (def.spoken === 'omit') return `${opener} I’ve noted your ${label}.`
-  // Another form's details are named, so a short answer makes sense: "your gender, Female".
-  if (!isComplaint(form)) return `${opener} I’ve noted your ${label}, ${shown}.`
+  // Another form's details are named, so a short answer makes sense: "your gender, Female". A date
+  // in plain words ("10 September 2026", not "Thu, 10 Sept 2026").
+  if (!isComplaint(form)) return `${opener} I’ve noted your ${label}, ${def.kind === 'date' ? spokenDate(value) : shown}.`
   return `${opener} I’ve noted ${shown}.`
 }
 
@@ -740,7 +747,9 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       if (same) {
         const updates: ValueUpdate[] = [{ key: def.key, value: { value: same.value, source: 'customer', heard: text.trim().slice(0, 300) } }]
         const next = nextStep(merge(request.values, updates))
-        return { ...base, values: updates, say: [...pre, `Thank you. I’ve used your ${inSentence(same.label)} for the ${inSentence(def.label)}.`, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+        // Too long for the boxes on the form (an email in 24 boxes): written whole there, smaller.
+        const small = fitsBoxes(def, same.value) ? '' : ' It’s a little long for the boxes on the form, so it will be written smaller there.'
+        return { ...base, values: updates, say: [...pre, `Thank you. I’ve used your ${inSentence(same.label)} for the ${inSentence(def.label)}.${small}`, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
       }
       if (asking.detail) {
         // What goes in the space beside the option they chose ("Others (Specify)"): kept with it.
@@ -850,6 +859,13 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           const saysYes = read ? read.intent === 'yes' : yesNo(text) === 'yes'
           if (saysYes && def.askFor) return { ...base, say: [...pre, def.askFor], phase: 'ask', asking: { ...asking, tries: 0 } }
           const tries = (asking.tries ?? 0) + 1
+          // "I don't have it" for a detail an uploaded form needs: move on, and leave it for the staff
+          // member (the form can't be sent without it). Asking again would only go round in circles.
+          if (!complaint && def.required && asking.mode === 'ask' && /\b(?:don'?t|do not|dont|no)\s+(?:have|get|know)\b|\bhaven'?t got\b/.test(t)) {
+            const skipped: ValueUpdate[] = [{ key: def.key, value: { value: '', source: 'customer', skipped: true, heard: text.trim().slice(0, 300) } }]
+            const next = nextStep(merge(request.values, skipped))
+            return { ...base, values: skipped, say: [...pre, 'That’s alright. The staff member will help you with it before the form is sent.', ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+          }
           // "Not sure" / "I don't know" for a detail the form needs: help, don't pretend it was noted.
           if (UNSURE.test(t) && !aiReply) {
             return { ...base, say: [...pre, `That’s okay. ${def.simpler ?? def.question ?? ''} If you don’t know it, the staff member can help you find it.`.replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }

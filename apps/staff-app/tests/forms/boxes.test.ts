@@ -217,3 +217,25 @@ describe('written again: only a name, only on a later page', () => {
     expect(phone.copies).toBeUndefined()
   })
 })
+
+describe('one box, listed once', () => {
+  it('a box the reading listed twice, once for each earlier answer, is one question asked whatever the answer', () => {
+    const r = normalise(
+      raw([
+        { label: 'Main account type', printed_text: 'Main Account', kind: 'choice', options: ['Savings Account', 'Current Account'] },
+        { label: 'Main account number', printed_text: 'Please indicate account number', kind: 'account', box: box(0.11, 0.39, 0.35, 0.02), only_if: { box: 'Main account type', answer: 'Savings Account' } },
+        { label: 'Main account number', printed_text: 'Please indicate account number', kind: 'account', box: box(0.11, 0.39, 0.35, 0.02), only_if: { box: 'Main account type', answer: 'Current Account' } },
+        { label: 'Remarks', kind: 'text' },
+        { label: 'Remarks', kind: 'text' },
+      ]),
+      'f',
+      [{ w: 1000, h: 1414 }],
+    )
+    if (!r.ok) throw new Error(r.problems.join())
+    const numbers = r.form.fields.filter((f) => f.kind === 'account')
+    expect(numbers).toHaveLength(1)
+    expect(numbers[0].when).toBeUndefined()
+    // Two boxes with the same label and no place of their own stay two.
+    expect(r.form.fields.filter((f) => f.label === 'Remarks')).toHaveLength(2)
+  })
+})

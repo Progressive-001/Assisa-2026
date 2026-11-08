@@ -118,8 +118,3 @@ export const boxesFor = (def: FieldDef) => def.place?.cells?.length ?? 0
 
 /** Whether an answer fits the detail's letter boxes (always, for a detail without them). */
 export const fitsBoxes = (def: FieldDef, text: string) => !def.place?.cells?.length || !!inBoxes(def, text, def.place.cells)
-
-/** An answer that doesn't fit (staff let it through): box after box, as much as there is room for. */
-export function squeezed(def: FieldDef, text: string, cells: Box[]): string[] {
-  return [...plain(def, text, cells.length)].slice(0, cells.length)
-}

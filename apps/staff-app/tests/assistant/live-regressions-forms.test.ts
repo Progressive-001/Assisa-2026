@@ -103,3 +103,28 @@ describe('reading the form', () => {
 it('an email followed by another sentence: only the email', () => {
   expect(emailIn('Emmanuel Tosin 2017 at gmail dot com. Write it out like this.')).toBe('emmanueltosin2017@gmail.com')
 })
+
+describe('a second voice test of the debit card form', () => {
+  const given = { customerName: v('Oyerinde Emmanuel Oluwatosin'), usd: v('Yes'), phone: v('09020445004'), mobileNumber: v('09020445004') }
+
+  it('“I don’t have it” for a detail the form needs: moves on, never round in circles', () => {
+    const turn = respond(request('ask', given, { key: 'usdNumber', mode: 'ask' }), 'I don’t have it. I don’t have. I don’t understand.')
+    expect(turn.values?.[0]).toMatchObject({ key: 'usdNumber', value: { skipped: true } })
+    expect(turn.say[0]).toBe('That’s alright. The staff member will help you with it before the form is sent.')
+    expect(turn.asking?.key).not.toBe('usdNumber')
+  })
+
+  it('“Same as my phone number, my mobile number”: two named, the same answer, so that answer', () => {
+    const turn = respond(request('ask', { ...given, usdNumber: v('2059394884') }, { key: 'cardHolder', mode: 'ask' }), 'Same as my account name.')
+    expect(turn.values?.[0]).toMatchObject({ value: { value: 'Oyerinde Emmanuel Oluwatosin' } })
+    const gsm: Workflow = { ...FORM, id: 'test-debit-voice-v2', fields: [...FORM.fields, { key: 'gsm', label: 'Nominated GSM number', kind: 'phone', route: 'ai', required: false, critical: false }] }
+    registerForms([gsm])
+    const twice = respond({ ...request('ask', given, { key: 'gsm', mode: 'ask' }), workflowId: gsm.id }, 'Same as my phone number, my mobile number.')
+    expect(twice.values?.[0]).toMatchObject({ key: 'gsm', value: { value: '09020445004' } })
+  })
+
+  it('a date said back in plain words: “10 September 2026”, not “Thu, 10 Sept 2026”', () => {
+    const turn = respond(request('ask', { ...given, usdNumber: v('2059394884'), cardHolder: v('Oyerinde Emmanuel') }, { key: 'firstDate', mode: 'ask' }), '10th of September 2026.')
+    expect(turn.say.join(' ')).toContain('10 September 2026')
+  })
+})
