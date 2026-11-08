@@ -14,7 +14,7 @@ import { ENGLISH_NAMES } from './nigerian'
 
 /** Common Nigerian names and surnames (Yoruba, Igbo, Hausa and others). */
 const YORUBA =
-  'Abimbola Abiodun Adebayo Adebisi Adebola Adebowale Adedayo Adedeji Adegbite Adegoke Adekunle Adeleke Adeleye Ademola Ademuyiwa Adenike Adeola Adeolu Adeoye Aderonke Adesina Adesola Adetola Adetokunbo Adewale Adewumi Adeyemi Adeyinka Adio Afolabi Aina Ajayi Ajibola Akanbi Akande Akinde Akinola Akintola Akinwale Akinwumi Akinyemi Alabi Alake Amoke Anjola Awolowo Ayinde Ayobami Ayodeji Ayodele Ayokunle Ayomide Ayotunde Babajide Babalola Babatunde Bamidele Bankole Bimbo Bisi Bolaji Bolanle Bose Bukola Damilola Dayo Demilade Dotun Dupe Ebunoluwa Eniola Fashola Fawehinmi Fayemi Femi Folake Folarin Folasade Folashade Funke Funmilayo Funmilola Gbemisola Gbenga Ibukun Idowu Ifeoluwa Ige Ikeoluwa Iyabo Jumoke Kayode Kehinde Kemi Kolawole Kunle Labake Lanre Modupe Mojisola Moradeke Morenike Moyosore Niyi Nike Obafemi Obasanjo Odunayo Ogunbanjo Ogunbiyi Ogunde Ogundeyi Ogunlana Ogunleye Ogunsanya Ojo Oke Okunola Oladele Oladipo Olaide Olajide Olakunle Olamide Olamiposi Olaniyan Olanrewaju Olaoluwa Olatunde Olatunji Olawale Olayemi Olayinka Olufemi Olufunke Olugbenga Olumide Olusegun Oluwadamilare Oluwafemi Oluwafunmilayo Oluwakemi Oluwaseun Oluwaseyi Oluwatobi Oluwatoyin Oluwole Omolara Omotola Omowunmi Opeyemi Oreoluwa Oyebanji Oyedele Oyekan Oyelaran Oyeleke Oyerinde Oyewole Oyinkansola Oyindamola Ronke Rotimi Sade Segun Seun Seyi Shola Simisola Sola Soyinka Taiwo Temidayo Temitope Titilayo Tobi Toke Tolani Tolulope Tomiwa Tope Tosin Toyin Tunde Tunji Wale Wuraola Yejide Yemi Yetunde Yewande Yinka'
+  'Abimbola Abiodun Adebayo Adebisi Adebola Adebowale Adedayo Adedeji Adegbite Adegoke Adekunle Adeleke Adeleye Ademola Ademuyiwa Adenike Adeola Adeolu Adeoye Aderonke Adesina Adesola Adetola Adetokunbo Adewale Adewumi Adeyemi Adeyinka Adio Afolabi Aina Ajayi Ajibola Akanbi Akande Akinde Akinola Akintola Akinwale Akinwumi Akinyemi Alabi Alake Amoke Anjola Awolowo Ayinde Ayobami Ayodeji Ayodele Ayokunle Ayomide Ayotunde Babajide Babalola Babatunde Bamidele Bankole Bimbo Bisi Bolaji Bolanle Bose Bukola Damilola Dayo Demilade Dotun Dupe Ebunoluwa Eniola Fashola Fawehinmi Fayemi Femi Folake Folarin Folasade Folashade Funke Funmilayo Funmilola Gbemisola Gbenga Ibukun Idowu Ifeoluwa Ige Ikeoluwa Iyabo Jumoke Kayode Kehinde Kemi Kolawole Kunle Labake Lanre Modupe Mojisola Moradeke Morenike Moyosore Niyi Nike Obafemi Obasanjo Odunayo Ogunbanjo Ogunbiyi Ogunde Ogundeyi Ogunlana Ogunleye Ogunsanya Ojo Oke Okunola Oladele Oladipo Olaide Olajide Olakunle Olamide Olamiposi Olaniyan Olanrewaju Olaoluwa Olatunde Olatunji Olawale Olayemi Olayinka Olufemi Olufunke Olugbenga Olumide Olusegun Oluwadamilare Oluwafemi Oluwafunmilayo Oluwakemi Oluwaseun Oluwaseyi Oluwatobi Oluwatoyin Oluwatosin Oluwatomisin Oluwatimilehin Oluwapelumi Oluwabukola Oluwadamilola Oluwakayode Oluwole Omolara Omotola Omowunmi Opeyemi Oreoluwa Oyebanji Oyedele Oyekan Oyelaran Oyeleke Oyerinde Oyewole Oyinkansola Oyindamola Ronke Rotimi Sade Segun Seun Seyi Shola Simisola Sola Soyinka Taiwo Temidayo Temitope Titilayo Tobi Toke Tolani Tolulope Tomiwa Tope Tosin Toyin Tunde Tunji Wale Wuraola Yejide Yemi Yetunde Yewande Yinka'
 const IGBO =
   'Achebe Ada Adaeze Adaku Adanna Adaobi Agu Akachi Amaka Amarachi Anayo Anozie Anyanwu Azikiwe Azubuike Chiamaka Chibueze Chibuike Chidera Chidi Chidiebere Chidinma Chidozie Chiemeka Chigozie Chijioke Chika Chikamso Chikodi Chima Chimamanda Chimezie Chinasa Chinedu Chinelo Chinonso Chinwe Chinyere Chioma Chisom Chizoba Chukwu Chukwudi Chukwuebuka Chukwuemeka Chukwuma Ebere Ebuka Echezona Eke Ekene Emeka Eze Ezeani Ezeh Ezekwesili Ezenwa Ezinne Ibe Ifeanyi Ifeoma Igwe Iheanacho Ihejirika Ijeoma Ikechukwu Ikenna Iroegbu Iwuchukwu Kelechi Kenechukwu Kosisochukwu Mbah Mmesoma Nkechi Nkem Nkiru Nnadi Nnaemeka Nnamdi Nneka Nnenna Ngozi Nwabudike Nwabueze Nwachukwu Nwadike Nwaeze Nwafor Nwagbara Nwaigwe Nwakaego Nwakanma Nwankwo Nwanna Nwaogu Nweke Nwogu Nwoke Nwokedi Nwoko Nwokocha Nwokolo Nwosu Nwoye Nzeribe Obi Obiageli Obiakor Obinna Obiora Odinaka Odogwu Ogbonna Ogbu Ojukwu Okafor Okechukwu Okeke Okonkwo Okorie Okoro Okoye Okpara Oluchi Onuoha Onwuka Onyeka Onyekachi Onyema Onyinye Somto Somtochukwu Tochukwu Uche Uchenna Udeh Ugochukwu Ugonna Ugwu Ujunwa Uzochukwu Uzoma'
 const HAUSA =
@@ -333,13 +333,17 @@ function closestPart(parts: string[], word: string, limit: number): number {
 /** Listening often drops the "N" that starts Igbo names ("Waeze" for "Nwaeze", "Gozi" for
  *  "Ngozi"), or swaps one letter in a long name ("Okonkwor"). Put the known name back; the name
  *  is said back to the customer anyway, so a wrong guess is caught at once. */
-export function likelyName(word: string): string {
+export function likelyName(word: string, joined = false): string {
   const key = word.toLowerCase()
   if (KNOWN.has(key) || key.length < 4) return word
   const nasal = KNOWN.get(`n${key}`)
   if (nasal && /^[wgn]/.test(key)) return nasal
   if (key.length >= 7) {
-    const near = NIGERIAN_NAMES.filter((n) => n.length >= 7 && n.slice(0, 2).toLowerCase() === key.slice(0, 2) && distance(n.toLowerCase(), key) === 1)
+    // A letter dropped or added, or two swapped. One letter changed for another only in a name heard
+    // as two words ("Chukwu Emeke"): a word heard whole may be a real name one letter from another
+    // ("Oluwatosin", "Oluwatoyin").
+    const slip = (n: string) => joined || n.length !== key.length || [...n].sort().join('') === [...key].sort().join('')
+    const near = NIGERIAN_NAMES.filter((n) => n.length >= 7 && n.slice(0, 2).toLowerCase() === key.slice(0, 2) && distance(n.toLowerCase(), key) === 1 && slip(n.toLowerCase()))
     if (near.length === 1) return near[0]
   }
   return word
@@ -374,7 +378,7 @@ function knownAsOne(text: string): string | undefined {
   if (key.length < 5) return undefined
   const known = KNOWN.get(key)
   if (known) return known
-  const near = likelyName(key)
+  const near = likelyName(key, true)
   return near !== key ? KNOWN.get(near.toLowerCase()) : undefined
 }
 

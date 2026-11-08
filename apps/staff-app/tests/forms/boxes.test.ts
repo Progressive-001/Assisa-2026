@@ -157,8 +157,9 @@ describe('a reading cut off before its end', () => {
 describe('what a real reading of the debit card form showed', () => {
   // The end of a terms page: a signature line, and the date line just under it.
   const terms: Layout = {
-    words: [word('(ACCOUNT NAME )', box(0.826, 0.591, 0.107, 0.008)), word('AUTHORISED SIGNATORY:', box(0.531, 0.7, 0.151, 0.008)), word('DATE:', box(0.531, 0.72, 0.037, 0.008))],
-    spots: [spot('line', box(0.531, 0.583, 0.292, 0.016)), spot('line', box(0.677, 0.692, 0.231, 0.016)), spot('line', box(0.567, 0.712, 0.178, 0.016))],
+    words: [word('I,', box(0.531, 0.571, 0.006, 0.008)), word('(ACCOUNT NAME )', box(0.826, 0.591, 0.107, 0.008)), word('AUTHORISED SIGNATORY:', box(0.531, 0.7, 0.151, 0.008)), word('DATE:', box(0.531, 0.72, 0.037, 0.008))],
+    // "I, …………" then "………… (ACCOUNT NAME)": two lines, the name starting on the first.
+    spots: [spot('line', box(0.534, 0.563, 0.399, 0.016)), spot('line', box(0.531, 0.583, 0.292, 0.016)), spot('line', box(0.677, 0.692, 0.231, 0.016)), spot('line', box(0.567, 0.712, 0.178, 0.016))],
   }
 
   it('a signature guessed far down the page keeps its own line; the date gets the DATE line', () => {
@@ -169,7 +170,7 @@ describe('what a real reading of the debit card form showed', () => {
     expect(date.box).toEqual(box(0.567, 0.712, 0.178, 0.016))
   })
 
-  it('“Others (Specify)” keeps its space once tidied to “Others”; the name asked again is written again', () => {
+  it('“Others (Specify)” keeps its space once tidied to “Others”; the name asked again is written again, from the line it starts on', () => {
     const page1: Layout = {
       words: [word('Verve', box(0.3, 0.2, 0.04, 0.01)), word('Others (Specify)', box(0.4, 0.2, 0.1, 0.01)), word('Account Name', box(0.55, 0.26, 0.1, 0.01))],
       spots: [spot('tick', box(0.345, 0.198, 0.012, 0.012)), spot('box', box(0.51, 0.195, 0.15, 0.018)), spot('comb', box(0.55, 0.28, 0.38, 0.03), 15)],
@@ -187,6 +188,32 @@ describe('what a real reading of the debit card form showed', () => {
     const card = r.form.fields.find((f) => f.key === 'cardType')!
     expect(card.options).toEqual(['Verve', 'Others'])
     expect(card.place?.writeIn).toEqual({ Others: box(0.51, 0.195, 0.15, 0.018) })
-    expect(r.form.fields.find((f) => f.key === 'customerName')?.place?.also).toEqual([{ page: 2, box: box(0.531, 0.583, 0.292, 0.016) }])
+    expect(r.form.fields.find((f) => f.key === 'customerName')?.place?.also).toEqual([{ page: 2, box: box(0.534, 0.563, 0.399, 0.016) }])
+  })
+})
+
+describe('a label misprinted on the form', () => {
+  it('“AUTORISED SIGNATORY” and “AUTHORISED SIGNATORY:”: two boxes with the same label take the two lines, in printed order', () => {
+    const page: Layout = {
+      words: [word('AUTORISED SIGNATORY', box(0.531, 0.67, 0.137, 0.008)), word('AUTHORISED SIGNATORY:', box(0.531, 0.7, 0.151, 0.008)), word('DATE:', box(0.531, 0.72, 0.037, 0.008))],
+      spots: [spot('line', box(0.663, 0.662, 0.243, 0.016)), spot('line', box(0.677, 0.692, 0.231, 0.016)), spot('line', box(0.567, 0.712, 0.178, 0.016))],
+    }
+    const one = found('Authorised signatory 1 name', 'name', { printed_text: 'AUTHORISED SIGNATORY', box: box(0.259, 0.785, 0.377, 0.02) })
+    const two = found('Authorised signatory 2 name', 'name', { printed_text: 'AUTHORISED SIGNATORY', box: box(0.259, 0.81, 0.377, 0.02) })
+    const date = found('Date', 'date', { printed_text: 'DATE:', box: box(0.259, 0.84, 0.194, 0.02) })
+    anchor([one, two, date], [{ layout: page, ratio: 1.414 }])
+    expect([one.box!.y, two.box!.y, date.box!.y]).toEqual([0.662, 0.692, 0.712])
+  })
+})
+
+describe('written again: only a name, only on a later page', () => {
+  it('a “Date:” or a “Telephone” printed again elsewhere is a different answer, never a copy', () => {
+    const page1: Layout = { words: [word('Date:', box(0.3, 0.1, 0.03, 0.01)), word('Telephone', box(0.1, 0.6, 0.06, 0.01))], spots: [spot('comb', box(0.33, 0.1, 0.14, 0.014), 6), spot('line', box(0.17, 0.6, 0.1, 0.02)), spot('line', box(0.17, 0.65, 0.3, 0.02))] }
+    const page2: Layout = { words: [word('Date:', box(0.5, 0.2, 0.03, 0.01)), word('Telephone', box(0.1, 0.4, 0.06, 0.01))], spots: [spot('line', box(0.53, 0.2, 0.2, 0.02)), spot('line', box(0.17, 0.4, 0.2, 0.02))] }
+    const date = found('Application date', 'date', { printed_text: 'Date:' })
+    const phone = found('Telephone (home)', 'phone', { printed_text: 'Telephone' })
+    anchor([date, phone], [{ layout: page1, ratio: 1.4 }, { layout: page2, ratio: 1.4 }])
+    expect(date.copies).toBeUndefined()
+    expect(phone.copies).toBeUndefined()
   })
 })

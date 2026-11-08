@@ -190,6 +190,10 @@ const partOf = (label: string): 'surname' | 'first' | 'other' | undefined =>
   /surname|last name|family name/i.test(label) ? 'surname' : /first name|given name|forename/i.test(label) ? 'first' : /other name|middle name/i.test(label) ? 'other' : undefined
 
 /** The same option, as printed or as tidied ("Others (Specify)" is the option "Others"). */
+/** Questions answered by ticking a square. */
+const TICK_KINDS = new Set(['choice', 'multi_choice', 'yes_no'])
+
+/** The same option, as printed or as tidied ("Others (Specify)" is the option "Others"). */
 const sameOption = (a: string, b: string) => {
   const key = (s: string) => (cleanOptions([s])[0] ?? s).toLowerCase().replace(/[^a-z0-9]/g, '')
   return key(a) === key(b)
@@ -273,6 +277,8 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
   const keyByLabel = new Map<string, string>()
   const onlyIf: [FieldDef, { box: string; answer: string }][] = []
   let nameParts = 0
+  // The printed label of the box the customer's name goes in ("Account Name"), to know it again.
+  let namePrinted = ''
   const byHand = (label: string, why: string) => {
     if (!handwritten.includes(label)) handwritten.push(label)
     left.push({ label, why })
@@ -338,6 +344,13 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
         }
         if (used.has('customerName')) continue
       }
+      // The name's own label printed again ("(ACCOUNT NAME)" at the end of the terms): the name is
+      // written there too, not asked again.
+      const name = namePrinted && f.printed_text && words(f.printed_text) === namePrinted ? fields.find((d) => d.key === 'customerName') : undefined
+      if (name && !TICK_KINDS.has(f.kind)) {
+        if (name.place && f.box && f.page >= 1 && f.page <= pages.length) name.place.also = [...(name.place.also ?? []), { page: f.page, box: f.box }, ...(f.copies ?? [])]
+        continue
+      }
       // The usual details keep the usual keys, so Assisa's own reading of them applies.
       const canonical =
         isNamePart ? 'customerName'
@@ -350,6 +363,7 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
       // A box in another person's section says whose it is: "Surname (Next of kin)".
       const named = aboutOther && !OTHER_PERSON.test(f.label) ? `${f.label} (${title})` : f.label
       const key = canonical ? (used.add(canonical), canonical) : keyFor(keyOf(named))
+      if (key === 'customerName' && f.printed_text && !namePrinted) namePrinted = words(f.printed_text)
       const kind: FieldKind = key === 'customerName' ? 'text' : mapped.kind
       const label = key === 'customerName' ? 'Full name' : named
       if (mapped.note) notes.push(`${label}: ${mapped.note}.`)

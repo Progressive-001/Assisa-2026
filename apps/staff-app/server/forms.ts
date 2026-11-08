@@ -21,7 +21,9 @@ import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { layoutFrom } from '../src/features/forms/layout.ts'
 import { applyEdit, normalise } from '../src/features/forms/normalise.ts'
-import { costOf } from './costs.ts'
+import { costOf, type Usage } from './costs.ts'
+import type { Space } from './demoStats.ts'
+import type { FormReading, FormUsageStore } from './formUsage.ts'
 import type { Counters } from './counters.ts'
 import type { FormRecord, FormStore } from './formStore.ts'
 import { MAX_UPLOAD, readForm, uploadsFrom } from './formReader.ts'
@@ -36,7 +38,16 @@ const MAX_LAYOUTS = 2_000_000
 
 export const isFormsPath = (url: string) => ROUTE.test(url)
 
-export type FormsDeps = { store: FormStore; counters: Counters; key?: string; model: string; mock: boolean }
+export type FormsDeps = {
+  store: FormStore
+  counters: Counters
+  key?: string
+  model: string
+  mock: boolean
+  /** Each reading's tokens and dollars, for the demo dashboard (and where: this computer or live). */
+  usage?: FormUsageStore
+  space?: Space
+}
 
 class BadInput extends Error {
   readonly status: number
@@ -89,11 +100,42 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
       const formId = `form-${randomBytes(5).toString('hex')}`
       const started = Date.now()
       const read = await readForm({ key: deps.key, model: deps.model, mock: deps.mock, files: checked.files, id: formId })
+      // Every reading is counted, a failed one too (it still used what it used).
+      const noted = (ok: boolean, name: string, usage: Usage | undefined, why?: string, found?: Pick<FormReading, 'perPage' | 'questions'>) =>
+        void deps.usage
+          ?.add(deps.space ?? 'demo', {
+            at: Date.now(),
+            ok,
+            name: name.slice(0, 80),
+            by: who.name.slice(0, 60),
+            pages: read.ok && read.pages.length ? read.pages.length : checked.files.length,
+            model: usage?.model ?? deps.model,
+            textIn: usage?.textIn ?? 0,
+            cachedIn: usage?.textCachedIn ?? 0,
+            textOut: usage?.textOut ?? 0,
+            dollars: usage ? costOf(usage) : undefined,
+            seconds: Math.round((Date.now() - started) / 100) / 10,
+            practice: deps.mock,
+            ...(why ? { why } : {}),
+            ...found,
+          })
+          .catch(() => {})
+      const fileName = (checked.files[0]?.name ?? 'Form').replace(/ page \d+\.jpg$/i, '').replace(/\.(pdf|docx|jpe?g|png|webp)$/i, '')
       if (!read.ok) {
         console.info(`[forms] read failed: ${read.status} ${read.detail?.replace(/\s+/g, ' ').slice(0, 200) ?? ''}`)
+        const why = read.detail?.startsWith('incomplete') ? 'Cut short: too long to finish' : read.status === 429 ? 'Too many readings at once' : read.usage ? 'No form in the reply' : 'No reply in time'
+        noted(false, fileName, read.usage, why)
         return json(res, read.status, { error: read.error })
       }
-      if (!read.reading.ok) return json(res, 422, { error: 'Assisa couldn’t find the form’s questions.', problems: read.reading.problems })
+      if (!read.reading.ok) {
+        noted(false, fileName, read.usage, 'No questions found')
+        return json(res, 422, { error: 'Assisa couldn’t find the form’s questions.', problems: read.reading.problems })
+      }
+      // What was found on each page, so a page the reading skipped shows (a page with no questions).
+      const found = read.reading.form
+      const pageCount = found.pages?.length ?? 0
+      const perPage = pageCount ? Array.from({ length: pageCount }, (_, i) => found.fields.filter((f) => f.place?.page === i + 1).length) : undefined
+      noted(true, found.name, read.usage, undefined, { questions: found.fields.length, ...(perPage ? { perPage } : {}) })
       const record: FormRecord = {
         form: read.reading.form,
         status: 'draft',
@@ -182,6 +224,6 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
     if (e instanceof BadInput) return json(res, e.status, { error: e.message })
     // Storage can't be reached: say so, so the console keeps what it has and tries again.
     console.error(`[forms] storage: ${e instanceof Error ? e.message : String(e)}`)
-    return json(res, 503, { error: 'Forms can’t be reached just now' })
+    return json(res, 503, { error: 'Forms can’t be reached just now. Please check the internet connection, then try again.' })
   }
 }
