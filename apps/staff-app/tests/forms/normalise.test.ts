@@ -2,10 +2,11 @@
 // Whatever the reading says, Assisa never asks for a secret, and private details are never said aloud.
 import { describe, expect, it } from 'vitest'
 import { applyEdit, keyOf, MAX_ASKED, normalise, type RawField, type RawForm } from '../../src/features/forms/normalise'
-import { SAMPLE_FORM, SAMPLE_READING } from '../../src/data/sampleForm'
+import { SAMPLE_FORM, SAMPLE_PAGES, SAMPLE_READING } from '../../src/data/sampleForm'
+import { nameParts, written } from '../../src/features/forms/realPage'
 
 const f = (label: string, kind: RawField['kind'] = 'text', more: Partial<RawField> = {}): RawField => ({
-  label, printed_text: label, kind, who_fills: 'customer', sensitive: 'none', required: true, options: [], question: '', simpler: '', ask_for: null, ...more,
+  label, printed_text: label, kind, who_fills: 'customer', sensitive: 'none', required: true, options: [], question: '', simpler: '', ask_for: null, page: 0, box: null, option_boxes: [], ...more,
 })
 const form = (fields: RawField[], more: Partial<RawForm> = {}): RawForm => ({
   form_name: 'Test form', institution: null, summary: 'A test.', readable: true, problems: [], identity_needed: false, identity_reason: null,
@@ -134,7 +135,66 @@ describe('the sample account opening form', () => {
     expect(SAMPLE_FORM.handwritten).toEqual(['BVN', 'Preferred card PIN', 'Customer’s signature', 'Passport photograph'])
     expect(SAMPLE_FORM.fields.find((d) => d.key === 'accountOfficer')?.route).toBe('staff-only')
     expect(SAMPLE_FORM.fields.some((d) => /account number|approved/i.test(d.label))).toBe(false)
-    expect(normalise(SAMPLE_READING, SAMPLE_FORM.id)).toMatchObject({ ok: true, form: SAMPLE_FORM })
+    expect(normalise(SAMPLE_READING, SAMPLE_FORM.id, SAMPLE_PAGES.map(({ w, h }) => ({ w, h })))).toMatchObject({ ok: true, form: SAMPLE_FORM })
+  })
+})
+
+describe('the real form: where each answer is written', () => {
+  const PAGES = [{ w: 1240, h: 1754 }, { w: 1240, h: 1754 }]
+  const box = (x: number, y: number, w = 0.4, h = 0.03) => ({ x, y, w, h })
+  const onPages = (raw: RawForm) => {
+    const r = normalise(raw, 'x', PAGES)
+    if (!r.ok) throw new Error(r.problems.join(' '))
+    return r
+  }
+
+  it('each box keeps its place on its page', () => {
+    const r = read({ ...form([f('Occupation', 'text', { page: 2, box: box(0.1, 0.5) })]) })
+    expect(normalise(form([f('Occupation', 'text', { page: 2, box: box(0.1, 0.5) })]), 'x', PAGES)).toMatchObject({ ok: true, form: { pages: PAGES, fields: [{ key: 'customerName' }, { key: 'occupation', place: { page: 2, box: box(0.1, 0.5) } }] } })
+    // Without the pages (a Word document), there is no place: Assisa's own layout is used.
+    expect(r.form.pages).toBeUndefined()
+    expect(r.form.fields[1].place).toBeUndefined()
+  })
+
+  it('a box off the page, or on a page that isn’t there, is not a place; staff are told to place it', () => {
+    const r = normalise(form([f('Occupation', 'text', { page: 3, box: box(0.1, 0.5) }), f('Employer', 'text', { page: 1, box: box(1.2, 0.5) })]), 'x', PAGES)
+    expect(r.ok && r.form.fields.filter((d) => d.place)).toEqual([])
+    expect(r.ok && r.notes).toContain('Assisa couldn’t find where 2 details go on the page. Drag them into place before publishing.')
+  })
+
+  it('tick boxes: a tick for each option, matched by its words', () => {
+    const r = onPages(form([f('Account type', 'choice', { page: 1, box: box(0.1, 0.3), options: ['☐ Savings', '☐ Current'], option_boxes: [{ option: 'SAVINGS', ...box(0.1, 0.3, 0.02, 0.02) }, { option: 'Current a/c', ...box(0.3, 0.3, 0.02, 0.02) }] })]))
+    expect(r.form.fields[1].place?.ticks).toEqual({ Savings: box(0.1, 0.3, 0.02, 0.02) })
+  })
+
+  it('the name in parts: each part keeps its own box', () => {
+    const r = onPages(form([f('Surname', 'name', { page: 1, box: box(0.1, 0.2) }), f('First name', 'name', { page: 1, box: box(0.55, 0.2) }), f('Other names', 'name', { page: 1, box: box(0.1, 0.25) }), f('Occupation')]))
+    expect(r.form.fields[0].place).toEqual({ page: 1, box: box(0.1, 0.2), parts: [{ part: 'surname', box: box(0.1, 0.2) }, { part: 'first', box: box(0.55, 0.2) }, { part: 'other', box: box(0.1, 0.25) }] })
+  })
+
+  it('a name and an answer as they are written on paper', () => {
+    expect(nameParts('Ada Chioma Eze')).toEqual({ first: 'Ada', other: 'Chioma', surname: 'Eze' })
+    expect(nameParts('Ada')).toEqual({ first: 'Ada', other: '', surname: '' })
+    const date = SAMPLE_FORM.fields.find((d) => d.key === 'dateOfBirth')!
+    expect(written(date, { value: '1990-03-12', source: 'customer', at: 1 })).toBe('12/03/1990')
+    expect(written(date, { value: '', source: 'customer', skipped: true, at: 1 })).toBe('')
+  })
+
+  it('the sample form is on its two pages, every question placed', () => {
+    expect(SAMPLE_FORM.pages).toHaveLength(2)
+    expect(SAMPLE_FORM.fields.filter((d) => !d.place).map((d) => d.key)).toEqual([])
+    expect(SAMPLE_FORM.fields.find((d) => d.key === 'debitCard')?.place?.ticks).toHaveProperty('Yes')
+    expect(SAMPLE_FORM.fields.find((d) => d.key === 'customerName')?.place?.parts?.map((p) => p.part)).toEqual(['surname', 'first', 'other'])
+    expect(SAMPLE_PAGES[0].svg).toMatch(/^<svg [^>]*xmlns="http:\/\/www.w3.org\/2000\/svg"/)
+    expect(SAMPLE_PAGES[0].svg).not.toMatch(/<script|on\w+=/i)
+  })
+
+  it('staff can move a box, only onto the form’s pages', () => {
+    expect(applyEdit(SAMPLE_FORM, { key: 'occupation', place: { page: 2, box: box(0.2, 0.4) } })).toMatchObject({ ok: true })
+    const moved = applyEdit(SAMPLE_FORM, { key: 'occupation', place: { page: 2, box: box(0.2, 0.4) } })
+    expect(moved.ok && moved.form.fields.find((d) => d.key === 'occupation')?.place).toEqual({ page: 2, box: box(0.2, 0.4) })
+    expect(applyEdit(SAMPLE_FORM, { key: 'occupation', place: { page: 3, box: box(0.2, 0.4) } }).ok).toBe(false)
+    expect(applyEdit(SAMPLE_FORM, { key: 'occupation', place: { page: 1, box: box(0.2, 1.4) } }).ok).toBe(false)
   })
 })
 

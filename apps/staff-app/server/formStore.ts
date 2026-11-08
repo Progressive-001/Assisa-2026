@@ -1,12 +1,14 @@
 // Where the institution's forms are kept: each one Assisa set up from an upload, as a draft until a
 // staff member publishes it. A published form never changes, so requests filled in on it always
 // find exactly the form they started with; it can be retired (no new requests) but not removed.
-// The uploaded file itself is never kept.
+// The blank form's pages are kept as images (no one's details are on a blank form), to show the
+// customer the bank's real form; nothing else of the upload is kept.
 //
 // In Upstash Redis when it is connected (the same settings as counters.ts), otherwise in this
 // server's memory (lost on restart). Keys:
 //   assisa:forms:<id>     the form and what Assisa noted when reading it, as JSON
 //   assisa:forms:index    sorted set of form ids, by when they were uploaded
+//   assisa:forms:<id>:page:<n>  a page of the real form: its image type and base64 data, as JSON
 // Like saved requests, a form is never quietly kept in memory when Upstash can't be reached.
 
 import type { Workflow } from '../src/types.ts'
@@ -37,17 +39,26 @@ export type FormStore = {
   list(): Promise<FormRecord[]>
   get(id: string): Promise<FormRecord | undefined>
   put(record: FormRecord): Promise<void>
-  /** A draft only. */
+  /** A draft only (its pages go too). */
   remove(id: string): Promise<void>
+  /** Keep the real form's pages, in order (each saved on its own: they can be large). */
+  putPages(id: string, pages: StoredPage[]): Promise<void>
+  /** One page, counted from 1. */
+  page(id: string, n: number): Promise<StoredPage | undefined>
 }
+
+export type StoredPage = { type: string; data: Buffer }
 
 const PREFIX = 'assisa:forms'
 export const formKey = (id: string) => `${PREFIX}:${id}`
 export const FORMS_INDEX = `${PREFIX}:index`
+export const pageKey = (id: string, n: number) => `${PREFIX}:${id}:page:${n}`
+const MAX_PAGES = 12
 const MAX_FORMS = 200
 
 export function memoryFormStore(): FormStore {
   const forms = new Map<string, FormRecord>()
+  const pages = new Map<string, StoredPage[]>()
   const copy = <T>(v: T): T => structuredClone(v)
   return {
     kind: 'memory',
@@ -63,6 +74,14 @@ export function memoryFormStore(): FormStore {
     },
     async remove(id) {
       forms.delete(id)
+      pages.delete(id)
+    },
+    async putPages(id, list) {
+      pages.set(id, list.slice(0, MAX_PAGES).map((p) => ({ type: p.type, data: Buffer.from(p.data) })))
+    },
+    async page(id, n) {
+      const p = pages.get(id)?.[n - 1]
+      return p && { type: p.type, data: Buffer.from(p.data) }
     },
   }
 }
@@ -117,9 +136,26 @@ export function upstashFormStore(url: string, token: string): FormStore {
         [
           ['DEL', formKey(id)],
           ['ZREM', FORMS_INDEX, id],
+          ...Array.from({ length: MAX_PAGES }, (_, i) => ['DEL', pageKey(id, i + 1)]),
         ],
         'multi-exec',
       )
+    },
+    async putPages(id, list) {
+      // One call per page, so no single call grows too large for Upstash.
+      for (const [i, p] of list.slice(0, MAX_PAGES).entries()) {
+        await call([['SET', pageKey(id, i + 1), JSON.stringify({ type: p.type, data: p.data.toString('base64') })]])
+      }
+    },
+    async page(id, n) {
+      const [row] = await call([['GET', pageKey(id, n)]])
+      if (typeof row !== 'string') return undefined
+      try {
+        const p = JSON.parse(row) as { type?: unknown; data?: unknown }
+        return typeof p.type === 'string' && typeof p.data === 'string' ? { type: p.type, data: Buffer.from(p.data, 'base64') } : undefined
+      } catch {
+        return undefined
+      }
     },
   }
 }

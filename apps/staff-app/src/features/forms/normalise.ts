@@ -10,7 +10,7 @@
 //   never said aloud. That is set here by the kind of detail, never taken from the reading.
 // - A question that mentions a secret, holds long numbers, a link, or "AI" is replaced by a plain one.
 
-import type { FieldDef, FieldKind, Workflow } from '../../types.ts'
+import type { Box, FieldDef, FieldKind, Place, Workflow } from '../../types.ts'
 
 // ── What the reading service returns ──
 
@@ -29,6 +29,12 @@ export type RawField = {
   question: string
   simpler: string
   ask_for: string | null
+  /** The page the box is on, counted from 1 (0: not known, as in a Word document). */
+  page: number
+  /** Where the answer is written on that page: the empty box or line, as fractions of the page. */
+  box: Box | null
+  /** For tick boxes: where each printed option's tick square is. */
+  option_boxes: (Box & { option: string })[]
 }
 
 export type RawForm = {
@@ -162,6 +168,37 @@ function kindOf(raw: RawField['kind'], options: string[]): { kind: FieldKind; op
 }
 
 /** One field from the reading, checked: anything not of the expected shape becomes safe defaults. */
+/** A box on the page, checked: inside the page, and big enough to write in. */
+export function boxOf(v: unknown): Box | undefined {
+  if (!plain(v)) return undefined
+  const n = (k: string) => (typeof v[k] === 'number' && Number.isFinite(v[k]) ? (v[k] as number) : NaN)
+  const [x, y, w, h] = [n('x'), n('y'), n('w'), n('h')]
+  if ([x, y, w, h].some(Number.isNaN) || x < 0 || y < 0 || x >= 1 || y >= 1 || w < 0.004 || h < 0.004) return undefined
+  const r = (k: number) => Math.round(k * 10000) / 10000
+  return { x: r(x), y: r(y), w: r(Math.min(w, 1 - x)), h: r(Math.min(h, 1 - y)) }
+}
+
+/** Which part of a name a box is for. */
+const partOf = (label: string): 'surname' | 'first' | 'other' | undefined =>
+  /surname|last name|family name/i.test(label) ? 'surname' : /first name|given name|forename/i.test(label) ? 'first' : /other name|middle name/i.test(label) ? 'other' : undefined
+
+const sameOption = (a: string, b: string) => a.toLowerCase().replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/** Where the detail is written on the real form, if the reading found it. */
+function placeOf(f: RawField, pages: number, options?: string[]): Place | undefined {
+  if (!f.box || f.page < 1 || f.page > pages) return undefined
+  const place: Place = { page: f.page, box: f.box }
+  if (options && f.option_boxes.length) {
+    const ticks: Record<string, Box> = {}
+    for (const o of options) {
+      const found = f.option_boxes.find((b) => sameOption(b.option, o) || (o === 'Yes' && /^y/i.test(b.option)) || (o === 'No' && /^n/i.test(b.option)))
+      if (found) ticks[o] = { x: found.x, y: found.y, w: found.w, h: found.h }
+    }
+    if (Object.keys(ticks).length) place.ticks = ticks
+  }
+  return place
+}
+
 function rawField(v: unknown): RawField | undefined {
   if (!plain(v)) return undefined
   const label = clean(v.label, 80)
@@ -178,6 +215,12 @@ function rawField(v: unknown): RawField | undefined {
     question: clean(v.question, 200),
     simpler: clean(v.simpler, 200),
     ask_for: typeof v.ask_for === 'string' ? clean(v.ask_for, 200) : null,
+    page: typeof v.page === 'number' && Number.isInteger(v.page) ? v.page : 0,
+    box: boxOf(v.box) ?? null,
+    option_boxes: (Array.isArray(v.option_boxes) ? v.option_boxes : []).flatMap((o) => {
+      const b = boxOf(o)
+      return b && plain(o) && typeof o.option === 'string' ? [{ ...b, option: clean(o.option, 60) }] : []
+    }),
   }
 }
 
@@ -185,7 +228,11 @@ function rawField(v: unknown): RawField | undefined {
  * The form Assisa can fill in, from what was read: the questions to ask, the boxes left out (and
  * why), and notes for staff. Not a form (nothing to ask the customer): the problems instead.
  */
-export function normalise(raw: unknown, id: string): Reading {
+/**
+ * `pages`: the real form's pages kept as images (their size in pixels), so each answer can be
+ * written in its own box on them. None: Assisa's own layout is used (a Word document).
+ */
+export function normalise(raw: unknown, id: string, pages: { w: number; h: number }[] = []): Reading {
   if (!plain(raw)) return { ok: false, problems: ['The form could not be read.'] }
   const problems = (Array.isArray(raw.problems) ? raw.problems : []).map((p) => clean(p, 200)).filter(Boolean).slice(0, 5)
   const sectionsIn = (Array.isArray(raw.sections) ? raw.sections : []).filter(plain).slice(0, 20)
@@ -249,6 +296,10 @@ export function normalise(raw: unknown, id: string): Reading {
       const isNamePart = !staff && !otherPerson && (NAME_PART.test(f.label) || FULL_NAME.test(f.label) || (f.kind === 'name' && !used.has('customerName')))
       if (isNamePart) {
         nameParts++
+        // Another part of the name: its box is kept, so each part is written where it belongs.
+        const name = fields.find((d) => d.key === 'customerName')
+        const part = partOf(f.label)
+        if (name && part && f.box && name.place && f.page === name.place.page) name.place.parts = [...(name.place.parts ?? []), { part, box: f.box }]
         if (used.has('customerName')) continue
       }
       // The usual details keep the usual keys, so Assisa's own reading of them applies.
@@ -284,10 +335,20 @@ export function normalise(raw: unknown, id: string): Reading {
           if (!def.required && f.ask_for && sayable(f.ask_for, false)) def.askFor = f.ask_for
         }
       }
+      const place = pages.length ? placeOf(f, pages.length, def.options) : undefined
+      if (place) {
+        def.place = place
+        const part = key === 'customerName' ? partOf(f.label) : undefined
+        if (part) place.parts = [{ part, box: place.box }]
+      }
       fields.push(def)
       keys.push(key)
     }
     if (keys.length) sections.push({ title, keys })
+  }
+  if (pages.length) {
+    const lost = fields.filter((d) => !d.place).length
+    if (lost) notes.push(`Assisa couldn’t find where ${lost === 1 ? 'one detail goes' : `${lost} details go`} on the page. Drag ${lost === 1 ? 'it' : 'them'} into place before publishing.`)
   }
   if (nameParts > 1) notes.push('The name boxes (surname, first name, other names) are asked as one full name.')
 
@@ -326,6 +387,7 @@ export function normalise(raw: unknown, id: string): Reading {
     fields,
     sections: sections.filter((s) => s.keys.length),
     handwritten,
+    ...(pages.length ? { pages } : {}),
   }
   return { ok: true, form, left, notes: [...new Set(notes)] }
 }
@@ -336,6 +398,7 @@ export type FormEdit =
   | { key: string; question?: string; simpler?: string; required?: boolean; remove?: true }
   | { name: string }
   | { identityRequired: boolean }
+  | { key: string; place: Place }
 
 /** Apply one change from staff: the wording of a question, whether it is needed, removing it, the
  *  form's name, or the identity check. Never a detail's kind or privacy. Returns the problem if the
@@ -355,6 +418,18 @@ export function applyEdit(form: Workflow, edit: unknown): { ok: true; form: Work
   const at = form.fields.findIndex((f) => f.key === key)
   if (at < 0) return { ok: false, error: 'No such question on this form' }
   const def = { ...form.fields[at] }
+  if ('place' in edit) {
+    const p = plain(edit.place) ? edit.place : {}
+    const page = typeof p.page === 'number' && Number.isInteger(p.page) ? p.page : 0
+    const box = boxOf(p.box)
+    if (!form.pages?.length || page < 1 || page > form.pages.length || !box) return { ok: false, error: 'That isn’t a place on the form’s pages' }
+    const ticks = plain(p.ticks) ? Object.fromEntries(Object.entries(p.ticks).flatMap(([o, b]) => (def.options?.includes(o) && boxOf(b) ? [[o, boxOf(b)!]] : []))) : undefined
+    const parts = Array.isArray(p.parts) ? p.parts.flatMap((q) => (plain(q) && ['surname', 'first', 'other'].includes(String(q.part)) && boxOf(q.box) ? [{ part: q.part as 'surname' | 'first' | 'other', box: boxOf(q.box)! }] : [])) : undefined
+    def.place = { page, box, ...(ticks && Object.keys(ticks).length ? { ticks } : {}), ...(parts?.length ? { parts } : {}) }
+    const fields = [...form.fields]
+    fields[at] = def
+    return { ok: true, form: { ...form, fields } }
+  }
   if (edit.remove === true) {
     if (key === 'customerName') return { ok: false, error: 'Assisa always asks the customer’s name' }
     return { ok: true, form: { ...form, fields: form.fields.filter((f) => f.key !== key), sections: form.sections?.map((s) => ({ ...s, keys: s.keys.filter((k) => k !== key) })) } }

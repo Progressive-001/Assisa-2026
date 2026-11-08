@@ -16,6 +16,7 @@
   "dependencies": {
     "@assisa/design-system": "0.1.0",
     "@huggingface/transformers": "^3.8.1",
+    "pdfjs-dist": "6.4.299",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ws": "8.22.0"

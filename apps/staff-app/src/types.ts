@@ -38,6 +38,21 @@ export type FieldDef = {
   askFor?: string
   /** The same question in simpler words, for when the customer didn't understand it. */
   simpler?: string
+  /** Where it is written on the real form (an uploaded form kept as page images). */
+  place?: Place
+}
+
+/** A box on a page of the real form, as fractions of the page's width and height from its top left. */
+export type Box = { x: number; y: number; w: number; h: number }
+
+/** Where a detail is written on the real (uploaded) form: its box on a page, the tick box for each
+ *  option, or, for a name asked as one, the box for each part (surname, first name, other names). */
+export type Place = {
+  /** The page, counted from 1. */
+  page: number
+  box: Box
+  ticks?: Record<string, Box>
+  parts?: { part: 'surname' | 'first' | 'other'; box: Box }[]
 }
 
 export type Workflow = {
@@ -59,6 +74,9 @@ export type Workflow = {
   /** Boxes on the form the customer fills in by hand at the counter (a signature, a PIN box…):
    *  never asked for, listed on the printout. */
   handwritten?: string[]
+  /** The real form's pages, kept as images (their size in pixels), in order. Absent: the form is
+   *  shown in Assisa's own layout (a Word document, or the built-in complaint form). */
+  pages?: { w: number; h: number }[]
 }
 
 export type FieldValue = {
