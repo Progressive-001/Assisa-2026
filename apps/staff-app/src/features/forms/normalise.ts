@@ -1,0 +1,377 @@
+// From what was read on an uploaded blank form to a form Assisa can fill in. Pure rules, used by the
+// server after the reading service has read the form, and kept apart so every rule is tested.
+//
+// The reading service only describes the form: its boxes, their labels, the questions to ask. The
+// rules here decide everything that matters for safety and privacy, whatever the service says:
+// - Assisa never asks for a secret (a PIN, password, OTP, card number, BVN, NIN, ID number, a
+//   security answer): those boxes are left for the customer to fill in by hand at the counter.
+// - Signatures, photos and stamps are for the paper form; boxes for the bank's own use are left out.
+// - Phone and account numbers are said aloud only by their last 4 digits; the email and address are
+//   never said aloud. That is set here by the kind of detail, never taken from the reading.
+// - A question that mentions a secret, holds long numbers, a link, or "AI" is replaced by a plain one.
+
+import type { FieldDef, FieldKind, Workflow } from '../../types.ts'
+
+// ── What the reading service returns ──
+
+export const RAW_KINDS = ['text', 'longtext', 'name', 'money', 'date', 'phone', 'email', 'account', 'address', 'reference', 'choice', 'multi_choice', 'yes_no', 'number', 'signature', 'photo', 'stamp'] as const
+export const WHO_FILLS = ['customer', 'bank_staff', 'bank_only'] as const
+export const SENSITIVE = ['none', 'pin_password_otp', 'card', 'national_id', 'security_answer', 'signature'] as const
+
+export type RawField = {
+  label: string
+  printed_text: string
+  kind: (typeof RAW_KINDS)[number]
+  who_fills: (typeof WHO_FILLS)[number]
+  sensitive: (typeof SENSITIVE)[number]
+  required: boolean
+  options: string[]
+  question: string
+  simpler: string
+  ask_for: string | null
+}
+
+export type RawForm = {
+  form_name: string
+  institution: string | null
+  summary: string
+  /** The form could be read (a clear, blank form). */
+  readable: boolean
+  /** Why it couldn't be read well (blurred, filled in, not a form…). */
+  problems: string[]
+  identity_needed: boolean
+  identity_reason: string | null
+  sections: { title: string; fields: RawField[] }[]
+}
+
+/** A box that was left out of the questions, and why: shown to staff before they publish. */
+export type LeftOut = { label: string; why: string }
+
+export type Reading =
+  | { ok: true; form: Workflow; left: LeftOut[]; notes: string[] }
+  | { ok: false; problems: string[] }
+
+// ── Limits ──
+
+export const MAX_FIELDS = 40
+export const MAX_ASKED = 30
+const MAX_OPTIONS = 12
+
+// ── Words ──
+
+/** A secret Assisa never asks for, said or written. */
+export const SECRET =
+  /\b(pin|pins|password|passcode|pass code|otp|one[- ]time (pass(word|code)?|code)|cvv|cvc|cvv2|card (number|no\.?)|security (question|answer)|secret (question|answer|word)|mother'?s maiden|maiden name|bvn|bank verification|nin|national identi(ty|fication)( number| no\.?)?|(passport|driver'?s licen[cs]e|voter'?s card|id(entity)? card|identification|means of id(entification)?) (number|no\.?)|token)\b/i
+const SIGNATURE = /\b(signature|sign here|thumb ?print|specimen)\b/i
+const PHOTO = /\b(passport photo(graph)?|photograph|photo)\b/i
+const BANK_USE = /\b(official use|for bank use|bank use only|for office use|office use only|staff use|for official|approved by|authori[sz]ed by|verified by|checked by)\b/i
+/** A box about someone other than the customer (their next of kin, a referee…). */
+const OTHER_PERSON = /\b(kin|referee|guarantor|beneficiar\w*|spouse|husband|wife|introducer|witness|mandate|signator\w*|parent|guardian|mother|father|employer|company|business)\b/i
+const NAME_PART = /^(surname|last name|family name|first name|given names?|forenames?|other names?|middle names?)$/i
+const FULL_NAME = /^(full name|name|names|name in full|full names|customer'?s? (full )?name|account (holder'?s? )?name|applicant'?s? (full )?name)$/i
+/** Keys the complaint form uses: an uploaded form's detail never shares one by accident. */
+const COMPLAINT_KEYS = new Set(['complaintType', 'amount', 'txnDate', 'txnType', 'channel', 'txnRef', 'resolution', 'description'])
+
+const plain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** Text from the reading: no control characters, single spaces, at most `max` characters. */
+export function clean(v: unknown, max: number): string {
+  return String(typeof v === 'string' ? v : '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim()
+}
+
+/** A label as a key: letters only, camelCase ("Next of kin’s phone number" → nextOfKinsPhoneNumber). */
+export function keyOf(label: string): string {
+  const words = label
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/['’]s\b/gi, 's')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean)
+  let key = ''
+  for (const w of words) {
+    const next = key ? key + w[0].toUpperCase() + w.slice(1) : w
+    if (next.length > 30) break
+    key = next
+  }
+  return key.length >= 2 ? key : 'detail'
+}
+
+/** Tick-box options as people say them: "☐ Savings" → "Savings", "Other (please specify)" → "Other". */
+function cleanOptions(options: unknown): string[] {
+  const out: string[] = []
+  for (const o of Array.isArray(options) ? options : []) {
+    const t = clean(o, 60)
+      .replace(/^[\s☐☑☒□■▢◻⬜○●•*·\-–[\]()]+/u, '')
+      .replace(/\s*\((please )?(tick|specify|state)[^)]*\)\s*$/i, '')
+      .replace(/\s*[:.]+$/, '')
+      .trim()
+    if (t && /\p{L}|\d/u.test(t) && !out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t)
+    if (out.length === MAX_OPTIONS) break
+  }
+  return out
+}
+
+/** A line Assisa may say: a short question, about nothing secret, with no long numbers or links. */
+export function sayable(line: string, question = true): boolean {
+  if (!line) return false
+  // A question, maybe with a short word after it ("… date of birth? It's on your ID.").
+  if (question && !line.includes('?')) return false
+  if (line.split(/\s+/).length > 25) return false
+  if (SECRET.test(line) || /\d{4,}|https?:|www\.|@/i.test(line) || /\bA\.?I\b/.test(line)) return false
+  return true
+}
+
+const lower = (label: string) => (/^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label)
+
+/** "Savings or Current", "Single, Married or Widowed". */
+const orList = (options: string[]) => (options.length > 1 ? `${options.slice(0, -1).join(', ')} or ${options.at(-1)}` : (options[0] ?? ''))
+
+/** The question to ask when the reading's own isn't fit to say. */
+function plainQuestion(label: string, kind: FieldKind, required: boolean, options?: string[]): string {
+  if (kind === 'choice' && options?.length) return `For your ${lower(label)}, is it ${orList(options)}?`
+  if (!required) return `Do you have ${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${lower(label)}? It’s fine if you don’t.`
+  return `What is your ${lower(label)}?`
+}
+
+/** The kind of detail, as Assisa reads it, from the reading's kind (and the options it found). */
+function kindOf(raw: RawField['kind'], options: string[]): { kind: FieldKind; options?: string[]; hint?: string; note?: string } {
+  switch (raw) {
+    case 'yes_no':
+      return { kind: 'choice', options: ['Yes', 'No'] }
+    case 'choice':
+      return options.length >= 2 ? { kind: 'choice', options } : { kind: 'text' }
+    case 'multi_choice':
+      return { kind: 'text', hint: options.length ? `You can say more than one: ${orList(options)}.` : undefined, note: 'more than one may be ticked, so the customer’s answer is written in' }
+    case 'name':
+    case 'number':
+      return { kind: 'text' }
+    case 'text':
+    case 'longtext':
+    case 'money':
+    case 'date':
+    case 'phone':
+    case 'email':
+    case 'account':
+    case 'address':
+    case 'reference':
+      return { kind: raw }
+    default:
+      return { kind: 'text' }
+  }
+}
+
+/** One field from the reading, checked: anything not of the expected shape becomes safe defaults. */
+function rawField(v: unknown): RawField | undefined {
+  if (!plain(v)) return undefined
+  const label = clean(v.label, 80)
+  if (!label) return undefined
+  const pick = <T extends readonly string[]>(x: unknown, list: T, fallback: T[number]): T[number] => (typeof x === 'string' && (list as readonly string[]).includes(x) ? x : fallback)
+  return {
+    label,
+    printed_text: clean(v.printed_text, 200),
+    kind: pick(v.kind, RAW_KINDS, 'text'),
+    who_fills: pick(v.who_fills, WHO_FILLS, 'customer'),
+    sensitive: pick(v.sensitive, SENSITIVE, 'none'),
+    required: v.required === true,
+    options: Array.isArray(v.options) ? v.options.map(String) : [],
+    question: clean(v.question, 200),
+    simpler: clean(v.simpler, 200),
+    ask_for: typeof v.ask_for === 'string' ? clean(v.ask_for, 200) : null,
+  }
+}
+
+/**
+ * The form Assisa can fill in, from what was read: the questions to ask, the boxes left out (and
+ * why), and notes for staff. Not a form (nothing to ask the customer): the problems instead.
+ */
+export function normalise(raw: unknown, id: string): Reading {
+  if (!plain(raw)) return { ok: false, problems: ['The form could not be read.'] }
+  const problems = (Array.isArray(raw.problems) ? raw.problems : []).map((p) => clean(p, 200)).filter(Boolean).slice(0, 5)
+  const sectionsIn = (Array.isArray(raw.sections) ? raw.sections : []).filter(plain).slice(0, 20)
+
+  const fields: FieldDef[] = []
+  const sections: { title: string; keys: string[] }[] = []
+  const left: LeftOut[] = []
+  const handwritten: string[] = []
+  const notes: string[] = []
+  const used = new Set<string>()
+  let nameParts = 0
+  const byHand = (label: string, why: string) => {
+    if (!handwritten.includes(label)) handwritten.push(label)
+    left.push({ label, why })
+  }
+  const keyFor = (wanted: string) => {
+    let key = COMPLAINT_KEYS.has(wanted) ? `form${wanted[0].toUpperCase()}${wanted.slice(1)}` : wanted
+    const base = key
+    for (let n = 2; used.has(key); n++) key = `${base}${['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] ?? 'More'.repeat(n)}`
+    used.add(key)
+    return key
+  }
+
+  for (const s of sectionsIn) {
+    const title = clean(s.title, 60) || 'Details'
+    const aboutOther = OTHER_PERSON.test(title)
+    const keys: string[] = []
+    for (const f of (Array.isArray(s.fields) ? s.fields : []).map(rawField)) {
+      if (!f) continue
+      // A filled-in value (a long number) where a label should be: never kept.
+      if (/\d{6,}/.test(f.label)) {
+        notes.push('A box looked filled in, so it was left out. Please upload a blank form.')
+        continue
+      }
+      // Secrets: never asked; the customer fills them in by hand.
+      if ((f.sensitive !== 'none' && f.sensitive !== 'signature') || SECRET.test(f.label)) {
+        byHand(f.label, 'Assisa never asks for this. The customer fills it in by hand at the counter.')
+        continue
+      }
+      if (f.kind === 'signature' || f.sensitive === 'signature' || SIGNATURE.test(f.label)) {
+        byHand(f.label, 'Signed by hand on the printed form.')
+        continue
+      }
+      if (f.kind === 'photo' || PHOTO.test(f.label)) {
+        byHand(f.label, 'Attached by hand to the printed form.')
+        continue
+      }
+      if (f.who_fills === 'bank_only' || f.kind === 'stamp' || BANK_USE.test(f.label) || BANK_USE.test(title)) {
+        left.push({ label: f.label, why: 'For the bank’s own use: filled in by the bank, not asked.' })
+        continue
+      }
+      if (fields.length >= MAX_FIELDS) {
+        left.push({ label: f.label, why: `The form has more than ${MAX_FIELDS} boxes: this one was left out.` })
+        continue
+      }
+
+      const staff = f.who_fills === 'bank_staff'
+      const mapped = kindOf(f.kind, cleanOptions(f.options))
+      const otherPerson = aboutOther || OTHER_PERSON.test(f.label)
+      // The customer's own name, in parts on the form (surname, first name, other names): asked as one.
+      const isNamePart = !staff && !otherPerson && (NAME_PART.test(f.label) || FULL_NAME.test(f.label) || (f.kind === 'name' && !used.has('customerName')))
+      if (isNamePart) {
+        nameParts++
+        if (used.has('customerName')) continue
+      }
+      // The usual details keep the usual keys, so Assisa's own reading of them applies.
+      const canonical =
+        isNamePart ? 'customerName'
+        : staff || otherPerson ? undefined
+        : mapped.kind === 'phone' && !used.has('phone') ? 'phone'
+        : mapped.kind === 'email' && !used.has('email') ? 'email'
+        : mapped.kind === 'account' && !used.has('accountNumber') ? 'accountNumber'
+        : mapped.kind === 'address' && !used.has('address') ? 'address'
+        : undefined
+      // A box in another person's section says whose it is: "Surname (Next of kin)".
+      const named = aboutOther && !OTHER_PERSON.test(f.label) ? `${f.label} (${title})` : f.label
+      const key = canonical ? (used.add(canonical), canonical) : keyFor(keyOf(named))
+      const kind: FieldKind = key === 'customerName' ? 'text' : mapped.kind
+      const label = key === 'customerName' ? 'Full name' : named
+      if (mapped.note) notes.push(`${label}: ${mapped.note}.`)
+
+      const def: FieldDef = { key, label, kind, route: staff ? 'staff-only' : 'ai', required: f.required || key === 'customerName', critical: false }
+      if (mapped.options) def.options = mapped.options
+      if (mapped.hint) def.hint = mapped.hint
+      // Read-back policy, by the kind of detail (never from the reading).
+      if (kind === 'phone' || kind === 'account') Object.assign(def, { spoken: 'masked', shown: 'masked' })
+      if (kind === 'email' || kind === 'address') Object.assign(def, { spoken: 'omit', shown: 'masked' })
+      def.critical = kind === 'money' || kind === 'account' || (kind === 'date' && def.required)
+      if (!staff) {
+        if (key === 'customerName') {
+          def.question = 'May I have your full name, please?'
+          def.simpler = 'What is your name?'
+        } else {
+          def.question = sayable(f.question) ? f.question : plainQuestion(label, kind, def.required, def.options)
+          def.simpler = sayable(f.simpler) ? f.simpler : def.question
+          if (!def.required && f.ask_for && sayable(f.ask_for, false)) def.askFor = f.ask_for
+        }
+      }
+      fields.push(def)
+      keys.push(key)
+    }
+    if (keys.length) sections.push({ title, keys })
+  }
+  if (nameParts > 1) notes.push('The name boxes (surname, first name, other names) are asked as one full name.')
+
+  // Every form asks the customer's name first: Assisa addresses them by it.
+  if (!used.has('customerName')) {
+    fields.unshift({ key: 'customerName', label: 'Full name', kind: 'text', route: 'ai', required: true, critical: false, question: 'May I have your full name, please?', simpler: 'What is your name?' })
+    if (sections[0]) sections[0].keys.unshift('customerName')
+    else sections.push({ title: 'Details', keys: ['customerName'] })
+  }
+  // At most MAX_ASKED questions for the customer: a longer form is better filled in with staff.
+  let asked = 0
+  for (const f of [...fields]) {
+    if (f.route === 'staff-only') continue
+    if (++asked <= MAX_ASKED) continue
+    fields.splice(fields.indexOf(f), 1)
+    for (const s of sections) s.keys = s.keys.filter((k) => k !== f.key)
+    left.push({ label: f.label, why: `Assisa asks at most ${MAX_ASKED} questions: this one was left for the staff member.` })
+  }
+
+  const askable = fields.filter((f) => f.route !== 'staff-only' && f.key !== 'customerName')
+  if (!askable.length) {
+    const why = raw.readable === false && problems.length ? problems : ['No questions for the customer were found on this form. Please upload a clear photo or PDF of the blank form.']
+    return { ok: false, problems: why }
+  }
+  if (raw.readable === false) notes.push(...problems.map((p) => `When reading: ${p}`))
+
+  const hasAccount = fields.some((f) => f.kind === 'account')
+  const form: Workflow = {
+    id,
+    name: clean(raw.form_name, 80) || 'Uploaded form',
+    institution: clean(raw.institution, 80) || undefined,
+    summary: clean(raw.summary, 200) || 'Uploaded form.',
+    version: 1,
+    identityRequired: raw.identity_needed === true || hasAccount,
+    identityReason: clean(raw.identity_reason, 200) || 'The bank confirms who you are before this form is filled in.',
+    fields,
+    sections: sections.filter((s) => s.keys.length),
+    handwritten,
+  }
+  return { ok: true, form, left, notes: [...new Set(notes)] }
+}
+
+// ── Changes staff make before publishing ──
+
+export type FormEdit =
+  | { key: string; question?: string; simpler?: string; required?: boolean; remove?: true }
+  | { name: string }
+  | { identityRequired: boolean }
+
+/** Apply one change from staff: the wording of a question, whether it is needed, removing it, the
+ *  form's name, or the identity check. Never a detail's kind or privacy. Returns the problem if the
+ *  change can't be made. */
+export function applyEdit(form: Workflow, edit: unknown): { ok: true; form: Workflow } | { ok: false; error: string } {
+  if (!plain(edit)) return { ok: false, error: 'The change must be an object' }
+  if ('name' in edit) {
+    const name = clean(edit.name, 80)
+    return name ? { ok: true, form: { ...form, name } } : { ok: false, error: 'The form needs a name' }
+  }
+  if ('identityRequired' in edit) {
+    if (typeof edit.identityRequired !== 'boolean') return { ok: false, error: 'identityRequired must be true or false' }
+    if (!edit.identityRequired && form.fields.some((f) => f.kind === 'account')) return { ok: false, error: 'A form with an account number always has the bank’s identity check' }
+    return { ok: true, form: { ...form, identityRequired: edit.identityRequired } }
+  }
+  const key = typeof edit.key === 'string' ? edit.key : ''
+  const at = form.fields.findIndex((f) => f.key === key)
+  if (at < 0) return { ok: false, error: 'No such question on this form' }
+  const def = { ...form.fields[at] }
+  if (edit.remove === true) {
+    if (key === 'customerName') return { ok: false, error: 'Assisa always asks the customer’s name' }
+    return { ok: true, form: { ...form, fields: form.fields.filter((f) => f.key !== key), sections: form.sections?.map((s) => ({ ...s, keys: s.keys.filter((k) => k !== key) })) } }
+  }
+  for (const part of ['question', 'simpler'] as const) {
+    if (!(part in edit)) continue
+    const line = clean(edit[part], 200)
+    if (!sayable(line)) return { ok: false, error: 'A question must ask something (with “?”), be at most 25 words, and never mention a PIN, password, BVN or other secret, long numbers or links' }
+    def[part] = line
+  }
+  if ('required' in edit) {
+    if (typeof edit.required !== 'boolean') return { ok: false, error: 'required must be true or false' }
+    if (key === 'customerName' && !edit.required) return { ok: false, error: 'Assisa always asks the customer’s name' }
+    def.required = edit.required
+    def.critical = def.kind === 'money' || def.kind === 'account' || (def.kind === 'date' && def.required)
+  }
+  const fields = [...form.fields]
+  fields[at] = def
+  return { ok: true, form: { ...form, fields } }
+}

@@ -48,8 +48,8 @@ const GIVEN = {
   address: v('12 Allen Avenue, Ikeja, Lagos'),
   occupation: v('Trader'),
   employer: v('Self-employed'),
-  accountType: v('Savings'),
-  nextOfKin: v('Chidi Eze'),
+  typeOfAccount: v('Savings'),
+  nextOfKinsFullName: v('Chidi Eze'),
 }
 
 describe('starting another form', () => {
@@ -80,7 +80,7 @@ describe('plain written answers', () => {
   })
 
   it('notes the answer, then asks the next question', () => {
-    const { nextOfKin: _n, occupation: _o, employer: _e, accountType: _a, ...before } = GIVEN
+    const { nextOfKinsFullName: _n, occupation: _o, employer: _e, typeOfAccount: _a, ...before } = GIVEN
     const r = request('ask', before, { key: 'occupation', mode: 'ask' })
     const turn = respond(r, 'I sell fabrics, I am a trader')
     expect(applyTurn(r, turn).values.occupation?.value).toBe('I sell fabrics, I am a trader')
@@ -88,7 +88,7 @@ describe('plain written answers', () => {
   })
 
   it('an optional detail can be skipped', () => {
-    const { maritalStatus: _m, stateOfOrigin: _s, phone: _p, email: _e, address: _a, occupation: _o, employer: _w, accountType: _t, nextOfKin: _k, ...before } = GIVEN
+    const { maritalStatus: _m, stateOfOrigin: _s, phone: _p, email: _e, address: _a, occupation: _o, employer: _w, typeOfAccount: _t, nextOfKinsFullName: _k, ...before } = GIVEN
     const turn = respond(request('ask', before, { key: 'maritalStatus', mode: 'ask' }), 'Skip that one, please')
     expect(turn.values?.[0]).toMatchObject({ key: 'maritalStatus', value: { skipped: true } })
     expect(turn.asking).toEqual({ key: 'stateOfOrigin', mode: 'ask' })
@@ -112,7 +112,7 @@ describe('details from the bank’s records', () => {
 })
 
 describe('the read-back', () => {
-  const values = { ...GIVEN, nextOfKinPhone: v('0805 555 0199') }
+  const values = { ...GIVEN, nextOfKinsPhoneNumber: v('0805 555 0199') }
 
   it('reads the form’s own details, private ones masked or left on the screen', () => {
     const said = readback(values, SAMPLE_FORM).say[0]
@@ -144,13 +144,13 @@ describe('the rest of the conversation fits the form', () => {
   })
 
   it('listening is primed for the detail by its kind, and for a bank form', () => {
-    const hint = listeningHint(request('ask', GIVEN, { key: 'nextOfKinPhone', mode: 'ask' }))
+    const hint = listeningHint(request('ask', GIVEN, { key: 'nextOfKinsPhoneNumber', mode: 'ask' }))
     expect(hint.expect).toBe('phone')
     expect(hint.topic).toBe('form')
   })
 
   it('the understanding service is told which form, and the complaint prompt stays exactly as it was', () => {
-    const r = request('ask', GIVEN, { key: 'nextOfKin', mode: 'ask' })
+    const r = request('ask', GIVEN, { key: 'nextOfKinsFullName', mode: 'ask' })
     expect(aiPayload(r, 'Chidi Eze').context).toMatchObject({ form: 'Account opening' })
     expect(instructionsFor('Account opening')).toContain('filling in the bank\'s "Account opening" form')
     expect(instructionsFor('Account opening')).not.toContain('transaction complaint')

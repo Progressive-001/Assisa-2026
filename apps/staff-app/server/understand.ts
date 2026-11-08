@@ -12,7 +12,7 @@ import { practiceUnderstanding, usageFromResponses, type Usage } from './costs.t
 // The text has already been redacted in the browser (no BVN, NIN, card numbers, PINs or OTPs).
 // Requests are sent with store: false, and only timings are logged, never what was said.
 
-const OPENAI_RESPONSES = 'https://api.openai.com/v1/responses'
+export const OPENAI_RESPONSES = 'https://api.openai.com/v1/responses'
 /** Small and fast; one message costs a fraction of a US cent. Override with OPENAI_UNDERSTAND_MODEL. */
 export const DEFAULT_UNDERSTAND_MODEL = 'gpt-5.4-mini'
 const MAX_BODY = 32 * 1024
@@ -140,7 +140,7 @@ function reply(res: ServerResponse, status: number, data: unknown) {
 }
 
 /** The model's JSON answer from a Responses API result. */
-function outputText(data: unknown): string | undefined {
+export function outputText(data: unknown): string | undefined {
   const d = data as { output_text?: string; output?: { type?: string; content?: { type?: string; text?: string }[] }[] }
   if (typeof d.output_text === 'string') return d.output_text
   for (const item of d.output ?? []) for (const c of item.content ?? []) if (c.type === 'output_text' && c.text) return c.text
