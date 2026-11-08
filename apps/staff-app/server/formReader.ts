@@ -237,6 +237,7 @@ sections: the form's sections in order, each with its title as printed, and ever
 - sensitive: "pin_password_otp" for a PIN, password, OTP or secret code; "card" for a card number or CVV; "national_id" for a BVN, NIN, passport, driver's licence, voter's card or other ID number; "security_answer" for a security question or a mother's maiden name; "signature" for a signature or thumbprint; otherwise "none".
 - required: false only when the form marks the box optional; otherwise true.
 - options: the printed choices for tick boxes, word for word as printed beside each square; otherwise an empty list.
+  Tick squares that answer one question together (the card wanted: "Visa Classic ☐ MasterCard ☐ Verve ☐"; the account type: "Savings ☐ Current ☐") are ONE box of kind "choice" (or "multi_choice"), with each square's words as one of its options. Never list each square as a box of its own. "Others (specify)" with a space to write in is the option "Others", and the space is a box of its own. A single square standing alone ("US Dollar Domiciliary Account ☐") is one "yes_no" box, with its words as printed_text.
 - question: what a kind, patient member of staff would ask to fill this box: one short question in plain Nigerian English, at most 20 words, easy for someone who can't read. For an optional box, add that it's fine to skip it.
 - simpler: the same question in even simpler words, with a short example if it helps.
 - ask_for: for an optional box asked as "Do you have ...?", what to say when they say yes but don't give it yet ("Great. What's your email address?"); otherwise null.
@@ -249,7 +250,7 @@ Be precise: the answer will be written exactly there.
 
 Never write a question that asks for a PIN, password, OTP, card number, BVN, NIN or other ID number: still list the box, with its sensitive value, and Assisa will leave it for the customer to fill in by hand. Never include numbers, links, email addresses or the word "AI" in a question.`
 
-export type FormRead = { ok: true; reading: Reading; usage?: Usage; pages: Page[] } | { ok: false; status: number; error: string; detail?: string }
+export type FormRead = { ok: true; reading: Reading; usage?: Usage; pages: Page[]; raw: unknown } | { ok: false; status: number; error: string; detail?: string }
 
 /** Made-up usage of a plausible size, for practice mode: a page or two read, and the form described. */
 const practiceUsage = (model: string, files: Upload[]): Usage => ({ model, textIn: 1500 + files.length * 1800, textOut: 2600 })
@@ -259,7 +260,7 @@ export async function readForm(o: { key?: string; model: string; mock: boolean; 
   if (o.mock) {
     // The synthetic account opening form, on its own two pages.
     const pages = SAMPLE_PAGES.map((p) => ({ type: 'image/svg+xml', data: Buffer.from(p.svg, 'utf8'), w: p.w, h: p.h }))
-    return { ok: true, reading: normalise(SAMPLE_READING, o.id, pages.map(({ w, h }) => ({ w, h }))), usage: practiceUsage(o.model, o.files), pages }
+    return { ok: true, reading: normalise(SAMPLE_READING, o.id, pages.map(({ w, h }) => ({ w, h }))), usage: practiceUsage(o.model, o.files), pages, raw: SAMPLE_READING }
   }
   const pages = keptPages(o.files)
   if (!o.key) return { ok: false, status: 503, error: 'Reading forms needs OPENAI_API_KEY in apps/staff-app/.env.local' }
@@ -307,7 +308,7 @@ export async function readForm(o: { key?: string; model: string; mock: boolean; 
   } catch {
     raw = null
   }
-  return { ok: true, reading: normalise(raw, o.id, pages.map(({ w, h, layout }) => ({ w, h, layout }))), usage, pages }
+  return { ok: true, reading: normalise(raw, o.id, pages.map(({ w, h, layout }) => ({ w, h, layout }))), usage, pages, raw }
 }
 
 /** The real form's pages, when every file is a page image with its size and small enough to keep.

@@ -1,40 +1,74 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { useStore } from '../../app/store'
-import { FormsError, readUploadedForm, type FormRecord } from '../../features/forms/formsApi'
-import { ACCEPT, prepare } from '../../features/forms/prepare'
+import { FormsError, placeForm, readUploadedForm, type FormRecord } from '../../features/forms/formsApi'
+import type { Spot } from '../../features/forms/layout'
+import { ACCEPT, closeReader, prepare, warmReader } from '../../features/forms/prepare'
 
-/** What Assisa does while it reads, step by step, so the wait shows the work being done. */
-const STEPS = ['Opening the form', 'Reading every page, front to back', 'Working out each question to ask', 'Leaving out PINs, BVN and other secrets', 'Setting up the paper form']
-const STEP_MS = 4500
+/** What Assisa does with an upload. The page's lines and boxes are found here in the browser while
+ *  Assisa reads the questions, at the same time; then each answer is put in its box. */
+type Step = 'open' | 'find' | 'read' | 'place'
+const STEPS: { key: Step; label: string; after: Step[] }[] = [
+  { key: 'open', label: 'Opening the form', after: [] },
+  { key: 'find', label: 'Finding every line, box and tick square', after: ['open'] },
+  { key: 'read', label: 'Working out each question, leaving out PINs and other secrets', after: ['open'] },
+  { key: 'place', label: 'Putting each answer in its box', after: ['find', 'read'] },
+]
+/** At most this many found spots are drawn on the page while it is read. */
+const SHOWN_SPOTS = 160
+
+type Busy = { name: string; started: number; done: Step[]; page?: string; spots?: Spot[] }
 
 // The upload box: drop a blank form (a PDF, a Word document, or photos of the pages), or choose it.
 export default function FormUpload({ onRead }: { onRead: (record: FormRecord) => void }) {
   const { session } = useStore()
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
-  const [reading, setReading] = useState<string | null>(null)
-  const [step, setStep] = useState(0)
+  const [busy, setBusy] = useState<Busy | null>(null)
+  const [now, setNow] = useState(() => Date.now())
   const [error, setError] = useState<{ message: string; problems: string[] } | null>(null)
 
+  // The page readers take several seconds to get ready: start while staff choose the file.
   useEffect(() => {
-    if (!reading) return
-    const timer = window.setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), STEP_MS)
+    void warmReader()
+    return () => void closeReader()
+  }, [])
+
+  useEffect(() => {
+    if (!busy) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
-  }, [reading])
+  }, [busy])
+
+  const update = (change: Partial<Busy> | ((b: Busy) => Partial<Busy>)) => setBusy((b) => (b ? { ...b, ...(typeof change === 'function' ? change(b) : change) } : b))
+  const finished = (step: Step) => update((b) => ({ done: [...b.done, step] }))
 
   const upload = async (chosen: File[]) => {
-    if (!session || reading) return
+    if (!session || busy || !chosen.length) return
     setError(null)
-    const ready = await prepare(chosen)
-    if (!ready.ok) return setError({ message: ready.error, problems: [] })
-    setStep(0)
-    setReading(chosen.length > 1 ? `${chosen.length} photos` : chosen[0].name)
+    setNow(Date.now())
+    setBusy({ name: chosen.length > 1 ? `${chosen.length} photos` : chosen[0].name, started: Date.now(), done: [] })
     try {
-      onRead(await readUploadedForm(session, ready.files))
+      const ready = await prepare(chosen, (page) => update({ page }))
+      if (!ready.ok) return setError({ message: ready.error, problems: [] })
+      finished('open')
+      void ready.layouts.then((layouts) => {
+        update({ spots: layouts[0]?.spots.slice(0, SHOWN_SPOTS) })
+        finished('find')
+      })
+      // Assisa reads the questions while the page's lines and boxes are being found.
+      const record = await readUploadedForm(session, ready.files)
+      finished('read')
+      let placed = record
+      if (record.form.pages?.length) {
+        const layouts = await ready.layouts
+        if (layouts.some(Boolean)) placed = await placeForm(session, record.form.id, layouts).catch(() => record)
+      }
+      finished('place')
+      onRead(placed)
     } catch (e) {
       setError(e instanceof FormsError ? { message: e.message, problems: e.problems } : { message: 'The form couldn’t be read just now. Please try again.', problems: [] })
     } finally {
-      setReading(null)
+      setBusy(null)
     }
   }
   const dropped = (e: DragEvent) => {
@@ -43,24 +77,50 @@ export default function FormUpload({ onRead }: { onRead: (record: FormRecord) =>
     void upload([...e.dataTransfer.files])
   }
 
-  if (reading) {
+  if (busy) {
+    const seconds = Math.max(0, Math.round((now - busy.started) / 1000))
+    const state = (step: (typeof STEPS)[number]) => (busy.done.includes(step.key) ? 'is-done' : step.after.every((a) => busy.done.includes(a)) ? 'is-now' : '')
     return (
       <section className="panel fm-reading" aria-live="polite">
-        <div className="fm-reading-head">
-          <span className="fm-spinner" aria-hidden="true" />
-          <div>
-            <h2>Assisa is reading your form</h2>
-            <p className="muted small">{reading} · this can take up to a minute</p>
-          </div>
+        <div className={`fm-scan${busy.page ? '' : ' is-empty'}`} aria-hidden="true">
+          {busy.page && <img className="fm-scan-page" src={busy.page} alt="" />}
+          {busy.spots && (
+            <svg className="fm-scan-spots" viewBox="0 0 100 100" preserveAspectRatio="none">
+              {busy.spots.map((s, i) => (
+                <rect
+                  key={i}
+                  className={`is-${s.kind}`}
+                  x={s.box.x * 100}
+                  y={(s.kind === 'line' ? s.box.y + s.box.h : s.box.y) * 100}
+                  width={s.box.w * 100}
+                  height={s.kind === 'line' ? 0.25 : s.box.h * 100}
+                  style={{ animationDelay: `${i * 14}ms` }}
+                />
+              ))}
+            </svg>
+          )}
+          <span className="fm-scan-beam" />
         </div>
-        <ol className="fm-steps">
-          {STEPS.map((s, i) => (
-            <li key={s} className={i < step ? 'is-done' : i === step ? 'is-now' : ''}>
-              <i aria-hidden="true">{i < step ? '✓' : i + 1}</i>
-              {s}
-            </li>
-          ))}
-        </ol>
+        <div className="fm-scan-side">
+          <div className="fm-reading-head">
+            <span className="fm-spinner" aria-hidden="true" />
+            <div>
+              <h2>Assisa is reading your form</h2>
+              <p className="muted small">
+                {busy.name} · <span className="fm-clock">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
+              </p>
+            </div>
+          </div>
+          <ol className="fm-steps">
+            {STEPS.map((step, i) => (
+              <li key={step.key} className={state(step)}>
+                <i aria-hidden="true">{busy.done.includes(step.key) ? '✓' : i + 1}</i>
+                {step.label}
+              </li>
+            ))}
+          </ol>
+          <p className="small muted fm-scan-note">Usually about half a minute. You can stay on this page while it works.</p>
+        </div>
       </section>
     )
   }

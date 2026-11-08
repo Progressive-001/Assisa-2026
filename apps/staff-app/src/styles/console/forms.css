@@ -106,7 +106,88 @@
   font-weight: 510;
 }
 
-/* Reading, step by step */
+/* Reading, step by step: the page being scanned beside the steps */
+.fm-reading {
+  display: grid;
+  grid-template-columns: minmax(180px, 260px) 1fr;
+  gap: 28px;
+  align-items: center;
+}
+.fm-scan {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--color-graphite), 0 18px 40px -24px rgba(0, 0, 0, 0.6);
+}
+.fm-scan.is-empty {
+  aspect-ratio: 1 / 1.414;
+  background: linear-gradient(180deg, var(--overlay-1), transparent);
+}
+/* The picture comes softened already: no filter to redraw while the beam moves over it. */
+.fm-scan-page {
+  display: block;
+  width: 100%;
+  height: auto;
+  opacity: 0.85;
+}
+.fm-scan-spots {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fm-scan-spots rect {
+  fill: var(--accent-tint-2);
+  stroke: var(--accent-line);
+  stroke-width: 0.35;
+  vector-effect: non-scaling-stroke;
+  opacity: 0;
+  animation: fm-spot-in 420ms ease-out forwards;
+}
+.fm-scan-spots rect.is-line {
+  fill: var(--accent-line);
+  stroke: none;
+}
+.fm-scan-spots rect.is-tick {
+  fill: none;
+}
+@keyframes fm-spot-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.fm-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22%;
+  background: linear-gradient(180deg, transparent, var(--accent-tint-2) 85%, var(--accent-line));
+  border-bottom: 2px solid var(--accent-line);
+  will-change: transform;
+  animation: fm-scan 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+@keyframes fm-scan {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(455%);
+  }
+}
+.fm-scan-side {
+  min-width: 0;
+}
+.fm-clock {
+  font-variant-numeric: tabular-nums;
+}
+.fm-scan-note {
+  margin: 18px 0 0;
+}
 .fm-reading-head {
   display: flex;
   align-items: center;
@@ -472,24 +553,38 @@ button.fm-row:hover {
 .pe-box.is-moving {
   box-shadow: 0 0 0 3px rgba(122, 143, 0, 0.35);
 }
+/* The name sits inside its box's corner, so it never covers the printed words or the box above;
+   pointing at the box shows it in full, above everything. */
+.pe-box:hover {
+  z-index: 3;
+}
 .pe-label {
   position: absolute;
-  left: -2px;
-  bottom: 100%;
-  max-width: 260px;
-  padding: 1px 5px;
-  font-size: 11px;
-  line-height: 1.3;
+  left: 0;
+  top: 0;
+  max-width: 100%;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 1.35;
   color: #fff;
-  background: #4d5c00;
-  border-radius: 3px 3px 0 0;
+  background: rgba(77, 92, 0, 0.82);
+  border-radius: 0 0 3px 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
 }
+.pe-box:hover .pe-label,
+.pe-box.is-moving .pe-label {
+  top: auto;
+  bottom: 100%;
+  max-width: 320px;
+  font-size: 11px;
+  background: #4d5c00;
+  border-radius: 3px 3px 0 0;
+}
 .pe-box.is-staff .pe-label {
-  background: #006370;
+  background: rgba(0, 99, 112, 0.85);
 }
 .pe-box.is-tick .pe-label {
   display: none;
@@ -524,6 +619,14 @@ button.fm-row:hover {
 }
 
 @media (max-width: 760px) {
+  .fm-reading {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .fm-scan {
+    width: min(220px, 70%);
+    justify-self: center;
+  }
   .fm-drop {
     grid-template-columns: 1fr;
     justify-items: start;
@@ -550,6 +653,13 @@ button.fm-row:hover {
 }
 @media (prefers-reduced-motion: reduce) {
   .fm-spinner {
+    animation: none;
+  }
+  .fm-scan-beam {
+    display: none;
+  }
+  .fm-scan-spots rect {
+    opacity: 1;
     animation: none;
   }
 }

@@ -45,7 +45,13 @@ export type FormStore = {
   putPages(id: string, pages: StoredPage[]): Promise<void>
   /** One page, counted from 1. */
   page(id: string, n: number): Promise<StoredPage | undefined>
+  /** The reading as it came from the reading service, with the pages' sizes: kept for the draft, so
+   *  each box can be put in its place when the browser sends where the lines and boxes are. */
+  putReading(id: string, reading: KeptReading): Promise<void>
+  reading(id: string): Promise<KeptReading | undefined>
 }
+
+export type KeptReading = { raw: unknown; pages: { w: number; h: number }[] }
 
 export type StoredPage = { type: string; data: Buffer }
 
@@ -53,12 +59,14 @@ const PREFIX = 'assisa:forms'
 export const formKey = (id: string) => `${PREFIX}:${id}`
 export const FORMS_INDEX = `${PREFIX}:index`
 export const pageKey = (id: string, n: number) => `${PREFIX}:${id}:page:${n}`
+export const readingKey = (id: string) => `${PREFIX}:${id}:reading`
 const MAX_PAGES = 12
 const MAX_FORMS = 200
 
 export function memoryFormStore(): FormStore {
   const forms = new Map<string, FormRecord>()
   const pages = new Map<string, StoredPage[]>()
+  const readings = new Map<string, KeptReading>()
   const copy = <T>(v: T): T => structuredClone(v)
   return {
     kind: 'memory',
@@ -75,6 +83,7 @@ export function memoryFormStore(): FormStore {
     async remove(id) {
       forms.delete(id)
       pages.delete(id)
+      readings.delete(id)
     },
     async putPages(id, list) {
       pages.set(id, list.slice(0, MAX_PAGES).map((p) => ({ type: p.type, data: Buffer.from(p.data) })))
@@ -82,6 +91,13 @@ export function memoryFormStore(): FormStore {
     async page(id, n) {
       const p = pages.get(id)?.[n - 1]
       return p && { type: p.type, data: Buffer.from(p.data) }
+    },
+    async putReading(id, reading) {
+      readings.set(id, copy(reading))
+    },
+    async reading(id) {
+      const r = readings.get(id)
+      return r && copy(r)
     },
   }
 }
@@ -136,6 +152,7 @@ export function upstashFormStore(url: string, token: string): FormStore {
         [
           ['DEL', formKey(id)],
           ['ZREM', FORMS_INDEX, id],
+          ['DEL', readingKey(id)],
           ...Array.from({ length: MAX_PAGES }, (_, i) => ['DEL', pageKey(id, i + 1)]),
         ],
         'multi-exec',
@@ -153,6 +170,20 @@ export function upstashFormStore(url: string, token: string): FormStore {
       try {
         const p = JSON.parse(row) as { type?: unknown; data?: unknown }
         return typeof p.type === 'string' && typeof p.data === 'string' ? { type: p.type, data: Buffer.from(p.data, 'base64') } : undefined
+      } catch {
+        return undefined
+      }
+    },
+    async putReading(id, reading) {
+      // Only needed while the draft is being set up: kept a day.
+      await call([['SET', readingKey(id), JSON.stringify(reading), 'EX', '86400']])
+    },
+    async reading(id) {
+      const [row] = await call([['GET', readingKey(id)]])
+      if (typeof row !== 'string') return undefined
+      try {
+        const r = JSON.parse(row) as KeptReading
+        return r && Array.isArray(r.pages) ? r : undefined
       } catch {
         return undefined
       }
