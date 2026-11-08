@@ -103,7 +103,7 @@ export default function FormScreen({ id }: { id: string }) {
         <section className="panel">
           <div className="panel-head">
             <h2>Your form, as customers see it</h2>
-            <span className="small muted">{draft ? 'Each answer is written in its box. If a box isn’t on its line, drag it there.' : 'Each answer is written in its box.'}</span>
+            <span className="small muted">{draft ? 'Numbers match the questions below; point at a box for its name. If a box isn’t on its line, drag it there.' : 'Numbers match the questions below; point at a box for its name.'}</span>
           </div>
           <PlaceEditor form={form} editable={draft} onPlace={(key, place) => edit({ key, place })} />
         </section>

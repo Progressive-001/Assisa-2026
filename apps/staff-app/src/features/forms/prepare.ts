@@ -1,6 +1,7 @@
 // Getting an uploaded form ready to send. Its pages become images: photos made smaller (a phone
-// photo can be 5 MB), and a PDF's pages drawn as images here in the browser, 2400 pixels tall: sharp
-// enough to print, about 200 dots an inch on A4. Those images are what Assisa reads and what the customer sees, so every box
+// photo can be 5 MB), and a PDF's pages drawn as images here in the browser, 2400 pixels tall to find
+// the lines and boxes, kept 2000 tall: sharp enough to print, about 170 dots an inch on A4. Those
+// images are what Assisa reads and what the customer sees, so every box
 // she finds is exactly where it is on the page. A Word document has no pages to show: it is sent as
 // it is and read as text. Nothing is kept in the browser.
 //
@@ -18,6 +19,8 @@ const MAX_REQUEST = 4_300_000
 /** One page: small enough to keep (it is saved as text, a third larger, and Upstash takes 1 MB at a time). */
 const MAX_PAGE = 700_000
 const LONG_EDGE = 2400
+/** The page as kept and shown: smaller than LONG_EDGE, which is for finding the lines and boxes. */
+const KEPT_EDGE = 2000
 const MAX_PAGES = 6
 const PDF = 'application/pdf'
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -35,8 +38,20 @@ const jpeg = (canvas: HTMLCanvasElement, quality: number) => new Promise<Blob | 
 
 /** A canvas as a JPEG page: lower in quality until it fits, and if it still doesn't, a little smaller. */
 async function pageOf(canvas: HTMLCanvasElement, name: string): Promise<Prepared> {
+  // Kept (and sent) a little smaller than it's drawn for finding the lines: still about 170 dots an
+  // inch on A4, and on a slow connection it goes in half the time.
+  if (Math.max(canvas.width, canvas.height) > KEPT_EDGE) {
+    const scale = KEPT_EDGE / Math.max(canvas.width, canvas.height)
+    const kept = document.createElement('canvas')
+    kept.width = Math.round(canvas.width * scale)
+    kept.height = Math.round(canvas.height * scale)
+    const g = kept.getContext('2d')!
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(canvas, 0, 0, kept.width, kept.height)
+    canvas = kept
+  }
   for (let tries = 0; tries < 4; tries++) {
-    for (const quality of [0.86, 0.76, 0.66]) {
+    for (const quality of [0.8, 0.72, 0.64]) {
       const blob = await jpeg(canvas, quality)
       if (!blob) throw new Error('The page could not be prepared')
       if (blob.size <= MAX_PAGE) return { name, type: 'image/jpeg', data: base64(await blob.arrayBuffer()), w: canvas.width, h: canvas.height }
@@ -89,22 +104,49 @@ async function photoPage(file: File, ocr: Ocr): Promise<Drawn> {
  *  the boxes Assisa found are moved onto the nearest spot instead. */
 type Ocr = { read: (canvas: HTMLCanvasElement) => Promise<Word[]>; warm: () => void; end: () => Promise<void> }
 
-// Two readers, so a page's tabs and the rest of it are read at the same time. A form is mostly short
-// labels scattered over the page, not paragraphs: the page is read as sparse text; a tab, as one block.
-type Readers = { tabs: import('tesseract.js').Worker; page: import('tesseract.js').Worker }
-let readers: Promise<Readers | undefined> | undefined
-async function startReaders(): Promise<Readers> {
-  const t = await import('tesseract.js')
-  const [tabs, page] = await Promise.all([t.createWorker('eng'), t.createWorker('eng')])
-  await Promise.all([tabs.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_BLOCK }), page.setParameters({ tessedit_pageseg_mode: t.PSM.SPARSE_TEXT })])
-  return { tabs, page }
+// The PDF opener: small, and needed first (the page is shown as soon as it's open). The upload box
+// fetches it when it opens, before a form is chosen.
+type PdfJs = typeof import('pdfjs-dist')
+let pdfJs: Promise<PdfJs> | undefined
+async function loadPdfJs(): Promise<PdfJs> {
+  const pdfjs = await import('pdfjs-dist')
+  const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
+  pdfjs.GlobalWorkerOptions.workerSrc = worker
+  // Fetched now, so it's in the browser's cache when the PDF is opened.
+  await fetch(worker).catch(() => {})
+  return pdfjs
 }
-/** Start getting the page readers ready (it takes several seconds), before a form is chosen: the
- *  upload box does this when it opens. */
-export function warmReader() {
+export function warmUp() {
   window.clearTimeout(closing)
-  readers ??= startReaders().catch(() => undefined)
-  return readers
+  pdfJs ??= loadPdfJs().catch((e) => {
+    pdfJs = undefined
+    throw e
+  })
+  pdfJs.catch(() => {})
+}
+
+// The page readers (Tesseract, about 4 MB the first time, then kept by the browser), started only when
+// a page needs reading. Two, so a page's tabs and the rest of it are read at the same time; the second
+// starts once the first is ready, so its files come from the browser's cache, never fetched twice. A
+// form is mostly short labels scattered over the page: the page is read as sparse text; a tab, as one block.
+type Worker = import('tesseract.js').Worker
+type Readers = { page: Promise<Worker | undefined>; tabs: Promise<Worker | undefined> }
+let readers: Readers | undefined
+function startReaders(): Readers {
+  const lib = import('tesseract.js')
+  const make = async (mode: 'page' | 'tabs') => {
+    const t = await lib
+    const w = await t.createWorker('eng')
+    await w.setParameters({ tessedit_pageseg_mode: mode === 'page' ? t.PSM.SPARSE_TEXT : t.PSM.SINGLE_BLOCK })
+    return w
+  }
+  const page = make('page').catch(() => undefined)
+  const tabs = page.then((first) => (first ? make('tabs') : undefined)).catch(() => undefined)
+  return { page, tabs }
+}
+const warmReaders = () => {
+  window.clearTimeout(closing)
+  return (readers ??= startReaders())
 }
 /** Close the readers (the upload box does this when it closes), unless it opens again at once. */
 let closing: number | undefined
@@ -113,19 +155,22 @@ export function closeReader() {
   closing = window.setTimeout(async () => {
     const open = readers
     readers = undefined
-    const r = open && (await open)
-    await Promise.all([r?.tabs.terminate().catch(() => {}), r?.page.terminate().catch(() => {})])
+    if (!open) return
+    const [page, tabs] = await Promise.all([open.page, open.tabs])
+    await Promise.all([page?.terminate().catch(() => {}), tabs?.terminate().catch(() => {})])
   }, 2000)
 }
 
 function ocrReader(): Ocr {
   return {
-    warm: () => void warmReader(),
+    warm: () => void warmReaders(),
     // The readers stay open for the next form; the upload box closes them.
     end: async () => {},
     async read(canvas) {
-      const r = await warmReader()
-      if (!r) return []
+      const ready = warmReaders()
+      const page = await ready.page
+      if (!page) return []
+      const r = { page, tabs: { recognize: async (c: HTMLCanvasElement) => ((await ready.tabs) ?? page).recognize(c) } }
       const W = canvas.width
       const H = canvas.height
       const out: Word[] = []
@@ -213,12 +258,12 @@ async function wordsOf(page: import('pdfjs-dist').PDFPageProxy, viewport: import
   return { words: out.slice(0, 900), runs }
 }
 
-/** Each page of a PDF, drawn as an image (pdf.js is loaded only when a PDF is chosen). */
+/** Each page of a PDF, drawn as an image (pdf.js is loaded when the upload box opens, or now). */
 async function pdfPages(file: File, ocr: Ocr): Promise<Drawn[] | string> {
-  let pdfjs: typeof import('pdfjs-dist')
+  let pdfjs: PdfJs
   try {
-    pdfjs = await import('pdfjs-dist')
-    pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
+    warmUp()
+    pdfjs = await pdfJs!
   } catch {
     // The PDF reader didn't load (a dropped connection, or a new version of the page). Not the file's fault.
     return 'Assisa couldn’t get ready to open PDFs. Please refresh the page and try again.'

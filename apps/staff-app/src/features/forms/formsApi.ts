@@ -120,7 +120,18 @@ export type Prepared = { name: string; type: string; data: string; w?: number; h
 export async function readUploadedForm(staff: Staff, files: Prepared[]): Promise<FormRecord> {
   const got = await call<{ form: FormRecord }>(staff, '/read', { method: 'POST', body: JSON.stringify({ files }) })
   upsert(got.form)
+  keepPages(got.form, files)
   return got.form
+}
+
+/** The pages just sent are the form's pages: show them from here, not downloaded back (on a slow
+ *  connection that took a minute). Not in practice mode, which shows the sample form's own pages. */
+function keepPages(record: FormRecord, files: Prepared[]) {
+  if (record.reading.practice || record.form.pages?.length !== files.length || files.some((f) => !f.type.startsWith('image/'))) return
+  files.forEach((f, i) => {
+    const bytes = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))
+    pageUrls.set(`${record.form.id}:${i + 1}`, Promise.resolve(URL.createObjectURL(new Blob([bytes], { type: f.type }))))
+  })
 }
 
 /** Where the lines, boxes and words are on each page (found while Assisa read it): each answer is

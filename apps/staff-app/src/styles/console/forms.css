@@ -553,44 +553,58 @@ button.fm-row:hover {
 .pe-box.is-moving {
   box-shadow: 0 0 0 3px rgba(122, 143, 0, 0.35);
 }
-/* The name sits inside its box's corner, so it never covers the printed words or the box above;
-   pointing at the box shows it in full, above everything. */
-.pe-box:hover {
+/* Each box carries only its question's number, on its left edge, so nothing covers the form; pointing
+   at the box shows its name above it. */
+.pe-box:hover,
+.pe-box.is-moving {
   z-index: 3;
+}
+.pe-n {
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: #4d5c00;
+  border-radius: 99px;
+  box-shadow: 0 0 0 1.5px #fff;
+  pointer-events: none;
+}
+.pe-box.is-staff .pe-n {
+  background: #006370;
 }
 .pe-label {
   position: absolute;
-  left: 0;
-  top: 0;
-  max-width: 100%;
-  padding: 0 4px;
-  font-size: 10px;
+  left: -2px;
+  bottom: calc(100% + 9px);
+  display: none;
+  max-width: 320px;
+  padding: 2px 7px;
+  font-size: 11.5px;
   line-height: 1.35;
   color: #fff;
-  background: rgba(77, 92, 0, 0.82);
-  border-radius: 0 0 3px 0;
+  background: #2f3800;
+  border-radius: 4px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.5);
   pointer-events: none;
 }
 .pe-box:hover .pe-label,
 .pe-box.is-moving .pe-label {
-  top: auto;
-  bottom: 100%;
-  max-width: 320px;
-  font-size: 11px;
-  background: #4d5c00;
-  border-radius: 3px 3px 0 0;
+  display: block;
 }
 .pe-box.is-staff .pe-label {
-  background: rgba(0, 99, 112, 0.85);
-}
-.pe-box.is-tick .pe-label {
-  display: none;
-}
-.pe-box.is-tick:hover .pe-label {
-  display: block;
+  background: #00434c;
 }
 .pe-size {
   position: absolute;
