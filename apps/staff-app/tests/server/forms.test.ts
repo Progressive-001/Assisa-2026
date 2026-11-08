@@ -138,6 +138,32 @@ describe('Word documents', () => {
   })
 })
 
+describe('the real form’s pages', () => {
+  it('are kept, and every question has its place on them', async () => {
+    const record = await readOne()
+    expect(record.form.pages).toEqual([{ w: 1240, h: 1754 }, { w: 1240, h: 1754 }])
+    expect(record.form.fields.every((f) => f.place)).toBe(true)
+  })
+
+  it('are served to staff as images that can never run anything', async () => {
+    const { form } = await readOne()
+    const res = await call(`/api/forms/${form.id}/pages/1`)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('image/svg+xml')
+    expect(res.headers.get('content-security-policy')).toContain("default-src 'none'")
+    expect(await res.text()).toContain('SANDBOX BANK PLC')
+    expect((await call(`/api/forms/${form.id}/pages/3`)).status).toBe(404)
+    expect((await fetch(`${base}/api/forms/${form.id}/pages/1`, { headers: { 'X-Assisa-Guest': '1' } })).status).toBe(403)
+  })
+
+  it('a photo’s size comes with it; without one, the form is shown in Assisa’s layout', () => {
+    const sized = uploadsFrom({ files: [{ ...file('p.png', 'image/png', png()), w: 1200, h: 1700 }] })
+    expect(sized.ok && sized.files[0].size).toEqual({ w: 1200, h: 1700 })
+    const unsized = uploadsFrom({ files: [file('p.png', 'image/png', png())] })
+    expect(unsized.ok && unsized.files[0].size).toBeUndefined()
+  })
+})
+
 describe('publishing, and requests on the form', () => {
   const request = (workflowId: string, values: Record<string, unknown>) => ({
     id: `AR-F${Math.random().toString(36).slice(2, 8).toUpperCase()}`,

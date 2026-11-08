@@ -9,6 +9,7 @@
 //   POST   /api/forms/:id/publish   → { form }   customers can now be helped with it
 //   POST   /api/forms/:id/retire    → { form }   no new requests on it (old ones keep it)
 //   DELETE /api/forms/:id           → { ok }     a draft only
+//   GET    /api/forms/:id/pages/:n  → the image of page n of the real form (counted from 1)
 //
 // Who may use it: signed-in staff, as for saved requests (requestsAccess in voiceProxy.ts). Demo
 // guests never. Each staff member can have at most READS_PER_DAY forms read a day: reading is paid.
@@ -25,7 +26,7 @@ import { json, readBody } from './http.ts'
 import type { Access } from './requests.ts'
 
 export const READS_PER_DAY = 20
-const ROUTE = /^\/api\/forms(?:\/([^/]+)(?:\/(publish|retire))?)?\/?$/
+const ROUTE = /^\/api\/forms(?:\/([^/]+)(?:\/(publish|retire|pages\/(\d{1,2})))?)?\/?$/
 
 export const isFormsPath = (url: string) => ROUTE.test(url)
 
@@ -49,7 +50,8 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
   if (!actor) return json(res, 401, { error: 'Sign in to the staff console first' })
   const who = { id: actor.id, name: actor.name }
   const id = route[1] ? decodeURIComponent(route[1]) : undefined
-  const step = route[2]
+  const step = route[2]?.startsWith('pages/') ? 'pages' : route[2]
+  const pageNo = Number(route[3])
   const method = req.method ?? 'GET'
   const { store } = deps
 
@@ -97,12 +99,27 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
         files: checked.files.map((f) => ({ name: f.name, bytes: f.data.length })),
       }
       await store.put(record)
+      if (read.pages.length && record.form.pages?.length) await store.putPages(formId, read.pages.map((p) => ({ type: p.type, data: p.data })))
       console.info(`[forms] read in ${Date.now() - started} ms: ${record.form.fields.length} details, ${record.left.length} left out${deps.mock ? ' (practice)' : ''}`)
       return json(res, 201, { form: record })
     }
 
     const record = await store.get(id)
     if (!record) return json(res, 404, { error: 'No such form' })
+
+    if (step === 'pages') {
+      if (method !== 'GET') return json(res, 405, { error: 'GET only' })
+      const page = pageNo >= 1 && pageNo <= (record.form.pages?.length ?? 0) ? await store.page(id, pageNo) : undefined
+      if (!page) return json(res, 404, { error: 'No such page' })
+      res.statusCode = 200
+      res.setHeader('Content-Type', page.type)
+      // A form's pages never change: the browser may keep them for the session.
+      res.setHeader('Cache-Control', 'private, max-age=86400')
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      // A page drawn as SVG (the practice form) may never run anything.
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'")
+      return void res.end(page.data)
+    }
 
     if (step === 'publish' || step === 'retire') {
       if (method !== 'POST') return json(res, 405, { error: 'POST only' })

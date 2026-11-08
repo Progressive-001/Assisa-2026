@@ -4,6 +4,7 @@ import { display, needsCheck } from '../../features/request/fields'
 import { formatDateTime } from '../../lib/format'
 import type { AssistedRequest, FieldDef } from '../../types'
 import EditField from '../molecules/EditField'
+import RealForm from './RealForm'
 
 // The bank's own form, laid out like the paper original. The complaint form keeps the sections
 // Nigerian banks and the CBN ask for (customer details, complaint details, resolution,
@@ -126,6 +127,53 @@ export default function BankForm({ request, mode, onEdit }: Props) {
   const handwritten = (form.handwritten ?? []).filter((label) => !/signature|sign here|thumb ?print/i.test(label))
   const declare = LETTERS[complaint ? 3 : sections.length + (handwritten.length ? 1 : 0)]
 
+  const footer = (
+    <footer className="cf-foot">
+      Prepared with Assisa · {confirmed ? `confirmed by customer (version ${request.confirmedVersion})` : 'not yet confirmed'}
+      {!live && ` · ${printed ? `${printed.action === 'Reprinted the form' ? 'Reprinted' : 'Printed'} ${formatDateTime(printed.at)}` : 'Preview, not printed'}`} · Draft ID {request.id}
+      {synthetic && (
+        <>
+          <br />
+          PROTOTYPE: synthetic data. Not a real bank form.
+        </>
+      )}
+    </footer>
+  )
+
+  // The bank's own form, kept as page images: each answer is written in its box on the real pages.
+  if (form.pages?.length) {
+    return (
+      <article className={`cf cf-${mode} cf-real`} aria-label={`${form.name} form`}>
+        <RealForm
+          request={request}
+          form={form}
+          live={live}
+          canEdit={canEdit}
+          editing={editing}
+          onEditKey={(key) => setEditing((now) => (now === key ? null : key))}
+          stateOf={stateOf}
+          editor={(def) => (
+            <EditField
+              def={def}
+              id={`rf-${def.key}`}
+              value={request.values[def.key]?.value ?? ''}
+              onCommit={(value) => {
+                onEdit?.(def.key, value)
+                setEditing(null)
+              }}
+            />
+          )}
+        />
+        {live && (
+          <p className={`cf-confirm${confirmed ? ' is-on' : ''}`}>
+            {confirmed ? `✓ Confirmed by the customer on screen (version ${request.confirmedVersion})` : 'Not yet confirmed by the customer'}
+          </p>
+        )}
+        {footer}
+      </article>
+    )
+  }
+
   return (
     <article className={`cf cf-${mode}`} aria-label={complaint ? 'Customer complaint form' : `${form.name} form`}>
       <header className="cf-head">
@@ -215,16 +263,7 @@ export default function BankForm({ request, mode, onEdit }: Props) {
         </div>
       </section>
 
-      <footer className="cf-foot">
-        Prepared with Assisa · {confirmed ? `confirmed by customer (version ${request.confirmedVersion})` : 'not yet confirmed'}
-        {!live && ` · ${printed ? `${printed.action === 'Reprinted the form' ? 'Reprinted' : 'Printed'} ${formatDateTime(printed.at)}` : 'Preview, not printed'}`} · Draft ID {request.id}
-        {synthetic && (
-          <>
-            <br />
-            PROTOTYPE: synthetic data. Not a real bank form.
-          </>
-        )}
-      </footer>
+      {footer}
     </article>
   )
 }

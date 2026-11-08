@@ -444,6 +444,85 @@ button.fm-row:hover {
   gap: 8px;
 }
 
+/* Where each answer goes: the real pages, with every box outlined, to drag into place */
+.pe-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 18px;
+  padding-top: 14px;
+}
+.pe-box {
+  position: absolute;
+  border: 2px solid #7a8f00;
+  border-radius: 3px;
+  background: rgba(200, 214, 0, 0.14);
+  touch-action: none;
+}
+.pe-box.is-staff {
+  border-color: #007c8c;
+  background: rgba(0, 124, 140, 0.1);
+}
+.pe-box.is-part,
+.pe-box.is-tick {
+  border-style: dashed;
+}
+.pe-box.is-movable {
+  cursor: move;
+}
+.pe-box.is-moving {
+  box-shadow: 0 0 0 3px rgba(122, 143, 0, 0.35);
+}
+.pe-label {
+  position: absolute;
+  left: -2px;
+  bottom: 100%;
+  max-width: 260px;
+  padding: 1px 5px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #fff;
+  background: #4d5c00;
+  border-radius: 3px 3px 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.pe-box.is-staff .pe-label {
+  background: #006370;
+}
+.pe-box.is-tick .pe-label {
+  display: none;
+}
+.pe-box.is-tick:hover .pe-label {
+  display: block;
+}
+.pe-size {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  border: 2px solid #4d5c00;
+  border-radius: 2px;
+  cursor: nwse-resize;
+}
+.pe-lost {
+  margin-top: 14px;
+}
+.pe-lost ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+.pe-lost li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 @media (max-width: 760px) {
   .fm-drop {
     grid-template-columns: 1fr;
