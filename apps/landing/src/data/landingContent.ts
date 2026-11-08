@@ -20,7 +20,7 @@ export const STEPS: Step[] = [
   {
     n: '02',
     tab: 'Explain',
-    tabText: 'The customer speaks or types naturally. No form, no jargon.',
+    tabText: 'The customer speaks or types naturally, in plain words.',
     title: 'Explain, in the customer’s own words',
     body: '“₦50,000 was deducted from my account yesterday and I don’t know why.” That is enough to start, and the customer can pause, listen back, or switch to typing without restarting.',
     never: 'Ask for a PIN or password. Customers are reminded never to say one aloud.',

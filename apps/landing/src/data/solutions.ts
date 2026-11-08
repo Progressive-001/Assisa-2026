@@ -115,7 +115,7 @@ export const SOLUTIONS: Solution[] = [
     name: 'Government',
     status: 'Planned',
     blurb: 'Applications, certificates and public complaints',
-    headline: 'Public services, without the forms in the way.',
+    headline: 'Public services, with forms anyone can fill.',
     lede: 'A citizen explains what they need at a service counter. Assisa prepares the application or request in the agency’s required format, read back for the citizen to confirm.',
     said: 'I need a copy of my birth certificate for my daughter’s school.',
     fields: [

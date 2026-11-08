@@ -6,7 +6,7 @@ export default function StatementBand() {
       <div className="wrap">
         <p className="statement-pre">Every form a customer struggles with costs you time, errors and trust.</p>
         <blockquote className="statement-q">
-          Why should the customer have to fill <em>this form</em> at all?
+          Why should filling in <em>this form</em> be the hard part?
         </blockquote>
       </div>
     </section>

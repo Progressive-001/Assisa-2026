@@ -12,7 +12,7 @@ const STEPS = [
     n: '01',
     label: 'Speak',
     title: 'The customer explains, in their own words',
-    body: 'By voice, text or with staff help. No form, no jargon.',
+    body: 'By voice, text or with staff help, in plain words.',
     accent: '228, 242, 34',
   },
   {
