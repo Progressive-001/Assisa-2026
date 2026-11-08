@@ -34,6 +34,27 @@ export function written(def: FieldDef, v?: FieldValue): string {
   return display(def, v)
 }
 
+/** An answer as written in letter cells, one to a cell: capitals (an email as it is), a date or a
+ *  number as its digits only (12031990 in DD MM YYYY cells). */
+export function inCells(def: FieldDef, text: string, cells: number): string {
+  if (def.kind === 'date') {
+    const digits = text.replace(/\D/g, '')
+    return cells === 6 && digits.length === 8 ? digits.slice(0, 4) + digits.slice(6) : digits
+  }
+  if (def.kind === 'phone' || def.kind === 'account') return text.replace(/\s/g, '')
+  if (def.kind === 'email') return text.trim()
+  return text.trim().toUpperCase()
+}
+
+const sameWords = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `
+
+/** The options to tick for an answer: the one chosen, or every one named ("Savings and Current"). */
+export function tickedFor(ticks: Record<string, unknown>, value: string): string[] {
+  if (value in ticks) return [value]
+  const said = sameWords(value)
+  return Object.keys(ticks).filter((o) => sameWords(o).trim() && said.includes(sameWords(o)))
+}
+
 /** A name split into the form's name boxes: first name first, surname last, the rest between. */
 export function nameParts(name: string): Record<'first' | 'surname' | 'other', string> {
   const words = name.trim().split(/\s+/).filter(Boolean)

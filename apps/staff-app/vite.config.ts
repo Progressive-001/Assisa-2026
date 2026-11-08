@@ -22,9 +22,9 @@ export default defineConfig(({ mode }) => {
     // Private listening runs in a Web Worker that loads code on demand, which needs ES-module workers.
     worker: { format: 'es' },
     // Prebundling the model runtime breaks its WebAssembly loading in dev.
-    // pdf.js is loaded only when a PDF form is chosen. Found that late, Vite rebuilds its cache and
+    // pdf.js and Tesseract are loaded only when a form is uploaded. Found that late, Vite rebuilds its cache and
     // refuses the first load, so the PDF couldn't be opened. Bundle it at the start instead.
-    optimizeDeps: { exclude: ['@huggingface/transformers'], include: ['pdfjs-dist'] },
+    optimizeDeps: { exclude: ['@huggingface/transformers'], include: ['pdfjs-dist', 'tesseract.js'] },
     server: {
       headers: ISOLATION,
       // 5174 so it can run beside the landing site (5173); the landing "Sign in" link points here in dev.

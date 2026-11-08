@@ -1,0 +1,198 @@
+// Where each answer goes on a real form's page: found on the page itself (lines, boxes, letter cells,
+// tick squares) and matched to each box's printed label, never just the reading service's guess.
+import { describe, expect, it } from 'vitest'
+import { anchor, findSpots, layoutFrom, type Found, type Layout, type Spot, type Word } from '../../src/features/forms/layout'
+import { normalise, type RawField, type RawForm } from '../../src/features/forms/normalise'
+import { inCells, tickedFor } from '../../src/features/forms/realPage'
+import type { Box, FieldDef } from '../../src/types'
+
+// ── A page drawn in memory, white, with black ink ──
+
+const W = 800
+const H = 1000
+function page() {
+  const data = new Uint8ClampedArray(W * H * 4).fill(255)
+  const ink = (x0: number, y0: number, x1: number, y1: number) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) data.fill(0, (y * W + x) * 4, (y * W + x) * 4 + 3)
+  }
+  const outline = (x0: number, y0: number, x1: number, y1: number) => {
+    ink(x0, y0, x1, y0 + 1)
+    ink(x0, y1 - 1, x1, y1)
+    ink(x0, y0, x0 + 1, y1)
+    ink(x1 - 1, y0, x1, y1)
+  }
+  return { img: { data, width: W, height: H }, ink, outline }
+}
+const near = (b: Box, x: number, y: number) => Math.abs(b.x - x / W) < 0.01 && Math.abs(b.y - y / H) < 0.01
+
+describe('finding the places to write on a page', () => {
+  it('a box, a tick square, a row of letter cells, and a line after its label', () => {
+    const { img, ink, outline } = page()
+    outline(100, 100, 500, 140) // a box to write in
+    outline(100, 200, 118, 218) // a tick square
+    for (let i = 0; i < 6; i++) outline(100 + i * 24, 300, 124 + i * 24, 324) // six letter cells, sharing walls
+    ink(100, 420, 160, 432) // a label…
+    ink(100, 440, 600, 441) // …above the start of its line
+    const spots = findSpots(img)
+    const of = (kind: Spot['kind']) => spots.filter((s) => s.kind === kind)
+    expect(of('box').some((s) => near(s.box, 102, 102))).toBe(true)
+    expect(of('tick').some((s) => near(s.box, 102, 202))).toBe(true)
+    const comb = of('comb')
+    expect(comb).toHaveLength(1)
+    expect(comb[0].cells).toHaveLength(6)
+    // The writing goes above the line, after the label.
+    const line = of('line')
+    expect(line).toHaveLength(1)
+    expect(line[0].box.x).toBeGreaterThan(160 / W)
+    expect(line[0].box.y + line[0].box.h).toBeLessThanOrEqual(440 / H)
+  })
+
+  it('the hole in a letter is not a tick square; a thick bar is not a line', () => {
+    const { img, ink } = page()
+    // A ring (like an "o"): round inside, so not a box.
+    for (let y = 0; y < 30; y++) for (let x = 0; x < 30; x++) {
+      const d = Math.hypot(x - 15, y - 15)
+      if (d > 9 && d < 15) ink(300 + x, 300 + y, 300 + x, 300 + y)
+    }
+    ink(100, 600, 700, 630) // a coloured header bar
+    expect(findSpots(img)).toEqual([])
+  })
+
+  it('two rows of cells, the second wrapping under a label, are one place', () => {
+    const { img, outline } = page()
+    for (let i = 0; i < 4; i++) outline(300 + i * 24, 300, 324 + i * 24, 324)
+    for (let i = 0; i < 8; i++) outline(204 + i * 24, 330, 228 + i * 24, 354)
+    const comb = findSpots(img).filter((s) => s.kind === 'comb')
+    expect(comb).toHaveLength(1)
+    expect(comb[0].cells).toHaveLength(12)
+  })
+})
+
+// ── Matching each box to its place ──
+
+const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h })
+const word = (text: string, b: Box): Word => ({ text, box: b })
+const spot = (kind: Spot['kind'], b: Box, cells?: number): Spot => ({ kind, box: b, ...(cells ? { cells: Array.from({ length: cells }, (_, i) => box(b.x + (i * b.w) / cells, b.y, b.w / cells, b.h)) } : {}) })
+const found = (label: string, kind: string, more: Partial<Found> = {}): Found => ({ label, printed_text: label, kind, options: [], page: 1, box: null, option_boxes: [], ...more })
+const on = (layout: Layout, list: Found[]) => {
+  anchor(list, [{ layout, ratio: 1.4 }])
+  return list
+}
+
+describe('each box in the place its label says', () => {
+  it('a row of cells under its label, whatever the guess said', () => {
+    const cells = spot('comb', box(0.55, 0.3, 0.3, 0.02), 11)
+    const [mobile] = on({ words: [word('Mobile Number', box(0.55, 0.28, 0.12, 0.012))], spots: [cells, spot('comb', box(0.55, 0.4, 0.3, 0.02), 11)] }, [found('Mobile number', 'phone', { printed_text: 'Mobile Number', box: box(0.5, 0.4, 0.3, 0.03) })])
+    expect(mobile.box).toEqual(cells.box)
+    expect(mobile.cells).toHaveLength(11)
+  })
+
+  it('the same label printed three times: each box takes its own, in the order they are printed', () => {
+    const label = 'Please indicate account number'
+    const ys = [0.3, 0.45, 0.6]
+    const layout: Layout = { words: ys.map((y) => word(label, box(0.18, y, 0.22, 0.009))), spots: ys.map((y) => spot('comb', box(0.11, y + 0.02, 0.34, 0.017), 14)) }
+    // Guesses a section off, as the reading service's can be.
+    const list = on(layout, ['Main', 'Linked', 'Dollar'].map((n, i) => found(`${n} account number`, 'account', { printed_text: label, box: box(0.06, ys[(i + 1) % 3], 0.37, 0.03) })))
+    expect(list.map((f) => f.box!.y)).toEqual([0.32, 0.47, 0.62])
+  })
+
+  it('a label printed on its own wins over the same word inside another (“Address”, “E-mail Address”)', () => {
+    const layout: Layout = {
+      words: [word('Address', box(0.55, 0.4, 0.06, 0.01)), word('E-mail', box(0.55, 0.59, 0.05, 0.01)), word('Address', box(0.61, 0.59, 0.06, 0.01))],
+      spots: [spot('comb', box(0.54, 0.42, 0.39, 0.05), 45), spot('comb', box(0.54, 0.61, 0.39, 0.036), 30)],
+    }
+    const [address, email] = on(layout, [found('Address', 'address', { box: box(0.52, 0.56, 0.4, 0.08) }), found('E-mail address', 'email', { printed_text: 'E-mail Address' })])
+    expect(address.box!.y).toBe(0.42)
+    expect(email.box!.y).toBe(0.61)
+  })
+
+  it('a line after its label, and one split between two labels', () => {
+    const layout: Layout = {
+      words: [word('Telephone (Home)', box(0.06, 0.67, 0.11, 0.01)), word('Mobile', box(0.28, 0.67, 0.04, 0.01))],
+      spots: [spot('line', box(0.17, 0.665, 0.1, 0.02)), spot('line', box(0.32, 0.665, 0.17, 0.02)), spot('line', box(0.1, 0.71, 0.4, 0.02))],
+    }
+    const [home, mobile] = on(layout, [found('Telephone (home)', 'phone', { printed_text: 'Telephone (Home)' }), found('Mobile', 'phone')])
+    expect(home.box!.x).toBe(0.17)
+    expect(mobile.box!.x).toBe(0.32)
+  })
+
+  it('each option’s tick square: beside its words, or just above them', () => {
+    const layout: Layout = {
+      words: [
+        word('Gender:', box(0.05, 0.47, 0.05, 0.01)),
+        word('Male', box(0.12, 0.47, 0.03, 0.01)),
+        word('Female', box(0.18, 0.47, 0.04, 0.01)),
+        word('MasterCard Verve', box(0.4, 0.47, 0.1, 0.01)),
+        word('Verve', box(0.55, 0.47, 0.04, 0.01)),
+        word('<1yr', box(0.7, 0.5, 0.03, 0.01)),
+      ],
+      spots: [spot('tick', box(0.152, 0.466, 0.012, 0.012)), spot('tick', box(0.222, 0.466, 0.012, 0.012)), spot('tick', box(0.503, 0.466, 0.012, 0.012)), spot('tick', box(0.593, 0.466, 0.012, 0.012)), spot('tick', box(0.705, 0.48, 0.012, 0.012))],
+    }
+    const [gender, card, years] = on(layout, [
+      found('Gender', 'choice', { printed_text: 'Gender:', options: ['Male', 'Female'] }),
+      found('Card', 'choice', { printed_text: 'Card', options: ['MasterCard Verve', 'Verve'] }),
+      found('Years', 'choice', { printed_text: 'Years', options: ['<1yr'] }),
+    ])
+    const tick = (f: Found, o: string) => f.option_boxes.find((b) => b.option === o)?.x
+    expect([tick(gender, 'Male'), tick(gender, 'Female')]).toEqual([0.152, 0.222])
+    expect([tick(card, 'MasterCard Verve'), tick(card, 'Verve')]).toEqual([0.503, 0.593])
+    expect(tick(years, '<1yr')).toBe(0.705)
+  })
+
+  it('a photo has no words: the guess moves onto the place it overlaps', () => {
+    const line = spot('line', box(0.2, 0.3, 0.4, 0.02))
+    const [occupation] = on({ words: [], spots: [line, spot('line', box(0.2, 0.5, 0.4, 0.02))] }, [found('Occupation', 'text', { box: box(0.25, 0.295, 0.3, 0.03) })])
+    expect(occupation.box).toEqual(line.box)
+  })
+
+  it('a label that isn’t on the page, and no place under the guess: the guess stays', () => {
+    const [f] = on({ words: [word('Branch', box(0.1, 0.1, 0.05, 0.01))], spots: [] }, [found('Occupation', 'text', { box: box(0.25, 0.3, 0.3, 0.03) })])
+    expect(f.box).toEqual(box(0.25, 0.3, 0.3, 0.03))
+  })
+})
+
+describe('what the browser sends is checked', () => {
+  it('only known kinds, boxes on the page, and not too many', () => {
+    const layout = layoutFrom({
+      spots: [{ kind: 'line', box: box(0.1, 0.1, 0.3, 0.02) }, { kind: 'script', box: box(0.1, 0.1, 0.3, 0.02) }, { kind: 'box', box: box(1.2, 0.1, 0.3, 0.02) }, ...Array(600).fill({ kind: 'tick', box: box(0.5, 0.5, 0.01, 0.01) })],
+      words: [{ text: 'Name\u0000<b>', box: box(0.1, 0.1, 0.05, 0.01) }, { text: 42, box: box(0.1, 0.1, 0.05, 0.01) }],
+    })
+    expect(layout?.spots[0]).toEqual({ kind: 'line', box: box(0.1, 0.1, 0.3, 0.02) })
+    expect(layout?.spots.length).toBeLessThanOrEqual(500)
+    expect(layout?.spots.some((s) => s.box.x > 1)).toBe(false)
+    expect(layout?.words).toEqual([{ text: 'Name <b>', box: box(0.1, 0.1, 0.05, 0.01) }])
+    expect(layoutFrom('nonsense')).toBeUndefined()
+  })
+})
+
+describe('on the form', () => {
+  const raw = (fields: Partial<RawField>[]): RawForm => ({
+    form_name: 'Debit card', institution: null, summary: 'A test.', readable: true, problems: [], identity_needed: false, identity_reason: null,
+    sections: [{ title: 'Details', fields: fields.map((f) => ({ label: 'x', printed_text: '', kind: 'text', who_fills: 'customer', sensitive: 'none', required: true, options: [], question: '', simpler: '', ask_for: null, page: 1, box: null, option_boxes: [], ...f }) as RawField) }],
+  })
+
+  it('letter cells and every option’s square are kept with the detail', () => {
+    const layout: Layout = {
+      words: [word('Mobile Number', box(0.55, 0.28, 0.12, 0.012)), word('Account type', box(0.1, 0.1, 0.1, 0.01)), word('Savings', box(0.1, 0.12, 0.05, 0.01)), word('Current', box(0.2, 0.12, 0.05, 0.01))],
+      spots: [spot('comb', box(0.55, 0.3, 0.3, 0.02), 11), spot('tick', box(0.152, 0.119, 0.012, 0.012)), spot('tick', box(0.252, 0.119, 0.012, 0.012))],
+    }
+    const r = normalise(raw([{ label: 'Mobile number', printed_text: 'Mobile Number', kind: 'phone' }, { label: 'Account type', printed_text: 'Account type', kind: 'multi_choice', options: ['Savings', 'Current'] }]), 'x', [{ w: 1000, h: 1400, layout }])
+    if (!r.ok) throw new Error(r.problems.join())
+    expect(r.form.pages).toEqual([{ w: 1000, h: 1400 }])
+    expect(r.form.fields.find((d) => d.key === 'phone')?.place?.cells).toHaveLength(11)
+    expect(Object.keys(r.form.fields.find((d) => d.key === 'accountType')?.place?.ticks ?? {})).toEqual(['Savings', 'Current'])
+  })
+
+  it('an answer written one letter to a cell, and the squares ticked for it', () => {
+    const def = (kind: FieldDef['kind']) => ({ key: 'k', label: 'K', kind, route: 'ai', required: true, critical: false }) as FieldDef
+    expect(inCells(def('date'), '12/03/1990', 8)).toBe('12031990')
+    expect(inCells(def('date'), '12/03/1990', 6)).toBe('120390')
+    expect(inCells(def('phone'), '0803 123 4567', 11)).toBe('08031234567')
+    expect(inCells(def('text'), 'Ada Eze', 15)).toBe('ADA EZE')
+    expect(inCells(def('email'), 'ada@mail.com', 30)).toBe('ada@mail.com')
+    const ticks = { Savings: box(0, 0, 0.01, 0.01), Current: box(0, 0, 0.01, 0.01) }
+    expect(tickedFor(ticks, 'Current')).toEqual(['Current'])
+    expect(tickedFor(ticks, 'Savings and current, please')).toEqual(['Savings', 'Current'])
+    expect(tickedFor(ticks, 'Neither')).toEqual([])
+  })
+})

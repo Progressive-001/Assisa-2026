@@ -162,6 +162,15 @@ describe('the real form’s pages', () => {
     const unsized = uploadsFrom({ files: [file('p.png', 'image/png', png())] })
     expect(unsized.ok && unsized.files[0].size).toBeUndefined()
   })
+
+  it('a page’s layout (where to write, where each word is) comes with it, checked', () => {
+    const layout = { spots: [{ kind: 'line', box: { x: 0.1, y: 0.1, w: 0.3, h: 0.02 } }, { kind: 'evil', box: { x: 0.1, y: 0.1, w: 0.3, h: 0.02 } }], words: [{ text: 'Branch', box: { x: 0.05, y: 0.1, w: 0.04, h: 0.01 } }] }
+    const sized = uploadsFrom({ files: [{ ...file('p.png', 'image/png', png()), w: 1200, h: 1700, layout }] })
+    expect(sized.ok && sized.files[0].layout).toEqual({ spots: [layout.spots[0]], words: layout.words })
+    // Only a page kept as an image has one.
+    const unsized = uploadsFrom({ files: [{ ...file('p.png', 'image/png', png()), layout }] })
+    expect(unsized.ok && unsized.files[0].layout).toBeUndefined()
+  })
 })
 
 describe('publishing, and requests on the form', () => {

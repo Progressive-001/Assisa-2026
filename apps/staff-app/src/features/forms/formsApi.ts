@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react'
 import { registerForms } from '../../data/forms'
 import type { Staff, Workflow } from '../../types'
 import { guestHeaders } from '../guest/guest'
+import type { Layout } from './layout'
 import type { LeftOut, FormEdit } from './normalise'
 
 export type FormStatus = 'draft' | 'published' | 'retired'
@@ -114,7 +115,7 @@ export function pageUrl(staff: Staff, formId: string, n: number): Promise<string
 }
 
 /** A file ready to send: a page image comes with its size in pixels. */
-export type Prepared = { name: string; type: string; data: string; w?: number; h?: number }
+export type Prepared = { name: string; type: string; data: string; w?: number; h?: number; layout?: Layout }
 
 export async function readUploadedForm(staff: Staff, files: Prepared[]): Promise<FormRecord> {
   const got = await call<{ form: FormRecord }>(staff, '/read', { method: 'POST', body: JSON.stringify({ files }) })

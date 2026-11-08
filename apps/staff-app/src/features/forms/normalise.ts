@@ -11,6 +11,7 @@
 // - A question that mentions a secret, holds long numbers, a link, or "AI" is replaced by a plain one.
 
 import type { Box, FieldDef, FieldKind, Place, Workflow } from '../../types.ts'
+import { anchor, type Layout } from './layout.ts'
 
 // ── What the reading service returns ──
 
@@ -35,6 +36,8 @@ export type RawField = {
   box: Box | null
   /** For tick boxes: where each printed option's tick square is. */
   option_boxes: (Box & { option: string })[]
+  /** A row of letter cells (set here from the page, never by the reading): one letter in each. */
+  cells?: Box[]
 }
 
 export type RawForm = {
@@ -188,6 +191,7 @@ const sameOption = (a: string, b: string) => a.toLowerCase().replace(/[^a-z0-9]/
 function placeOf(f: RawField, pages: number, options?: string[]): Place | undefined {
   if (!f.box || f.page < 1 || f.page > pages) return undefined
   const place: Place = { page: f.page, box: f.box }
+  if (f.cells?.length) place.cells = f.cells
   if (options && f.option_boxes.length) {
     const ticks: Record<string, Box> = {}
     for (const o of options) {
@@ -232,10 +236,14 @@ function rawField(v: unknown): RawField | undefined {
  * `pages`: the real form's pages kept as images (their size in pixels), so each answer can be
  * written in its own box on them. None: Assisa's own layout is used (a Word document).
  */
-export function normalise(raw: unknown, id: string, pages: { w: number; h: number }[] = []): Reading {
+export function normalise(raw: unknown, id: string, pageList: { w: number; h: number; layout?: Layout }[] = []): Reading {
   if (!plain(raw)) return { ok: false, problems: ['The form could not be read.'] }
   const problems = (Array.isArray(raw.problems) ? raw.problems : []).map((p) => clean(p, 200)).filter(Boolean).slice(0, 5)
   const sectionsIn = (Array.isArray(raw.sections) ? raw.sections : []).filter(plain).slice(0, 20)
+  const pages = pageList.map(({ w, h }) => ({ w, h }))
+  // Every box, read; then each put in its place on the page from what is printed there (layout.ts).
+  const read = sectionsIn.map((s) => (Array.isArray(s.fields) ? s.fields : []).map(rawField).filter((f): f is RawField => !!f))
+  if (pageList.some((p) => p.layout)) anchor(read.flat(), pageList.map((p) => ({ layout: p.layout, ratio: p.h / p.w })))
 
   const fields: FieldDef[] = []
   const sections: { title: string; keys: string[] }[] = []
@@ -256,12 +264,11 @@ export function normalise(raw: unknown, id: string, pages: { w: number; h: numbe
     return key
   }
 
-  for (const s of sectionsIn) {
+  for (const [si, s] of sectionsIn.entries()) {
     const title = clean(s.title, 60) || 'Details'
     const aboutOther = OTHER_PERSON.test(title)
     const keys: string[] = []
-    for (const f of (Array.isArray(s.fields) ? s.fields : []).map(rawField)) {
-      if (!f) continue
+    for (const f of read[si]) {
       // A filled-in value (a long number) where a label should be: never kept.
       if (/\d{6,}/.test(f.label)) {
         notes.push('A box looked filled in, so it was left out. Please upload a blank form.')
@@ -335,7 +342,9 @@ export function normalise(raw: unknown, id: string, pages: { w: number; h: numbe
           if (!def.required && f.ask_for && sayable(f.ask_for, false)) def.askFor = f.ask_for
         }
       }
-      const place = pages.length ? placeOf(f, pages.length, def.options) : undefined
+      // Several may be ticked: each option keeps its square, and every one the customer names is ticked.
+      const ticked = def.options ?? (f.kind === 'multi_choice' ? cleanOptions(f.options) : undefined)
+      const place = pages.length ? placeOf(f, pages.length, ticked?.length ? ticked : undefined) : undefined
       if (place) {
         def.place = place
         const part = key === 'customerName' ? partOf(f.label) : undefined
@@ -423,9 +432,11 @@ export function applyEdit(form: Workflow, edit: unknown): { ok: true; form: Work
     const page = typeof p.page === 'number' && Number.isInteger(p.page) ? p.page : 0
     const box = boxOf(p.box)
     if (!form.pages?.length || page < 1 || page > form.pages.length || !box) return { ok: false, error: 'That isn’t a place on the form’s pages' }
-    const ticks = plain(p.ticks) ? Object.fromEntries(Object.entries(p.ticks).flatMap(([o, b]) => (def.options?.includes(o) && boxOf(b) ? [[o, boxOf(b)!]] : []))) : undefined
+    const known = new Set([...(def.options ?? []), ...Object.keys(def.place?.ticks ?? {})])
+    const ticks = plain(p.ticks) ? Object.fromEntries(Object.entries(p.ticks).flatMap(([o, b]) => (known.has(o) && boxOf(b) ? [[o, boxOf(b)!]] : []))) : undefined
+    const cells = Array.isArray(p.cells) ? p.cells.slice(0, 80).map(boxOf).filter((c): c is Box => !!c) : undefined
     const parts = Array.isArray(p.parts) ? p.parts.flatMap((q) => (plain(q) && ['surname', 'first', 'other'].includes(String(q.part)) && boxOf(q.box) ? [{ part: q.part as 'surname' | 'first' | 'other', box: boxOf(q.box)! }] : [])) : undefined
-    def.place = { page, box, ...(ticks && Object.keys(ticks).length ? { ticks } : {}), ...(parts?.length ? { parts } : {}) }
+    def.place = { page, box, ...(cells?.length ? { cells } : {}), ...(ticks && Object.keys(ticks).length ? { ticks } : {}), ...(parts?.length ? { parts } : {}) }
     const fields = [...form.fields]
     fields[at] = def
     return { ok: true, form: { ...form, fields } }

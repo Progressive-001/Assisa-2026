@@ -16,7 +16,14 @@ const boxOfPart = (place: Place, part: Part): Box =>
   part === 'box' ? place.box : part.startsWith('tick:') ? place.ticks![part.slice(5)] : place.parts![Number(part.slice(5))].box
 
 function withPart(place: Place, part: Part, box: Box): Place {
-  if (part === 'box') return { ...place, box }
+  if (part === 'box') {
+    // Letter cells move with their box; a box made another size is written in plainly.
+    const { cells, ...rest } = place
+    if (!cells || box.w !== place.box.w || box.h !== place.box.h) return { ...rest, box }
+    const dx = box.x - place.box.x
+    const dy = box.y - place.box.y
+    return { ...rest, box, cells: cells.map((c) => ({ ...c, x: r4(c.x + dx), y: r4(c.y + dy) })) }
+  }
   if (part.startsWith('tick:')) return { ...place, ticks: { ...place.ticks, [part.slice(5)]: box } }
   const i = Number(part.slice(5))
   return { ...place, parts: place.parts!.map((p, j) => (j === i ? { ...p, box } : p)) }
