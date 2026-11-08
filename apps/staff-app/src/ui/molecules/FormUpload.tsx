@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { useStore } from '../../app/store'
 import { FormsError, placeForm, readUploadedForm, type FormRecord } from '../../features/forms/formsApi'
 import type { Spot } from '../../features/forms/layout'
-import { ACCEPT, closeReader, prepare, warmReader } from '../../features/forms/prepare'
+import { ACCEPT, closeReader, prepare, warmUp } from '../../features/forms/prepare'
 
 /** What Assisa does with an upload. The page's lines and boxes are found here in the browser while
  *  Assisa reads the questions, at the same time; then each answer is put in its box. */
@@ -27,9 +27,9 @@ export default function FormUpload({ onRead }: { onRead: (record: FormRecord) =>
   const [now, setNow] = useState(() => Date.now())
   const [error, setError] = useState<{ message: string; problems: string[] } | null>(null)
 
-  // The page readers take several seconds to get ready: start while staff choose the file.
+  // Get the PDF opener while staff choose the file (the page readers come only if a page needs them).
   useEffect(() => {
-    void warmReader()
+    warmUp()
     return () => void closeReader()
   }, [])
 

@@ -75,6 +75,7 @@ export default function PlaceEditor({ form, editable, onPlace }: Props) {
     setMoving(null)
   }
 
+  const numbers = new Map(form.fields.map((f, i) => [f.key, i + 1]))
   const rect = (def: FieldDef, part: Part, box: Box, label: string, kind: string) => (
     <div
       key={`${def.key}-${part}`}
@@ -85,6 +86,7 @@ export default function PlaceEditor({ form, editable, onPlace }: Props) {
       onPointerUp={() => void end(def)}
       title={editable ? `${label}: drag to move` : label}
     >
+      {!part.startsWith('tick:') && <span className="pe-n" aria-hidden="true">{numbers.get(def.key)}</span>}
       <span className="pe-label">{label}</span>
       {editable && !part.startsWith('tick:') && <span className="pe-size" aria-hidden="true" onPointerDown={(e) => start(e, def, part, true)} />}
     </div>
