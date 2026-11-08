@@ -1,6 +1,7 @@
-import { LOW_CONFIDENCE, WORKFLOW } from '../../data/workflow'
+import { LOW_CONFIDENCE } from '../../data/workflow'
+import { formOf } from '../../data/forms'
 import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
-import { describe } from '../assistant/understand'
+import { formatDate, formatMoney } from '../../lib/format'
 
 export const sourceLabel = (source: FieldValue['source']) =>
   ({ customer: 'Customer said', 'ai-inferred': 'Assisa understood', staff: 'Staff entered', system: 'System' })[source]
@@ -9,7 +10,9 @@ export const sourceLabel = (source: FieldValue['source']) =>
 export const display = (def: FieldDef, v?: FieldValue) => {
   if (v?.skipped) return 'Not provided'
   if (!v || v.value === '') return ''
-  return describe(def.key, v.value)
+  if (def.kind === 'money') return formatMoney(v.value)
+  if (def.kind === 'date') return formatDate(v.value)
+  return v.value
 }
 
 /** Mark a critical detail that changed after it was first given, so the read-back asks the
@@ -26,8 +29,9 @@ export const needsCheck = (def: FieldDef, v?: FieldValue) =>
 
 /** What stops a request going to the customer for confirmation. */
 export function blockers(request: AssistedRequest) {
-  const missing = WORKFLOW.fields.filter((f) => f.required && !request.values[f.key]?.value)
-  const unsure = WORKFLOW.fields.filter((f) => needsCheck(f, request.values[f.key]))
+  const { fields } = formOf(request)
+  const missing = fields.filter((f) => f.required && !request.values[f.key]?.value)
+  const unsure = fields.filter((f) => needsCheck(f, request.values[f.key]))
   return { missing, unsure }
 }
 

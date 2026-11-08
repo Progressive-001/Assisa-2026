@@ -1,0 +1,150 @@
+import { useState } from 'react'
+import { useStore } from '../../app/store'
+import { editForm, FORM_STATUS, FormsError, publishForm, removeForm, retireForm } from '../../features/forms/formsApi'
+import type { FormEdit } from '../../features/forms/normalise'
+import { formatDateTime } from '../../lib/format'
+import type { AssistedRequest } from '../../types'
+import BankForm from '../organisms/BankForm'
+import FormQuestionCard from '../molecules/FormQuestionCard'
+
+// One form, as Assisa set it up from the upload: every question she will ask, in the form's order;
+// what she left out, and why; the paper form; and, for a draft, one button to publish it.
+export default function FormScreen({ id }: { id: string }) {
+  const { session, forms, go, startRequest } = useStore()
+  const record = forms.find((r) => r.form.id === id)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const [confirmRemove, setConfirmRemove] = useState(false)
+
+  if (!record || !session) {
+    return (
+      <div className="panel">
+        <h2>Form not found</h2>
+        <p className="muted">It may have been removed.</p>
+        <button type="button" className="link" onClick={() => go({ name: 'forms' })}>← Back to forms</button>
+      </div>
+    )
+  }
+  const { form, status } = record
+  const draft = status === 'draft'
+  const asked = form.fields.filter((f) => f.route !== 'staff-only')
+  const staffOnly = form.fields.filter((f) => f.route === 'staff-only')
+  const sections = form.sections?.length ? form.sections : [{ title: 'Questions', keys: form.fields.map((f) => f.key) }]
+  const numbers = new Map(form.fields.map((f, i) => [f.key, i + 1]))
+
+  const act = async (run: () => Promise<unknown>) => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await run()
+    } catch (e) {
+      setError(e instanceof FormsError ? e.message : 'That didn’t work. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const edit = async (change: FormEdit): Promise<string | undefined> => {
+    try {
+      await editForm(session, form.id, change)
+      return undefined
+    } catch (e) {
+      return e instanceof FormsError ? e.message : 'That didn’t work. Please try again.'
+    }
+  }
+  // The paper form, empty, as it will print.
+  const preview = {
+    id: 'AR-PREVIEW', workflowId: form.id, branch: session.branch, staffName: session.name, createdAt: record.uploadedAt, status: 'draft', phase: 'greet', asking: null, chat: [],
+    notice: null, identity: { state: 'not-checked' }, narrative: '', quarantined: 0, values: {}, version: 0, confirmedVersion: null, handoff: 'print', idempotencyKey: 'preview', audit: [],
+  } as AssistedRequest
+
+  return (
+    <>
+      <button type="button" className="link back" onClick={() => go({ name: 'forms' })}>← Forms</button>
+      <header className="top">
+        <div>
+          <p className="mono">{(form.institution ?? 'Uploaded form').toUpperCase()} · UPLOADED {formatDateTime(record.uploadedAt).toUpperCase()}</p>
+          <h1>{form.name}</h1>
+          <p className="muted">{form.summary}</p>
+        </div>
+        <span className={`badge fm-st-${status}`} title={FORM_STATUS[status].hint}><i />{FORM_STATUS[status].label}</span>
+      </header>
+
+      {record.reading.practice && (
+        <p className="alert alert-warn small" role="note"><span><b>Practice mode.</b> Nothing was read or paid for: this is the synthetic account opening form, set up by the same rules as a real upload.</span></p>
+      )}
+
+      <section className="fm-facts" aria-label="This form at a glance">
+        <div><strong>{asked.length}</strong><span>questions Assisa asks</span></div>
+        <div><strong>{form.handwritten?.length ?? 0}</strong><span>filled in by hand at the counter</span></div>
+        <div><strong>{staffOnly.length}</strong><span>filled in by the staff member</span></div>
+        <div><strong>{form.identityRequired ? 'Yes' : 'No'}</strong><span>bank identity check first</span></div>
+      </section>
+
+      {(record.left.length > 0 || record.notes.length > 0) && (
+        <section className="panel fm-left">
+          <h2>Left out, on purpose</h2>
+          {record.left.length > 0 && (
+            <ul>
+              {record.left.map((l) => (
+                <li key={`${l.label}${l.why}`}><b>{l.label}</b> <span className="muted">{l.why}</span></li>
+              ))}
+            </ul>
+          )}
+          {record.notes.length > 0 && (
+            <ul className="fm-notes">
+              {record.notes.map((n) => <li key={n} className="small muted">{n}</li>)}
+            </ul>
+          )}
+        </section>
+      )}
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>The questions, in the form’s order</h2>
+          {draft && <span className="small muted">Change any wording before you publish</span>}
+        </div>
+        {sections.map((s) => (
+          <div key={s.title} className="fq-section">
+            <h3 className="mono">{s.title.toUpperCase()}</h3>
+            <ol className="fq-list">
+              {s.keys.map((k) => {
+                const def = form.fields.find((f) => f.key === k)
+                return def ? <FormQuestionCard key={k} def={def} n={numbers.get(k) ?? 0} editable={draft} onEdit={edit} /> : null
+              })}
+            </ol>
+          </div>
+        ))}
+      </section>
+
+      <details className="panel fm-paper">
+        <summary><h2>The printed form</h2><span className="small muted">What the customer signs at the end</span></summary>
+        <div className="fm-paper-page"><BankForm request={preview} mode="print" /></div>
+      </details>
+
+      <div className="fm-bar" role="region" aria-label="Publish">
+        {error && <p className="small fq-error" role="alert">{error}</p>}
+        {draft && (
+          <>
+            <p className="small">Check the questions, then publish. Staff can then help customers with this form straight away.</p>
+            <div className="fm-bar-actions">
+              <button type="button" className="ghost small-btn" disabled={busy} onClick={() => (confirmRemove ? void act(async () => { await removeForm(session, form.id); go({ name: 'forms' }) }) : setConfirmRemove(true))}>
+                {confirmRemove ? 'Remove the draft' : 'Remove'}
+              </button>
+              <button type="button" className="primary" disabled={busy} onClick={() => void act(() => publishForm(session, form.id))}>Publish</button>
+            </div>
+          </>
+        )}
+        {status === 'published' && (
+          <>
+            <p className="small">Published{record.publishedBy ? ` by ${record.publishedBy.name}` : ''}{record.publishedAt ? `, ${formatDateTime(record.publishedAt)}` : ''}. It can’t be changed now; upload it again for a new version.</p>
+            <div className="fm-bar-actions">
+              <button type="button" className="ghost small-btn" disabled={busy} onClick={() => void act(() => retireForm(session, form.id))}>Retire</button>
+              <button type="button" className="primary" onClick={() => startRequest(form.id)}>Help a customer with it</button>
+            </div>
+          </>
+        )}
+        {status === 'retired' && <p className="small">Retired{record.retiredAt ? ` ${formatDateTime(record.retiredAt)}` : ''}. No new requests; requests already on it keep it.</p>}
+      </div>
+    </>
+  )
+}

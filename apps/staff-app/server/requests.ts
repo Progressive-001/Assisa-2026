@@ -76,7 +76,8 @@ const shape = (fields: Record<string, Check>, required: string[] = []): Check =>
   return missing ? `${at}.${missing} is missing` : null
 }
 
-const FIELD_KEYS = new Set(WORKFLOW.fields.map((f) => f.key))
+/** The complaint form's details. A request on another form is checked against that form's own. */
+export const FIELD_KEYS = new Set(WORKFLOW.fields.map((f) => f.key))
 const fieldValue = shape(
   {
     value: text(4000),
@@ -93,10 +94,10 @@ const fieldValue = shape(
   },
   ['value', 'source', 'at'],
 )
-const values: Check = (v, at) => {
+const valuesOf = (keys: Set<string>): Check => (v, at) => {
   if (!plain(v)) return `${at} must be an object`
   for (const key of Object.keys(v)) {
-    if (!FIELD_KEYS.has(key)) return `Unknown field: ${at}.${key}`
+    if (!keys.has(key)) return `Unknown field: ${at}.${key}`
     const wrong = fieldValue(v[key], `${at}.${key}`)
     if (wrong) return wrong
   }
@@ -108,7 +109,8 @@ const STATUSES = ['draft', 'pending', 'submitted', 'rejected', 'failed', 'printe
  *  reading) is never saved. */
 const FIELDS: Record<string, Check> = {
   id: (v, at) => (typeof v === 'string' && /^AR-[A-Z0-9]{3,12}$/.test(v) ? null : `${at} must look like AR-XXXXXX`),
-  workflowId: oneOf(WORKFLOW.id),
+  /** The complaint form, or a form the institution published (forms.ts). */
+  workflowId: (v, at) => (typeof v === 'string' && /^[a-z0-9-]{3,60}$/.test(v) ? null : `${at} must be a form's ID`),
   branch: text(80),
   staffName: text(80),
   createdAt: number,
@@ -126,7 +128,7 @@ const FIELDS: Record<string, Check> = {
   narrative: text(20000),
   unclearHeard: number,
   quarantined: number,
-  values,
+  values: valuesOf(FIELD_KEYS),
   version: number,
   confirmedVersion: orNull(number),
   handoff: oneOf('sandbox', 'print'),
@@ -146,23 +148,27 @@ const CLEARABLE = new Set(['otherService', 'staffChecks', 'unclearHeard', 'refer
 
 type Checked<T> = { ok: true; value: T } | { ok: false; error: string }
 
-/** A whole new request. */
-export function checkNew(body: unknown): Checked<SavedRequest> {
+/** What a request may hold, with the details of its own form. */
+const fieldsFor = (keys: Set<string>): Record<string, Check> => (keys === FIELD_KEYS ? FIELDS : { ...FIELDS, values: valuesOf(keys) })
+
+/** A whole new request. `keys`: its form's details (the complaint form's by default). */
+export function checkNew(body: unknown, keys: Set<string> = FIELD_KEYS): Checked<SavedRequest> {
   if (!plain(body)) return { ok: false, error: 'The request must be an object' }
-  const wrong = shape(FIELDS, REQUIRED)(body, 'request')
+  const wrong = shape(fieldsFor(keys), REQUIRED)(body, 'request')
   return wrong ? { ok: false, error: wrong } : { ok: true, value: body as SavedRequest }
 }
 
 /** A change to a request: only the parts that changed (null clears an optional one). */
-export function checkChange(body: unknown): Checked<Record<string, unknown>> {
+export function checkChange(body: unknown, details: Set<string> = FIELD_KEYS): Checked<Record<string, unknown>> {
   if (!plain(body)) return { ok: false, error: 'The change must be an object' }
+  const fields = fieldsFor(details)
   const keys = Object.keys(body)
   if (!keys.length) return { ok: false, error: 'Nothing to change' }
   for (const key of keys) {
-    if (!(key in FIELDS)) return { ok: false, error: `Unknown field: change.${key}` }
+    if (!(key in fields)) return { ok: false, error: `Unknown field: change.${key}` }
     if (FIXED.has(key)) return { ok: false, error: `change.${key} can’t be changed` }
     if (body[key] === null && CLEARABLE.has(key)) continue
-    const wrong = FIELDS[key](body[key], `change.${key}`)
+    const wrong = fields[key](body[key], `change.${key}`)
     if (wrong) return { ok: false, error: wrong }
   }
   return { ok: true, value: body }
@@ -205,7 +211,12 @@ export function isRequestsPath(url: string) {
   return ROUTE.test(url)
 }
 
-export async function handleRequests(store: RequestStore, access: Access, req: IncomingMessage, res: ServerResponse, url: string): Promise<void> {
+/** A form's details, by its ID: the complaint form's, or a published form's (`forNew`: only a form
+ *  new requests may use; otherwise a retired one too, for requests already on it). */
+export type FormKeys = (id: string, forNew: boolean) => Promise<Set<string> | undefined>
+const complaintOnly: FormKeys = async (id) => (id === WORKFLOW.id ? FIELD_KEYS : undefined)
+
+export async function handleRequests(store: RequestStore, access: Access, req: IncomingMessage, res: ServerResponse, url: string, formKeys: FormKeys = complaintOnly): Promise<void> {
   res.setHeader('Cache-Control', 'no-store')
   const route = url.match(ROUTE)
   if (!route) return json(res, 404, { error: 'Not found' })
@@ -243,7 +254,10 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
       }
       if (method === 'POST') {
         const given = await body()
-        const checked = checkNew(plain(given) ? given.request : undefined)
+        const draft = plain(given) && plain(given.request) ? given.request : undefined
+        const keys = typeof draft?.workflowId === 'string' ? await formKeys(draft.workflowId, true) : FIELD_KEYS
+        if (!keys) return json(res, 400, { error: 'This form isn’t published' })
+        const checked = checkNew(draft, keys)
         if (!checked.ok) return json(res, 400, { error: checked.error })
         const request = checked.value
         if (!sees(request.branch)) return json(res, 403, { error: 'Requests can only be started for your own branch' })
@@ -271,7 +285,8 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
     if (method === 'GET') return json(res, 200, { request })
     if (method === 'PATCH') {
       const given = await body()
-      const checked = checkChange(plain(given) ? given.change : undefined)
+      const keys = (await formKeys(String(request.workflowId), false)) ?? new Set<string>()
+      const checked = checkChange(plain(given) ? given.change : undefined, keys)
       if (!checked.ok) return json(res, 400, { error: checked.error })
       if (request.example) return json(res, 400, { error: 'Example requests can’t be changed' })
       const next = applyChange(request, checked.value)

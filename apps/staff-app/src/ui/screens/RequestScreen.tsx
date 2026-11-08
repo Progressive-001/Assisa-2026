@@ -3,7 +3,7 @@ import ArrowIcon from '../atoms/ArrowIcon'
 import ChatPanel from '../organisms/ChatPanel'
 import StaffPanel from '../organisms/StaffPanel'
 import StatusBadge from '../atoms/StatusBadge'
-import { WORKFLOW } from '../../data/workflow'
+import { formOf } from '../../data/forms'
 import { useStore } from '../../app/store'
 
 // One screen for the whole request: the customer talks with the assistant on the left,
@@ -32,7 +32,7 @@ export default function RequestScreen({ id }: { id: string }) {
     <>
       <header className="top top-tight">
         <div>
-          <p className="mono">{WORKFLOW.name.toUpperCase()} · <span className="mono-ref">{request.id}</span></p>
+          <p className="mono">{formOf(request).name.toUpperCase()} · <span className="mono-ref">{request.id}</span></p>
           <h1>Assisted request</h1>
           <p className="muted">Turn the screen so the customer can see the conversation. You can step in at any time.</p>
         </div>

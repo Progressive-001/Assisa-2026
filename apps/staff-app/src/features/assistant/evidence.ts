@@ -1,10 +1,11 @@
 // The AI's reading of a message, checked against what the customer actually said, and its
 // suggested reply, checked before it is said. Used by the engine (agent.ts).
 
-import { fieldDef, LOW_CONFIDENCE } from '../../data/workflow'
-import type { FieldDef } from '../../types'
-import { matchOption, nameFrom, ORDER, parseAnswer, type Values, type ValueUpdate } from './answers'
-import { MENTION, type Correction } from './corrections'
+import { fieldDef, LOW_CONFIDENCE, WORKFLOW } from '../../data/workflow'
+import { askOrder, field } from '../../data/forms'
+import type { FieldDef, Workflow } from '../../types'
+import { matchOption, nameFrom, parseAnswer, type Values, type ValueUpdate } from './answers'
+import { mentionOf, type Correction } from './corrections'
 import type { Intent, Interpretation } from './interpret'
 import { amountIn, complaintTypeIn, date, digitWords, type Understanding } from './understand'
 
@@ -132,14 +133,16 @@ export function emailWithName(aiEmail: string, text: string, names: string[]): s
   return isName ? own : aiEmail
 }
 
-export function readAI(ai: Interpretation | undefined, values: Values, text: string): AIRead | undefined {
+export function readAI(ai: Interpretation | undefined, values: Values, text: string, form: Workflow = WORKFLOW): AIRead | undefined {
   if (!ai || ai.intent === 'unclear') return undefined
+  // Only details on this form count, whatever the AI read.
+  const order = askOrder(form)
   const read: AIRead = { intent: ai.intent, values: new Map(), heard: new Map(), evidence: new Map(), correcting: new Set(), askFor: [], declined: new Set() }
   // The customer's name, as Assisa has it or as said in this message: emails often start with it.
   const names = [values.customerName?.value, ai.details.find((d) => d.field === 'customerName')?.value].filter((n): n is string => typeof n === 'string' && !!n.trim())
   for (const d of ai.details) {
-    if (!ORDER.includes(d.field) || typeof d.value !== 'string') continue
-    const def = fieldDef(d.field)
+    if (!order.includes(d.field) || typeof d.value !== 'string') continue
+    const def = field(form, d.field)!
     let value = def.key === 'customerName' ? nameFrom(d.value) : parseAnswer(def, d.value)
     if (value && def.kind === 'email') value = emailWithName(value, text, names)
     if (!value) continue
@@ -151,9 +154,12 @@ export function readAI(ai: Interpretation | undefined, values: Values, text: str
     if (d.is_correction) read.correcting.add(def.key)
   }
   // A detail to ask about must be one the customer named; "something is wrong" names none.
-  const named = (k: string) => !!MENTION[k] && new RegExp(MENTION[k].source, 'i').test(text)
-  read.askFor = ai.ask_for.filter((k) => ORDER.includes(k) && !read.values.has(k) && (named(k) || values[k]?.skipped)).map(fieldDef)
-  for (const k of ai.declined) if (ORDER.includes(k) && !fieldDef(k).required) read.declined.add(k)
+  const named = (k: string) => {
+    const re = mentionOf(field(form, k)!, form)
+    return !!re && new RegExp(re.source, re.flags.replace('g', '')).test(text)
+  }
+  read.askFor = ai.ask_for.filter((k) => order.includes(k) && !read.values.has(k) && (named(k) || values[k]?.skipped)).map((k) => field(form, k)!)
+  for (const k of ai.declined) if (order.includes(k) && !field(form, k)!.required) read.declined.add(k)
   const story = ai.story?.trim()
   if (story && story.length >= 8) read.story = story
   if (ai.intent === 'other_service' && ai.other_service?.trim()) read.other = ai.other_service.trim()
@@ -161,7 +167,7 @@ export function readAI(ai: Interpretation | undefined, values: Values, text: str
 }
 
 /** Details the AI found that change what Assisa has. `includeNew`: details never given count too. */
-export function aiChanges(read: AIRead, values: Values, current: string | undefined, includeNew: boolean): Correction | undefined {
+export function aiChanges(read: AIRead, values: Values, current: string | undefined, includeNew: boolean, form: Workflow = WORKFLOW): Correction | undefined {
   const changes: Extract<Correction, { update: ValueUpdate }>[] = []
   for (const [key, value] of read.values) {
     if (key === current) continue
@@ -174,7 +180,9 @@ export function aiChanges(read: AIRead, values: Values, current: string | undefi
     const evidence = read.evidence.get(key) ?? UNCONFIRMED
     if (evidence < LOW_CONFIDENCE) continue
     if (old?.value && old.source !== 'ai-inferred' && !(read.correcting.has(key) || read.intent === 'correction')) continue
-    changes.push({ def: fieldDef(key), update: { key, value: { value, source: 'customer' } }, adding: !old?.value })
+    const def = field(form, key)
+    if (!def) continue
+    changes.push({ def, update: { key, value: { value, source: 'customer' } }, adding: !old?.value })
   }
   if (changes.length) return { ...changes[0], also: changes.slice(1) }
   const ask = read.askFor.find((d) => d.key !== current)

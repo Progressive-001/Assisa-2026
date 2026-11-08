@@ -35,7 +35,7 @@ const CHARS_PER_SECOND = 14
 export type SpeakOptions = { keep?: boolean; names?: string[] }
 
 /** What the customer is about to say: listening waits longer for spelled details and is primed for them. */
-export type ListenOptions = { expect: string; patient: boolean; names: string[] }
+export type ListenOptions = { expect: string; patient: boolean; names: string[]; topic?: 'complaint' | 'form' }
 
 /** Listening while the assistant talks: `talking` says whether it still is; `onCutIn` runs when the customer starts speaking. */
 /** Listening while Assisa talks: is she talking, she was cut in on, it heard nothing usable. */

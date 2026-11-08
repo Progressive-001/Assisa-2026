@@ -9,8 +9,9 @@
 // decides what Assisa says. Without it (switched off, offline, practice mode) its own rules do
 // the understanding, as before. It returns a `Turn` (what to say and what changed).
 
-import { fieldDef, LOW_CONFIDENCE, REVIEW_ORDER, WORKFLOW } from '../../data/workflow'
-import type { AssistedRequest, Asking, FieldDef, FieldValue, IdentityState, NoticeChoice, Phase } from '../../types'
+import { fieldDef, LOW_CONFIDENCE, WORKFLOW } from '../../data/workflow'
+import { askOrder, field, formOf, isComplaint, reviewOrder } from '../../data/forms'
+import type { AssistedRequest, Asking, FieldDef, FieldValue, IdentityState, NoticeChoice, Phase, Workflow } from '../../types'
 import { display, needsCheck, withCorrection } from '../request/fields'
 import { formatDate } from '../../lib/format'
 import { isGuest } from '../guest/guest'
@@ -18,7 +19,7 @@ import type { Heard } from '../voice/focus/turn'
 import { complaintTypeIn, date, declines, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
-import { hint, LOST, nameFrom, norm, OPTION_WORDS, present, UNSURE, ORDER, parseAnswer, sayValue, spellEmail, yesNo, type Values, type ValueUpdate } from './answers'
+import { hint, LOST, nameFrom, norm, OPTION_WORDS, present, UNSURE, parseAnswer, sayValue, spellEmail, yesNo, type Values, type ValueUpdate } from './answers'
 import {
   changeLine,
   answerPart,
@@ -114,16 +115,32 @@ function afterChoice(choice: NoticeChoice): Pick<Turn, 'say' | 'phase'> {
   return { say: [how, SAFETY, 'May I know your name, please?'], phase: 'name' }
 }
 
-function afterName(values: Values): Pick<Turn, 'say' | 'phase'> {
+function afterName(values: Values, form: Workflow): Pick<Turn, 'say' | 'phase' | 'asking' | 'readback'> {
   const hello = named(`Nice to meet you{name}.`, values)
-  if (WORKFLOW.identityRequired) {
-    return { say: [hello, 'The staff member will quickly confirm your details on the bank’s system.'], phase: 'identity' }
+  if (form.identityRequired) {
+    return { say: [hello, 'The staff member will quickly confirm your details on the bank’s system.'], phase: 'identity', asking: null }
   }
-  return { say: [hello, 'What can I help you with today?'], phase: 'story' }
+  return startForm([hello], values, form)
 }
 
-export function afterIdentity(state: IdentityState, values: Values): Turn {
+/** The complaint form starts with the customer's own account of what happened; any other form goes
+ *  straight to its questions, one at a time. */
+function startForm(lead: string[], values: Values, form: Workflow): Pick<Turn, 'say' | 'phase' | 'asking' | 'readback'> {
+  if (isComplaint(form)) return { say: [...lead, 'What can I help you with today?'], phase: 'story', asking: null }
+  const next = nextStep(values, form)
+  return { ...next, say: [...lead, `Let’s fill in your ${formTitle(form)} together. I’ll ask one question at a time.`, ...next.say] }
+}
+
+/** The form's name as said in a sentence: "Account opening" → "account opening form". */
+export function formTitle(form: Workflow) {
+  const name = form.name.trim().replace(/[.!?]+$/, '')
+  const lower = /^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name
+  return /\bform$/i.test(lower) ? lower : `${lower} form`
+}
+
+export function afterIdentity(state: IdentityState, values: Values, form: Workflow = WORKFLOW): Turn {
   if (state === 'verified') {
+    if (!isComplaint(form)) return startForm([named('Thank you{name}.', values)], values, form)
     return { say: [named('Thank you{name}. What can I help you with today?', values)], phase: 'story' }
   }
   return { say: [named('I’m so sorry{name}, we can’t continue here today. The staff member will help you the usual way.', values)], phase: 'closed' }
@@ -159,25 +176,32 @@ function checkQuestion(def: FieldDef, v: FieldValue) {
 }
 
 /** The next thing to ask, or the read-back once everything is there. */
-export function nextStep(values: Values): Pick<Turn, 'say' | 'phase' | 'asking' | 'readback'> {
-  for (const key of ORDER) {
-    const def = fieldDef(key)
+const stepFor = (values: Values, form: Workflow) => nextStep(values, form)
+export function nextStep(values: Values, form: Workflow = WORKFLOW): Pick<Turn, 'say' | 'phase' | 'asking' | 'readback'> {
+  for (const key of askOrder(form)) {
+    const def = field(form, key)!
     const v = values[key]
     if (def.inferred) continue // filled only from what the customer says
+    if (def.route === 'staff-only') continue // from the bank's records: the staff member adds it
     // From the bank's records (after the identity check): confirm it, don't ask for it again.
     if (v?.value && v.source === 'system' && !v.checked) return { say: [checkQuestion(def, v)], phase: 'ask', asking: { key, mode: 'check' } }
     // Optional details are asked once; "I don't have one" is a fine answer.
     if (!v?.value && !(v?.skipped && !def.required)) return { say: [def.question ?? `What is the ${def.label.toLowerCase()}?`], phase: 'ask', asking: { key, mode: 'ask' } }
     if (needsCheck(def, v)) return { say: [checkQuestion(def, v)], phase: 'ask', asking: { key, mode: 'check' } }
   }
-  const back = readback(values)
+  // The customer has given everything; details from the bank's records are still to come.
+  if (form.fields.some((f) => f.route === 'staff-only' && f.required && !values[f.key]?.value)) {
+    return { say: [named('Thank you{name}. The staff member will now add a few details from the bank’s records.', values)], phase: 'staff', asking: null }
+  }
+  const back = readback(values, form)
   return { say: [named('Thank you{name}, that’s everything. Let me read it back.', values), ...back.say], phase: 'readback', asking: null, readback: true }
 }
 
 /** The read-back card on the customer's screen: every detail, private ones masked by policy, and
  *  corrected critical details marked for the customer to check. */
-export function readbackCard(values: Values): { key: string; label: string; display: string; corrected: boolean }[] {
-  return REVIEW_ORDER.map(fieldDef)
+export function readbackCard(values: Values, form: Workflow = WORKFLOW): { key: string; label: string; display: string; corrected: boolean }[] {
+  return reviewOrder(form)
+    .map((key) => field(form, key)!)
     .map((f) => {
       const v = values[f.key]
       const shown = v?.value && !v.skipped ? present(f, v.value).display : display(f, v)
@@ -185,7 +209,8 @@ export function readbackCard(values: Values): { key: string; label: string; disp
     })
 }
 
-export function readback(values: Values): Turn {
+export function readback(values: Values, form: Workflow = WORKFLOW): Turn {
+  if (!isComplaint(form)) return readbackOf(values, form)
   const v = (key: string) => display(fieldDef(key), values[key])
   // Said aloud in a branch, so private details follow the read-back policy: masked, or left on the
   // screen card (which shows everything in full for the customer to check).
@@ -196,9 +221,9 @@ export function readback(values: Values): Turn {
       return said ? `your ${def.label.toLowerCase()} ${def.spoken === 'masked' ? 'ends in ' + said.replace(/^ending in /, '') : 'is ' + said}` : undefined
     })
     .filter(Boolean)
-  const onScreen = WORKFLOW.fields.filter((f) => f.spoken === 'omit' && values[f.key]?.value).map((f) => `your ${f.label.toLowerCase()}`)
+  const onScreen = form.fields.filter((f) => f.spoken === 'omit' && values[f.key]?.value).map((f) => `your ${f.label.toLowerCase()}`)
   // Critical details that were corrected are named, so the customer confirms them explicitly.
-  const corrected = WORKFLOW.fields
+  const corrected = form.fields
     .filter((f) => f.critical && values[f.key]?.corrected && values[f.key]?.value)
     .map((f) => {
       const said = sayValue(f, values[f.key].value)
@@ -214,19 +239,51 @@ export function readback(values: Values): Turn {
   }
 }
 
+/** The read-back for any form other than the complaint: each detail in the card's order, said the
+ *  way the form's policy allows (in full, masked, or left on the screen). */
+function readbackOf(values: Values, form: Workflow): Turn {
+  const lines: string[] = []
+  const onScreen: string[] = []
+  for (const key of reviewOrder(form)) {
+    const def = field(form, key)!
+    const v = values[key]
+    if (!v?.value || v.skipped || def.route === 'staff-only') continue
+    const label = def.label.toLowerCase()
+    if (def.spoken === 'omit') onScreen.push(`your ${label}`)
+    else if (def.spoken === 'masked') lines.push(`Your ${label} ends in ${v.value.replace(/\D/g, '').slice(-4)}.`)
+    else lines.push(`Your ${label} is ${display(def, v)}.`)
+  }
+  const corrected = form.fields
+    .filter((f) => f.critical && values[f.key]?.corrected && values[f.key]?.value)
+    .map((f) => {
+      const said = sayValue(f, values[f.key].value)
+      return `the ${f.label.toLowerCase()}${said ? `, now ${said}` : ''}`
+    })
+  const parts = [
+    ...lines,
+    onScreen.length ? `Please check ${onScreen.join(' and ')} on the screen.` : '',
+    corrected.length ? `You corrected ${corrected.join(' and ')}. Please make sure that’s right too.` : '',
+    'Is everything correct?',
+  ]
+  return { say: [parts.filter(Boolean).join(' ')], phase: 'readback', readback: true }
+}
+
 /** Words for the end of the conversation, used after the bank has the request. */
 export const goodbye = (values: Values) => named('Thank you so much for your patience{name}. Have a lovely day!', values)
 
 // ── Understanding answers ─────────────────────────────────────────────
 
 /** A short, varied acknowledgement, so it does not sound like a machine. */
-function echo(def: FieldDef, value: string, turnNo: number) {
+function echo(def: FieldDef, value: string, turnNo: number, form: Workflow) {
   const shown = display(def, { value, source: 'customer', at: 0 })
   // One steady style ("… I’ve noted …"), with a little variation in how it starts.
   const opener = turnNo % 2 ? 'Okay.' : 'Thank you.'
+  const label = def.label[0].toLowerCase() + def.label.slice(1)
   if (def.key === 'resolution') return `${opener} I’ll note that you’d like the bank to ${shown.toLowerCase()}.`
-  if (def.spoken === 'masked') return `${opener} I’ve noted your ${def.label.toLowerCase()}, ${sayValue(def, value)}.`
-  if (def.spoken === 'omit') return `${opener} I’ve noted your ${def.label.toLowerCase()}.`
+  if (def.spoken === 'masked') return `${opener} I’ve noted your ${label}, ${sayValue(def, value)}.`
+  if (def.spoken === 'omit') return `${opener} I’ve noted your ${label}.`
+  // Another form's details are named, so a short answer makes sense: "your gender, Female".
+  if (!isComplaint(form)) return `${opener} I’ve noted your ${label}, ${shown}.`
   return `${opener} I’ve noted ${shown}.`
 }
 
@@ -236,9 +293,13 @@ function guessesToUpdates(g: Understanding, keep: (key: string) => boolean): Val
     .map(([key, guess]) => ({ key, value: { value: guess.value, source: 'ai-inferred' as const, confidence: guess.confidence, heard: guess.heard } }))
 }
 
-function merge(values: Values, updates: ValueUpdate[]) {
+function mergeInto(values: Values, updates: ValueUpdate[], form: Workflow) {
   const out = { ...values }
-  for (const u of updates) out[u.key] = { ...withCorrection(fieldDef(u.key), values[u.key], u.value), at: 0 }
+  for (const u of updates) {
+    // Only details on this form: a guess about another form's detail is never kept.
+    const def = field(form, u.key)
+    if (def) out[u.key] = { ...withCorrection(def, values[u.key], u.value), at: 0 }
+  }
   return out
 }
 
@@ -324,15 +385,16 @@ function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: 
       }
     }
     // Typed: the customer's own spelling, taken as it is.
-    const merged = merge(request.values, [keep(name)])
+    const form = formOf(request)
+    const merged = mergeInto(request.values, [keep(name)], form)
     const lead = asking.mode === 'check' ? `Thank you. I’ve corrected it to ${name}.` : 'Thank you.'
     const nameConfirmed = { tries: missed, typed: true }
     if (asking.resume === 'name') {
-      const after = afterName(merged)
-      return { values: [keep(name)], say: [lead, ...after.say], phase: after.phase, asking: null, nameConfirmed }
+      const after = afterName(merged, form)
+      return { values: [keep(name)], say: [lead, ...after.say], phase: after.phase, asking: after.asking ?? null, readback: after.readback, nameConfirmed }
     }
-    if (asking.resume === 'story') return { values: [keep(name)], say: [lead, 'Now, tell me what happened.'], phase: 'story', asking: null, nameConfirmed }
-    const next = nextStep(merged)
+    if (asking.resume === 'story' && isComplaint(form)) return { values: [keep(name)], say: [lead, 'Now, tell me what happened.'], phase: 'story', asking: null, nameConfirmed }
+    const next = nextStep(merged, form)
     return { values: [keep(name)], say: [lead, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback, nameConfirmed }
   }
 
@@ -373,7 +435,7 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
   const tookNothing =
     !turn.values?.length && turn.phase === request.phase && !turn.notice && !turn.otherService && !turn.confirm && !turn.removed && !turn.staffCheck && !turn.narrative
   // From a voice that may not be the customer's, a number in passing ("counter four") is not an amount.
-  const passing = doubtful && (turn.values ?? []).some((u) => fieldDef(u.key)?.kind === 'money' && !plainAmount(raw))
+  const passing = doubtful && (turn.values ?? []).some((u) => field(formOf(request), u.key)?.kind === 'money' && !plainAmount(raw))
   if (!doubtful || (!tookNothing && !passing)) return spellBack(request, { ...turn, unclear: 0 }, how)
   const unclear = (request.unclearHeard ?? 0) + 1
   return { say: [unclear >= 2 ? unclearOffer() : UNCLEAR], phase: request.phase, asking: request.asking, unclear }
@@ -427,7 +489,12 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
   const pre = clean.removed ? [SENSITIVE_REPLY] : []
   const t = norm(text)
   const turnNo = request.chat.length
-  const read = readAI(ai, request.values, text)
+  // Everything below asks, checks and reads back the details of this request's own form.
+  const form = formOf(request)
+  const complaint = isComplaint(form)
+  const merge = (values: Values, updates: ValueUpdate[]) => mergeInto(values, updates, form)
+  const nextStep = (values: Values) => stepFor(values, form)
+  const read = readAI(ai, request.values, text, form)
   // The AI's suggested words for an off-script moment, if they pass the safety checks.
   const aiReply = safeReply(ai?.reply)
   /** The AI's reply, ending on the question (added if the reply doesn't already ask one). */
@@ -435,14 +502,14 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
 
   /** A correction, from the AI's reading when there is one, otherwise from the rules. */
   const fixFor = (current: string | undefined, includeNew: boolean): Correction | undefined => {
-    if (!read) return guardVerified(correctionIn(request.values, text, current))
-    const fix = aiChanges(read, request.values, current, includeNew)
+    if (!read) return guardVerified(correctionIn(request.values, text, current, { form }))
+    const fix = aiChanges(read, request.values, current, includeNew, form)
     if (fix) return guardVerified(fix)
     // The AI saw a correction but nothing usable came of it (a letter swap, say): the rules may.
     // So may the customer's own words, when they put a word or digits right outright ("it is
     // Olumore, not Olumoro", "remove the word Number"), even if the AI read the message as an answer.
     const plain = !!(swapPair(text) || removedWord(text) || digitSwap(text))
-    return read.intent === 'correction' || read.intent === 'add_detail' || plain ? guardVerified(correctionIn(request.values, text, current)) : undefined
+    return read.intent === 'correction' || read.intent === 'add_detail' || plain ? guardVerified(correctionIn(request.values, text, current, { form })) : undefined
   }
   /** A detail confirmed against the bank's identity record is never changed by what the customer
    *  says: a different version is held for the staff member to check. */
@@ -469,7 +536,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
   /** During the review, a question about one detail ("What about the type of transaction?"): say
    *  what it is (masked if private), or ask for it if it's missing. Never stored as a value. */
   const aboutDetail = (): Turn | undefined => {
-    const named = mentionsIn(text)
+    const named = mentionsIn(text, undefined, form)
     if (named.length !== 1 || !ABOUT.test(t) || CORRECTING.test(t)) return undefined
     const def = named[0].def
     const v = request.values[def.key]
@@ -488,7 +555,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
   }
   /** The AI's fuller account of what happened, if this message added to it. */
   const storyUpdate = (): ValueUpdate[] =>
-    read?.story && read.story !== request.values.description?.value
+    complaint && read?.story && read.story !== request.values.description?.value
       ? [{ key: 'description', value: { value: read.story, source: 'ai-inferred', heard: [request.values.description?.heard ?? request.values.description?.value, text].filter(Boolean).join(' ') } }]
       : []
 
@@ -524,7 +591,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
     }
 
     case 'name': {
-      const said = statedDetails(text).find((s) => s.def.key === 'customerName')?.value ?? parseAnswer(fieldDef('customerName'), text)
+      const said = statedDetails(text, form).find((s) => s.def.key === 'customerName')?.value ?? parseAnswer(fieldDef('customerName'), text)
       const fromAI = read?.values.get('customerName')
       // Never a shorter or different-looking name than the customer said: the AI's reading counts only
       // if it keeps every part ("Ogunde Ìkẹyìn" is not "Ogunde"). A spelled name is the customer's
@@ -537,24 +604,25 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       if (how.spoken) {
         return { ...base, values: updates, say: [...pre, `Thank you. Just to be sure I got your name right: ${nameWithLetters(name)}. Is that correct? If not, please spell it for me, or type it.`], phase: 'ask', asking: { key: 'customerName', mode: 'check', resume: 'name' } }
       }
-      const next = afterName(merge(request.values, updates))
-      return { ...base, values: updates, say: [...pre, ...next.say], phase: next.phase, nameConfirmed: { tries: 0, typed: true } }
+      const next = afterName(merge(request.values, updates), form)
+      return { ...base, values: updates, say: [...pre, ...next.say], phase: next.phase, asking: next.asking ?? null, readback: next.readback, nameConfirmed: { tries: 0, typed: true } }
     }
 
     case 'identity': {
       const fix = fixFor(undefined, true)
-      if (fix) return applyCorrection(fix, () => ({ say: ['The staff member is just confirming your details.'], phase: 'identity' }), { resume: 'story' })
+      if (fix) return applyCorrection(fix, () => ({ say: ['The staff member is just confirming your details.'], phase: 'identity' }), { resume: complaint ? 'story' : undefined })
       return { ...base, say: [...pre, 'Please bear with me a moment. The staff member is just confirming your details.'], phase: 'identity' }
     }
 
     case 'story': {
+      if (!complaint) return { ...base, ...nextStep(request.values) }
       // Corrections come first: "that name is not correct, my name is …" is not a request for
       // another service ("update my details").
       const fix = fixFor(undefined, false)
       const other = fix ? undefined : read ? read.other : otherService(text)
-      if (other) return { ...base, ...offerOther(other, request.values) }
+      if (other) return { ...base, ...offerOther(other, request.values, form) }
       // Take out "my name is …" and the like first: only what's left can be their story.
-      const stated = statedDetails(text)
+      const stated = statedDetails(text, form)
       const story = read?.story ?? withoutStatements(text, stated)
       // Details from the story itself (amount, date…) are guesses below; only changes to details
       // already given are corrections here.
@@ -598,7 +666,8 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
     case 'ask': {
       const asking = request.asking
       if (!asking) return { ...base, ...nextStep(request.values) }
-      const def = fieldDef(asking.key)
+      const def = field(form, asking.key)
+      if (!def) return { ...base, ...nextStep(request.values) }
       if (def.key === 'customerName' && !asking.fix) {
         const named = nameTurn(request, asking, text, read, how)
         if (named) return { ...base, ...named, say: [...pre, ...named.say] }
@@ -612,20 +681,20 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       const fix = fixFor(def.key, !whole)
       // Another service only when it isn't a correction.
       const other = fix ? undefined : read ? read.other : def.key === 'complaintType' ? otherService(text) : undefined
-      if (other) return { ...base, ...offerOther(other, request.values) }
+      if (other) return { ...base, ...offerOther(other, request.values, form) }
       // With a correction in the message, only the part before it can answer this question:
       // "123 Main Street. Also, my phone number is wrong." → the address is "123 Main Street".
       // Only a real answer counts: talk about the mistake ("Oh, I think there's a mistake.") is not
       // an answer to this question, and neither is anything the AI says isn't an answer.
-      const split = !fromAI && !!fix && mentionsIn(text, def.key).length > 0
-      const own = split ? answerPart(text, def.key) : text
+      const split = !fromAI && !!fix && mentionsIn(text, def.key, form).length > 0
+      const own = split ? answerPart(text, def.key, form) : text
       const ownIsAnswer = !split || ((!read || read.intent === 'answer') && !!own && !CORRECTING.test(norm(own)) && !/\b(mistake|mistaken|wrong|i think)\b/i.test(own))
       const direct = split ? (ownIsAnswer ? parseAnswer(def, own) : undefined) : whole
       if (fix && direct && (fromAI || split) && asking.mode === 'ask' && !asking.fix && asking.resume !== 'story' && !('held' in fix && 'update' in fix)) {
         // A correction and this question's answer in one breath: take both, then carry on.
         const all = 'update' in fix ? [fix, ...(fix.also ?? [])].filter((c): c is Extract<Correction, { update: ValueUpdate }> => 'update' in c) : []
         const updates = [...all.map((c) => c.update), { key: def.key, value: { value: direct, source: 'customer' as const } }, ...storyUpdate()]
-        const lines = [echo(def, direct, turnNo), all.length ? correctionLines(all) : ''].filter(Boolean)
+        const lines = [echo(def, direct, turnNo, form), all.length ? correctionLines(all) : ''].filter(Boolean)
         if ('held' in fix && !('update' in fix)) lines.push(heldLine(fix.held))
         const then = 'ask' in fix ? fix.ask : fix.then
         if (then) return { ...base, values: updates, say: [...pre, ...lines, askLine(then, false), hint(then)].filter(Boolean), phase: 'ask', asking: { key: then.key, mode: 'ask' } }
@@ -695,7 +764,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         if (def.key === 'complaintType' && outcomeUnclear(text)) {
           updates.push({ key: def.key, value: { value: 'Something else', source: 'customer', heard: text.trim().slice(0, 300) } })
           const next = nextStep(merge(request.values, updates))
-          return { ...base, values: updates, say: [...pre, echo(def, 'Something else', turnNo), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+          return { ...base, values: updates, say: [...pre, echo(def, 'Something else', turnNo, form), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
         }
         if (!direct) {
           // "Yes, I have it": they have it, so ask them to say it, like a person would.
@@ -728,7 +797,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           return { ...base, say: [...pre, `That’s okay. ${def.simpler ?? def.question ?? ''}`.trim()], phase: 'ask', asking: { ...asking, unsure: true, tries: 0 } }
         }
         updates.push({ key: def.key, value: { value: direct, source: 'customer', heard: own.trim().slice(0, 300) } })
-        said = direct === 'Not sure' ? 'No problem. I’ll mark it as not known for now.' : echo(def, direct, turnNo)
+        said = direct === 'Not sure' ? 'No problem. I’ll mark it as not known for now.' : echo(def, direct, turnNo, form)
       }
 
       // Keep anything else the customer volunteered for details still missing.
@@ -738,10 +807,10 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         }
         updates.push(...storyUpdate())
       } else {
-        updates.push(...guessesToUpdates(understand(text), (key) => key !== def.key && !request.values[key]))
+        updates.push(...guessesToUpdates(understand(text), (key) => key !== def.key && !request.values[key] && !!field(form, key)))
         // They explained more about what happened while answering: add it to their own words.
         const story = request.values.description?.value ?? ''
-        if (STORY_FIELDS.has(def.key) && text.split(/\s+/).length >= 10 && looksLikeStory(text) && !story.includes(text)) {
+        if (complaint && STORY_FIELDS.has(def.key) && text.split(/\s+/).length >= 10 && looksLikeStory(text) && !story.includes(text)) {
           updates.push({ key: 'description', value: { value: story ? `${story} ${text}` : text, source: 'customer' } })
         }
       }
@@ -749,10 +818,10 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       const next = nextStep(merged)
       if (asking.resume === 'name') {
         // The name is settled (confirmed, corrected or spelled): on to the identity check.
-        const after = afterName(merged)
-        return { ...base, values: updates, say: [...pre, ...after.say], phase: after.phase, asking: null, nameConfirmed }
+        const after = afterName(merged, form)
+        return { ...base, values: updates, say: [...pre, ...after.say], phase: after.phase, asking: after.asking ?? null, readback: after.readback, nameConfirmed }
       }
-      if (asking.resume === 'story') {
+      if (asking.resume === 'story' && complaint) {
         // Asked because the customer corrected it before telling their story: back to the story.
         return { ...base, values: updates, say: [...pre, said, 'Now, tell me what happened.'], phase: 'story', asking: null, nameConfirmed }
       }
@@ -767,13 +836,18 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
 
     case 'other': {
       const answer = read?.intent === 'yes' || read?.intent === 'story' ? 'yes' : read?.intent === 'no' ? 'no' : yesNo(text)
-      if (answer === 'yes' || /complain|transaction|debit|transfer|atm/.test(t)) {
+      if (answer === 'yes' || (complaint && /complain|transaction|debit|transfer|atm/.test(t))) {
+        if (!complaint) {
+          const next = nextStep(request.values)
+          return { ...base, ...next, say: [...pre, 'Of course. Let’s carry on.', ...next.say] }
+        }
         return { ...base, say: [...pre, 'Of course. Just tell me what happened, in your own words.'], phase: 'story' }
       }
       if (answer === 'no' || /that'?s all|nothing/.test(t)) {
         return { ...base, say: [...pre, named('No problem{name}. The staff member will help you with that now. Have a lovely day!', request.values)], phase: 'closed' }
       }
-      return { ...base, say: [...pre, aiReply ? replyThen('Do you have a complaint about a transaction?') : 'Do you have a complaint about a transaction? Please say yes or no.'], phase: 'other' }
+      const carryOn = complaint ? 'Do you have a complaint about a transaction?' : `Would you like to carry on with your ${formTitle(form)}?`
+      return { ...base, say: [...pre, aiReply ? replyThen(carryOn) : `${carryOn} Please say yes or no.`], phase: 'other' }
     }
 
     case 'readback': {
@@ -802,7 +876,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
     case 'correct': {
       // After "something is wrong": find which detail(s) from what they say (the AI's reading
       // first), and the new value if they gave it. Never guess the detail.
-      const fix = guardVerified((read && aiChanges(read, request.values, undefined, true)) || correctionIn(request.values, text, undefined, { assume: true }))
+      const fix = guardVerified((read && aiChanges(read, request.values, undefined, true, form)) || correctionIn(request.values, text, undefined, { assume: true, form }))
       if (fix) return applyCorrection(fix, reviewAfter, { fix: true })
       const about = aboutDetail()
       if (about) return about
@@ -812,8 +886,8 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         const step = nextStep(request.values)
         if (!step.readback) return { ...base, ...step }
         // A corrected critical detail is named, so the customer confirms it explicitly.
-        const corrected = readbackCard(request.values).filter((row) => row.corrected).map((row) => {
-          const def = fieldDef(row.key)
+        const corrected = readbackCard(request.values, form).filter((row) => row.corrected).map((row) => {
+          const def = field(form, row.key)!
           const said = sayValue(def, request.values[row.key].value)
           return `the ${row.label.toLowerCase()}${said ? `, now ${said}` : ''}`
         })
@@ -849,9 +923,15 @@ const CORRECTABLE: { label: string }[] = [
   { label: 'What happened' },
 ]
 
+/** The buttons for "something is wrong": the complaint form's own, or the first details of any other form. */
+function correctable(form: Workflow): string[] {
+  if (isComplaint(form)) return CORRECTABLE.map((c) => c.label)
+  return form.fields.filter((f) => f.route !== 'staff-only' && !f.inferred).slice(0, 8).map((f) => f.label)
+}
+
 /** What the customer is about to say, so listening can be patient (spelled details) and well primed. */
 export type Expect = 'email' | 'phone' | 'account' | 'name' | 'address' | 'reference' | 'general'
-export type ListenHint = { expect: Expect; patient: boolean; names: string[] }
+export type ListenHint = { expect: Expect; patient: boolean; names: string[]; topic: 'complaint' | 'form' }
 
 const EXPECT_FOR: Record<string, Expect> = {
   email: 'email',
@@ -862,9 +942,19 @@ const EXPECT_FOR: Record<string, Expect> = {
   txnRef: 'reference',
 }
 
+/** For details on other forms, by kind. */
+const EXPECT_BY_KIND: Partial<Record<FieldDef['kind'], Expect>> = {
+  email: 'email',
+  phone: 'phone',
+  account: 'account',
+  address: 'address',
+  reference: 'reference',
+}
+
 export function listeningHint(request: AssistedRequest): ListenHint {
   const key = request.phase === 'name' ? 'customerName' : request.phase === 'ask' ? request.asking?.key : undefined
-  const expect = (key && EXPECT_FOR[key]) || 'general'
+  const def = key ? field(formOf(request), key) : undefined
+  const expect = (key && EXPECT_FOR[key]) || (def && EXPECT_BY_KIND[def.kind]) || 'general'
   return {
     expect,
     // People pause while spelling an email or a name, or reading out digits: wait longer before
@@ -872,6 +962,8 @@ export function listeningHint(request: AssistedRequest): ListenHint {
     patient: expect !== 'general' && !(expect === 'name' && request.phase === 'name'),
     // Emails often contain the customer's name, and the name helps the transcriber spell it.
     names: request.values.customerName?.value ? [request.values.customerName.value] : [],
+    // What the conversation is about, so listening is primed for it.
+    topic: isComplaint(formOf(request)) ? 'complaint' : 'form',
   }
 }
 
@@ -883,13 +975,14 @@ export function quickReplies(request: AssistedRequest): string[] {
     case 'readback':
       return ['Yes, that’s correct', 'No, something is wrong']
     case 'correct':
-      return ['No, that’s all', ...CORRECTABLE.map((c) => c.label)]
+      return ['No, that’s all', ...correctable(formOf(request))]
     case 'other':
-      return ['Yes, I have a complaint', 'No, that’s all']
+      return [isComplaint(formOf(request)) ? 'Yes, I have a complaint' : 'Yes, let’s carry on', 'No, that’s all']
     case 'ask': {
       if (!request.asking) return []
       if (request.asking.mode === 'check') return ['Yes', 'No']
-      const def = fieldDef(request.asking.key)
+      const def = field(formOf(request), request.asking.key)
+      if (!def) return []
       if (def.options) return def.options
       return def.required ? [] : ['I don’t have one']
     }
@@ -905,8 +998,19 @@ export const awaitingCustomer = (phase: Phase) => ['greet', 'name', 'identity', 
  *  process, and nothing said at the counter then should be recorded. The customer can still type. */
 export const micAllowed = (phase: Phase) => awaitingCustomer(phase) && phase !== 'identity'
 
-/** The customer wants something this workflow doesn't cover: say so kindly, and offer the complaint. */
-function offerOther(label: string, values: Values): Pick<Turn, 'say' | 'phase' | 'otherService' | 'asking'> {
+/** The customer wants something this form doesn't cover: say so kindly, and offer to carry on. */
+function offerOther(label: string, values: Values, form: Workflow): Pick<Turn, 'say' | 'phase' | 'otherService' | 'asking'> {
+  if (!isComplaint(form)) {
+    return {
+      say: [
+        named(`I understand you’d like to ${label}{name}. I can only help with the ${formTitle(form)} here, but the staff member will help you with that.`, values),
+        `Would you like to carry on with your ${formTitle(form)}?`,
+      ],
+      phase: 'other',
+      asking: null,
+      otherService: label,
+    }
+  }
   return {
     say: [
       named(`I understand you’d like to ${label}{name}. I can only help with transaction complaints for now, but the staff member will help you with that.`, values),

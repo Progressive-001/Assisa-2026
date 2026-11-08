@@ -40,10 +40,11 @@ export class ListeningUnavailable extends Error {
 }
 
 /** Turn one recorded answer into text. Throws ListeningUnavailable if the service refuses (e.g. no credit). */
-export async function transcribeCloud(samples: Float32Array, hint?: { expect: string; names: string[] }): Promise<string> {
+export async function transcribeCloud(samples: Float32Array, hint?: { expect: string; names: string[]; topic?: string }): Promise<string> {
   // Tell the service what is coming ("an email address", "a phone number") and the customer's name.
   const q = new URLSearchParams({ expect: hint?.expect ?? 'general' })
   if (hint?.names.length) q.set('names', hint.names.join(',').slice(0, 120))
+  if (hint?.topic === 'form') q.set('topic', 'form')
   // On a slow line the answer goes up as μ-law: half the size, and it sounds the same, so names are
   // heard just as well. (Never smaller: getting the customer's words right matters most.)
   const body = lineIsSlow() ? new Blob([encodeFloat(samples, 'mulaw') as Uint8Array<ArrayBuffer>], { type: 'audio/x-mulaw' }) : toWav(samples)

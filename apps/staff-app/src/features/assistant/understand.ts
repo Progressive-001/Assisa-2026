@@ -2,7 +2,6 @@
 // Order matters: sensitive values are removed FIRST, so nothing after this ever sees them
 // (PRD v1.2 §11, sensitive-data handling: "prompting alone is not sufficient").
 
-import { formatDate, formatMoney } from '../../lib/format'
 import { nameOf, readName } from '../language/names'
 
 export type Redaction = { text: string; removed: number; kinds: string[] }
@@ -310,10 +309,6 @@ export function understand(redactedText: string, today = new Date()): Understand
   if (account) out.accountNumber = { value: account, confidence: 0.95 }
   return out
 }
-
-/** Short, human description of a guess for the review screen. */
-export const describe = (key: string, value: string) =>
-  key === 'amount' ? formatMoney(value) : key === 'txnDate' ? formatDate(value) : value
 
 /** An email address, including spoken ones: "ada eze at gmail dot com". */
 /** Email providers people in Nigeria commonly use, and how a speech service may mishear them. */

@@ -11,7 +11,11 @@ import { demoStats, noteFeedback, noteStep, type Space } from './demoStats.ts'
 import { dashboardParts, feedbackCsv, loadingPage, periodStart, statsPage, viewOf } from './statsPage.ts'
 import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from './feedbackStore.ts'
 import { handleStaffAuth, staffAuthFromEnv, staffOf, type StaffAuth } from './staffAuth.ts'
-import { demoActorOf, handleRequests, isRequestsPath, type Access } from './requests.ts'
+import { demoActorOf, FIELD_KEYS, handleRequests, isRequestsPath, type Access, type FormKeys } from './requests.ts'
+import { handleForms, isFormsPath } from './forms.ts'
+import { DEFAULT_FORM_MODEL } from './formReader.ts'
+import { formStoreFromEnv, memoryFormStore, type FormStore } from './formStore.ts'
+import { WORKFLOW } from '../src/data/workflow.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
@@ -70,6 +74,10 @@ export type VoiceKeys = {
   requestStore?: RequestStore
   /** The key for visitors' one-way codes (VISITOR_SECRET, else the Upstash token; guestLimits.ts). */
   visitorSecret?: string
+  /** The institution's forms, read from uploads (formStore.ts): Upstash when connected, else memory. */
+  formStore?: FormStore
+  /** The model that reads uploaded forms (OPENAI_FORM_MODEL, default gpt-5.4-mini). */
+  formModel?: string
 }
 
 /** The server's settings, from environment variables (.env.local locally, Vercel's settings when deployed). */
@@ -92,6 +100,8 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     staff: staffAuthFromEnv(env),
     requestStore: requestStoreFromEnv(env),
     visitorSecret: visitorSecretFrom(env),
+    formStore: formStoreFromEnv(env),
+    formModel: env.OPENAI_FORM_MODEL || undefined,
   }
 }
 
@@ -158,6 +168,8 @@ const NIGERIAN_NAMES = [
 ]
 const EMAIL_WORDS = ['gmail', 'yahoo', 'hotmail', 'outlook', 'dot com']
 const STT_CONTEXT = 'A customer at a Nigerian bank branch describing a complaint about a transaction, in Nigerian English or Nigerian Pidgin: amounts in naira, dates, phone and account numbers, Yoruba, Igbo and Hausa names, and addresses.'
+/** For any other form the bank has published. */
+const FORM_STT_CONTEXT = 'A customer at a Nigerian bank branch answering the questions on a bank form, in Nigerian English or Nigerian Pidgin: names, dates, amounts in naira, phone and account numbers, Yoruba, Igbo and Hausa names, occupations and addresses.'
 
 /** What the customer is about to say, in the transcriber's own terms. */
 const EXPECT_CONTEXT: Record<string, string> = {
@@ -505,6 +517,7 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, o
   const started = Date.now()
   const query = new URL(req.url ?? '', 'http://local').searchParams
   const expect = query.get('expect') ?? 'general'
+  const context = query.get('topic') === 'form' ? FORM_STT_CONTEXT : STT_CONTEXT
   const names = (query.get('names') ?? '')
     .split(',')
     .flatMap((n) => n.trim().split(/\s+/))
@@ -530,7 +543,7 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, o
     const form = new FormData()
     form.append('model', OPENAI_STT_MODEL)
     form.append('file', new Blob([new Uint8Array(audio)], { type: 'audio/wav' }), 'answer.wav')
-    form.append('prompt', [STT_CONTEXT, EXPECT_CONTEXT[expect]].filter(Boolean).join(' '))
+    form.append('prompt', [context, EXPECT_CONTEXT[expect]].filter(Boolean).join(' '))
     if (withHints) {
       form.append('languages[]', 'en')
       const words = [...names, ...KEYWORDS]
@@ -570,6 +583,14 @@ export function apiHandler(keys: VoiceKeys) {
   const feedbackStore = keys.feedbackStore ?? memoryFeedbackStore()
   const costStore = keys.costStore ?? memoryCostStore()
   const requestStore = keys.requestStore ?? memoryRequestStore()
+  const formStore = keys.formStore ?? memoryFormStore()
+  /** A form's details, for checking saved requests: the complaint form's, or a published form's. */
+  const formKeys: FormKeys = async (id, forNew) => {
+    if (id === WORKFLOW.id) return FIELD_KEYS
+    const record = await formStore.get(id)
+    if (!record || record.status === 'draft' || (forNew && record.status !== 'published')) return undefined
+    return new Set(record.form.fields.map((f) => f.key))
+  }
   const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const url = (req.url ?? '').split('?')[0]
     if (url === '/api/voice/status') {
@@ -603,7 +624,14 @@ export function apiHandler(keys: VoiceKeys) {
     // The staff console's saved requests and their history (requests.ts). Never for demo guests.
     if (isRequestsPath(url)) {
       return void requestsAccess(keys, counters, req)
-        .then((access) => handleRequests(requestStore, access, req, res, url))
+        .then((access) => handleRequests(requestStore, access, req, res, url, formKeys))
+        .catch(fail(res))
+    }
+    // The institution's forms: read from an upload, checked, published by staff (forms.ts). Staff only.
+    if (isFormsPath(url)) {
+      const deps = { store: formStore, counters, key: keys.openai, model: keys.formModel || DEFAULT_FORM_MODEL, mock: !!keys.mock }
+      return void requestsAccess(keys, counters, req)
+        .then((access) => handleForms(deps, access, req, res, url))
         .catch(fail(res))
     }
     // "Try the demo" step counts (no content): a demo reached a step; today's totals for the owner.

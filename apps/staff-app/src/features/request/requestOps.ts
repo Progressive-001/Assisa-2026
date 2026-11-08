@@ -1,5 +1,5 @@
 // Pure updates to a request. The store applies them; nothing here touches React.
-import { fieldDef } from '../../data/workflow'
+import { field, formOf } from '../../data/forms'
 import type { AssistedRequest, ChatMessage, FieldValue, IdentityState } from '../../types'
 import { afterIdentity, type Turn } from '../assistant/agent'
 import { sourceLabel, withCorrection } from './fields'
@@ -23,7 +23,8 @@ export function addAudit(r: AssistedRequest, actor: string, action: string, deta
 /** Set one field: bump the version, audit who changed it, and clear the customer's
  *  confirmation if a critical field changed after they confirmed (PRD v1.2 §8 step 5). */
 export function withValue(r: AssistedRequest, key: string, given: Omit<FieldValue, 'at' | 'by'>, actor: string): AssistedRequest {
-  const def = fieldDef(key)
+  const def = field(formOf(r), key)
+  if (!def) return r // not a detail on this request's form
   const before = r.values[key]
   // A title given with the name ("Chief Nwaeze"), however it came, is kept apart from the name.
   if (key === 'customerName' && given.value) {
@@ -78,11 +79,11 @@ export function applyIdentity(r: AssistedRequest, state: IdentityState, ref?: st
       if (said && said.toLowerCase() !== onRecord.toLowerCase()) next = { ...next, staffChecks: [...(next.staffChecks ?? []), { key: 'customerName', said, at: Date.now() }] }
     }
     for (const [key, value] of Object.entries(profile ?? {})) {
-      if (key !== 'customerName' && value && !values[key]?.value) values[key] = { value, source: 'system', by: 'Bank records', at: Date.now() }
+      if (key !== 'customerName' && value && !values[key]?.value && field(formOf(r), key)) values[key] = { value, source: 'system', by: 'Bank records', at: Date.now() }
     }
     if (profile) next = addAudit({ ...next, values }, 'Bank identity check (mock)', 'Details from the bank’s records', `${Object.keys(profile).length} details${onRecord ? ', including the name on record' : ''}`)
   }
-  return applyTurn(next, afterIdentity(state, next.values))
+  return applyTurn(next, afterIdentity(state, next.values, formOf(next)))
 }
 
 /** The staff member has reviewed a disputed name with the customer (and corrected the form if needed). */

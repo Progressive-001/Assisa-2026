@@ -12,7 +12,7 @@ import { practiceUnderstanding, usageFromResponses, type Usage } from './costs.t
 // The text has already been redacted in the browser (no BVN, NIN, card numbers, PINs or OTPs).
 // Requests are sent with store: false, and only timings are logged, never what was said.
 
-const OPENAI_RESPONSES = 'https://api.openai.com/v1/responses'
+export const OPENAI_RESPONSES = 'https://api.openai.com/v1/responses'
 /** Small and fast; one message costs a fraction of a US cent. Override with OPENAI_UNDERSTAND_MODEL. */
 export const DEFAULT_UNDERSTAND_MODEL = 'gpt-5.4-mini'
 const MAX_BODY = 32 * 1024
@@ -29,6 +29,8 @@ type Context = {
   known: Record<string, string>
   story: string
   fields: FieldInfo[]
+  /** The form's name, for any form other than the transaction complaint. */
+  form?: string
 }
 
 const INSTRUCTIONS = `You help Assisa, a digital assistant in a Nigerian bank branch, understand a customer who is filling in a transaction complaint form by talking or typing. Customers speak Nigerian English or Nigerian Pidgin, and speech-to-text can garble words, so read for meaning.
@@ -68,6 +70,16 @@ reply: think about what the customer meant, the way a kind, sensible member of s
 - Never say you have noted, recorded, saved, added or changed anything: Assisa says that herself, only once a value is accepted.
 - If they ask why a detail is needed, say simply that the bank's complaint form asks for it so the bank can follow up with them.
 - If they want something Assisa can't do, say the staff member will help.`
+
+/** The instructions for the request's form: the complaint form's exactly as written, or the same
+ *  with another form's name in place of the complaint. */
+export function instructionsFor(form?: string) {
+  const name = String(form ?? '').replace(/[^\p{L}\p{N} ,'’()/&-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 80)
+  if (!name) return INSTRUCTIONS
+  return INSTRUCTIONS.replace('filling in a transaction complaint form', `filling in the bank's "${name}" form`)
+    .replace("wants something that isn't a transaction complaint (card renewal, account opening, statement, PIN reset, loan...)", 'wants something this form does not cover')
+    .replace("the bank's complaint form asks for it", "the bank's form asks for it")
+}
 
 function schema(keys: string[], optional: string[]) {
   const field = { type: 'string', enum: keys }
@@ -128,7 +140,7 @@ function reply(res: ServerResponse, status: number, data: unknown) {
 }
 
 /** The model's JSON answer from a Responses API result. */
-function outputText(data: unknown): string | undefined {
+export function outputText(data: unknown): string | undefined {
   const d = data as { output_text?: string; output?: { type?: string; content?: { type?: string; text?: string }[] }[] }
   if (typeof d.output_text === 'string') return d.output_text
   for (const item of d.output ?? []) for (const c of item.content ?? []) if (c.type === 'output_text' && c.text) return c.text
@@ -149,9 +161,10 @@ export async function understandMessage(key: string | undefined, model: string, 
   const context = body.context
   if (!text || !context?.fields?.length) return reply(res, 400, { error: 'Nothing to understand' })
   const input = JSON.stringify({ context, message: text })
+  const instructions = instructionsFor(context.form)
   // Practice mode: spend nothing; the engine uses its own rules.
   if (mock) {
-    onUsage?.(practiceUnderstanding(model, INSTRUCTIONS.length + input.length))
+    onUsage?.(practiceUnderstanding(model, instructions.length + input.length))
     return reply(res, 200, { ai: null, mock: true })
   }
   if (!key) return reply(res, 503, { error: 'OPENAI_API_KEY is not set in apps/staff-app/.env.local' })
@@ -168,7 +181,7 @@ export async function understandMessage(key: string | undefined, model: string, 
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
-        instructions: INSTRUCTIONS,
+        instructions,
         input,
         store: false,
         max_output_tokens: 1200,

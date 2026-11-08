@@ -1,0 +1,143 @@
+// The institution's forms: a small REST API for the staff console.
+//
+//   GET    /api/forms               → { forms, storage }  every form, newest first
+//   POST   /api/forms/read          { files: [{ name, type, data (base64) }] } → 201 { form }
+//                                    Assisa reads the blank form and sets it up, as a draft
+//   GET    /api/forms/:id           → { form }
+//   PATCH  /api/forms/:id           { edit } → { form }   a draft only: a question's wording,
+//                                    whether it's needed, removing it, the name, the identity check
+//   POST   /api/forms/:id/publish   → { form }   customers can now be helped with it
+//   POST   /api/forms/:id/retire    → { form }   no new requests on it (old ones keep it)
+//   DELETE /api/forms/:id           → { ok }     a draft only
+//
+// Who may use it: signed-in staff, as for saved requests (requestsAccess in voiceProxy.ts). Demo
+// guests never. Each staff member can have at most READS_PER_DAY forms read a day: reading is paid.
+
+import { randomBytes } from 'node:crypto'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { applyEdit } from '../src/features/forms/normalise.ts'
+import { costOf } from './costs.ts'
+import type { Counters } from './counters.ts'
+import type { FormRecord, FormStore } from './formStore.ts'
+import { MAX_UPLOAD, readForm, uploadsFrom } from './formReader.ts'
+import { visitorKey } from './guestLimits.ts'
+import { json, readBody } from './http.ts'
+import type { Access } from './requests.ts'
+
+export const READS_PER_DAY = 20
+const ROUTE = /^\/api\/forms(?:\/([^/]+)(?:\/(publish|retire))?)?\/?$/
+
+export const isFormsPath = (url: string) => ROUTE.test(url)
+
+export type FormsDeps = { store: FormStore; counters: Counters; key?: string; model: string; mock: boolean }
+
+class BadInput extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+export async function handleForms(deps: FormsDeps, access: Access, req: IncomingMessage, res: ServerResponse, url: string): Promise<void> {
+  res.setHeader('Cache-Control', 'no-store')
+  const route = url.match(ROUTE)
+  if (!route) return json(res, 404, { error: 'Not found' })
+  if (access.guest) return json(res, 403, { error: 'The demo doesn’t use the institution’s forms' })
+  if (!access.allowed) return json(res, 401, { error: access.needed ?? 'Staff sign-in needed' })
+  const actor = access.actor
+  if (!actor) return json(res, 401, { error: 'Sign in to the staff console first' })
+  const who = { id: actor.id, name: actor.name }
+  const id = route[1] ? decodeURIComponent(route[1]) : undefined
+  const step = route[2]
+  const method = req.method ?? 'GET'
+  const { store } = deps
+
+  const body = async (limit: number): Promise<unknown> => {
+    if (Number(req.headers['content-length']) > limit) throw new BadInput(413, 'The form is too large. Upload a smaller PDF, or photos of the pages.')
+    const raw = await readBody(req, limit).catch(() => undefined)
+    if (raw === undefined) throw new BadInput(413, 'The form is too large. Upload a smaller PDF, or photos of the pages.')
+    try {
+      return JSON.parse(raw.toString('utf8') || 'null')
+    } catch {
+      throw new BadInput(400, 'Not valid JSON')
+    }
+  }
+
+  try {
+    if (!id) {
+      if (method !== 'GET') return json(res, 405, { error: 'GET only' })
+      return json(res, 200, { forms: await store.list(), storage: store.kind })
+    }
+
+    if (id === 'read' && !step) {
+      if (method !== 'POST') return json(res, 405, { error: 'POST only' })
+      const checked = uploadsFrom(await body(MAX_UPLOAD))
+      if (!checked.ok) return json(res, checked.status, { error: checked.error })
+      // Reading is paid: a few a day for each staff member.
+      const day = new Date().toISOString().slice(0, 10)
+      const reads = await deps.counters.add(`assisa:forms:reads:${day}:${visitorKey(actor.id)}`, 2 * 86_400)
+      if (reads > READS_PER_DAY) return json(res, 429, { error: `You can have ${READS_PER_DAY} forms read a day. Please try again tomorrow.` })
+      const formId = `form-${randomBytes(5).toString('hex')}`
+      const started = Date.now()
+      const read = await readForm({ key: deps.key, model: deps.model, mock: deps.mock, files: checked.files, id: formId })
+      if (!read.ok) {
+        console.info(`[forms] read failed: ${read.status} ${read.detail?.replace(/\s+/g, ' ').slice(0, 200) ?? ''}`)
+        return json(res, read.status, { error: read.error })
+      }
+      if (!read.reading.ok) return json(res, 422, { error: 'Assisa couldn’t find the form’s questions.', problems: read.reading.problems })
+      const record: FormRecord = {
+        form: read.reading.form,
+        status: 'draft',
+        left: read.reading.left,
+        notes: read.reading.notes,
+        uploadedAt: Date.now(),
+        uploadedBy: who,
+        reading: { model: deps.model, dollars: read.usage ? costOf(read.usage) : undefined, practice: deps.mock },
+        files: checked.files.map((f) => ({ name: f.name, bytes: f.data.length })),
+      }
+      await store.put(record)
+      console.info(`[forms] read in ${Date.now() - started} ms: ${record.form.fields.length} details, ${record.left.length} left out${deps.mock ? ' (practice)' : ''}`)
+      return json(res, 201, { form: record })
+    }
+
+    const record = await store.get(id)
+    if (!record) return json(res, 404, { error: 'No such form' })
+
+    if (step === 'publish' || step === 'retire') {
+      if (method !== 'POST') return json(res, 405, { error: 'POST only' })
+      if (step === 'publish') {
+        if (record.status !== 'draft') return json(res, 409, { error: 'Only a draft can be published' })
+        const published: FormRecord = { ...record, status: 'published', publishedAt: Date.now(), publishedBy: who }
+        await store.put(published)
+        return json(res, 200, { form: published })
+      }
+      if (record.status !== 'published') return json(res, 409, { error: 'Only a published form can be retired' })
+      const retired: FormRecord = { ...record, status: 'retired', retiredAt: Date.now() }
+      await store.put(retired)
+      return json(res, 200, { form: retired })
+    }
+
+    if (method === 'GET') return json(res, 200, { form: record })
+    if (method === 'PATCH') {
+      if (record.status !== 'draft') return json(res, 409, { error: 'A published form can’t be changed. Upload it again for a new version.' })
+      const given = await body(64 * 1024)
+      const edited = applyEdit(record.form, (given as { edit?: unknown } | null)?.edit)
+      if (!edited.ok) return json(res, 400, { error: edited.error })
+      const next: FormRecord = { ...record, form: edited.form }
+      await store.put(next)
+      return json(res, 200, { form: next })
+    }
+    if (method === 'DELETE') {
+      if (record.status !== 'draft') return json(res, 409, { error: 'Only a draft can be removed. Retire a published form instead.' })
+      await store.remove(id)
+      return json(res, 200, { ok: true })
+    }
+    return json(res, 405, { error: 'GET, PATCH or DELETE only' })
+  } catch (e) {
+    if (e instanceof BadInput) return json(res, e.status, { error: e.message })
+    // Storage can't be reached: say so, so the console keeps what it has and tries again.
+    console.error(`[forms] storage: ${e instanceof Error ? e.message : String(e)}`)
+    return json(res, 503, { error: 'Forms can’t be reached just now' })
+  }
+}

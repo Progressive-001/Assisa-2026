@@ -1,9 +1,10 @@
-import { SAMPLES, WORKFLOW } from '../../data/workflow'
+import { SAMPLES } from '../../data/workflow'
+import { formOf, isComplaint } from '../../data/forms'
 import { awaitingCustomer } from '../../features/assistant/agent'
 import { blockers, needsCheck, opaqueRef } from '../../features/request/fields'
 import { useStore } from '../../app/store'
 import type { AssistedRequest, IdentityState } from '../../types'
-import ComplaintForm from './ComplaintForm'
+import BankForm from './BankForm'
 import ServiceStatus from '../molecules/ServiceStatus'
 import ListeningFocus from '../molecules/ListeningFocus'
 import SendPanel from './SendPanel'
@@ -17,7 +18,8 @@ const ID_RESULTS: { state: IdentityState; label: string }[] = [
 // The staff side: run the identity check, watch the form fill in, correct anything, send.
 export default function StaffPanel({ request }: { request: AssistedRequest }) {
   const { identity, reviewName, setValue, resume, readBack, converse, discard } = useStore()
-  const fields = WORKFLOW.fields.filter((f) => f.key !== 'description')
+  const form = formOf(request)
+  const fields = form.fields.filter((f) => f.key !== 'description')
   const { missing, unsure } = blockers(request)
   const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version
   const filled = fields.filter((f) => (request.values[f.key]?.value || request.values[f.key]?.skipped) && !needsCheck(f, request.values[f.key])).length
@@ -56,7 +58,7 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
       {request.phase === 'identity' ? (
         <section className="sp-block sp-now">
           <h3>Check the customer’s identity</h3>
-          <p className="small">{WORKFLOW.identityReason} Use the bank’s own system. Never type a BVN or NIN into Assisa.</p>
+          <p className="small">{form.identityReason} Use the bank’s own system. Never type a BVN or NIN into Assisa.</p>
           <p className="small muted">Demo: the bank’s check returned…</p>
           <div className="send-row">
             {ID_RESULTS.map((r) => (
@@ -102,7 +104,7 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
       )}
 
       {/* The bank's form, filling in live as the customer talks. Click any box to correct it. */}
-      <ComplaintForm
+      <BankForm
         request={request}
         mode="live"
         onEdit={(key, value) => {
@@ -116,7 +118,7 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
         </button>
       )}
 
-      {request.status === 'draft' && awaitingCustomer(request.phase) && (
+      {request.status === 'draft' && awaitingCustomer(request.phase) && isComplaint(form) && (
         <details className="demo">
           <summary>Demo: say something for the customer</summary>
           <div className="replies">

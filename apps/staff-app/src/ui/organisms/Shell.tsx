@@ -3,6 +3,7 @@ import { useStore, WARN_MS } from '../../app/store'
 import { useVoicePreload } from '../../features/voice/useVoice'
 import ThemeToggle from '../atoms/ThemeToggle'
 import { SaveBanner, SaveIndicator } from '../molecules/SaveState'
+import NewRequestButton from '../molecules/NewRequestButton'
 
 /** "A. Johnson" → "AJ". */
 const initials = (name: string) =>
@@ -17,7 +18,7 @@ const initials = (name: string) =>
 export default function Shell({ children }: { children: ReactNode }) {
   // Start downloading the natural voice in the background as soon as staff sign in.
   useVoicePreload()
-  const { session, signOut, view, go, startRequest, remaining, requests, saving } = useStore()
+  const { session, signOut, view, go, remaining, requests, saving } = useStore()
   // Changes the server doesn't have yet: signing out would clear them from this screen, so ask first.
   const [confirmOut, setConfirmOut] = useState(false)
   const atRisk = (saving.state === 'waiting' || saving.state === 'refused') && saving.unsaved > 0
@@ -29,15 +30,14 @@ export default function Shell({ children }: { children: ReactNode }) {
   const nav = [
     { label: 'Dashboard', active: view.name === 'dashboard', onClick: () => go({ name: 'dashboard' }) },
     { label: 'Requests', active: view.name === 'requests' || view.name === 'request', onClick: () => go({ name: 'requests' }) },
+    { label: 'Forms', active: view.name === 'forms' || view.name === 'form', onClick: () => go({ name: 'forms' }) },
   ]
 
   return (
     <div className="shell">
       <aside className="side">
         <div className="logo"><span className="logo-mark">A</span>Assisa</div>
-        <button type="button" className="secondary side-new" onClick={startRequest} disabled={!!draft}>
-          + New assisted request
-        </button>
+        <NewRequestButton className="secondary side-new" disabled={!!draft} />
         <nav aria-label="Staff">
           {nav.map((item) => (
             <button key={item.label} type="button" className={item.active ? 'active' : ''} aria-current={item.active ? 'page' : undefined} onClick={item.onClick}>

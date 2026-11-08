@@ -1,12 +1,14 @@
-import { useState, type ReactNode } from 'react'
-import { fieldDef } from '../../data/workflow'
+import { Fragment, useState, type ReactNode } from 'react'
+import { field, formOf, isComplaint } from '../../data/forms'
 import { display, needsCheck } from '../../features/request/fields'
 import { formatDateTime } from '../../lib/format'
-import type { AssistedRequest } from '../../types'
+import type { AssistedRequest, FieldDef } from '../../types'
 import EditField from '../molecules/EditField'
 
-// The bank's complaint form, laid out like the paper original, in the sections Nigerian banks
-// and the CBN ask for: customer details, complaint details, resolution, declaration, bank use.
+// The bank's own form, laid out like the paper original. The complaint form keeps the sections
+// Nigerian banks and the CBN ask for (customer details, complaint details, resolution,
+// declaration, bank use); any other form follows its own printed sections, with the boxes the
+// customer fills in by hand (a signature, a PIN box) listed for the counter.
 // On screen it fills in live as the customer talks (and staff can correct any box);
 // printed, it is the same form for the customer to sign.
 
@@ -16,8 +18,17 @@ type Props = {
   onEdit?: (key: string, value: string) => void
 }
 
-export default function ComplaintForm({ request, mode, onEdit }: Props) {
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+
+/** A wide box for details that run long. */
+const wideFor = (def: FieldDef) => ['longtext', 'address', 'email'].includes(def.kind) || def.key === 'customerName' || def.label.length > 28
+
+export default function BankForm({ request, mode, onEdit }: Props) {
   const [editing, setEditing] = useState<string | null>(null)
+  const form = formOf(request)
+  const complaint = isComplaint(form)
+  // The complaint form and the sample form are made up for the demo; an uploaded form is the bank's own.
+  const synthetic = complaint || form.id.startsWith('sample-')
   const live = mode === 'live'
   const canEdit = live && !!onEdit && request.status === 'draft'
   const asked = request.phase === 'ask' ? request.asking?.key : undefined
@@ -28,12 +39,12 @@ export default function ComplaintForm({ request, mode, onEdit }: Props) {
   const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version
   const printed = [...request.audit].reverse().find((e) => e.action === 'Printed the form' || e.action === 'Reprinted the form')
 
-  const stateOf = (key: string) => {
-    const v = request.values[key]
+  const stateOf = (def: FieldDef) => {
+    const v = request.values[def.key]
     return [
-      key === asked ? 'is-asked' : '',
-      key === filling ? 'is-filling' : '',
-      needsCheck(fieldDef(key), v) ? 'is-check' : '',
+      def.key === asked ? 'is-asked' : '',
+      def.key === filling ? 'is-filling' : '',
+      needsCheck(def, v) ? 'is-check' : '',
       live && v?.source === 'ai-inferred' && !v.checked ? 'is-ai' : '',
       !v?.value && !v?.skipped ? 'is-empty' : '',
     ]
@@ -43,13 +54,15 @@ export default function ComplaintForm({ request, mode, onEdit }: Props) {
 
   /** One labelled box with its value; click to correct it on screen. */
   const box = (k: string, wide = false, tall = false) => {
-    const def = fieldDef(k)
+    const def = field(form, k)
+    if (!def) return null
     const v = request.values[k]
     return (
-      <div className={`cf-box ${wide ? 'cf-wide' : ''} ${stateOf(k)}`}>
+      <div className={`cf-box ${wide ? 'cf-wide' : ''} ${stateOf(def)}`}>
         <span className="cf-label">
           {def.label}
           {!def.required && <em> (optional)</em>}
+          {live && def.route === 'staff-only' && <em> (staff)</em>}
           {live && v?.source === 'ai-inferred' && !v.checked && <i className="cf-ai" title={`Understood from the customer's words, ${Math.round((v.confidence ?? 1) * 100)}% sure`}>Assisa</i>}
         </span>
         {editing === k ? (
@@ -75,12 +88,14 @@ export default function ComplaintForm({ request, mode, onEdit }: Props) {
 
   /** Tick boxes, like the paper form. Staff can tick a different one on screen. */
   const ticks = (k: string) => {
-    const def = fieldDef(k)
+    const def = field(form, k)
+    if (!def) return null
     const current = request.values[k]?.value
     return (
-      <div className={`cf-box cf-wide ${stateOf(k)}`}>
+      <div className={`cf-box cf-wide ${stateOf(def)}`}>
         <span className="cf-label">
           {def.label}
+          {!complaint && !def.required && <em> (optional)</em>}
           {live && request.values[k]?.source === 'ai-inferred' && !request.values[k]?.checked && <i className="cf-ai">Assisa</i>}
         </span>
         <div className="cf-ticks" role={canEdit ? 'radiogroup' : undefined} aria-label={def.label}>
@@ -105,13 +120,19 @@ export default function ComplaintForm({ request, mode, onEdit }: Props) {
     </section>
   )
 
+  /** Any form other than the complaint: its own sections, in its own order. */
+  const sections = form.sections?.length ? form.sections : [{ title: 'Details', keys: form.fields.map((f) => f.key) }]
+  // The declaration below already has the signature line.
+  const handwritten = (form.handwritten ?? []).filter((label) => !/signature|sign here|thumb ?print/i.test(label))
+  const declare = LETTERS[complaint ? 3 : sections.length + (handwritten.length ? 1 : 0)]
+
   return (
-    <article className={`cf cf-${mode}`} aria-label="Customer complaint form">
+    <article className={`cf cf-${mode}`} aria-label={complaint ? 'Customer complaint form' : `${form.name} form`}>
       <header className="cf-head">
         <div>
-          <p className="cf-bank">Sandbox Bank Plc <span>(synthetic)</span></p>
-          <h2>Customer complaint form</h2>
-          <p className="cf-sub">Transaction complaint · {request.branch}</p>
+          <p className="cf-bank">{form.institution ?? 'Sandbox Bank Plc'} {synthetic && <span>(synthetic)</span>}</p>
+          <h2>{complaint ? 'Customer complaint form' : form.name}</h2>
+          <p className="cf-sub">{complaint ? 'Transaction complaint' : form.summary} · {request.branch}</p>
         </div>
         <div className="cf-ref">
           <span>Bank reference</span>
@@ -120,28 +141,55 @@ export default function ComplaintForm({ request, mode, onEdit }: Props) {
         </div>
       </header>
 
-      {section('A. Customer details', <>
-        {box('customerName', true)}
-        {box('accountNumber')}
-        {box('phone')}
-        {box('email', true)}
-        {box('address', true)}
-      </>)}
+      {complaint ? (
+        <>
+          {section('A. Customer details', <>
+            {box('customerName', true)}
+            {box('accountNumber')}
+            {box('phone')}
+            {box('email', true)}
+            {box('address', true)}
+          </>)}
 
-      {section('B. Complaint details', <>
-        {ticks('complaintType')}
-        {box('txnDate')}
-        {box('amount')}
-        {ticks('txnType')}
-        {ticks('channel')}
-        {box('txnRef', true)}
-        {box('description', true, true)}
-      </>)}
+          {section('B. Complaint details', <>
+            {ticks('complaintType')}
+            {box('txnDate')}
+            {box('amount')}
+            {ticks('txnType')}
+            {ticks('channel')}
+            {box('txnRef', true)}
+            {box('description', true, true)}
+          </>)}
 
-      {section('C. What the customer would like', ticks('resolution'))}
+          {section('C. What the customer would like', ticks('resolution'))}
+        </>
+      ) : (
+        <>
+          {sections.map((s, i) => (
+            <Fragment key={s.title}>
+              {section(`${LETTERS[i]}. ${s.title}`, s.keys.map((k) => {
+                const def = field(form, k)
+                if (!def) return null
+                return <Fragment key={k}>{def.kind === 'choice' ? ticks(k) : box(k, wideFor(def), def.kind === 'longtext')}</Fragment>
+              }))}
+            </Fragment>
+          ))}
+          {handwritten.length > 0 && (
+            <section className="cf-section cf-hand">
+              <h3>{LETTERS[sections.length]}. To fill in by hand at the counter</h3>
+              {live && <p className="cf-declare">Assisa never asks for these. The customer fills them in on the printed form.</p>}
+              <div className="cf-grid">
+                {handwritten.map((label) => (
+                  <div key={label} className="cf-box"><span className="cf-label">{label}</span><span className="cf-value" /></div>
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      )}
 
       <section className="cf-section">
-        <h3>D. Declaration</h3>
+        <h3>{declare}. Declaration</h3>
         <p className="cf-declare">I confirm that the information above is correct.</p>
         {live ? (
           <p className={`cf-confirm${confirmed ? ' is-on' : ''}`}>
@@ -170,8 +218,12 @@ export default function ComplaintForm({ request, mode, onEdit }: Props) {
       <footer className="cf-foot">
         Prepared with Assisa · {confirmed ? `confirmed by customer (version ${request.confirmedVersion})` : 'not yet confirmed'}
         {!live && ` · ${printed ? `${printed.action === 'Reprinted the form' ? 'Reprinted' : 'Printed'} ${formatDateTime(printed.at)}` : 'Preview, not printed'}`} · Draft ID {request.id}
-        <br />
-        PROTOTYPE: synthetic data. Not a real bank form.
+        {synthetic && (
+          <>
+            <br />
+            PROTOTYPE: synthetic data. Not a real bank form.
+          </>
+        )}
       </footer>
     </article>
   )

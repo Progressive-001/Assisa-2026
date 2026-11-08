@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { formOf, isComplaint } from '../../data/forms'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { canListen, canSpeak, UNDERSTANDING, useVoice, type OnHeard } from '../../features/voice/useVoice'
 import { focusOn, forgetVoices } from '../../features/voice/focus/session'
@@ -307,7 +308,7 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
   const visible = request.chat.filter((m) => m.from === 'customer' || m.id <= shownUpTo)
 
   // Everything in the conversation, in order, so each run of messages ends with who said it.
-  const card = readbackCard(request.values)
+  const card = readbackCard(request.values, formOf(request))
   const corrected = card.filter((row) => row.corrected)
   const lines: Line[] = visible.map((m) =>
     m.readback && m.id === lastReadback
@@ -317,7 +318,7 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
           className: 'msg-card',
           body: (
             <>
-              <p className="card-title">Please check your complaint</p>
+              <p className="card-title">{isComplaint(formOf(request)) ? 'Please check your complaint' : 'Please check your details'}</p>
               <dl>
                 {card.map((row) => (
                   // Private details are masked; a corrected critical detail is marked to check.
@@ -353,7 +354,7 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
           <span className="chat-avatar" aria-hidden="true">A</span>
           <div>
             <b>Assisa assistant</b>
-            <span>{voice.speaking ? 'Speaking…' : typing || request.pending ? 'Typing…' : voice.listening ? 'Listening…' : 'Here to help with your complaint'}</span>
+            <span>{voice.speaking ? 'Speaking…' : typing || request.pending ? 'Typing…' : voice.listening ? 'Listening…' : isComplaint(formOf(request)) ? 'Here to help with your complaint' : 'Here to help you fill in your form'}</span>
           </div>
         </div>
         {canSpeak && (

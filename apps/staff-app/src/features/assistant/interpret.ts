@@ -3,7 +3,7 @@
 // switched off, not set up, offline or slow, this returns nothing and Assisa uses her own rules.
 
 import { useSyncExternalStore } from 'react'
-import { WORKFLOW } from '../../data/workflow'
+import { formOf, isComplaint } from '../../data/forms'
 import type { AssistedRequest } from '../../types'
 import { getVoiceSettings } from '../voice/settings'
 import { voiceState } from '../voice/tts/cloudTts'
@@ -66,16 +66,22 @@ const isInterpretation = (x: unknown): x is Interpretation => {
 const NUMBER = /(?:\+?\d[\s-]?){7,}\d/g
 export const hideNumbers = (text: string) => digitWords(text).replace(NUMBER, '[number]')
 const PRIVATE_KEYS = new Set(['phone', 'accountNumber', 'email', 'address', 'txnRef'])
+/** On any form, these kinds of detail are private too. */
+const PRIVATE_KINDS = new Set(['phone', 'account', 'email', 'address', 'reference'])
 
 /** Exactly what is sent to the AI for this message (exported for tests). */
 export function aiPayload(request: AssistedRequest, raw: string) {
   // Redacted here too, before anything leaves the laptop; then numbers hidden.
   const text = hideNumbers(redact(raw).text)
   const known: Record<string, string> = {}
+  const form = formOf(request)
+  // Details staff add from the bank's records are never sent.
+  const shared = form.fields.filter((f) => f.route !== 'staff-only')
   for (const [key, v] of Object.entries(request.values)) {
-    if (key === 'description') continue
+    const def = shared.find((f) => f.key === key)
+    if (key === 'description' || !def) continue
     if (v.skipped) known[key] = '(not provided)'
-    else if (v.value) known[key] = PRIVATE_KEYS.has(key) ? '(given)' : v.value
+    else if (v.value) known[key] = PRIVATE_KEYS.has(key) || PRIVATE_KINDS.has(def.kind) ? '(given)' : v.value
   }
   const context = {
     phase: request.phase,
@@ -83,7 +89,9 @@ export function aiPayload(request: AssistedRequest, raw: string) {
     assistant: request.chat.filter((m) => m.from === 'assistant' && !m.readback).slice(-3).map((m) => hideNumbers(m.text)),
     known,
     story: request.values.description?.value ?? '',
-    fields: WORKFLOW.fields.map((f) => ({ key: f.key, label: f.label, kind: f.kind, options: f.options, required: f.required })),
+    fields: shared.map((f) => ({ key: f.key, label: f.label, kind: f.kind, options: f.options, required: f.required })),
+    // Which form, so replies fit it (the complaint form is the default and isn't named).
+    ...(isComplaint(form) ? {} : { form: form.name }),
   }
   return { context, text }
 }
