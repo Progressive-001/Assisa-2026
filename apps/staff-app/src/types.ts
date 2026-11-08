@@ -51,6 +51,8 @@ export type Place = {
   /** The page, counted from 1. */
   page: number
   box: Box
+  /** A row (or rows) of letter cells: the answer is written one letter to a cell. */
+  cells?: Box[]
   ticks?: Record<string, Box>
   parts?: { part: 'surname' | 'first' | 'other'; box: Box }[]
 }

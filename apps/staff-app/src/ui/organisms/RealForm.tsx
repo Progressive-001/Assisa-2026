@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { at, fit, nameParts, usePages, written } from '../../features/forms/realPage'
+import { at, fit, inCells, nameParts, tickedFor, usePages, written } from '../../features/forms/realPage'
 import type { AssistedRequest, FieldDef, Workflow } from '../../types'
 
 // The bank's real form: the pages staff uploaded, with each answer written in its own box, as if
@@ -50,10 +50,20 @@ export default function RealForm({ request, form, live, canEdit, onEditKey, edit
               const text = written(def, v)
               const state = live ? stateOf(def) : ''
               const ink: ReactNode[] = []
-              if (def.options && place.ticks && v?.value && place.ticks[v.value]) {
-                // A tick in the box for the chosen option.
-                const t = place.ticks[v.value]
-                ink.push(<span key="tick" className="rf-tick" style={{ ...at(t), fontSize: `${(t.h * ratio * 100 * 0.95).toFixed(3)}cqw` }}>✓</span>)
+              const chosen = place.ticks && v?.value && !v.skipped ? tickedFor(place.ticks, v.value) : []
+              const letters = place.cells?.length && text ? inCells(def, text, place.cells.length) : ''
+              if (chosen.length) {
+                // A tick in the box for each option chosen.
+                for (const o of chosen) {
+                  const t = place.ticks![o]
+                  ink.push(<span key={`tick-${o}`} className="rf-tick" style={{ ...at(t), fontSize: `${(t.h * ratio * 100 * 0.95).toFixed(3)}cqw` }}>✓</span>)
+                }
+              } else if (letters && letters.length <= place.cells!.length) {
+                // One letter to a cell, as the form asks.
+                ;[...letters].forEach((ch, i) => {
+                  const c = place.cells![i]
+                  if (ch.trim()) ink.push(<span key={`cell-${i}`} className="rf-ink is-cell" style={{ ...at(c), fontSize: `${(c.h * ratio * 100 * 0.62).toFixed(3)}cqw` }}>{ch}</span>)
+                })
               } else if (def.key === 'customerName' && place.parts?.length && text) {
                 const split = nameParts(text)
                 // Words with no box of their own go with the first name.

@@ -11,6 +11,7 @@
 
 import { inflateRawSync } from 'node:zlib'
 import { SAMPLE_PAGES, SAMPLE_READING } from '../src/data/sampleForm.ts'
+import { layoutFrom, type Layout } from '../src/features/forms/layout.ts'
 import { normalise, RAW_KINDS, SENSITIVE, WHO_FILLS, type Reading } from '../src/features/forms/normalise.ts'
 import { usageFromResponses, type Usage } from './costs.ts'
 import { OPENAI_RESPONSES, outputText } from './understand.ts'
@@ -27,10 +28,11 @@ const TIMEOUT_MS = 50_000
 
 /** One uploaded file. A photo of a page (or a PDF page drawn as an image in the browser) comes with
  *  its size in pixels: it is kept as the real form's page. */
-export type Upload = { name: string; kind: 'pdf' | 'image' | 'docx'; type: string; data: Buffer; size?: { w: number; h: number } }
+export type Upload = { name: string; kind: 'pdf' | 'image' | 'docx'; type: string; data: Buffer; size?: { w: number; h: number }; layout?: Layout }
 
-/** A page of the real form, kept to show and fill in. */
-export type Page = { type: string; data: Buffer; w: number; h: number }
+/** A page of the real form, kept to show and fill in, with where to write on it (found in the browser:
+ *  the lines, boxes, cells and tick squares, and where each printed word is). */
+export type Page = { type: string; data: Buffer; w: number; h: number; layout?: Layout }
 
 /** A kept page may be at most this large: saved as text it grows by a third, and Upstash takes 1 MB per call. */
 export const MAX_PAGE = 750_000
@@ -84,7 +86,8 @@ export function uploadsFrom(body: unknown): Checked {
     const w = Number((item as { w?: unknown }).w)
     const h = Number((item as { h?: unknown }).h)
     const size = kind === 'image' && Number.isInteger(w) && Number.isInteger(h) && w >= 300 && h >= 300 && w <= 6000 && h <= 6000 ? { w, h } : undefined
-    files.push({ name, kind, type, data, size })
+    const layout = size ? layoutFrom((item as { layout?: unknown }).layout) : undefined
+    files.push({ name, kind, type, data, size, ...(layout ? { layout } : {}) })
   }
   const documents = files.filter((f) => f.kind !== 'image').length
   if (documents > 1 || (documents === 1 && files.length > 1)) return { ok: false, status: 400, error: 'Upload one PDF or Word document, or photos of the pages, not both.' }
@@ -228,12 +231,12 @@ identity_needed: true when the form is about an existing customer's account (so 
 
 sections: the form's sections in order, each with its title as printed, and every box in it. For each box:
 - label: a short name for the box that is clear on its own, saying whose detail it is when it isn't the customer's own ("Next of kin's phone number", not "Phone").
-- printed_text: the words printed by the box, exactly.
+- printed_text: the box's label exactly as printed on the form, letter for letter (Assisa finds the box on the page by these words).
 - kind: "name" for a person's name; "date"; "money" for an amount; "phone"; "email"; "account" for a bank account number; "address"; "reference" for a reference or ID code that isn't secret; "yes_no" for a yes or no question; "choice" when exactly one printed option may be ticked; "multi_choice" when several may; "number" for any other number; "longtext" for a box with several lines; "signature", "photo" or "stamp" for those; otherwise "text".
 - who_fills: "customer" for the customer's own details; "bank_staff" for details the bank's staff fill in from their records during the visit (an account officer, a customer ID); "bank_only" for boxes marked for official or bank use.
 - sensitive: "pin_password_otp" for a PIN, password, OTP or secret code; "card" for a card number or CVV; "national_id" for a BVN, NIN, passport, driver's licence, voter's card or other ID number; "security_answer" for a security question or a mother's maiden name; "signature" for a signature or thumbprint; otherwise "none".
 - required: false only when the form marks the box optional; otherwise true.
-- options: the printed choices for tick boxes, word for word; otherwise an empty list.
+- options: the printed choices for tick boxes, word for word as printed beside each square; otherwise an empty list.
 - question: what a kind, patient member of staff would ask to fill this box: one short question in plain Nigerian English, at most 20 words, easy for someone who can't read. For an optional box, add that it's fine to skip it.
 - simpler: the same question in even simpler words, with a short example if it helps.
 - ask_for: for an optional box asked as "Do you have ...?", what to say when they say yes but don't give it yet ("Great. What's your email address?"); otherwise null.
@@ -304,12 +307,12 @@ export async function readForm(o: { key?: string; model: string; mock: boolean; 
   } catch {
     raw = null
   }
-  return { ok: true, reading: normalise(raw, o.id, pages.map(({ w, h }) => ({ w, h }))), usage, pages }
+  return { ok: true, reading: normalise(raw, o.id, pages.map(({ w, h, layout }) => ({ w, h, layout }))), usage, pages }
 }
 
 /** The real form's pages, when every file is a page image with its size and small enough to keep.
  *  Otherwise none, and the form is shown in Assisa's own layout. */
 function keptPages(files: Upload[]): Page[] {
   if (!files.length || files.some((f) => f.kind !== 'image' || !f.size || f.data.length > MAX_PAGE)) return []
-  return files.map((f) => ({ type: f.type, data: f.data, w: f.size!.w, h: f.size!.h }))
+  return files.map((f) => ({ type: f.type, data: f.data, w: f.size!.w, h: f.size!.h, layout: f.layout }))
 }
