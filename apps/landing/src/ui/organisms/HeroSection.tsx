@@ -8,7 +8,7 @@ export default function HeroSection() {
       <div className="wrap">
         <div className="hero-grid">
           <div>
-            <div className="kicker">Form-free customer service</div>
+            <div className="kicker">Forms made easy, by voice or text</div>
             <h1>Customers say what they need. <em>Assisa fills the&nbsp;form.</em></h1>
             <p className="lede">By voice, text or with staff help. The customer confirms, and your team takes it from there.</p>
             <div className="hero-actions">

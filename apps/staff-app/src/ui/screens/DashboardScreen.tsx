@@ -27,9 +27,9 @@ export default function DashboardScreen() {
     <>
       <header className="top">
         <div>
-          <p className="mono">{session?.access === 'manager' ? 'ALL BRANCHES' : session?.branch.toUpperCase()} · TRANSACTION COMPLAINTS</p>
+          <p className="mono">{session?.access === 'manager' ? 'ALL BRANCHES' : session?.branch.toUpperCase()} · ASSISTED FORMS</p>
           <h1>{greeting()}, {session?.name}.</h1>
-          <p className="muted">Help a customer make a complaint without filling in the form themselves.</p>
+          <p className="muted">Help a customer fill in a form by talking or typing.</p>
         </div>
         <NewRequestButton className="primary" />
       </header>

@@ -10,7 +10,7 @@ import { usePageTitle } from '../../app/router'
 // Vision, principles and roadmap from PRD v1.2: §1, §6, §30, §31 and §33.
 
 const PRINCIPLES: Principle[] = [
-  { key: 'access', icon: 'wave', label: 'Accessibility', title: 'Accessibility is the core.', body: 'Built first for the people forms leave behind: elderly customers, low literacy, disabilities, unfamiliar language.' },
+  { key: 'access', icon: 'wave', label: 'Accessibility', title: 'Accessibility is the core.', body: 'Built first for people who find forms hard: elderly customers, low literacy, disabilities, unfamiliar language.' },
   { key: 'people', icon: 'check', label: 'Human in the loop', title: 'Assisa helps, people decide.', body: 'Assisa organises information. Staff review it, the customer confirms it, and the institution decides.' },
   { key: 'honest', icon: 'flag', label: 'Honesty', title: 'Honest by design.', body: 'Never “Submitted” without acknowledgement, never an invented reference, never a guess shown as fact.' },
   { key: 'evidence', icon: 'chart', label: 'Evidence', title: 'Prove it, then grow.', body: 'One workflow at a time, measured against today’s process, before anything expands.' },
@@ -57,7 +57,7 @@ export default function CompanyScreen() {
 
       <PageEnd
         next={{ title: 'Pilot programme', desc: 'How a first pilot runs, week by week.', to: '/pilot' }}
-        title="Why should the customer have to fill this form at all?"
+        title="Why should filling in this form be the hard part?"
         desc="Help us prove there is a better way, starting with one workflow."
       />
     </>

@@ -21,7 +21,7 @@ const HOME_FAQS = [
 ]
 
 export default function LandingScreen() {
-  usePageTitle('Assisa: Help without the form')
+  usePageTitle('Assisa: Fill the form by voice or text')
   const showToast = useToast()
 
   return (

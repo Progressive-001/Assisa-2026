@@ -23,7 +23,7 @@ import { SITE_URL } from '../../features/guest/site'
 
 // "Try the demo": a guest tries the real Assisa for a few minutes, as a bank customer with a
 // complaint, using made-up details. Three quick choices first (language, what for, a situation), then the
-// chat with the bank's form filling itself beside it, then "Get started".
+// chat with the bank's form beside it, filling in as they answer, then "Get started".
 
 const LIMIT_MS = GUEST_LIMITS.minutes * 60 * 1000
 
@@ -208,12 +208,12 @@ export default function GuestScreen() {
           <ChatPanel request={request} locked={over} outbox={outbox} />
         </div>
         <div className="scroll-wrap guest-form-wrap">
-          <aside ref={formArea} className="guest-form" aria-label="The bank’s form, filling itself as you talk">
+          <aside ref={formArea} className="guest-form" aria-label="The bank’s form, with your answers">
             {scenario && <Situation scenario={scenario} lang={lang} where="in-form" request={request} locked={over} onSay={sayForMe} />}
             <div className="gf-head">
               <p className="guest-form-label">
                 <span className="gf-spark" aria-hidden="true">✦</span>
-                {view === 'form' ? 'Watch the bank’s form fill itself as you talk' : 'What the bank’s staff see beside the conversation'}
+                {view === 'form' ? 'Watch your answers go into the bank’s form' : 'What the bank’s staff see beside the conversation'}
               </p>
               <div className="gf-switch" role="tablist" aria-label="Show">
                 <button type="button" role="tab" aria-selected={view === 'form'} className={view === 'form' ? 'is-on' : ''} onClick={() => setView('form')}>The form</button>
@@ -582,14 +582,14 @@ function Welcome({ request, onStart }: { request: AssistedRequest; onStart: (sce
                 <div><span>What happened</span><b>Transfer not received</b><i>Assisa</i></div>
                 <div><span>Amount</span><b>{sample.amount}</b><i>Assisa</i></div>
               </div>
-              <figcaption>You talk. Assisa fills the bank’s form.</figcaption>
+              <figcaption>You talk or type. Assisa fills in the bank’s form.</figcaption>
             </figure>
           ) : (
             // A complaint chosen: the bank's own form, blank, as if picked up at the counter.
             <div className="ss-yourform">
               <p className="ss-k">Your form</p>
               <p className="ss-v">Customer complaint form</p>
-              <p className="ss-note">The bank’s own form. Assisa fills it in as you talk.</p>
+              <p className="ss-note">The bank’s own form. Assisa fills it in as you talk or type.</p>
               <div className="ss-paper" onClick={() => setFormOpen(true)}>
                 <div className="ss-paper-page" inert><BankForm request={request} mode="print" /></div>
                 <button type="button" className="ss-paper-open" onClick={() => setFormOpen(true)}>See the whole form</button>
@@ -617,7 +617,7 @@ function FormDialog({ request, onClose }: { request: AssistedRequest; onClose: (
       <div className="ge-card form-dialog" role="dialog" aria-modal="true" aria-label="Customer complaint form">
         <button ref={closeRef} type="button" className="fb-close" onClick={onClose} aria-label="Close">×</button>
         <h2>Customer complaint form</h2>
-        <p className="muted">This is the form you’ll fill. You won’t type into it: Assisa fills it in as you talk, then checks it with you.</p>
+        <p className="muted">This is the form you’ll fill. You don’t write on it yourself: Assisa fills it in as you talk or type, then checks it with you.</p>
         <div className="form-dialog-page"><PrintSheet request={request} /></div>
         <button type="button" className="primary form-dialog-ok" onClick={onClose}>Got it</button>
       </div>

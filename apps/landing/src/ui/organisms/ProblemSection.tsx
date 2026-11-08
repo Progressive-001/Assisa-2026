@@ -13,7 +13,7 @@ const PROBLEMS: Problem[] = [
   {
     id: 'who',
     label: 'Who struggles',
-    title: 'People the form excludes',
+    title: 'People who find forms hard',
     body: 'Forms assume everyone reads and writes formal language with ease. Many customers can’t.',
     detail: (
       <ul className="pc-chips">
@@ -43,7 +43,7 @@ const PROBLEMS: Problem[] = [
   {
     id: 'shift',
     label: 'The shift',
-    title: 'Don’t train the customer. Remove the form.',
+    title: 'Keep the form. Make it easy to fill.',
     body: '',
     detail: (
       <ol className="pc-flow">
@@ -61,7 +61,7 @@ export default function ProblemSection() {
   return (
     <section id="problem">
       <div className="wrap">
-        <h2>Forms stop people getting help.</h2>
+        <h2>Filling in a form shouldn’t be the hard part.</h2>
         <p className="lede" style={{ maxWidth: 760 }}>
           The customer knows what happened: <i>“₦50,000 left my account and I didn’t authorise it.”</i> The form still wants categories and codes first.
         </p>

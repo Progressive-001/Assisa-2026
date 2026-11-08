@@ -1,5 +1,5 @@
 /* ── Guest mode ("Try the demo") ──────────────────────────────────────
-   A welcome, then the chat with the bank's form filling itself beside it, then "Plan a trial".
+   A welcome, then the chat with the bank's form beside it, filling in as they answer, then "Plan a trial".
    Dark page (staff side) around the light customer chat, like the real product. */
 .guest {
   min-height: 100vh;
