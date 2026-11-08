@@ -3,6 +3,7 @@ import type { AssistedRequest, FieldValue, IdentityState, Staff } from '../../ty
 import type { Heard } from '../../features/voice/focus/turn'
 import { IDLE_MS } from '../../features/staff/access'
 import type { Storage } from '../../features/request/saved'
+import type { FormRecord } from '../../features/forms/formsApi'
 
 // Requests are saved through the API (server/requests.ts, PRD v1.2 §19). In the browser they live
 // in memory only: nothing about a request is written to localStorage, the URL or any cache, and the
@@ -13,6 +14,8 @@ export type View =
   | { name: 'new'; id: string }
   | { name: 'requests' }
   | { name: 'request'; id: string }
+  | { name: 'forms' }
+  | { name: 'form'; id: string }
 
 /** Inactivity before the session ends and drafts are cleared (the server ends it at the same time). */
 export const TIMEOUT_MS = IDLE_MS
@@ -40,9 +43,12 @@ export type Store = {
   signOut: (reason?: string) => void
   notice: string | null
   requests: AssistedRequest[]
+  /** The institution's forms, read from uploads (drafts, published and retired). */
+  forms: FormRecord[]
   view: View
   go: (view: View) => void
-  startRequest: () => void
+  /** A new request, on the complaint form or on a published form. */
+  startRequest: (formId?: string) => void
   patch: (id: string, change: Partial<AssistedRequest>, audit?: { action: string; detail?: string; actor?: string }) => void
   setValue: (id: string, key: string, value: Omit<FieldValue, 'at' | 'by'>, actor?: string) => void
   /** The customer says something; the assistant answers. */

@@ -274,13 +274,16 @@ export const goodbye = (values: Values) => named('Thank you so much for your pat
 // ── Understanding answers ─────────────────────────────────────────────
 
 /** A short, varied acknowledgement, so it does not sound like a machine. */
-function echo(def: FieldDef, value: string, turnNo: number) {
+function echo(def: FieldDef, value: string, turnNo: number, form: Workflow) {
   const shown = display(def, { value, source: 'customer', at: 0 })
   // One steady style ("… I’ve noted …"), with a little variation in how it starts.
   const opener = turnNo % 2 ? 'Okay.' : 'Thank you.'
+  const label = def.label[0].toLowerCase() + def.label.slice(1)
   if (def.key === 'resolution') return `${opener} I’ll note that you’d like the bank to ${shown.toLowerCase()}.`
-  if (def.spoken === 'masked') return `${opener} I’ve noted your ${def.label.toLowerCase()}, ${sayValue(def, value)}.`
-  if (def.spoken === 'omit') return `${opener} I’ve noted your ${def.label.toLowerCase()}.`
+  if (def.spoken === 'masked') return `${opener} I’ve noted your ${label}, ${sayValue(def, value)}.`
+  if (def.spoken === 'omit') return `${opener} I’ve noted your ${label}.`
+  // Another form's details are named, so a short answer makes sense: "your gender, Female".
+  if (!isComplaint(form)) return `${opener} I’ve noted your ${label}, ${shown}.`
   return `${opener} I’ve noted ${shown}.`
 }
 
@@ -691,7 +694,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         // A correction and this question's answer in one breath: take both, then carry on.
         const all = 'update' in fix ? [fix, ...(fix.also ?? [])].filter((c): c is Extract<Correction, { update: ValueUpdate }> => 'update' in c) : []
         const updates = [...all.map((c) => c.update), { key: def.key, value: { value: direct, source: 'customer' as const } }, ...storyUpdate()]
-        const lines = [echo(def, direct, turnNo), all.length ? correctionLines(all) : ''].filter(Boolean)
+        const lines = [echo(def, direct, turnNo, form), all.length ? correctionLines(all) : ''].filter(Boolean)
         if ('held' in fix && !('update' in fix)) lines.push(heldLine(fix.held))
         const then = 'ask' in fix ? fix.ask : fix.then
         if (then) return { ...base, values: updates, say: [...pre, ...lines, askLine(then, false), hint(then)].filter(Boolean), phase: 'ask', asking: { key: then.key, mode: 'ask' } }
@@ -761,7 +764,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         if (def.key === 'complaintType' && outcomeUnclear(text)) {
           updates.push({ key: def.key, value: { value: 'Something else', source: 'customer', heard: text.trim().slice(0, 300) } })
           const next = nextStep(merge(request.values, updates))
-          return { ...base, values: updates, say: [...pre, echo(def, 'Something else', turnNo), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+          return { ...base, values: updates, say: [...pre, echo(def, 'Something else', turnNo, form), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
         }
         if (!direct) {
           // "Yes, I have it": they have it, so ask them to say it, like a person would.
@@ -794,7 +797,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           return { ...base, say: [...pre, `That’s okay. ${def.simpler ?? def.question ?? ''}`.trim()], phase: 'ask', asking: { ...asking, unsure: true, tries: 0 } }
         }
         updates.push({ key: def.key, value: { value: direct, source: 'customer', heard: own.trim().slice(0, 300) } })
-        said = direct === 'Not sure' ? 'No problem. I’ll mark it as not known for now.' : echo(def, direct, turnNo)
+        said = direct === 'Not sure' ? 'No problem. I’ll mark it as not known for now.' : echo(def, direct, turnNo, form)
       }
 
       // Keep anything else the customer volunteered for details still missing.

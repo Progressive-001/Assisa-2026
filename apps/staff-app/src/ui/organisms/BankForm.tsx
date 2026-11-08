@@ -122,7 +122,8 @@ export default function BankForm({ request, mode, onEdit }: Props) {
 
   /** Any form other than the complaint: its own sections, in its own order. */
   const sections = form.sections?.length ? form.sections : [{ title: 'Details', keys: form.fields.map((f) => f.key) }]
-  const handwritten = form.handwritten ?? []
+  // The declaration below already has the signature line.
+  const handwritten = (form.handwritten ?? []).filter((label) => !/signature|sign here|thumb ?print/i.test(label))
   const declare = LETTERS[complaint ? 3 : sections.length + (handwritten.length ? 1 : 0)]
 
   return (

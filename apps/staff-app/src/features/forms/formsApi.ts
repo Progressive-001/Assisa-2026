@@ -1,0 +1,125 @@
+// The console's side of the institution's forms (server/forms.ts): list them, have Assisa read an
+// uploaded blank form, change a draft's wording, publish, retire, remove. The forms are kept here
+// in memory for the session and added to the forms Assisa can fill in (data/forms.ts).
+import { useSyncExternalStore } from 'react'
+import { registerForms } from '../../data/forms'
+import type { Staff, Workflow } from '../../types'
+import { guestHeaders } from '../guest/guest'
+import type { LeftOut, FormEdit } from './normalise'
+
+export type FormStatus = 'draft' | 'published' | 'retired'
+
+/** A form as the server keeps it (server/formStore.ts). */
+export type FormRecord = {
+  form: Workflow
+  status: FormStatus
+  left: LeftOut[]
+  notes: string[]
+  uploadedAt: number
+  uploadedBy: { id: string; name: string }
+  publishedAt?: number
+  publishedBy?: { id: string; name: string }
+  retiredAt?: number
+  reading: { model: string; dollars?: number; practice: boolean }
+  files: { name: string; bytes: number }[]
+}
+
+/** How each status reads on screen. */
+export const FORM_STATUS: Record<FormRecord['status'], { label: string; hint: string }> = {
+  draft: { label: 'Draft', hint: 'Check the questions, then publish' },
+  published: { label: 'Published', hint: 'Staff can help customers with it' },
+  retired: { label: 'Retired', hint: 'No new requests; those already on it keep it' },
+}
+
+export class FormsError extends Error {
+  readonly status: number
+  readonly problems: string[]
+  constructor(status: number, message: string, problems: string[] = []) {
+    super(message)
+    this.status = status
+    this.problems = problems
+  }
+}
+
+const headers = (staff: Staff) => ({ ...guestHeaders(), 'X-Assisa-Staff-Id': staff.id, 'Content-Type': 'application/json' })
+
+async function call<T>(staff: Staff, path: string, init: RequestInit = {}): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`/api/forms${path}`, { ...init, headers: headers(staff), cache: 'no-store' })
+  } catch {
+    throw new FormsError(0, 'No connection. Please check the internet and try again.')
+  }
+  const body = (await res.json().catch(() => ({}))) as T & { error?: string; problems?: string[] }
+  if (!res.ok) throw new FormsError(res.status, body.error ?? `Status ${res.status}`, body.problems)
+  return body
+}
+
+// ── The session's forms ──
+
+type State = { records: FormRecord[]; loaded: boolean }
+let state: State = { records: [], loaded: false }
+const listeners = new Set<() => void>()
+const set = (records: FormRecord[]) => {
+  // Every form is known to the engine (a request on a retired form still opens); only published
+  // ones are offered for new requests.
+  registerForms(records.map((r) => r.form))
+  state = { records: [...records].sort((a, b) => b.uploadedAt - a.uploadedAt), loaded: true }
+  for (const l of listeners) l()
+}
+const upsert = (record: FormRecord) => set([record, ...state.records.filter((r) => r.form.id !== record.form.id)])
+
+export function useForms(): State {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => state,
+  )
+}
+
+/** The forms new requests can use: published ones, newest first. */
+export const publishedForms = (records: FormRecord[]) => records.filter((r) => r.status === 'published').map((r) => r.form)
+
+export async function loadForms(staff: Staff) {
+  const got = await call<{ forms: FormRecord[] }>(staff, '')
+  set(got.forms)
+}
+
+/** Forget the session's forms (sign-out). The engine keeps knowing them: they hold no personal details. */
+export const clearForms = () => {
+  state = { records: [], loaded: false }
+  for (const l of listeners) l()
+}
+
+export type Prepared = { name: string; type: string; data: string }
+
+export async function readUploadedForm(staff: Staff, files: Prepared[]): Promise<FormRecord> {
+  const got = await call<{ form: FormRecord }>(staff, '/read', { method: 'POST', body: JSON.stringify({ files }) })
+  upsert(got.form)
+  return got.form
+}
+
+export async function editForm(staff: Staff, id: string, edit: FormEdit): Promise<FormRecord> {
+  const got = await call<{ form: FormRecord }>(staff, `/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ edit }) })
+  upsert(got.form)
+  return got.form
+}
+
+export async function publishForm(staff: Staff, id: string): Promise<FormRecord> {
+  const got = await call<{ form: FormRecord }>(staff, `/${encodeURIComponent(id)}/publish`, { method: 'POST', body: '{}' })
+  upsert(got.form)
+  return got.form
+}
+
+export async function retireForm(staff: Staff, id: string): Promise<FormRecord> {
+  const got = await call<{ form: FormRecord }>(staff, `/${encodeURIComponent(id)}/retire`, { method: 'POST', body: '{}' })
+  upsert(got.form)
+  return got.form
+}
+
+export async function removeForm(staff: Staff, id: string): Promise<void> {
+  await call(staff, `/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  set(state.records.filter((r) => r.form.id !== id))
+}

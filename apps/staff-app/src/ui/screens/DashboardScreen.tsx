@@ -1,5 +1,6 @@
 import RequestTable from '../organisms/RequestTable'
 import ArrowIcon from '../atoms/ArrowIcon'
+import NewRequestButton from '../molecules/NewRequestButton'
 import { useStore } from '../../app/store'
 import type { Status } from '../../types'
 
@@ -18,7 +19,7 @@ const greeting = () => {
 
 // PRD v1.2 §11, dashboard.
 export default function DashboardScreen() {
-  const { session, requests, startRequest, go, saving } = useStore()
+  const { session, requests, go, saving } = useStore()
   const loading = saving.state === 'loading' && !requests.length
   const recent = [...requests].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6)
 
@@ -30,7 +31,7 @@ export default function DashboardScreen() {
           <h1>{greeting()}, {session?.name}.</h1>
           <p className="muted">Help a customer make a complaint without filling in the form themselves.</p>
         </div>
-        <button className="primary" type="button" onClick={startRequest}>+ New assisted request</button>
+        <NewRequestButton className="primary" />
       </header>
 
       <section className="tiles" aria-label="Today at a glance">

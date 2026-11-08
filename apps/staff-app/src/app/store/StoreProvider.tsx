@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { field, formOf } from '../../data/forms'
+import { field, formById, formOf, MISSING_FORM } from '../../data/forms'
+import { clearForms, loadForms, useForms } from '../../features/forms/formsApi'
 import { nextStep, opening, readback, respond } from '../../features/assistant/agent'
 import { interpret, wantsAI } from '../../features/assistant/interpret'
 import { redact } from '../../features/assistant/understand'
@@ -233,8 +234,10 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
       lastPing.current = Date.now()
       accountSession.current = !!staff.email
       void flush()
+      // The institution's forms (published ones are offered for new requests).
+      if (!guest) void loadForms(staff).catch(() => {})
     },
-    [flush],
+    [flush, guest],
   )
 
   const signOut = useCallback(
@@ -251,6 +254,7 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
       setView({ name: 'dashboard' })
       setNotice(reason ?? 'Signed out.')
       setSaving(NOT_SAVING)
+      clearForms()
       window.speechSynthesis?.cancel()
       if (!staff || guest || !wasLoaded) {
         if (account) void signOutOnServer()
@@ -380,13 +384,16 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
     [update],
   )
 
-  const startRequest = useCallback(() => {
+  const startRequest = useCallback((formId?: string) => {
     if (!session) return
+    // The complaint form, or one the institution published.
+    const form = formById(formId)
+    if (form === MISSING_FORM) return
     const id = newRequestId()
     const now = Date.now()
     const blank: AssistedRequest = {
       id,
-      workflowId: 'txn-complaint',
+      workflowId: form.id,
       branch: session.branch,
       staffName: session.name,
       createdAt: now,
@@ -403,7 +410,7 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
       confirmedVersion: null,
       handoff: 'sandbox',
       idempotencyKey: crypto.randomUUID(),
-      audit: [{ at: now, actor: session.name, action: 'Request started', detail: 'Transaction complaint' }],
+      audit: [{ at: now, actor: session.name, action: 'Request started', detail: form.id === 'txn-complaint' ? 'Transaction complaint' : form.name }],
     }
     setRequests((all) => [applyTurn(blank, opening()), ...all])
     setView({ name: 'new', id })
@@ -434,10 +441,12 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
 
   // Staff only see their own branch; managers see every branch (PRD v1.2 §11, organisation/branch scoping).
   const scoped = useMemo(() => visibleRequests(requests, session), [requests, session])
+  // The institution's forms: a change re-draws every screen, so a request on a form loaded late shows it.
+  const forms = useForms().records
 
   const value = useMemo<Store>(
-    () => ({ session, signIn, signOut, notice, requests: scoped, view, go, startRequest, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave }),
-    [session, signIn, signOut, notice, scoped, view, go, startRequest, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave],
+    () => ({ session, signIn, signOut, notice, requests: scoped, forms, view, go, startRequest, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave }),
+    [session, signIn, signOut, notice, scoped, forms, view, go, startRequest, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave],
   )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

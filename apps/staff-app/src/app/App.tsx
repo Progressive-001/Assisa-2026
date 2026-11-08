@@ -4,6 +4,8 @@ import LoginScreen from '../ui/screens/LoginScreen'
 import RequestDetailScreen from '../ui/screens/RequestDetailScreen'
 import RequestScreen from '../ui/screens/RequestScreen'
 import RequestsScreen from '../ui/screens/RequestsScreen'
+import FormsScreen from '../ui/screens/FormsScreen'
+import FormScreen from '../ui/screens/FormScreen'
 import { useStore } from './store'
 import { StoreProvider } from './store/StoreProvider'
 import GuestScreen from '../ui/screens/GuestScreen'
@@ -18,6 +20,8 @@ function Screens() {
       {view.name === 'requests' && <RequestsScreen />}
       {view.name === 'new' && <RequestScreen key={view.id} id={view.id} />}
       {view.name === 'request' && <RequestDetailScreen key={view.id} id={view.id} />}
+      {view.name === 'forms' && <FormsScreen />}
+      {view.name === 'form' && <FormScreen key={view.id} id={view.id} />}
     </Shell>
   )
 }

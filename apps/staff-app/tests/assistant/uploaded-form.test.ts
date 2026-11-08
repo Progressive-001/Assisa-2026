@@ -84,6 +84,8 @@ describe('plain written answers', () => {
     const r = request('ask', before, { key: 'occupation', mode: 'ask' })
     const turn = respond(r, 'I sell fabrics, I am a trader')
     expect(applyTurn(r, turn).values.occupation?.value).toBe('I sell fabrics, I am a trader')
+    // The detail is named, so the short answer makes sense when said back.
+    expect(turn.say[0]).toMatch(/I’ve noted your occupation, I sell fabrics, I am a trader\.$/)
     expect(turn.asking).toEqual({ key: 'employer', mode: 'ask' })
   })
 
