@@ -117,7 +117,7 @@
 .guest-limits {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 24px;
 }
 .guest-clock {
   display: inline-flex;
