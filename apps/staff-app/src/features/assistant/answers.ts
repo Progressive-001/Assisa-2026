@@ -5,11 +5,11 @@ import { WORKFLOW } from '../../data/workflow'
 import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
 import { display } from '../request/fields'
 import { accountIn, addressIn, amountIn, date, declines, emailIn, nameIn, phoneIn, referenceIn } from './understand'
-import { linesFor } from '../language/lines'
+import { lines } from '../language/lines'
 import { kindWords } from './offTopic'
 
 /** Every line Assisa says. */
-const L = linesFor()
+const L = lines
 
 export type ValueUpdate = { key: string; value: Omit<FieldValue, 'at' | 'by'> }
 
@@ -61,7 +61,7 @@ export function spellEmail(email: string): string {
 
 export function sayValue(def: FieldDef, value: string): string | undefined {
   if (def.spoken === 'omit') return undefined
-  if (def.spoken === 'masked') return `ending in ${value.replace(/\D/g, '').slice(-4)}`
+  if (def.spoken === 'masked') return L.endingIn({ digits: value.replace(/\D/g, '').slice(-4) })
   return display(def, { value, source: 'customer', at: 0 })
 }
 
@@ -101,8 +101,8 @@ export function matchOption(def: FieldDef, text: string): string | undefined {
 export function yesNo(text: string): 'yes' | 'no' | undefined {
   const t = norm(text)
   // Also Nigerian Pidgin: "no be so", "e no correct" / "na so", "e correct", "yes o", "oya".
-  if (/^(no|nope|nah)\b|\b(not (right|correct)|wrong|incorrect|that'?s not|no be so|no be am|e no (correct|right))\b/.test(t)) return 'no'
-  if (/\b(yes|yeah|yep|yup|correct|right|exactly|sure|ok|okay|that'?s it|true|confirm|na so|na am|e (dey )?correct|yes o|oya)\b/.test(t)) return 'yes'
+  if (/^(no|nope|nah)\b|\b(not (right|correct)|wrong|incorrect|that'?s not|no be so|no be am|e no (correct|right|fine|okay|ok))\b/.test(t)) return 'no'
+  if (/\b(yes|yeah|yep|yup|correct|right|exactly|sure|ok|okay|that'?s it|true|confirm|na so|na am|na (im|him)|e (dey )?correct|e (dey )?(fine|okay|ok)|everything (dey )?(correct|fine)|yes o|oya)\b/.test(t)) return 'yes'
   return undefined
 }
 
@@ -167,7 +167,7 @@ export function hint(def: FieldDef) {
 }
 
 /** "Not sure", "I don't know", "no idea": the customer doesn't know the answer. */
-export const UNSURE = /\b(not sure|i(?:'|’)?m not sure|i don(?:'|’)?t know|no idea|can(?:'|’)?t remember|i no know|i no sure)\b/
+export const UNSURE = /\b(not sure|i(?:'|’)?m not sure|i don(?:'|’)?t know|no idea|can(?:'|’)?t remember|i no know|i no sure|i no sabi|i no remember|i no fit remember)\b/
 
-/** "I don't understand", "what do you mean?", Pidgin "I no understand": ask in simpler words. */
-export const LOST = /\b(i don'?t understand|don'?t get (it|you|what)|what do you mean|i no understand|i no hear|come again|say (it|that) again|repeat (it|that|the question))\b/
+/** "I don't understand", "what do you mean?", Pidgin "I no understand", "wetin you mean": ask in simpler words. */
+export const LOST = /\b(i don'?t understand|don'?t get (it|you|what)|what do you mean|i no understand|i no hear|i no get (wetin|what) you (talk|mean|say)|wetin (you|una) mean|wetin be (that|dat)|talk am again|come again|say (it|that) again|repeat (it|that|the question))\b/

@@ -41,10 +41,10 @@ import { aiChanges, GUESSABLE, readAI, safeReply, STORY_FIELDS, UNCONFIRMED } fr
 import { kindWords, offTopic } from './offTopic'
 import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, spellOut, splitTitle, TITLES } from '../language/names'
-import { linesFor } from '../language/lines'
+import { lines, linesFor } from '../language/lines'
 
 /** Every line Assisa says. */
-const L = linesFor()
+const L = lines
 
 // The engine's parts, for code that already imports them from here.
 export type { ValueUpdate } from './answers'
@@ -141,7 +141,8 @@ function startForm(lead: string[], values: Values, form: Workflow): Pick<Turn, '
  *  answer points to, and its value. A name for any "… name"; otherwise the one detail whose label has
  *  every word said (a phone for a phone, an email for an email). */
 function sameAs(text: string, def: FieldDef, form: Workflow, values: Values): { label: string; value: string } | undefined {
-  const m = text.match(/\bsame\s+(?:as|with)\s+(?:my|the|your|our)?\s*(.+?)[\s.!]*$/i)
+  // Also Pidgin: "na the same thing with my phone number", "e be same one like my phone number".
+  const m = text.match(/\bsame\s+(?:thing\s+|one\s+)?(?:as|with|like)\s+(?:my|the|your|our)?\s*(.+?)[\s.!]*$/i)
   if (!m) return undefined
   const has = (f: FieldDef) => f.key !== def.key && !!values[f.key]?.value && !values[f.key]?.skipped
   const fits = (f: FieldDef) => f.kind === def.kind || (f.kind === 'text' && def.kind === 'text')
@@ -191,13 +192,20 @@ function offTheForm(request: AssistedRequest, form: Workflow): Pick<Turn, 'say' 
   const asking = request.asking
   const def = asking && field(form, asking.key)
   const again =
-    request.phase === 'ask' && def ? (asking.mode === 'check' && request.values[def.key] ? checkQuestion(def, request.values[def.key]) : (def.question ?? L.whatIsThe({ label: def.label.toLowerCase() })))
+    request.phase === 'ask' && def ? (asking.mode === 'check' && request.values[def.key] ? checkQuestion(def, request.values[def.key]) : (worded(def).question ?? L.whatIsThe({ label: def.label.toLowerCase() })))
     : request.phase === 'name' ? L.askName
     : request.phase === 'story' ? L.tellWhatHappened
     : request.phase === 'readback' ? L.isEverythingCorrect
     : request.phase === 'correct' ? L.whichToCorrect
     : ''
   return { say: [times >= 2 ? `${L.offTopic} ${L.offTopicStaff}` : L.offTopic, again].filter(Boolean), phase: request.phase, asking }
+}
+
+/** A question as asked in the conversation's language: the complaint form's own questions have a
+ *  wording in each language (lines `complaintQuestions`); an uploaded form keeps the bank's wording. */
+function worded(def: FieldDef): FieldDef {
+  const own = WORKFLOW.fields.includes(def) ? L.complaintQuestions[def.key] : undefined
+  return own ? { ...def, ...own } : def
 }
 
 function checkQuestion(def: FieldDef, v: FieldValue) {
@@ -230,7 +238,7 @@ export function nextStep(values: Values, form: Workflow = WORKFLOW): Pick<Turn, 
     // From the bank's records (after the identity check): confirm it, don't ask for it again.
     if (v?.value && v.source === 'system' && !v.checked) return { say: [checkQuestion(def, v)], phase: 'ask', asking: { key, mode: 'check' } }
     // Optional details are asked once; "I don't have one" is a fine answer.
-    if (!v?.value && !v?.skipped) return { say: [def.question ?? L.whatIsThe({ label: def.label.toLowerCase() })], phase: 'ask', asking: { key, mode: 'ask' } }
+    if (!v?.value && !v?.skipped) return { say: [worded(def).question ?? L.whatIsThe({ label: def.label.toLowerCase() })], phase: 'ask', asking: { key, mode: 'ask' } }
     if (needsCheck(def, v)) return { say: [checkQuestion(def, v)], phase: 'ask', asking: { key, mode: 'check' } }
   }
   // The customer has given everything; details from the bank's records are still to come.
@@ -265,7 +273,7 @@ export function readback(values: Values, form: Workflow = WORKFLOW): Turn {
       const def = fieldDef(key)
       const said = values[key]?.value ? sayValue(def, values[key].value) : undefined
       const label = def.label.toLowerCase()
-      return said ? (def.spoken === 'masked' ? L.yourDetailEndsIn({ label, digits: said.replace(/^ending in /, '') }) : L.yourDetailIs({ label, value: said })) : undefined
+      return said ? (def.spoken === 'masked' ? L.yourDetailEndsIn({ label, digits: said.replace(/\D/g, '') }) : L.yourDetailIs({ label, value: said })) : undefined
     })
     .filter((s): s is string => !!s)
   const onScreen = form.fields.filter((f) => f.spoken === 'omit' && values[f.key]?.value).map((f) => L.yourDetail({ label: f.label.toLowerCase() }))
@@ -808,7 +816,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           (merged) =>
             asking.fix ? reviewAfter(merged)
             : asking.mode === 'check' && merged[def.key] ? { say: [checkQuestion(def, merged[def.key])], phase: 'ask', asking }
-            : { say: [def.question ?? L.whatIsThe({ label: def.label.toLowerCase() })], phase: 'ask', asking: { ...asking, tries: 0 } },
+            : { say: [worded(def).question ?? L.whatIsThe({ label: def.label.toLowerCase() })], phase: 'ask', asking: { ...asking, tries: 0 } },
           { resume: asking.resume, fix: asking.fix },
         )
       }
@@ -848,7 +856,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         } else if (answer === 'no') {
           const again =
             def.key === 'customerName' ? L.spellOrTypeName
-            : def.options ? `${L.sorryAboutThat} ${def.simpler ?? def.question}`
+            : def.options ? `${L.sorryAboutThat} ${worded(def).simpler ?? worded(def).question}`
             : L.whatsTheRight({ label: def.label.toLowerCase() })
           return { ...base, say: [...pre, again, def.options || def.key === 'customerName' ? '' : hint(def)].filter(Boolean), phase: 'ask', asking: { key: def.key, mode: 'ask', resume: asking.resume, fix: asking.fix, misses: (asking.misses ?? 0) + 1 } }
         } else {
@@ -870,10 +878,11 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         if (!direct) {
           // Only thanks or a kind word ("thank you", "you're very helpful"): thanked politely, then
           // the question again (the AI's own polite reply, when there is one).
-          if (kindWords(text) && !aiReply) return { ...base, say: [...pre, `${L.kindOfYou} ${def.question ?? L.whatIsThe({ label: def.label.toLowerCase() })}`], phase: 'ask', asking }
+          if (kindWords(text) && !aiReply) return { ...base, say: [...pre, `${L.kindOfYou} ${worded(def).question ?? L.whatIsThe({ label: def.label.toLowerCase() })}`], phase: 'ask', asking }
           // "Yes, I have it": they have it, so ask them to say it, like a person would.
           const saysYes = read ? read.intent === 'yes' : yesNo(text) === 'yes'
-          if (saysYes && def.askFor) return { ...base, say: [...pre, def.askFor], phase: 'ask', asking: { ...asking, tries: 0 } }
+          const askFor = worded(def).askFor
+          if (saysYes && askFor) return { ...base, say: [...pre, askFor], phase: 'ask', asking: { ...asking, tries: 0 } }
           const tries = (asking.tries ?? 0) + 1
           // "I don't have it" for a detail an uploaded form needs: move on, and leave it for the staff
           // member (the form can't be sent without it). Asking again would only go round in circles.
@@ -884,16 +893,16 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           }
           // "Not sure" / "I don't know" for a detail the form needs: help, don't pretend it was noted.
           if (UNSURE.test(t) && !aiReply) {
-            return { ...base, say: [...pre, L.thatsOkayUnsure({ question: def.simpler ?? def.question ?? '' }).replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
+            return { ...base, say: [...pre, L.thatsOkayUnsure({ question: worded(def).simpler ?? worded(def).question ?? '' }).replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
           }
           // Something off-script (a question, "why do you need that?", an aside): the AI's checked reply.
-          if (aiReply && tries <= 3) return { ...base, say: [...pre, replyThen(def.simpler ?? def.question ?? '')], phase: 'ask', asking: { ...asking, tries } }
+          if (aiReply && tries <= 3) return { ...base, say: [...pre, replyThen(worded(def).simpler ?? worded(def).question ?? '')], phase: 'ask', asking: { ...asking, tries } }
           // They didn't understand, or it didn't work the first time: ask again in simpler words.
           // Don't repeat the same thing after that: offer the buttons and the staff member.
           const lost = LOST.test(t)
           const again =
             tries === 1 || lost
-              ? `${lost ? L.putAnotherWay : L.didntGetThat} ${def.simpler ?? def.question ?? ''} ${def.askFor ? '' : hint(def)}`
+              ? `${lost ? L.putAnotherWay : L.didntGetThat} ${worded(def).simpler ?? worded(def).question ?? ''} ${worded(def).askFor ? '' : hint(def)}`
               : def.options ? L.troubleTap : L.troubleType
           return { ...base, say: [...pre, again.replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
         }
@@ -914,7 +923,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         }
         // "Not sure" is an answer only after the options were offered once.
         if (direct === 'Not sure' && !asking.unsure) {
-          return { ...base, say: [...pre, `${L.thatsOkay} ${def.simpler ?? def.question ?? ''}`.trim()], phase: 'ask', asking: { ...asking, unsure: true, tries: 0 } }
+          return { ...base, say: [...pre, `${L.thatsOkay} ${worded(def).simpler ?? worded(def).question ?? ''}`.trim()], phase: 'ask', asking: { ...asking, unsure: true, tries: 0 } }
         }
         updates.push({ key: def.key, value: { value: direct, source: 'customer', heard: own.trim().slice(0, 300) } })
         said =
@@ -1090,24 +1099,25 @@ export function listeningHint(request: AssistedRequest): ListenHint {
   }
 }
 
-/** Quick replies the customer can tap, for the current question. */
+/** Quick replies the customer can tap, for the current question, in the conversation's language. */
 export function quickReplies(request: AssistedRequest): string[] {
+  const T = linesFor(request.language)
   switch (request.phase) {
     case 'greet':
-      return ['Speak', 'Type', 'Staff will type for me', 'I’d rather use the paper form']
+      return [T.tapSpeak, T.tapType, T.tapStaff, T.tapPaper]
     case 'readback':
-      return ['Yes, that’s correct', 'No, something is wrong']
+      return [T.tapAllCorrect, T.tapSomethingWrong]
     case 'correct':
-      return ['No, that’s all', ...correctable(formOf(request))]
+      return [T.tapThatsAll, ...correctable(formOf(request))]
     case 'other':
-      return [isComplaint(formOf(request)) ? 'Yes, I have a complaint' : 'Yes, let’s carry on', 'No, that’s all']
+      return [isComplaint(formOf(request)) ? T.tapHaveComplaint : T.tapCarryOn, T.tapThatsAll]
     case 'ask': {
       if (!request.asking) return []
-      if (request.asking.mode === 'check') return ['Yes', 'No']
+      if (request.asking.mode === 'check') return [T.tapYes, T.tapNo]
       const def = field(formOf(request), request.asking.key)
       if (!def) return []
       if (def.options) return def.options
-      return def.required ? [] : ['I don’t have one']
+      return def.required ? [] : [T.tapNoneToGive]
     }
     default:
       return []

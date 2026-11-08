@@ -184,7 +184,7 @@ function notePace(pace: number, sent: Codec) {
 
 // ── Fetching one message's audio ──
 
-async function fill(clip: Clip, id: string, provider: Provider, text: string, style: string, voice: string, keep: boolean, pronounce: string) {
+async function fill(clip: Clip, id: string, provider: Provider, text: string, style: string, voice: string, keep: boolean, pronounce: string, language: string) {
   const wake = () => clip.wake.forEach((w) => w())
   try {
     if (keep) {
@@ -200,8 +200,8 @@ async function fill(clip: Clip, id: string, provider: Provider, text: string, st
     // can keep it: the next visitor gets it at once, and it costs nothing again.
     const res =
       keep && !pronounce && !/[\d@]/.test(text)
-        ? await fetch(`/api/tts?${new URLSearchParams({ provider, text, style, voice, codec, v: CACHE })}`, { headers: guestHeaders() })
-        : await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders() }, body: JSON.stringify({ provider, text, style, voice, pronounce, codec }) })
+        ? await fetch(`/api/tts?${new URLSearchParams({ provider, text, style, voice, codec, v: CACHE, ...(language ? { language } : {}) })}`, { headers: guestHeaders() })
+        : await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders() }, body: JSON.stringify({ provider, text, style, voice, pronounce, codec, ...(language ? { language } : {}) }) })
     if (!res.ok || !res.body) {
       if (res.status === 429) {
         const why = (await res.json().catch(() => ({}))) as { detail?: string; error?: string }
@@ -245,14 +245,16 @@ async function fill(clip: Clip, id: string, provider: Provider, text: string, st
 }
 
 /** Start getting a message's audio (safe to call again: it is shared). `keep`: no personal details, may be saved.
- *  `pronounce`: how to say the names in it (Nigerian names, see language/nigerian.ts). */
-export function prepareSpeech(provider: Provider, text: string, style: string, voice: string, keep: boolean, pronounce = ''): Clip {
-  const id = hash(`${provider}|${voice}|${style}|${pronounce}|${text}`)
+ *  `pronounce`: how to say the names in it (Nigerian names, see language/nigerian.ts).
+ *  `language`: 'pcm' for a line in Nigerian Pidgin (said with a Pidgin accent); empty for English. */
+export function prepareSpeech(provider: Provider, text: string, style: string, voice: string, keep: boolean, pronounce = '', language = ''): Clip {
+  // English lines keep the ids they always had, so audio saved earlier still plays.
+  const id = hash(`${provider}|${voice}|${style}|${pronounce}|${language ? `${language}|` : ''}${text}`)
   let clip = clips.get(id)
   if (!clip) {
     clip = { chunks: [], done: false, failed: false, wake: new Set() }
     clips.set(id, clip)
-    void fill(clip, id, provider, text, style, voice, keep, pronounce)
+    void fill(clip, id, provider, text, style, voice, keep, pronounce, language)
   }
   return clip
 }

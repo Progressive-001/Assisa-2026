@@ -163,6 +163,11 @@ describe('what a saved request may hold', () => {
   it('keeps how many times a spelled-back email was wrong', () => {
     expect(checkChange({ asking: { key: 'email', mode: 'check', misses: 1, prefill: 'ada@gmail.com' } }).ok).toBe(true)
   })
+  it('keeps the conversation’s language: English or Pidgin, nothing else', () => {
+    expect(checkNew(draft({ language: 'pcm' })).ok).toBe(true)
+    expect(checkChange({ language: 'en' }).ok).toBe(true)
+    expect(checkNew(draft({ language: 'yo' })).ok).toBe(false)
+  })
   it('unknown fields are refused, at any depth', () => {
     expect(checkNew(draft({ creditScore: 700 }))).toEqual({ ok: false, error: 'Unknown field: request.creditScore' })
     expect(checkNew(draft({ values: { bvn: { value: '1', source: 'customer', at: 1 } } }))).toEqual({ ok: false, error: 'Unknown field: request.values.bvn' })

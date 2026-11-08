@@ -19,7 +19,7 @@ import { formUsageFromEnv, formUsageReport, memoryFormUsage, type FormUsageStore
 import { WORKFLOW } from '../src/data/workflow.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
-import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
+import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice, PIDGIN_STYLE } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
 import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/voice/codecs.ts'
 
@@ -334,10 +334,10 @@ async function speakOpenAIRealtime(keys: VoiceKeys, text: string, voice: string,
   }
 }
 
-async function speakOpenAI(keys: VoiceKeys, text: string, style: string, voice: string, pronounce: string, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
+async function speakOpenAI(keys: VoiceKeys, text: string, style: string, voice: string, pronounce: string, language: string, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
   const key = keys.openai!
-  // Assisa's voice profile, plus this line's feeling (tone.ts) and how to say its names.
-  const instructions = openaiInstructions(style, pronounce)
+  // Assisa's voice profile (in Pidgin, a Pidgin accent), plus this line's feeling (tone.ts) and how to say its names.
+  const instructions = openaiInstructions(style, pronounce, language)
   // The realtime voice first; until 6 January 2027, the old speech model if it fails to start.
   if (keys.openaiSpeech !== 'speech' && (await speakOpenAIRealtime(keys, text, openaiVoice(voice), instructions, res, onUsage))) return
   const started = Date.now()
@@ -481,7 +481,7 @@ export const fixedLine = (text: string, pronounce: string) => !pronounce && !/[\
 const FIXED_CACHE = 'public, max-age=86400, s-maxage=31536000, immutable'
 
 async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
-  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown }
+  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown; language?: unknown }
   const fixed = req.method === 'GET'
   if (fixed) {
     input = Object.fromEntries(new URL(req.url ?? '', 'http://local').searchParams)
@@ -498,6 +498,8 @@ async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, o
   const voice = typeof input.voice === 'string' ? input.voice : ''
   const provider = input.provider === 'gemini' ? 'gemini' : 'openai'
   const pronounce = typeof input.pronounce === 'string' ? input.pronounce.slice(0, 400) : ''
+  // The conversation's language: Nigerian Pidgin gets a Pidgin accent; anything else is English.
+  const language = input.language === 'pcm' ? 'pcm' : 'en'
   if (fixed && !fixedLine(text, pronounce)) return json(res, 400, { error: 'Only fixed lines can be fetched this way' })
   // Smaller audio for slow connections (see src/features/voice/codecs.ts).
   const codec: Codec = CODECS.includes(input.codec as Codec) ? (input.codec as Codec) : 'pcm'
@@ -505,16 +507,16 @@ async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, o
 
   if (keys.mock) {
     // Practice usage, as if the realtime voice had said it (Gemini's free allowance isn't priced).
-    if (provider === 'openai') onUsage?.(practiceSpeaking(OPENAI_REALTIME_MODEL, text, openaiInstructions(style, pronounce).length))
+    if (provider === 'openai') onUsage?.(practiceSpeaking(OPENAI_REALTIME_MODEL, text, openaiInstructions(style, pronounce, language).length))
     startAudio(res, 'practice-mode')
     return res.end(mockSpeech(text))
   }
   if (provider === 'openai') {
     if (!keys.openai) return json(res, 503, { error: 'OPENAI_API_KEY is not set in apps/staff-app/.env.local' })
-    return speakOpenAI(keys, text, style, voice, pronounce, req, res, onUsage)
+    return speakOpenAI(keys, text, style, voice, pronounce, language, req, res, onUsage)
   }
   if (!keys.gemini) return json(res, 503, { error: 'GEMINI_API_KEY is not set in apps/staff-app/.env.local' })
-  return speakGemini(keys.gemini, text, style, voice, req, res)
+  return speakGemini(keys.gemini, text, language === 'pcm' ? [PIDGIN_STYLE, style].filter(Boolean).join('; ') : style, voice, req, res)
 }
 
 async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {

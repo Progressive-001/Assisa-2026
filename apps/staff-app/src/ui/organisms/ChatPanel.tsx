@@ -248,7 +248,7 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
                     window.clearTimeout(cap)
                     cap = window.setTimeout(done, 10000 + next.text.length * 120)
                   },
-                  { keep: keepable(next.text, latest.current), names: namesOf(latest.current) },
+                  { keep: keepable(next.text, latest.current), names: namesOf(latest.current), language: latest.current.language },
                 )
               })
             await say()

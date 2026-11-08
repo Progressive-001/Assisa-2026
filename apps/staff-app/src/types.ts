@@ -169,6 +169,8 @@ export type AssistedRequest = {
   /** Assisa's own draft ID. Never shown as, or mistaken for, a bank reference. */
   id: string
   workflowId: string
+  /** The language Assisa speaks in this conversation: English (default) or Nigerian Pidgin. */
+  language?: 'en' | 'pcm'
   branch: string
   staffName: string
   createdAt: number

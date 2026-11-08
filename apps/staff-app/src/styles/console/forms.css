@@ -43,6 +43,32 @@
   color: var(--color-fog);
   font-size: 12.5px;
 }
+.new-req-lang + .mono {
+  margin-top: 6px;
+}
+.new-req-lang {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  margin: 0 4px;
+  background: var(--color-graphite);
+  border-radius: var(--radius-pills);
+}
+.new-req-menu .new-req-lang button {
+  display: block;
+  text-align: center;
+  padding: 7px 10px;
+  border-radius: var(--radius-pills);
+  color: var(--color-fog);
+  font-size: 13px;
+}
+.new-req-menu .new-req-lang button.is-on {
+  background: var(--color-carbon);
+  color: var(--color-paper);
+  font-weight: 510;
+  box-shadow: var(--shadow-lift);
+}
 .top .new-req-menu {
   left: auto;
   right: 0;

@@ -184,6 +184,8 @@ export const EN = {
   /** In the complaint's read-back: "your phone number is 0803…", "your account number ends in 4302". */
   yourDetailIs: (v: { label: string; value: string }) => `your ${v.label} is ${v.value}`,
   yourDetailEndsIn: (v: { label: string; digits: string }) => `your ${v.label} ends in ${v.digits}`,
+  /** A masked number as said aloud: only its last four digits. */
+  endingIn: (v: { digits: string }) => `ending in ${v.digits}`,
   complaintReadback: (v: { type: string; amount: string; date: string; channel: string; resolution: string; name: string; about: string; checks: string }) =>
     `${v.type}: ${v.amount}, on ${v.date}, ${v.channel}. You’d like the bank to ${v.resolution}. Your name is ${v.name}${v.about ? `, ${v.about}` : ''}.${v.checks ? ` ${v.checks}` : ''} Is everything correct?`,
   checkOnScreen: (v: { details: string }) => `Please check ${v.details} on the screen.`,
@@ -221,4 +223,22 @@ export const EN = {
   printing: (v: { to: string }) => `Your form is printing now${v.to}. Please check it carefully, then sign it.`,
   logged: (v: { to: string; reference: string; goodbye: string }) => `Thank you${v.to}. Your signed form has been logged, and your reference number is ${v.reference}. ${v.goodbye}`,
   goodbye: (v: { to: string }) => `Thank you so much for your patience${v.to}. Have a lovely day!`,
+
+  /** The complaint form's questions in this language, by field. English uses the form's own wording
+   *  (data/workflow.ts); an uploaded form always keeps the bank's wording. */
+  complaintQuestions: {} as Partial<Record<string, { question?: string; simpler?: string; askFor?: string }>>,
+
+  // ── Buttons the customer can tap (each is understood when tapped) ────
+  tapSpeak: 'Speak',
+  tapType: 'Type',
+  tapStaff: 'Staff will type for me',
+  tapPaper: 'I’d rather use the paper form',
+  tapAllCorrect: 'Yes, that’s correct',
+  tapSomethingWrong: 'No, something is wrong',
+  tapThatsAll: 'No, that’s all',
+  tapHaveComplaint: 'Yes, I have a complaint',
+  tapCarryOn: 'Yes, let’s carry on',
+  tapYes: 'Yes',
+  tapNo: 'No',
+  tapNoneToGive: 'I don’t have one',
 }

@@ -92,6 +92,8 @@ export function aiPayload(request: AssistedRequest, raw: string) {
     fields: shared.map((f) => ({ key: f.key, label: f.label, kind: f.kind, options: f.options, required: f.required })),
     // Which form, so replies fit it (the complaint form is the default and isn't named).
     ...(isComplaint(form) ? {} : { form: form.name }),
+    // The conversation's language, so a suggested reply comes in it (English isn't named).
+    ...(request.language === 'pcm' ? { language: 'pcm' } : {}),
   }
   return { context, text }
 }
