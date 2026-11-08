@@ -180,8 +180,14 @@ const BOX_SCHEMA = {
 const FIELD_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['label', 'printed_text', 'kind', 'who_fills', 'sensitive', 'required', 'options', 'question', 'simpler', 'ask_for', 'page', 'box', 'option_boxes'],
+  required: ['label', 'printed_text', 'kind', 'who_fills', 'sensitive', 'required', 'options', 'question', 'simpler', 'ask_for', 'only_if', 'page', 'box', 'option_boxes'],
   properties: {
+    only_if: {
+      anyOf: [
+        { type: 'object', additionalProperties: false, required: ['box', 'answer'], properties: { box: { type: 'string' }, answer: { type: 'string' } } },
+        { type: 'null' },
+      ],
+    },
     label: { type: 'string' },
     printed_text: { type: 'string' },
     kind: { type: 'string', enum: [...RAW_KINDS] },
@@ -241,6 +247,8 @@ sections: the form's sections in order, each with its title as printed, and ever
 - question: what a kind, patient member of staff would ask to fill this box: one short question in plain Nigerian English, at most 20 words, easy for someone who can't read. For an optional box, add that it's fine to skip it.
 - simpler: the same question in even simpler words, with a short example if it helps.
 - ask_for: for an optional box asked as "Do you have ...?", what to say when they say yes but don't give it yet ("Great. What's your email address?"); otherwise null.
+- only_if: when the box only applies after a certain answer to an earlier box ("Please indicate account number" under "US Dollar Domiciliary Account ☐" is only for someone with that account): the earlier box's label, exactly as you wrote it, and the answer that makes this box needed ("Yes", or the option's words). Otherwise null.
+- question: when two boxes would get the same question (two "Date" boxes, one for each signatory), say whose or which in each ("What date goes with the first signatory's name?").
 
 Where each box is, so Assisa can write the answer on the real form: the images are the form's pages, in order (the first image is page 1).
 - page: the page the box is on, counted from 1 (0 if the form is text from a Word document).
@@ -285,7 +293,8 @@ export async function readForm(o: { key?: string; model: string; mock: boolean; 
         instructions: FORM_INSTRUCTIONS,
         input: [{ role: 'user', content: parts }],
         store: false,
-        max_output_tokens: 8000,
+        // Room for a long form: its thinking counts too, and a reading cut off before its end can't be used.
+        max_output_tokens: 24000,
         ...(effort ? { reasoning: { effort } } : {}),
         text: { format: { type: 'json_schema', name: 'blank_form', strict: true, schema: FORM_SCHEMA } },
       }),
@@ -300,14 +309,19 @@ export async function readForm(o: { key?: string; model: string; mock: boolean; 
     const detail = upstream ? (await upstream.text().catch(() => '')).slice(0, 300) : 'no reply in time'
     return { ok: false, status: status === 429 ? 429 : 502, error: 'The form couldn’t be read just now. Please try again.', detail }
   }
-  const data = (await upstream.json().catch(() => ({}))) as { usage?: unknown }
+  const data = (await upstream.json().catch(() => ({}))) as { usage?: unknown; status?: string; incomplete_details?: { reason?: string } }
   const usage = usageFromResponses(o.model, data.usage)
+  // The reading stopped before its end (a long form, out of room): not a form without questions.
+  if (data.status === 'incomplete') {
+    return { ok: false, status: 502, error: 'This form is long, and Assisa couldn’t finish reading it. Please try again.', detail: `incomplete: ${data.incomplete_details?.reason ?? 'unknown'}` }
+  }
   let raw: unknown
   try {
     raw = JSON.parse(outputText(data) ?? 'null')
   } catch {
     raw = null
   }
+  if (raw === null) return { ok: false, status: 502, error: 'The form couldn’t be read just now. Please try again.', detail: `no form in the reply (${data.status ?? 'no status'})` }
   return { ok: true, reading: normalise(raw, o.id, pages.map(({ w, h, layout }) => ({ w, h, layout }))), usage, pages, raw }
 }
 

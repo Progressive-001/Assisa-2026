@@ -1,5 +1,5 @@
 import { LOW_CONFIDENCE } from '../../data/workflow'
-import { formOf } from '../../data/forms'
+import { formOf, notNeeded } from '../../data/forms'
 import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
 import { formatDate, formatMoney } from '../../lib/format'
 
@@ -30,7 +30,7 @@ export const needsCheck = (def: FieldDef, v?: FieldValue) =>
 /** What stops a request going to the customer for confirmation. */
 export function blockers(request: AssistedRequest) {
   const { fields } = formOf(request)
-  const missing = fields.filter((f) => f.required && !request.values[f.key]?.value)
+  const missing = fields.filter((f) => f.required && !request.values[f.key]?.value && !notNeeded(f, request.values))
   const unsure = fields.filter((f) => needsCheck(f, request.values[f.key]))
   return { missing, unsure }
 }

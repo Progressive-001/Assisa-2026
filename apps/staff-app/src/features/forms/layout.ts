@@ -563,6 +563,10 @@ export type Found = {
   box: Box | null
   option_boxes: (Box & { option: string })[]
   cells?: Box[]
+  /** A space to write in beside an option ("Others (Specify) ______"). */
+  write_ins?: (Box & { option: string })[]
+  /** The same answer written again elsewhere (the customer's name on a later page). */
+  copies?: { page: number; box: Box }[]
 }
 
 /** Words for matching: lower case, letters and digits only, single spaces. */
@@ -730,7 +734,8 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
       if (TICKED.has(f.kind)) continue
       for (const spot of layout.spots) {
         if (spot.kind === 'tick') continue
-        const tie = guess ? 0.12 * Math.hypot(centre(spot.box).x - guess.x, (centre(spot.box).y - guess.y) * page.ratio) : 0
+        // The guess only breaks a tie: it is often far off, so it must never outweigh what is printed.
+        const tie = guess ? 0.05 * Math.hypot(centre(spot.box).x - guess.x, (centre(spot.box).y - guess.y) * page.ratio) : 0
         if (hit) {
           const d = reach(hit.box, spot.box, page.ratio)
           if (d !== undefined) pairs.push({ f, spot, score: d + tie, label: hit.box })
@@ -750,6 +755,45 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
     }
     // Tick boxes: each option's square, beside the option's words.
     for (const f of here.filter((f) => TICKED.has(f.kind))) ticks(f, labelOf.get(f), lines, layout.spots, taken, page.ratio)
+  }
+  copies(found, pages, taken)
+}
+
+/** A detail asked for again further on, with no box of its own in the reading ("I, …………
+ *  (ACCOUNT NAME)" at the end of the terms): a line nobody has, right beside a printed label that is
+ *  exactly one box's own label, gets the same answer. Never a label two boxes share ("Date"). */
+function copies(found: Found[], pages: { layout?: Layout }[], taken: Set<Spot>) {
+  const owners = new Map<string, Found[]>()
+  for (const f of found) {
+    const k = words(f.printed_text)
+    if (k && f.box && !TICKED.has(f.kind)) owners.set(k, [...(owners.get(k) ?? []), f])
+  }
+  for (const [p, page] of pages.entries()) {
+    const layout = page.layout
+    if (!layout) continue
+    for (const spot of layout.spots) {
+      if ((spot.kind !== 'line' && spot.kind !== 'box') || taken.has(spot)) continue
+      const s = spot.box
+      // Words on the same line as the space: those right after it, or right before it.
+      const row = layout.words.filter((w) => w.box.y + w.box.h / 2 >= s.y && w.box.y + w.box.h / 2 <= s.y + s.h + w.box.h).sort((a, b) => a.box.x - b.box.x)
+      const after: Word[] = []
+      for (const w of row) {
+        const end = after.length ? after[after.length - 1].box.x + after[after.length - 1].box.w : s.x + s.w
+        if (w.box.x >= end - 0.01 && w.box.x - end <= (after.length ? 0.02 : 0.03)) after.push(w)
+      }
+      const before: Word[] = []
+      for (const w of [...row].reverse()) {
+        const start = before.length ? before[0].box.x : s.x
+        if (w.box.x + w.box.w <= start + 0.01 && start - (w.box.x + w.box.w) <= (before.length ? 0.02 : 0.03)) before.unshift(w)
+      }
+      for (const label of [after, before]) {
+        const mine = owners.get(words(label.map((w) => w.text).join(' ')))
+        if (mine?.length !== 1 || (mine[0].page === p + 1 && overlap(mine[0].box!, s) > 0)) continue
+        mine[0].copies = [...(mine[0].copies ?? []), { page: p + 1, box: s }]
+        taken.add(spot)
+        break
+      }
+    }
   }
 }
 
@@ -826,6 +870,7 @@ function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[
   type Pair = { option: string; spot: Spot; score: number }
   const pairs: Pair[] = []
   const guesses = new Map(f.option_boxes.map((b) => [words(b.option), b]))
+  const near = new Map<string, Box[]>()
   for (const option of options) {
     const clean = option.replace(/^[\s☐☑☒□■▢◻⬜○●•*·\-–[\]()]+/u, '').trim()
     const guess = guesses.get(words(option)) ?? guesses.get(words(clean))
@@ -837,6 +882,7 @@ function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[
       const d = o ? Math.hypot(c.x - o.x, (c.y - o.y) * ratio) : 0
       return { ...h, d: d + (h.exact || h.whole ? 0 : 0.05) }
     })
+    near.set(option, hits.filter((h) => h.d < 0.7).map((h) => h.box))
     for (const hit of hits.filter((h) => h.d < 0.7)) {
       for (const spot of spots) {
         if (spot.kind !== 'tick' || taken.has(spot)) continue
@@ -866,9 +912,29 @@ function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[
     taken.add(pair.spot)
     out.push({ option: pair.option, ...pair.spot.box })
   }
-  if (!out.length) return
-  // Options not found keep the service's guess.
-  for (const b of f.option_boxes) if (!done.has(b.option) && !out.some((o) => words(o.option) === words(b.option))) out.push(b)
+  // An option with no square but a space to write in after its words ("Others (Specify) ______"):
+  // what is specified is written there.
+  const writeIns: (Box & { option: string })[] = []
+  for (const option of options) {
+    if (done.has(option)) continue
+    let best: { spot: Spot; gap: number } | undefined
+    for (const t of near.get(option) ?? []) {
+      for (const spot of spots) {
+        if ((spot.kind !== 'box' && spot.kind !== 'line') || taken.has(spot)) continue
+        const s = spot.box
+        const level = Math.abs(s.y + s.h / 2 - (t.y + t.h / 2)) < Math.max(s.h, t.h)
+        const gap = s.x - (t.x + t.w)
+        if (level && gap >= -0.005 && gap <= 0.12 && (!best || gap < best.gap)) best = { spot, gap }
+      }
+    }
+    if (!best) continue
+    taken.add(best.spot)
+    writeIns.push({ option, ...best.spot.box })
+  }
+  if (writeIns.length) f.write_ins = writeIns
+  if (!out.length && !writeIns.length) return
+  // An option without a square of its own gets no tick: a guess there ticks the wrong place.
   f.option_boxes = out
-  f.box = union(label ? [label, ...out] : out)
+  const all = [...out, ...writeIns]
+  f.box = union(label ? [label, ...all] : all)
 }

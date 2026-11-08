@@ -581,6 +581,17 @@ button.fm-row:hover {
 .pe-box.is-staff .pe-n {
   background: #006370;
 }
+/* On a tick square, the number sits just above it: beside it are the option's words. */
+.pe-box.is-tick .pe-n {
+  left: 50%;
+  top: auto;
+  bottom: calc(100% + 3px);
+  min-width: 14px;
+  height: 14px;
+  font-size: 9px;
+  line-height: 14px;
+  transform: translateX(-50%);
+}
 .pe-label {
   position: absolute;
   left: -2px;
