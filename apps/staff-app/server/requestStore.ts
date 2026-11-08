@@ -88,12 +88,17 @@ export function upstashRequestStore(url: string, token: string): RequestStore {
   const base = url.replace(/\/$/, '')
   // `/multi-exec` runs the commands as one transaction (a request and its history entry together).
   const call = async (commands: string[][], path: 'pipeline' | 'multi-exec' = 'pipeline') => {
-    const response = await fetch(`${base}/${path}`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(commands),
-      signal: AbortSignal.timeout(5000),
-    })
+    const send = () =>
+      fetch(`${base}/${path}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(commands),
+        signal: AbortSignal.timeout(8000),
+      })
+    // A slow connection can miss once (the first answer can take seconds): try again before giving up,
+    // unless the call adds to the history (a second try could add the same line twice).
+    const repeatable = !commands.some((c) => c[0] === 'RPUSH')
+    const response = await send().catch((e: unknown) => (repeatable ? send() : Promise.reject(e)))
     if (!response.ok) throw new Error(`Upstash status ${response.status}`)
     const out = (await response.json()) as { result?: unknown; error?: string }[]
     const failed = Array.isArray(out) ? out.find((o) => o?.error) : { error: 'unexpected reply' }
