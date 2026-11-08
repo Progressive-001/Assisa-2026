@@ -7,13 +7,17 @@ import { RealPage } from '../organisms/RealForm'
 // found is outlined on the page with its name. On a draft, drag a box to move it, or its corner to
 // size it; a detail Assisa couldn't place can be put on the page and dragged to its line.
 
-type Part = 'box' | `tick:${string}` | `part:${number}`
+type Part = 'box' | `tick:${string}` | `part:${number}` | `write:${string}` | `also:${number}`
 type Drag = { key: string; part: Part; resize: boolean; x: number; y: number; start: Box; page: DOMRect }
 
 const PART_LABEL = { surname: 'Surname', first: 'First name', other: 'Other names' }
 
 const boxOfPart = (place: Place, part: Part): Box =>
-  part === 'box' ? place.box : part.startsWith('tick:') ? place.ticks![part.slice(5)] : place.parts![Number(part.slice(5))].box
+  part === 'box' ? place.box
+  : part.startsWith('tick:') ? place.ticks![part.slice(5)]
+  : part.startsWith('write:') ? place.writeIn![part.slice(6)]
+  : part.startsWith('also:') ? place.also![Number(part.slice(5))].box
+  : place.parts![Number(part.slice(5))].box
 
 function withPart(place: Place, part: Part, box: Box): Place {
   if (part === 'box') {
@@ -25,6 +29,8 @@ function withPart(place: Place, part: Part, box: Box): Place {
     return { ...rest, box, cells: cells.map((c) => ({ ...c, x: r4(c.x + dx), y: r4(c.y + dy) })) }
   }
   if (part.startsWith('tick:')) return { ...place, ticks: { ...place.ticks, [part.slice(5)]: box } }
+  if (part.startsWith('write:')) return { ...place, writeIn: { ...place.writeIn, [part.slice(6)]: box } }
+  if (part.startsWith('also:')) return { ...place, also: place.also!.map((a, j) => (j === Number(part.slice(5)) ? { ...a, box } : a)) }
   const i = Number(part.slice(5))
   return { ...place, parts: place.parts!.map((p, j) => (j === i ? { ...p, box } : p)) }
 }
@@ -76,7 +82,7 @@ export default function PlaceEditor({ form, editable, onPlace }: Props) {
   }
 
   const numbers = new Map(form.fields.map((f, i) => [f.key, i + 1]))
-  const rect = (def: FieldDef, part: Part, box: Box, label: string, kind: string) => (
+  const rect = (def: FieldDef, part: Part, box: Box, label: string, kind: string, numbered = !part.startsWith('tick:')) => (
     <div
       key={`${def.key}-${part}`}
       className={`pe-box ${kind}${editable ? ' is-movable' : ''}${moving?.key === def.key ? ' is-moving' : ''}`}
@@ -86,7 +92,7 @@ export default function PlaceEditor({ form, editable, onPlace }: Props) {
       onPointerUp={() => void end(def)}
       title={editable ? `${label}: drag to move` : label}
     >
-      {!part.startsWith('tick:') && <span className="pe-n" aria-hidden="true">{numbers.get(def.key)}</span>}
+      {numbered && <span className="pe-n" aria-hidden="true">{numbers.get(def.key)}</span>}
       <span className="pe-label">{label}</span>
       {editable && !part.startsWith('tick:') && <span className="pe-size" aria-hidden="true" onPointerDown={(e) => start(e, def, part, true)} />}
     </div>
@@ -101,12 +107,21 @@ export default function PlaceEditor({ form, editable, onPlace }: Props) {
           <RealPage key={i} form={form} n={i + 1} url={urls[i]} label={`Page ${i + 1}, with where each answer goes`}>
             {form.fields.map((def) => {
               const place = placeOf(def)
-              if (place?.page !== i + 1) return null
+              if (!place) return null
               const kind = def.route === 'staff-only' ? 'is-staff' : 'is-customer'
-              const boxes = [rect(def, 'box', place.box, def.label, kind)]
+              // The same answer written again on this page.
+              const again = (place.also ?? []).flatMap((a, j) => (a.page === i + 1 ? [rect(def, `also:${j}`, a.box, `${def.label} (written again)`, `${kind} is-part`)] : []))
+              if (place.page !== i + 1) return again
+              // A question answered by ticking: only its squares (and any space to write in), the
+              // first one numbered; never one box over the printed words.
+              const ticks = Object.entries(place.ticks ?? {})
+              const writeIns = Object.entries(place.writeIn ?? {})
+              const ticked = ticks.length + writeIns.length > 0
+              const boxes = ticked ? [] : [rect(def, 'box', place.box, def.label, kind)]
               place.parts?.forEach((p, j) => p.box !== place.box && boxes.push(rect(def, `part:${j}`, p.box, PART_LABEL[p.part], `${kind} is-part`)))
-              for (const [option, box] of Object.entries(place.ticks ?? {})) boxes.push(rect(def, `tick:${option}`, box, option, `${kind} is-tick`))
-              return boxes
+              ticks.forEach(([option, box], j) => boxes.push(rect(def, `tick:${option}`, box, `${def.label}: ${option}`, `${kind} is-tick`, j === 0)))
+              writeIns.forEach(([option, box]) => boxes.push(rect(def, `write:${option}`, box, `${def.label}: ${option}, written in`, `${kind} is-part`, !ticks.length)))
+              return [...boxes, ...again]
             })}
           </RealPage>
         ))}

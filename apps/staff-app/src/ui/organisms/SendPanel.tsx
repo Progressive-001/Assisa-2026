@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { submissionPayload } from '../../features/request/payload'
 import { createPortal } from 'react-dom'
-import { callName, goodbye } from '../../features/assistant/agent'
+import { callName, formTitle, goodbye } from '../../features/assistant/agent'
+import { formOf, isComplaint } from '../../data/forms'
 import { BEHAVIOURS, check, submit, type BankBehaviour, type BankResult } from '../../features/bank/mockBank'
 import { useStore } from '../../app/store'
 import type { AssistedRequest, Handoff } from '../../types'
@@ -25,6 +26,9 @@ export default function SendPanel({ request }: { request: AssistedRequest }) {
 
   // Personal, polite status messages for the customer's side of the conversation.
   const name = callName(request.values)
+  // What the bank received: the complaint, or this form by its name.
+  const form = formOf(request)
+  const sent = isComplaint(form) ? 'complaint' : formTitle(form)
   const comma = name ? `, ${name}` : ''
   // Confirmed by the customer, and no disputed name still waiting for the staff member's review.
   const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version && request.identity.state !== 'needs-review'
@@ -36,7 +40,7 @@ export default function SendPanel({ request }: { request: AssistedRequest }) {
     setDuplicate('duplicate' in result && result.duplicate)
     if (result.kind === 'acknowledged') {
       patch(request.id, { status: 'submitted', reference: result.reference, referenceSource: 'sandbox' }, { actor: 'Bank system', action: 'Acknowledged', detail: `Sandbox reference ${result.reference}` })
-      say(request.id, `Good news${comma}! The bank has received your complaint. Your reference number is ${result.reference}, and the staff member will write it down for you. ${goodbye(request.values)}`)
+      say(request.id, `Good news${comma}! The bank has received your ${sent}. Your reference number is ${result.reference}, and the staff member will write it down for you. ${goodbye(request.values)}`)
     } else if (result.kind === 'rejected') {
       patch(request.id, { status: 'rejected', reason: result.reason }, { actor: 'Bank system', action: 'Declined', detail: result.reason })
       say(request.id, `I’m so sorry${comma}. The bank’s system couldn’t accept this complaint. But the staff member will explain what happens next.`)

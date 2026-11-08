@@ -38,6 +38,9 @@ export type FieldDef = {
   askFor?: string
   /** The same question in simpler words, for when the customer didn't understand it. */
   simpler?: string
+  /** Asked only when an earlier detail has a certain answer (the account number for an account
+   *  the customer said they have); otherwise skipped. */
+  when?: { key: string; is: string }
   /** Where it is written on the real form (an uploaded form kept as page images). */
   place?: Place
 }
@@ -54,6 +57,10 @@ export type Place = {
   /** A row (or rows) of letter cells: the answer is written one letter to a cell. */
   cells?: Box[]
   ticks?: Record<string, Box>
+  /** A space to write in beside an option ("Others (Specify) ______"): what was specified goes there. */
+  writeIn?: Record<string, Box>
+  /** The same answer written again elsewhere (the customer's name on a later page). */
+  also?: { page: number; box: Box }[]
   parts?: { part: 'surname' | 'first' | 'other'; box: Box }[]
 }
 
@@ -133,7 +140,9 @@ export type Asking = { key: string; mode: 'ask' | 'check'; tries?: number; fix?:
   /** Put in the typing box for the customer to correct (after listening missed their name twice). */
   prefill?: string
   /** How many times the customer has said the value read back to them was wrong. */
-  misses?: number }
+  misses?: number
+  /** Asked what goes in the space beside this chosen option ("Others (Specify)"). */
+  detail?: string }
 
 export type ChatMessage = {
   id: number

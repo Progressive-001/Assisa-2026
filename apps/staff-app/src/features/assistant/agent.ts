@@ -10,16 +10,16 @@
 // the understanding, as before. It returns a `Turn` (what to say and what changed).
 
 import { fieldDef, LOW_CONFIDENCE, WORKFLOW } from '../../data/workflow'
-import { askOrder, field, formOf, isComplaint, reviewOrder } from '../../data/forms'
+import { askOrder, field, formOf, isComplaint, notNeeded, reviewOrder } from '../../data/forms'
 import type { AssistedRequest, Asking, FieldDef, FieldValue, IdentityState, NoticeChoice, Phase, Workflow } from '../../types'
 import { display, needsCheck, withCorrection } from '../request/fields'
 import { formatDate } from '../../lib/format'
 import { isGuest } from '../guest/guest'
 import type { Heard } from '../voice/focus/turn'
-import { complaintTypeIn, date, declines, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
+import { complaintTypeIn, date, declines, digitWords, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
-import { hint, LOST, nameFrom, norm, OPTION_WORDS, present, UNSURE, parseAnswer, sayValue, spellEmail, yesNo, type Values, type ValueUpdate } from './answers'
+import { freeText, hint, LOST, nameFrom, norm, OPTION_WORDS, present, UNSURE, parseAnswer, sayValue, spellEmail, yesNo, type Values, type ValueUpdate } from './answers'
 import {
   changeLine,
   answerPart,
@@ -37,6 +37,7 @@ import {
   type Correction,
 } from './corrections'
 import { aiChanges, GUESSABLE, readAI, safeReply, STORY_FIELDS, UNCONFIRMED } from './evidence'
+import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, spellOut, splitTitle, TITLES } from '../language/names'
 
 // The engine's parts, for code that already imports them from here.
@@ -131,10 +132,18 @@ function startForm(lead: string[], values: Values, form: Workflow): Pick<Turn, '
   return { ...next, say: [...lead, `Let’s fill in your ${formTitle(form)} together. I’ll ask one question at a time.`, ...next.say] }
 }
 
+/** A name or label inside a sentence: "Main account type" → "main account type", but a name in
+ *  capitals throughout ("Debit Card Application Form") or starting with letters like "US" as it is. */
+export function inSentence(name: string): string {
+  const words = name.split(/\s+/).filter((w) => /^\p{L}/u.test(w))
+  const titled = words.length > 1 && words.slice(1).every((w) => /^\p{Lu}/u.test(w))
+  return !titled && /^\p{Lu}\p{Ll}/u.test(name) ? name[0].toLowerCase() + name.slice(1) : name
+}
+
 /** The form's name as said in a sentence: "Account opening" → "account opening form". */
 export function formTitle(form: Workflow) {
   const name = form.name.trim().replace(/[.!?]+$/, '')
-  const lower = /^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name
+  const lower = inSentence(name)
   return /\bform$/i.test(lower) ? lower : `${lower} form`
 }
 
@@ -183,6 +192,7 @@ export function nextStep(values: Values, form: Workflow = WORKFLOW): Pick<Turn, 
     const v = values[key]
     if (def.inferred) continue // filled only from what the customer says
     if (def.route === 'staff-only') continue // from the bank's records: the staff member adds it
+    if (notNeeded(def, values)) continue // only for another answer ("the account number", but no such account)
     // From the bank's records (after the identity check): confirm it, don't ask for it again.
     if (v?.value && v.source === 'system' && !v.checked) return { say: [checkQuestion(def, v)], phase: 'ask', asking: { key, mode: 'check' } }
     // Optional details are asked once; "I don't have one" is a fine answer.
@@ -278,7 +288,7 @@ function echo(def: FieldDef, value: string, turnNo: number, form: Workflow) {
   const shown = display(def, { value, source: 'customer', at: 0 })
   // One steady style ("… I’ve noted …"), with a little variation in how it starts.
   const opener = turnNo % 2 ? 'Okay.' : 'Thank you.'
-  const label = def.label[0].toLowerCase() + def.label.slice(1)
+  const label = inSentence(def.label)
   if (def.key === 'resolution') return `${opener} I’ll note that you’d like the bank to ${shown.toLowerCase()}.`
   if (def.spoken === 'masked') return `${opener} I’ve noted your ${label}, ${sayValue(def, value)}.`
   if (def.spoken === 'omit') return `${opener} I’ve noted your ${label}.`
@@ -328,6 +338,8 @@ function ruleEvidence(def: FieldDef, said: string, value: string): number {
 }
 
 const SENSITIVE_REPLY = 'Please don’t share numbers like that with me. I’ve removed it to keep you safe.'
+/** A phone number misheard by a digit looks like a BVN or NIN: it was removed, so ask for it again. */
+const MISHEARD_PHONE = 'Sorry, that number didn’t sound like a Nigerian mobile number, so I left it out. Could you say it again slowly, or type it?'
 
 /**
  * The name to keep, and any title said with it ("Chief Nwaeze" → Nwaeze, "Chief"): the title is
@@ -486,6 +498,11 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
   const clean = redact(raw)
   const text = clean.text
   const base: Partial<Turn> = { customerText: text, removed: clean.removed ? { count: clean.removed, kinds: clean.kinds } : undefined }
+  // Asked for a phone number, and an 11-digit number starting with 0 was removed: most likely the
+  // phone number, misheard by a digit (a mobile number is kept; a BVN or NIN is not, so it stays removed).
+  const askedPhone = request.phase === 'ask' && !!request.asking && formOf(request).fields.find((f) => f.key === request.asking!.key)?.kind === 'phone'
+  const misheardPhone = askedPhone && clean.kinds.length === 1 && clean.kinds[0] === 'possible BVN/NIN' && /(?:^|\D)0\d{10}(?:\D|$)/.test(digitWords(raw).replace(/[\s-]/g, ''))
+  if (misheardPhone) return { ...base, say: [MISHEARD_PHONE], phase: 'ask', asking: request.asking }
   const pre = clean.removed ? [SENSITIVE_REPLY] : []
   const t = norm(text)
   const turnNo = request.chat.length
@@ -672,6 +689,15 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         const named = nameTurn(request, asking, text, read, how)
         if (named) return { ...base, ...named, say: [...pre, ...named.say] }
       }
+      if (asking.detail) {
+        // What goes in the space beside the option they chose ("Others (Specify)"): kept with it.
+        const detail = freeText(text, 120)
+        if (!detail && (asking.tries ?? 0) < 1) return { ...base, say: [...pre, `Sorry, I didn’t quite get that. Which ${def.label.toLowerCase()} would you like?`], phase: 'ask', asking: { ...asking, tries: 1 } }
+        const updates: ValueUpdate[] = detail ? [{ key: def.key, value: { value: `${asking.detail}: ${detail}`, source: 'customer', heard: text.trim().slice(0, 300) } }] : []
+        const next = nextStep(merge(request.values, updates))
+        const said = detail ? `Thank you. I’ve noted ${detail}.` : 'That’s alright. The staff member can write it in.'
+        return { ...base, values: updates, say: [...pre, said, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+      }
       // The answer to this question: the AI's checked value, or the rules' own reading (unless the
       // AI is sure the message is something else, like a correction or a story).
       const fromAI = read?.values.get(def.key)
@@ -792,12 +818,25 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           const v: FieldValue = { value: direct, source: 'ai-inferred', confidence: evidence, heard: read?.heard.get(def.key) ?? date(own)?.heard ?? own, at: 0 }
           return { ...base, values: [{ key: def.key, value: v }], say: [...pre, checkQuestion(def, v)], phase: 'ask', asking: { ...asking, mode: 'check', tries: 0 } }
         }
+        // Written one letter to a box on the form, and too long for its boxes: ask for a shorter one
+        // (twice at most; then the staff member helps shorten it on the form).
+        const tooLong = !fitsBoxes(def, direct)
+        if (tooLong) {
+          const room = def.place?.cells?.length ?? 0
+          if ((asking.tries ?? 0) < 2) {
+            const shorter = def.kind === 'address' ? 'Could you give me a shorter version, maybe without the state?' : 'Could you give me a shorter version?'
+            return { ...base, say: [...pre, `That’s a little long for the boxes on the form: there’s room for ${room} letters and spaces. ${shorter}`], phase: 'ask', asking: { ...asking, tries: (asking.tries ?? 0) + 1 } }
+          }
+        }
         // "Not sure" is an answer only after the options were offered once.
         if (direct === 'Not sure' && !asking.unsure) {
           return { ...base, say: [...pre, `That’s okay. ${def.simpler ?? def.question ?? ''}`.trim()], phase: 'ask', asking: { ...asking, unsure: true, tries: 0 } }
         }
         updates.push({ key: def.key, value: { value: direct, source: 'customer', heard: own.trim().slice(0, 300) } })
-        said = direct === 'Not sure' ? 'No problem. I’ll mark it as not known for now.' : echo(def, direct, turnNo, form)
+        said =
+          direct === 'Not sure' ? 'No problem. I’ll mark it as not known for now.'
+          : tooLong ? 'Thank you. It’s longer than the boxes on the form, so the staff member will help shorten it there.'
+          : echo(def, direct, turnNo, form)
       }
 
       // Keep anything else the customer volunteered for details still missing.
@@ -830,6 +869,11 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         const after = reviewAfter(merged)
         const line = updates[0] && updates[0].key === def.key ? correctionLines([{ def, update: updates[0] }]) : 'Thank you. I’ve corrected that.'
         return { ...base, values: updates, say: [...pre, line, ...after.say], phase: after.phase, asking: after.asking ?? null, readback: after.readback }
+      }
+      // An option with a space to write in beside it ("Others (Specify) ______"): which one?
+      const chosen = updates.find((u) => u.key === def.key)?.value.value
+      if (chosen && def.place?.writeIn?.[chosen] && !request.values[def.key]?.value?.startsWith(`${chosen}:`)) {
+        return { ...base, values: updates, say: [...pre, said, `Which ${def.label.toLowerCase()} would you like? Please tell me.`], phase: 'ask', asking: { key: def.key, mode: 'ask', detail: chosen } }
       }
       return { ...base, values: updates, say: [...pre, said, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback, nameConfirmed }
     }

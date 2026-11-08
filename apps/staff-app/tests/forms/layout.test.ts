@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest'
 import { anchor, findSpots, layoutFrom, leaderSpots, type Found, type Layout, type Spot, type Word } from '../../src/features/forms/layout'
 import { normalise, type RawField, type RawForm } from '../../src/features/forms/normalise'
-import { inCells, tickedFor } from '../../src/features/forms/realPage'
+import { tickedFor } from '../../src/features/forms/realPage'
+import { fitsBoxes, inBoxes, rowsOf } from '../../src/features/forms/cells'
 import type { Box, FieldDef } from '../../src/types'
 
 // ── A page drawn in memory, white, with black ink ──
@@ -241,14 +242,51 @@ describe('on the form', () => {
 
   it('an answer written one letter to a cell, and the squares ticked for it', () => {
     const def = (kind: FieldDef['kind']) => ({ key: 'k', label: 'K', kind, route: 'ai', required: true, critical: false }) as FieldDef
-    expect(inCells(def('date'), '12/03/1990', 8)).toBe('12031990')
-    expect(inCells(def('date'), '12/03/1990', 6)).toBe('120390')
-    expect(inCells(def('phone'), '0803 123 4567', 11)).toBe('08031234567')
-    expect(inCells(def('text'), 'Ada Eze', 15)).toBe('ADA EZE')
-    expect(inCells(def('email'), 'ada@mail.com', 30)).toBe('ada@mail.com')
+    // n cells in rows of `per`.
+    const cells = (n: number, per = n) => Array.from({ length: n }, (_, i) => box(0.1 + (i % per) * 0.02, 0.5 + Math.floor(i / per) * 0.02, 0.02, 0.02))
+    const text = (got: (string | undefined)[] | undefined) => got && Array.from({ length: got.length }, (_, i) => got[i] ?? '_').join('')
+    expect(text(inBoxes(def('date'), '12/03/1990', cells(8)))).toBe('12031990')
+    expect(text(inBoxes(def('date'), '12/03/1990', cells(6)))).toBe('120390')
+    expect(text(inBoxes(def('phone'), '0803 123 4567', cells(11)))).toBe('08031234567')
+    expect(text(inBoxes(def('text'), 'Ada Eze', cells(15)))).toBe('ADA_EZE')
+    expect(text(inBoxes(def('email'), 'ada@mail.com', cells(30)))).toBe('ada@mail.com')
     const ticks = { Savings: box(0, 0, 0.01, 0.01), Current: box(0, 0, 0.01, 0.01) }
     expect(tickedFor(ticks, 'Current')).toEqual(['Current'])
     expect(tickedFor(ticks, 'Savings and current, please')).toEqual(['Savings', 'Current'])
     expect(tickedFor(ticks, 'Neither')).toEqual([])
+  })
+})
+
+describe('writing in letter boxes, row by row', () => {
+  const def = (kind: FieldDef['kind'], n = 0, per = n) => ({ key: 'k', label: 'K', kind, route: 'ai', required: true, critical: false, ...(n ? { place: { page: 1, box: box(0, 0, 1, 1), cells: Array.from({ length: n }, (_, i) => box(0.1 + (i % per) * 0.02, 0.5 + Math.floor(i / per) * 0.02, 0.02, 0.02)) } } : {}) }) as FieldDef
+  const rows = (d: FieldDef, value: string) => {
+    const got = inBoxes(d, value, d.place!.cells!)
+    if (!got) return undefined
+    const per = rowsOf(d.place!.cells!)
+    return per.map((r) => r.map((i) => got[i] ?? '_').join('').replace(/_+$/, ''))
+  }
+
+  it('a word goes whole onto the next row, never split between two', () => {
+    expect(rows(def('text', 30, 15), 'Oyerinde Emmanuel')).toEqual(['OYERINDE', 'EMMANUEL'])
+  })
+
+  it('a number goes on one row when a row is long enough (a first row after a label is short)', () => {
+    const gsm = { ...def('phone'), place: { page: 1, box: box(0, 0, 1, 1), cells: [...Array.from({ length: 9 }, (_, i) => box(0.3 + i * 0.02, 0.5, 0.02, 0.02)), ...Array.from({ length: 15 }, (_, i) => box(0.1 + i * 0.02, 0.53, 0.02, 0.02))] } } as FieldDef
+    expect(rows(gsm, '09020445004')).toEqual(['', '09020445004'])
+  })
+
+  it('an address is laid out by words, shortened the usual way when it is too long', () => {
+    expect(rows(def('address', 45, 15), '27 Olumore Street, Ojodu Bridge, Abeokuta, Ogun State')).toEqual(['27_OLUMORE_ST', 'OJODU_BRIDGE', 'ABEOKUTA_OGUN'])
+  })
+
+  it('too long even so: it doesn’t fit, so Assisa can ask for a shorter one', () => {
+    const card = def('text', 24, 15)
+    expect(fitsBoxes(card, 'Emmanuel Oyerinde Oluwatosin')).toBe(false)
+    expect(fitsBoxes(card, 'Emmanuel Oyerinde')).toBe(true)
+    expect(fitsBoxes(def('text'), 'Anything at all, there are no boxes')).toBe(true)
+  })
+
+  it('accents and commas are left out, as by hand', () => {
+    expect(rows(def('text', 30, 30), 'Emmanuel Oyerinde, olúwátósin')).toEqual(['EMMANUEL_OYERINDE_OLUWATOSIN'])
   })
 })

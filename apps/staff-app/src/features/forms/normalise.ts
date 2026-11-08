@@ -11,7 +11,7 @@
 // - A question that mentions a secret, holds long numbers, a link, or "AI" is replaced by a plain one.
 
 import type { Box, FieldDef, FieldKind, Place, Workflow } from '../../types.ts'
-import { anchor, type Layout } from './layout.ts'
+import { anchor, words, type Layout } from './layout.ts'
 
 // ── What the reading service returns ──
 
@@ -30,6 +30,8 @@ export type RawField = {
   question: string
   simpler: string
   ask_for: string | null
+  /** Only needed after a certain answer to an earlier box (its label, and that answer). */
+  only_if?: { box: string; answer: string } | null
   /** The page the box is on, counted from 1 (0: not known, as in a Word document). */
   page: number
   /** Where the answer is written on that page: the empty box or line, as fractions of the page. */
@@ -38,6 +40,8 @@ export type RawField = {
   option_boxes: (Box & { option: string })[]
   /** A row of letter cells (set here from the page, never by the reading): one letter in each. */
   cells?: Box[]
+  write_ins?: (Box & { option: string })[]
+  copies?: { page: number; box: Box }[]
 }
 
 export type RawForm = {
@@ -192,6 +196,7 @@ function placeOf(f: RawField, pages: number, options?: string[]): Place | undefi
   if (!f.box || f.page < 1 || f.page > pages) return undefined
   const place: Place = { page: f.page, box: f.box }
   if (f.cells?.length) place.cells = f.cells
+  if (f.copies?.length) place.also = f.copies
   if (options && f.option_boxes.length) {
     const ticks: Record<string, Box> = {}
     for (const o of options) {
@@ -199,6 +204,14 @@ function placeOf(f: RawField, pages: number, options?: string[]): Place | undefi
       if (found) ticks[o] = { x: found.x, y: found.y, w: found.w, h: found.h }
     }
     if (Object.keys(ticks).length) place.ticks = ticks
+  }
+  if (options && f.write_ins?.length) {
+    const writeIn: Record<string, Box> = {}
+    for (const o of options) {
+      const found = f.write_ins.find((b) => sameOption(b.option, o))
+      if (found) writeIn[o] = { x: found.x, y: found.y, w: found.w, h: found.h }
+    }
+    if (Object.keys(writeIn).length) place.writeIn = writeIn
   }
   return place
 }
@@ -219,6 +232,7 @@ function rawField(v: unknown): RawField | undefined {
     question: clean(v.question, 200),
     simpler: clean(v.simpler, 200),
     ask_for: typeof v.ask_for === 'string' ? clean(v.ask_for, 200) : null,
+    only_if: plain(v.only_if) && typeof v.only_if.box === 'string' && typeof v.only_if.answer === 'string' ? { box: clean(v.only_if.box, 80), answer: clean(v.only_if.answer, 60) } : null,
     page: typeof v.page === 'number' && Number.isInteger(v.page) ? v.page : 0,
     box: boxOf(v.box) ?? null,
     option_boxes: (Array.isArray(v.option_boxes) ? v.option_boxes : []).flatMap((o) => {
@@ -251,6 +265,9 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
   const handwritten: string[] = []
   const notes: string[] = []
   const used = new Set<string>()
+  // Which key each box became, by its label (for "only if" links between boxes).
+  const keyByLabel = new Map<string, string>()
+  const onlyIf: [FieldDef, { box: string; answer: string }][] = []
   let nameParts = 0
   const byHand = (label: string, why: string) => {
     if (!handwritten.includes(label)) handwritten.push(label)
@@ -297,7 +314,10 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
       }
 
       const staff = f.who_fills === 'bank_staff'
-      const mapped = kindOf(f.kind, cleanOptions(f.options))
+      // An address in boxes over several rows can come back as a long text: it is still an address
+      // (kept private like one, and shortened like one to fit its boxes).
+      const kindRead = (f.kind === 'longtext' || f.kind === 'text') && /\baddress\b/i.test(f.label) && !/e-?mail/i.test(f.label) ? 'address' : f.kind
+      const mapped = kindOf(kindRead, cleanOptions(f.options))
       const otherPerson = aboutOther || OTHER_PERSON.test(f.label)
       // The customer's own name, in parts on the form (surname, first name, other names): asked as one.
       const isNamePart = !staff && !otherPerson && (NAME_PART.test(f.label) || FULL_NAME.test(f.label) || (f.kind === 'name' && !used.has('customerName')))
@@ -352,6 +372,9 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
       }
       fields.push(def)
       keys.push(key)
+      keyByLabel.set(words(f.label), key)
+      if (f.printed_text) keyByLabel.set(words(f.printed_text), keyByLabel.get(words(f.printed_text)) ?? key)
+      if (f.only_if) onlyIf.push([def, f.only_if])
     }
     if (keys.length) sections.push({ title, keys })
   }
@@ -360,6 +383,25 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
     if (lost) notes.push(`Assisa couldn’t find where ${lost === 1 ? 'one detail goes' : `${lost} details go`} on the page. Drag ${lost === 1 ? 'it' : 'them'} into place before publishing.`)
   }
   if (nameParts > 1) notes.push('The name boxes (surname, first name, other names) are asked as one full name.')
+
+  // A box needed only after a certain answer to an earlier one: skipped when the answer is another.
+  for (const [def, link] of onlyIf) {
+    const key = keyByLabel.get(words(link.box))
+    const on = key && key !== def.key ? fields.find((d) => d.key === key) : undefined
+    const answer = on?.options?.find((o) => words(o) === words(link.answer)) ?? (on && link.answer)
+    if (on && answer && fields.indexOf(on) < fields.indexOf(def)) def.when = { key: on.key, is: answer }
+  }
+
+  // Two questions asked in the same words ("What is the date?" for each signatory): each says which.
+  const sameAsk = new Map<string, FieldDef[]>()
+  for (const d of fields) if (d.question && d.route !== 'staff-only') sameAsk.set(d.question.toLowerCase(), [...(sameAsk.get(d.question.toLowerCase()) ?? []), d])
+  for (const same of sameAsk.values()) {
+    if (same.length < 2) continue
+    for (const d of same) {
+      d.question = `What is the ${d.label[0].toLowerCase()}${d.label.slice(1)}?`
+      if (d.simpler && same.some((o) => o !== d && o.simpler === d.simpler)) d.simpler = d.question
+    }
+  }
 
   // Every form asks the customer's name first: Assisa addresses them by it.
   if (!used.has('customerName')) {
@@ -436,7 +478,19 @@ export function applyEdit(form: Workflow, edit: unknown): { ok: true; form: Work
     const ticks = plain(p.ticks) ? Object.fromEntries(Object.entries(p.ticks).flatMap(([o, b]) => (known.has(o) && boxOf(b) ? [[o, boxOf(b)!]] : []))) : undefined
     const cells = Array.isArray(p.cells) ? p.cells.slice(0, 80).map(boxOf).filter((c): c is Box => !!c) : undefined
     const parts = Array.isArray(p.parts) ? p.parts.flatMap((q) => (plain(q) && ['surname', 'first', 'other'].includes(String(q.part)) && boxOf(q.box) ? [{ part: q.part as 'surname' | 'first' | 'other', box: boxOf(q.box)! }] : [])) : undefined
-    def.place = { page, box, ...(cells?.length ? { cells } : {}), ...(ticks && Object.keys(ticks).length ? { ticks } : {}), ...(parts?.length ? { parts } : {}) }
+    const writeIn = plain(p.writeIn) ? Object.fromEntries(Object.entries(p.writeIn).flatMap(([o, b]) => (known.has(o) && boxOf(b) ? [[o, boxOf(b)!]] : []))) : undefined
+    const also = Array.isArray(p.also)
+      ? p.also.slice(0, 6).flatMap((a) => (plain(a) && typeof a.page === 'number' && Number.isInteger(a.page) && a.page >= 1 && a.page <= form.pages!.length && boxOf(a.box) ? [{ page: a.page, box: boxOf(a.box)! }] : []))
+      : undefined
+    def.place = {
+      page,
+      box,
+      ...(cells?.length ? { cells } : {}),
+      ...(ticks && Object.keys(ticks).length ? { ticks } : {}),
+      ...(writeIn && Object.keys(writeIn).length ? { writeIn } : {}),
+      ...(also?.length ? { also } : {}),
+      ...(parts?.length ? { parts } : {}),
+    }
     const fields = [...form.fields]
     fields[at] = def
     return { ok: true, form: { ...form, fields } }

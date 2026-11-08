@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { at, fit, inCells, nameParts, tickedFor, usePages, written } from '../../features/forms/realPage'
+import { at, fit, nameParts, tickedFor, usePages, written } from '../../features/forms/realPage'
+import { inBoxes, squeezed } from '../../features/forms/cells'
 import type { AssistedRequest, FieldDef, Workflow } from '../../types'
 
 // The bank's real form: the pages staff uploaded, with each answer written in its own box, as if
@@ -59,18 +60,23 @@ export default function RealForm({ request, form, live, canEdit, onEditKey, edit
               const state = live ? stateOf(def) : ''
               const ink: ReactNode[] = []
               const chosen = place.ticks && v?.value && !v.skipped ? tickedFor(place.ticks, v.value) : []
-              const letters = place.cells?.length && text ? inCells(def, text, place.cells.length) : ''
+              // "Others: Amex Gold": what was specified, in the space beside the option.
+              const specified = v?.value && !v.skipped ? v.value.match(/^([^:]+):\s*(.+)$/) : null
+              const writeIn = specified && place.writeIn?.[specified[1]]
+              if (writeIn) ink.push(<span key="write-in" className="rf-ink" style={{ ...at(writeIn), fontSize: fit(writeIn, ratio, specified[2]) }}>{specified[2]}</span>)
+              // One character to a box: laid out by words and rows; if it doesn't fit, as much as fits.
+              const letters = place.cells?.length && text ? (inBoxes(def, text, place.cells) ?? squeezed(def, text, place.cells)) : []
               if (chosen.length) {
                 // A tick in the box for each option chosen.
                 for (const o of chosen) {
                   const t = place.ticks![o]
                   ink.push(<span key={`tick-${o}`} className="rf-tick" style={{ ...at(t), fontSize: `${(t.h * ratio * 100 * 0.95).toFixed(3)}cqw` }}>✓</span>)
                 }
-              } else if (letters && letters.length <= place.cells!.length) {
+              } else if (letters.length) {
                 // One letter to a cell, as the form asks.
-                ;[...letters].forEach((ch, i) => {
+                letters.forEach((ch, i) => {
                   const c = place.cells![i]
-                  if (ch.trim()) ink.push(<span key={`cell-${i}`} className="rf-ink is-cell" style={{ ...at(c), fontSize: `${(c.h * ratio * 100 * 0.62).toFixed(3)}cqw` }}>{ch}</span>)
+                  if (c && ch?.trim()) ink.push(<span key={`cell-${i}`} className="rf-ink is-cell" style={{ ...at(c), fontSize: `${(c.h * ratio * 100 * 0.62).toFixed(3)}cqw` }}>{ch}</span>)
                 })
               } else if (def.key === 'customerName' && place.parts?.length && text) {
                 const split = nameParts(text)
@@ -82,8 +88,9 @@ export default function RealForm({ request, form, live, canEdit, onEditKey, edit
                   const word = split[p.part]
                   if (word) ink.push(<span key={p.part} className="rf-ink" style={{ ...at(p.box), fontSize: fit(p.box, ratio, word) }}>{word}</span>)
                 }
-              } else if (place.ticks && v?.value && def.options?.includes(v.value)) {
-                // An option with no square of its own (a "no" by a single square): nothing to write.
+              } else if ((place.ticks || place.writeIn) && v?.value && (def.options?.includes(v.value) || (specified && place.writeIn?.[specified[1]]))) {
+                // An option with no square of its own (a "no" by a single square), or one written in
+                // its own space beside it: nothing here.
               } else if (text) {
                 const tall = place.box.h * ratio > place.box.w * 0.18
                 ink.push(<span key="text" className={`rf-ink${tall ? ' is-tall' : ''}`} style={{ ...at(place.box), fontSize: fit(place.box, ratio, text, tall) }}>{text}</span>)
@@ -111,6 +118,13 @@ export default function RealForm({ request, form, live, canEdit, onEditKey, edit
                 </div>
               )
             })}
+            {/* The same answer written again on this page (the customer's name at the end of the terms). */}
+            {form.fields.flatMap((def) =>
+              (def.place?.also ?? []).flatMap((a, j) => {
+                const text = a.page === n ? written(def, request.values[def.key]) : ''
+                return text ? [<span key={`${def.key}-also-${j}`} className="rf-ink" style={{ ...at(a.box), fontSize: fit(a.box, ratio, text) }}>{text}</span>] : []
+              }),
+            )}
           </RealPage>
         )
       })}

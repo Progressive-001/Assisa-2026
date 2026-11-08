@@ -4,7 +4,7 @@
 // A published form never changes (publishing again makes a new id), so a request always finds the
 // exact form it started with.
 
-import type { AssistedRequest, FieldDef, Workflow } from '../types'
+import type { AssistedRequest, FieldDef, FieldValue, Workflow } from '../types'
 import { REVIEW_ORDER, WORKFLOW } from './workflow'
 
 const published = new Map<string, Workflow>()
@@ -46,4 +46,15 @@ export const askOrder = (form: Workflow): string[] => form.fields.filter((f) => 
 
 /** The read-back card's order. */
 export const reviewOrder = (form: Workflow): string[] =>
-  isComplaint(form) ? REVIEW_ORDER : (form.reviewOrder ?? form.fields.filter((f) => f.kind !== 'longtext').map((f) => f.key)).filter((k) => field(form, k))
+  isComplaint(form) ? REVIEW_ORDER : (form.reviewOrder ?? form.fields.map((f) => f.key)).filter((k) => field(form, k))
+
+/** A detail asked only after a certain answer to an earlier one ("the account number", only for an
+ *  account the customer has), when that answer was something else, or skipped: not needed. */
+export function notNeeded(def: FieldDef, values: Record<string, FieldValue | undefined>): boolean {
+  if (!def.when) return false
+  const v = values[def.when.key]
+  if (!v) return false
+  if (v.skipped || !v.value) return true
+  const plain = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `
+  return !plain(v.value).includes(plain(def.when.is))
+}
