@@ -8,7 +8,8 @@
 // cells, tick squares), found here in its pixels, and for a PDF where each printed word is. The server
 // uses them to put each answer exactly in its spot (layout.ts).
 import type { Prepared } from './formsApi'
-import { findBlocks, findSpots, type Word } from './layout'
+import type { Box } from '../../types'
+import { findBlocks, findSpots, leaderSpots, type Layout, type Word } from './layout'
 
 /** The files together (the server allows a little more). */
 export const MAX_BYTES = 3_100_000
@@ -61,33 +62,70 @@ function canvasFor(width: number, height: number) {
   return { canvas, g, scale }
 }
 
-async function photoPage(file: File, ocr: Ocr): Promise<Prepared> {
+/** A page ready to send at once, and the work of finding its layout, done while Assisa reads it. */
+type Drawn = { page: Prepared; preview: string; layout: () => Promise<Layout> }
+
+/** A small, softened picture of the page to show while it is read: cheap for the screen to draw. */
+function previewOf(canvas: HTMLCanvasElement) {
+  const small = document.createElement('canvas')
+  small.width = 480
+  small.height = Math.round((canvas.height / canvas.width) * 480)
+  const g = small.getContext('2d')!
+  g.filter = 'blur(1px) saturate(0.55)'
+  g.drawImage(canvas, 0, 0, small.width, small.height)
+  return small.toDataURL('image/jpeg', 0.75)
+}
+
+async function photoPage(file: File, ocr: Ocr): Promise<Drawn> {
   const image = await createImageBitmap(file)
   const { canvas, g } = canvasFor(image.width, image.height)
   g.drawImage(image, 0, 0, canvas.width, canvas.height)
   image.close()
-  return { ...(await pageOf(canvas, file.name)), layout: { spots: spotsOf(canvas), words: await ocr.read(canvas) } }
+  return { page: await pageOf(canvas, file.name), preview: previewOf(canvas), layout: async () => ({ spots: spotsOf(canvas), words: await ocr.read(canvas) }) }
 }
 
 /** Reading the printed words off a page's image, here in the browser (Tesseract): for a photo, or a
  *  PDF whose words are drawn as shapes. Loaded only when needed. Without it, there are no words, and
  *  the boxes Assisa found are moved onto the nearest spot instead. */
-type Ocr = { read: (canvas: HTMLCanvasElement) => Promise<Word[]>; end: () => Promise<void> }
+type Ocr = { read: (canvas: HTMLCanvasElement) => Promise<Word[]>; warm: () => void; end: () => Promise<void> }
+
+// Two readers, so a page's tabs and the rest of it are read at the same time. A form is mostly short
+// labels scattered over the page, not paragraphs: the page is read as sparse text; a tab, as one block.
+type Readers = { tabs: import('tesseract.js').Worker; page: import('tesseract.js').Worker }
+let readers: Promise<Readers | undefined> | undefined
+async function startReaders(): Promise<Readers> {
+  const t = await import('tesseract.js')
+  const [tabs, page] = await Promise.all([t.createWorker('eng'), t.createWorker('eng')])
+  await Promise.all([tabs.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_BLOCK }), page.setParameters({ tessedit_pageseg_mode: t.PSM.SPARSE_TEXT })])
+  return { tabs, page }
+}
+/** Start getting the page readers ready (it takes several seconds), before a form is chosen: the
+ *  upload box does this when it opens. */
+export function warmReader() {
+  window.clearTimeout(closing)
+  readers ??= startReaders().catch(() => undefined)
+  return readers
+}
+/** Close the readers (the upload box does this when it closes), unless it opens again at once. */
+let closing: number | undefined
+export function closeReader() {
+  window.clearTimeout(closing)
+  closing = window.setTimeout(async () => {
+    const open = readers
+    readers = undefined
+    const r = open && (await open)
+    await Promise.all([r?.tabs.terminate().catch(() => {}), r?.page.terminate().catch(() => {})])
+  }, 2000)
+}
+
 function ocrReader(): Ocr {
-  let worker: Promise<import('tesseract.js').Worker | undefined> | undefined
-  // A form is mostly short labels scattered over the page, not paragraphs: the page is read as
-  // sparse text; a tab's words, as one block.
-  let psm: typeof import('tesseract.js').PSM | undefined
-  const start = async () => {
-    const t = await import('tesseract.js')
-    psm = t.PSM
-    return t.createWorker('eng')
-  }
-  const ready = () => (worker ??= start().catch(() => undefined))
   return {
+    warm: () => void warmReader(),
+    // The readers stay open for the next form; the upload box closes them.
+    end: async () => {},
     async read(canvas) {
-      const w = await ready()
-      if (!w) return []
+      const r = await warmReader()
+      if (!r) return []
       const W = canvas.width
       const H = canvas.height
       const out: Word[] = []
@@ -102,10 +140,10 @@ function ocrReader(): Ocr {
           out.push({ text: f.text.slice(0, 160), box })
         }
       }
-      try {
-        // Light words on a coloured tab or bar first: read with the colours turned around, at twice the size.
-        const blocks = findBlocks(canvas.getContext('2d')!.getImageData(0, 0, W, H))
-        await w.setParameters({ tessedit_pageseg_mode: psm!.SINGLE_BLOCK })
+      // Light words on a coloured tab or bar: read with the colours turned around, at twice the size.
+      const blocks = findBlocks(canvas.getContext('2d')!.getImageData(0, 0, W, H))
+      const onTabs = (async () => {
+        const read: { found: Found[]; b: (typeof blocks)[number] }[] = []
         for (const b of blocks) {
           const crop = document.createElement('canvas')
           crop.width = b.w * 2
@@ -113,31 +151,33 @@ function ocrReader(): Ocr {
           const g = crop.getContext('2d')!
           g.filter = 'invert(1) grayscale(1)'
           g.drawImage(canvas, b.x, b.y, b.w, b.h, 0, 0, crop.width, crop.height)
-          keep((await w.recognize(crop)).data.words, b.x, b.y, 2)
+          read.push({ found: (await r.tabs.recognize(crop)).data.words, b })
         }
-        // Then the rest of the page (what it reads on a tab is noise: the tab's words are in).
-        await w.setParameters({ tessedit_pageseg_mode: psm!.SPARSE_TEXT })
-        const onTab = (f: Found) => blocks.some((b) => (f.bbox.x0 + f.bbox.x1) / 2 > b.x && (f.bbox.x0 + f.bbox.x1) / 2 < b.x + b.w && (f.bbox.y0 + f.bbox.y1) / 2 > b.y && (f.bbox.y0 + f.bbox.y1) / 2 < b.y + b.h)
-        keep((await w.recognize(canvas)).data.words.filter((f) => !onTab(f)))
-      } catch {
-        // Whatever was read so far.
-      }
+        return read
+      })().catch(() => [])
+      // The rest of the page, at the same time.
+      const onPage = r.page.recognize(canvas).then((got) => got.data.words as Found[], () => [] as Found[])
+      // The tabs' words first; what the page reader saw on a tab is noise.
+      for (const { found, b } of await onTabs) keep(found, b.x, b.y, 2)
+      const onTab = (f: Found) => blocks.some((b) => (f.bbox.x0 + f.bbox.x1) / 2 > b.x && (f.bbox.x0 + f.bbox.x1) / 2 < b.x + b.w && (f.bbox.y0 + f.bbox.y1) / 2 > b.y && (f.bbox.y0 + f.bbox.y1) / 2 < b.y + b.h)
+      keep((await onPage).filter((f) => !onTab(f)))
       return out.slice(0, 900)
-    },
-    async end() {
-      const w = worker && (await worker)
-      await w?.terminate().catch(() => {})
     },
   }
 }
 
 /** The places to write on a page drawn on a canvas. */
-const spotsOf = (canvas: HTMLCanvasElement) => findSpots(canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height))
+const pixelsOf = (canvas: HTMLCanvasElement) => canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+const spotsOf = (canvas: HTMLCanvasElement) => findSpots(pixelsOf(canvas))
 
 /** Where each printed word of a PDF page is, as fractions of the page. */
-async function wordsOf(page: import('pdfjs-dist').PDFPageProxy, viewport: import('pdfjs-dist').PageViewport): Promise<Word[]> {
+async function wordsOf(page: import('pdfjs-dist').PDFPageProxy, viewport: import('pdfjs-dist').PageViewport): Promise<{ words: Word[]; runs: Box[] }> {
   const content = await page.getTextContent()
   const out: Word[] = []
+  const runs: Box[] = []
+  // How far along an item's text a piece starts, by the width of its letters (a dot is far narrower
+  // than a capital), not by counting them.
+  const ruler = document.createElement('canvas').getContext('2d')!
   for (const item of content.items) {
     if (!('str' in item) || !item.str.trim()) continue
     const [, , c, d, e, f] = item.transform as number[]
@@ -149,22 +189,32 @@ async function wordsOf(page: import('pdfjs-dist').PDFPageProxy, viewport: import
     const w = Math.abs(x1 - x0) / viewport.width
     const h = Math.abs(y1 - y0) / viewport.height
     if (!(x >= 0 && y >= 0 && x < 1 && y < 1 && w > 0 && h > 0)) continue
-    // Dots printed as a line to write on ("DATE: …………") aren't words: each run of words keeps its
-    // own share of the width, so the label ends where its words end.
     const str = item.str
+    ruler.font = `100px ${content.styles[item.fontName]?.fontFamily ?? 'sans-serif'}`
+    const whole = ruler.measureText(str).width || 1
+    const at = (i: number) => (i <= 0 ? 0 : i >= str.length ? 1 : ruler.measureText(str.slice(0, i)).width / whole)
+    // The dots themselves: a line to write on (leaderSpots in layout.ts). "…" counts as three.
+    for (const m of str.matchAll(/[.…_](?:[.…_\s]*[.…_])?/g)) {
+      if (m[0].replace(/\s/g, '').replace(/…/g, '...').length < 2) continue
+      const from = at(m.index)
+      const to = at(m.index + m[0].length)
+      runs.push({ x: x + w * from, y, w: w * (to - from), h })
+    }
+    // Dots printed as a line to write on ("DATE: …………") aren't words: each run of words keeps its
+    // own part of the width, so the label ends where its words end.
     for (const m of str.matchAll(/[^.…_]+|[.…_]{1,2}/g)) {
       const text = m[0].trim()
       if (!text || !/[\p{L}\p{N}]/u.test(text)) continue
-      const from = m.index / str.length
-      const to = (m.index + m[0].length) / str.length
+      const from = at(m.index)
+      const to = at(m.index + m[0].length)
       out.push({ text: text.slice(0, 160), box: { x: x + w * from, y, w: w * (to - from), h } })
     }
   }
-  return out.slice(0, 900)
+  return { words: out.slice(0, 900), runs }
 }
 
 /** Each page of a PDF, drawn as an image (pdf.js is loaded only when a PDF is chosen). */
-async function pdfPages(file: File, ocr: Ocr): Promise<Prepared[] | string> {
+async function pdfPages(file: File, ocr: Ocr): Promise<Drawn[] | string> {
   let pdfjs: typeof import('pdfjs-dist')
   try {
     pdfjs = await import('pdfjs-dist')
@@ -179,7 +229,7 @@ async function pdfPages(file: File, ocr: Ocr): Promise<Prepared[] | string> {
     await task.destroy()
     return `The PDF has ${doc.numPages} pages. Upload just the form (at most ${MAX_PAGES} pages).`
   }
-  const pages: Prepared[] = []
+  const pages: Drawn[] = []
   for (let n = 1; n <= doc.numPages; n++) {
     const page = await doc.getPage(n)
     const base = page.getViewport({ scale: 1 })
@@ -187,19 +237,30 @@ async function pdfPages(file: File, ocr: Ocr): Promise<Prepared[] | string> {
     const viewport = page.getViewport({ scale: 3 * scale })
     await page.render({ canvas, viewport, background: '#ffffff' }).promise
     // The PDF's own words; if it has (almost) none, its words are drawn: read them off the image.
-    let words = await wordsOf(page, viewport)
-    if (words.length < 5) words = await ocr.read(canvas)
-    const layout = { spots: spotsOf(canvas), words }
-    pages.push({ ...(await pageOf(canvas,`${file.name.replace(/\.pdf$/i, '')} page ${n}.jpg`)), layout })
+    const text = await wordsOf(page, viewport)
+    const drawnWords = text.words.length < 5
+    if (drawnWords) ocr.warm()
+    pages.push({
+      page: await pageOf(canvas, `${file.name.replace(/\.pdf$/i, '')} page ${n}.jpg`),
+      preview: previewOf(canvas),
+      layout: async () => {
+        const pixels = pixelsOf(canvas)
+        const spots = leaderSpots(text.runs, findSpots(pixels), pixels)
+        return { spots, words: drawnWords ? await ocr.read(canvas) : text.words }
+      },
+    })
   }
   await task.destroy()
   return pages
 }
 
-type Ready = { ok: true; files: Prepared[] } | { ok: false; error: string }
+/** Pages ready to send now; where the lines, boxes and words are on each, a little later (one for
+ *  each page, null if it couldn't be found: the boxes then stay where Assisa saw them). */
+type Ready = { ok: true; files: Prepared[]; layouts: Promise<(Layout | null)[]> } | { ok: false; error: string }
 
-/** The chosen files, ready to send, or what's wrong with them (in plain words). */
-export async function prepare(chosen: File[]): Promise<Ready> {
+/** The chosen files, ready to send, or what's wrong with them (in plain words). `onPage` is told of
+ *  the first page as soon as it is drawn, to show while the rest is done. */
+export async function prepare(chosen: File[], onPage?: (image: string) => void): Promise<Ready> {
   if (!chosen.length) return { ok: false, error: 'Choose the blank form to upload.' }
   if (chosen.some((f) => f.type === 'application/msword' || /\.doc$/i.test(f.name))) return { ok: false, error: 'This is an older Word file. Please save it as .docx or PDF in Word, then upload it.' }
   const documents = chosen.filter((f) => f.type === PDF || f.type === DOCX)
@@ -208,28 +269,39 @@ export async function prepare(chosen: File[]): Promise<Ready> {
   if (documents.length > 1 || (documents.length && photos.length)) return { ok: false, error: 'Upload one PDF or Word document, or photos of the pages, not both.' }
   if (photos.length > MAX_PAGES) return { ok: false, error: `Upload at most ${MAX_PAGES} photos, one for each page.` }
 
-  let files: Prepared[]
+  if (documents[0]?.type === DOCX) {
+    const doc = documents[0]
+    const data = base64(await doc.arrayBuffer())
+    if ((data.length * 3) / 4 > MAX_BYTES) return { ok: false, error: 'The form is too large. Try fewer pages at a time.' }
+    return { ok: true, files: [{ name: doc.name, type: DOCX, data }], layouts: Promise.resolve([]) }
+  }
+  let drawn: Drawn[]
   const ocr = ocrReader()
   try {
-    if (documents[0]?.type === DOCX) {
-      const doc = documents[0]
-      files = [{ name: doc.name, type: DOCX, data: base64(await doc.arrayBuffer()) }]
-    } else if (documents[0]) {
+    if (documents[0]) {
       const pages = await pdfPages(documents[0], ocr)
-      if (typeof pages === 'string') return { ok: false, error: pages }
-      files = pages
+      if (typeof pages === 'string') {
+        await ocr.end()
+        return { ok: false, error: pages }
+      }
+      drawn = pages
     } else {
-      files = []
-      for (const photo of photos) files.push(await photoPage(photo, ocr))
+      ocr.warm()
+      drawn = []
+      for (const photo of photos) drawn.push(await photoPage(photo, ocr))
     }
   } catch {
-    return { ok: false, error: 'This file couldn’t be opened. Is it a blank form, and not protected by a password?' }
-  } finally {
     await ocr.end()
+    return { ok: false, error: 'This file couldn’t be opened. Is it a blank form, and not protected by a password?' }
   }
+  const files = drawn.map((d) => d.page)
   const total = files.reduce((n, f) => n + (f.data.length * 3) / 4, 0)
-  // The layouts go too: never so much that the whole request is too large for the server.
-  const layouts = files.reduce((n, f) => n + (f.layout ? JSON.stringify(f.layout).length : 0), 0)
-  if (total > MAX_BYTES || total * (4 / 3) + layouts > MAX_REQUEST) return { ok: false, error: 'The form is too large. Try fewer pages at a time.' }
-  return { ok: true, files }
+  if (total > MAX_BYTES || total * (4 / 3) > MAX_REQUEST) {
+    await ocr.end()
+    return { ok: false, error: 'The form is too large. Try fewer pages at a time.' }
+  }
+  if (drawn[0]) onPage?.(drawn[0].preview)
+  // Every page at once: one page's lines are found while another's words are being read.
+  const layouts = Promise.all(drawn.map((d) => d.layout().catch(() => null))).finally(() => ocr.end())
+  return { ok: true, files, layouts }
 }

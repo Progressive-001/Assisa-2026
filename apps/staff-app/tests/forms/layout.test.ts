@@ -1,7 +1,7 @@
 // Where each answer goes on a real form's page: found on the page itself (lines, boxes, letter cells,
 // tick squares) and matched to each box's printed label, never just the reading service's guess.
 import { describe, expect, it } from 'vitest'
-import { anchor, findSpots, layoutFrom, type Found, type Layout, type Spot, type Word } from '../../src/features/forms/layout'
+import { anchor, findSpots, layoutFrom, leaderSpots, type Found, type Layout, type Spot, type Word } from '../../src/features/forms/layout'
 import { normalise, type RawField, type RawForm } from '../../src/features/forms/normalise'
 import { inCells, tickedFor } from '../../src/features/forms/realPage'
 import type { Box, FieldDef } from '../../src/types'
@@ -56,6 +56,46 @@ describe('finding the places to write on a page', () => {
     }
     ink(100, 600, 700, 630) // a coloured header bar
     expect(findSpots(img)).toEqual([])
+  })
+
+  it('letter cells printed in light grey, with a grey hint in each (“D D M M”), are found too', () => {
+    const { img } = page()
+    const grey = (x0: number, y0: number, x1: number, y1: number, v: number) => {
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) data(x, y, v)
+    }
+    const data = (x: number, y: number, v: number) => img.data.fill(v, (y * W + x) * 4, (y * W + x) * 4 + 3)
+    for (let i = 0; i < 4; i++) {
+      const x = 300 + i * 24
+      grey(x, 300, x + 24, 301, 205)
+      grey(x, 323, x + 24, 324, 205)
+      grey(x, 300, x + 1, 324, 205)
+      grey(x + 23, 300, x + 24, 324, 205)
+      grey(x + 8, 306, x + 15, 318, 215) // the faint hint letter
+    }
+    const comb = findSpots(img).filter((s) => s.kind === 'comb')
+    expect(comb).toHaveLength(1)
+    expect(comb[0].cells).toHaveLength(4)
+  })
+
+  it('a line typed as dots in the PDF’s text: exactly where the dots are on the page', () => {
+    const { img, ink } = page()
+    ink(100, 500, 150, 512) // "DATE:" (tall letters)
+    for (let x = 160; x < 400; x += 8) ink(x, 510, x + 2, 512) // the dots, on the line
+    // The text's guess starts and ends a little off; a line found in the picture there is the same one.
+    const spots = leaderSpots([box(0.21, 0.5, 0.3, 0.012)], [spot('line', box(0.2, 0.49, 0.3, 0.02)), spot('box', box(0.6, 0.1, 0.2, 0.05))], img)
+    const lines = spots.filter((s) => s.kind === 'line')
+    expect(lines).toHaveLength(1)
+    expect(lines[0].box.x).toBeCloseTo(160 / W, 2)
+    expect(lines[0].box.x + lines[0].box.w).toBeCloseTo(395 / W, 2)
+    expect(lines[0].box.y + lines[0].box.h).toBeCloseTo(0.512, 3)
+    expect(spots.some((s) => s.kind === 'box')).toBe(true)
+  })
+
+  it('pieces of dots on one row are one line; a few dots in a sentence are not', () => {
+    const lines = leaderSpots([box(0.1, 0.5, 0.05, 0.01), box(0.155, 0.5, 0.2, 0.01), box(0.6, 0.7, 0.01, 0.01)], [])
+    expect(lines).toHaveLength(1)
+    expect(lines[0].box.x).toBe(0.1)
+    expect(lines[0].box.w).toBeCloseTo(0.255, 4)
   })
 
   it('two rows of cells, the second wrapping under a label, are one place', () => {
@@ -137,6 +177,22 @@ describe('each box in the place its label says', () => {
     expect([tick(gender, 'Male'), tick(gender, 'Female')]).toEqual([0.152, 0.222])
     expect([tick(card, 'MasterCard Verve'), tick(card, 'Verve')]).toEqual([0.503, 0.593])
     expect(tick(years, '<1yr')).toBe(0.705)
+  })
+
+  it('a date in groups of cells (DD MM YYYY) with “Date” printed over the middle: all eight cells', () => {
+    const layout: Layout = {
+      words: [word('Date', box(0.353, 0.757, 0.031, 0.008))],
+      spots: [spot('comb', box(0.297, 0.775, 0.04, 0.013), 2), spot('comb', box(0.349, 0.775, 0.04, 0.013), 2), spot('comb', box(0.4, 0.775, 0.08, 0.013), 4)],
+    }
+    const [date] = on(layout, [found('Signatory date', 'date', { printed_text: 'Date', box: box(0.33, 0.76, 0.2, 0.02) })])
+    expect(date.cells).toHaveLength(8)
+    expect(date.box!.x).toBe(0.297)
+  })
+
+  it('a yes or no question asked by one square on its own: the square is the “yes”', () => {
+    const layout: Layout = { words: [word('US Dollar Domiciliary Account', box(0.11, 0.55, 0.22, 0.012))], spots: [spot('tick', box(0.34, 0.549, 0.015, 0.012))] }
+    const [usd] = on(layout, [found('US dollar account', 'yes_no', { printed_text: 'US Dollar Domiciliary Account' })])
+    expect(usd.option_boxes.map((b) => [b.option, b.x])).toEqual([['Yes', 0.34]])
   })
 
   it('a photo has no words: the guess moves onto the place it overlaps', () => {

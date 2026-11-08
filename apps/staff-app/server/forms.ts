@@ -10,13 +10,17 @@
 //   POST   /api/forms/:id/retire    → { form }   no new requests on it (old ones keep it)
 //   DELETE /api/forms/:id           → { ok }     a draft only
 //   GET    /api/forms/:id/pages/:n  → the image of page n of the real form (counted from 1)
+//   POST   /api/forms/:id/layout    { layouts: [{ spots, words } | null, one for each page] } → { form }
+//                                    where the lines, boxes and printed words are on each page, found
+//                                    in the browser while Assisa read the form: each answer goes in its box
 //
 // Who may use it: signed-in staff, as for saved requests (requestsAccess in voiceProxy.ts). Demo
 // guests never. Each staff member can have at most READS_PER_DAY forms read a day: reading is paid.
 
 import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { applyEdit } from '../src/features/forms/normalise.ts'
+import { layoutFrom } from '../src/features/forms/layout.ts'
+import { applyEdit, normalise } from '../src/features/forms/normalise.ts'
 import { costOf } from './costs.ts'
 import type { Counters } from './counters.ts'
 import type { FormRecord, FormStore } from './formStore.ts'
@@ -26,7 +30,9 @@ import { json, readBody } from './http.ts'
 import type { Access } from './requests.ts'
 
 export const READS_PER_DAY = 20
-const ROUTE = /^\/api\/forms(?:\/([^/]+)(?:\/(publish|retire|pages\/(\d{1,2})))?)?\/?$/
+const ROUTE = /^\/api\/forms(?:\/([^/]+)(?:\/(publish|retire|layout|pages\/(\d{1,2})))?)?\/?$/
+/** Where the lines and boxes are, for every page: a few hundred spots and words a page. */
+const MAX_LAYOUTS = 2_000_000
 
 export const isFormsPath = (url: string) => ROUTE.test(url)
 
@@ -99,7 +105,10 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
         files: checked.files.map((f) => ({ name: f.name, bytes: f.data.length })),
       }
       await store.put(record)
-      if (read.pages.length && record.form.pages?.length) await store.putPages(formId, read.pages.map((p) => ({ type: p.type, data: p.data })))
+      if (read.pages.length && record.form.pages?.length) {
+        await store.putPages(formId, read.pages.map((p) => ({ type: p.type, data: p.data })))
+        await store.putReading(formId, { raw: read.raw, pages: read.pages.map((p) => ({ w: p.w, h: p.h })) })
+      }
       console.info(`[forms] read in ${Date.now() - started} ms: ${record.form.fields.length} details, ${record.left.length} left out${deps.mock ? ' (practice)' : ''}`)
       return json(res, 201, { form: record })
     }
@@ -119,6 +128,24 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
       // A page drawn as SVG (the practice form) may never run anything.
       res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'")
       return void res.end(page.data)
+    }
+
+    if (step === 'layout') {
+      if (method !== 'POST') return json(res, 405, { error: 'POST only' })
+      if (record.status !== 'draft') return json(res, 409, { error: 'Only a draft is still being set up' })
+      const given = (await body(MAX_LAYOUTS)) as { layouts?: unknown } | null
+      const list = Array.isArray(given?.layouts) ? given.layouts : undefined
+      const kept = await store.reading(id)
+      if (!list || !kept || !record.form.pages?.length || list.length !== kept.pages.length) return json(res, 400, { error: 'One layout for each page of the form' })
+      // Practice mode shows the sample form's own pages, not the file chosen: nothing to place.
+      if (record.reading.practice) return json(res, 200, { form: record })
+      const read = normalise(kept.raw, id, kept.pages.map((p, i) => ({ ...p, layout: layoutFrom(list[i]) })))
+      if (!read.ok) return json(res, 200, { form: record })
+      // The same reading gives the same questions: only where each one is written changes.
+      const places = new Map(read.form.fields.map((f) => [f.key, f.place]))
+      const placed: FormRecord = { ...record, form: { ...record.form, fields: record.form.fields.map((f) => (places.get(f.key) ? { ...f, place: places.get(f.key) } : f)) } }
+      await store.put(placed)
+      return json(res, 200, { form: placed })
     }
 
     if (step === 'publish' || step === 'retire') {

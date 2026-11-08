@@ -29,10 +29,89 @@ const MAX_CELLS = 80
 
 const r4 = (n: number) => Math.round(n * 10000) / 10000
 
+// ── Lines typed as dots ──
+
+/** A run of dots or underscores typed as a line to write on ("DATE: …………", "………(ACCOUNT NAME)"),
+ *  as a PDF's own text gives it. In the picture these are too faint and too spaced out to be found
+ *  as a line, but the text says exactly where each one is. Several pieces on one row are one line. */
+export function leaderSpots(runs: Box[], spots: Spot[], img?: Pixels): Spot[] {
+  const sorted = [...runs].filter((b) => b.w > 0 && b.h > 0).sort((a, b) => a.y + a.h - (b.y + b.h) || a.x - b.x)
+  const merged: Box[] = []
+  for (const b of sorted) {
+    const last = merged.find((m) => Math.abs(m.y + m.h - (b.y + b.h)) < Math.min(m.h, b.h) * 0.5 && b.x - (m.x + m.w) < Math.max(m.h, b.h) * 2 && b.x + b.w > m.x)
+    if (!last) {
+      merged.push({ ...b })
+      continue
+    }
+    const x1 = Math.max(last.x + last.w, b.x + b.w)
+    last.x = Math.min(last.x, b.x)
+    last.w = x1 - last.x
+  }
+  const lines: Spot[] = merged
+    .map((b) => (img ? onPage(b, img) : b))
+    .filter((b) => b.w >= 0.04)
+    .map((b) => {
+      // The dots sit on the line the text is printed on; the writing goes in a band above them.
+      const floor = b.y + b.h
+      const band = Math.min(0.025, Math.max(b.h * 1.6, 0.016))
+      return { kind: 'line' as const, box: { x: r4(b.x), y: r4(Math.max(0, floor - band)), w: r4(b.w), h: r4(Math.min(band, floor)) } }
+    })
+  // A dotted line also found in the picture is the same line: the text's one is exact.
+  const same = (a: Box, b: Box) => {
+    const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
+    const dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)
+    return dx > Math.min(a.w, b.w) * 0.5 && dy > 0
+  }
+  const kept = spots.filter((s) => s.kind !== 'line' || !lines.some((l) => same(l.box, s.box)))
+  return [...kept, ...lines].slice(0, MAX_SPOTS)
+}
+
+/** Where a run of dots really starts and ends. The text gives one width for "DATE: ……", shared out
+ *  here letter by letter, but dots are narrower than letters. On the page, letters reach up and dots
+ *  don't: the dots start after the last tall mark before them, and end before the next one. */
+function onPage(b: Box, img: Pixels): Box {
+  const { width: W, height: H, data } = img
+  const y0 = Math.max(0, Math.floor(b.y * H))
+  const y1 = Math.min(H - 1, Math.ceil((b.y + b.h) * H))
+  const mid = y0 + Math.round((y1 - y0) * 0.55)
+  const inkAt = (x: number, y: number) => {
+    const p = (y * W + x) * 4
+    return 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2] < INK
+  }
+  const tall = (x: number) => {
+    for (let y = y0; y <= mid; y++) if (inkAt(x, y)) return true
+    return false
+  }
+  const low = (x: number) => {
+    for (let y = mid + 1; y <= y1; y++) if (inkAt(x, y)) return true
+    return false
+  }
+  const px = (v: number) => Math.min(W - 1, Math.max(0, Math.round(v * W)))
+  const reach = px(0.04)
+  let start = px(b.x)
+  let end = px(b.x + b.w)
+  // Start: past any letters around the guessed start, then at the first dot.
+  for (let x = Math.max(0, start - reach); x <= Math.min(W - 1, start + reach); x++) if (tall(x)) start = x + 1
+  while (start < end && !low(start)) start++
+  // End: before the next word, then at the last dot.
+  for (let x = start; x <= Math.min(W - 1, end + reach); x++) {
+    if (tall(x)) {
+      end = x - 1
+      break
+    }
+    if (x > end) end = low(x) ? x : end
+  }
+  while (end > start && !low(end)) end--
+  if (end - start < W * 0.02 || Math.abs(start / W - b.x) > 0.06 || Math.abs((end + 1) / W - (b.x + b.w)) > 0.06) return b
+  return { ...b, x: start / W, w: (end + 1 - start) / W }
+}
+
 // ── Finding the spots ──
 
 /** Darker than this is ink (lines, borders, print); lighter is paper (white, or a pale grey panel). */
 const INK = 200
+/** Light grey, for letter cells printed faintly (faintCells). Paper and pale panels stay lighter. */
+const FAINT = 224
 
 type Rect = { x0: number; y0: number; x1: number; y1: number }
 
@@ -44,6 +123,7 @@ export function findSpots(img: Pixels): Spot[] {
   for (let i = 0, p = 0; i < N; i++, p += 4) ink[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2] < INK ? 1 : 0
 
   const rects = enclosed(ink, W, H)
+  rects.push(...faintCells(data, W, H, rects))
   const spots: Spot[] = []
   const frac = (r: Rect): Box => ({ x: r4(r.x0 / W), y: r4(r.y0 / H), w: r4((r.x1 - r.x0 + 1) / W), h: r4((r.y1 - r.y0 + 1) / H) })
 
@@ -209,6 +289,36 @@ function enclosed(ink: Uint8Array, W: number, H: number): Rect[] {
     out.push(r)
   }
   return out
+}
+
+/** Letter cells printed in light grey, often with a grey hint in each ("D D M M Y Y Y Y"): too faint
+ *  for the ink above, so looked for again with a lighter ink, a hint allowed inside. Kept only when in
+ *  a row of such cells, and not where a box was already found. */
+function faintCells(data: Uint8ClampedArray, W: number, H: number, found: Rect[]): Rect[] {
+  const N = W * H
+  const ink = new Uint8Array(N)
+  for (let i = 0, p = 0; i < N; i++, p += 4) ink[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2] < FAINT ? 1 : 0
+  const seen = new Uint8Array(N)
+  const stack = new Int32Array(N)
+  const minSide = Math.max(6, Math.round(W * 0.005))
+  const cells: Rect[] = []
+  for (let start = 0; start < N; start++) {
+    if (ink[start] || seen[start]) continue
+    const { x0, y0, x1, y1, count, edge } = flood(ink, 0, start, W, H, seen, stack)
+    const w = x1 - x0 + 1
+    const h = y1 - y0 + 1
+    if (edge || w < minSide || h < minSide || w >= W * 0.045 || h >= H * 0.03 || w / h > 2.6 || h / w > 2.6) continue
+    if (count / (w * h) < 0.6) continue
+    const r = { x0, y0, x1, y1 }
+    if (walls(ink, W, H, r, 2) < 0.96) continue
+    cells.push(r)
+  }
+  const over = (a: Rect, b: Rect) => a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1
+  const inside = (a: Rect, b: Rect) => a !== b && a.x0 >= b.x0 && a.x1 <= b.x1 && a.y0 >= b.y0 && a.y1 <= b.y1
+  const kept = cells.filter((c) => !found.some((f) => over(c, f)) && !cells.some((o) => inside(c, o)))
+  // A cell beside another the same size: part of a row (a lone one is more likely a letter's hole).
+  const mate = (a: Rect, b: Rect) => a !== b && Math.abs(a.y0 - b.y0) <= 4 && Math.abs(a.y1 - b.y1) <= 4 && Math.abs(a.x1 - a.x0 - (b.x1 - b.x0)) <= 4 && Math.min(Math.abs(b.x0 - a.x1), Math.abs(a.x0 - b.x1)) <= Math.max(5, (a.x1 - a.x0) * 0.35)
+  return kept.filter((c) => kept.some((o) => mate(c, o)))
 }
 
 /** How much of the box's outline is ink, just outside it (the weakest of its four sides). */
@@ -649,16 +759,27 @@ function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken:
   if (spot.kind === 'comb') {
     let cells = spot.cells ?? []
     let all = [spot.box]
-    // A date in groups of cells (DD MM YYYY): the groups after it on the same row too.
+    // A date in groups of cells (DD MM YYYY): the other groups on the same row too, after it and,
+    // when "Date" is printed over the middle group, before it.
     if (f.kind === 'date') {
+      const row = (s: Spot, b: Box) => s.kind === 'comb' && !taken.has(s) && Math.abs(s.box.y - b.y) < b.h * 0.4
       let last = spot.box
       while (cells.length < 8) {
-        const next = spots.find((s) => s.kind === 'comb' && !taken.has(s) && Math.abs(s.box.y - last.y) < last.h * 0.4 && s.box.x > last.x + last.w && s.box.x - (last.x + last.w) < 0.07)
+        const next = spots.find((s) => row(s, last) && s.box.x > last.x + last.w && s.box.x - (last.x + last.w) < 0.07)
         if (!next) break
         taken.add(next)
         cells = cells.concat(next.cells ?? [])
         all.push(next.box)
         last = next.box
+      }
+      let first = spot.box
+      while (cells.length < 8) {
+        const before = spots.find((s) => row(s, first) && s.box.x + s.box.w < first.x && first.x - (s.box.x + s.box.w) < 0.07 && cells.length + (s.cells?.length ?? 0) <= 8)
+        if (!before) break
+        taken.add(before)
+        cells = (before.cells ?? []).concat(cells)
+        all.unshift(before.box)
+        first = before.box
       }
     }
     f.cells = cells
@@ -685,6 +806,21 @@ function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken:
 }
 
 /** Each option's tick square: the one right beside the option's printed words. */
+/** How far a tick square is from the words it belongs to: beside them (before or after), or just
+ *  above them. Undefined when it isn't theirs. */
+function squareBy(t: Box, s: Box, ratio: number): number | undefined {
+  const mid = s.y + s.h / 2
+  const centre_ = s.x + s.w / 2
+  const level = mid >= t.y - t.h * 0.6 && mid <= t.y + t.h * 1.6
+  const before = t.x - (s.x + s.w)
+  const after = s.x - (t.x + t.w)
+  const up = (t.y - (s.y + s.h)) * ratio
+  const over = centre_ >= t.x - 0.012 && centre_ <= t.x + t.w + 0.012 && up >= -0.004 && up <= 0.03
+  if (level && before >= -0.004 && before <= 0.04) return Math.max(0, before)
+  if (level && after >= -0.004 && after <= 0.035) return Math.max(0, after)
+  return over ? Math.max(0, up) + 0.01 : undefined
+}
+
 function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[], taken: Set<Spot>, ratio: number) {
   const options = f.options.length ? f.options : f.kind === 'yes_no' ? ['Yes', 'No'] : []
   type Pair = { option: string; spot: Spot; score: number }
@@ -702,25 +838,24 @@ function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[
       return { ...h, d: d + (h.exact || h.whole ? 0 : 0.05) }
     })
     for (const hit of hits.filter((h) => h.d < 0.7)) {
-      const t = hit.box
       for (const spot of spots) {
         if (spot.kind !== 'tick' || taken.has(spot)) continue
-        const s = spot.box
-        const mid = s.y + s.h / 2
-        const centre_ = s.x + s.w / 2
-        // Beside the words (before or after them), or just above them.
-        const level = mid >= t.y - t.h * 0.6 && mid <= t.y + t.h * 1.6
-        const before = t.x - (s.x + s.w)
-        const after = s.x - (t.x + t.w)
-        const up = (t.y - (s.y + s.h)) * ratio
-        const over = centre_ >= t.x - 0.012 && centre_ <= t.x + t.w + 0.012 && up >= -0.004 && up <= 0.03
-        const gap = level && before >= -0.004 && before <= 0.04 ? Math.max(0, before) : level && after >= -0.004 && after <= 0.035 ? Math.max(0, after) : over ? Math.max(0, up) + 0.01 : undefined
+        const gap = squareBy(hit.box, spot.box, ratio)
         if (gap !== undefined) pairs.push({ option, spot, score: gap + hit.d * 0.05 + (hit.exact || hit.whole ? 0 : 0.03) })
       }
     }
     // A page without words: the service's guess, on the square it overlaps most.
     if (!lines.length && guess) {
       for (const spot of spots) if (spot.kind === 'tick' && !taken.has(spot) && overlap(guess, spot.box) > 0.1) pairs.push({ option, spot, score: 1 - overlap(guess, spot.box) })
+    }
+  }
+  // A yes or no question asked by one square on its own ("US Dollar Domiciliary Account ☐"): a tick
+  // there is a yes, and no tick a no.
+  if (f.kind === 'yes_no' && label && !pairs.some((p) => p.option === 'Yes')) {
+    for (const spot of spots) {
+      if (spot.kind !== 'tick' || taken.has(spot)) continue
+      const gap = squareBy(label, spot.box, ratio)
+      if (gap !== undefined) pairs.push({ option: 'Yes', spot, score: gap })
     }
   }
   const done = new Set<string>()

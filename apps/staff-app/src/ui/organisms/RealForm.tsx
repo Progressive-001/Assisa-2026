@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { at, fit, inCells, nameParts, tickedFor, usePages, written } from '../../features/forms/realPage'
 import type { AssistedRequest, FieldDef, Workflow } from '../../types'
 
@@ -9,10 +9,18 @@ import type { AssistedRequest, FieldDef, Workflow } from '../../types'
 /** One page of the real form, with whatever goes on it. */
 export function RealPage({ form, n, url, children, label }: { form: Workflow; n: number; url?: string; children?: ReactNode; label?: string }) {
   const size = form.pages![n - 1]
+  // What goes on the page shows once the page itself is there, never boxes on an empty sheet.
+  const [shown, setShown] = useState<string>()
+  const image = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    if (url && image.current?.complete && image.current.naturalWidth) setShown(url)
+  }, [url])
+  const ready = !!url && shown === url
   return (
     <div className="rf-page" style={{ aspectRatio: `${size.w} / ${size.h}` }} aria-label={label ?? `${form.name}, page ${n}`}>
-      {url ? <img src={url} alt="" draggable={false} /> : <p className="rf-loading">Loading page {n}…</p>}
-      {children}
+      {url && <img ref={image} src={url} alt="" draggable={false} onLoad={() => setShown(url)} />}
+      {!ready && <p className="rf-loading">Loading page {n}…</p>}
+      {ready && children}
     </div>
   )
 }
@@ -74,6 +82,8 @@ export default function RealForm({ request, form, live, canEdit, onEditKey, edit
                   const word = split[p.part]
                   if (word) ink.push(<span key={p.part} className="rf-ink" style={{ ...at(p.box), fontSize: fit(p.box, ratio, word) }}>{word}</span>)
                 }
+              } else if (place.ticks && v?.value && def.options?.includes(v.value)) {
+                // An option with no square of its own (a "no" by a single square): nothing to write.
               } else if (text) {
                 const tall = place.box.h * ratio > place.box.w * 0.18
                 ink.push(<span key="text" className={`rf-ink${tall ? ' is-tall' : ''}`} style={{ ...at(place.box), fontSize: fit(place.box, ratio, text, tall) }}>{text}</span>)

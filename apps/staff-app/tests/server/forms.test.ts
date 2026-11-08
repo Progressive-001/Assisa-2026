@@ -8,6 +8,7 @@ import { apiHandler, keysFromEnv } from '../../server/voiceProxy.ts'
 import { memoryRequestStore } from '../../server/requestStore.ts'
 import { memoryFormStore } from '../../server/formStore.ts'
 import { docxText, uploadsFrom, wordText } from '../../server/formReader.ts'
+import { normalise } from '../../src/features/forms/normalise.ts'
 import type { FormRecord } from '../../server/formStore.ts'
 
 const realFetch = globalThis.fetch
@@ -220,5 +221,49 @@ describe('publishing, and requests on the form', () => {
     expect(list.storage).toBe('memory')
     expect(list.forms.length).toBeGreaterThan(0)
     expect(list.forms.every((r) => r.form.id !== form.id)).toBe(true)
+  })
+})
+
+describe('each answer put in its box, once the page’s layout comes', () => {
+  it('practice mode keeps the sample form’s places; a layout for each page is needed', async () => {
+    const { form } = await readOne()
+    expect((await send(`/api/forms/${form.id}/layout`, { layouts: [] })).status).toBe(400)
+    const res = await send(`/api/forms/${form.id}/layout`, { layouts: form.pages!.map(() => null) })
+    expect(res.status).toBe(200)
+    const placed = ((await res.json()) as { form: FormRecord }).form
+    expect(placed.form.fields.map((f) => f.place)).toEqual(form.fields.map((f) => f.place))
+  })
+
+  it('a real reading: each box moves to where its label says, and only a draft', async () => {
+    // A store holding a form as a real reading left it (no network: the reading is already done).
+    const store = memoryFormStore()
+    const raw = {
+      form_name: 'Debit card', institution: null, summary: 'A test.', readable: true, problems: [], identity_needed: false, identity_reason: null,
+      sections: [{ title: 'Details', fields: [{ label: 'Mobile number', printed_text: 'Mobile Number', kind: 'phone', who_fills: 'customer', sensitive: 'none', required: true, options: [], question: 'Your mobile number?', simpler: 'Your phone?', ask_for: null, page: 1, box: { x: 0.5, y: 0.6, w: 0.3, h: 0.03 }, option_boxes: [] }] }],
+    }
+    const read = normalise(raw, 'form-real', [{ w: 1000, h: 1400 }])
+    if (!read.ok) throw new Error(read.problems.join())
+    const record: FormRecord = { form: read.form, status: 'draft', left: [], notes: [], uploadedAt: 1, uploadedBy: { id: 'aj', name: 'AJ' }, reading: { model: 'test', practice: false }, files: [] }
+    await store.put(record)
+    await store.putReading('form-real', { raw, pages: [{ w: 1000, h: 1400 }] })
+    const handle = apiHandler({ ...keysFromEnv({ VOICE_MOCK: '1' }), requestStore: memoryRequestStore(), formStore: store })
+    const own = createServer((req, res) => handle(req, res, () => { res.statusCode = 404; res.end() }))
+    await new Promise<void>((done) => own.listen(0, done))
+    const address = own.address()
+    const at = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`
+    vi.stubGlobal('fetch', (url: string | URL, init?: RequestInit) => (String(url).startsWith(at) || String(url).startsWith(base) ? realFetch(url, init) : Promise.reject(new Error('No calls outside the test'))))
+    try {
+      const layout = { words: [{ text: 'Mobile Number', box: { x: 0.55, y: 0.28, w: 0.12, h: 0.012 } }], spots: [{ kind: 'comb', box: { x: 0.55, y: 0.3, w: 0.3, h: 0.02 }, cells: Array.from({ length: 11 }, (_, i) => ({ x: 0.55 + i * 0.027, y: 0.3, w: 0.027, h: 0.02 })) }] }
+      const res = await fetch(`${at}/api/forms/form-real/layout`, { method: 'POST', headers: STAFF, body: JSON.stringify({ layouts: [layout] }) })
+      expect(res.status).toBe(200)
+      const fields = ((await res.json()) as { form: FormRecord }).form.form.fields
+      const place = fields.find((f) => f.key === 'phone')?.place
+      expect(place?.box).toEqual({ x: 0.55, y: 0.3, w: 0.3, h: 0.02 })
+      expect(place?.cells).toHaveLength(11)
+      await store.put({ ...(await store.get('form-real'))!, status: 'published' })
+      expect((await fetch(`${at}/api/forms/form-real/layout`, { method: 'POST', headers: STAFF, body: JSON.stringify({ layouts: [layout] }) })).status).toBe(409)
+    } finally {
+      own.close()
+    }
   })
 })

@@ -123,6 +123,14 @@ export async function readUploadedForm(staff: Staff, files: Prepared[]): Promise
   return got.form
 }
 
+/** Where the lines, boxes and words are on each page (found while Assisa read it): each answer is
+ *  then put in its own box. */
+export async function placeForm(staff: Staff, id: string, layouts: (Layout | null)[]): Promise<FormRecord> {
+  const got = await call<{ form: FormRecord }>(staff, `/${encodeURIComponent(id)}/layout`, { method: 'POST', body: JSON.stringify({ layouts }) })
+  upsert(got.form)
+  return got.form
+}
+
 export async function editForm(staff: Staff, id: string, edit: FormEdit): Promise<FormRecord> {
   const got = await call<{ form: FormRecord }>(staff, `/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ edit }) })
   upsert(got.form)
