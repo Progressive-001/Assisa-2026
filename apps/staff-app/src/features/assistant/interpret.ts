@@ -10,7 +10,7 @@ import { voiceState } from '../voice/tts/cloudTts'
 import { digitWords, redact } from './understand'
 import { guestHeaders } from '../guest/guest'
 
-export type Intent = 'answer' | 'correction' | 'add_detail' | 'story' | 'decline' | 'yes' | 'no' | 'other_service' | 'question' | 'smalltalk' | 'unclear'
+export type Intent = 'answer' | 'correction' | 'add_detail' | 'story' | 'decline' | 'yes' | 'no' | 'other_service' | 'question' | 'smalltalk' | 'off_topic' | 'unclear'
 
 export type Interpretation = {
   intent: Intent

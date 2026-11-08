@@ -18,6 +18,11 @@ export const EN = {
   // ── Safety ──────────────────────────────────────────────────────────
   safety: 'Before we begin, never share your PIN, password, OTP, BVN or NIN with me. If the bank needs to confirm who you are, the staff member will do it securely.',
   sensitive: 'Please don’t share numbers like that with me. I’ve removed it to keep you safe.',
+  /** Something with nothing to do with the form (romantic, sexual, rude…): never played along with. */
+  offTopic: 'I’m sorry, that isn’t related to the form we’re filling in. Let’s please focus on it.',
+  offTopicStaff: 'If you need anything else, the staff member is here to help.',
+  /** Thanks or an ordinary kind word from the customer, answered politely. */
+  kindOfYou: 'Thank you, that’s kind of you.',
   /** A phone number misheard by a digit looks like a BVN or NIN: it was removed, so ask again. */
   misheardPhone: 'Sorry, that number didn’t sound like a Nigerian mobile number, so I left it out. Could you say it again slowly, or type it?',
   unclear: 'Sorry, I didn’t catch that clearly. Could you say it again, please?',

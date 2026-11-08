@@ -7,6 +7,7 @@ import type { FieldDef, Workflow } from '../../types'
 import { matchOption, nameFrom, parseAnswer, type Values, type ValueUpdate } from './answers'
 import { mentionOf, type Correction } from './corrections'
 import type { Intent, Interpretation } from './interpret'
+import { offTopic } from './offTopic'
 import { amountIn, complaintTypeIn, date, digitWords, type Understanding } from './understand'
 
 /** The AI's suggested reply, if it is safe to say: short, about nothing secret, with no numbers,
@@ -17,6 +18,9 @@ export function safeReply(reply?: string | null): string | undefined {
   if (/\b(pin|password|passcode|otp|bvn|nin|cvv|card number|token)\b/i.test(r)) return undefined
   if (/\d{4,}|https?:|www\.|@/i.test(r)) return undefined
   if (/\b(guarantee|promise|definitely|surely|will be refunded|you will (get|receive)|within \d+|in \d+ (hours|days))\b/i.test(r)) return undefined
+  // Never playing along with anything romantic, sexual or rude: a reply that does is dropped. (A
+  // polite thank-you for an ordinary kind word is fine.)
+  if (offTopic(r) || /\b(?:sweet of you|flattered|darling|dear one|my dear|beautiful|handsome|sweetheart)\b/i.test(r)) return undefined
   // Only Assisa says something was noted, once a value is accepted: never the AI's reply.
   if (/\b(noted|got it|recorded|saved|i(?:'|’)?ve (?:added|changed|updated|corrected|put|written|taken)|i have (?:added|changed|updated|corrected|noted))\b/i.test(r)) return undefined
   return r
