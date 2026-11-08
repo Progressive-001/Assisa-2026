@@ -189,7 +189,11 @@ export function boxOf(v: unknown): Box | undefined {
 const partOf = (label: string): 'surname' | 'first' | 'other' | undefined =>
   /surname|last name|family name/i.test(label) ? 'surname' : /first name|given name|forename/i.test(label) ? 'first' : /other name|middle name/i.test(label) ? 'other' : undefined
 
-const sameOption = (a: string, b: string) => a.toLowerCase().replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, '')
+/** The same option, as printed or as tidied ("Others (Specify)" is the option "Others"). */
+const sameOption = (a: string, b: string) => {
+  const key = (s: string) => (cleanOptions([s])[0] ?? s).toLowerCase().replace(/[^a-z0-9]/g, '')
+  return key(a) === key(b)
+}
 
 /** Where the detail is written on the real form, if the reading found it. */
 function placeOf(f: RawField, pages: number, options?: string[]): Place | undefined {
@@ -327,6 +331,11 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
         const name = fields.find((d) => d.key === 'customerName')
         const part = partOf(f.label)
         if (name && part && f.box && name.place && f.page === name.place.page) name.place.parts = [...(name.place.parts ?? []), { part, box: f.box }]
+        // The whole name asked for again ("I, ………… (ACCOUNT NAME)" at the end of the terms): the
+        // same answer is written there too.
+        else if (name?.place && !part && f.box && f.page >= 1 && f.page <= pages.length && !(f.page === name.place.page && f.box === name.place.box)) {
+          name.place.also = [...(name.place.also ?? []), { page: f.page, box: f.box }, ...(f.copies ?? [])]
+        }
         if (used.has('customerName')) continue
       }
       // The usual details keep the usual keys, so Assisa's own reading of them applies.

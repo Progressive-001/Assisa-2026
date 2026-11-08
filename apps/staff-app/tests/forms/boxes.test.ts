@@ -153,3 +153,40 @@ describe('a reading cut off before its end', () => {
     expect(read).toMatchObject({ ok: false, status: 502, error: 'This form is long, and Assisa couldn’t finish reading it. Please try again.', detail: 'incomplete: max_output_tokens' })
   })
 })
+
+describe('what a real reading of the debit card form showed', () => {
+  // The end of a terms page: a signature line, and the date line just under it.
+  const terms: Layout = {
+    words: [word('(ACCOUNT NAME )', box(0.826, 0.591, 0.107, 0.008)), word('AUTHORISED SIGNATORY:', box(0.531, 0.7, 0.151, 0.008)), word('DATE:', box(0.531, 0.72, 0.037, 0.008))],
+    spots: [spot('line', box(0.531, 0.583, 0.292, 0.016)), spot('line', box(0.677, 0.692, 0.231, 0.016)), spot('line', box(0.567, 0.712, 0.178, 0.016))],
+  }
+
+  it('a signature guessed far down the page keeps its own line; the date gets the DATE line', () => {
+    const sign = found('Authorised signatory', 'signature', { printed_text: 'AUTHORISED SIGNATORY', page: 2, box: box(0.28, 0.78, 0.42, 0.03) })
+    const date = found('Date', 'date', { printed_text: 'DATE:', page: 2, box: box(0.28, 0.86, 0.18, 0.02) })
+    anchor([sign, date], [{ layout: { words: [], spots: [] }, ratio: 1.414 }, { layout: terms, ratio: 1.414 }])
+    expect(sign.box!.x).toBe(0.677)
+    expect(date.box).toEqual(box(0.567, 0.712, 0.178, 0.016))
+  })
+
+  it('“Others (Specify)” keeps its space once tidied to “Others”; the name asked again is written again', () => {
+    const page1: Layout = {
+      words: [word('Verve', box(0.3, 0.2, 0.04, 0.01)), word('Others (Specify)', box(0.4, 0.2, 0.1, 0.01)), word('Account Name', box(0.55, 0.26, 0.1, 0.01))],
+      spots: [spot('tick', box(0.345, 0.198, 0.012, 0.012)), spot('box', box(0.51, 0.195, 0.15, 0.018)), spot('comb', box(0.55, 0.28, 0.38, 0.03), 15)],
+    }
+    const r = normalise(
+      raw([
+        { label: 'Card type', printed_text: 'Card type', kind: 'choice', options: ['Verve', 'Others (Specify)'], question: 'Which card would you like?' },
+        { label: 'Account name', printed_text: 'Account Name', kind: 'longtext', question: 'What is the account name?' },
+        { label: 'Account name', printed_text: '(ACCOUNT NAME)', kind: 'longtext', page: 2, question: 'What is the account name?' },
+      ]),
+      'f',
+      [{ w: 1000, h: 1414, layout: page1 }, { w: 1000, h: 1414, layout: terms }],
+    )
+    if (!r.ok) throw new Error(r.problems.join())
+    const card = r.form.fields.find((f) => f.key === 'cardType')!
+    expect(card.options).toEqual(['Verve', 'Others'])
+    expect(card.place?.writeIn).toEqual({ Others: box(0.51, 0.195, 0.15, 0.018) })
+    expect(r.form.fields.find((f) => f.key === 'customerName')?.place?.also).toEqual([{ page: 2, box: box(0.531, 0.583, 0.292, 0.016) }])
+  })
+})

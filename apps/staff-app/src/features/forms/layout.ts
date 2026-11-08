@@ -734,7 +734,8 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
       if (TICKED.has(f.kind)) continue
       for (const spot of layout.spots) {
         if (spot.kind === 'tick') continue
-        const tie = guess ? 0.12 * Math.hypot(centre(spot.box).x - guess.x, (centre(spot.box).y - guess.y) * page.ratio) : 0
+        // The guess only breaks a tie: it is often far off, so it must never outweigh what is printed.
+        const tie = guess ? 0.05 * Math.hypot(centre(spot.box).x - guess.x, (centre(spot.box).y - guess.y) * page.ratio) : 0
         if (hit) {
           const d = reach(hit.box, spot.box, page.ratio)
           if (d !== undefined) pairs.push({ f, spot, score: d + tie, label: hit.box })
