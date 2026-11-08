@@ -1,15 +1,15 @@
 // Getting an uploaded form ready to send. Its pages become images: photos made smaller (a phone
-// photo can be 5 MB; a page reads just as well at 1600 pixels), and a PDF's pages drawn as images
-// here in the browser. Those images are what Assisa reads and what the customer sees, so every box
+// photo can be 5 MB), and a PDF's pages drawn as images here in the browser, 2400 pixels tall: sharp
+// enough to print, about 200 dots an inch on A4. Those images are what Assisa reads and what the customer sees, so every box
 // she finds is exactly where it is on the page. A Word document has no pages to show: it is sent as
 // it is and read as text. Nothing is kept in the browser.
 import type { Prepared } from './formsApi'
 
 /** The files together (the server allows a little more). */
 export const MAX_BYTES = 3_100_000
-/** One page: small enough to keep. */
-const MAX_PAGE = 850_000
-const LONG_EDGE = 1600
+/** One page: small enough to keep (it is saved as text, a third larger, and Upstash takes 1 MB at a time). */
+const MAX_PAGE = 700_000
+const LONG_EDGE = 2400
 const MAX_PAGES = 6
 const PDF = 'application/pdf'
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -23,15 +23,23 @@ const base64 = (buffer: ArrayBuffer) => {
   return btoa(binary)
 }
 
-/** A canvas as a JPEG page, smaller in quality until it fits. */
+const jpeg = (canvas: HTMLCanvasElement, quality: number) => new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', quality))
+
+/** A canvas as a JPEG page: lower in quality until it fits, and if it still doesn't, a little smaller. */
 async function pageOf(canvas: HTMLCanvasElement, name: string): Promise<Prepared> {
-  let blob: Blob | null = null
-  for (const quality of [0.82, 0.7, 0.58, 0.46]) {
-    blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', quality))
-    if (blob && blob.size <= MAX_PAGE) break
+  for (let tries = 0; tries < 4; tries++) {
+    for (const quality of [0.86, 0.76, 0.66]) {
+      const blob = await jpeg(canvas, quality)
+      if (!blob) throw new Error('The page could not be prepared')
+      if (blob.size <= MAX_PAGE) return { name, type: 'image/jpeg', data: base64(await blob.arrayBuffer()), w: canvas.width, h: canvas.height }
+    }
+    const smaller = document.createElement('canvas')
+    smaller.width = Math.round(canvas.width * 0.8)
+    smaller.height = Math.round(canvas.height * 0.8)
+    smaller.getContext('2d')!.drawImage(canvas, 0, 0, smaller.width, smaller.height)
+    canvas = smaller
   }
-  if (!blob) throw new Error('The page could not be prepared')
-  return { name, type: 'image/jpeg', data: base64(await blob.arrayBuffer()), w: canvas.width, h: canvas.height }
+  throw new Error('The page is too detailed to keep')
 }
 
 /** A blank canvas of the page's size (at most LONG_EDGE on its longer side), on white. */
@@ -56,8 +64,14 @@ async function photoPage(file: File): Promise<Prepared> {
 
 /** Each page of a PDF, drawn as an image (pdf.js is loaded only when a PDF is chosen). */
 async function pdfPages(file: File): Promise<Prepared[] | string> {
-  const pdfjs = await import('pdfjs-dist')
-  pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
+  let pdfjs: typeof import('pdfjs-dist')
+  try {
+    pdfjs = await import('pdfjs-dist')
+    pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
+  } catch {
+    // The PDF reader didn't load (a dropped connection, or a new version of the page). Not the file's fault.
+    return 'Assisa couldn’t get ready to open PDFs. Please refresh the page and try again.'
+  }
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
   const doc = await task.promise
   if (doc.numPages > MAX_PAGES) {

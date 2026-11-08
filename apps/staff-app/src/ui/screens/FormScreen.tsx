@@ -71,7 +71,7 @@ export default function FormScreen({ id }: { id: string }) {
       </header>
 
       {record.reading.practice && (
-        <p className="alert alert-warn small" role="note"><span><b>Practice mode.</b> Nothing was read or paid for: this is the synthetic account opening form, set up by the same rules as a real upload.</span></p>
+        <p className="alert alert-warn small" role="note"><span><b>Practice mode: this is the sample form, not your file.</b> To save credit, the file you chose wasn’t read. Assisa set up her own sample account opening form instead, by the same rules as a real upload. With practice mode off, your form is read and customers see your exact pages.</span></p>
       )}
 
       <section className="fm-facts" aria-label="This form at a glance">

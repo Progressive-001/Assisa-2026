@@ -32,8 +32,8 @@ export type Upload = { name: string; kind: 'pdf' | 'image' | 'docx'; type: strin
 /** A page of the real form, kept to show and fill in. */
 export type Page = { type: string; data: Buffer; w: number; h: number }
 
-/** A kept page may be at most this large (each is saved on its own). */
-export const MAX_PAGE = 900_000
+/** A kept page may be at most this large: saved as text it grows by a third, and Upstash takes 1 MB per call. */
+export const MAX_PAGE = 750_000
 type Part =
   | { type: 'input_text'; text: string }
   | { type: 'input_file'; filename: string; file_data: string }
