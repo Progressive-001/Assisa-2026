@@ -38,6 +38,7 @@ import {
   type Correction,
 } from './corrections'
 import { aiChanges, GUESSABLE, readAI, safeReply, STORY_FIELDS, UNCONFIRMED } from './evidence'
+import { kindWords, offTopic } from './offTopic'
 import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, spellOut, splitTitle, TITLES } from '../language/names'
 import { linesFor } from '../language/lines'
@@ -181,6 +182,22 @@ export function afterIdentity(state: IdentityState, values: Values, form: Workfl
     return { say: [L.thankYouWhatHelp({ to: to(values) })], phase: 'story' }
   }
   return { say: [L.cantContinue({ to: to(values) })], phase: 'closed' }
+}
+
+/** A message with nothing to do with the form: "that isn't related to the form", then the question
+ *  Assisa was asking, again. From the third time, that the staff member is there to help. */
+function offTheForm(request: AssistedRequest, form: Workflow): Pick<Turn, 'say' | 'phase' | 'asking'> {
+  const times = request.chat.filter((m) => m.from === 'assistant' && m.text.startsWith(L.offTopic)).length
+  const asking = request.asking
+  const def = asking && field(form, asking.key)
+  const again =
+    request.phase === 'ask' && def ? (asking.mode === 'check' && request.values[def.key] ? checkQuestion(def, request.values[def.key]) : (def.question ?? L.whatIsThe({ label: def.label.toLowerCase() })))
+    : request.phase === 'name' ? L.askName
+    : request.phase === 'story' ? L.tellWhatHappened
+    : request.phase === 'readback' ? L.isEverythingCorrect
+    : request.phase === 'correct' ? L.whichToCorrect
+    : ''
+  return { say: [times >= 2 ? `${L.offTopic} ${L.offTopicStaff}` : L.offTopic, again].filter(Boolean), phase: request.phase, asking }
 }
 
 function checkQuestion(def: FieldDef, v: FieldValue) {
@@ -562,6 +579,10 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
   /** The AI's reply, ending on the question (added if the reply doesn't already ask one). */
   const replyThen = (question: string) => (aiReply!.includes('?') ? aiReply! : `${aiReply} ${question}`)
 
+  // Romantic, sexual or abusive, or anything else off the form: never played along with. Said
+  // politely, then the question again; nothing in it is kept on the form.
+  if (request.phase !== 'greet' && (offTopic(text) || read?.intent === 'off_topic')) return { ...base, ...offTheForm(request, form) }
+
   /** A correction, from the AI's reading when there is one, otherwise from the rules. */
   const fixFor = (current: string | undefined, includeNew: boolean): Correction | undefined => {
     if (!read) return guardVerified(correctionIn(request.values, text, current, { form }))
@@ -847,6 +868,9 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           return { ...base, values: updates, say: [...pre, echo(def, 'Something else', turnNo, form), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
         }
         if (!direct) {
+          // Only thanks or a kind word ("thank you", "you're very helpful"): thanked politely, then
+          // the question again (the AI's own polite reply, when there is one).
+          if (kindWords(text) && !aiReply) return { ...base, say: [...pre, `${L.kindOfYou} ${def.question ?? L.whatIsThe({ label: def.label.toLowerCase() })}`], phase: 'ask', asking }
           // "Yes, I have it": they have it, so ask them to say it, like a person would.
           const saysYes = read ? read.intent === 'yes' : yesNo(text) === 'yes'
           if (saysYes && def.askFor) return { ...base, say: [...pre, def.askFor], phase: 'ask', asking: { ...asking, tries: 0 } }

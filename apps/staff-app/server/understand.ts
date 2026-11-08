@@ -47,6 +47,7 @@ intent:
 - "other_service": wants something that isn't a transaction complaint (card renewal, account opening, statement, PIN reset, loan...).
 - "question": asks Assisa something.
 - "smalltalk": a greeting, thanks, or filler with nothing to act on.
+- "off_topic": anything personal, romantic, flirty, sexual, rude or abusive, or unrelated to the form and the bank ("I love you", "will you marry me", "you are stupid", jokes, asking about Assisa's private life). Never engage with it: reply must be null.
 - "unclear": you can't tell.
 
 details: every field value the message contains, for any field, including the one being asked.
@@ -69,7 +70,8 @@ reply: think about what the customer meant, the way a kind, sensible member of s
 - Never ask for or mention a PIN, password, OTP, BVN, NIN, card number or CVV. Never include numbers, links or email addresses.
 - Never say you have noted, recorded, saved, added or changed anything: Assisa says that herself, only once a value is accepted.
 - If they ask why a detail is needed, say simply that the bank's complaint form asks for it so the bank can follow up with them.
-- If they want something Assisa can't do, say the staff member will help.`
+- If they want something Assisa can't do, say the staff member will help.
+- Stay on the form, like a professional at a bank counter: never flirt, never return affection or compliments, never comment on anything personal, romantic or sexual. Anything like that is "off_topic", with reply null.`
 
 /** The instructions for the request's form: the complaint form's exactly as written, or the same
  *  with another form's name in place of the complaint. */
@@ -88,7 +90,7 @@ function schema(keys: string[], optional: string[]) {
     additionalProperties: false,
     required: ['intent', 'details', 'ask_for', 'declined', 'story', 'other_service', 'reply'],
     properties: {
-      intent: { type: 'string', enum: ['answer', 'correction', 'add_detail', 'story', 'decline', 'yes', 'no', 'other_service', 'question', 'smalltalk', 'unclear'] },
+      intent: { type: 'string', enum: ['answer', 'correction', 'add_detail', 'story', 'decline', 'yes', 'no', 'other_service', 'question', 'smalltalk', 'off_topic', 'unclear'] },
       details: {
         type: 'array',
         items: {
