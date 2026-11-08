@@ -30,6 +30,7 @@ import {
   digitSwap,
   removedWord,
   swapPair,
+  applySwap,
   mentionsIn,
   looksLikeStory,
   statedDetails,
@@ -132,6 +133,24 @@ function startForm(lead: string[], values: Values, form: Workflow): Pick<Turn, '
   return { ...next, say: [...lead, `Let’s fill in your ${formTitle(form)} together. I’ll ask one question at a time.`, ...next.say] }
 }
 
+/** "Same as my account name", "the same as the telephone number": the detail already given that the
+ *  answer points to, and its value. A name for any "… name"; otherwise the one detail whose label has
+ *  every word said (a phone for a phone, an email for an email). */
+function sameAs(text: string, def: FieldDef, form: Workflow, values: Values): { label: string; value: string } | undefined {
+  const m = text.match(/\bsame\s+(?:as|with)\s+(?:my|the|your|our)?\s*(.+?)[\s.!]*$/i)
+  if (!m) return undefined
+  const said = m[1].toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w && !['the', 'my', 'your', 'our', 'one', 'above', 'i', 'gave'].includes(w))
+  if (!said.length) return undefined
+  const has = (f: FieldDef) => f.key !== def.key && !!values[f.key]?.value && !values[f.key]?.skipped
+  if (said.includes('name') && def.key !== 'customerName') {
+    const name = form.fields.find((f) => f.key === 'customerName')
+    if (name && has(name)) return { label: name.label, value: values[name.key].value }
+  }
+  const fits = (f: FieldDef) => f.kind === def.kind || (f.kind === 'text' && def.kind === 'text')
+  const matched = form.fields.filter((f) => has(f) && fits(f) && said.every((w) => f.label.toLowerCase().split(/[^a-z]+/).some((l) => l.includes(w))))
+  return matched.length === 1 ? { label: matched[0].label, value: values[matched[0].key].value } : undefined
+}
+
 /** A name or label inside a sentence: "Main account type" → "main account type", but a name in
  *  capitals throughout ("Debit Card Application Form") or starting with letters like "US" as it is. */
 export function inSentence(name: string): string {
@@ -212,6 +231,8 @@ export function nextStep(values: Values, form: Workflow = WORKFLOW): Pick<Turn, 
 export function readbackCard(values: Values, form: Workflow = WORKFLOW): { key: string; label: string; display: string; corrected: boolean }[] {
   return reviewOrder(form)
     .map((key) => field(form, key)!)
+    // A detail only for another answer (the account number of an account they don't have): not shown.
+    .filter((f) => !notNeeded(f, values))
     .map((f) => {
       const v = values[f.key]
       const shown = v?.value && !v.skipped ? present(f, v.value).display : display(f, v)
@@ -251,18 +272,39 @@ export function readback(values: Values, form: Workflow = WORKFLOW): Turn {
 
 /** The read-back for any form other than the complaint: each detail in the card's order, said the
  *  way the form's policy allows (in full, masked, or left on the screen). */
+/** A date as said aloud: "10 October 2026" (not "Sat, 10 Oct 2026"). */
+function spokenDate(value: string): string {
+  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!m) return value
+  const month = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(m[2]) - 1]
+  return month ? `${Number(m[3])} ${month} ${m[1]}` : value
+}
+
 function readbackOf(values: Values, form: Workflow): Turn {
-  const lines: string[] = []
   const onScreen: string[] = []
+  // Each detail said once; details with the same answer said together ("your first and second
+  // signatory dates are both 10 October 2026"), not one after another like a loop.
+  const said: { labels: string[]; how: 'is' | 'ends in'; value: string }[] = []
   for (const key of reviewOrder(form)) {
     const def = field(form, key)!
     const v = values[key]
-    if (!v?.value || v.skipped || def.route === 'staff-only') continue
-    const label = def.label.toLowerCase()
-    if (def.spoken === 'omit') onScreen.push(`your ${label}`)
-    else if (def.spoken === 'masked') lines.push(`Your ${label} ends in ${v.value.replace(/\D/g, '').slice(-4)}.`)
-    else lines.push(`Your ${label} is ${display(def, v)}.`)
+    if (!v?.value || v.skipped || def.route === 'staff-only' || notNeeded(def, values)) continue
+    const label = inSentence(def.label)
+    if (def.spoken === 'omit') {
+      onScreen.push(`your ${label}`)
+      continue
+    }
+    const how = def.spoken === 'masked' ? 'ends in' : 'is'
+    const value = def.spoken === 'masked' ? v.value.replace(/\D/g, '').slice(-4) : def.kind === 'date' ? spokenDate(v.value) : display(def, v)
+    const same = said.find((s) => s.how === how && s.value === value)
+    if (same) same.labels.push(label)
+    else said.push({ labels: [label], how, value })
   }
+  const lines = said.map((s) => {
+    if (s.labels.length === 1) return `Your ${s.labels[0]} ${s.how} ${s.value}.`
+    const all = `${s.labels.slice(0, -1).join(', ')} and ${s.labels.at(-1)}`
+    return s.how === 'is' ? `Your ${all} are all ${s.value}.` : `Your ${all} all end in ${s.value}.`
+  })
   const corrected = form.fields
     .filter((f) => f.critical && values[f.key]?.corrected && values[f.key]?.value)
     .map((f) => {
@@ -376,9 +418,13 @@ function nameWithLetters(name: string) {
  */
 function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: ReturnType<typeof readAI>, how: How): Pick<Turn, 'say' | 'phase' | 'asking' | 'values' | 'readback' | 'nameConfirmed'> | undefined {
   const current = request.values.customerName?.value
-  const said = nameFrom(text) ? readName(text) : undefined
+  // "Not Oluwatoyin, Oluwatosin" (letters after it, or not): that one part of the name put right.
+  // (A stray letter before it, "O, not …", is the start of the spelling, not the right name.)
+  const swap = swapPair(text.replace(/^\s*\p{L}[,.]\s+/u, ''))
+  const swapped = swap && current && swap.good.length > 1 ? applySwap(current, swap, false, true) : undefined
+  const said = swapped ? undefined : nameFrom(text) ? readName(text) : undefined
   const spelled = !!said?.spelled.length
-  const { name, title } = cleanName(said ? mergeName(current, said) : read?.values.get('customerName'), how.spoken && !spelled)
+  const { name, title } = swapped ? { name: swapped, title: undefined } : cleanName(said ? mergeName(current, said) : read?.values.get('customerName'), how.spoken && !spelled)
   const answer = read?.intent === 'yes' ? 'yes' : read?.intent === 'no' ? 'no' : yesNo(text)
   const misses = asking.tries ?? 0
   const keepTitle = title ?? request.values.customerName?.title
@@ -688,6 +734,13 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       if (def.key === 'customerName' && !asking.fix) {
         const named = nameTurn(request, asking, text, read, how)
         if (named) return { ...base, ...named, say: [...pre, ...named.say] }
+      }
+      // "Same as my account name", "the same as the telephone number": that detail's answer.
+      const same = asking.mode === 'ask' && !asking.detail ? sameAs(text, def, form, request.values) : undefined
+      if (same) {
+        const updates: ValueUpdate[] = [{ key: def.key, value: { value: same.value, source: 'customer', heard: text.trim().slice(0, 300) } }]
+        const next = nextStep(merge(request.values, updates))
+        return { ...base, values: updates, say: [...pre, `Thank you. I’ve used your ${inSentence(same.label)} for the ${inSentence(def.label)}.`, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
       }
       if (asking.detail) {
         // What goes in the space beside the option they chose ("Others (Specify)"): kept with it.

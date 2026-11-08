@@ -348,8 +348,12 @@ function emailDigits(text: string) {
  * "tosin3017 gmail.com" (the "at" was lost) → "tosin3017@gmail.com".
  */
 export function emailIn(text: string): string | undefined {
+  // Only the sentence with the email in it: "… at gmail dot com. Write it out like this." is not
+  // "gmail.com.writeitoutlikethis". (A typed address has no space after its dots.)
+  const sentences = text.split(/(?<=\S)[.!?]\s+(?=\p{L})/u)
+  const own = sentences.length > 1 ? (sentences.find((s) => /@|\bat\b|\b(gmail|yahoo|outlook|hotmail|icloud|ymail)\b/i.test(s)) ?? text) : text
   let t = emailDigits(
-    text
+    own
       .toLowerCase()
       .replace(/[’']/g, '')
       .replace(/^.*?\b(my e-?mail( address)? is|e-?mail( address)? is|it is|its|it s)\s+/, '')
