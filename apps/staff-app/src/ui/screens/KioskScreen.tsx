@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useStore } from '../../app/store'
-import { WORKFLOW } from '../../data/workflow'
+import { STAFF, WORKFLOW } from '../../data/workflow'
 import { publishedForms } from '../../features/forms/formsApi'
-import { branchStaff, FINISH_CLEAR_S, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
+import { branchStaff, FINISH_CLEAR_S, kioskDesignOf, kioskStarted, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
 import { designs, howOf, stepOf, useVisit, type Design, type DesignPin, type Rating } from '../../features/kiosk/measure'
 import { linesFor, type Language } from '../../features/language/lines'
-import { signInWithPassword } from '../../features/staff/staffApi'
+import { fetchMe, signInWithPassword } from '../../features/staff/staffApi'
 import type { AssistedRequest, Workflow } from '../../types'
 import BankForm from '../organisms/BankForm'
 import ChatPanel from '../organisms/ChatPanel'
@@ -74,12 +74,27 @@ const Icon = {
 const Svg = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>
 
 export default function KioskScreen() {
-  const { session } = useStore()
-  const [started, setStarted] = useState(false)
+  const { session, signIn } = useStore()
+  // …/kiosk/a or …/kiosk/b: that design only, started straight away (for trying them out).
+  const [only] = useState(() => kioskDesignOf())
+  // A kiosk started before on this tablet goes straight back to the welcome after a reload.
+  const [started, setStartedState] = useState(() => !!only || kioskStarted.get())
+  const setStarted = (on: boolean) => {
+    kioskStarted.set(on)
+    setStartedState(on)
+  }
   // Two designs tried side by side: each new customer gets the other one from the last customer's
   // (A, B, A, B…), unless staff pin one for this session (features/kiosk/measure.ts).
-  const [pin, setPin] = useState<DesignPin>('alternate')
-  const [design, setDesign] = useState<Design>('A')
+  const [pin, setPin] = useState<DesignPin>(only ?? 'alternate')
+  const [design, setDesign] = useState<Design>(() => only ?? designs.next('alternate'))
+  // On a server with no staff accounts (a laptop, the demo), …/kiosk/a and /b sign in as the demo
+  // staff member at Yaba Branch by themselves. With staff accounts, a staff member still signs in.
+  useEffect(() => {
+    if (!only || session) return
+    void fetchMe().then((me) => {
+      if (me.mode === 'demo') signIn(STAFF.find((s) => s.branch === 'Yaba Branch') ?? STAFF[0])
+    })
+  }, [only, session, signIn])
   // Each customer gets a fresh screen (nothing of the last one carries over), and the last one's
   // "Cleared" in their language.
   const [customer, setCustomer] = useState(0)
