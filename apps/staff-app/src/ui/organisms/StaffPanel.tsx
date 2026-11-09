@@ -3,17 +3,12 @@ import { formOf, isComplaint } from '../../data/forms'
 import { awaitingCustomer } from '../../features/assistant/agent'
 import { blockers, needsCheck, opaqueRef } from '../../features/request/fields'
 import { useStore } from '../../app/store'
-import type { AssistedRequest, IdentityState } from '../../types'
+import type { AssistedRequest } from '../../types'
 import BankForm from './BankForm'
 import ServiceStatus from '../molecules/ServiceStatus'
 import ListeningFocus from '../molecules/ListeningFocus'
 import SendPanel from './SendPanel'
-
-const ID_RESULTS: { state: IdentityState; label: string }[] = [
-  { state: 'verified', label: 'Verified' },
-  { state: 'not-verified', label: 'Not verified' },
-  { state: 'unavailable', label: 'Check unavailable' },
-]
+import { ID_CHECKS } from '../../features/kiosk/desk'
 
 // The staff side: run the identity check, watch the form fill in, correct anything, send.
 export default function StaffPanel({ request }: { request: AssistedRequest }) {
@@ -61,7 +56,7 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
           <p className="small">{form.identityReason} Use the bank’s own system. Never type a BVN or NIN into Assisa.</p>
           <p className="small muted">Demo: the bank’s check returned…</p>
           <div className="send-row">
-            {ID_RESULTS.map((r) => (
+            {ID_CHECKS.map((r) => (
               <button
                 key={r.state}
                 type="button"

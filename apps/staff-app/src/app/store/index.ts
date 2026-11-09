@@ -76,6 +76,15 @@ export type Store = {
   saving: SaveStatus
   /** Try saving again now (and again what the server refused). */
   retrySave: () => void
+  /** Read the saved requests again, for what others saved meanwhile (the kiosk's forms). Changes
+   *  not saved yet on this screen are kept. True when the server answered. */
+  refresh: () => Promise<boolean>
+  /** "Take this one": a kiosk form for "Anyone available" becomes the signed-in staff member's. */
+  take: (id: string) => void
+  /** "On duty" (true) or "On a break" (false): whether the kiosk offers this staff member to its
+   *  customers. Undefined until the server has answered (or with no server to keep it). */
+  duty: boolean | undefined
+  setDuty: (on: boolean) => void
 }
 
 export const StoreContext = createContext<Store | null>(null)

@@ -267,6 +267,8 @@ export const PCM: typeof EN = {
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
   kioskHello: (v) => `Hello, my name na Assisa, the bank digital assistant. I go help you fill your ${v.form} for ${v.staff}.`,
   kioskAnyone: 'the next staff wey free',
+  kioskSafety: 'Before we start, please no tell me your PIN, password, OTP, BVN or NIN at all. The staff for the desk go check your ID after.',
+  kioskOffTopicStaff: 'If you need any other thing, please ask for the desk.',
   kioskConfirmed: (v) => `Thank you say you confirm am${v.to}. Your reference number dey the screen. Please carry am go the desk with your ID.`,
   kioskWelcome: 'You wan fill form?',
   kioskTap: 'Tap here make we start',

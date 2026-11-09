@@ -588,7 +588,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead }: {
           <button type="submit" className="chat-send" disabled={!waiting || !text.trim()}>Send</button>
         </form>
         {/* Which services run, and any trouble with them, is shown to staff (staff panel), never here. */}
-        <p className="chat-note">Made-up details only, never a real customer.</p>
+        {/* For the demo and the console; a customer on their own at the kiosk enters their own details. */}
+        {!isKiosk() && <p className="chat-note">Made-up details only, never a real customer.</p>}
       </footer>
     </section>
   )
