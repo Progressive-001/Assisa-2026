@@ -458,7 +458,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
   /** Forms wiped from the kiosk: off the tablet as soon as the server has them. */
   const wiped = useRef(new Set<string>())
 
-  const startKiosk = useCallback<Store['startKiosk']>(({ formId, language, choice, staff }) => {
+  const startKiosk = useCallback<Store['startKiosk']>(({ formId, language, choice, staff, met }) => {
     if (!session) return undefined
     const form = formById(formId)
     if (form === MISSING_FORM) return undefined
@@ -489,7 +489,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
       audit: [{ at: now, actor: 'Kiosk', action: 'Started at the kiosk', detail: `${form.id === 'txn-complaint' ? 'Transaction complaint' : form.name}${staff ? `, for ${staff}` : ''}${language === 'pcm' ? ', in Pidgin' : ''}` }],
     }
     // The customer already chose how on the kiosk's screens: Assisa greets them and asks their name.
-    setRequests((all) => [speaking(language, () => applyTurn(blank, kioskStart(choice, form, staff))), ...all])
+    setRequests((all) => [speaking(language, () => applyTurn(blank, kioskStart(choice, form, staff, met))), ...all])
     return id
   }, [session])
 

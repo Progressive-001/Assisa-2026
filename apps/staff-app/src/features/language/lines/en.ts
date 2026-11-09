@@ -325,6 +325,36 @@ export const EN = {
   kioskStillHere: 'I’m still here',
   kioskWiping: (v: { seconds: number }) => `Cleared in ${v.seconds} s`,
   kioskCleared: 'Cleared. Ready for the next customer.',
+  /** Design B (one conversation): the welcome is Assisa's own greeting, and she asks each choice. */
+  kioskGood: (v: { partOfDay: 'morning' | 'afternoon' | 'evening' }) => `Good ${v.partOfDay}.`,
+  kioskIAm: 'I’m Assisa.',
+  kioskBegin: 'Start',
+  kioskAskLanguage: 'Which language would you like?',
+  kioskAnyoneNoted: 'Alright. Your form will go to the first staff member who is free.',
+  kioskFormHere: 'Here is your form. I’ll fill it in with you as we talk.',
+  kioskFormBeside: 'It’s beside us, so you can watch it fill in.',
+  kioskFormTapToSee: 'Tap “Form” at the top any time to see it fill in.',
+  kioskSeeForm: 'See the whole form',
+  kioskFormButton: 'Form',
+  kioskFormTip: 'See your form fill in as we talk',
+  kioskBackToChat: 'Back to Assisa',
+  kioskYourForm: 'Your form',
+  kioskYourFormLive: 'Your form, filling in as we talk',
+  kioskChange: 'Change',
+  kioskChangeTip: 'Tap to change this answer',
+  kioskYourTurn: 'Your turn: tap an answer',
+  kioskStartOver: 'Start over',
+  kioskStartOverSure: 'Tap again to clear everything',
+  kioskReady: 'Thank you. Your form is ready.',
+  kioskHidden: 'Your answers are hidden now',
+  /** The conversation's start in Design B: she already said who she is at the welcome. */
+  kioskHelloAgain: (v: { form: string; staff: string }) => `Alright. I’ll help you fill in your ${v.form} for ${v.staff}.`,
+  /** The last screen, both designs: one tap. */
+  kioskEasy: 'How easy was this?',
+  kioskEasyYes: 'Easy',
+  kioskEasyOkay: 'Okay',
+  kioskEasyHard: 'Hard',
+  kioskThanksRating: 'Thank you for telling us.',
 
   /** The complaint form's questions in this language, by field. English uses the form's own wording
    *  (data/workflow.ts); an uploaded form always keeps the bank's wording. */

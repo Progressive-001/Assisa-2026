@@ -124,10 +124,11 @@ function afterChoice(choice: NoticeChoice): Pick<Turn, 'say' | 'phase'> {
 
 /** The start at the branch kiosk: the customer already chose the form, the staff member attending to
  *  them and speak or type on the kiosk's screens, so Assisa greets them, names both, gives the
- *  safety notice and asks their name. */
-export function kioskStart(choice: 'voice-or-text' | 'text-touch', form: Workflow, staff?: string): Turn {
+ *  safety notice and asks their name. `met`: she already said who she is (Design B's welcome). */
+export function kioskStart(choice: 'voice-or-text' | 'text-touch', form: Workflow, staff?: string, met = false): Turn {
   const next = afterChoice(choice)
-  return { say: [L.kioskHello({ form: formTitle(form), staff: staff || L.kioskAnyone }), ...next.say], phase: next.phase, notice: choice }
+  const v = { form: formTitle(form), staff: staff || L.kioskAnyone }
+  return { say: [met ? L.kioskHelloAgain(v) : L.kioskHello(v), ...next.say], phase: next.phase, notice: choice }
 }
 
 /** After the name: the bank's identity check with the staff member, then the form. At the kiosk there

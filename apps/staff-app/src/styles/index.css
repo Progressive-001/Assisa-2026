@@ -28,3 +28,4 @@
 @import "./guest/extras.css"; /* Form side, tap-to-try, what staff see, staff passcode */
 @import "./guest/feedback.css"; /* Feedback after the demo */
 @import "./kiosk/kiosk.css"; /* The branch kiosk: customers on their own */
+@import "./kiosk/kiosk-b.css"; /* The kiosk's Design B, the rating, the design pick */
