@@ -62,7 +62,18 @@ export function spellEmail(email: string): string {
 export function sayValue(def: FieldDef, value: string): string | undefined {
   if (def.spoken === 'omit') return undefined
   if (def.spoken === 'masked') return L.endingIn({ digits: value.replace(/\D/g, '').slice(-4) })
-  return display(def, { value, source: 'customer', at: 0 })
+  const shown = display(def, { value, source: 'customer', at: 0 })
+  return def.kind === 'choice' ? toCustomer(shown) : shown
+}
+
+/** An option written in the customer's own words, said from Assisa's side: "Block my card and
+ *  investigate" → "Block your card and investigate". (Values are English in every language.) */
+export function toCustomer(text: string): string {
+  const YOURS: Record<string, string> = { my: 'your', mine: 'yours', myself: 'yourself', me: 'you' }
+  return text.replace(/\b(my|mine|myself|me)\b/gi, (w) => {
+    const to = YOURS[w.toLowerCase()]
+    return w[0] === w[0].toUpperCase() ? to[0].toUpperCase() + to.slice(1) : to
+  })
 }
 
 export const OPTION_WORDS: Record<string, RegExp> = {

@@ -148,7 +148,9 @@ export type Asking = { key: string; mode: 'ask' | 'check'; tries?: number; fix?:
   /** How many times the customer has said the value read back to them was wrong. */
   misses?: number
   /** Asked what goes in the space beside this chosen option ("Others (Specify)"). */
-  detail?: string }
+  detail?: string
+  /** This detail's answer doesn't fit these details' answers: asked which one is right. */
+  clash?: string[] }
 
 export type ChatMessage = {
   id: number

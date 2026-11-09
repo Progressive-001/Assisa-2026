@@ -123,6 +123,33 @@ export const PCM: typeof EN = {
   emailChanged: 'Thank you, I don change your email address.',
   spellBack: (v) => `Make I spell am back, so you fit check: ${v.spelled}. E correct?${v.box ? ' If e no correct, please correct am for the box for down.' : ''}`,
 
+  // ── Answers that don't fit together ─────────────────────────────────
+  saidAs: {
+    Transfer: 'transfer',
+    'Card payment': 'card payment',
+    'ATM withdrawal': 'ATM withdrawal',
+    'Bill or airtime payment': 'bill or airtime payment',
+    'Mobile app': 'for mobile app',
+    'Internet banking': 'for internet banking',
+    USSD: 'with USSD code',
+    ATM: 'for ATM',
+    'POS terminal': 'for POS',
+    Branch: 'for branch',
+    'Unrecognised debit': 'debit wey you no know',
+    'Debited twice': 'double debit',
+    'Transfer not received': 'transfer wey never reach the person',
+    'ATM debited, no cash': 'ATM wey no pay you the cash',
+  },
+  isFor: {
+    'ATM debited, no cash': 'when ATM no pay you the cash wey dem don comot for your account',
+    'Transfer not received': 'when you send money but e never reach the person',
+    'ATM withdrawal': 'when you collect cash for ATM',
+  },
+  clash: (v) =>
+    v.means ? `You talk say na ${v.known}, but “${v.said}” na for ${v.means}. Which one correct?` : `You talk say na ${v.known}, but e no match “${v.said}”. Which one correct?`,
+  clashAgain: 'Sorry, which one correct? You fit tap one of the two answers for down, or tell me how e be.',
+  clashSettled: (v) => `Thank you. So na ${v.what}.${v.changed ? ' I don change am for the form.' : ''}`,
+
   // ── Acknowledging an answer ─────────────────────────────────────────
   notedResolution: (v) => `${v.opener} I go write say you want make the bank ${v.shown}.`,
   notedField: (v) => `${v.opener} I don write your ${v.label}, ${v.shown}.`,
