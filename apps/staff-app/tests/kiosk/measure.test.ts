@@ -1,8 +1,8 @@
 // The kiosk's two designs, tried with real customers: each new customer gets the other one, and for
 // each visit only counts and times are sent (never anything said or typed).
 import { describe, expect, it } from 'vitest'
-import { designSwitch, howOf, newVisit, stepOf } from '../../src/features/kiosk/measure'
-import { checkKioskEvent } from '../../server/kioskStats'
+import { designSwitch, howOf, newVisit, stepOf, VISIT_STEPS } from '../../src/features/kiosk/measure'
+import { checkKioskEvent, KIOSK_STEPS } from '../../server/kioskStats'
 import type { AssistedRequest } from '../../src/types'
 
 /** The tablet's storage, as a stand-in. */
@@ -77,12 +77,11 @@ describe('one visit', () => {
 
   it('start, the furthest step, the language, speak or type, the time to the reference, the rating', () => {
     const { sent, visit, later } = run()
-    visit.reach('language')
-    visit.reach('staff', { lang: 'pcm' })
-    visit.reach('form')
-    visit.reach('how')
+    // The language is known from the first tap; who is attending comes after the read-back.
+    visit.reach('form', { lang: 'pcm' })
     visit.reach('chat', { how: 'type' })
     visit.reach('check')
+    visit.reach('staff')
     visit.reach('finish')
     later(185)
     visit.end('finished')
@@ -96,10 +95,10 @@ describe('one visit', () => {
 
   it('walked away: where they were, how far they got, and no time', () => {
     const { sent, visit } = run()
-    visit.reach('form')
-    visit.reach('staff') // went back
+    visit.reach('chat')
+    visit.reach('form') // went back
     visit.end('away')
-    expect(sent[1]).toMatchObject({ outcome: 'away', at: 'staff', furthest: 'form' })
+    expect(sent[1]).toMatchObject({ outcome: 'away', at: 'form', furthest: 'chat' })
     expect(sent[1]).not.toHaveProperty('seconds')
     expect(checkKioskEvent(sent[1])).toBeDefined()
   })
@@ -121,6 +120,17 @@ describe('the step, from the conversation', () => {
     expect(stepOf('chat', r('readback'))).toBe('check')
     expect(stepOf('welcome')).toBe('welcome')
     expect(stepOf('staff')).toBe('staff')
+    expect(stepOf('preview')).toBe('form')
+  })
+  it('a visit starts on the form: the steps the old screens had (language, speak or type) are gone', () => {
+    expect(VISIT_STEPS).toEqual(['form', 'chat', 'check', 'staff', 'finish'])
+    // The server takes exactly the same steps, so nothing the tablet sends is refused.
+    expect([...KIOSK_STEPS]).toEqual([...VISIT_STEPS])
+    expect(stepOf('language')).toBe('welcome')
+    const sent: Record<string, string | number>[] = []
+    const visit = newVisit('A', (e) => void sent.push(e))
+    visit.end('over')
+    expect(sent[1]).toMatchObject({ at: 'form', furthest: 'form' })
   })
   it('speak or type', () => {
     expect(howOf(r('name', 'voice-or-text'))).toBe('speak')

@@ -1,29 +1,37 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useStore } from '../../app/store'
 import { STAFF, WORKFLOW } from '../../data/workflow'
+import { partOfDay } from '../../features/assistant/agent'
 import { publishedForms } from '../../features/forms/formsApi'
 import { branchStaff, FINISH_CLEAR_S, kioskDesignOf, kioskStarted, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
-import { designs, howOf, stepOf, useVisit, type Design, type DesignPin, type Rating } from '../../features/kiosk/measure'
+import { designs, howOf, RATINGS, stepOf, useVisit, type Design, type DesignPin, type Rating } from '../../features/kiosk/measure'
+import { ANYONE_WORDS, COMPLAINT_WORDS } from '../../features/kiosk/spokenChoice'
+import { useReadAloud, type ReadScreen } from '../../features/kiosk/useReadAloud'
 import { linesFor, type Language } from '../../features/language/lines'
 import { fetchMe, signInWithPassword } from '../../features/staff/staffApi'
+import { setVoiceSettings } from '../../features/voice/settings'
+import { canListen } from '../../features/voice/useVoice'
 import type { AssistedRequest, Workflow } from '../../types'
 import BankForm from '../organisms/BankForm'
 import ChatPanel from '../organisms/ChatPanel'
 import KioskDesignPick from '../molecules/KioskDesignPick'
 import KioskRating from '../molecules/KioskRating'
+import KioskSound from '../molecules/KioskSound'
 import KioskB from './KioskB'
 import LoginScreen from './LoginScreen'
 
 // The branch kiosk (Design A, step by step): a tablet on the wall of the banking hall. A staff member
-// signs in and starts it; then each customer goes welcome → language → who is attending to them →
-// the form, with a preview of the real form → speak or type → the conversation with Assisa, the form
-// filling in beside it → their reference, and the tablet is wiped for the next customer. If they
-// walk away, their form is hidden at once, then wiped.
+// signs in and starts it; then each customer taps "Start in English" or "Start in Pidgin" on the
+// welcome → chooses the form (skipped when there is only one) → sees the real form while Assisa
+// explains it → the conversation with Assisa, the form filling in beside it, speaking from the start
+// with typing always there → who is attending to them (skipped when only one staff member is on
+// duty) → their reference, and the tablet is wiped for the next customer. After the first tap, Assisa
+// reads every screen aloud, and the customer can say their choice instead of tapping it. If they walk
+// away, their form is hidden at once, then wiped.
 
-type Step = 'welcome' | 'language' | 'staff' | 'form' | 'preview' | 'how' | 'chat' | 'finish'
-const STEPS: Step[] = ['language', 'staff', 'form', 'how', 'chat', 'finish']
+type Step = 'welcome' | 'form' | 'preview' | 'chat' | 'staff' | 'finish'
 /** The preview belongs to choosing the form (the same step in the progress bar). */
-const stepIndex = (step: Step) => STEPS.indexOf(step === 'preview' ? 'form' : step)
+const stepIndex = (steps: Step[], step: Step) => steps.indexOf(step === 'preview' ? 'form' : step)
 
 /** A blank form to show before the customer starts: the bank's real form, nothing filled in. */
 const blankOf = (form: Workflow): AssistedRequest => ({
@@ -48,13 +56,12 @@ const blankOf = (form: Workflow): AssistedRequest => ({
   audit: [],
 })
 
-const LANGS: { id: Language | 'yo' | 'ig' | 'ha'; native: string; live: boolean }[] = [
-  { id: 'en', native: 'English', live: true },
-  { id: 'pcm', native: 'Pidgin', live: true },
-  { id: 'yo', native: 'Yorùbá', live: false },
-  { id: 'ig', native: 'Igbo', live: false },
-  { id: 'ha', native: 'Hausa', live: false },
+const LANGS: { id: Language; native: string }[] = [
+  { id: 'en', native: 'English' },
+  { id: 'pcm', native: 'Pidgin' },
 ]
+/** On the welcome, quietly: the languages still to come. */
+const SOON = 'Yorùbá · Igbo · Hausa'
 
 const initials = (name: string) =>
   name
@@ -69,7 +76,8 @@ const Icon = {
   complaint: <path fill="currentColor" d="M4 4h16v12H7l-3 3V4Zm7 3v4h2V7h-2Zm0 6v2h2v-2h-2Z" />,
   form: <path fill="currentColor" d="M6 2h9l5 5v15H6V2Zm8 1.5V8h4.5L14 3.5ZM8 11v2h8v-2H8Zm0 4v2h8v-2H8Z" />,
   mic: <path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" />,
-  keys: <path fill="currentColor" d="M3 6h18v12H3V6Zm2 2v2h2V8H5Zm4 0v2h2V8H9Zm4 0v2h2V8h-2Zm4 0v2h2V8h-2ZM5 12v2h2v-2H5Zm4 0v2h2v-2H9Zm4 0v2h2v-2h-2Zm4 0v2h2v-2h-2ZM7 15v1h10v-1H7Z" />,
+  speaker: <path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4ZM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6Z" />,
+  arrow: <path fill="currentColor" d="M13.2 5.3 11.8 6.7 16.1 11H4v2h12.1l-4.3 4.3 1.4 1.4L20 12l-6.8-6.7Z" />,
 }
 const Svg = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>
 
@@ -96,7 +104,7 @@ export default function KioskScreen() {
     })
   }, [only, session, signIn])
   // Each customer gets a fresh screen (nothing of the last one carries over), and the last one's
-  // "Cleared" in their language.
+  // "Cleared" in their language. The sound is on again for them, whatever the last one chose.
   const [customer, setCustomer] = useState(0)
   const [cleared, setCleared] = useState<Language>()
   const next = useCallback(
@@ -104,6 +112,7 @@ export default function KioskScreen() {
       setDesign(designs.next(pin))
       setCustomer((n) => n + 1)
       setCleared(last)
+      setVoiceSettings({ sound: true })
     },
     [pin],
   )
@@ -158,22 +167,47 @@ function KioskSetup({ pin, onPin, onStart }: { pin: DesignPin; onPin: (pin: Desi
   )
 }
 
+/** What Assisa is doing on a screen, in words and colour, under its choices. */
+function KioskEar({ lang, speaking, listening, hearing }: { lang: Language; speaking: boolean; listening: boolean; hearing: boolean }) {
+  const T = linesFor(lang)
+  const state = speaking ? 'speaking' : listening ? (hearing ? 'hearing' : 'listening') : 'idle'
+  const words = { speaking: T.liveSpeaking, listening: T.kioskListening, hearing: T.liveHearing, idle: '' }[state]
+  return (
+    <p className={`kiosk-ear is-${state}`} aria-live="polite">
+      {state !== 'idle' && (
+        <>
+          <span className="ke-glyph">
+            <Svg>{state === 'speaking' ? Icon.speaker : Icon.mic}</Svg>
+          </span>
+          {words}
+        </>
+      )}
+    </p>
+  )
+}
+
 function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Language) => void }) {
-  const { session, forms, requests, startKiosk, wipe } = useStore()
+  const { session, forms, requests, startKiosk, wipe, patch } = useStore()
   const [step, setStep] = useState<Step>('welcome')
   const [lang, setLang] = useState<Language>('en')
   const [staffList, setStaffList] = useState<KioskStaff[]>([])
-  const [staff, setStaff] = useState<string | undefined>()
   const [form, setForm] = useState<Workflow | undefined>()
   const [id, setId] = useState<string | undefined>()
   const [away, setAway] = useState(false)
   const [toast, setToast] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  // The preview: Assisa has explained the form (aloud, or the sound is off), so it starts.
+  const [explained, setExplained] = useState<'spoke' | 'silent'>()
+  // Assisa says who she is once, on the first screen she reads.
+  const [greeted, setGreeted] = useState(false)
   // On a phone the conversation and the form take turns (a wide screen shows both).
   const [tab, setTab] = useState<'chat' | 'form'>('chat')
   const T = linesFor(lang)
   const request = requests.find((r) => r.id === id)
   const choices = [WORKFLOW, ...publishedForms(forms)]
+  // Who is attending to them is asked only when more than one staff member is on duty.
+  const askStaff = staffList.length > 1
+  const steps: Step[] = ['form', 'chat', ...(askStaff ? (['staff'] as const) : []), 'finish']
   const measure = useVisit('A', stepOf(step, request), { lang, how: howOf(request) })
 
   // Who is on duty now: read again for each customer, as they choose their language.
@@ -187,7 +221,6 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
       if (wipedId) wipe(wipedId)
       onNext(lang)
       setId(undefined)
-      setStaff(undefined)
       setForm(undefined)
       setLang('en')
       setTab('chat')
@@ -214,27 +247,78 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
     return () => window.clearInterval(timer)
   }, [step, away])
 
-  // Confirmed: Assisa says the reference is on the screen, then the reference shows.
+  /** One tap on the welcome: the language, and straight on (to the form when there is only one). */
+  const start = (l: Language) => {
+    setLang(l)
+    if (choices.length === 1) choose(choices[0])
+    else setStep('form')
+  }
+  const choose = (f: Workflow) => {
+    // From the form's screen, she has already said who she is.
+    setGreeted(step === 'form')
+    setForm(f)
+    setExplained(undefined)
+    setStep('preview')
+  }
+  /** The conversation: speaking from the start (typing is always there), or typing if the tablet
+   *  can't listen. With one staff member on duty, the form goes to them. */
+  const begin = useCallback(
+    (f: Workflow) => {
+      const only = staffList.length === 1 ? staffList[0].name : undefined
+      const made = startKiosk({ formId: f.id, language: lang, choice: canListen ? 'voice-or-text' : 'text-touch', staff: only, met: true })
+      if (!made) return
+      setId(made)
+      setStep('chat')
+    },
+    [staffList, startKiosk, lang],
+  )
+  // The preview shows while Assisa explains the form, then the conversation starts by itself.
+  useEffect(() => {
+    if (step !== 'preview' || !explained || !form) return
+    const t = window.setTimeout(() => begin(form), explained === 'spoke' ? 700 : 4500)
+    return () => window.clearTimeout(t)
+  }, [step, explained, form, begin])
+
+  // Confirmed: Assisa thanks them, then who is attending to them, then the reference.
   const confirmed = request?.phase === 'confirmed'
   useEffect(() => {
-    if (step !== 'chat' || !confirmed) return
-    const t = window.setTimeout(() => setStep('finish'), 6000)
+    if (step !== 'chat' || !confirmed || !id) return
+    const t = window.setTimeout(() => {
+      if (askStaff) return setStep('staff')
+      // One staff member on duty (known only now): the form goes to them.
+      if (staffList.length === 1 && !request?.assignedTo) patch(id, { assignedTo: staffList[0].name }, { actor: 'Kiosk', action: 'Sent to the staff member on duty', detail: staffList[0].name })
+      setStep('finish')
+    }, 6000)
     return () => window.clearTimeout(t)
-  }, [step, confirmed])
-
-  const begin = (choice: 'voice-or-text' | 'text-touch') => {
-    const made = startKiosk({ formId: form?.id, language: lang, choice, staff })
-    if (!made) return
-    setId(made)
-    setStep('chat')
+  }, [step, confirmed, id, askStaff, staffList, request?.assignedTo, patch])
+  /** Who is attending to them: the form goes to that staff member's queue (or to anyone). */
+  const attend = (name?: string) => {
+    if (id && name) patch(id, { assignedTo: name }, { actor: 'Kiosk', action: 'Chose who is attending', detail: name })
+    setStep('finish')
   }
 
-  const index = stepIndex(step)
+  // Assisa reads each screen aloud (never the welcome), and listens for a choice said aloud.
+  const hello = `${T.kioskGood({ partOfDay: partOfDay() })} ${T.kioskIAm}`
+  const sayIt = canListen ? T.kioskSayIt : ''
+  const formChoices = choices.map((f) => ({ label: f.name, words: f.id === WORKFLOW.id ? COMPLAINT_WORDS : [] }))
+  const staffChoices = [...staffList.map((s) => ({ label: s.name })), { label: T.kioskAnyoneTitle, words: ANYONE_WORDS }]
+  const assigned = request?.assignedTo
+  const screens: Partial<Record<Step | 'away', ReadScreen>> = {
+    form: { key: 'form', lang, say: [greeted ? '' : hello, T.kioskForm], choices: formChoices, after: [T.kioskFormSub, sayIt], onPick: (i) => choose(choices[i]) },
+    preview: form && { key: `preview-${form.id}`, lang, say: [greeted ? '' : hello, T.kioskPreview, form.name, T.kioskPreviewSaid], onDone: (spoke) => setExplained(spoke ? 'spoke' : 'silent') },
+    staff: { key: 'staff', lang, say: [T.kioskStaff], choices: staffChoices, after: [T.kioskStaffSub, sayIt], onPick: (i) => attend(staffList[i]?.name) },
+    finish: { key: 'finish', lang, say: [assigned ? T.kioskRefSaid({ staff: assigned }) : T.kioskRefSaidDesk, T.kioskEasy], choices: RATINGS.map((r) => ({ label: { easy: T.kioskEasyYes, okay: T.kioskEasyOkay, hard: T.kioskEasyHard }[r] })) },
+    away: { key: 'away', lang, say: [T.kioskAway, T.kioskAwaySub] },
+  }
+  const reader = useReadAloud(screens[away ? 'away' : step] ?? { lang, say: [] })
+
+  const index = stepIndex(steps, step)
   const back = (to: Step) => (
     <button type="button" className="kiosk-back" onClick={() => setStep(to)}>
       ← {T.kioskBack}
     </button>
   )
+  const ear = <KioskEar lang={lang} speaking={reader.speaking} listening={reader.listening} hearing={reader.hearing} />
 
   return (
     <div className="kiosk" onPointerDown={touch} onKeyDown={touch}>
@@ -247,91 +331,32 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
         {step !== 'welcome' && <span className="kiosk-lang">{LANGS.find((l) => l.id === lang)?.native}</span>}
         {step !== 'welcome' && (
           <span className="kiosk-steps" aria-hidden="true">
-            {STEPS.map((s, i) => (
+            {steps.map((s, i) => (
               <i key={s} className={i < index ? 'is-done' : i === index ? 'is-now' : ''} />
             ))}
           </span>
         )}
+        <KioskSound lang={lang} />
         <button type="button" className="kiosk-staff" onClick={() => setLeaving(true)}>Staff</button>
       </header>
 
       <main className="kiosk-view">
-        {step === 'welcome' && <Welcome onStart={() => setStep('language')} />}
-
-        {step === 'language' && (
-          <section className="kiosk-pane">
-            <h1>{T.kioskLanguage}</h1>
-            <p className="kiosk-sub">{T.kioskLanguageSub}</p>
-            <div className="kiosk-cards">
-              {LANGS.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  className="kiosk-card"
-                  disabled={!l.live}
-                  onClick={() => {
-                    setLang(l.id as Language)
-                    setStep('staff')
-                  }}
-                >
-                  <span className="kc-native">{l.native}</span>
-                  {!l.live && <small>{T.kioskSoon}</small>}
-                </button>
-              ))}
-            </div>
-            {back('welcome')}
-          </section>
-        )}
-
-        {step === 'staff' && (
-          <section className="kiosk-pane">
-            <h1>{T.kioskStaff}</h1>
-            <p className="kiosk-sub">{T.kioskStaffSub}</p>
-            <div className="kiosk-cards">
-              {staffList.map((s) => (
-                <button
-                  key={s.name}
-                  type="button"
-                  className="kiosk-card"
-                  onClick={() => {
-                    setStaff(s.name)
-                    setStep('form')
-                  }}
-                >
-                  <span className="kc-initials">{initials(s.name)}</span>
-                  <b>{s.name}</b>
-                </button>
-              ))}
-              <button
-                type="button"
-                className="kiosk-card"
-                onClick={() => {
-                  setStaff(undefined)
-                  setStep('form')
-                }}
-              >
-                <span className="kc-initials is-any" aria-hidden="true">★</span>
-                <b>{T.kioskAnyoneTitle}</b>
-                <small>{T.kioskAnyoneSub}</small>
-              </button>
-            </div>
-            {back('language')}
-          </section>
-        )}
+        {step === 'welcome' && <Welcome onStart={start} />}
 
         {step === 'form' && (
           <section className="kiosk-pane">
+            <p className="kiosk-hello">{hello}</p>
             <h1>{T.kioskForm}</h1>
             <p className="kiosk-sub">{T.kioskFormSub}</p>
-            <div className="kiosk-cards">
-              {choices.map((f) => (
+            <div className="kiosk-cards" role="group" aria-label={T.kioskForm}>
+              {choices.map((f, i) => (
                 <button
                   key={f.id}
                   type="button"
-                  className="kiosk-card"
+                  className={`kiosk-card${reader.lit === i ? ' is-said' : ''}`}
                   onClick={() => {
-                    setForm(f)
-                    setStep('preview')
+                    reader.quiet()
+                    choose(f)
                   }}
                 >
                   <span className="kc-glyph"><Svg>{f.id === WORKFLOW.id ? Icon.complaint : Icon.form}</Svg></span>
@@ -339,7 +364,8 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
                 </button>
               ))}
             </div>
-            {back('staff')}
+            {ear}
+            {back('welcome')}
           </section>
         )}
 
@@ -350,10 +376,29 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
               <h1>{T.kioskPreview}</h1>
               <p className="kp-name">{form.name}</p>
               <p className="kiosk-sub">{T.kioskPreviewSub}</p>
-              <div className="kp-actions">
-                <button type="button" className="kiosk-done" onClick={() => setStep('how')}>{T.kioskFillThis}</button>
-                <button type="button" className="kiosk-back-inline" onClick={() => setStep('form')}>{T.kioskChooseAnother}</button>
+              {/* No tap needed: it starts once Assisa has explained it (a short wait with the sound off). */}
+              <div className={`kp-going${explained === 'silent' ? ' is-filling' : ''}`} role="status">
+                <span className="kp-bar" aria-hidden="true">
+                  <i />
+                </span>
+                {T.kioskStarting}
               </div>
+              {choices.length > 1 && (
+                <div className="kp-actions">
+                  <button
+                    type="button"
+                    className="kiosk-back-inline"
+                    onClick={() => {
+                      reader.quiet()
+                      setExplained(undefined)
+                      setGreeted(true)
+                      setStep('form')
+                    }}
+                  >
+                    {T.kioskChooseAnother}
+                  </button>
+                </div>
+              )}
             </div>
             {/* The area scrolls; only the form inside can't be touched (it's a picture of the form here). */}
             <div className="kp-paper" tabIndex={0} aria-label={form.name}>
@@ -361,25 +406,6 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
                 <BankForm request={blankOf(form)} mode="live" />
               </div>
             </div>
-          </section>
-        )}
-
-        {step === 'how' && (
-          <section className="kiosk-pane">
-            <h1>{T.kioskHow}</h1>
-            <div className="kiosk-two">
-              <button type="button" className="kiosk-big" onClick={() => begin('voice-or-text')}>
-                <span className="kb-glyph"><Svg>{Icon.mic}</Svg></span>
-                <b>{T.kioskSpeak}</b>
-                <small>{T.kioskSpeakSub}</small>
-              </button>
-              <button type="button" className="kiosk-big" onClick={() => begin('text-touch')}>
-                <span className="kb-glyph"><Svg>{Icon.keys}</Svg></span>
-                <b>{T.kioskType}</b>
-                <small>{T.kioskTypeSub}</small>
-              </button>
-            </div>
-            {back('preview')}
           </section>
         )}
 
@@ -395,10 +421,10 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
             {/* The real form, filling in as the customer answers: theirs to watch, cleared when they finish. */}
             <aside className="kiosk-side">
               <div className="ks-head">
-                <span className="kc-initials">{staff ? initials(staff) : '★'}</span>
+                <span className="kc-glyph"><Svg>{form?.id === WORKFLOW.id ? Icon.complaint : Icon.form}</Svg></span>
                 <span>
-                  <span className="ks-label">{T.kioskFor}</span>
-                  <b>{staff ?? T.kioskAnyoneTitle}</b>
+                  <span className="ks-label">{T.kioskFormTab}</span>
+                  <b>{form?.name}</b>
                 </span>
                 <p className="ks-private">{T.kioskPrivate}</p>
               </div>
@@ -409,7 +435,46 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
           </section>
         )}
 
-        {step === 'finish' && request && <Finish reference={request.id} staff={staff} lang={lang} onDone={() => cleanSlate(request.id)} onRate={measure.rate} />}
+        {step === 'staff' && request && !away && (
+          <section className="kiosk-pane">
+            <p className="kiosk-hello">{T.kioskReady}</p>
+            <h1>{T.kioskStaff}</h1>
+            <p className="kiosk-sub">{T.kioskStaffSub}</p>
+            <div className="kiosk-cards" role="group" aria-label={T.kioskStaff}>
+              {staffList.map((s, i) => (
+                <button
+                  key={s.name}
+                  type="button"
+                  className={`kiosk-card${reader.lit === i ? ' is-said' : ''}`}
+                  onClick={() => {
+                    reader.quiet()
+                    attend(s.name)
+                  }}
+                >
+                  <span className="kc-initials">{initials(s.name)}</span>
+                  <b>{s.name}</b>
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`kiosk-card${reader.lit === staffList.length ? ' is-said' : ''}`}
+                onClick={() => {
+                  reader.quiet()
+                  attend()
+                }}
+              >
+                <span className="kc-initials is-any" aria-hidden="true">★</span>
+                <b>{T.kioskAnyoneTitle}</b>
+                <small>{T.kioskAnyoneSub}</small>
+              </button>
+            </div>
+            {ear}
+          </section>
+        )}
+
+        {step === 'finish' && request && (
+          <Finish reference={request.id} staff={assigned} lang={lang} lit={reader.lit} onDone={() => cleanSlate(request.id)} onRate={measure.rate} />
+        )}
 
         {away && (
           <StillThere
@@ -437,33 +502,46 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
   )
 }
 
-/** While nobody is using it: an invitation from across the hall, in English and Pidgin by turns. */
-function Welcome({ onStart }: { onStart: () => void }) {
+/** While nobody is using it: an invitation from across the hall, in English and Pidgin by turns, and
+ *  one tap to start, each button in its own language. Assisa says nothing here (a busy hall). */
+function Welcome({ onStart }: { onStart: (lang: Language) => void }) {
   const [turn, setTurn] = useState(0)
   useEffect(() => {
     const t = window.setInterval(() => setTurn((n) => n + 1), 4000)
     return () => window.clearInterval(t)
   }, [])
-  const T = linesFor(turn % 2 ? 'pcm' : 'en')
+  const shown: Language = turn % 2 ? 'pcm' : 'en'
+  const T = linesFor(shown)
   return (
-    <button type="button" className="kiosk-welcome" onClick={onStart}>
-      <span className="kw-lang">{turn % 2 ? 'Pidgin' : 'English'}</span>
-      <span className="kw-big">{T.kioskWelcome}</span>
-      <span className="kw-tap">
-        <i aria-hidden="true" />
-        {T.kioskTap}
-      </span>
+    <section className="kiosk-welcome">
+      <span className="kw-lang">{LANGS.find((l) => l.id === shown)?.native}</span>
+      <h1 key={turn} className="kw-big">{T.kioskWelcome}</h1>
+      <div className="kw-starts">
+        {LANGS.map((l) => (
+          <button key={l.id} type="button" lang={l.id} className={`kw-start${l.id === shown ? ' is-shown' : ''}`} onClick={() => onStart(l.id)}>
+            <span className="kw-start-lang">{l.native}</span>
+            <b>{linesFor(l.id).kioskStartIn}</b>
+            <span className="kw-start-go">
+              <Svg>{Icon.arrow}</Svg>
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="kw-soon">
+        {SOON}
+        <span>{T.kioskSoon}</span>
+      </p>
       <span className="kw-promise">
         <span>{T.kioskPromiseTalk}</span>
         <span>{T.kioskPromiseLanguage}</span>
         <span>{T.kioskPromiseCleared}</span>
       </span>
-    </button>
+    </section>
   )
 }
 
 /** The end: only the reference and where to go (never the customer's details). Then a clean slate. */
-function Finish({ reference, staff, lang, onDone, onRate }: { reference: string; staff?: string; lang: Language; onDone: () => void; onRate: (rating: Rating) => void }) {
+function Finish({ reference, staff, lang, lit, onDone, onRate }: { reference: string; staff?: string; lang: Language; lit?: number; onDone: () => void; onRate: (rating: Rating) => void }) {
   const T = linesFor(lang)
   const [left, setLeft] = useState(FINISH_CLEAR_S)
   useEffect(() => {
@@ -491,7 +569,7 @@ function Finish({ reference, staff, lang, onDone, onRate }: { reference: string;
       </div>
       <button type="button" className="kiosk-done" onClick={onDone}>{T.kioskDone}</button>
       <span className="kf-clock" aria-live="polite">{T.kioskClearing({ seconds: left })}</span>
-      <KioskRating lang={lang} onRate={onRate} />
+      <KioskRating lang={lang} onRate={onRate} lit={lit} />
     </section>
   )
 }

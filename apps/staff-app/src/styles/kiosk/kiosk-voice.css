@@ -1,0 +1,369 @@
+/* The kiosk, both designs: one tap to start (in English or Pidgin), and Assisa reading each screen
+   aloud. The choice she is saying lights up as she says it; under the choices, what she is doing
+   now, in words and colour (speaking, listening for their choice, hearing them). */
+
+.kiosk {
+  --kv-ink: #08090a;
+  --kv-teal: #2bb5a3;
+  --kv-teal-deep: #17806f;
+  --kv-teal-ink: #0f5e52;
+  --kv-teal-soft: #e3f5f2;
+  --kv-teal-wash: #f1faf8;
+}
+
+/* ── The welcome, Design A: two big starts, each in its own language ── */
+.kw-starts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+  max-width: 760px;
+}
+.kw-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 18px;
+  min-height: 124px;
+  padding: 20px 22px 20px 26px;
+  border-radius: 24px;
+  border: 2px solid var(--kv-ink);
+  background: var(--kv-ink);
+  color: #fff;
+  text-align: left;
+  outline: 3px solid transparent;
+  outline-offset: 4px;
+  transition: outline-color 300ms ease, transform 150ms ease;
+}
+.kw-start:active {
+  transform: scale(0.98);
+}
+/* The one in the language the headline is in just now. */
+.kw-start.is-shown {
+  outline-color: var(--cust-primary);
+}
+.kw-start-lang {
+  grid-column: 1;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.62);
+}
+.kw-start b {
+  grid-column: 1;
+  font-size: clamp(22px, 2.6vw, 30px);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+.kw-start-go {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--cust-primary);
+  color: var(--cust-primary-text);
+}
+.kw-start-go svg {
+  width: 28px;
+  height: 28px;
+}
+.kw-soon,
+.kb-wsoon {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  font-size: 15px;
+  color: var(--cust-text-secondary);
+}
+.kw-soon {
+  justify-content: center;
+}
+.kw-soon span,
+.kb-wsoon span {
+  padding: 3px 9px;
+  border-radius: 99px;
+  border: 1px dashed var(--cust-border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ── The welcome, Design B: her hello, then the two starts ── */
+.kb-starts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.kb-start {
+  outline: 3px solid transparent;
+  outline-offset: 4px;
+  transition: outline-color 300ms ease;
+}
+.kb-start.is-shown {
+  outline-color: var(--kv-ink);
+}
+
+/* ── Assisa's greeting over Design A's screens ───────────── */
+.kiosk-hello {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  color: var(--cust-text-secondary);
+}
+.kiosk-hello::before {
+  content: "A";
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--kv-ink);
+  color: var(--cust-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+/* ── The choice she is saying now ────────────────────────── */
+.kiosk-card {
+  position: relative;
+}
+.kiosk-card.is-said,
+.kb-tile.is-said,
+.kr-pick.is-said {
+  border-color: var(--kv-teal-deep);
+  background: var(--kv-teal-wash);
+  box-shadow: 0 0 0 4px rgba(43, 181, 163, 0.22);
+}
+/* A small sound mark in the corner: "this one". */
+.kiosk-card.is-said::after,
+.kb-tile.is-said::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--kv-teal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M3 9v6h4l5 5V4L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Z'/%3E%3C/svg%3E") center / 14px no-repeat;
+  animation: kvPulse 1.2s ease-in-out infinite;
+}
+
+/* ── What she is doing now, under the choices (Design A) ─── */
+.kiosk-ear {
+  min-height: 46px;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px 0 8px;
+  border-radius: 99px;
+  border: 1px solid transparent;
+  font-size: 16px;
+  font-weight: 600;
+}
+.kiosk-ear.is-idle {
+  visibility: hidden;
+}
+.ke-glyph {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.ke-glyph svg {
+  width: 18px;
+  height: 18px;
+}
+.kiosk-ear.is-speaking {
+  background: var(--kv-ink);
+  color: #fff;
+}
+.kiosk-ear.is-speaking .ke-glyph {
+  background: #262a2e;
+  color: var(--cust-primary);
+}
+.kiosk-ear.is-listening {
+  border-color: var(--kv-teal);
+  background: var(--kv-teal-soft);
+  color: var(--kv-teal-ink);
+}
+.kiosk-ear.is-listening .ke-glyph {
+  background: var(--kv-teal);
+  color: #fff;
+  animation: kvPulse 1.6s ease-in-out infinite;
+}
+.kiosk-ear.is-hearing {
+  border-color: var(--kv-teal-deep);
+  background: var(--kv-teal-deep);
+  color: #fff;
+}
+.kiosk-ear.is-hearing .ke-glyph {
+  background: #fff;
+  color: var(--kv-teal-deep);
+}
+
+/* ── Design A's preview: it starts by itself once she has explained it ── */
+.kp-going {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--cust-text);
+}
+.kp-bar {
+  position: relative;
+  width: 132px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--cust-border);
+  overflow: hidden;
+}
+.kp-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--kv-teal);
+  animation: kvSweep 1.4s ease-in-out infinite;
+}
+/* With the sound off: a short wait you can see. */
+.kp-going.is-filling .kp-bar i {
+  width: 100%;
+  transform-origin: left;
+  animation: kvFill 4.5s linear both;
+}
+
+/* ── The sound, in the top bar (both designs) ────────────── */
+.kiosk-voice-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kiosk-sound {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--cust-border);
+  background: #fff;
+  color: var(--cust-text);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.kiosk-sound svg {
+  width: 20px;
+  height: 20px;
+}
+.kiosk-sound:hover {
+  border-color: var(--cust-text);
+}
+.kiosk-sound.is-off {
+  border-style: dashed;
+  color: var(--cust-text-secondary);
+}
+.kiosk-sound[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  top: calc(100% + 8px);
+  width: max-content;
+  max-width: 260px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: normal;
+  text-align: left;
+  color: #fff;
+  background: var(--kv-ink);
+  opacity: 0;
+  translate: 0 -4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.kiosk-sound[data-tip]:hover::after,
+.kiosk-sound[data-tip]:focus-visible::after {
+  opacity: 1;
+  translate: 0 0;
+}
+.kiosk-steps + .kiosk-voice-controls {
+  margin-left: 12px;
+}
+.kiosk-voice-controls + .kiosk-staff {
+  margin-left: 4px;
+}
+
+@keyframes kvPulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+@keyframes kvSweep {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 260% 0;
+  }
+}
+@keyframes kvFill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (max-width: 760px) {
+  .kw-starts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kw-start {
+    min-height: 96px;
+  }
+  .kb-starts {
+    width: 100%;
+  }
+  .kiosk-steps + .kiosk-voice-controls {
+    margin-left: auto;
+  }
+  .kiosk-voice-controls {
+    gap: 6px;
+  }
+  /* The icon only (its name is read out, and shows on hover). */
+  .kiosk-sound span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .kiosk-sound {
+    padding: 0 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kiosk-card.is-said::after,
+  .kb-tile.is-said::after,
+  .kiosk-ear.is-listening .ke-glyph,
+  .kp-bar i {
+    animation: none;
+  }
+  .kw-start,
+  .kb-start {
+    transition: none;
+  }
+}

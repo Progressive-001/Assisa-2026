@@ -17,8 +17,9 @@ import type { Counters } from './counters.ts'
 import type { Space } from './demoStats.ts'
 
 export const KIOSK_DESIGNS = ['A', 'B'] as const
-/** The steps, in order: the same for both designs ("check" is Assisa's read-back). */
-export const KIOSK_STEPS = ['language', 'staff', 'form', 'how', 'chat', 'check', 'finish'] as const
+/** The steps, in order: the same for both designs ("check" is Assisa's read-back; who is attending
+ *  to them is asked after it). The same as the tablet's (src/features/kiosk/measure.ts). */
+export const KIOSK_STEPS = ['form', 'chat', 'check', 'staff', 'finish'] as const
 /** How a visit ended: the reference shown, walked away, started over, or staff left the kiosk. */
 export const KIOSK_OUTCOMES = ['finished', 'away', 'over', 'left'] as const
 export const KIOSK_RATINGS = ['easy', 'okay', 'hard'] as const

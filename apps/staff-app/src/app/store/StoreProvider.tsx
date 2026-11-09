@@ -509,8 +509,8 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
       idempotencyKey: crypto.randomUUID(),
       audit: [{ at: now, actor: 'Kiosk', action: 'Started at the kiosk', detail: `${form.id === 'txn-complaint' ? 'Transaction complaint' : form.name}${staff ? `, for ${staff}` : ''}${language === 'pcm' ? ', in Pidgin' : ''}` }],
     }
-    // The customer already chose how on the kiosk's screens: Assisa greets them and asks their name.
-    setRequests((all) => [speaking(language, () => applyTurn(blank, kioskStart(choice, form, staff, met))), ...all])
+    // The customer already chose the form on the kiosk's screens: Assisa greets them and asks their name.
+    setRequests((all) => [speaking(language, () => applyTurn(blank, kioskStart(choice, form, met))), ...all])
     return id
   }, [session])
 

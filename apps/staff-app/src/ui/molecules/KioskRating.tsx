@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Rating } from '../../features/kiosk/measure'
+import { RATINGS, type Rating } from '../../features/kiosk/measure'
 import { linesFor, type Language } from '../../features/language/lines'
 
 // The kiosk's last screen, in both designs: one tap, "How easy was this?". Only the answer is kept
@@ -11,7 +11,8 @@ const FACES: Record<Rating, string> = {
   hard: 'M8 16.5c1-1.4 2.4-2 4-2s3 .6 4 2',
 }
 
-export default function KioskRating({ lang, onRate }: { lang: Language; onRate: (rating: Rating) => void }) {
+/** `lit`: the answer Assisa is saying aloud now (its place), lit up as she says it. */
+export default function KioskRating({ lang, onRate, lit }: { lang: Language; onRate: (rating: Rating) => void; lit?: number }) {
   const T = linesFor(lang)
   const [given, setGiven] = useState<Rating>()
   const label: Record<Rating, string> = { easy: T.kioskEasyYes, okay: T.kioskEasyOkay, hard: T.kioskEasyHard }
@@ -19,11 +20,11 @@ export default function KioskRating({ lang, onRate }: { lang: Language; onRate: 
     <div className="kiosk-rating" role="group" aria-labelledby="kr-ask">
       <p id="kr-ask" className="kr-ask">{given ? T.kioskThanksRating : T.kioskEasy}</p>
       <div className="kr-row">
-        {(['easy', 'okay', 'hard'] as const).map((r) => (
+        {RATINGS.map((r, i) => (
           <button
             key={r}
             type="button"
-            className={`kr-pick is-${r}${given === r ? ' is-on' : ''}`}
+            className={`kr-pick is-${r}${given === r ? ' is-on' : ''}${lit === i && !given ? ' is-said' : ''}`}
             aria-pressed={given === r}
             disabled={!!given && given !== r}
             onClick={() => {

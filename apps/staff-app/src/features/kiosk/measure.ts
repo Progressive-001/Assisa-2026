@@ -47,11 +47,16 @@ export function designSwitch(storage: () => Storage | undefined) {
 
 export const designs = designSwitch(() => (typeof window === 'undefined' ? undefined : window.localStorage))
 
-/** The steps, in order, the same for both designs ("check": Assisa reads the form back). */
-export const VISIT_STEPS = ['language', 'staff', 'form', 'how', 'chat', 'check', 'finish'] as const
+/** The steps, in order, the same for both designs: choosing the form (and seeing it), the
+ *  conversation, the read-back ("check"), who is attending to them, the reference. The language is
+ *  the welcome's one tap, so a visit starts on the form. With only one form, or one staff member on
+ *  duty, that step is skipped (in both designs). */
+export const VISIT_STEPS = ['form', 'chat', 'check', 'staff', 'finish'] as const
 export type VisitStep = (typeof VISIT_STEPS)[number]
 export type Ending = 'finished' | 'away' | 'over' | 'left'
 export type Rating = 'easy' | 'okay' | 'hard'
+/** The answers to "How easy was this?", in the order they show (and are said). */
+export const RATINGS: readonly Rating[] = ['easy', 'okay', 'hard']
 export type How = 'speak' | 'type'
 
 /** In the conversation, the read-back counts as its own step. */
@@ -61,7 +66,7 @@ export const stepOf = (step: string, request?: AssistedRequest): VisitStep | 'we
   if (step === 'preview') return 'form'
   return (VISIT_STEPS as readonly string[]).includes(step) ? (step as VisitStep) : 'welcome'
 }
-/** Speak or type, as chosen on the kiosk. */
+/** Speak or type: how the conversation started (speaking, unless the tablet can't listen). */
 export const howOf = (request?: AssistedRequest): How | undefined =>
   request?.notice?.choice === 'voice-or-text' ? 'speak' : request?.notice?.choice === 'text-touch' ? 'type' : undefined
 
@@ -84,8 +89,8 @@ export type Visit = ReturnType<typeof newVisit>
 export function newVisit(design: Design, send: typeof sendEvent = sendEvent, now: () => number = Date.now) {
   const id = visitId()
   const started = now()
-  let at: VisitStep = 'language'
-  let furthest: VisitStep = 'language'
+  let at: VisitStep = 'form'
+  let furthest: VisitStep = 'form'
   let lang: Language | undefined
   let how: How | undefined
   let ended = false
@@ -131,7 +136,7 @@ export function newVisit(design: Design, send: typeof sendEvent = sendEvent, now
  * One design's screen, measured: a visit starts when the customer leaves the welcome, follows the
  * steps they reach, and ends at the reference ("finished"), back at the welcome ("over"), or when
  * the screen closes or the page is left ("left"). Walking away is ended by the design itself
- * (`end('away')`), as it wipes. The language counts once chosen; speak or type from the conversation.
+ * (`end('away')`), as it wipes. The language is the first tap's; speak or type from the conversation.
  */
 export function useVisit(design: Design, step: VisitStep | 'welcome', facts: { lang?: Language; how?: How }) {
   const visit = useRef<Visit | null>(null)
@@ -146,7 +151,7 @@ export function useVisit(design: Design, step: VisitStep | 'welcome', facts: { l
       visit.current = newVisit(design)
       designs.used(design)
     }
-    visit.current.reach(step, { lang: step === 'language' ? undefined : lang, how })
+    visit.current.reach(step, { lang, how })
     if (step === 'finish') visit.current.end('finished')
   }, [design, step, lang, how])
   useEffect(() => {
