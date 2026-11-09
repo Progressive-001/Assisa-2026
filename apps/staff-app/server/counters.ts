@@ -10,8 +10,8 @@
 // Keys hold no personal details: visitors are a short one-way hash of their address.
 
 export type Counters = {
-  /** Add one to `key` and return the new count. The count disappears `ttlSeconds` after the first add. */
-  add(key: string, ttlSeconds: number): Promise<number>
+  /** Add one (or `by`) to `key` and return the new count. The count disappears `ttlSeconds` after the first add. */
+  add(key: string, ttlSeconds: number, by?: number): Promise<number>
   /** The current counts for `keys` (0 for any not counted yet), in the same order. */
   read(keys: string[]): Promise<number[]>
   /** Where the counts are kept, for the status endpoint. */
@@ -23,12 +23,12 @@ export function memoryCounters(now: () => number = Date.now): Counters {
   const counts = new Map<string, { n: number; until: number }>()
   return {
     kind: 'memory',
-    async add(key, ttlSeconds) {
+    async add(key, ttlSeconds, by = 1) {
       const t = now()
       const seen = counts.get(key)
       const entry = seen && seen.until > t ? seen : { n: 0, until: t + ttlSeconds * 1000 }
       entry.until = Math.min(entry.until, t + ttlSeconds * 1000)
-      entry.n += 1
+      entry.n += by
       counts.set(key, entry)
       // Keep the map small: forget counts that have run out.
       if (counts.size > 5000) for (const [k, v] of counts) if (v.until <= t) counts.delete(k)
@@ -49,13 +49,13 @@ export function upstashCounters(url: string, token: string, fallback: Counters =
   let warned = false
   return {
     kind: 'shared',
-    async add(key, ttlSeconds) {
+    async add(key, ttlSeconds, by = 1) {
       try {
         const response = await fetch(`${url.replace(/\/$/, '')}/pipeline`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
           body: JSON.stringify([
-            ['INCR', key],
+            by === 1 ? ['INCR', key] : ['INCRBY', key, String(by)],
             ['EXPIRE', key, String(ttlSeconds), 'NX'],
             // A count saved under a longer rule is brought down to today's: nothing outlives what we promise.
             ['EXPIRE', key, String(ttlSeconds), 'LT'],
@@ -70,7 +70,7 @@ export function upstashCounters(url: string, token: string, fallback: Counters =
       } catch (e) {
         if (!warned) console.warn(`[limits] shared counters unavailable, counting in memory: ${e instanceof Error ? e.message : String(e)}`)
         warned = true
-        return fallback.add(key, ttlSeconds)
+        return fallback.add(key, ttlSeconds, by)
       }
     },
     async read(keys) {

@@ -39,6 +39,16 @@ describe('the kiosk conversation', () => {
     expect(said(atKiosk('text-touch', 'T. Bello', 'pcm'))).toContain('I go help you fill your transaction complaint form for T. Bello.')
   })
 
+  it('Design B: she already said who she is at the welcome, so she doesn’t again', () => {
+    const start = kioskStart('text-touch', WORKFLOW, 'T. Bello', true).say.join(' ')
+    expect(start).toMatch(/^Alright\. I’ll help you fill in your transaction complaint form for T\. Bello\./)
+    expect(start).not.toMatch(/I’m Assisa/)
+    expect(start).toMatch(/PIN, password, OTP, BVN or NIN/)
+    const pidgin = speaking('pcm', () => kioskStart('text-touch', WORKFLOW, undefined, true).say.join(' '))
+    expect(pidgin).toMatch(/^Okay\. I go help you fill your transaction complaint form for the next staff wey free\./)
+    expect(pidgin).not.toMatch(/oya/i)
+  })
+
   it('no identity step after the name: the ID is checked at the desk', () => {
     let r = atKiosk()
     r = applyTurn(r, respond(r, 'Ada Eze'))

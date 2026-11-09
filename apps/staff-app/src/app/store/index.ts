@@ -49,8 +49,9 @@ export type Store = {
   go: (view: View) => void
   /** A new request, on the complaint form or on a published form, in English or Nigerian Pidgin. */
   startRequest: (formId?: string, language?: 'en' | 'pcm') => void
-  /** The kiosk: a customer's form, with what they chose on the kiosk's screens. Its id, or nothing. */
-  startKiosk: (choice: { formId?: string; language: 'en' | 'pcm'; choice: 'voice-or-text' | 'text-touch'; staff?: string }) => string | undefined
+  /** The kiosk: a customer's form, with what they chose on the kiosk's screens. Its id, or nothing.
+   *  `met`: Assisa already introduced herself (Design B). */
+  startKiosk: (choice: { formId?: string; language: 'en' | 'pcm'; choice: 'voice-or-text' | 'text-touch'; staff?: string; met?: boolean }) => string | undefined
   /** The kiosk: the customer finished or walked away; their form leaves the tablet. */
   wipe: (id: string) => void
   patch: (id: string, change: Partial<AssistedRequest>, audit?: { action: string; detail?: string; actor?: string }) => void

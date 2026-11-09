@@ -48,7 +48,14 @@ function Speaker({ from, talking }: { from: Who; talking: boolean }) {
 /** A line to send for the customer, as if they had typed it (the demo's tap-to-try). A new `id` sends it. */
 export type Outbox = { text: string; id: number }
 
-export default function ChatPanel({ request, locked = false, outbox }: { request: AssistedRequest; /** No more answers (a guest's demo is over). */ locked?: boolean; outbox?: Outbox }) {
+export default function ChatPanel({ request, locked = false, outbox, lead }: {
+  request: AssistedRequest
+  /** No more answers (a guest's demo is over). */
+  locked?: boolean
+  outbox?: Outbox
+  /** What came before, at the top of the same thread (the kiosk's Design B: Assisa's own questions). */
+  lead?: ReactNode
+}) {
   const { converse, say } = useStore()
   const voice = useVoice()
   const voiceSettings = useVoiceSettings()
@@ -505,6 +512,7 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
 
       <div className="scroll-wrap chat-scroll">
       <ol className="chat-list" ref={list} aria-live="polite">
+        {lead && <li className="chat-lead">{lead}</li>}
         {lines.map((line, i) => {
           // The last message in a run from the same speaker carries their picture.
           const last = lines[i + 1]?.from !== line.from

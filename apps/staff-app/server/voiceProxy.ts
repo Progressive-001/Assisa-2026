@@ -16,6 +16,7 @@ import { handleForms, isFormsPath } from './forms.ts'
 import { DEFAULT_FORM_MODEL } from './formReader.ts'
 import { formStoreFromEnv, memoryFormStore, type FormStore } from './formStore.ts'
 import { formUsageFromEnv, formUsageReport, memoryFormUsage, type FormUsageStore } from './formUsage.ts'
+import { checkKioskEvent, MAX_KIOSK_EVENT, noteKioskEvent } from './kioskStats.ts'
 import { WORKFLOW } from '../src/data/workflow.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
@@ -33,6 +34,7 @@ import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/v
 //   POST /api/stt           WAV audio (16 kHz mono), or μ-law audio on a slow line → { text }
 //   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
 //   /api/requests…          the staff console's saved requests and their history (see requests.ts)
+//   POST /api/kiosk/event   the branch kiosk's A/B counts (no content; see kioskStats.ts)
 //
 // The same handler runs inside the Vite dev and preview servers (voiceProxy) and, once deployed, as
 // one Vercel Function (server/vercel.ts). A pilot needs the same endpoints in the bank-approved
@@ -640,6 +642,23 @@ export function apiHandler(keys: VoiceKeys) {
       return void requestsAccess(keys, counters, req)
         .then((access) => handleForms(deps, access, req, res, url))
         .catch(fail(res))
+    }
+    // The branch kiosk, Design A against B (kioskStats.ts): counts and times only, from a kiosk a staff
+    // member started (the same sign-in as the saved requests).
+    if (url === '/api/kiosk/event') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
+      if (Number(req.headers['content-length']) > MAX_KIOSK_EVENT) return json(res, 413, { error: 'Too large' })
+      return void requestsAccess(keys, counters, req)
+        .then(async (access) => {
+          if (!access.allowed) return json(res, 401, { error: access.needed ?? 'Staff sign-in needed' })
+          const event = checkKioskEvent(JSON.parse((await readBody(req, MAX_KIOSK_EVENT)).toString('utf8') || '{}'))
+          if (!event) return json(res, 400, { error: 'Not a kiosk event' })
+          await noteKioskEvent(counters, { space: spaceOf(req), practice: !!keys.mock }, event)
+          return json(res, 200, { ok: true })
+        })
+        .catch(() => {
+          if (!res.headersSent) json(res, 400, { error: 'Bad request' })
+        })
     }
     // "Try the demo" step counts (no content): a demo reached a step; today's totals for the owner.
     if (url === '/api/demo/step' && req.method === 'POST') {

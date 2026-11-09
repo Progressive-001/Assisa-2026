@@ -3,11 +3,15 @@ import { useStore } from '../../app/store'
 import { WORKFLOW } from '../../data/workflow'
 import { publishedForms } from '../../features/forms/formsApi'
 import { branchStaff, FINISH_CLEAR_S, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
+import { designs, howOf, stepOf, useVisit, type Design, type DesignPin, type Rating } from '../../features/kiosk/measure'
 import { linesFor, type Language } from '../../features/language/lines'
 import { signInWithPassword } from '../../features/staff/staffApi'
 import type { AssistedRequest, Workflow } from '../../types'
 import BankForm from '../organisms/BankForm'
 import ChatPanel from '../organisms/ChatPanel'
+import KioskDesignPick from '../molecules/KioskDesignPick'
+import KioskRating from '../molecules/KioskRating'
+import KioskB from './KioskB'
 import LoginScreen from './LoginScreen'
 
 // The branch kiosk (Design A, step by step): a tablet on the wall of the banking hall. A staff member
@@ -72,13 +76,51 @@ const Svg = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 24" 
 export default function KioskScreen() {
   const { session } = useStore()
   const [started, setStarted] = useState(false)
+  // Two designs tried side by side: each new customer gets the other one from the last customer's
+  // (A, B, A, B…), unless staff pin one for this session (features/kiosk/measure.ts).
+  const [pin, setPin] = useState<DesignPin>('alternate')
+  const [design, setDesign] = useState<Design>('A')
+  // Each customer gets a fresh screen (nothing of the last one carries over), and the last one's
+  // "Cleared" in their language.
+  const [customer, setCustomer] = useState(0)
+  const [cleared, setCleared] = useState<Language>()
+  const next = useCallback(
+    (last: Language) => {
+      setDesign(designs.next(pin))
+      setCustomer((n) => n + 1)
+      setCleared(last)
+    },
+    [pin],
+  )
+  useEffect(() => {
+    if (!cleared) return
+    const t = window.setTimeout(() => setCleared(undefined), 2600)
+    return () => window.clearTimeout(t)
+  }, [cleared, customer])
   if (!session) return <LoginScreen />
-  if (!started) return <KioskSetup onStart={() => setStarted(true)} />
-  return <Kiosk onLeave={() => setStarted(false)} />
+  if (!started) {
+    return (
+      <KioskSetup
+        pin={pin}
+        onPin={setPin}
+        onStart={() => {
+          setDesign(designs.next(pin))
+          setStarted(true)
+        }}
+      />
+    )
+  }
+  const Screen = design === 'B' ? KioskB : Kiosk
+  return (
+    <>
+      <Screen key={customer} onLeave={() => setStarted(false)} onNext={next} />
+      {cleared && <p className="kiosk-toast kiosk-cleared" role="status">{linesFor(cleared).kioskCleared}</p>}
+    </>
+  )
 }
 
 /** Signed in on the tablet: start the kiosk for this branch. */
-function KioskSetup({ onStart }: { onStart: () => void }) {
+function KioskSetup({ pin, onPin, onStart }: { pin: DesignPin; onPin: (pin: DesignPin) => void; onStart: () => void }) {
   const { session, signOut } = useStore()
   return (
     <main className="kiosk-setup">
@@ -91,6 +133,7 @@ function KioskSetup({ onStart }: { onStart: () => void }) {
           <li>To leave the kiosk, a staff member enters their password (the small “Staff” button at the top).</li>
           <li>The kiosk stays signed in for up to a working day, then asks a staff member to sign in again.</li>
         </ul>
+        <KioskDesignPick pin={pin} onPin={onPin} />
         <div className="ks-actions">
           <button type="button" className="primary" onClick={onStart}>Start the kiosk</button>
           <button type="button" className="secondary" onClick={() => signOut()}>Sign out</button>
@@ -100,7 +143,7 @@ function KioskSetup({ onStart }: { onStart: () => void }) {
   )
 }
 
-function Kiosk({ onLeave }: { onLeave: () => void }) {
+function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Language) => void }) {
   const { session, forms, requests, startKiosk, wipe } = useStore()
   const [step, setStep] = useState<Step>('welcome')
   const [lang, setLang] = useState<Language>('en')
@@ -116,6 +159,7 @@ function Kiosk({ onLeave }: { onLeave: () => void }) {
   const T = linesFor(lang)
   const request = requests.find((r) => r.id === id)
   const choices = [WORKFLOW, ...publishedForms(forms)]
+  const measure = useVisit('A', stepOf(step, request), { lang, how: howOf(request) })
 
   useEffect(() => {
     if (session) void branchStaff(session).then(setStaffList)
@@ -125,6 +169,7 @@ function Kiosk({ onLeave }: { onLeave: () => void }) {
   const cleanSlate = useCallback(
     (wipedId?: string) => {
       if (wipedId) wipe(wipedId)
+      onNext(lang)
       setId(undefined)
       setStaff(undefined)
       setForm(undefined)
@@ -135,7 +180,7 @@ function Kiosk({ onLeave }: { onLeave: () => void }) {
       setToast(true)
       window.setTimeout(() => setToast(false), 2600)
     },
-    [wipe],
+    [wipe, onNext, lang],
   )
 
   // Walking away: no touch, typing or conversation for a while → hide the form at once and ask.
@@ -348,9 +393,18 @@ function Kiosk({ onLeave }: { onLeave: () => void }) {
           </section>
         )}
 
-        {step === 'finish' && request && <Finish reference={request.id} staff={staff} lang={lang} onDone={() => cleanSlate(request.id)} />}
+        {step === 'finish' && request && <Finish reference={request.id} staff={staff} lang={lang} onDone={() => cleanSlate(request.id)} onRate={measure.rate} />}
 
-        {away && <StillThere lang={lang} onStay={() => setAway(false)} onWipe={() => cleanSlate(id)} />}
+        {away && (
+          <StillThere
+            lang={lang}
+            onStay={() => setAway(false)}
+            onWipe={() => {
+              measure.end('away')
+              cleanSlate(id)
+            }}
+          />
+        )}
         {toast && <p className="kiosk-toast" role="status">{T.kioskCleared}</p>}
       </main>
 
@@ -393,7 +447,7 @@ function Welcome({ onStart }: { onStart: () => void }) {
 }
 
 /** The end: only the reference and where to go (never the customer's details). Then a clean slate. */
-function Finish({ reference, staff, lang, onDone }: { reference: string; staff?: string; lang: Language; onDone: () => void }) {
+function Finish({ reference, staff, lang, onDone, onRate }: { reference: string; staff?: string; lang: Language; onDone: () => void; onRate: (rating: Rating) => void }) {
   const T = linesFor(lang)
   const [left, setLeft] = useState(FINISH_CLEAR_S)
   useEffect(() => {
@@ -421,6 +475,7 @@ function Finish({ reference, staff, lang, onDone }: { reference: string; staff?:
       </div>
       <button type="button" className="kiosk-done" onClick={onDone}>{T.kioskDone}</button>
       <span className="kf-clock" aria-live="polite">{T.kioskClearing({ seconds: left })}</span>
+      <KioskRating lang={lang} onRate={onRate} />
     </section>
   )
 }
@@ -446,7 +501,7 @@ function StillThere({ lang, onStay, onWipe }: { lang: Language; onStay: () => vo
 }
 
 /** Staff only: leave the kiosk. With a staff account, its password; on the demo sign-in, a long press. */
-function LeaveKiosk({ onCancel, onLeave }: { onCancel: () => void; onLeave: () => void }) {
+export function LeaveKiosk({ onCancel, onLeave }: { onCancel: () => void; onLeave: () => void }) {
   const { session } = useStore()
   const [password, setPassword] = useState('')
   const [wrong, setWrong] = useState(false)
