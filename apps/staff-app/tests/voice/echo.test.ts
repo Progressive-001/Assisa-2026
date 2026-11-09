@@ -1,6 +1,6 @@
 // Assisa's own voice, heard back through the microphone, is not the customer.
 import { describe, expect, it } from 'vitest'
-import { isEcho } from '../../src/features/voice/echo'
+import { isEcho, wordForWord } from '../../src/features/voice/echo'
 
 describe('her own voice, heard back', () => {
   it('mostly the words of her last line: her, not the customer', () => {
@@ -13,5 +13,12 @@ describe('her own voice, heard back', () => {
     expect(isEcho('2059394884', 'What is the main account number?')).toBe(false)
     expect(isEcho('Yes', 'Is that right?')).toBe(false)
     expect(isEcho('my main account is savings', 'Which main account type do you have?')).toBe(false)
+  })
+
+  it('an earlier line of hers, played back word for word, is her too (even when listening was sure)', () => {
+    expect(wordForWord('Sorry, would you like to', 'Sorry, would you like to talk to me, type, or have the staff member type for you?')).toBe(true)
+    // Too short to be sure, or with words of the customer's own: an answer.
+    expect(wordForWord('Ada Eze', 'May I know your name, please?')).toBe(false)
+    expect(wordForWord('would you like my name', 'Sorry, would you like to talk to me?')).toBe(false)
   })
 })

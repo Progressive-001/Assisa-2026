@@ -7,10 +7,10 @@
 export const EN = {
   // ── Greeting ────────────────────────────────────────────────────────
   greeting: (v: { partOfDay: 'morning' | 'afternoon' | 'evening'; guest: boolean }) =>
-    `Good ${v.partOfDay}. I’m Assisa, the bank’s digital assistant, and I’m here to make this easier. ${v.guest ? 'You can speak or type.' : 'You can speak, type, or have a staff member help.'} How would you like to continue?`,
+    `Good ${v.partOfDay}. I’m Assisa, the bank’s digital assistant, and I’m here to make this easier. ${v.guest ? 'Would you like to speak or type?' : 'Would you like to speak, type, or have a staff member help?'}`,
   chooseHow: 'Sorry, would you like to talk to me, type, or have the staff member type for you?',
   chosePaper: 'That’s alright. The staff member will give you the paper form.',
-  choseVoice: 'Alright, just talk to me. You can cut in any time.',
+  choseVoice: 'Alright, just talk to me. You can cut in any time. If you need a moment, tap the microphone beside the typing box to mute it, and tap it again when you’re ready.',
   choseText: 'Okay, type your answers, or tap one I suggest.',
   choseStaff: 'No problem. Just tell the staff member, and they’ll type it.',
   demoNotice: 'This is a demo, so nothing is sent to a bank, and nothing you typed is kept.',
@@ -138,6 +138,27 @@ export const EN = {
   hintReference: 'It’s on your receipt or alert, for example “FT2345678”. Or just say you don’t have one.',
   hintName: 'For example, “Ada Eze”.',
   hintOptions: (v: { options: string }) => `You can say: ${v.options}.`,
+
+  // ── Saying the choices aloud (the buttons under her question) ────────
+  /** Choices said aloud: "A, B, or C"; semicolons between them when a choice has a comma of its own. */
+  orList: (v: { items: string[] }) => {
+    const gap = v.items.some((i) => i.includes(',')) ? '; ' : ', '
+    return v.items.length < 2 ? (v.items[0] ?? '') : `${v.items.slice(0, -1).join(gap)}${gap}or ${v.items.at(-1)}`
+  },
+  /** After a question with choices to tap: "Is it unrecognised debit, debited twice, or something else?" */
+  choicesAre: (v: { options: string }) => `Is it ${v.options}?`,
+
+  // ── The live circle, in a spoken conversation ────────────────────────
+  liveSpeaking: 'Assisa is speaking',
+  liveListening: 'Your turn: just talk',
+  liveHearing: 'I’m listening',
+  liveThinking: 'One moment…',
+  liveTapToTalk: 'Tap your picture to talk',
+  liveWaiting: 'Please wait…',
+  liveMuted: 'Microphone off: tap the microphone icon to talk again',
+  /** The microphone beside the typing box: its name on hover. */
+  mute: 'Mute: Assisa stops listening',
+  unmute: 'Unmute: Assisa listens again',
 
   // ── Corrections ─────────────────────────────────────────────────────
   askYour: (v: { label: string }) => `Of course. What’s your ${v.label}?`,
