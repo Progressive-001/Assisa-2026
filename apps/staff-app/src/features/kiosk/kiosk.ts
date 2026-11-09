@@ -6,8 +6,34 @@
 import { STAFF } from '../../data/workflow'
 import type { Staff } from '../../types'
 
-/** The kiosk lives at …/kiosk. */
-export const isKioskPath = (path = typeof window === 'undefined' ? '' : window.location.pathname) => /\/kiosk\/?$/.test(path)
+/** The kiosk lives at …/kiosk; …/kiosk/a and …/kiosk/b open one design only (for trying them out). */
+export const isKioskPath = (path = typeof window === 'undefined' ? '' : window.location.pathname) => /\/kiosk(\/[ab])?\/?$/i.test(path)
+
+/** The design an address asks for: …/kiosk/a → A, …/kiosk/b → B, …/kiosk → none (they take turns). */
+export const kioskDesignOf = (path = typeof window === 'undefined' ? '' : window.location.pathname): 'A' | 'B' | undefined => {
+  const m = path.match(/\/kiosk\/([ab])\/?$/i)
+  return m ? (m[1].toUpperCase() as 'A' | 'B') : undefined
+}
+
+/** A started kiosk is remembered on the tablet, so a reload goes straight back to the welcome. */
+const STARTED_KEY = 'assisa-kiosk-started'
+export const kioskStarted = {
+  get(): boolean {
+    try {
+      return window.localStorage.getItem(STARTED_KEY) === '1'
+    } catch {
+      return false
+    }
+  },
+  set(on: boolean) {
+    try {
+      if (on) window.localStorage.setItem(STARTED_KEY, '1')
+      else window.localStorage.removeItem(STARTED_KEY)
+    } catch {
+      // No storage here: the kiosk just asks to be started again after a reload.
+    }
+  },
+}
 
 let kiosk = false
 /** This tablet is running as the kiosk (staff-only tools are hidden). */

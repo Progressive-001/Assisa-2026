@@ -7,7 +7,7 @@ import type { AssistedRequest } from '../../src/types'
 import { WORKFLOW } from '../../src/data/workflow'
 import { applyTurn } from '../../src/features/request/requestOps'
 import { kioskStart, respond } from '../../src/features/assistant/agent'
-import { isKioskPath } from '../../src/features/kiosk/kiosk'
+import { isKioskPath, kioskDesignOf } from '../../src/features/kiosk/kiosk'
 import { speaking } from '../../src/features/language/lines'
 import { checkChange, checkNew } from '../../server/requests'
 
@@ -89,5 +89,9 @@ describe('the kiosk’s address', () => {
     expect(isKioskPath('/kiosk')).toBe(true)
     expect(isKioskPath('/app/kiosk/')).toBe(true)
     expect(isKioskPath('/try')).toBe(false)
+    // …/kiosk/a and …/kiosk/b: one design only, for trying them out.
+    expect(isKioskPath('/kiosk/a')).toBe(true)
+    expect(kioskDesignOf('/kiosk/b/')).toBe('B')
+    expect(kioskDesignOf('/kiosk')).toBeUndefined()
   })
 })
