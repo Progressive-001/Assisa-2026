@@ -35,5 +35,8 @@ export function speaking<T>(language: Language | undefined, answer: () => T): T 
   }
 }
 
+/** The language of the conversation being answered now (see `speaking`), English otherwise. */
+export const currentLanguage = (): Language => current
+
 /** The lines of the conversation being answered now (see `speaking`), English otherwise. */
 export const lines: Lines = new Proxy({} as Lines, { get: (_lines, key) => LINES[current][key as keyof Lines] })

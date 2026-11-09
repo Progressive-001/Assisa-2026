@@ -516,6 +516,48 @@ button.fm-row:hover {
   color: var(--ink-red);
 }
 
+/* The question in Pidgin, under the English */
+.fq-pcm {
+  display: grid;
+  gap: 2px;
+  padding-left: 12px;
+  border-left: 2px solid var(--color-graphite);
+}
+.fq-pcm .mono {
+  color: var(--color-fog);
+}
+.fq-pcm p:not(.small) {
+  color: var(--color-paper);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.fq-edit-pcm {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--color-graphite);
+  border-radius: 8px;
+}
+.fq-edit-pcm legend {
+  padding: 0 4px;
+}
+.fq-pcm-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+}
+.fq-pcm-status .fm-spinner {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
+.fq-pcm-status.is-failed {
+  color: var(--ink-red);
+}
+
 /* The printed form */
 .fm-paper summary {
   display: flex;

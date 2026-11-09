@@ -10,7 +10,7 @@
 //   never said aloud. That is set here by the kind of detail, never taken from the reading.
 // - A question that mentions a secret, holds long numbers, a link, or "AI" is replaced by a plain one.
 
-import type { Box, FieldDef, FieldKind, Place, Workflow } from '../../types.ts'
+import type { Box, FieldDef, FieldKind, FieldWording, Place, Workflow } from '../../types.ts'
 import { anchor, words, type Layout } from './layout.ts'
 
 // ── What the reading service returns ──
@@ -493,10 +493,67 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
   return { ok: true, form, left, notes: [...new Set(notes)] }
 }
 
+// ── The questions in Pidgin ──
+// Written after the form is read (server/formPidgin.ts), for conversations in Nigerian Pidgin. Every
+// Pidgin line goes through the same checks as an English question; one that fails is dropped, and
+// Assisa asks that question in English instead.
+
+/** Words a bank's Pidgin never uses: street words, and "una" ("you" to more than one person). */
+const NOT_FOR_A_BANK = /\b(una|oya|omo|how far|my guy|bros|oga)\b/i
+
+/** A Pidgin line Assisa may say: as for English (`sayable`), and no street words. */
+export function sayablePidgin(line: string, question = true): boolean {
+  return sayable(line, question) && !NOT_FOR_A_BANK.test(line)
+}
+
+/** The customer's name is asked the same way on every form. */
+export const PIDGIN_NAME: FieldWording = { question: 'Please, wetin be your full name?', simpler: 'Wetin be your name?' }
+
+/** A question still waiting for (some of) its Pidgin wording. */
+export function needsPidgin(def: FieldDef): boolean {
+  if (def.route === 'staff-only' || !def.question) return false
+  return !def.pcm?.question || !def.pcm.simpler || (!!def.askFor && !def.pcm.askFor)
+}
+
+/** One question's Pidgin wording as written, checked line by line. */
+export function pidginWording(def: FieldDef, raw: unknown): FieldWording {
+  if (!plain(raw)) return {}
+  const out: FieldWording = {}
+  const question = clean(raw.question, 200)
+  const simpler = clean(raw.simpler, 200)
+  const askFor = clean(raw.ask_for, 200)
+  if (sayablePidgin(question)) out.question = question
+  if (sayablePidgin(simpler)) out.simpler = simpler
+  if (def.askFor && sayablePidgin(askFor, false)) out.askFor = askFor
+  return out
+}
+
+/**
+ * The form with the Pidgin wordings written for it (`written`: what came back, by key). Only what is
+ * still missing is filled in, so a staff member's own Pidgin is never replaced; and a question whose
+ * English changed while it was being written (`sent`: the English as sent) is left as it is.
+ */
+export function withPidgin(form: Workflow, written: Record<string, unknown>, sent: Map<string, string | undefined>): { form: Workflow; added: number } {
+  let added = 0
+  const fields = form.fields.map((def) => {
+    if (!needsPidgin(def) || !sent.has(def.key) || sent.get(def.key) !== def.question) return def
+    const got = def.key === 'customerName' ? PIDGIN_NAME : pidginWording(def, written[def.key])
+    const pcm: FieldWording = { ...def.pcm }
+    for (const part of ['question', 'simpler', 'askFor'] as const) {
+      if (!pcm[part] && got[part]) {
+        pcm[part] = got[part]
+        added++
+      }
+    }
+    return Object.keys(pcm).length ? { ...def, pcm } : def
+  })
+  return { form: added ? { ...form, fields } : form, added }
+}
+
 // ── Changes staff make before publishing ──
 
 export type FormEdit =
-  | { key: string; question?: string; simpler?: string; required?: boolean; remove?: true }
+  | { key: string; question?: string; simpler?: string; required?: boolean; remove?: true; pcm?: FieldWording }
   | { name: string }
   | { identityRequired: boolean }
   | { key: string; place: Place }
@@ -554,6 +611,24 @@ export function applyEdit(form: Workflow, edit: unknown): { ok: true; form: Work
     const line = clean(edit[part], 200)
     if (!sayable(line)) return { ok: false, error: 'A question must ask something (with “?”), be at most 25 words, and never mention a PIN, password, BVN or other secret, long numbers or links' }
     def[part] = line
+  }
+  // The Pidgin wording: each line checked like the English; an empty one is taken away (English is used).
+  if ('pcm' in edit) {
+    if (!plain(edit.pcm)) return { ok: false, error: 'The Pidgin wording must be an object' }
+    const pcm: FieldWording = { ...def.pcm }
+    for (const part of ['question', 'simpler', 'askFor'] as const) {
+      if (!(part in edit.pcm)) continue
+      const line = clean(edit.pcm[part], 200)
+      if (!line) {
+        delete pcm[part]
+        continue
+      }
+      if (part === 'askFor' && !def.askFor) return { ok: false, error: 'This question has nothing to say after “yes”' }
+      if (!sayablePidgin(line, part !== 'askFor')) return { ok: false, error: 'A Pidgin question must ask something (with “?”), be at most 25 words, use no street words, and never mention a PIN, password, BVN or other secret, long numbers or links' }
+      pcm[part] = line
+    }
+    if (Object.keys(pcm).length) def.pcm = pcm
+    else delete def.pcm
   }
   if ('required' in edit) {
     if (typeof edit.required !== 'boolean') return { ok: false, error: 'required must be true or false' }

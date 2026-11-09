@@ -4,8 +4,8 @@
 //   POST   /api/forms/read          { files: [{ name, type, data (base64) }] } → 201 { form }
 //                                    Assisa reads the blank form and sets it up, as a draft
 //   GET    /api/forms/:id           → { form }
-//   PATCH  /api/forms/:id           { edit } → { form }   a draft only: a question's wording,
-//                                    whether it's needed, removing it, the name, the identity check
+//   PATCH  /api/forms/:id           { edit } → { form }   a draft only: a question's wording (and
+//                                    its Pidgin), whether it's needed, removing it, the name, the identity check
 //   POST   /api/forms/:id/publish   → { form }   customers can now be helped with it
 //   POST   /api/forms/:id/retire    → { form }   no new requests on it (old ones keep it)
 //   DELETE /api/forms/:id           → { ok }     a draft only
@@ -13,18 +13,22 @@
 //   POST   /api/forms/:id/layout    { layouts: [{ spots, words } | null, one for each page] } → { form }
 //                                    where the lines, boxes and printed words are on each page, found
 //                                    in the browser while Assisa read the form: each answer goes in its box
+//   POST   /api/forms/:id/pidgin    → { form, added }   a draft only: the questions still without a
+//                                    Pidgin wording get one (formPidgin.ts), for customers who choose Pidgin
 //
 // Who may use it: signed-in staff, as for saved requests (requestsAccess in voiceProxy.ts). Demo
 // guests never. Each staff member can have at most READS_PER_DAY forms read a day: reading is paid.
+// Writing the Pidgin is paid too, but small: at most PIDGIN_PER_DAY a day.
 
 import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { layoutFrom } from '../src/features/forms/layout.ts'
-import { applyEdit, normalise } from '../src/features/forms/normalise.ts'
+import { applyEdit, needsPidgin, normalise, withPidgin } from '../src/features/forms/normalise.ts'
 import { costOf, type Usage } from './costs.ts'
 import type { Space } from './demoStats.ts'
 import type { FormReading, FormUsageStore } from './formUsage.ts'
 import type { Counters } from './counters.ts'
+import { pidginAsk, writePidgin, type PidginWritten } from './formPidgin.ts'
 import type { FormRecord, FormStore } from './formStore.ts'
 import { MAX_UPLOAD, readForm, uploadsFrom } from './formReader.ts'
 import { visitorKey } from './guestLimits.ts'
@@ -32,7 +36,8 @@ import { json, readBody } from './http.ts'
 import type { Access } from './requests.ts'
 
 export const READS_PER_DAY = 20
-const ROUTE = /^\/api\/forms(?:\/([^/]+)(?:\/(publish|retire|layout|pages\/(\d{1,2})))?)?\/?$/
+export const PIDGIN_PER_DAY = 60
+const ROUTE = /^\/api\/forms(?:\/([^/]+)(?:\/(publish|retire|layout|pidgin|pages\/(\d{1,2})))?)?\/?$/
 /** Where the lines and boxes are, for every page: a few hundred spots and words a page. */
 const MAX_LAYOUTS = 2_000_000
 
@@ -188,6 +193,55 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
       const placed: FormRecord = { ...record, form: { ...record.form, fields: record.form.fields.map((f) => (places.get(f.key) ? { ...f, place: places.get(f.key) } : f)) } }
       await store.put(placed)
       return json(res, 200, { form: placed })
+    }
+
+    if (step === 'pidgin') {
+      if (method !== 'POST') return json(res, 405, { error: 'POST only' })
+      if (record.status !== 'draft') return json(res, 409, { error: 'A published form can’t be changed. Upload it again for a new version.' })
+      // The questions as kept (never words sent with the request), still without their Pidgin.
+      const wanted = record.form.fields.filter(needsPidgin)
+      if (!wanted.length) return json(res, 200, { form: record, added: 0 })
+      const day = new Date().toISOString().slice(0, 10)
+      const tries = await deps.counters.add(`assisa:forms:pidgin:${day}:${visitorKey(actor.id)}`, 2 * 86_400)
+      if (tries > PIDGIN_PER_DAY) return json(res, 429, { error: 'The questions have been written in Pidgin many times today. Please try again tomorrow.' })
+      const started = Date.now()
+      // The name is asked the same way on every form: nothing to write.
+      const asks = wanted.filter((f) => f.key !== 'customerName').map(pidginAsk)
+      const wrote: PidginWritten = asks.length ? await writePidgin({ key: deps.key, model: deps.model, mock: deps.mock, asks }) : { ok: true, written: {} }
+      // Counted with the readings, a failed one too (it still used what it used).
+      if (asks.length) {
+        void deps.usage
+          ?.add(deps.space ?? 'demo', {
+            at: Date.now(),
+            ok: wrote.ok,
+            step: 'pidgin',
+            name: record.form.name.slice(0, 80),
+            by: who.name.slice(0, 60),
+            pages: 0,
+            model: wrote.usage?.model ?? deps.model,
+            textIn: wrote.usage?.textIn ?? 0,
+            cachedIn: wrote.usage?.textCachedIn ?? 0,
+            textOut: wrote.usage?.textOut ?? 0,
+            dollars: wrote.usage ? costOf(wrote.usage) : undefined,
+            seconds: Math.round((Date.now() - started) / 100) / 10,
+            practice: deps.mock,
+            questions: asks.length,
+            ...(wrote.ok ? {} : { why: wrote.status === 429 ? 'Too many at once' : wrote.usage ? 'No Pidgin in the reply' : 'No reply in time' }),
+          })
+          .catch(() => {})
+      }
+      if (!wrote.ok) {
+        console.info(`[forms] pidgin failed: ${wrote.status} ${wrote.detail?.replace(/\s+/g, ' ').slice(0, 200) ?? ''}`)
+        return json(res, wrote.status, { error: wrote.error })
+      }
+      // The form as it is now: staff may have changed a wording meanwhile, and theirs is kept.
+      const now = (await store.get(id)) ?? record
+      if (now.status !== 'draft') return json(res, 409, { error: 'A published form can’t be changed. Upload it again for a new version.' })
+      const merged = withPidgin(now.form, wrote.written, new Map(wanted.map((f) => [f.key, f.question])))
+      const next: FormRecord = { ...now, form: merged.form, pidgin: { at: Date.now(), model: deps.model, dollars: wrote.usage ? costOf(wrote.usage) : undefined, practice: deps.mock } }
+      await store.put(next)
+      console.info(`[forms] pidgin in ${Date.now() - started} ms: ${merged.added} lines for ${asks.length} questions${deps.mock ? ' (practice)' : ''}`)
+      return json(res, 200, { form: next, added: merged.added })
     }
 
     if (step === 'publish' || step === 'retire') {
