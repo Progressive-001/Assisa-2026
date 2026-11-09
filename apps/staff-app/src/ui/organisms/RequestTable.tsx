@@ -1,7 +1,7 @@
 import { formatMoney, formatTime } from '../../lib/format'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
-import StatusBadge from '../atoms/StatusBadge'
+import RequestBadge from '../atoms/RequestBadge'
 
 /** `loading`: the saved requests are on their way; their rows shimmer meanwhile. */
 export default function RequestTable({ requests, loading = false }: { requests: AssistedRequest[]; loading?: boolean }) {
@@ -44,16 +44,18 @@ export default function RequestTable({ requests, loading = false }: { requests: 
           {requests.map((r) => (
             <tr key={r.id}>
               <td>
-                <button type="button" className="row-link mono-ref" onClick={() => go(r.status === 'draft' ? { name: 'new', id: r.id } : { name: 'request', id: r.id })}>
+                {/* A draft continues with the customer; a kiosk form opens at the desk (the customer filled it on their own). */}
+                <button type="button" className="row-link mono-ref" onClick={() => go(r.status === 'draft' && r.channel !== 'kiosk' ? { name: 'new', id: r.id } : { name: 'request', id: r.id })}>
                   {r.id}
                 </button>
                 {r.example && <span className="tag-example" title="A synthetic example: not a real customer, and not saved">Example</span>}
               </td>
               <td>{r.values.complaintType?.value ?? <span className="muted">Not yet known</span>}</td>
               <td>{r.values.amount ? formatMoney(r.values.amount.value) : '—'}</td>
-              <td><StatusBadge status={r.status} /></td>
+              <td><RequestBadge request={r} /></td>
               {branches && <td>{r.branch}</td>}
-              <td>{r.staffName}</td>
+              {/* From the kiosk: the staff member the customer chose (the kiosk's own sign-in started it). */}
+              <td>{r.channel === 'kiosk' ? <>{r.assignedTo ?? 'Anyone available'} <span className="tag-kiosk">Kiosk</span></> : r.staffName}</td>
               <td>{formatTime(r.createdAt)}</td>
             </tr>
           ))}

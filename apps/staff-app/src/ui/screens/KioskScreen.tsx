@@ -129,7 +129,7 @@ function KioskSetup({ pin, onPin, onStart }: { pin: DesignPin; onPin: (pin: Desi
         <h1>Start the kiosk for {session?.branch}</h1>
         <p>This tablet becomes the branch kiosk. Customers fill their forms here with Assisa on their own, and each form is cleared from the tablet as soon as they finish.</p>
         <ul>
-          <li>Finished forms go to the staff member the customer chose, marked “Waiting for ID check”.</li>
+          <li>Customers choose from the staff on duty today (signed in, and not on a break). Finished forms go to that staff member, marked “Waiting for ID check”.</li>
           <li>To leave the kiosk, a staff member enters their password (the small “Staff” button at the top).</li>
           <li>The kiosk stays signed in for up to a working day, then asks a staff member to sign in again.</li>
         </ul>
@@ -161,9 +161,10 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
   const choices = [WORKFLOW, ...publishedForms(forms)]
   const measure = useVisit('A', stepOf(step, request), { lang, how: howOf(request) })
 
+  // Who is on duty now: read again for each customer, as they choose their language.
   useEffect(() => {
-    if (session) void branchStaff(session).then(setStaffList)
-  }, [session])
+    if (session && (step === 'welcome' || step === 'language')) void branchStaff(session).then(setStaffList)
+  }, [session, step])
 
   /** Back to the welcome, with nothing of this customer left on the screen. */
   const cleanSlate = useCallback(

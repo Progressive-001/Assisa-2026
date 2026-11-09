@@ -1,7 +1,10 @@
+import { useEffect } from 'react'
 import RequestTable from '../organisms/RequestTable'
+import IdQueue from '../organisms/IdQueue'
 import ArrowIcon from '../atoms/ArrowIcon'
 import NewRequestButton from '../molecules/NewRequestButton'
 import { useStore } from '../../app/store'
+import { deskStage, REFRESH_MS } from '../../features/kiosk/desk'
 import type { Status } from '../../types'
 
 const TILES: { label: string; statuses: Status[]; note: string }[] = [
@@ -19,8 +22,14 @@ const greeting = () => {
 
 // PRD v1.2 §11, dashboard.
 export default function DashboardScreen() {
-  const { session, requests, go, saving } = useStore()
+  const { session, requests, go, saving, refresh } = useStore()
   const loading = saving.state === 'loading' && !requests.length
+  // While the dashboard is open, forms finished at the kiosk arrive by themselves.
+  useEffect(() => {
+    void refresh()
+    const t = window.setInterval(() => void refresh(), REFRESH_MS)
+    return () => window.clearInterval(t)
+  }, [refresh])
   const recent = [...requests].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6)
 
   return (
@@ -34,9 +43,12 @@ export default function DashboardScreen() {
         <NewRequestButton className="primary" />
       </header>
 
+      <IdQueue />
+
       <section className="tiles" aria-label="Today at a glance">
         {TILES.map((tile) => {
-          const count = requests.filter((r) => tile.statuses.includes(r.status)).length
+          // A kiosk form the customer confirmed is at the desk (the queue above), not a draft in progress.
+          const count = requests.filter((r) => tile.statuses.includes(r.status) && (deskStage(r) ?? 'at-kiosk') === 'at-kiosk').length
           return (
             <button key={tile.label} type="button" className="tile-stat" onClick={() => go({ name: 'requests' })}>
               <span className="mono">{tile.label.toUpperCase()}</span>

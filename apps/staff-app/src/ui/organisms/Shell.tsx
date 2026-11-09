@@ -4,6 +4,7 @@ import { useVoicePreload } from '../../features/voice/useVoice'
 import ThemeToggle from '../atoms/ThemeToggle'
 import { SaveBanner, SaveIndicator } from '../molecules/SaveState'
 import NewRequestButton from '../molecules/NewRequestButton'
+import DutySwitch from '../molecules/DutySwitch'
 
 /** "A. Johnson" → "AJ". */
 const initials = (name: string) =>
@@ -64,6 +65,7 @@ export default function Shell({ children }: { children: ReactNode }) {
               <span>{session.branch}</span>
               <span className={`staff-tag${session.email ? '' : ' is-demo'}`}>{!session.email ? 'Demo' : session.access === 'manager' ? 'Manager · all branches' : session.role}</span>
             </p>
+            <DutySwitch />
             <button type="button" className="ghost small-btn staff-out" onClick={out}>{confirmOut && atRisk ? 'Sign out anyway' : 'Sign out'}</button>
           </header>
         )}

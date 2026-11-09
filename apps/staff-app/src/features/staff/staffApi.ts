@@ -3,6 +3,7 @@
 
 import type { Staff } from '../../types'
 import { roleLabel, type StaffRole } from './access'
+import { isKioskPath } from '../kiosk/kiosk'
 
 type Account = { email: string; name: string; branch: string; role: StaffRole }
 
@@ -43,7 +44,8 @@ export async function signInWithPassword(email: string, password: string): Promi
     const res = await fetch('/api/staff/sign-in', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      // On the kiosk's tablet, signing in doesn't put this staff member on duty (server/staffDuty.ts).
+      body: JSON.stringify({ email, password, ...(isKioskPath() ? { kiosk: true } : {}) }),
     })
     const data = (await res.json().catch(() => ({}))) as { staff?: Account; error?: string }
     if (res.ok && data.staff) return { ok: true, staff: staffFromAccount(data.staff) }

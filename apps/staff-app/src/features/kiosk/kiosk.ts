@@ -3,8 +3,8 @@
 // on the tablet and starts it; from then on it shows only the kiosk, and nothing a customer enters
 // stays on it after they finish (or walk away).
 
-import { STAFF } from '../../data/workflow'
 import type { Staff } from '../../types'
+import { staffHeaders } from '../staff/duty'
 
 /** The kiosk lives at …/kiosk. */
 export const isKioskPath = (path = typeof window === 'undefined' ? '' : window.location.pathname) => /\/kiosk\/?$/.test(path)
@@ -30,12 +30,12 @@ export const KEEP_ALIVE_MS = 4 * 60_000
 /** A staff member the customer can choose ("Who is attending to you today?"). */
 export type KioskStaff = { name: string }
 
-/** The staff at the kiosk's branch: from the server with staff accounts (names only), or the demo
- *  staff without. Empty if they can't be read: the customer then sees "Anyone available" only. */
+/** The staff on duty now at the kiosk's branch (names only), from the server: those who signed in
+ *  today and haven't switched to "On a break" (server/staffDuty.ts). Empty if nobody is, or they
+ *  can't be read: the customer then sees "Anyone available" only. */
 export async function branchStaff(session: Staff): Promise<KioskStaff[]> {
-  if (!session.email) return STAFF.filter((s) => s.branch === session.branch).map((s) => ({ name: s.name }))
   try {
-    const res = await fetch('/api/staff/branch', { cache: 'no-store' })
+    const res = await fetch('/api/staff/branch', { headers: staffHeaders(session), cache: 'no-store' })
     if (!res.ok) return []
     const data = (await res.json()) as { staff?: unknown }
     return Array.isArray(data.staff) ? data.staff.filter((s): s is KioskStaff => !!s && typeof (s as KioskStaff).name === 'string') : []

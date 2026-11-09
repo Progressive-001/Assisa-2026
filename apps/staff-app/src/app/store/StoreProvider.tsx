@@ -6,13 +6,15 @@ import { KEEP_ALIVE_MS, setKiosk } from '../../features/kiosk/kiosk'
 import { interpret, wantsAI } from '../../features/assistant/interpret'
 import { redact } from '../../features/assistant/understand'
 import { needsCheck } from '../../features/request/fields'
-import { addAudit, addMessages, applyIdentity, applyTurn, resolveIdentity, withValue } from '../../features/request/requestOps'
+import { addAudit, addMessages, applyIdentity, applyTurn, deskIdentity, resolveIdentity, withValue } from '../../features/request/requestOps'
+import { takeOver } from '../../features/kiosk/desk'
+import { sendDuty } from '../../features/staff/duty'
 import { StoreContext, TIMEOUT_MS, type SaveStatus, type Store, type View } from './index'
 import type { AssistedRequest, Staff } from '../../types'
 import { setGuest } from '../../features/guest/guest'
 import { visibleRequests } from '../../features/staff/access'
 import { fetchMe, signOutOnServer } from '../../features/staff/staffApi'
-import { changeBetween, changeRequest, createRequest, discardRequest, loadRequests, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
+import { changeBetween, changeRequest, createRequest, discardRequest, loadRequests, mergeSaved, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
 import { lines, speaking, type Language } from '../../features/language/lines'
 
 /** Every line Assisa says. */
@@ -32,6 +34,8 @@ const RETRY_MS = [2000, 5000, 15000, 30000, 60000]
 /** The parts of a request set when it is started, sent again if the server already has it. */
 const FIXED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'idempotencyKey'] as const
 const NOT_SAVING: SaveStatus = { state: 'off', savedIds: new Set(), unsaved: 0, savedAt: 0 }
+/** The most requests the server lists at once (server/requests.ts). */
+const MAX_LIST = 500
 
 export function StoreProvider({ children, guest = false, kiosk = false }: {
   children: ReactNode
@@ -46,6 +50,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
   const [view, setView] = useState<View>({ name: 'dashboard' })
   const [notice, setNotice] = useState<string | null>(null)
   const [remaining, setRemaining] = useState(TIMEOUT_MS)
+  const [duty, setDutyState] = useState<boolean | undefined>(undefined)
   const lastActive = useRef(0)
 
   // A staff account's session lives on the server too (an httpOnly cookie): it is told of activity
@@ -74,6 +79,8 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
   const retryTimer = useRef(0)
   /** The latest `flush`, for the retry timer it sets for itself. */
   const flushRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true))
+  /** Saves finished so far: a refresh that overlapped one is set aside (it may be out of date). */
+  const saves = useRef(0)
 
   /** How many requests have changes the server doesn't have yet. */
   const unsavedIn = useCallback(
@@ -126,6 +133,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
         else throw e
       }
     }
+    saves.current += 1
     return refused.current.size === 0
   }, [])
 
@@ -249,6 +257,15 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
       void flush()
       // The institution's forms (published ones are offered for new requests).
       if (!guest) void loadForms(staff).catch(() => {})
+      // Signed in at the desk: on duty, so the kiosk offers them (not on the kiosk's own tablet). A
+      // staff account's sign-in already counts on the server; this only asks (and keeps "On a break"
+      // after a reload). The demo sign-in has no server session, so it says so itself.
+      setDutyState(undefined)
+      if (!guest && !kiosk) {
+        void sendDuty(staff, staff.email ? undefined : true).then((on) => {
+          if (staffRef.current === staff) setDutyState(on)
+        })
+      }
     },
     [flush, guest, kiosk],
   )
@@ -267,6 +284,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
       setView({ name: 'dashboard' })
       setNotice(reason ?? 'Signed out.')
       setSaving(NOT_SAVING)
+      setDutyState(undefined)
       clearForms()
       window.speechSynthesis?.cancel()
       if (!staff || guest || !wasLoaded) {
@@ -387,7 +405,9 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
   const say = useCallback<Store['say']>((id, text) => update(id, (r) => addMessages(r, 'assistant', [text])), [update])
 
   const identity = useCallback<Store['identity']>(
-    (id, state, ref, profile) => update(id, (r) => applyIdentity(r, state, ref, profile)),
+    // A form confirmed at the kiosk: checked at the desk, and the conversation stays as it ended.
+    (id, state, ref, profile) =>
+      update(id, (r) => (r.channel === 'kiosk' && r.phase === 'confirmed' ? deskIdentity(r, state, staffRef.current?.name ?? r.staffName, ref, profile) : applyIdentity(r, state, ref, profile))),
     [update],
   )
 
@@ -481,7 +501,8 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
       values: {},
       version: 0,
       confirmedVersion: null,
-      handoff: 'sandbox',
+      // At the desk, the staff member prints it for the customer to sign.
+      handoff: 'print',
       ...(language === 'pcm' ? { language } : {}),
       channel: 'kiosk',
       ...(staff ? { assignedTo: staff } : {}),
@@ -525,6 +546,47 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
     setRequests((all) => all.filter((x) => !gone.includes(x.id)))
   }, [kiosk, saving])
 
+  // ── The desk ──
+  const take = useCallback<Store['take']>((id) => update(id, (r) => takeOver(r, staffRef.current?.name ?? '')), [update])
+
+  const setDuty = useCallback<Store['setDuty']>((on) => {
+    const staff = staffRef.current
+    if (!staff) return
+    setDutyState(on) // at once; put back if the server didn't take it
+    void sendDuty(staff, on).then((now) => {
+      if (staffRef.current === staff) setDutyState(now ?? !on)
+    })
+  }, [])
+
+  /** What others saved meanwhile (forms finished at the kiosk): requests with changes not saved yet
+   *  on this screen stay as they are; the rest are brought up to date, new ones added, and those no
+   *  longer on the server (a draft discarded at the kiosk) removed. */
+  const refresh = useCallback(async (): Promise<boolean> => {
+    const staff = staffRef.current
+    if (!staff || guest || kiosk || !loaded.current || running.current) return false
+    const before = saves.current
+    let got: Awaited<ReturnType<typeof loadRequests>>
+    try {
+      got = await loadRequests(staff)
+    } catch {
+      return false
+    }
+    // Signed out, or saved meanwhile: this answer may be out of date (the next one won't be).
+    if (staffRef.current !== staff || running.current || saves.current !== before) return false
+    storage.current = got.storage
+    const here = latest.current
+    // Fewer than the most it lists: a request missing from it is gone from the server.
+    const merged = mergeSaved(here, got.requests, onServer.current, got.requests.length < MAX_LIST, toDiscard.current)
+    // Only if nothing changed on this screen meanwhile (then the next refresh brings it). What the
+    // server has moves with what is shown, so nothing is sent back to it that it didn't change.
+    setRequests((all) => {
+      if (all !== here) return all
+      onServer.current = merged.saved
+      return merged.requests
+    })
+    return true
+  }, [guest, kiosk])
+
   // A guest starts straight away with one new request.
   useEffect(() => {
     if (!guest) return
@@ -554,8 +616,8 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
   const forms = useForms().records
 
   const value = useMemo<Store>(
-    () => ({ session, signIn, signOut, notice, requests: scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave }),
-    [session, signIn, signOut, notice, scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave],
+    () => ({ session, signIn, signOut, notice, requests: scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave, refresh, take, duty, setDuty }),
+    [session, signIn, signOut, notice, scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave, refresh, take, duty, setDuty],
   )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

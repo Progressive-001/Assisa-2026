@@ -17,7 +17,8 @@ import { DEFAULT_FORM_MODEL } from './formReader.ts'
 import { formStoreFromEnv, memoryFormStore, type FormStore } from './formStore.ts'
 import { formUsageFromEnv, formUsageReport, memoryFormUsage, type FormUsageStore } from './formUsage.ts'
 import { checkKioskEvent, MAX_KIOSK_EVENT, noteKioskEvent } from './kioskStats.ts'
-import { WORKFLOW } from '../src/data/workflow.ts'
+import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
+import { dutyStoreFromEnv, handleDuty, isDutyPath, markOnDuty, memoryDutyStore, type DutyStore, type Rostered } from './staffDuty.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice, PIDGIN_STYLE } from './voiceProfile.ts'
@@ -35,6 +36,7 @@ import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/v
 //   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
 //   /api/requests…          the staff console's saved requests and their history (see requests.ts)
 //   POST /api/kiosk/event   the branch kiosk's A/B counts (no content; see kioskStats.ts)
+//   /api/staff/branch, /duty  who is on duty, for the branch kiosk's staff list (see staffDuty.ts)
 //
 // The same handler runs inside the Vite dev and preview servers (voiceProxy) and, once deployed, as
 // one Vercel Function (server/vercel.ts). A pilot needs the same endpoints in the bank-approved
@@ -75,6 +77,8 @@ export type VoiceKeys = {
   staff?: StaffAuth
   /** Where the staff console's requests are kept: Upstash when connected, else memory (requestStore.ts). */
   requestStore?: RequestStore
+  /** Who is on duty today, for the kiosk's staff list: Upstash when connected, else memory (staffDuty.ts). */
+  dutyStore?: DutyStore
   /** The key for visitors' one-way codes (VISITOR_SECRET, else the Upstash token; guestLimits.ts). */
   visitorSecret?: string
   /** The institution's forms, read from uploads (formStore.ts): Upstash when connected, else memory. */
@@ -104,6 +108,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     feedbackStore: feedbackStoreFromEnv(env),
     staff: staffAuthFromEnv(env),
     requestStore: requestStoreFromEnv(env),
+    dutyStore: dutyStoreFromEnv(env),
     visitorSecret: visitorSecretFrom(env),
     formStore: formStoreFromEnv(env),
     formUsage: formUsageFromEnv(env),
@@ -593,6 +598,10 @@ export function apiHandler(keys: VoiceKeys) {
   const requestStore = keys.requestStore ?? memoryRequestStore()
   const formStore = keys.formStore ?? memoryFormStore()
   const formUsage = keys.formUsage ?? memoryFormUsage()
+  const dutyStore = keys.dutyStore ?? memoryDutyStore()
+  /** The staff at a branch: its staff accounts, or the demo staff without them. */
+  const roster = (branch: string): Rostered[] =>
+    keys.staff ? keys.staff.accounts.filter((a) => a.branch === branch).map((a) => ({ id: a.email, name: a.name })) : STAFF.filter((s) => s.branch === branch).map((s) => ({ id: s.id, name: s.name }))
   /** A form's details, for checking saved requests: the complaint form's, or a published form's. */
   const formKeys: FormKeys = async (id, forNew) => {
     if (id === WORKFLOW.id) return FIELD_KEYS
@@ -622,8 +631,15 @@ export function apiHandler(keys: VoiceKeys) {
       return void handleFeedback(keys.contact, counters, !!keys.mock, req, res, keep).catch(fail(res))
     }
     // Staff sign-in, sign-out and "who am I" (staffAuth.ts).
-    const staffRoute = handleStaffAuth(keys.staff, counters, url, req, res)
+    // Signing in counts as being on duty today (staffDuty.ts).
+    const staffRoute = handleStaffAuth(keys.staff, counters, url, req, res, (account) => markOnDuty(dutyStore, account.email))
     if (staffRoute) return void staffRoute.catch(fail(res))
+    // Who is on duty: the kiosk's "Who is attending to you today?", and each staff member's switch.
+    if (isDutyPath(url)) {
+      return void requestsAccess(keys, counters, req)
+        .then((access) => handleDuty(dutyStore, roster, access, req, res, url))
+        .catch(fail(res))
+    }
     // The deployed staff console asks for its passcode first (see staffAllowed).
     if (url === '/api/staff/check') {
       return void staffAllowed(keys, counters, req)

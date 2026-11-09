@@ -113,20 +113,22 @@ export function opening(): Turn {
   }
 }
 
-function afterChoice(choice: NoticeChoice): Pick<Turn, 'say' | 'phase'> {
+function afterChoice(choice: NoticeChoice, atKiosk = false): Pick<Turn, 'say' | 'phase'> {
   const how =
     choice === 'voice-or-text' ? L.choseVoice :
     choice === 'text-touch' ? L.choseText :
     L.choseStaff
-  // The safety notice, once the customer has chosen how to continue.
-  return { say: [how, L.safety, L.askName], phase: 'name' }
+  // The safety notice, once the customer has chosen how to continue. At the kiosk nobody is beside
+  // them: their ID is checked at the desk afterwards.
+  return { say: [how, atKiosk ? L.kioskSafety : L.safety, L.askName], phase: 'name' }
 }
 
 /** The start at the branch kiosk: the customer already chose the form, the staff member attending to
  *  them and speak or type on the kiosk's screens, so Assisa greets them, names both, gives the
- *  safety notice and asks their name. `met`: she already said who she is (Design B's welcome). */
+ *  safety notice (the kiosk's: the ID is checked at the desk) and asks their name. `met`: she
+ *  already said who she is (Design B's welcome). */
 export function kioskStart(choice: 'voice-or-text' | 'text-touch', form: Workflow, staff?: string, met = false): Turn {
-  const next = afterChoice(choice)
+  const next = afterChoice(choice, true)
   const v = { form: formTitle(form), staff: staff || L.kioskAnyone }
   return { say: [met ? L.kioskHelloAgain(v) : L.kioskHello(v), ...next.say], phase: next.phase, notice: choice }
 }
@@ -212,7 +214,8 @@ function offTheForm(request: AssistedRequest, form: Workflow): Pick<Turn, 'say' 
     : request.phase === 'readback' ? L.isEverythingCorrect
     : request.phase === 'correct' ? L.whichToCorrect
     : ''
-  return { say: [times >= 2 ? `${L.offTopic} ${L.offTopicStaff}` : L.offTopic, again].filter(Boolean), phase: request.phase, asking }
+  const help = request.channel === 'kiosk' ? L.kioskOffTopicStaff : L.offTopicStaff
+  return { say: [times >= 2 ? `${L.offTopic} ${help}` : L.offTopic, again].filter(Boolean), phase: request.phase, asking }
 }
 
 /** A question as asked in the conversation's language: the complaint form's own questions have a
@@ -551,7 +554,7 @@ export function respond(request: AssistedRequest, raw: string, ai?: Interpretati
   const passing = doubtful && (turn.values ?? []).some((u) => field(formOf(request), u.key)?.kind === 'money' && !plainAmount(raw))
   if (!doubtful || (!tookNothing && !passing)) return spellBack(request, { ...turn, unclear: 0 }, how)
   const unclear = (request.unclearHeard ?? 0) + 1
-  return { say: [unclear >= 2 ? L.unclearOffer({ guest: isGuest() }) : L.unclear], phase: request.phase, asking: request.asking, unclear }
+  return { say: [unclear >= 2 ? L.unclearOffer({ guest: isGuest() || request.channel === 'kiosk' }) : L.unclear], phase: request.phase, asking: request.asking, unclear }
 }
 
 /**

@@ -285,6 +285,10 @@ export const EN = {
   /** The start at the kiosk: the customer chose the form and the staff member on its screens. */
   kioskHello: (v: { form: string; staff: string }) => `Hello, I’m Assisa, the bank’s digital assistant. I’ll help you fill in your ${v.form} for ${v.staff}.`,
   kioskAnyone: 'the next available staff member',
+  /** The safety notice at the kiosk: nobody is beside the customer; their ID is checked at the desk. */
+  kioskSafety: 'Before we begin, never share your PIN, password, OTP, BVN or NIN with me. The staff member at the desk will check your ID afterwards.',
+  /** At the kiosk, from the third message off the form: help is at the desk, not beside them. */
+  kioskOffTopicStaff: 'If you need anything else, please ask at the desk.',
   kioskConfirmed: (v: { to: string }) => `Thank you for confirming${v.to}. Your reference number is on the screen. Please take it to the desk with your ID.`,
   kioskWelcome: 'Need to fill a form?',
   kioskTap: 'Tap to start',
