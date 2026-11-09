@@ -18,9 +18,10 @@ export function choicesSaid(r: AssistedRequest, id: number): string {
   const replies = quickReplies(r).filter((x) => !isGuest() || !/staff|paper/i.test(x))
   const options = r.phase === 'ask' && r.asking?.mode === 'ask' && replies.length >= 2 ? replies : r.phase === 'correct' ? replies.slice(1) : []
   if (options.length < 2) return ''
-  // Already said in the question ("Was it a transfer, a card payment… or something else?").
+  // Already said in the question ("Was it a transfer, a card payment… or something else?"). Two
+  // answers that don't fit are always offered aloud as the two to choose between.
   const said = last.text.toLowerCase()
-  if (options.filter((o) => said.includes(o.toLowerCase())).length >= options.length - 1) return ''
+  if (!r.asking?.clash && options.filter((o) => said.includes(o.toLowerCase())).length >= options.length - 1) return ''
   const list = L.orList({ items: options })
   return r.phase === 'correct' ? L.hintOptions({ options: list }) : L.choicesAre({ options: list })
 }

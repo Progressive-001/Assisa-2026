@@ -7,7 +7,7 @@ import VoiceAudition from './VoiceAudition'
 import GuestAvatar from '../atoms/GuestAvatar'
 import ScrollRail from '../atoms/ScrollRail'
 import VoiceSettings from './VoiceSettings'
-import { awaitingCustomer, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
+import { awaitingCustomer, heardNothing, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
 import { isGuest } from '../../features/guest/guest'
 import { isKiosk } from '../../features/kiosk/kiosk'
 import { keepable } from '../../features/voice/keepable'
@@ -203,7 +203,9 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
     const recent = latest.current.chat.filter((m) => m.from === 'assistant').slice(-5).map(spokenText)
     const doubted = !!how && (how.focus === 'unsure' || how.overlap)
     const echoed = recent.some((line, i) => (doubted && isEcho(said, line)) || (i < recent.length - 1 && wordForWord(said, line)))
-    if (echoed) {
+    // A word or two from a doubtful voice that answers nothing ("Thank you." heard in a quiet room):
+    // the same, rather than "Sorry, I didn't catch that" before the customer has spoken.
+    if (echoed || heardNothing(latest.current, said, { spoken: true, heard: how })) {
       paused.current?.settle('resume')
       if (!revealing.current && !voice.earsOpen()) listenNow()
       return

@@ -286,6 +286,9 @@ export function complaintTypeIn(text: string): Guess | undefined {
 export const outcomeUnclear = (text: string) =>
   /\bwent through\b.*\b(but|still)\b|\bbalance\b.*\b(did ?n[o']?t|didn’t|did not|has ?n[o']?t|hasn’t|not) (change|reduce|move|go down)\b|\bstill (show|showing|shows|in|reflect\w*)\b.*\bbalance\b|\bbalance\b.*\b(still|same|has ?n[o']?t (changed|reduced|moved)|didn'?t (change|reduce))\b|\b(was ?n[o']?t|not|never) (debited|deducted|charged)\b|\b(pending|processing)\b/i.test(text)
 
+/** A transfer that failed: "it didn't go through", "it wasn't successful", Pidgin "e no go through". */
+const FAILED = /\b(?:did ?n[o']?t|didn’t|did not|never|no)\s+go\s+through\b|\b(?:not successful|unsuccessful|was ?n[o']?t successful|wasn’t successful|fail(?:ed|s)?)\b/i
+
 /** Understand ordinary complaint details from already-redacted words. Never invents a value. */
 export function understand(redactedText: string, today = new Date()): Understanding {
   const out: Understanding = {}
@@ -300,6 +303,11 @@ export function understand(redactedText: string, today = new Date()): Understand
   else if (out.complaintType?.value === 'ATM debited, no cash') out.channel = { value: 'ATM', confidence: 0.85 }
   const txnType = TXN_TYPES.find((t) => t.re.test(redactedText))
   if (txnType) out.txnType = { value: txnType.value, confidence: 0.9 }
+  // "I made a transfer and it didn't go through": most likely a transfer that didn't reach the
+  // person, but not said outright (did the money leave?), so Assisa checks it with the customer.
+  if (!out.complaintType && out.txnType?.value === 'Transfer' && FAILED.test(redactedText) && !outcomeUnclear(redactedText)) {
+    out.complaintType = { value: 'Transfer not received', confidence: 0.6 }
+  }
   const resolution = RESOLUTIONS.find((r) => r.re.test(redactedText))
   if (resolution) out.resolution = { value: resolution.value, confidence: 0.9 }
   // Details the customer volunteers, so they are not asked for again.

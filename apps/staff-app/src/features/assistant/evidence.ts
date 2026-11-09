@@ -13,7 +13,8 @@ import { amountIn, complaintTypeIn, date, digitWords, type Understanding } from 
 /** The AI's suggested reply, if it is safe to say: short, about nothing secret, with no numbers,
  *  links or promises. Assisa's rules still decide what happens next; this only words the moment. */
 export function safeReply(reply?: string | null): string | undefined {
-  const r = reply?.replace(/\s+/g, ' ').trim()
+  // A dash ("No worries — I was asking…") reads oddly and is said with a jolt: a comma instead.
+  const r = reply?.replace(/\s*[—–]\s*|\s+-\s+/g, ', ').replace(/^[,\s]+|[,\s]+$/g, '').replace(/,\s*([.?!])/g, '$1').replace(/\s+/g, ' ').trim()
   if (!r || r.length > 320) return undefined
   if (/\b(pin|password|passcode|otp|bvn|nin|cvv|card number|token)\b/i.test(r)) return undefined
   if (/\d{4,}|https?:|www\.|@/i.test(r)) return undefined

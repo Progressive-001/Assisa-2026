@@ -121,6 +121,37 @@ export const EN = {
   emailChanged: 'Thank you, I’ve changed your email address.',
   spellBack: (v: { spelled: string; box: boolean }) => `Let me spell it back, so you can check: ${v.spelled}. Is that right?${v.box ? ' If not, please correct it in the box below.' : ''}`,
 
+  // ── Answers that don't fit together ─────────────────────────────────
+  /** An answer as said in "You said it was …": "a transfer", "on the mobile app". */
+  saidAs: {
+    Transfer: 'a transfer',
+    'Card payment': 'a card payment',
+    'ATM withdrawal': 'an ATM withdrawal',
+    'Bill or airtime payment': 'a bill or airtime payment',
+    'Mobile app': 'on the mobile app',
+    'Internet banking': 'on internet banking',
+    USSD: 'with a USSD code',
+    ATM: 'at an ATM',
+    'POS terminal': 'at a POS terminal',
+    Branch: 'at a branch',
+    'Unrecognised debit': 'a debit you don’t recognise',
+    'Debited twice': 'a double debit',
+    'Transfer not received': 'a transfer that didn’t reach the person',
+    'ATM debited, no cash': 'cash that an ATM didn’t pay out',
+  } as Record<string, string>,
+  /** What an answer is for, in "“ATM debited, no cash” is for …". */
+  isFor: {
+    'ATM debited, no cash': 'cash that an ATM didn’t pay out',
+    'Transfer not received': 'a transfer that didn’t reach the person',
+    'ATM withdrawal': 'taking out cash at an ATM',
+  } as Record<string, string>,
+  /** Two answers that can't both be right: say what doesn't fit, and ask which one is right. */
+  clash: (v: { known: string; said: string; means?: string }) =>
+    v.means ? `You said it was ${v.known}, but “${v.said}” is for ${v.means}. Which one is right?` : `You said it was ${v.known}, but that doesn’t fit with “${v.said}”. Which one is right?`,
+  clashAgain: 'Sorry, which one is right? You can tap one of the two answers below, or tell me in your own words.',
+  /** The customer chose: what it was, and whether the other detail was put right to match. */
+  clashSettled: (v: { what: string; changed: boolean }) => `Thank you. So it was ${v.what}.${v.changed ? ' I’ve changed that on the form.' : ''}`,
+
   // ── Acknowledging an answer ─────────────────────────────────────────
   // `opener` is `okay` or `thanks`, for a little variation.
   notedResolution: (v: { opener: string; shown: string }) => `${v.opener} I’ll note that you’d like the bank to ${v.shown}.`,
