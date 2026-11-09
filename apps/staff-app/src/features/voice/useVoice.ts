@@ -154,7 +154,7 @@ export function useVoice() {
 
   /** Record one answer from the microphone, then turn it into text with `toText`. */
   const listenRecorded = useCallback(
-    (onFinal: OnHeard, toText: (audio: Float32Array) => Promise<string>, onUnavailable?: (why: ListeningUnavailable['why']) => void, patient = false, along?: Along) => {
+    (onFinal: OnHeard, toText: (audio: Float32Array) => Promise<string>, onUnavailable?: (why: ListeningUnavailable['why']) => void, patient = false, along?: Along, onQuiet?: () => void) => {
       // Spelled details (emails, digits) come with pauses: wait longer before deciding the customer has finished.
       const recording = recordAnswer({
         onSpeechStart: () => {
@@ -174,7 +174,8 @@ export function useVoice() {
         .then(async (turn) => {
           setHearing(false)
           if (stopEars.current === recording.stop) stopEars.current = null
-          if (!turn) return along?.onNothing?.()
+          // Nobody spoke: say so (the chat decides whether to listen on, or rest).
+          if (!turn) return along?.onNothing ? along.onNothing() : onQuiet?.()
           setInterim(UNDERSTANDING)
           const text = cleanTranscript(await toText(turn.audio))
           if (text) {
@@ -245,8 +246,9 @@ export function useVoice() {
   /** The microphone is open (listening, or waiting for the customer to cut in). */
   const earsOpen = useCallback(() => !!stopEars.current, [])
 
+  /** Listen for one answer. `onQuiet`: nobody spoke before listening gave up (recorded listening). */
   const listen = useCallback(
-    (onFinal: OnHeard, hint?: ListenOptions) => {
+    (onFinal: OnHeard, hint?: ListenOptions, onQuiet?: () => void) => {
       hush() // never listen to ourselves
       stopEars.current?.()
       setError(null)
@@ -264,6 +266,8 @@ export function useVoice() {
               setError(listeningPaused(why))
             },
             !!hint?.patient,
+            undefined,
+            onQuiet,
           )
         }
         // Not set up: the browser's listening instead.
@@ -283,7 +287,7 @@ export function useVoice() {
         )
         return
       }
-      listenRecorded(onFinal, transcribe, undefined, !!hint?.patient)
+      listenRecorded(onFinal, transcribe, undefined, !!hint?.patient, undefined, onQuiet)
     },
     [hush, listenBrowser, listenRecorded],
   )

@@ -156,6 +156,11 @@ export const EN = {
   liveTapToTalk: 'Tap your picture to talk',
   liveWaiting: 'Please wait…',
   liveMuted: 'Microphone off: tap the microphone icon to talk again',
+  /** Nobody spoke for a while: listening rests by itself (not muted by the customer). */
+  liveResting: 'Listening paused: tap your picture to talk',
+  listeningRested: 'I’ll stop listening for now, so I don’t pick up other people nearby. Tap your picture when you’re ready to talk.',
+  /** Points at the microphone beside the typing box while Assisa explains it. */
+  micTag: 'Mute',
   /** The microphone beside the typing box: its name on hover. */
   mute: 'Mute: Assisa stops listening',
   unmute: 'Unmute: Assisa listens again',

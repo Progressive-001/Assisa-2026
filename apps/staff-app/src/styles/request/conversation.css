@@ -735,6 +735,18 @@
   width: 13px;
   height: 13px;
 }
+/* Resting: nobody spoke for a while, so listening paused by itself. Calm, with a pause sign. */
+.turn-line.is-resting .tl-assisa {
+  opacity: 0.6;
+}
+.turn-line.is-resting .tl-you {
+  box-shadow: inset 0 0 0 2px var(--cust-border);
+}
+.tl-badge.is-pause {
+  color: var(--cust-text);
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--cust-surface), inset 0 0 0 1.5px var(--cust-border);
+}
 @keyframes tlBreathe {
   50% {
     scale: 1.06;
@@ -801,8 +813,60 @@
   opacity: 1;
   translate: 0 0;
 }
+/* "This one": while Assisa explains the microphone, it glows lime, sound waves ripple out of it, and
+   a small tag above names it. It settles a few seconds after she finishes. */
+.mic-mute.is-pointed {
+  color: #08090a;
+  background: var(--cust-primary);
+  box-shadow: inset 0 0 0 2px #08090a;
+  animation: micRipple 1.4s ease-out infinite;
+}
+.mic-mute.is-pointed::after {
+  opacity: 0;
+}
+@keyframes micRipple {
+  0% {
+    box-shadow: inset 0 0 0 2px #08090a, 0 0 0 0 rgba(185, 201, 15, 0.55), 0 0 0 0 rgba(185, 201, 15, 0.35);
+  }
+  100% {
+    box-shadow: inset 0 0 0 2px #08090a, 0 0 0 10px rgba(185, 201, 15, 0), 0 0 0 20px rgba(185, 201, 15, 0);
+  }
+}
+.mic-tag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  z-index: 2;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: #08090a;
+  color: var(--cust-primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  translate: -50% 0;
+  pointer-events: none;
+  animation: micTagIn 300ms ease-out;
+}
+.mic-tag::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  border: 6px solid transparent;
+  border-top-color: #08090a;
+  translate: -50% 0;
+}
+@keyframes micTagIn {
+  from {
+    opacity: 0;
+    translate: -50% 6px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .turn-line.is-listening .tl-you {
+  .turn-line.is-listening .tl-you,
+  .mic-mute.is-pointed,
+  .mic-tag {
     animation: none;
   }
 }

@@ -11,6 +11,7 @@ import { awaitingCustomer, listeningHint, micAllowed, quickReplies, readbackCard
 import { isGuest } from '../../features/guest/guest'
 import { keepable } from '../../features/voice/keepable'
 import { isEcho, wordForWord } from '../../features/voice/echo'
+import { restDue } from '../../features/voice/rest'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
 import TurnLine, { type LiveState } from '../atoms/TurnLine'
@@ -47,7 +48,7 @@ function Speaker({ from, talking }: { from: Who; talking: boolean }) {
 export type Outbox = { text: string; id: number }
 
 export default function ChatPanel({ request, locked = false, outbox }: { request: AssistedRequest; /** No more answers (a guest's demo is over). */ locked?: boolean; outbox?: Outbox }) {
-  const { converse } = useStore()
+  const { converse, say } = useStore()
   const voice = useVoice()
   const voiceSettings = useVoiceSettings()
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -86,6 +87,16 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
   const [muted, setMuted] = useState(false)
   const mutedRef = useRef(muted)
   mutedRef.current = muted
+  // Resting: nobody spoke for a while, so listening paused by itself (rest.ts). A tap wakes it.
+  const [resting, setResting] = useState(false)
+  const restingRef = useRef(false)
+  /** When either side last said something (Assisa's latest line, or the customer's words). */
+  const lastActivity = useRef(0)
+  const touchListening = () => {
+    lastActivity.current = Date.now()
+  }
+  // "This one": the microphone beside the typing box lights up while Assisa explains it.
+  const [pointMic, setPointMic] = useState(false)
   // Assisa remembers this customer's voice for this conversation only, and forgets it after.
   useEffect(() => {
     focusOn(request.id)
@@ -146,9 +157,26 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
     voice.hush()
   }
 
+  /** Listening paused by itself; it starts again from now. */
+  const wake = () => {
+    restingRef.current = false
+    setResting(false)
+    touchListening()
+  }
+  /** Nobody spoke for a while: stop listening, and say so once. */
+  const rest = () => {
+    if (restingRef.current) return
+    restingRef.current = true
+    setResting(true)
+    voice.stop()
+    say(latest.current.id, linesFor(latest.current.language).listeningRested)
+  }
+
   const send = (value: string) => {
     const clean = value.trim()
     if (!clean || !waiting) return
+    if (restingRef.current) wake()
+    touchListening()
     cutIn()
     voice.stop()
     converse(request.id, clean)
@@ -180,11 +208,22 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
       return
     }
     // Words came through: it was the customer cutting in. The rest of what she was saying is shown as text.
+    touchListening()
     if (paused.current) cutIn()
     converse(latest.current.id, said, true, how)
   }
   const listenNow = () => {
-    if (!mutedRef.current) voice.listen(heard, listeningHint(latest.current))
+    if (mutedRef.current || restingRef.current) return
+    // Nobody has spoken for a while: rest instead of listening on (rest.ts).
+    if (restDue(lastActivity.current)) return rest()
+    const chatThen = latest.current.chat.length
+    voice.listen(heard, listeningHint(latest.current), () => {
+      // Nobody spoke before listening gave up: listen on, until it is time to rest. Not if anything
+      // happened meanwhile (they typed or tapped, Assisa spoke, or listening was stopped on purpose).
+      const r = latest.current
+      if (!alive.current || lockedRef.current || mutedRef.current || restingRef.current || revealing.current || r.pending || r.chat.length !== chatThen || !micAllowed(r.phase) || voice.earsOpen()) return
+      listenNow()
+    })
   }
   /** What Assisa says for a message: the message, then any choices to tap, said aloud. */
   const spokenText = (m: { id: number; text: string }) => `${m.text} ${choicesSaid(latest.current, m.id)}`.trim()
@@ -209,7 +248,7 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
       // With OpenAI or private listening, the customer can cut in while Assisa is talking.
       const listenAlong = () => {
         const r = latest.current
-        if (lockedRef.current || mutedRef.current || !soundRef.current || !listensBy(r) || !micAllowed(r.phase) || voice.earsOpen()) return
+        if (lockedRef.current || mutedRef.current || restingRef.current || !soundRef.current || !listensBy(r) || !micAllowed(r.phase) || voice.earsOpen()) return
         voice.listenAlong(heard, listeningHint(r), {
           talking: () => revealing.current,
           onCutIn: () => {
@@ -229,6 +268,12 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
           const next = latest.current.chat.find((m) => m.from === 'assistant' && m.id > shownRef.current)
           if (!next) break
           revealedAny = true
+          const said = linesFor(latest.current.language)
+          // A new line from Assisa starts the wait for an answer again (not her own "resting" line).
+          if (next.text !== said.listeningRested) touchListening()
+          // "This one": while she explains the microphone, it lights up beside the typing box.
+          const pointing = next.text === said.choseVoice
+          if (pointing) setPointMic(true)
           listenAlong()
           const silent = !soundRef.current || next.id <= silentUpTo.current
           // Premium voice: start preparing this and the next couple of messages now, in parallel.
@@ -286,6 +331,8 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
           } else {
             reveal(next.id)
           }
+          // The microphone settles a few seconds after she has explained it.
+          if (pointing) window.setTimeout(() => setPointMic(false), silent ? 6000 : 3000)
           if (!alive.current) break
           if (!instant && next.id > silentUpTo.current) await sleep(soundRef.current ? 150 : 380)
         }
@@ -341,21 +388,29 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
   const live = canListen && !locked && (request.phase === 'greet' || choseVoice) && request.phase !== 'confirmed' && request.phase !== 'closed'
   const T = linesFor(request.language)
   const canTalk = waiting && micAllowed(request.phase) && !request.pending
-  const orb: LiveState = voice.speaking ? 'speaking' : muted ? 'muted' : voice.listening ? (voice.hearing ? 'hearing' : 'listening') : typing || request.pending ? 'thinking' : 'waiting'
-  const orbLabel = { speaking: T.liveSpeaking, muted: T.liveMuted, hearing: T.liveHearing, listening: T.liveListening, thinking: T.liveThinking, waiting: canTalk ? T.liveTapToTalk : T.liveWaiting }[orb]
+  const orb: LiveState = voice.speaking ? 'speaking' : muted ? 'muted' : resting ? 'resting' : voice.listening ? (voice.hearing ? 'hearing' : 'listening') : typing || request.pending ? 'thinking' : 'waiting'
+  const orbLabel = { speaking: T.liveSpeaking, muted: T.liveMuted, resting: T.liveResting, hearing: T.liveHearing, listening: T.liveListening, thinking: T.liveThinking, waiting: canTalk ? T.liveTapToTalk : T.liveWaiting }[orb]
   /** Tap the circle: unmute if muted; otherwise stop Assisa talking and listen now. */
   const tapOrb = () => {
     if (muted) return toggleMute()
+    if (restingRef.current) wake()
     // Never during the bank's identity check, or while there's nothing to answer.
     if (!canTalk || (voice.listening && !voice.speaking)) return
     cutIn()
     listenNow()
   }
   function toggleMute() {
+    // Listening is resting (not muted): a tap on the microphone wakes it, it doesn't mute.
+    if (restingRef.current && !mutedRef.current) {
+      wake()
+      if (!revealing.current && canTalk && !voice.earsOpen()) listenNow()
+      return
+    }
     const next = !mutedRef.current
     mutedRef.current = next
     setMuted(next)
     if (next) return voice.stop()
+    if (restingRef.current) wake()
     // Unmuted while her question waits for an answer: listen again.
     if (!revealing.current && canTalk && !voice.earsOpen()) listenNow()
   }
@@ -484,12 +539,14 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
           {/* Speaking: the microphone beside the box mutes and unmutes (its name shows on hover, and
               Assisa mentions it when they choose to speak). Before choosing: tap to speak. */}
           {live && (
-            <button type="button" className={`mic-mute${muted ? ' is-muted' : ''}`} onClick={toggleMute} aria-pressed={muted} aria-label={muted ? T.unmute : T.mute} data-tip={muted ? T.unmute : T.mute}>
+            <button type="button" className={`mic-mute${muted ? ' is-muted' : pointMic ? ' is-pointed' : ''}`} onClick={toggleMute} aria-pressed={muted} aria-label={muted ? T.unmute : T.mute} data-tip={muted ? T.unmute : T.mute}>
               {muted ? (
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 11h-2c0 .74-.16 1.43-.43 2.05l1.47 1.47A6.9 6.9 0 0 0 19 11ZM15 11.17V5a3 3 0 0 0-5.94-.6L15 10.34v.83ZM4.27 3 3 4.27l6 6V11a3 3 0 0 0 4.52 2.59l1.66 1.66A4.95 4.95 0 0 1 7 11H5a7 7 0 0 0 6 6.92V21h2v-3.08c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3Z" fill="currentColor" /></svg>
               ) : (
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" fill="currentColor" /></svg>
               )}
+              {/* "This one": named while Assisa explains it. */}
+              {pointMic && !muted && <span className="mic-tag" aria-hidden="true">{T.micTag}</span>}
             </button>
           )}
           {micOffered && !live && (
