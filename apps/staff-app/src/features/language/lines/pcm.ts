@@ -155,6 +155,9 @@ export const PCM: typeof EN = {
   liveTapToTalk: 'Tap your picture make you talk',
   liveWaiting: 'Please wait small…',
   liveMuted: 'Microphone don off: tap the microphone icon make you talk again',
+  liveResting: 'I don stop to listen: tap your picture make you talk',
+  listeningRested: 'I go stop to listen for now, make I no hear other people wey dey near. Tap your picture when you dey ready to talk.',
+  micTag: 'Mute',
   mute: 'Off the microphone: Assisa go stop to listen',
   unmute: 'On the microphone: Assisa go listen again',
 

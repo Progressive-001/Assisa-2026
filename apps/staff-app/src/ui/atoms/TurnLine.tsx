@@ -4,7 +4,7 @@ import { speakingLevel } from '../../features/voice/tts/player'
 import GuestAvatar from './GuestAvatar'
 
 /** What the spoken conversation is doing now. */
-export type LiveState = 'speaking' | 'hearing' | 'listening' | 'thinking' | 'waiting' | 'muted'
+export type LiveState = 'speaking' | 'hearing' | 'listening' | 'thinking' | 'waiting' | 'muted' | 'resting'
 
 const DOTS = 11
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -70,6 +70,12 @@ export default function TurnLine({ state, label, onTap, disabled }: { state: Liv
         {state === 'muted' && (
           <span className="tl-badge" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M19 11h-2c0 .74-.16 1.43-.43 2.05l1.47 1.47A6.9 6.9 0 0 0 19 11ZM15 11.17V5a3 3 0 0 0-5.94-.6L15 10.34v.83ZM4.27 3 3 4.27l6 6V11a3 3 0 0 0 4.52 2.59l1.66 1.66A4.95 4.95 0 0 1 7 11H5a7 7 0 0 0 6 6.92V21h2v-3.08c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3Z" fill="currentColor" /></svg>
+          </span>
+        )}
+        {/* Resting (nobody spoke for a while): a pause sign, not a crossed-out microphone. */}
+        {state === 'resting' && (
+          <span className="tl-badge is-pause" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7V5Zm6.5 0H17v14h-3.5V5Z" fill="currentColor" /></svg>
           </span>
         )}
       </button>
