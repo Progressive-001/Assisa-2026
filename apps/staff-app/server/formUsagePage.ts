@@ -16,7 +16,8 @@ const when = (at: number) => new Date(at).toLocaleString('en-GB', { timeZone: 'A
 
 function row(r: FormReading) {
   const used = r.textIn + r.cachedIn + r.textOut
-  const result = r.practice ? '<span class="fu-tag">Practice</span>' : r.ok ? '<span class="fu-tag is-ok">Read</span>' : `<span class="fu-tag is-bad">${esc(r.why ?? 'Didn’t work')}</span>`
+  const pidgin = r.step === 'pidgin'
+  const result = r.practice ? '<span class="fu-tag">Practice</span>' : r.ok ? `<span class="fu-tag is-ok">${pidgin ? 'Pidgin written' : 'Read'}</span>` : `<span class="fu-tag is-bad">${esc(r.why ?? 'Didn’t work')}</span>`
   // What was found on each page: a page with nothing may have been skipped.
   const empty = (r.perPage ?? []).flatMap((n, i) => (n ? [] : [i + 1]))
   const byPage = r.perPage?.length
@@ -26,8 +27,8 @@ function row(r: FormReading) {
       : '–'
   return `<tr>
 <td class="fu-when">${esc(when(r.at))}</td>
-<td class="fu-name">${esc(r.name)}<small>${esc(r.by)}</small></td>
-<td class="fu-n">${num(r.pages)}</td>
+<td class="fu-name">${esc(r.name)}<small>${pidgin ? `Questions written in Pidgin · ${esc(r.by)}` : esc(r.by)}</small></td>
+<td class="fu-n">${pidgin ? '–' : num(r.pages)}</td>
 <td class="fu-found">${r.questions !== undefined && r.perPage?.length ? `<b>${num(r.questions)}</b>` : ''}${byPage}</td>
 <td class="fu-n" title="${esc(`${num(r.textIn)} in · ${num(r.cachedIn)} cached · ${num(r.textOut)} out`)}">${used ? tokens(used) : '–'}</td>
 <td class="fu-n">${r.practice ? '$0' : r.dollars === undefined ? '–' : usd(r.dollars)}</td>
@@ -62,7 +63,7 @@ ${stat('Pages read', num(p.pages), p.seconds !== undefined ? `about ${Math.round
 </table></div>`
     : ''
   const a = r.allTime
-  const note = `<p class="cost-note">All time: ${num(a.readings)} form${a.readings === 1 ? '' : 's'} uploaded, ${num(a.ok)} read, ${num(a.pages)} pages, ${tokens(a.tokens)} tokens, ${usd(a.dollars)}. Estimated from OpenAI’s usage numbers and published prices. A reading that didn’t work is counted too: it still used tokens.${p.unpriced ? ` ${num(p.unpriced)} had no usage report (no reply in time), so ${p.unpriced === 1 ? 'isn’t' : 'aren’t'} in the cost.` : ''}</p>`
+  const note = `<p class="cost-note">All time: ${num(a.readings)} form${a.readings === 1 ? '' : 's'} uploaded, ${num(a.ok)} read, ${num(a.pages)} pages, ${tokens(a.tokens)} tokens, ${usd(a.dollars)}. Estimated from OpenAI’s usage numbers and published prices. Writing each form’s questions in Pidgin is in the tokens and cost too. A reading that didn’t work is counted too: it still used tokens.${p.unpriced ? ` ${num(p.unpriced)} had no usage report (no reply in time), so ${p.unpriced === 1 ? 'isn’t' : 'aren’t'} in the cost.` : ''}</p>`
   return `<section class="card cost" id="forms">${head}${practice}${stats}${table}${note}</section>`
 }
 

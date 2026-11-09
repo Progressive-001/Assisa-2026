@@ -43,7 +43,13 @@ export type FieldDef = {
   when?: { key: string; is: string }
   /** Where it is written on the real form (an uploaded form kept as page images). */
   place?: Place
+  /** An uploaded form's question in Nigerian Pidgin, for a conversation in Pidgin (written after the
+   *  form is read, checked by staff). Missing: the English wording is used. */
+  pcm?: FieldWording
 }
+
+/** How a question is put: the question, simpler words, and what to say after "yes, I have it". */
+export type FieldWording = { question?: string; simpler?: string; askFor?: string }
 
 /** A box on a page of the real form, as fractions of the page's width and height from its top left. */
 export type Box = { x: number; y: number; w: number; h: number }

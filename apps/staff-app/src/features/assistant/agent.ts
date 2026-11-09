@@ -41,7 +41,7 @@ import { aiChanges, GUESSABLE, readAI, safeReply, STORY_FIELDS, UNCONFIRMED } fr
 import { kindWords, offTopic } from './offTopic'
 import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, spellOut, splitTitle, TITLES } from '../language/names'
-import { lines, linesFor } from '../language/lines'
+import { currentLanguage, lines, linesFor } from '../language/lines'
 
 /** Every line Assisa says. */
 const L = lines
@@ -202,10 +202,18 @@ function offTheForm(request: AssistedRequest, form: Workflow): Pick<Turn, 'say' 
 }
 
 /** A question as asked in the conversation's language: the complaint form's own questions have a
- *  wording in each language (lines `complaintQuestions`); an uploaded form keeps the bank's wording. */
+ *  wording in each language (lines `complaintQuestions`). An uploaded form's question has the bank's
+ *  English wording, and a Pidgin one if it was written (`pcm`); without it, the English is used. */
 function worded(def: FieldDef): FieldDef {
-  const own = WORKFLOW.fields.includes(def) ? L.complaintQuestions[def.key] : undefined
-  return own ? { ...def, ...own } : def
+  if (WORKFLOW.fields.includes(def)) {
+    const own = L.complaintQuestions[def.key]
+    return own ? { ...def, ...own } : def
+  }
+  const pcm = currentLanguage() === 'pcm' ? def.pcm : undefined
+  if (!pcm?.question) return def
+  // All in Pidgin: the simpler words fall back to the Pidgin question, never to the English.
+  const askFor = def.askFor ? (pcm.askFor ?? L.whatIsThe({ label: def.label.toLowerCase() })) : undefined
+  return { ...def, question: pcm.question, simpler: pcm.simpler ?? pcm.question, askFor }
 }
 
 function checkQuestion(def: FieldDef, v: FieldValue) {

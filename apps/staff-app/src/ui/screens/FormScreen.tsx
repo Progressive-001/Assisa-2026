@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from '../../app/store'
-import { editForm, FORM_STATUS, FormsError, publishForm, removeForm, retireForm } from '../../features/forms/formsApi'
-import type { FormEdit } from '../../features/forms/normalise'
+import { editForm, FORM_STATUS, FormsError, publishForm, removeForm, retireForm, usePidginStatus, writePidgin } from '../../features/forms/formsApi'
+import { needsPidgin, type FormEdit } from '../../features/forms/normalise'
 import { formatDateTime } from '../../lib/format'
 import type { AssistedRequest } from '../../types'
 import BankForm from '../organisms/BankForm'
@@ -16,6 +16,13 @@ export default function FormScreen({ id }: { id: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [confirmRemove, setConfirmRemove] = useState(false)
+  const pidgin = usePidginStatus(id)
+  // Once a draft is read, its questions are written in Pidgin too, while staff check the English.
+  // Once only: after a try that didn't work, staff choose to try again.
+  const pidginFirst = !!session && record?.status === 'draft' && !record.pidgin && !pidgin && record.form.fields.some(needsPidgin)
+  useEffect(() => {
+    if (pidginFirst && session) void writePidgin(session, id)
+  }, [pidginFirst, session, id])
 
   if (!record || !session) {
     return (
@@ -34,6 +41,8 @@ export default function FormScreen({ id }: { id: string }) {
   const perPage = (form.pages ?? []).map((_, i) => form.fields.filter((f) => f.place?.page === i + 1).length)
   const sections = form.sections?.length ? form.sections : [{ title: 'Questions', keys: form.fields.map((f) => f.key) }]
   const numbers = new Map(form.fields.map((f, i) => [f.key, i + 1]))
+  const writing = pidgin?.state === 'writing'
+  const noPidgin = asked.filter(needsPidgin).length
 
   const act = async (run: () => Promise<unknown>) => {
     setBusy(true)
@@ -129,13 +138,28 @@ export default function FormScreen({ id }: { id: string }) {
           <h2>The questions, in the form’s order</h2>
           {draft && <span className="small muted">Change any wording before you publish</span>}
         </div>
+        {draft && writing && (
+          <p className="small muted fq-pcm-status" role="status"><span className="fm-spinner" aria-hidden="true" />Assisa is writing the questions in Pidgin, for customers who choose Pidgin. You can carry on checking meanwhile.</p>
+        )}
+        {draft && pidgin?.state === 'failed' && (
+          <p className="small fq-pcm-status is-failed" role="alert">
+            <span>{pidgin.message} Until then, Assisa asks these questions in English.</span>
+            <button type="button" className="ghost small-btn" onClick={() => void writePidgin(session, form.id)}>Try again</button>
+          </p>
+        )}
+        {draft && !pidgin && record.pidgin && noPidgin > 0 && (
+          <p className="small muted fq-pcm-status">
+            <span>{noPidgin === 1 ? 'One question has' : `${noPidgin} questions have`} no Pidgin wording yet: Assisa asks {noPidgin === 1 ? 'it' : 'them'} in English.</span>
+            <button type="button" className="ghost small-btn" onClick={() => void writePidgin(session, form.id)}>Write the missing Pidgin</button>
+          </p>
+        )}
         {sections.map((s) => (
           <div key={s.title} className="fq-section">
             <h3 className="mono">{s.title.toUpperCase()}</h3>
             <ol className="fq-list">
               {s.keys.map((k) => {
                 const def = form.fields.find((f) => f.key === k)
-                return def ? <FormQuestionCard key={k} def={def} n={numbers.get(k) ?? 0} editable={draft} onEdit={edit} /> : null
+                return def ? <FormQuestionCard key={k} def={def} n={numbers.get(k) ?? 0} editable={draft} onEdit={edit} writingPidgin={writing} /> : null
               })}
             </ol>
           </div>
