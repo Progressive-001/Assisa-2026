@@ -57,6 +57,8 @@ export type How = 'speak' | 'type'
 /** In the conversation, the read-back counts as its own step. */
 export const stepOf = (step: string, request?: AssistedRequest): VisitStep | 'welcome' => {
   if (step === 'chat' && request && ['readback', 'correct', 'confirmed'].includes(request.phase)) return 'check'
+  // Design A's preview of the form is part of choosing the form.
+  if (step === 'preview') return 'form'
   return (VISIT_STEPS as readonly string[]).includes(step) ? (step as VisitStep) : 'welcome'
 }
 /** Speak or type, as chosen on the kiosk. */
