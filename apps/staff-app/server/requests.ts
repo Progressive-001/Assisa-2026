@@ -134,6 +134,9 @@ const FIELDS: Record<string, Check> = {
   handoff: oneOf('sandbox', 'print'),
   /** The language Assisa speaks in this conversation: English, or Nigerian Pidgin. */
   language: oneOf('en', 'pcm'),
+  /** Filled in at the branch kiosk, and the staff member the customer chose. */
+  channel: oneOf('kiosk'),
+  assignedTo: text(80),
   idempotencyKey: text(100),
   reference: text(120),
   referenceSource: oneOf('sandbox', 'staff'),
@@ -144,7 +147,7 @@ const FIELDS: Record<string, Check> = {
 }
 const REQUIRED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'status', 'phase', 'asking', 'chat', 'notice', 'identity', 'narrative', 'quarantined', 'values', 'version', 'confirmedVersion', 'handoff', 'idempotencyKey', 'audit']
 /** Set when the request is started, never changed after. */
-const FIXED = new Set(['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'idempotencyKey', 'example'])
+const FIXED = new Set(['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'idempotencyKey', 'example', 'channel'])
 /** May be cleared by a change (sent as null). The others that allow null keep it as a value. */
 const CLEARABLE = new Set(['otherService', 'staffChecks', 'unclearHeard', 'reference', 'referenceSource', 'reason'])
 

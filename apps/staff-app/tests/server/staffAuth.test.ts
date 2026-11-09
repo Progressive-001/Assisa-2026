@@ -313,3 +313,17 @@ describe('without staff accounts (a laptop, the current demo deployment)', () =>
     }
   })
 })
+
+describe('the kiosk’s staff list', () => {
+  it('names the staff at the signed-in staff member’s branch only, and nothing else about them', async () => {
+    const res = await signIn('a.johnson@examplebank.com', PASSWORD, newAddress())
+    const list = await fetch(`${api.base}/api/staff/branch`, { headers: { Cookie: cookieFrom(res) } })
+    expect(list.status).toBe(200)
+    const body = await list.json()
+    expect(body).toEqual({ staff: [{ name: 'A. Johnson' }] })
+    expect(JSON.stringify(body)).not.toMatch(/@|scrypt|Head Office/)
+  })
+  it('needs a staff sign-in', async () => {
+    expect((await fetch(`${api.base}/api/staff/branch`)).status).toBe(401)
+  })
+})

@@ -121,9 +121,19 @@ function afterChoice(choice: NoticeChoice): Pick<Turn, 'say' | 'phase'> {
   return { say: [how, L.safety, L.askName], phase: 'name' }
 }
 
-function afterName(values: Values, form: Workflow): Pick<Turn, 'say' | 'phase' | 'asking' | 'readback'> {
+/** The start at the branch kiosk: the customer already chose the form, the staff member attending to
+ *  them and speak or type on the kiosk's screens, so Assisa greets them, names both, gives the
+ *  safety notice and asks their name. */
+export function kioskStart(choice: 'voice-or-text' | 'text-touch', form: Workflow, staff?: string): Turn {
+  const next = afterChoice(choice)
+  return { say: [L.kioskHello({ form: formTitle(form), staff: staff || L.kioskAnyone }), ...next.say], phase: next.phase, notice: choice }
+}
+
+/** After the name: the bank's identity check with the staff member, then the form. At the kiosk there
+ *  is no staff member beside the customer: the ID is checked at the desk afterwards, so straight on. */
+function afterName(values: Values, form: Workflow, atKiosk = false): Pick<Turn, 'say' | 'phase' | 'asking' | 'readback'> {
   const hello = L.niceToMeet({ to: to(values) })
-  if (form.identityRequired) {
+  if (form.identityRequired && !atKiosk) {
     return { say: [hello, L.identityCheck], phase: 'identity', asking: null }
   }
   return startForm([hello], values, form)
@@ -476,7 +486,7 @@ function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: 
     const lead = asking.mode === 'check' ? L.nameTypedCorrected({ name }) : L.thanks
     const nameConfirmed = { tries: missed, typed: true }
     if (asking.resume === 'name') {
-      const after = afterName(merged, form)
+      const after = afterName(merged, form, request.channel === 'kiosk')
       return { values: [keep(name)], say: [lead, ...after.say], phase: after.phase, asking: after.asking ?? null, readback: after.readback, nameConfirmed }
     }
     if (asking.resume === 'story' && isComplaint(form)) return { values: [keep(name)], say: [lead, L.tellWhatHappened], phase: 'story', asking: null, nameConfirmed }
@@ -695,7 +705,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       if (how.spoken) {
         return { ...base, values: updates, say: [...pre, L.nameCheck({ name: nameWithLetters(name) })], phase: 'ask', asking: { key: 'customerName', mode: 'check', resume: 'name' } }
       }
-      const next = afterName(merge(request.values, updates), form)
+      const next = afterName(merge(request.values, updates), form, request.channel === 'kiosk')
       return { ...base, values: updates, say: [...pre, ...next.say], phase: next.phase, asking: next.asking ?? null, readback: next.readback, nameConfirmed: { tries: 0, typed: true } }
     }
 
@@ -950,7 +960,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       const next = nextStep(merged)
       if (asking.resume === 'name') {
         // The name is settled (confirmed, corrected or spelled): on to the identity check.
-        const after = afterName(merged, form)
+        const after = afterName(merged, form, request.channel === 'kiosk')
         return { ...base, values: updates, say: [...pre, ...after.say], phase: after.phase, asking: after.asking ?? null, readback: after.readback, nameConfirmed }
       }
       if (asking.resume === 'story' && complaint) {
@@ -1001,7 +1011,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       const gap = answer === 'yes' ? nextStep(request.values) : undefined
       if (gap && !gap.readback) return { ...base, ...gap, say: [...pre, ...gap.say] }
       if (answer === 'yes') {
-        return { ...base, say: [...pre, L.confirmed({ to: to(request.values), guest: isGuest() })], phase: 'confirmed', confirm: true }
+        return { ...base, say: [...pre, request.channel === 'kiosk' ? L.kioskConfirmed({ to: to(request.values) }) : L.confirmed({ to: to(request.values), guest: isGuest() })], phase: 'confirmed', confirm: true }
       }
       const fix = fixFor(undefined, true)
       if (fix) return applyCorrection(fix, reviewAfter, { fix: true })
