@@ -6,6 +6,7 @@
    console/  the staff console: shell, tables, inputs, smaller screens, Compare voices
    request/  an assisted request: the conversation, the live form, the printout
    guest/    the "Try the demo" space
+   kiosk/    the branch kiosk on the banking hall wall
 
    Keep the order below: later files build on, and sometimes override, earlier ones.
    Run `npm run format:css` from the repo root after editing. */
@@ -26,3 +27,4 @@
 @import "./guest/small-screens.css"; /* Phones, scroll rails, desktop fit */
 @import "./guest/extras.css"; /* Form side, tap-to-try, what staff see, staff passcode */
 @import "./guest/feedback.css"; /* Feedback after the demo */
+@import "./kiosk/kiosk.css"; /* The branch kiosk: customers on their own */

@@ -126,9 +126,19 @@ async function signIn(auth: StaffAuth, counters: Counters, req: IncomingMessage,
 
 /** Handles /api/staff/sign-in, /sign-out and /me. False: not one of these (or demo sign-in). */
 export function handleStaffAuth(auth: StaffAuth | undefined, counters: Counters, url: string, req: IncomingMessage, res: ServerResponse): Promise<void> | false {
-  if (url !== '/api/staff/sign-in' && url !== '/api/staff/sign-out' && url !== '/api/staff/me') return false
+  if (url !== '/api/staff/sign-in' && url !== '/api/staff/sign-out' && url !== '/api/staff/me' && url !== '/api/staff/branch') return false
   return (async () => {
     noStore(res)
+    // The branch kiosk's "Who is attending to you today?": the names of the staff at the signed-in
+    // staff member's branch. Names only: never an email, a role's access, or anyone else's branch.
+    if (url === '/api/staff/branch') {
+      if (req.method !== 'GET') return json(res, 405, { error: 'GET only' })
+      if (!auth) return json(res, 200, { mode: 'demo', staff: [] })
+      const who = await staffOf(auth, counters, req)
+      if (!who) return json(res, 401, { error: 'Staff sign-in needed' })
+      const staff = auth.accounts.filter((a) => a.branch === who.account.branch).map((a) => ({ name: a.name }))
+      return json(res, 200, { staff })
+    }
     if (url === '/api/staff/me') {
       if (req.method !== 'GET') return json(res, 405, { error: 'GET only' })
       if (!auth) return json(res, 200, { mode: 'demo' })

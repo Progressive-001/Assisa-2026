@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { field, formById, formOf, MISSING_FORM } from '../../data/forms'
 import { clearForms, loadForms, useForms } from '../../features/forms/formsApi'
-import { nextStep, opening, readback, respond } from '../../features/assistant/agent'
+import { kioskStart, nextStep, opening, readback, respond } from '../../features/assistant/agent'
+import { KEEP_ALIVE_MS, setKiosk } from '../../features/kiosk/kiosk'
 import { interpret, wantsAI } from '../../features/assistant/interpret'
 import { redact } from '../../features/assistant/understand'
 import { needsCheck } from '../../features/request/fields'
@@ -32,7 +33,14 @@ const RETRY_MS = [2000, 5000, 15000, 30000, 60000]
 const FIXED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'idempotencyKey'] as const
 const NOT_SAVING: SaveStatus = { state: 'off', savedIds: new Set(), unsaved: 0, savedAt: 0 }
 
-export function StoreProvider({ children, guest = false }: { children: ReactNode; /** "Try the demo": no sign-in, one request. */ guest?: boolean }) {
+export function StoreProvider({ children, guest = false, kiosk = false }: {
+  children: ReactNode
+  /** "Try the demo": no sign-in, one request. */
+  guest?: boolean
+  /** The branch kiosk: a staff member signs in to start it; then one customer at a time, each form
+   *  wiped from the tablet as soon as it is finished, and no other request ever loaded onto it. */
+  kiosk?: boolean
+}) {
   const [session, setSession] = useState<Staff | null>(guest ? GUEST : null)
   const [requests, setRequests] = useState<AssistedRequest[]>([])
   const [view, setView] = useState<View>({ name: 'dashboard' })
@@ -224,7 +232,8 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
     (staff: Staff) => {
       staffRef.current = staff
       onServer.current = new Map()
-      loaded.current = false
+      // The kiosk never loads the branch's other requests onto a public tablet: only its own.
+      loaded.current = kiosk
       storage.current = undefined
       toDiscard.current.clear()
       refused.current.clear()
@@ -241,7 +250,7 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
       // The institution's forms (published ones are offered for new requests).
       if (!guest) void loadForms(staff).catch(() => {})
     },
-    [flush, guest],
+    [flush, guest, kiosk],
   )
 
   const signOut = useCallback(
@@ -278,10 +287,28 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
     [guest, save],
   )
 
-  // Inactivity timeout (PRD v1.2 §11, session timeout and safe screen lock). Not for a guest: the
-  // demo has its own time limit, and nothing real is on screen.
+  // The kiosk: no inactivity sign-out (it waits for customers all day; it wipes each customer's form
+  // itself). It keeps its staff session alive instead; when the server ends it anyway (a working day
+  // at most), the kiosk pauses until a staff member signs in again.
   useEffect(() => {
-    if (!session || guest) return
+    if (!session || !kiosk) return
+    setKiosk(true)
+    const timer = window.setInterval(() => {
+      if (!accountSession.current) return
+      void fetchMe().then((me) => {
+        if (accountSession.current && me.mode === 'accounts' && !me.staff) signOut('The kiosk is paused: a staff member needs to sign in again.')
+      })
+    }, KEEP_ALIVE_MS)
+    return () => {
+      window.clearInterval(timer)
+      setKiosk(false)
+    }
+  }, [session, kiosk, signOut])
+
+  // Inactivity timeout (PRD v1.2 §11, session timeout and safe screen lock). Not for a guest: the
+  // demo has its own time limit, and nothing real is on screen. Not for the kiosk (above).
+  useEffect(() => {
+    if (!session || guest || kiosk) return
     const touch = () => {
       lastActive.current = Date.now()
     }
@@ -304,7 +331,7 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
       events.forEach((e) => window.removeEventListener(e, touch))
       window.clearInterval(timer)
     }
-  }, [session, signOut, guest])
+  }, [session, signOut, guest, kiosk])
 
   const go = useCallback((next: View) => {
     setView(next)
@@ -427,6 +454,77 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
     setView({ name: 'new', id })
   }, [session])
 
+  // ── The kiosk ──
+  /** Forms wiped from the kiosk: off the tablet as soon as the server has them. */
+  const wiped = useRef(new Set<string>())
+
+  const startKiosk = useCallback<Store['startKiosk']>(({ formId, language, choice, staff }) => {
+    if (!session) return undefined
+    const form = formById(formId)
+    if (form === MISSING_FORM) return undefined
+    const id = newRequestId()
+    const now = Date.now()
+    const blank: AssistedRequest = {
+      id,
+      workflowId: form.id,
+      branch: session.branch,
+      staffName: session.name,
+      createdAt: now,
+      status: 'draft',
+      phase: 'greet',
+      asking: null,
+      chat: [],
+      notice: null,
+      identity: { state: 'not-checked' },
+      narrative: '',
+      quarantined: 0,
+      values: {},
+      version: 0,
+      confirmedVersion: null,
+      handoff: 'sandbox',
+      ...(language === 'pcm' ? { language } : {}),
+      channel: 'kiosk',
+      ...(staff ? { assignedTo: staff } : {}),
+      idempotencyKey: crypto.randomUUID(),
+      audit: [{ at: now, actor: 'Kiosk', action: 'Started at the kiosk', detail: `${form.id === 'txn-complaint' ? 'Transaction complaint' : form.name}${staff ? `, for ${staff}` : ''}${language === 'pcm' ? ', in Pidgin' : ''}` }],
+    }
+    // The customer already chose how on the kiosk's screens: Assisa greets them and asks their name.
+    setRequests((all) => [speaking(language, () => applyTurn(blank, kioskStart(choice, form, staff))), ...all])
+    return id
+  }, [session])
+
+  /** The customer finished, or walked away: the form leaves the tablet. A confirmed one goes to the
+   *  staff member (it is saved, then removed from the tablet); one left half-filled is deleted, on
+   *  the server too, so no stranger's details are kept. */
+  const wipe = useCallback<Store['wipe']>(
+    (id) => {
+      window.speechSynthesis?.cancel()
+      const r = latest.current.find((x) => x.id === id)
+      if (!r) return
+      if (r.status === 'draft' && r.phase !== 'confirmed') {
+        setRequests((all) => all.filter((x) => x.id !== id))
+        if (onServer.current.has(id)) toDiscard.current.add(id)
+        refused.current.delete(id)
+      } else wiped.current.add(id)
+      void flush()
+    },
+    [flush],
+  )
+  // After each save: what was wiped and is now on the server leaves the tablet's memory.
+  useEffect(() => {
+    if (!kiosk || saving.state !== 'saved' || !wiped.current.size) return
+    const gone = [...wiped.current].filter((id) => {
+      const r = latest.current.find((x) => x.id === id)
+      return !r || JSON.stringify(savedForm(r)) === JSON.stringify(onServer.current.get(id))
+    })
+    if (!gone.length) return
+    gone.forEach((id) => {
+      wiped.current.delete(id)
+      onServer.current.delete(id)
+    })
+    setRequests((all) => all.filter((x) => !gone.includes(x.id)))
+  }, [kiosk, saving])
+
   // A guest starts straight away with one new request.
   useEffect(() => {
     if (!guest) return
@@ -456,8 +554,8 @@ export function StoreProvider({ children, guest = false }: { children: ReactNode
   const forms = useForms().records
 
   const value = useMemo<Store>(
-    () => ({ session, signIn, signOut, notice, requests: scoped, forms, view, go, startRequest, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave }),
-    [session, signIn, signOut, notice, scoped, forms, view, go, startRequest, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave],
+    () => ({ session, signIn, signOut, notice, requests: scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave }),
+    [session, signIn, signOut, notice, scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave],
   )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

@@ -10,6 +10,8 @@ import { useStore } from './store'
 import { StoreProvider } from './store/StoreProvider'
 import GuestScreen from '../ui/screens/GuestScreen'
 import { isGuestPath } from '../features/guest/guest'
+import { isKioskPath } from '../features/kiosk/kiosk'
+import KioskScreen from '../ui/screens/KioskScreen'
 
 function Screens() {
   const { session, view } = useStore()
@@ -27,6 +29,14 @@ function Screens() {
 }
 
 export default function App() {
+  // The branch kiosk: a tablet on the wall; a staff member signs in once and starts it.
+  if (isKioskPath()) {
+    return (
+      <StoreProvider kiosk>
+        <KioskScreen />
+      </StoreProvider>
+    )
+  }
   // "Try the demo" on the public site: a guest space, no sign-in.
   if (isGuestPath()) {
     return (

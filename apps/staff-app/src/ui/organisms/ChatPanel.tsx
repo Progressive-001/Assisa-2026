@@ -9,6 +9,7 @@ import ScrollRail from '../atoms/ScrollRail'
 import VoiceSettings from './VoiceSettings'
 import { awaitingCustomer, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
 import { isGuest } from '../../features/guest/guest'
+import { isKiosk } from '../../features/kiosk/kiosk'
 import { keepable } from '../../features/voice/keepable'
 import { isEcho, wordForWord } from '../../features/voice/echo'
 import { useStore } from '../../app/store'
@@ -416,7 +417,7 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
         {canSpeak && (
           <div className="chat-tools">
             {/* Voice settings (providers, voices) are a staff tool: not offered to demo visitors. */}
-            {!isGuest() && (
+            {!isGuest() && !isKiosk() && (
               <button type="button" className="chat-sound" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((o) => !o)}>
                 Voice settings
               </button>
@@ -440,7 +441,7 @@ export default function ChatPanel({ request, locked = false, outbox }: { request
         <VoiceSettings
           onPreview={(sample) => voice.speak([sample])}
           onClose={() => setSettingsOpen(false)}
-          onCompare={isGuest() ? undefined : () => { voice.hush(); setSettingsOpen(false); setComparing(true) }}
+          onCompare={isGuest() || isKiosk() ? undefined : () => { voice.hush(); setSettingsOpen(false); setComparing(true) }}
         />
       )}
       {comparing && <VoiceAudition onClose={closeCompare} />}

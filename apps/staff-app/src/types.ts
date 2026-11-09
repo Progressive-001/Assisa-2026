@@ -177,6 +177,11 @@ export type AssistedRequest = {
   workflowId: string
   /** The language Assisa speaks in this conversation: English (default) or Nigerian Pidgin. */
   language?: 'en' | 'pcm'
+  /** Filled in by the customer alone at the branch kiosk (no staff beside them): the bank's ID check
+   *  happens at the desk afterwards. Absent: with a staff member, in the console. */
+  channel?: 'kiosk'
+  /** At the kiosk: the staff member the customer chose to attend to them (their form goes to them). */
+  assignedTo?: string
   branch: string
   staffName: string
   createdAt: number
