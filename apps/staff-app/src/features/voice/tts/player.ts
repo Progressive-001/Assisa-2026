@@ -3,11 +3,29 @@
 let ctx: AudioContext | null = null
 let sources: AudioBufferSourceNode[] = []
 let endsAt = 0
+// Measures how loud Assisa is as she plays, for the live circle (speakingLevel). It only listens in.
+let meter: AnalyserNode | null = null
+let wave: Float32Array<ArrayBuffer> | null = null
 
 function context() {
   ctx ??= new AudioContext()
   if (ctx.state === 'suspended') void ctx.resume()
+  if (!meter) {
+    meter = ctx.createAnalyser()
+    meter.fftSize = 512
+    meter.connect(ctx.destination)
+    wave = new Float32Array(meter.fftSize)
+  }
   return ctx
+}
+
+/** How loud Assisa's voice is right now: 0 (silent) to 1. */
+export function speakingLevel(): number {
+  if (!meter || !wave || !sources.length) return 0
+  meter.getFloatTimeDomainData(wave)
+  let sum = 0
+  for (let i = 0; i < wave.length; i++) sum += wave[i] * wave[i]
+  return Math.min(1, Math.sqrt(sum / wave.length) * 5)
 }
 
 /** Queue a chunk; resolves when it has finished playing (or was stopped). */
@@ -18,7 +36,8 @@ export function playChunk(samples: Float32Array, rate: number, gap = 0.12): Prom
   buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0)
   const source = ac.createBufferSource()
   source.buffer = buffer
-  source.connect(ac.destination)
+  // Through the meter to the speakers (the meter passes the sound on unchanged).
+  source.connect(meter ?? ac.destination)
   const start = Math.max(ac.currentTime + 0.02, endsAt + gap)
   source.start(start)
   endsAt = start + buffer.duration

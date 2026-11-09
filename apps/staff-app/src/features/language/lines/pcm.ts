@@ -19,10 +19,10 @@ import type { EN } from './en'
 export const PCM: typeof EN = {
   // ── Greeting ────────────────────────────────────────────────────────
   greeting: (v) =>
-    `Good ${v.partOfDay}. My name na Assisa, the bank digital assistant. I dey here to help you, make everything easy for you. ${v.guest ? 'You fit talk or type.' : 'You fit talk, type, or make the staff help you.'} How you wan do am?`,
+    `Good ${v.partOfDay}. My name na Assisa, the bank digital assistant. I dey here to help you, make everything easy for you. ${v.guest ? 'You wan talk or type?' : 'You wan talk, type, or make the staff help you?'}`,
   chooseHow: 'Please, you wan talk to me, type, or make the staff type for you?',
   chosePaper: 'No wahala. The staff go give you the paper form.',
-  choseVoice: 'Okay, just talk to me. You fit talk anytime, even when I still dey talk.',
+  choseVoice: 'Okay, just talk to me. You fit talk anytime, even when I still dey talk. If you need small time, tap the microphone wey dey beside the typing box make e off, then tap am again when you dey ready.',
   choseText: 'Okay, type your answer, or tap one of the answers wey I put for down.',
   choseStaff: 'No problem. Just tell the staff, dem go type am for you.',
   demoNotice: 'This one na demo, so nothing go reach any bank, and we no go keep anything wey you type.',
@@ -139,6 +139,24 @@ export const PCM: typeof EN = {
   hintReference: 'E dey your receipt or alert, for example “FT2345678”. Or just talk say you no get am.',
   hintName: 'For example, “Ada Eze”.',
   hintOptions: (v) => `You fit talk: ${v.options}.`,
+
+  // ── Saying the choices aloud (the buttons under her question) ────────
+  orList: (v) => {
+    const gap = v.items.some((i) => i.includes(',')) ? '; ' : ', '
+    return v.items.length < 2 ? (v.items[0] ?? '') : `${v.items.slice(0, -1).join(gap)}${gap}or ${v.items.at(-1)}`
+  },
+  choicesAre: (v) => `Na ${v.options}?`,
+
+  // ── The live circle, in a spoken conversation ────────────────────────
+  liveSpeaking: 'Assisa dey talk',
+  liveListening: 'Na your turn: just talk',
+  liveHearing: 'I dey listen',
+  liveThinking: 'Wait small…',
+  liveTapToTalk: 'Tap your picture make you talk',
+  liveWaiting: 'Please wait small…',
+  liveMuted: 'Microphone don off: tap the microphone icon make you talk again',
+  mute: 'Off the microphone: Assisa go stop to listen',
+  unmute: 'On the microphone: Assisa go listen again',
 
   // ── Corrections ─────────────────────────────────────────────────────
   askYour: (v) => `No problem. Wetin be your ${v.label}?`,

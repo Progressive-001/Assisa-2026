@@ -1,6 +1,7 @@
 import { FRAME, RATE } from '../focus/frames'
 import { activeSession } from '../focus/session'
 import { FocusedTurn, type TurnResult } from '../focus/turn'
+import { noteHeard, stopHearing } from '../level'
 
 // Records one spoken answer from the microphone, focused on the customer (see ../focus/turn.ts):
 // it starts when the customer speaks, stops when THEY pause, and leaves out other voices nearby
@@ -51,12 +52,16 @@ export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs
           source.disconnect()
           stream.getTracks().forEach((t) => t.stop())
           void ctx.close()
+          stopHearing()
           resolve(result)
         }
         finish = () => close(turn.stop())
 
         node.onaudioprocess = (e) => {
-          const event = turn.push(e.inputBuffer.getChannelData(0))
+          const frame = e.inputBuffer.getChannelData(0)
+          // How loud it is, for the live circle (level.ts); only the loudness, never the sound.
+          noteHeard(frame)
+          const event = turn.push(frame)
           if (event === 'start') onSpeechStart?.()
           else if (event === 'ignored') onIgnored?.()
           else if (event === 'end') close(turn.result ?? null)

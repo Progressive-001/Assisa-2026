@@ -11,6 +11,16 @@ const wordsOf = (s: string) =>
     .match(/[a-z0-9]+/g) ?? []
 
 /** Mostly the words of her line (at least two words, seven in ten of them hers). */
+/** Four or more words, every one of them from Assisa's line: her own words played back, even when
+ *  listening wasn't in doubt (a customer's own answer is never all her words). */
+export function wordForWord(said: string, line: string | undefined): boolean {
+  if (!line) return false
+  const heard = wordsOf(said)
+  if (heard.length < 4) return false
+  const hers = new Set(wordsOf(line))
+  return heard.every((w) => hers.has(w))
+}
+
 export function isEcho(said: string, line: string | undefined): boolean {
   if (!line) return false
   const heard = wordsOf(said)
