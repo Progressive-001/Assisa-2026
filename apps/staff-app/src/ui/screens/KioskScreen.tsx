@@ -5,17 +5,44 @@ import { publishedForms } from '../../features/forms/formsApi'
 import { branchStaff, FINISH_CLEAR_S, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
 import { linesFor, type Language } from '../../features/language/lines'
 import { signInWithPassword } from '../../features/staff/staffApi'
-import type { Workflow } from '../../types'
+import type { AssistedRequest, Workflow } from '../../types'
+import BankForm from '../organisms/BankForm'
 import ChatPanel from '../organisms/ChatPanel'
 import LoginScreen from './LoginScreen'
 
 // The branch kiosk (Design A, step by step): a tablet on the wall of the banking hall. A staff member
 // signs in and starts it; then each customer goes welcome → language → who is attending to them →
-// the form → speak or type → the conversation with Assisa → their reference, and the tablet is
-// wiped for the next customer. If they walk away, their form is hidden at once, then wiped.
+// the form, with a preview of the real form → speak or type → the conversation with Assisa, the form
+// filling in beside it → their reference, and the tablet is wiped for the next customer. If they
+// walk away, their form is hidden at once, then wiped.
 
-type Step = 'welcome' | 'language' | 'staff' | 'form' | 'how' | 'chat' | 'finish'
+type Step = 'welcome' | 'language' | 'staff' | 'form' | 'preview' | 'how' | 'chat' | 'finish'
 const STEPS: Step[] = ['language', 'staff', 'form', 'how', 'chat', 'finish']
+/** The preview belongs to choosing the form (the same step in the progress bar). */
+const stepIndex = (step: Step) => STEPS.indexOf(step === 'preview' ? 'form' : step)
+
+/** A blank form to show before the customer starts: the bank's real form, nothing filled in. */
+const blankOf = (form: Workflow): AssistedRequest => ({
+  id: 'preview',
+  workflowId: form.id,
+  branch: '',
+  staffName: '',
+  createdAt: 0,
+  status: 'draft',
+  phase: 'greet',
+  asking: null,
+  chat: [],
+  notice: null,
+  identity: { state: 'not-checked' },
+  narrative: '',
+  quarantined: 0,
+  values: {},
+  version: 0,
+  confirmedVersion: null,
+  handoff: 'sandbox',
+  idempotencyKey: 'preview',
+  audit: [],
+})
 
 const LANGS: { id: Language | 'yo' | 'ig' | 'ha'; native: string; live: boolean }[] = [
   { id: 'en', native: 'English', live: true },
@@ -84,6 +111,8 @@ function Kiosk({ onLeave }: { onLeave: () => void }) {
   const [away, setAway] = useState(false)
   const [toast, setToast] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  // On a phone the conversation and the form take turns (a wide screen shows both).
+  const [tab, setTab] = useState<'chat' | 'form'>('chat')
   const T = linesFor(lang)
   const request = requests.find((r) => r.id === id)
   const choices = [WORKFLOW, ...publishedForms(forms)]
@@ -100,6 +129,7 @@ function Kiosk({ onLeave }: { onLeave: () => void }) {
       setStaff(undefined)
       setForm(undefined)
       setLang('en')
+      setTab('chat')
       setAway(false)
       setStep('welcome')
       setToast(true)
@@ -138,7 +168,7 @@ function Kiosk({ onLeave }: { onLeave: () => void }) {
     setStep('chat')
   }
 
-  const index = STEPS.indexOf(step)
+  const index = stepIndex(step)
   const back = (to: Step) => (
     <button type="button" className="kiosk-back" onClick={() => setStep(to)}>
       ← {T.kioskBack}
@@ -240,7 +270,7 @@ function Kiosk({ onLeave }: { onLeave: () => void }) {
                   className="kiosk-card"
                   onClick={() => {
                     setForm(f)
-                    setStep('how')
+                    setStep('preview')
                   }}
                 >
                   <span className="kc-glyph"><Svg>{f.id === WORKFLOW.id ? Icon.complaint : Icon.form}</Svg></span>
@@ -249,6 +279,24 @@ function Kiosk({ onLeave }: { onLeave: () => void }) {
               ))}
             </div>
             {back('staff')}
+          </section>
+        )}
+
+        {step === 'preview' && form && (
+          <section className="kiosk-preview">
+            <div className="kp-text">
+              <span className="kc-glyph"><Svg>{form.id === WORKFLOW.id ? Icon.complaint : Icon.form}</Svg></span>
+              <h1>{T.kioskPreview}</h1>
+              <p className="kp-name">{form.name}</p>
+              <p className="kiosk-sub">{T.kioskPreviewSub}</p>
+              <div className="kp-actions">
+                <button type="button" className="kiosk-done" onClick={() => setStep('how')}>{T.kioskFillThis}</button>
+                <button type="button" className="kiosk-back-inline" onClick={() => setStep('form')}>{T.kioskChooseAnother}</button>
+              </div>
+            </div>
+            <div className="kp-paper" inert>
+              <BankForm request={blankOf(form)} mode="live" />
+            </div>
           </section>
         )}
 
@@ -267,23 +315,32 @@ function Kiosk({ onLeave }: { onLeave: () => void }) {
                 <small>{T.kioskTypeSub}</small>
               </button>
             </div>
-            {back('form')}
+            {back('preview')}
           </section>
         )}
 
         {step === 'chat' && request && !away && (
-          <section className="kiosk-chat">
+          <section className={`kiosk-chat show-${tab}`}>
+            <div className="kiosk-tabs" role="tablist" aria-label={`${T.kioskChatTab} / ${T.kioskFormTab}`}>
+              <button type="button" role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'is-on' : ''} onClick={() => setTab('chat')}>{T.kioskChatTab}</button>
+              <button type="button" role="tab" aria-selected={tab === 'form'} className={tab === 'form' ? 'is-on' : ''} onClick={() => setTab('form')}>{T.kioskFormTab}</button>
+            </div>
             <div className="kiosk-convo">
               <ChatPanel request={request} />
             </div>
+            {/* The real form, filling in as the customer answers: theirs to watch, cleared when they finish. */}
             <aside className="kiosk-side">
-              <span className="ks-label">{T.kioskFor}</span>
-              <div className="ks-who">
+              <div className="ks-head">
                 <span className="kc-initials">{staff ? initials(staff) : '★'}</span>
-                <b>{staff ?? T.kioskAnyoneTitle}</b>
+                <span>
+                  <span className="ks-label">{T.kioskFor}</span>
+                  <b>{staff ?? T.kioskAnyoneTitle}</b>
+                </span>
+                <p className="ks-private">{T.kioskPrivate}</p>
               </div>
-              <span className="ks-label">{form?.name ?? WORKFLOW.name}</span>
-              <p className="ks-private">{T.kioskPrivate}</p>
+              <div className="ks-paper">
+                <BankForm request={request} mode="live" />
+              </div>
             </aside>
           </section>
         )}

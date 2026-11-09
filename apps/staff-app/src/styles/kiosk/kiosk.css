@@ -311,7 +311,11 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+}
+/* On a phone the conversation and the form take turns; a wide screen shows both. */
+.kiosk-tabs {
+  display: none;
 }
 .kiosk-convo {
   min-width: 0;
@@ -326,13 +330,34 @@
   border-radius: 0;
   box-shadow: none;
 }
+/* Beside the conversation: who it is for, then the real form filling in. */
 .kiosk-side {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  padding: 20px;
-  background: #fff;
+  min-width: 0;
+  min-height: 0;
+  height: calc(100dvh - 65px);
+  display: flex;
+  flex-direction: column;
+  background: #eceee9;
   border-left: 1px solid var(--cust-border);
+}
+.ks-head {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 14px 18px;
+  background: #fff;
+  border-bottom: 1px solid var(--cust-border);
+}
+.ks-head > span:nth-child(2) {
+  display: grid;
+  font-size: 17px;
+}
+.ks-head .kc-initials {
+  width: 42px;
+  height: 42px;
+  font-size: 15px;
 }
 .ks-label {
   font-family: var(--font-mono);
@@ -341,24 +366,78 @@
   text-transform: uppercase;
   color: var(--cust-text-secondary);
 }
-.ks-who {
+.ks-private {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--cust-text-secondary);
+}
+/* The form sits like a sheet of paper on the counter. */
+.ks-paper {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px;
+}
+.ks-paper > *,
+.kp-paper > * {
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(8, 9, 10, 0.08), 0 8px 24px rgba(8, 9, 10, 0.08);
+}
+
+/* ── The form, before they start ─────────────────────────── */
+.kiosk-preview {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 28px;
+  align-items: center;
+  padding: 28px max(28px, env(safe-area-inset-right, 0px)) 28px max(28px, env(safe-area-inset-left, 0px));
+}
+.kp-text {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.kp-text h1 {
+  margin: 0;
+  font-size: clamp(28px, 3.4vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.kp-name {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid var(--cust-border);
+  font-size: 18px;
+  font-weight: 600;
+}
+.kp-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  font-size: 18px;
+  margin-top: 6px;
 }
-.ks-who .kc-initials {
-  width: 42px;
-  height: 42px;
-  font-size: 15px;
+.kiosk-back-inline {
+  padding: 14px 20px;
+  border-radius: 99px;
+  border: 1px solid var(--cust-border);
+  background: #fff;
+  font-size: 17px;
 }
-.ks-private {
-  margin: 6px 0 0;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--cust-surface);
-  font-size: 14px;
-  color: var(--cust-text-secondary);
+/* The blank form, a little smaller, to look at (it can't be filled in here). */
+.kp-paper {
+  max-height: calc(100dvh - 130px);
+  overflow-y: auto;
+  padding: 14px;
+  border-radius: 14px;
+  background: #eceee9;
 }
 
 /* ── The end: the reference ──────────────────────────────── */
@@ -526,9 +605,45 @@
 @media (max-width: 760px) {
   .kiosk-chat {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .kiosk-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 8px 12px;
+    background: #fff;
+    border-bottom: 1px solid var(--cust-border);
+  }
+  .kiosk-tabs button {
+    flex: 1;
+    min-height: 44px;
+    border-radius: 99px;
+    border: 1px solid var(--cust-border);
+    background: #fff;
+    font-size: 16px;
+  }
+  .kiosk-tabs button.is-on {
+    background: #08090a;
+    color: #fff;
+    border-color: #08090a;
+  }
+  .kiosk-chat.show-chat .kiosk-side,
+  .kiosk-chat.show-form .kiosk-convo {
+    display: none;
   }
   .kiosk-side {
-    display: none;
+    height: calc(100dvh - 126px);
+    border-left: 0;
+  }
+  .kiosk-convo .chat {
+    height: calc(100dvh - 126px);
+  }
+  .kiosk-preview {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+  .kp-paper {
+    max-height: none;
   }
   .kiosk-steps {
     display: none;
