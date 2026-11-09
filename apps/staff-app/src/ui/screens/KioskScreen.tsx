@@ -294,8 +294,11 @@ function Kiosk({ onLeave }: { onLeave: () => void }) {
                 <button type="button" className="kiosk-back-inline" onClick={() => setStep('form')}>{T.kioskChooseAnother}</button>
               </div>
             </div>
-            <div className="kp-paper" inert>
-              <BankForm request={blankOf(form)} mode="live" />
+            {/* The area scrolls; only the form inside can't be touched (it's a picture of the form here). */}
+            <div className="kp-paper" tabIndex={0} aria-label={form.name}>
+              <div inert>
+                <BankForm request={blankOf(form)} mode="live" />
+              </div>
             </div>
           </section>
         )}
