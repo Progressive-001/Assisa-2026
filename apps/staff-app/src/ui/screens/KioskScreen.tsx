@@ -210,9 +210,10 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
   const steps: Step[] = ['form', 'chat', ...(askStaff ? (['staff'] as const) : []), 'finish']
   const measure = useVisit('A', stepOf(step, request), { lang, how: howOf(request) })
 
-  // Who is on duty now: read again for each customer, as they choose their language.
+  // Who is on duty now: read again for each customer (on the welcome, where they choose their
+  // language), and again when they're asked who is attending to them.
   useEffect(() => {
-    if (session && (step === 'welcome' || step === 'language')) void branchStaff(session).then(setStaffList)
+    if (session && (step === 'welcome' || step === 'staff')) void branchStaff(session).then(setStaffList)
   }, [session, step])
 
   /** Back to the welcome, with nothing of this customer left on the screen. */

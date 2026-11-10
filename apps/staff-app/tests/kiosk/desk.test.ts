@@ -123,7 +123,7 @@ describe('the ID check at the desk', () => {
 describe('what Assisa says at the kiosk, where the customer is on their own', () => {
   const start = (language?: 'pcm') => {
     const blank = { ...confirmed(), phase: 'greet' as const, chat: [], audit: [], values: {}, notice: null, confirmedVersion: null, ...(language && { language }) }
-    return speaking(language, () => applyTurn(blank, kioskStart('text-touch', WORKFLOW, 'T. Bello')))
+    return speaking(language, () => applyTurn(blank, kioskStart('text-touch', WORKFLOW)))
   }
   const said = (r: AssistedRequest) => r.chat.filter((m) => m.from === 'assistant').map((m) => m.text).join(' ')
 
