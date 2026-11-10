@@ -148,9 +148,6 @@
   color: var(--cust-text-secondary);
   font-weight: 500;
 }
-.kb-wline {
-  pointer-events: none;
-}
 .kb-wline .turn-line {
   max-width: none;
 }

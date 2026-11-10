@@ -245,11 +245,6 @@
 }
 
 /* ── The sound, in the top bar (both designs) ────────────── */
-.kiosk-voice-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .kiosk-sound {
   position: relative;
   display: inline-flex;
@@ -301,10 +296,10 @@
   opacity: 1;
   translate: 0 0;
 }
-.kiosk-steps + .kiosk-voice-controls {
+.kiosk-steps + .kiosk-sound {
   margin-left: 12px;
 }
-.kiosk-voice-controls + .kiosk-staff {
+.kiosk-sound + .kiosk-staff {
   margin-left: 4px;
 }
 
@@ -337,11 +332,8 @@
   .kb-starts {
     width: 100%;
   }
-  .kiosk-steps + .kiosk-voice-controls {
+  .kiosk-steps + .kiosk-sound {
     margin-left: auto;
-  }
-  .kiosk-voice-controls {
-    gap: 6px;
   }
   /* The icon only (its name is read out, and shows on hover). */
   .kiosk-sound span {

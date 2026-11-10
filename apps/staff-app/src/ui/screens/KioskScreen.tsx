@@ -336,7 +336,7 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
             ))}
           </span>
         )}
-        <KioskSound lang={lang} />
+        {step !== 'welcome' && <KioskSound lang={lang} />}
         <button type="button" className="kiosk-staff" onClick={() => setLeaving(true)}>Staff</button>
       </header>
 

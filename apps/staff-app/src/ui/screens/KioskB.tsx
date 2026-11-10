@@ -364,7 +364,7 @@ export default function KioskB({ onLeave, onNext }: { onLeave: () => void; onNex
         <span className="kb-right">
           {stage === 'welcome' && <Now />}
           {stage !== 'welcome' && native && <span className="kiosk-lang">{native}</span>}
-          <KioskSound lang={lang} />
+          {stage !== 'welcome' && <KioskSound lang={lang} />}
           {stage === 'thread' && form && !wide && (
             <button type="button" className={`kb-tool kb-form-tool${formOpen ? ' is-on' : ''}`} aria-pressed={formOpen} onClick={() => setFormOpen((o) => !o)} title={T.kioskFormTip} data-tip={T.kioskFormTip}>
               <Svg>{Icon.form}</Svg>

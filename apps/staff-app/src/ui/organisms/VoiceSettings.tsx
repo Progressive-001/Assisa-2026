@@ -8,7 +8,6 @@ import { isResting, PROVIDER_NAMES, VOICES, voiceState, type Provider } from '..
 type Props = {
   onPreview: (text: string) => void
   onClose: () => void
-  kiosk?: boolean
   /** Staff only: open the side-by-side comparison of OpenAI voices. */
   onCompare?: () => void
 }
@@ -29,7 +28,7 @@ const ABOUT: Record<Provider, { title: string; tag: string; note: string }> = {
 }
 
 // Voice settings for this laptop: which voice Assisa speaks with, and how it listens.
-export default function VoiceSettings({ onPreview, onClose, onCompare, kiosk = false }: Props) {
+export default function VoiceSettings({ onPreview, onClose, onCompare }: Props) {
   const settings = useVoiceSettings()
   const service = useStoreValue(voiceState)
   const whisper = useStoreValue(whisperStatus)
@@ -49,7 +48,7 @@ export default function VoiceSettings({ onPreview, onClose, onCompare, kiosk = f
   const openaiListening = !!service.configured?.openai
 
   return (
-    <div className={`vs${kiosk ? ' vs-kiosk' : ''}`} role="dialog" aria-label="Voice settings">
+    <div className="vs" role="dialog" aria-label="Voice settings">
       <div className="vs-head">
         <b>Voice settings</b>
         <button type="button" className="vs-close" onClick={onClose} aria-label="Close voice settings">✕</button>
@@ -98,8 +97,8 @@ export default function VoiceSettings({ onPreview, onClose, onCompare, kiosk = f
         <label className={`vs-option${settings.listen === 'browser' ? ' is-on' : ''}${canBrowserListen ? '' : ' is-off'}`}>
           <input type="radio" name="listen" disabled={!canBrowserListen} checked={settings.listen === 'browser'} onChange={() => setVoiceSettings({ listen: 'browser' })} />
           <span>
-            <b>Browser listening</b> <em>free · fast · fallback</em>
-            <small>{canBrowserListen ? 'Fallback listening: audio goes to Google (Chrome) or Microsoft (Edge). Made-up details only.' : 'Not available in this browser. Use Chrome or Edge.'}</small>
+            <b>Browser listening</b> <em>free · fast</em>
+            <small>{canBrowserListen ? 'Audio goes to Google (Chrome) or Microsoft (Edge). Made-up details only.' : 'Not available in this browser. Use Chrome or Edge.'}</small>
           </span>
         </label>
         <label className={`vs-option${settings.listen === 'whisper' ? ' is-on' : ''}`}>

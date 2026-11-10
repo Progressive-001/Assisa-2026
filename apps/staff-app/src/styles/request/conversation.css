@@ -102,14 +102,6 @@
   display: grid;
   gap: 12px;
 }
-.vs.vs-kiosk {
-  position: fixed;
-  z-index: 20;
-  top: max(48px, env(safe-area-inset-top, 0px));
-  right: max(12px, env(safe-area-inset-right, 0px));
-  width: min(420px, calc(100vw - 24px));
-  max-height: calc(100dvh - 60px);
-}
 .vs-head {
   display: flex;
   justify-content: space-between;
