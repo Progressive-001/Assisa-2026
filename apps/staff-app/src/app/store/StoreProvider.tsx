@@ -11,6 +11,7 @@ import { takeOver } from '../../features/kiosk/desk'
 import { sendDuty } from '../../features/staff/duty'
 import { StoreContext, TIMEOUT_MS, type SaveStatus, type Store, type View } from './index'
 import type { AssistedRequest, Staff } from '../../types'
+import { scrollToTop } from '../../lib/smoothScroll'
 import { setGuest } from '../../features/guest/guest'
 import { visibleRequests } from '../../features/staff/access'
 import { fetchMe, signOutOnServer } from '../../features/staff/staffApi'
@@ -365,7 +366,8 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
 
   const go = useCallback((next: View) => {
     setView(next)
-    window.scrollTo({ top: 0 })
+    // A jump, through Lenis, so a glide still running can't carry on down the new page.
+    scrollToTop()
   }, [])
 
   const update = useCallback((id: string, change: (r: AssistedRequest) => AssistedRequest) => {

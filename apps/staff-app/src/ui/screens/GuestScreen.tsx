@@ -22,6 +22,7 @@ import StaffView from '../molecules/StaffView'
 import DemoFeedback from '../molecules/DemoFeedback'
 import PrivacyNote from '../atoms/PrivacyNote'
 import { SITE_URL } from '../../features/guest/site'
+import { useScrollLock } from '../../lib/smoothScroll'
 
 // "Try the demo": a guest tries the real Assisa for a few minutes, as a bank customer with a
 // complaint, using made-up details. Three quick choices first (language, what for, a situation), then the
@@ -334,6 +335,7 @@ const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms 
 function DemoComplete({ request, finished, caseFile, details, messages, taken, feedback, feedbackSent, onStart, onClose }: {
   request: AssistedRequest; finished: boolean; caseFile?: CaseFile; details: number; messages: number; taken: number; feedback: ReactNode; feedbackSent: boolean; onStart: () => void; onClose: () => void
 }) {
+  useScrollLock()
   const [sentBefore] = useState(feedbackSent)
   // Assisa looked into it after the form: what she did, in one line.
   const solved = caseFile ? guestSolved(caseFile) : undefined
@@ -438,6 +440,7 @@ function DemoComplete({ request, finished, caseFile, details, messages, taken, f
 
 /** Feedback on its own, from the top bar or the end bar: a small pop-up with the questions. */
 function FeedbackDialog({ children, sent, onClose }: { children: ReactNode; sent: boolean; onClose: () => void }) {
+  useScrollLock()
   const closeRef = useRef<HTMLButtonElement>(null)
   useEffect(() => closeRef.current?.focus({ preventScroll: true }), [])
   useEffect(() => {
@@ -640,6 +643,7 @@ function Welcome({ request, onStart }: { request: AssistedRequest; onStart: (sce
 
 /** The whole blank form, at full size: what the customer would pick up at the counter. */
 function FormDialog({ request, onClose }: { request: AssistedRequest; onClose: () => void }) {
+  useScrollLock()
   const closeRef = useRef<HTMLButtonElement>(null)
   useEffect(() => closeRef.current?.focus({ preventScroll: true }), [])
   useEffect(() => {

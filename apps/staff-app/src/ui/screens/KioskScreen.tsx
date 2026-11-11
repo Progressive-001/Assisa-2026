@@ -19,6 +19,7 @@ import KioskRating from '../molecules/KioskRating'
 import KioskSound from '../molecules/KioskSound'
 import KioskB from './KioskB'
 import LoginScreen from './LoginScreen'
+import { useScrollLock } from '../../lib/smoothScroll'
 
 // The branch kiosk (Design A, step by step): a tablet on the wall of the banking hall. A staff member
 // signs in and starts it; then each customer taps "Start in English" or "Start in Pidgin" on the
@@ -609,6 +610,7 @@ function StillThere({ lang, onStay, onWipe }: { lang: Language; onStay: () => vo
 
 /** Staff only: leave the kiosk. With a staff account, its password; on the demo sign-in, a long press. */
 export function LeaveKiosk({ onCancel, onLeave }: { onCancel: () => void; onLeave: () => void }) {
+  useScrollLock()
   const { session } = useStore()
   const [password, setPassword] = useState('')
   const [wrong, setWrong] = useState(false)

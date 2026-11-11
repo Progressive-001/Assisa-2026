@@ -11,6 +11,8 @@ export default function Link({ to, onClick, ...rest }: LinkProps) {
     const url = new URL(to, window.location.href)
     if (url.origin !== window.location.origin || rest.target) return
     event.preventDefault()
+    // The router scrolls for its own links; this keeps Lenis's anchor handling (on window) out of it.
+    event.nativeEvent.stopPropagation()
     navigate(to)
   }
   return <a href={to} onClick={handleClick} {...rest} />
