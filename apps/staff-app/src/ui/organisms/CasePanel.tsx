@@ -10,13 +10,14 @@ import PrintSheet from './PrintSheet'
 import { CaseDecision } from '../molecules/DecisionBar'
 import { PinnedDecision } from '../molecules/decisionFlow'
 
-// The staff side of Assisa's case: each check she made in the bank's systems with what she found,
-// what she did alone and under which of the bank's rules, the refund she prepared for a person to
-// approve, and the ticket. It replaces "Send to the bank" for a complaint she looked into. The form
-// can still be printed for the customer to sign. `bare`: inside another card (the desk's steps).
+// The staff side of Assisa's case, as a story: each check she made in the bank's systems with what
+// she found, then how it ends, what she did alone (or prepared) under which of the bank's rules, and
+// the ticket. It replaces "Send to the bank" for a complaint she looked into. The form can still be
+// printed for the customer to sign. `bare`: inside another card (the desk's steps). `page`: on the
+// request's own page, which shows the ticket in its header.
 // The decision (approve, or "I'll handle it") is the decision bar: here, or pinned at the top of the
-// page when the page pins it (PinnedDecision).
-export default function CasePanel({ request, bare = false }: { request: AssistedRequest; bare?: boolean }) {
+// page when the page pins it (PinnedDecision). Pinned, what she prepared isn't said twice.
+export default function CasePanel({ request, bare = false, page = false }: { request: AssistedRequest; bare?: boolean; page?: boolean }) {
   const { patch, session } = useStore()
   const pinned = useContext(PinnedDecision)
   const [preview, setPreview] = useState(false)
@@ -24,8 +25,13 @@ export default function CasePanel({ request, bare = false }: { request: Assisted
   if (!c) return null
   const state = CASE_STATE[c.state]
   const rule = ruleWords(c)
+  const inBar = pinned && c.state === 'approval'
   const canPrint = !isGuest()
   const actor = session?.name ?? request.staffName
+  const due = c.due && c.outcome !== 'refunded' ? dueWords(c.due, c.doneAt ?? c.startedAt, linesFor('en')) : undefined
+  const Title = page ? 'h2' : 'h3'
+  // The request's page (and the desk's steps on it) shows the ticket in its header.
+  const onPage = page || bare
 
   const print = () => {
     // The ticket already says the bank has it: printing is for the customer's signature or their copy.
@@ -37,15 +43,16 @@ export default function CasePanel({ request, bare = false }: { request: Assisted
   const body = (
     <>
       <header className="cp-head">
-        <span className="cp-mark" aria-hidden="true">A</span>
-        <div>
-          <h3>Assisa’s case</h3>
-          <p className="small muted">{state.hint}</p>
-        </div>
-        <span className={`cp-state is-${c.state}`}>
-          <i aria-hidden="true" />
-          {state.label}
-        </span>
+        {/* In the desk's steps, the step says what this is. */}
+        {!bare && <span className="cp-mark" aria-hidden="true">A</span>}
+        {!bare && <Title>{c.state === 'checking' ? 'What Assisa is doing' : 'What Assisa did'}</Title>}
+        {/* On its own page the header's chip says where the case is; pinned, the bar says it. */}
+        {!page && !inBar && (
+          <span className={`cp-state is-${c.state}`} title={state.hint}>
+            <i aria-hidden="true" />
+            {state.label}
+          </span>
+        )}
       </header>
 
       <ol className="cp-checks" aria-live="polite">
@@ -59,20 +66,23 @@ export default function CasePanel({ request, bare = false }: { request: Assisted
             <time className="cp-at">{formatTime(check.at)}</time>
           </li>
         ))}
-        {!c.checks.length && <li className="cp-check is-checking"><span className="cp-dot" aria-hidden="true" /><span className="cp-what"><b>Starting</b><span>Assisa is opening the customer’s account.</span></span></li>}
+        {!c.checks.length && <li className="cp-check is-checking"><span className="cp-dot" aria-hidden="true" /><span className="cp-what"><b>Starting</b><span>Opening the customer’s account.</span></span></li>}
+        {/* How it ends: the last step of the story. */}
+        {c.outcome && c.state !== 'checking' && (
+          <li className={`cp-check cp-end is-end-${c.state}`}>
+            <span className="cp-dot" aria-hidden="true" />
+            <span className="cp-what">
+              <b>{STAFF_OUTCOME[c.outcome]}</b>
+              {c.reason && <span>{c.reason}</span>}
+            </span>
+            {c.doneAt && <time className="cp-at">{formatTime(c.doneAt)}</time>}
+          </li>
+        )}
       </ol>
 
-      {c.outcome && c.state !== 'checking' && (
-        <div className={`cp-outcome is-${c.state}`}>
-          <p className="cp-k">Outcome</p>
-          <p className="cp-v">{STAFF_OUTCOME[c.outcome]}</p>
-          {c.reason && <p className="small">{c.reason}</p>}
-        </div>
-      )}
-
-      {rule && (
+      {rule && !inBar && (
         <div className={`cp-rule${c.action?.byAssisa ? ' is-alone' : ' is-yours'}`}>
-          <p className="cp-k">{c.action?.byAssisa ? 'What Assisa did alone' : 'What Assisa prepared for you'}</p>
+          <p className="cp-k">{c.action?.byAssisa ? 'Assisa did this alone' : 'What Assisa prepared for you'}</p>
           <p className="cp-v">{rule.did}</p>
           <p className="small muted">{rule.rule}</p>
           {c.action?.approvedBy && (
@@ -90,20 +100,22 @@ export default function CasePanel({ request, bare = false }: { request: Assisted
       {c.state === 'approval' &&
         (pinned ? (
           <button type="button" className="link cp-to-bar" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-            ↑ Approve it, or take it over, in the bar at the top
+            ↑ Decide in the bar at the top
           </button>
         ) : (
           <CaseDecision request={request} sticky={false} />
         ))}
 
-      {c.ticket && (
-        <div className="cp-ticket">
-          <span className="cp-k">Ticket</span>
-          <b className="mono-ref">{c.ticket}</b>
-          <span className="small muted">
-            Acknowledged by the complaints system (pretend bank){c.due && c.outcome !== 'refunded' ? ` · due ${dueWords(c.due, c.doneAt ?? c.startedAt, linesFor('en'))}` : ''}
-          </span>
-        </div>
+      {c.ticket && (!onPage || due) && (
+        <p className="cp-ticket">
+          {!onPage && (
+            <>
+              <span className="cp-k">Ticket</span>
+              <b className="mono-ref">{c.ticket}</b>
+            </>
+          )}
+          {due && <span className="small muted">{onPage ? `Answer due ${due}` : `due ${due}`}</span>}
+        </p>
       )}
 
       {canPrint && (
@@ -120,7 +132,7 @@ export default function CasePanel({ request, bare = false }: { request: Assisted
               <circle cx="12" cy="12" r="3" />
             </svg>
           </button>
-          <span className="small muted">The bank’s form, for the customer to sign or keep.</span>
+          <span className="small muted">The bank’s form, to sign or keep.</span>
         </div>
       )}
       {canPrint && preview && (
@@ -133,5 +145,7 @@ export default function CasePanel({ request, bare = false }: { request: Assisted
     </>
   )
 
-  return bare ? <div className="case-panel is-bare">{body}</div> : <section className="sp-block case-panel" aria-label="Assisa’s case">{body}</section>
+  if (bare) return <div className="case-panel is-bare">{body}</div>
+  if (page) return <section className="case-panel is-page" aria-label="Assisa’s case">{body}</section>
+  return <section className="sp-block case-panel" aria-label="Assisa’s case">{body}</section>
 }

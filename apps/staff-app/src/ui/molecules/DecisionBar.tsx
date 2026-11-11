@@ -6,6 +6,7 @@ import { accountEnd, CASE_STATE, naira, preparedWords, REFUSAL, ruleShort, unver
 import { isGuest } from '../../features/guest/guest'
 import type { AssistedRequest, CaseFile } from '../../types'
 import { useDecision, type Decide } from './decisionFlow'
+import { copyText } from '../../lib/copyText'
 
 type Props = {
   caseFile: CaseFile
@@ -22,25 +23,6 @@ type Props = {
   doneWords?: { approve: string; decline: string }
   /** The second button: "I'll handle it" at the desk; on a supervisor's phone, back to the branch. */
   declineWords?: string
-}
-
-/** Copies text; on a page that isn't secure (a phone on the branch network), the old way. */
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    return
-  } catch {
-    const box = document.createElement('textarea')
-    box.value = text
-    box.setAttribute('readonly', '')
-    box.style.position = 'fixed'
-    box.style.opacity = '0'
-    document.body.append(box)
-    box.select()
-    const ok = document.execCommand('copy')
-    box.remove()
-    if (!ok) throw new Error('copy')
-  }
 }
 
 const DONE = { approve: 'Approved. Assisa is telling the customer.', decline: 'It’s yours now. Nothing was paid.' }

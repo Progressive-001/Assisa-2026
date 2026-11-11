@@ -1,86 +1,120 @@
 import { formatMoney, formatTime } from '../../lib/format'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
-import RequestBadge from '../atoms/RequestBadge'
-import { outcomeShort, TONE } from '../../features/case/caseWords'
-import { caseNote } from '../../features/kiosk/desk'
+import { chipOf, initial, shortName, type Chip } from '../../features/case/caseView'
 
-/** Where Assisa's case is, in two or three words with its colour; the full words on hover. */
-function Outcome({ request }: { request: AssistedRequest }) {
-  const c = request.caseFile
-  const words = outcomeShort(c)
-  if (!c || !words) return <span className="muted">—</span>
-  const tone = c.state === 'approval' ? 'ask' : c.state === 'checking' ? 'checking' : c.outcome ? TONE[c.outcome] : 'staff'
+/** The one chip a row shows: a word and its colour; the full words on hover. */
+export function RowChip({ chip }: { chip: Chip }) {
   return (
-    <span className={`rt-outcome is-${tone}`} title={caseNote(request)}>
+    <span className={`ib-chip is-${chip.tone}`} title={chip.title}>
       <i aria-hidden="true" />
-      {words}
+      {chip.label}
     </span>
   )
 }
 
-/** `loading`: the saved requests are on their way; their rows shimmer meanwhile. */
-export default function RequestTable({ requests, loading = false }: { requests: AssistedRequest[]; loading?: boolean }) {
+/** The customer's initial in a soft circle; a person's outline before there's a name. */
+export function Avatar({ request }: { request: AssistedRequest }) {
+  const letter = initial(request)
+  return (
+    <span className={`ib-avatar${letter ? '' : ' is-blank'}`} aria-hidden="true">
+      {letter || (
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="9" r="3.5" />
+          <path d="M5.5 19.5c.9-3.4 3.4-5.2 6.5-5.2s5.6 1.8 6.5 5.2" />
+        </svg>
+      )}
+    </span>
+  )
+}
+
+// The requests, one light row each, led by the customer. The whole row opens the request.
+// `loading`: the saved requests are on their way; their rows shimmer meanwhile. `empty`: what to say
+// when there are none.
+export default function RequestTable({ requests, loading = false, empty = 'No requests here yet.' }: { requests: AssistedRequest[]; loading?: boolean; empty?: string }) {
   const { go, session } = useStore()
   // Managers see every branch's requests, so each row says which branch.
   const branches = session?.access === 'manager'
   if (loading) {
     return (
-      <div className="table-wrap" aria-busy="true" aria-label="Loading requests">
-        <table className="table table-loading">
-          <tbody>
-            {[0, 1, 2, 3].map((i) => (
-              <tr key={i}>
-                {[0, 1, 2, 3, 4, 5].map((j) => (
-                  <td key={j} className={j > 3 ? 'col-low' : undefined}><span className={`shimmer shimmer-line${j === 0 || j === 3 ? ' is-short' : ''}`} /></td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="ib" aria-busy="true" aria-label="Loading requests">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="ib-row is-loading">
+            <span className="ib-who">
+              <span className="ib-avatar shimmer" aria-hidden="true" />
+              <span className="shimmer shimmer-line" />
+            </span>
+            <span className="ib-what"><span className="shimmer shimmer-line" /></span>
+            <span className="ib-amount"><span className="shimmer shimmer-line is-short" /></span>
+            <span className="ib-state"><span className="shimmer shimmer-line is-short" /></span>
+          </div>
+        ))}
       </div>
     )
   }
-  if (!requests.length) return <p className="muted empty">No requests here yet.</p>
+  if (!requests.length) {
+    return (
+      <div className="ib-empty">
+        <span className="ib-empty-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 13.5 6.6 6.2A1.5 1.5 0 0 1 8 5.2h8a1.5 1.5 0 0 1 1.4 1L20 13.5V18a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18Z" />
+            <path d="M4 13.5h4.5l1.2 2h4.6l1.2-2H20" />
+          </svg>
+        </span>
+        <p>{empty}</p>
+      </div>
+    )
+  }
   return (
-    <div className="table-wrap">
-      <table className="table">
-        <thead>
-          <tr>
-            <th scope="col">Draft ID</th>
-            <th scope="col" className="col-low">What happened</th>
-            <th scope="col">Amount</th>
-            <th scope="col">Status</th>
-            <th scope="col">Outcome</th>
-            <th scope="col" className="col-low">Ticket</th>
-            {branches && <th scope="col" className="col-low">Branch</th>}
-            <th scope="col" className="col-low">Staff</th>
-            <th scope="col" className="col-low">Started</th>
-          </tr>
-        </thead>
-        <tbody>
-          {requests.map((r) => (
-            <tr key={r.id}>
-              <td>
-                {/* A draft continues with the customer; a kiosk form opens at the desk (the customer filled it on their own). */}
-                <button type="button" className="row-link mono-ref" onClick={() => go(r.status === 'draft' && r.channel !== 'kiosk' ? { name: 'new', id: r.id } : { name: 'request', id: r.id })}>
-                  {r.id}
-                </button>
-                {r.example && <span className="tag-example" title="A synthetic example: not a real customer, and not saved">Example</span>}
-              </td>
-              <td className="col-low">{r.values.complaintType?.value ?? <span className="muted">Not yet known</span>}</td>
-              <td>{r.values.amount ? formatMoney(r.values.amount.value) : '—'}</td>
-              <td><RequestBadge request={r} /></td>
-              <td><Outcome request={r} /></td>
-              <td className="col-low">{r.caseFile?.ticket ? <span className="mono-ref">{r.caseFile.ticket}</span> : <span className="muted">—</span>}</td>
-              {branches && <td className="col-low">{r.branch}</td>}
-              {/* From the kiosk: the staff member the customer chose (the kiosk's own sign-in started it). */}
-              <td className="col-low">{r.channel === 'kiosk' ? <>{r.assignedTo ?? 'Anyone available'} <span className="tag-kiosk">Kiosk</span></> : r.staffName}</td>
-              <td className="col-low">{formatTime(r.createdAt)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="ib">
+      <div className="ib-row ib-headings" aria-hidden="true">
+        <span className="ib-who">Customer</span>
+        <span className="ib-what">What happened</span>
+        <span className="ib-amount">Amount</span>
+        <span className="ib-state">Where it is</span>
+        <span className="ib-ticket">Ticket</span>
+        <span className="ib-staff">Staff</span>
+        <span className="ib-time">Started</span>
+      </div>
+      <ul className="ib-list">
+        {requests.map((r) => {
+          const name = shortName(r)
+          const what = r.values.complaintType?.value
+          const amount = r.values.amount?.value ? formatMoney(r.values.amount.value) : ''
+          const ticket = r.caseFile?.ticket ?? r.reference
+          // A draft continues with the customer; a kiosk form opens at the desk (the customer filled it on their own).
+          const open = () => go(r.status === 'draft' && r.channel !== 'kiosk' ? { name: 'new', id: r.id } : { name: 'request', id: r.id })
+          return (
+            <li key={r.id}>
+              <button type="button" className="ib-row" onClick={open}>
+                <span className="ib-who">
+                  <Avatar request={r} />
+                  <span className="ib-name">
+                    <b>{name || <span className="muted">No name yet</span>}</b>
+                    <small>
+                      <span className="mono-ref">{r.id}</span>
+                      {r.example && <span className="ib-tag" title="A synthetic example: not a real customer, and not saved">Example</span>}
+                      {r.channel === 'kiosk' && <span className="ib-tag" title="Filled in at the kiosk">Kiosk</span>}
+                    </small>
+                  </span>
+                </span>
+                <span className="ib-what">{what || <span className="muted">Not yet known</span>}</span>
+                <span className="ib-amount">{amount}</span>
+                <span className="ib-state"><RowChip chip={chipOf(r)} /></span>
+                <span className="ib-ticket">{ticket && <span className="mono-ref">{ticket}</span>}</span>
+                {/* From the kiosk: the staff member the customer chose. */}
+                <span className="ib-staff">
+                  {r.channel === 'kiosk' ? r.assignedTo ?? 'Anyone' : r.staffName}
+                  {branches && <small>{r.branch}</small>}
+                </span>
+                <span className="ib-time">{formatTime(r.createdAt)}</span>
+                {/* Phones: one line under the name, in place of the columns. */}
+                <span className="ib-line">{[what, amount, formatTime(r.createdAt)].filter(Boolean).join(' · ')}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }

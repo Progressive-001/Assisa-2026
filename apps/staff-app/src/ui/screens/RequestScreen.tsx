@@ -33,9 +33,11 @@ export default function RequestScreen({ id }: { id: string }) {
     <>
       <header className="top top-tight">
         <div>
-          <p className="mono">{formOf(request).name.toUpperCase()} · <span className="mono-ref">{request.id}</span></p>
-          <h1>Assisted request</h1>
-          <p className="muted">Turn the screen so the customer can see the conversation. You can step in at any time.</p>
+          {/* The top bar already says "Helping a customer": one quiet line here, not a second title. */}
+          <h1 className="sr-only">Helping a customer</h1>
+          <p className="muted">
+            {formOf(request).name} · <span className="mono-ref">{request.id}</span> · Turn the screen to the customer. You can step in at any time.
+          </p>
         </div>
         <div className="top-actions">
           <StatusBadge status={request.status} />

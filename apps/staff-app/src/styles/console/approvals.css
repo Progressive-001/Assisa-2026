@@ -1,27 +1,7 @@
-/* Approvals: the dashboard's "Needs your approval", the decision bar (request page, live screen,
-   phone page), the phone approval page, the requests list's outcome, and folded sections.
+/* Approvals: the decision bar (request page, live screen, phone page), the phone approval page,
+   the requests list's outcome, and folded sections. The dashboard's "Needs you" is in dashboard.css.
    Amber means "waiting for a person"; lime only on the moment of commitment. */
 
-/* ── Needs your approval: the twin of "Waiting for ID check" ─────────────────────── */
-.apq {
-  position: relative;
-  margin-bottom: 18px;
-  padding: 20px 22px 22px;
-  border-radius: var(--radius-cards);
-  background: var(--color-carbon);
-  box-shadow: var(--shadow-card), inset 3px 0 0 var(--color-amber);
-}
-.apq-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  color: var(--ink-amber);
-  background: color-mix(in srgb, var(--color-amber) 12%, transparent);
-}
-.apq-icon svg,
 .db-mark svg {
   width: 22px;
   height: 22px;
@@ -30,133 +10,6 @@
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-.apq-count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 8px;
-  border-radius: var(--radius-pills);
-  font-size: 14px;
-  font-weight: 590;
-  color: var(--color-void);
-  background: var(--color-amber);
-}
-/* Just approved here: said for a few seconds after the row leaves */
-.apq-said {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 14px 0 0 54px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  font-size: 14px;
-  color: var(--color-paper);
-  background: color-mix(in srgb, var(--color-pulse-green) 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-pulse-green) 45%, transparent);
-  animation: apqIn 0.3s ease both;
-}
-.apq-said span {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 99px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #fff;
-  background: var(--color-pulse-green);
-}
-@keyframes apqIn {
-  from {
-    opacity: 0;
-    translate: 0 -4px;
-  }
-}
-.apq-row {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  transition: background 160ms ease, box-shadow 160ms ease;
-}
-/* Asking once more before the money moves */
-.apq-row.is-asking {
-  background: var(--accent-tint);
-  box-shadow: inset 0 0 0 1px var(--accent-edge), inset 3px 0 0 var(--accent-line);
-}
-.apq-amount {
-  font-weight: 590;
-  color: var(--color-paper);
-}
-.apq-rule {
-  margin-top: 2px;
-  font-size: 13px;
-  color: var(--color-ash);
-}
-.apq-actions {
-  justify-content: flex-end;
-}
-/* Approve: an outline in the accent; the lime fill is kept for "Yes" */
-.apq-row:not(.is-asking) .apq-actions .primary {
-  color: var(--accent-ink);
-  background: var(--accent-tint);
-  box-shadow: inset 0 0 0 1px var(--accent-edge);
-}
-.apq-row:not(.is-asking) .apq-actions .primary:hover:not(:disabled) {
-  filter: none;
-  background: var(--accent-tint-2);
-}
-.apq-ask {
-  font-size: 14px;
-  font-weight: 590;
-  color: var(--color-paper);
-  white-space: nowrap;
-}
-.apq-wait {
-  padding: 5px 11px;
-  border-radius: var(--radius-pills);
-  font-size: 13px;
-  font-weight: 510;
-  white-space: nowrap;
-  color: var(--ink-amber-soft);
-  outline: 1px dashed color-mix(in srgb, var(--color-amber) 60%, transparent);
-  outline-offset: -1px;
-}
-.apq-refusal {
-  grid-column: 2 / -1;
-  padding: 8px 12px;
-  border-radius: 10px;
-  font-size: 14px;
-  color: var(--ink-amber-soft);
-  background: color-mix(in srgb, var(--color-amber) 8%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 45%, transparent);
-}
-@media (max-width: 720px) {
-  .apq {
-    padding: 16px;
-  }
-  .apq-icon {
-    display: none;
-  }
-  .apq-said {
-    margin-left: 0;
-  }
-  .apq-row {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .apq-actions {
-    grid-column: 1 / -1;
-    flex-wrap: wrap;
-  }
-  .apq-actions button {
-    flex: 1;
-    min-height: 44px;
-  }
-  .apq-ask {
-    flex-basis: 100%;
-  }
-  .apq-refusal {
-    grid-column: 1 / -1;
-  }
 }
 
 /* ── The decision bar: what Assisa prepared, and the one decision ─────────────────── */
@@ -686,7 +539,6 @@
   text-decoration: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .apq-said,
   .ap-seal {
     animation: none;
   }

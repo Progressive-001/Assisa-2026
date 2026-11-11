@@ -1,4 +1,4 @@
-// Approving what Assisa prepared, from anywhere: the dashboard's "Needs your approval" and its tiles,
+// Approving what Assisa prepared, from anywhere: the dashboard's "Needs you" and its tiles,
 // the requests list's filters, the decision's confirm step, and the phone approval page. The server
 // is mocked: nothing here calls a service.
 import { createElement, type ReactNode } from 'react'
@@ -7,11 +7,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssistedRequest, CaseFile, FieldValue, Staff } from '../../src/types'
 import { StoreContext, type Store } from '../../src/app/store'
 import * as api from '../../src/features/case/casesApi'
-import { approvalRows, fits, TILES } from '../../src/features/case/caseList'
+import { approvalRows, fits, headline, TILES } from '../../src/features/case/caseList'
 import { medianSolve, REFUSAL, spanWords } from '../../src/features/case/caseWords'
 import { press, settled } from '../../src/ui/molecules/decisionFlow'
 import { approveToken, isApprovePath, loadLink } from '../../src/features/case/approvePath'
-import ApprovalQueue from '../../src/ui/organisms/ApprovalQueue'
+import NeedsYou from '../../src/ui/organisms/NeedsYou'
 import ApprovePage, { ApproveView } from '../../src/ui/screens/ApprovePage'
 import RequestDetailScreen from '../../src/ui/screens/RequestDetailScreen'
 
@@ -96,24 +96,25 @@ describe('needs your approval', () => {
     expect(rows.map((r) => r.idFirst)).toEqual([false, false, true])
   })
 
-  it('shows each row with an Approve button, and “Check ID first” (no Approve) at the kiosk before the ID check', () => {
+  it('shows each row with an Approve button, and “Check ID, then approve” (no Approve) at the kiosk before the ID check', () => {
     const ready = request(caseFile())
     const kiosk = request(caseFile({ ticket: 'CMP-2002' }), { channel: 'kiosk', identity: { state: 'not-checked' } }, 'Ada Obi')
-    const html = withStore({ requests: [ready, kiosk] }, createElement(ApprovalQueue))
-    expect(html).toContain('Needs your approval')
+    const html = withStore({ requests: [ready, kiosk] }, createElement(NeedsYou))
     expect(html).toContain('Kehinde')
     expect(html).toContain('₦250,000')
-    expect(html).toContain('CMP-1001')
-    expect(html).toContain('Moving money back needs a staff member.')
+    expect(html).toContain('Refund ready')
     expect(html.match(/Approve ₦250,000/g)).toHaveLength(1)
-    const kioskRow = html.slice(html.indexOf('Ada'))
-    expect(kioskRow).toContain('Check ID first')
+    // One row per customer, the longest wait first: Ada (at the kiosk since she started) before Kehinde.
+    const kioskRow = html.slice(html.indexOf('Ada'), html.indexOf('Kehinde'))
+    expect(kioskRow).toContain('Check ID, then approve ₦250,000')
     expect(kioskRow).not.toContain('Approve ₦')
     expect(html).not.toMatch(/\bAI\b/)
   })
 
-  it('is hidden when nothing waits', () => {
-    expect(withStore({ requests: [request(done(MIN))] }, createElement(ApprovalQueue))).toBe('')
+  it('is one calm line when nothing waits', () => {
+    const html = withStore({ requests: [request(done(MIN))] }, createElement(NeedsYou))
+    expect(html).toContain('Assisa will bring customers here when they need you.')
+    expect(html).not.toContain('<ol')
   })
 })
 
@@ -168,9 +169,9 @@ describe('the request page', () => {
     // The case panel further down points up to it instead of showing the buttons again.
     expect(html.match(/>Approve</g)).toHaveLength(1)
     expect(html).toContain('in the bar at the top')
-    expect(html).toMatch(/<details class="panel fold"><summary><h2>Conversation <span class="fold-count">2 messages<\/span>/)
-    expect(html).toContain('Audit trail <span class="fold-count">0 entries</span>')
-    expect(html).not.toContain('<details class="panel fold" open')
+    expect(html).toContain('<details class="rq-fold"><summary><span>Conversation</span><span class="rq-fold-count">2</span>')
+    expect(html).toContain('<span>Audit trail</span><span class="rq-fold-count">0</span>')
+    expect(html).not.toContain('<details class="rq-fold" open')
   })
 
   it('has no approval link before the request is saved, and no bar once decided', () => {
@@ -180,6 +181,9 @@ describe('the request page', () => {
     expect(withStore({ requests: [decided] }, createElement(RequestDetailScreen, { id: decided.id }))).not.toContain('class="db')
   })
 })
+
+const HOUR_LATER = 60 * 60_000
+const DAY = 24 * HOUR_LATER
 
 describe('the dashboard’s tiles and the requests list', () => {
   const rs = [
@@ -191,6 +195,15 @@ describe('the dashboard’s tiles and the requests list', () => {
     request(undefined, { status: 'draft' }),
   ]
   const tile = (label: string) => TILES.find((t) => t.label === label)!
+
+  it('leads with what needs a person, then what Assisa did on her own today', () => {
+    // One refund to approve; three cases Assisa finished alone (a reversal, a payment that went through,
+    // a blocked card), all today.
+    expect(headline(rs, T0 + HOUR_LATER)).toBe('One customer needs you. Assisa handled 3 cases on her own today.')
+    expect(headline([], T0)).toBe('Nothing needs you right now.')
+    // The next day, nothing counts as today any more.
+    expect(headline([rs[0]], T0 + 2 * DAY)).toBe('Nothing needs you right now.')
+  })
 
   it('counts what Assisa solved, what waits, what is with a team, and the median time', () => {
     expect(tile('Solved by Assisa').value(rs)).toBe(2)
@@ -207,7 +220,7 @@ describe('the dashboard’s tiles and the requests list', () => {
   it('filters “Needs approval” and “Solved”', () => {
     expect(rs.filter((r) => fits(r, 'approval'))).toEqual([rs[3]])
     expect(rs.filter((r) => fits(r, 'solved'))).toEqual([rs[0], rs[1]])
-    expect(TILES.map((t) => t.filter)).toEqual(['solved', 'approval', 'team', 'submitted', 'solved'])
+    expect(TILES.map((t) => t.filter)).toEqual(['solved', 'approval', 'team', 'solved'])
   })
 })
 

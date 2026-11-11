@@ -1,0 +1,483 @@
+/* The requests list, as an inbox: led by the customer, one chip each, light rows with dividers.
+   The views (Needs you, Solved, With a team, All, More) and the search sit above it. */
+
+/* Top: the views, and the search at the right */
+.ib-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.ib-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 240px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--color-carbon);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+  cursor: text;
+  transition: box-shadow 160ms ease;
+}
+.ib-search:focus-within {
+  box-shadow: inset 0 0 0 1px var(--color-smoke), 0 0 0 3px var(--input-glow);
+}
+.ib-search svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--color-fog);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.ib-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  font-size: 14px;
+  color: var(--color-paper);
+  background: none;
+}
+.ib-search input::placeholder {
+  color: var(--color-ash);
+}
+.ib-search input:focus-visible {
+  box-shadow: none;
+}
+
+/* The views: one segmented control */
+.ib-views {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--color-carbon);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+  transition: opacity 160ms ease;
+}
+.ib-views.is-searching {
+  opacity: 0.45;
+}
+.ib-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: var(--color-fog);
+  white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease;
+}
+.ib-seg:hover {
+  color: var(--color-paper);
+}
+.ib-seg.is-on {
+  color: var(--color-paper);
+  background: var(--color-graphite);
+}
+.ib-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ash);
+}
+.ib-seg.is-on .ib-count {
+  color: var(--color-fog);
+}
+/* Someone is waiting: the count says so in amber */
+.ib-seg.is-urgent .ib-count {
+  font-weight: 590;
+  color: var(--ink-amber);
+}
+.ib-caret {
+  width: 14px;
+  height: 14px;
+  margin-right: -4px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ib-seg[aria-expanded="true"] .ib-caret {
+  rotate: 180deg;
+}
+.ib-more {
+  position: relative;
+}
+.ib-menu {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 8px);
+  right: -3px;
+  display: grid;
+  gap: 1px;
+  min-width: 190px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--color-obsidian);
+  box-shadow: var(--shadow-pop), inset 0 0 0 1px var(--color-graphite);
+  animation: ibMenu 140ms ease both;
+}
+.ib-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--color-mist);
+  text-align: left;
+}
+.ib-menu button:hover {
+  color: var(--color-paper);
+  background: var(--overlay-1);
+}
+.ib-menu button.is-on {
+  color: var(--color-paper);
+  background: var(--color-graphite);
+}
+@keyframes ibMenu {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+.ib-found {
+  margin-top: 14px;
+}
+
+/* The rows */
+.ib {
+  margin-top: 22px;
+}
+.ib-list {
+  list-style: none;
+}
+.ib-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.5fr) minmax(84px, 0.7fr) minmax(0, 1.25fr) minmax(0, 0.9fr) minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 13px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  text-align: left;
+  color: var(--color-mist);
+  transition: background 140ms ease;
+}
+.ib-list li {
+  box-shadow: inset 0 1px 0 var(--color-graphite);
+}
+.ib-list li:first-child {
+  box-shadow: none;
+}
+/* A row under the pointer is one soft surface: the dividers around it step back */
+.ib-list li:hover,
+.ib-list li:hover + li {
+  box-shadow: none;
+}
+.ib-list .ib-row:hover {
+  background: var(--overlay-1);
+}
+.ib-list .ib-row:active {
+  background: var(--overlay-2);
+}
+.ib-list .ib-row:focus-visible {
+  border-radius: 12px;
+}
+.ib-headings {
+  padding-top: 0;
+  padding-bottom: 8px;
+}
+.ib-headings > span {
+  font-size: 12.5px;
+  color: var(--color-ash);
+}
+.ib-headings .ib-who {
+  padding-left: 46px;
+}
+.ib-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ib-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 99px;
+  font-size: 13.5px;
+  font-weight: 590;
+  color: var(--color-bone);
+  background: var(--color-graphite);
+}
+.ib-avatar.is-blank {
+  color: var(--color-ash);
+  background: var(--overlay-1);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.ib-avatar svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.ib-name {
+  display: grid;
+  min-width: 0;
+}
+.ib-name b {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 510;
+  color: var(--color-paper);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ib-name small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-ash);
+}
+.ib-name .mono-ref {
+  font-size: 11.5px;
+}
+.ib-tag {
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--color-fog);
+  background: var(--overlay-2);
+}
+.ib-what,
+.ib-ticket,
+.ib-staff {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ib-amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-bone);
+}
+.ib-ticket {
+  font-size: 12.5px;
+  color: var(--color-fog);
+}
+.ib-staff {
+  display: grid;
+  font-size: 13.5px;
+  color: var(--color-fog);
+}
+.ib-staff small {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--color-ash);
+  text-overflow: ellipsis;
+}
+.ib-time {
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ash);
+}
+.ib-state {
+  padding-left: 8px;
+}
+.ib-line {
+  display: none;
+}
+.ib-row.is-loading {
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+.ib-row.is-loading .ib-amount .shimmer {
+  margin-left: auto;
+}
+
+/* The one chip: a word and its colour */
+.ib-chip {
+  --tone: var(--color-fog);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 3px 10px 3px 8px;
+  border-radius: var(--radius-pills);
+  font-size: 12.5px;
+  font-weight: 510;
+  color: var(--color-mist);
+  background: var(--overlay-1);
+  white-space: nowrap;
+}
+.ib-chip i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--tone);
+}
+.ib-chip.is-wait {
+  --tone: var(--color-amber);
+  color: var(--ink-amber);
+  background: color-mix(in srgb, var(--color-amber) 11%, transparent);
+}
+.ib-chip.is-good {
+  --tone: var(--color-pulse-green);
+}
+.ib-chip.is-info {
+  --tone: var(--color-signal-teal);
+}
+.ib-chip.is-staff {
+  --tone: var(--color-mist);
+}
+.ib-chip.is-bad {
+  --tone: var(--color-coral-red);
+  color: var(--ink-red);
+  background: color-mix(in srgb, var(--color-coral-red) 9%, transparent);
+}
+.ib-chip.is-quiet {
+  --tone: var(--color-ash);
+  font-weight: 400;
+  color: var(--color-fog);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+
+/* Nothing here: a calm mark, centred */
+.ib-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 64px 16px 56px;
+  text-align: center;
+}
+.ib-empty-mark {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 99px;
+  color: var(--color-fog);
+  background: var(--overlay-1);
+}
+.ib-empty-mark svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.ib-empty p {
+  font-size: 15px;
+  color: var(--color-fog);
+}
+
+/* Narrower: the staff, then the ticket, step out */
+@media (max-width: 1180px) {
+  .ib-row {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.5fr) minmax(84px, 0.7fr) minmax(0, 1.25fr) minmax(0, 0.9fr) 52px;
+  }
+  .ib-staff {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .ib-row {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(80px, 0.7fr) minmax(0, 1.2fr) 48px;
+    gap: 12px;
+  }
+  .ib-ticket {
+    display: none;
+  }
+}
+
+/* Phones: two lines a row (name and chip, then what · amount · time) */
+@media (max-width: 640px) {
+  .ib-top {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+  .ib-search {
+    width: 100%;
+  }
+  .ib-views {
+    display: flex;
+    width: 100%;
+  }
+  .ib-seg {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .ib-headings {
+    display: none;
+  }
+  .ib-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 12px 8px;
+  }
+  .ib-what,
+  .ib-amount,
+  .ib-ticket,
+  .ib-staff,
+  .ib-time,
+  .ib-name small {
+    display: none;
+  }
+  .ib-line {
+    display: block;
+    grid-column: 1 / -1;
+    overflow: hidden;
+    padding-left: 46px;
+    font-size: 13px;
+    color: var(--color-fog);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ib-row.is-loading .ib-what,
+  .ib-row.is-loading .ib-amount {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .ib-seg {
+    padding: 0 6px;
+    font-size: 12.5px;
+  }
+  .ib-seg .ib-count {
+    display: none;
+  }
+  .ib-seg.is-urgent .ib-count {
+    display: inline;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ib-menu {
+    animation: none;
+  }
+}

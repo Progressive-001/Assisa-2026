@@ -1,0 +1,632 @@
+/* The dashboard, as an inbox: who needs you (one surface, divided rows, one action each), one slim
+   line of what Assisa did today, then a light feed of what happened lately.
+   Amber is waiting; lime only on the action that commits. */
+
+/* The greeting and the one line under it */
+.dash-head {
+  margin-bottom: 24px;
+}
+.dash-where {
+  font-size: 13px;
+  color: var(--color-fog);
+}
+.dash-head h1 {
+  margin: 4px 0 8px;
+  font-size: 34px;
+}
+.dash-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.dash-line p {
+  font-size: 18px;
+  color: var(--color-mist);
+}
+.dash-line p.is-waiting {
+  color: var(--ink-amber);
+}
+/* "Live": the list keeps itself up to date */
+.live {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pills);
+  font-size: 12px;
+  color: var(--color-fog);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+  cursor: default;
+}
+.live i {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--color-signal-teal);
+  animation: idq-beat 2.4s ease-in-out infinite;
+}
+
+/* Tooltips on the dashboard open above */
+.live::after,
+.today-stat::after,
+.nx-more-btn::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 25;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: 240px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--color-paper);
+  background: var(--color-obsidian);
+  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-graphite);
+  opacity: 0;
+  translate: -50% 4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.live:hover::after,
+.live:focus-visible::after,
+.today-stat:hover::after,
+.today-stat:focus-visible::after,
+.nx-more-btn:hover::after,
+.nx-more-btn:focus-visible::after {
+  opacity: 1;
+  translate: -50% 0;
+}
+/* At the row's end, and along the strip, the tooltips line up with their button's edge */
+.nx-more-btn::after {
+  left: auto;
+  right: 0;
+  translate: 0 4px;
+}
+.nx-more-btn:hover::after,
+.nx-more-btn:focus-visible::after {
+  translate: 0 0;
+}
+.today-stat::after {
+  left: 0;
+  translate: 0 4px;
+}
+.today-stat:hover::after,
+.today-stat:focus-visible::after {
+  translate: 0 0;
+}
+.today-stats li:last-child .today-stat::after {
+  left: auto;
+  right: 0;
+}
+.nx-more-btn[aria-expanded="true"]::after {
+  display: none;
+}
+
+/* ── Needs you ───────────────────────────────────────────────────────────── */
+.nx {
+  list-style: none;
+  border-radius: var(--radius-cards);
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-card);
+}
+.nx-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto 36px;
+  grid-template-areas: "av main wait act more";
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px 16px 20px;
+  transition: background-color 160ms ease;
+}
+.nx-row + .nx-row {
+  border-top: 0.5px solid var(--color-graphite);
+}
+.nx-row:first-child {
+  border-top-left-radius: var(--radius-cards);
+  border-top-right-radius: var(--radius-cards);
+}
+.nx-row:last-child {
+  border-bottom-left-radius: var(--radius-cards);
+  border-bottom-right-radius: var(--radius-cards);
+}
+/* Asking once more before the money moves */
+.nx-row.is-asking {
+  background: var(--accent-tint);
+}
+.nx-avatar {
+  grid-area: av;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 99px;
+  font-size: 16px;
+  font-weight: 590;
+  color: var(--color-paper);
+  background: var(--color-obsidian);
+  box-shadow: inset 0 0 0 1px var(--color-smoke);
+}
+.nx-main {
+  grid-area: main;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.nx-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+  font-size: 15px;
+  color: var(--color-fog);
+}
+.nx-title b {
+  font-size: 16px;
+  font-weight: 590;
+  color: var(--color-paper);
+}
+.nx-title > span::before {
+  content: "·";
+  margin-right: 8px;
+  color: var(--color-ash);
+}
+.nx-amount {
+  font-weight: 510;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-paper);
+}
+.nx-for {
+  align-self: center;
+  padding: 1px 8px;
+  border-radius: var(--radius-pills);
+  font-size: 12px;
+  font-style: normal;
+  color: var(--color-fog);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.nx-for.for-mine {
+  color: var(--color-paper);
+  box-shadow: inset 0 0 0 1px var(--color-smoke);
+}
+.nx-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--color-mist);
+}
+.nx-state i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--ink-amber);
+}
+.is-approve .nx-state i {
+  background: var(--accent-line);
+}
+.nx-refusal {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--ink-amber-soft);
+}
+.nx-wait {
+  grid-area: wait;
+  min-width: 56px;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-amber);
+}
+/* Waiting for another staff member: in view, but quieter */
+.is-others .nx-wait {
+  color: var(--color-fog);
+}
+.is-others .nx-avatar {
+  color: var(--color-fog);
+}
+.nx-act {
+  grid-area: act;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.nx-act button {
+  min-height: 38px;
+}
+/* Approve: lime in outline; the lime fill is kept for "Yes" */
+.nx-row:not(.is-asking) .nx-act .primary {
+  color: var(--accent-ink);
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+.nx-row:not(.is-asking) .nx-act .primary:hover:not(:disabled) {
+  filter: none;
+  background: var(--accent-tint-2);
+}
+.nx-ask {
+  font-size: 14px;
+  font-weight: 590;
+  white-space: nowrap;
+  color: var(--color-paper);
+}
+.nx-more,
+.nx-more-gap {
+  grid-area: more;
+  position: relative;
+  width: 36px;
+}
+.nx-more-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--color-fog);
+}
+.nx-more-btn:hover,
+.nx-more-btn[aria-expanded="true"] {
+  color: var(--color-paper);
+  background: var(--overlay-2);
+}
+.nx-more-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.nx-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 200px;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-pop), inset 0 0 0 1px var(--color-graphite);
+}
+.nx-menu button {
+  padding: 9px 10px;
+  border-radius: 7px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--color-mist);
+}
+.nx-menu button:hover,
+.nx-menu button:focus-visible {
+  color: var(--color-paper);
+  background: var(--overlay-2);
+}
+/* Loading: two quiet rows */
+.nx-row.is-loading .nx-main {
+  gap: 8px;
+}
+.nx-row.is-loading .nx-avatar {
+  box-shadow: none;
+}
+/* All clear, and "Approved": one calm line each */
+.nx-clear,
+.nx-said {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--color-fog);
+}
+.nx-said {
+  margin-bottom: 12px;
+  color: var(--color-paper);
+  animation: nxIn 0.3s ease both;
+}
+.nx-clear svg,
+.nx-said svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--color-pulse-green);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes nxIn {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+/* ── Assisa today: one slim line ─────────────────────────────────────────── */
+.today {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 28px;
+  padding: 10px 14px 10px 18px;
+  border-radius: var(--radius-cards);
+  background: var(--overlay-1);
+}
+.today-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 510;
+  color: var(--color-mist);
+}
+.today-mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1.2px var(--accent-line);
+}
+.today-stats {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+}
+.today-stat {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--color-fog);
+}
+.today-stat b {
+  font-size: 16px;
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-paper);
+}
+.today-stat.is-zero b {
+  font-weight: 510;
+  color: var(--color-ash);
+}
+.today-stat:hover {
+  color: var(--color-mist);
+  background: var(--overlay-2);
+}
+.today-shimmer {
+  width: 26px;
+  height: 14px;
+  align-self: center;
+}
+
+/* ── Recent: a light feed ────────────────────────────────────────────────── */
+.feed {
+  margin-top: 40px;
+}
+.feed-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.feed-head h2 {
+  font-size: 16px;
+}
+.feed-list {
+  list-style: none;
+  display: grid;
+  margin: 0 -12px;
+}
+.feed-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(110px, 190px) minmax(0, 1fr) 170px 64px;
+  grid-template-areas: "name what chip time";
+  align-items: center;
+  gap: 16px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--color-fog);
+}
+.feed-row:hover {
+  background: var(--overlay-1);
+}
+.feed-name {
+  grid-area: name;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 510;
+  color: var(--color-paper);
+}
+.feed-name.is-unnamed {
+  font-weight: 400;
+  color: var(--color-mist);
+}
+.feed-what {
+  grid-area: what;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.feed-chip {
+  grid-area: chip;
+  justify-self: start;
+}
+.feed-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
+  border-radius: var(--radius-pills);
+  font-size: 12.5px;
+  font-weight: 510;
+  white-space: nowrap;
+  color: var(--color-mist);
+  background: var(--overlay-1);
+}
+.feed-chip i {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--color-fog);
+}
+.feed-chip svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--color-pulse-green);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.feed-chip.is-good {
+  background: color-mix(in srgb, var(--color-pulse-green) 12%, transparent);
+}
+.feed-chip.is-ask i,
+.feed-chip.is-wait i {
+  background: var(--ink-amber);
+}
+.feed-chip.is-protect i,
+.feed-chip.is-checking i {
+  background: var(--color-signal-teal);
+}
+.feed-chip.is-stop i {
+  background: var(--ink-red-strong);
+}
+.feed-time {
+  grid-area: time;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ash);
+}
+.feed-row.is-loading {
+  grid-template-columns: 160px minmax(0, 1fr);
+  grid-template-areas: none;
+  padding: 15px 12px;
+}
+.feed-empty {
+  padding: 8px 0;
+  color: var(--color-fog);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live i,
+  .nx-said {
+    animation: none;
+  }
+  .nx-row,
+  .live::after,
+  .today-stat::after,
+  .nx-more-btn::after {
+    transition: none;
+  }
+}
+
+/* Narrower screens: a tighter feed */
+@media (max-width: 1024px) {
+  .feed-row {
+    grid-template-columns: minmax(90px, 150px) minmax(0, 1fr) 140px 52px;
+    gap: 12px;
+  }
+}
+/* Phones: the action goes full width under the customer */
+@media (max-width: 759px) {
+  .dash-head h1 {
+    font-size: 27px;
+  }
+  .dash-line p {
+    font-size: 16px;
+  }
+  .nx-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas: "av main wait" "act act more";
+    align-items: start;
+    gap: 12px;
+    padding: 14px;
+  }
+  .nx-wait {
+    min-width: 0;
+    padding-top: 2px;
+  }
+  .nx-more {
+    justify-self: end;
+  }
+  /* The name on its own line, what happened under it */
+  .nx-title b {
+    flex-basis: 100%;
+  }
+  .nx-title b + span::before {
+    display: none;
+  }
+  .nx-act {
+    flex-wrap: wrap;
+    align-self: center;
+  }
+  .nx-act button {
+    flex: 1;
+    min-height: 44px;
+  }
+  .nx-ask {
+    flex-basis: 100%;
+  }
+  .nx-more-gap {
+    display: none;
+  }
+  /* No hover on a phone: the words say enough */
+  .today-stat::after,
+  .live::after {
+    display: none;
+  }
+  .today {
+    padding: 10px 12px;
+  }
+  .today-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  /* On a phone, two stats a row: the number on top, its words under it (never split mid-phrase) */
+  .today-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding: 6px 8px;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .feed-list {
+    margin: 0 -10px;
+  }
+  .feed-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name time" "what chip";
+    row-gap: 4px;
+    column-gap: 12px;
+    padding: 11px 10px;
+  }
+  .feed-chip {
+    justify-self: end;
+  }
+}
