@@ -3,17 +3,17 @@ import RequestTable from '../organisms/RequestTable'
 import IdQueue from '../organisms/IdQueue'
 import ApprovalQueue from '../organisms/ApprovalQueue'
 import ArrowIcon from '../atoms/ArrowIcon'
-import NewRequestButton from '../molecules/NewRequestButton'
 import { useStore } from '../../app/store'
 import { REFRESH_MS } from '../../features/kiosk/desk'
-import { chooseFilter, TILES, type Filter } from '../../features/case/caseList'
+import { chooseFilter, headline, TILES, type Filter } from '../../features/case/caseList'
 
 const greeting = () => {
   const h = new Date().getHours()
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
 
-// PRD v1.2 §11, dashboard.
+// The dashboard: what needs this staff member (ID checks, refunds to approve), then what Assisa did on
+// her own. Helping a walk-in customer in person is the quiet "Help a customer here" in the sidebar.
 export default function DashboardScreen() {
   const { session, requests, go, saving, refresh } = useStore()
   const loading = saving.state === 'loading' && !requests.length
@@ -33,11 +33,10 @@ export default function DashboardScreen() {
     <>
       <header className="top">
         <div>
-          <p className="mono">{session?.access === 'manager' ? 'ALL BRANCHES' : session?.branch.toUpperCase()} · ASSISTED FORMS</p>
+          <p className="mono">{session?.access === 'manager' ? 'ALL BRANCHES' : session?.branch.toUpperCase()} · CUSTOMER CARE</p>
           <h1>{greeting()}, {session?.name}.</h1>
-          <p className="muted">Help a customer fill in a form by talking or typing.</p>
+          <p className="muted" aria-live="polite">{loading ? ' ' : headline(requests)}</p>
         </div>
-        <NewRequestButton className="primary" />
       </header>
 
       <IdQueue />

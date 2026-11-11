@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssistedRequest, CaseFile, FieldValue, Staff } from '../../src/types'
 import { StoreContext, type Store } from '../../src/app/store'
 import * as api from '../../src/features/case/casesApi'
-import { approvalRows, fits, TILES } from '../../src/features/case/caseList'
+import { approvalRows, fits, headline, TILES } from '../../src/features/case/caseList'
 import { medianSolve, REFUSAL, spanWords } from '../../src/features/case/caseWords'
 import { press, settled } from '../../src/ui/molecules/decisionFlow'
 import { approveToken, isApprovePath, loadLink } from '../../src/features/case/approvePath'
@@ -181,6 +181,9 @@ describe('the request page', () => {
   })
 })
 
+const HOUR_LATER = 60 * 60_000
+const DAY = 24 * HOUR_LATER
+
 describe('the dashboard’s tiles and the requests list', () => {
   const rs = [
     request(done(2 * MIN)),
@@ -191,6 +194,15 @@ describe('the dashboard’s tiles and the requests list', () => {
     request(undefined, { status: 'draft' }),
   ]
   const tile = (label: string) => TILES.find((t) => t.label === label)!
+
+  it('leads with what needs a person, then what Assisa did on her own today', () => {
+    // One refund to approve; three cases Assisa finished alone (a reversal, a payment that went through,
+    // a blocked card), all today.
+    expect(headline(rs, T0 + HOUR_LATER)).toBe('One customer needs you. Assisa handled 3 cases on her own today.')
+    expect(headline([], T0)).toBe('Nothing needs you right now.')
+    // The next day, nothing counts as today any more.
+    expect(headline([rs[0]], T0 + 2 * DAY)).toBe('Nothing needs you right now.')
+  })
 
   it('counts what Assisa solved, what waits, what is with a team, and the median time', () => {
     expect(tile('Solved by Assisa').value(rs)).toBe(2)
@@ -207,7 +219,7 @@ describe('the dashboard’s tiles and the requests list', () => {
   it('filters “Needs approval” and “Solved”', () => {
     expect(rs.filter((r) => fits(r, 'approval'))).toEqual([rs[3]])
     expect(rs.filter((r) => fits(r, 'solved'))).toEqual([rs[0], rs[1]])
-    expect(TILES.map((t) => t.filter)).toEqual(['solved', 'approval', 'team', 'submitted', 'solved'])
+    expect(TILES.map((t) => t.filter)).toEqual(['solved', 'approval', 'team', 'solved'])
   })
 })
 

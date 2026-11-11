@@ -53,6 +53,30 @@ export function approvalRows(requests: AssistedRequest[]): ApprovalRow[] {
     .sort((a, b) => Number(a.idFirst) - Number(b.idFirst) || a.since - b.since)
 }
 
+/** How many customers wait on a person: an ID check at the desk, or a refund to approve (one customer
+ *  counted once, even when both). */
+export function needingYou(requests: AssistedRequest[]): number {
+  return requests.filter((r) => !r.example && (deskStage(r) === 'waiting-id' || r.caseFile?.state === 'approval')).length
+}
+
+/** Cases Assisa finished on her own today (no person needed): fixed, found, or a card blocked ("handled":
+ *  a blocked card still goes to the fraud team). */
+export function solvedAloneToday(requests: AssistedRequest[], now = Date.now()): number {
+  const day = new Date(now).toDateString()
+  return requests.filter((r) => {
+    const c = r.caseFile
+    return !r.example && c?.state === 'done' && !!c.doneAt && new Date(c.doneAt).toDateString() === day && (!c.action || c.action.byAssisa)
+  }).length
+}
+
+/** The dashboard's headline: what needs this staff member, then what Assisa did without them. */
+export function headline(requests: AssistedRequest[], now = Date.now()): string {
+  const needs = needingYou(requests)
+  const alone = solvedAloneToday(requests, now)
+  const first = needs === 0 ? 'Nothing needs you right now.' : needs === 1 ? 'One customer needs you.' : `${needs} customers need you.`
+  return alone ? `${first} Assisa handled ${alone === 1 ? 'one case' : `${alone} cases`} on her own today.` : first
+}
+
 /** The dashboard's tiles: what Assisa solved, what waits on a person, and how fast. Each opens the
  *  requests list on its filter. */
 export type Tile = { label: string; note: string; filter: Filter; value: (requests: AssistedRequest[]) => number | string }
@@ -61,8 +85,6 @@ export const TILES: Tile[] = [
   { label: 'Solved by Assisa', note: 'Fixed, found or paid back. A refund counts once approved.', filter: 'solved', value: (rs) => rs.filter((r) => fits(r, 'solved')).length },
   { label: CASE_STATE.approval.label, note: 'Refunds Assisa prepared, waiting for a staff member.', filter: 'approval', value: (rs) => rs.filter((r) => fits(r, 'approval')).length },
   { label: 'With the fraud team or staff', note: 'A blocked card, a dispute, or a case a person carries on.', filter: 'team', value: (rs) => rs.filter((r) => fits(r, 'team')).length },
-  // A kiosk form the customer confirmed is at the desk (the queue above), not a draft in progress.
-  { label: 'Submitted', note: 'Acknowledged by the receiving system.', filter: 'submitted', value: (rs) => rs.filter((r) => r.status === 'submitted' && (deskStage(r) ?? 'at-kiosk') === 'at-kiosk').length },
   {
     label: 'Median time to solve',
     note: 'From Assisa starting to look into it to done.',
