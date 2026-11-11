@@ -1,5 +1,8 @@
 /* Shell: a slim rail of places on the left (a tab bar on a phone), a top bar, the page centred */
+/* The page as wide as the website's homepage (apps/landing .wrap): up to 1712px, edges that grow with the screen */
 .shell {
+  --console-width: 1712px;
+  --console-pad: clamp(24px, 2.5vw, 48px);
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
   min-height: 100vh;
@@ -278,10 +281,10 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: var(--page-max-width);
+  max-width: var(--console-width);
   min-height: 72px;
   margin-inline: auto;
-  padding: 16px 40px 0;
+  padding: 16px var(--console-pad) 0;
 }
 .topbar-title {
   min-width: 0;
@@ -437,7 +440,7 @@
   color: var(--ink-red);
 }
 .timeout-bar {
-  padding: 10px 40px;
+  padding: 10px var(--console-pad);
   font-size: 14px;
   text-align: center;
   color: var(--color-paper);
@@ -447,9 +450,9 @@
 /* The page: fluid, centred, never stuck to one side */
 .main {
   width: 100%;
-  max-width: var(--page-max-width);
+  max-width: var(--console-width);
   margin-inline: auto;
-  padding: 26px 40px 72px;
+  padding: 26px var(--console-pad) 72px;
 }
 /* The sign-in and the phone approval page */
 .logo {

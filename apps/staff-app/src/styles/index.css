@@ -18,7 +18,9 @@
 @import "./console/saved.css"; /* Saving requests, loading shimmer, examples, a request's history */
 @import "./console/forms.css"; /* Forms: upload a blank form, check it, publish */
 @import "./console/desk.css"; /* Kiosk forms at the desk: the two steps, On duty */
-@import "./console/dashboard.css"; /* The dashboard: Needs you, Assisa today, Recent */
+@import "./console/dashboard.css"; /* The dashboard: the hero with Assisa live, Needs you, the layout */
+@import "./console/workspace.css"; /* The dashboard: Assisa's live workspace, her runs and the bank's systems */
+@import "./console/pulse.css"; /* The dashboard: today's impact, the hour chart, what Assisa did today */
 @import "./request/conversation.css"; /* The conversation and the staff panel */
 @import "./request/complaint-form.css"; /* The bank complaint form, live on screen */
 @import "./request/print-sheet.css"; /* The printable A4 form */

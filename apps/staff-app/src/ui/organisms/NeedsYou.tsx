@@ -3,7 +3,7 @@ import { useStore } from '../../app/store'
 import { formOf } from '../../data/forms'
 import { absoluteLink } from '../../features/case/approvePath'
 import { approvalLink } from '../../features/case/casesApi'
-import { needState, needsYou, takeable, waitWords, type NeedRow } from '../../features/case/caseList'
+import { countsExamples, needState, needsYou, takeable, waitWords, type NeedRow } from '../../features/case/caseList'
 import { naira, REFUSAL } from '../../features/case/caseWords'
 import { isGuest } from '../../features/guest/guest'
 import { firstName } from '../../features/kiosk/desk'
@@ -39,9 +39,11 @@ export const CheckIcon = () => (
 // "Needs you": every customer waiting on a person, in one list. An ID check at the desk and a refund
 // to approve are one row when they are the same customer. The longest wait first. Each row has one
 // main action; the rest is under "⋯". Decided on another console or a phone, the row leaves by itself.
+// The longest wait glows amber, and the money is the row's largest figure. With the demo sign-in the
+// example requests are listed too, but there is nothing to approve on them.
 export default function NeedsYou({ loading = false }: { loading?: boolean }) {
   const { requests, session } = useStore()
-  const rows = needsYou(requests, session)
+  const rows = needsYou(requests, session, countsExamples(session))
   // Who was just approved here, said for a few seconds after their row leaves.
   const [said, setSaid] = useState<string | null>(null)
   // The waits keep counting while the dashboard is open.
@@ -84,13 +86,14 @@ export default function NeedsYou({ loading = false }: { loading?: boolean }) {
         !said && (
           <p className="nx-clear">
             <CheckIcon />
-            Assisa will bring customers here when they need you.
+            <b>All clear.</b>
+            <span>Assisa will bring customers here when they need you.</span>
           </p>
         )
       ) : (
         <ol className="nx" aria-labelledby="needs-line">
-          {rows.map((row) => (
-            <NeedItem key={row.request.id} row={row} now={now} onApproved={setSaid} />
+          {rows.map((row, i) => (
+            <NeedItem key={row.request.id} row={row} now={now} onApproved={setSaid} longest={i === 0 && row.group !== 'others'} />
           ))}
         </ol>
       )}
@@ -98,7 +101,7 @@ export default function NeedsYou({ loading = false }: { loading?: boolean }) {
   )
 }
 
-function NeedItem({ row, now, onApproved }: { row: NeedRow; now: number; onApproved: (said: string) => void }) {
+function NeedItem({ row, now, onApproved, longest }: { row: NeedRow; now: number; onApproved: (said: string) => void; longest: boolean }) {
   const { approveCase, declineCase, go, take, session, saving } = useStore()
   const r = row.request
   const id = r.id
@@ -122,30 +125,33 @@ function NeedItem({ row, now, onApproved }: { row: NeedRow; now: number; onAppro
   const what = r.values.complaintType?.value ?? formOf(r).name
   const tag = whose(row)
   // A supervisor's one-tap link, once the server has the request.
-  const linkable = row.kind === 'approve' && !!session && !isGuest() && saving.savedIds.has(id)
+  const linkable = row.kind === 'approve' && !!session && !isGuest() && !r.example && saving.savedIds.has(id)
   const more = [
     ...(row.kind === 'approve' || takeable(row) ? [{ label: 'Open', run: open }] : []),
     ...(linkable ? [{ label: 'Copy approval link', run: async () => copyText(absoluteLink((await approvalLink(session!, id)).url)) }] : []),
   ]
 
   return (
-    <li className={`nx-row is-${row.kind}${row.group === 'others' ? ' is-others' : ''}${asking ? ' is-asking' : ''}`}>
+    <li className={`nx-row is-${row.kind}${row.group === 'others' ? ' is-others' : ''}${asking ? ' is-asking' : ''}${longest ? ' is-longest' : ''}`}>
       <span className="nx-avatar" aria-hidden="true">{name ? name[0].toUpperCase() : '?'}</span>
       <div className="nx-main">
         <p className="nx-title">
           <b>{name || 'Customer'}</b>
-          <span>{what}</span>
-          {row.amount !== undefined && <span className="nx-amount">{amount}</span>}
+          <span className="nx-wait" title={longest ? 'The longest wait' : 'Waiting'}>
+            {longest && <i aria-hidden="true" />}
+            {waitWords(now - row.since)}
+          </span>
           {session?.access === 'manager' && <span>{r.branch}</span>}
           {tag && <em className={`nx-for for-${row.group}`}>{tag}</em>}
         </p>
         <p className="nx-state">
           <i aria-hidden="true" />
           {needState(row)}
+          <span className="nx-what">{what}</span>
         </p>
         {flow.step === 'refused' && <p className="nx-refusal" role="alert">{REFUSAL[flow.refusal]}</p>}
       </div>
-      <span className="nx-wait" title="Waiting">{waitWords(now - row.since)}</span>
+      {row.amount !== undefined ? <span className="nx-amount">{amount}</span> : <span className="nx-amount is-none" aria-hidden="true" />}
       <div className="nx-act">
         {row.kind === 'approve' ? (
           asking ? (
@@ -154,6 +160,12 @@ function NeedItem({ row, now, onApproved }: { row: NeedRow; now: number; onAppro
               <button type="button" className="primary" onClick={() => pressed('yes')} autoFocus>Yes</button>
               <button type="button" className="ghost" onClick={() => pressed('cancel')}>Cancel</button>
             </>
+          ) : r.example ? (
+            // An example: shown as it would be, but there is nothing to approve.
+            <span className="nx-tipped" data-tip="Example: nothing to approve" tabIndex={0}>
+              <button type="button" className="primary" disabled aria-describedby={`nx-ex-${id}`}>{`Approve ${amount}`}</button>
+              <span id={`nx-ex-${id}`} className="sr-only">Example: nothing to approve</span>
+            </span>
           ) : (
             <button type="button" className="primary" onClick={() => pressed('approve')} disabled={busy}>
               {busy ? 'Paying it back…' : `Approve ${amount}`}

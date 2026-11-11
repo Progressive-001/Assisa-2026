@@ -1,5 +1,6 @@
 // The dashboard as an inbox: "Needs you" (ID checks and approvals in one list, one row per customer),
-// the "Assisa today" line, the "Recent" feed, and the console's rail. Nothing here calls a service.
+// "Assisa today", the "Recent" feed, and the console's rail. Signed in with a staff account, so the
+// examples stay out (tests/case/pulse.test.ts has the demo sign-in). Nothing here calls a service.
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
@@ -16,7 +17,7 @@ vi.mock('../../src/features/voice/useVoice', () => ({ useVoicePreload: () => {} 
 
 const MIN = 60_000
 const T0 = new Date(2026, 10, 11, 10, 0).getTime()
-const ME: Staff = { id: 's1', name: 'T. Bello', role: 'Customer service officer', branch: 'Yaba Branch' }
+const ME: Staff = { id: 's1', name: 'T. Bello', role: 'Customer service officer', branch: 'Yaba Branch', email: 'tbello@bank.test' }
 const v = (value: string): FieldValue => ({ value, source: 'customer', at: 1 })
 let serial = 0
 
@@ -132,6 +133,7 @@ describe('needs you', () => {
   it('is one calm line when nobody waits', () => {
     const html = render(createElement(NeedsYou), { requests: [solved] })
     expect(html).toContain('<p class="nx-clear">')
+    expect(html).toContain('All clear.')
     expect(html).toContain('Assisa will bring customers here when they need you.')
     expect(html).not.toContain('<ol')
   })
@@ -177,13 +179,16 @@ describe('recent', () => {
     expect(shortName(request('Ada'))).toBe('Ada')
 
     const html = render(createElement(DashboardScreen), { requests: [older, unfinished, newer, example] })
-    expect(html).toContain('Kehinde O.')
-    expect(html).toContain('Musa B.')
+    // Told as Assisa's day, in sentences; a staff account never counts the examples.
+    expect(html).toContain('<span>Sent </span><b>Kehinde’s</b>')
+    expect(html).toContain('<span>Sent </span><b>Musa’s</b>')
+    expect(html).not.toContain('Example’s')
+    expect(html).not.toContain('Example data')
     expect(html).not.toContain('At the kiosk')
-    expect(html).not.toContain('Not yet known')
     expect(html).not.toContain(unfinished.id)
     expect(html).toContain('All clear')
-    expect(html).toContain('aria-label="Assisa today"')
+    expect(html).toContain('aria-label="Assisa’s live workspace"')
+    expect(html).toContain('Today’s impact')
     expect(html).not.toMatch(/\bAI\b/)
   })
 })

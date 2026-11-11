@@ -1,0 +1,629 @@
+/* Assisa's live workspace: her runs (each case she is working on, its steps, what she is doing and
+   the call she is making, with a timer) beside a map of the bank's systems she asks. */
+
+.ws {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(16px, 1.6vw, 24px);
+}
+@media (min-width: 1280px) {
+  .ws {
+    grid-template-columns: minmax(0, 1.5fr) minmax(380px, 1fr);
+    align-items: stretch;
+  }
+}
+.ws-runs,
+.sm {
+  position: relative;
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  border-radius: 16px;
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-card);
+}
+.ws-runs {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  background: radial-gradient(ellipse 60% 70% at 0% 0%, color-mix(in srgb, var(--color-acid-lime) 6%, transparent), transparent 70%), var(--color-carbon);
+}
+:root[data-theme="light"] .ws-runs {
+  background: radial-gradient(ellipse 60% 70% at 0% 0%, color-mix(in srgb, var(--color-acid-lime) 14%, transparent), transparent 70%), var(--color-carbon);
+}
+.ws-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 18px 20px 12px;
+}
+.ws-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 590;
+  letter-spacing: var(--tracking-body);
+  color: var(--color-paper);
+}
+/* The live dot: lime and breathing while she works */
+.ws-head h2 > i {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--color-ash);
+}
+.ws-head h2.is-working > i {
+  background: var(--accent-line);
+}
+.ws-head h2.is-working > i::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 99px;
+  box-shadow: 0 0 0 1.5px var(--accent-line);
+  opacity: 0;
+  animation: wsRipple 1.8s ease-out infinite;
+}
+@keyframes wsRipple {
+  0% {
+    opacity: 0.8;
+    scale: 0.6;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.6;
+  }
+}
+.ws-note {
+  font-size: 12.5px;
+  color: var(--color-ash);
+}
+.ws-empty {
+  margin: 0 20px 14px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  font-size: 14.5px;
+  color: var(--color-fog);
+  background: var(--overlay-1);
+}
+
+/* The foot of the runs card: the day in three numbers */
+.ws-foot {
+  grid-row: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin-top: 4px;
+  padding: 12px 20px 14px;
+  border-top: 0.5px solid var(--color-graphite);
+  font-size: 12.5px;
+  color: var(--color-ash);
+}
+.ws-foot b {
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-mist);
+}
+.runs-k {
+  padding: 6px 16px 0;
+  font-size: 11.5px;
+  font-weight: 510;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-ash);
+}
+
+/* ── A run ───────────────────────────────────────────────────────────────── */
+.runs {
+  list-style: none;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 0 12px 14px;
+}
+.run {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  border-radius: 12px;
+  transition: background-color 160ms ease;
+}
+.run.is-running {
+  padding: 14px 16px 15px;
+  background: color-mix(in srgb, var(--color-obsidian) 75%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+  animation: runIn 420ms ease both;
+}
+.run.is-done {
+  padding: 9px 16px;
+}
+.run-outcome > i {
+  width: 6px;
+  height: 6px;
+  margin: 0 2px;
+  border-radius: 99px;
+  background: currentColor;
+}
+.run.is-done + .run.is-done {
+  border-top: 0.5px solid var(--color-graphite);
+  border-radius: 0;
+}
+.run:has(.run-open:hover) {
+  background: var(--overlay-1);
+}
+@keyframes runIn {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+.run-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.run-ch {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--color-fog);
+  background: var(--overlay-2);
+}
+.run-ch svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.run-name {
+  flex: none;
+  font-size: 15px;
+  font-weight: 590;
+  color: var(--color-paper);
+}
+/* The name opens the request; the whole card is its target */
+.run-open {
+  text-align: left;
+}
+.run-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+.run-open:focus-visible {
+  outline: none;
+}
+.run-open:focus-visible::after {
+  box-shadow: inset 0 0 0 2px var(--color-mist);
+}
+.run-what {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  color: var(--color-fog);
+}
+.run-tag {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: var(--radius-pills);
+  font-size: 11px;
+  color: var(--color-fog);
+  box-shadow: inset 0 0 0 1px var(--color-smoke);
+}
+.run-timer {
+  flex: none;
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-mist);
+}
+
+/* The step tracker: Account → Statement → NIBSS → Ticket */
+.run-steps {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--color-ash);
+}
+.run-steps li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.run-steps li:first-child {
+  flex: none;
+}
+.run-steps li + li::before {
+  content: "";
+  flex: 1;
+  min-width: 10px;
+  height: 1.5px;
+  margin-right: 3px;
+  border-radius: 2px;
+  background: var(--color-smoke);
+}
+.run-steps li.is-done::before,
+.run-steps li.is-current::before,
+.run-steps li.is-problem::before {
+  background: var(--accent-line);
+}
+.run-steps i {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1.5px var(--color-smoke);
+}
+.run-steps i svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: var(--color-acid-lime-text);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.run-steps .is-done i {
+  background: var(--accent-line);
+  box-shadow: none;
+}
+.run-steps .is-done {
+  color: var(--color-mist);
+}
+.run-steps .is-problem i {
+  background: var(--ink-amber);
+  box-shadow: none;
+}
+.run-steps .is-problem {
+  color: var(--ink-amber);
+}
+/* The step in progress: a lime ring, breathing */
+.run-steps .is-current {
+  font-weight: 590;
+  color: var(--color-paper);
+}
+.run-steps .is-current i {
+  box-shadow: inset 0 0 0 1.5px var(--accent-line), 0 0 0 4px var(--accent-tint);
+}
+.run-steps .is-current i::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--accent-line);
+  animation: idq-beat 1.2s ease-in-out infinite;
+}
+
+/* What she is doing now: a line with a light sweeping across it */
+.run-line {
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 510;
+  color: var(--color-mist);
+  background: linear-gradient(100deg, var(--color-fog) 0%, var(--color-fog) 38%, var(--color-paper) 50%, var(--color-fog) 62%, var(--color-fog) 100%);
+  background-size: 260% 100%;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: runShimmer 2.4s linear infinite;
+}
+@keyframes runShimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+/* The call she is making: one quiet monospace line */
+.run-tool {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--color-fog);
+  background: var(--overlay-1);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.run.is-running .run-row ~ * {
+  margin-left: 36px;
+}
+/* A finished run: how it ended, with the time it took */
+.run-outcome {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 2px 9px 2px 7px;
+  border-radius: var(--radius-pills);
+  font-size: 12.5px;
+  font-weight: 510;
+  white-space: nowrap;
+  color: var(--color-mist);
+  background: var(--overlay-1);
+}
+.run-outcome svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.run-outcome.is-good {
+  color: var(--color-pulse-green);
+  background: color-mix(in srgb, var(--color-pulse-green) 12%, transparent);
+}
+.run-outcome.is-protect {
+  color: var(--ink-teal);
+  background: color-mix(in srgb, var(--color-signal-teal) 12%, transparent);
+}
+.run-outcome.is-wait {
+  color: var(--ink-amber);
+  background: color-mix(in srgb, var(--ink-amber) 12%, transparent);
+}
+
+/* ── The systems map ─────────────────────────────────────────────────────── */
+.sm-pretend {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-ash);
+}
+.sm {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.sm-fig {
+  container-type: inline-size;
+  align-self: center;
+  padding: 0 12px;
+}
+.sm-map {
+  display: block;
+  width: 100%;
+  max-height: 310px;
+  overflow: visible;
+}
+.sm-link path {
+  fill: none;
+  stroke: var(--color-graphite);
+  stroke-width: 1.5;
+  transition: stroke 300ms ease;
+}
+.sm-link.is-on path {
+  stroke: var(--accent-line);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent-line) 55%, transparent));
+}
+.sm-dot {
+  fill: var(--accent-line);
+  filter: drop-shadow(0 0 4px var(--accent-line));
+}
+.sm-halo {
+  fill: color-mix(in srgb, var(--color-acid-lime) 7%, transparent);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.sm-me.is-on .sm-halo {
+  animation: smHalo 2.4s ease-in-out infinite;
+}
+@keyframes smHalo {
+  50% {
+    scale: 1.12;
+    fill: color-mix(in srgb, var(--color-acid-lime) 12%, transparent);
+  }
+}
+.sm-ring {
+  fill: none;
+  stroke: var(--accent-line);
+  stroke-width: 1.6;
+}
+.sm-core {
+  fill: var(--color-obsidian);
+}
+.sm-mark {
+  font-family: var(--font-mono);
+  font-size: 19px;
+  font-weight: 590;
+  fill: var(--accent-ink);
+}
+.sm-me-name {
+  font-size: 11.5px;
+  font-weight: 510;
+  fill: var(--color-mist);
+}
+.sm-node rect {
+  fill: var(--color-obsidian);
+  stroke: var(--color-graphite);
+  stroke-width: 1;
+  transition: stroke 300ms ease;
+}
+.sm-node.is-on rect {
+  stroke: var(--accent-edge);
+}
+.sm-name {
+  font-size: 12px;
+  font-weight: 590;
+  fill: var(--color-paper);
+}
+.sm-meta {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  fill: var(--color-fog);
+}
+.sm-health.is-ok {
+  fill: var(--color-pulse-green);
+}
+.sm-health.is-down {
+  fill: var(--ink-red-strong);
+}
+/* On a narrow card the map is a list */
+.sm-list {
+  list-style: none;
+  display: none;
+  gap: 2px;
+  padding-bottom: 6px;
+}
+.sm-list li {
+  display: grid;
+  grid-template-columns: 8px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px;
+  border-radius: 8px;
+  font-size: 13.5px;
+}
+.sm-list li.is-on {
+  background: var(--accent-tint);
+}
+.sm-list b {
+  font-weight: 590;
+  color: var(--color-paper);
+}
+.sm-list span {
+  justify-self: end;
+  font-size: 12.5px;
+  color: var(--color-fog);
+}
+.sm-list .sm-health {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+}
+.sm-list .sm-health.is-ok {
+  background: var(--color-pulse-green);
+}
+.sm-list .sm-health.is-down {
+  background: var(--ink-red-strong);
+}
+@container (max-width: 360px) {
+  .sm-map {
+    display: none;
+  }
+  .sm-list {
+    display: grid;
+  }
+}
+
+/* What Assisa may do alone, from the bank's rules */
+.trust {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 6px 16px 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-fog);
+  background: var(--overlay-1);
+}
+.trust > svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: var(--accent-line);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trust > span:first-of-type {
+  flex: 1;
+}
+.trust-info {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 99px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-fog);
+  box-shadow: inset 0 0 0 1px var(--color-smoke);
+  cursor: help;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-head h2.is-working > i::after,
+  .run.is-running,
+  .run-steps .is-current i::after,
+  .sm-me.is-on .sm-halo {
+    animation: none;
+  }
+  .run-line {
+    color: var(--color-mist);
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    animation: none;
+  }
+  .run,
+  .sm-link path,
+  .sm-node rect {
+    transition: none;
+  }
+}
+/* Phones: the step words go under their marks; the timer stays */
+@media (max-width: 759px) {
+  .ws-head {
+    padding: 16px 16px 10px;
+  }
+  .runs {
+    padding: 0 8px 10px;
+  }
+  .run.is-running {
+    padding: 12px;
+  }
+  .run.is-done {
+    padding: 9px 10px;
+  }
+  .run.is-running .run-row ~ * {
+    margin-left: 0;
+  }
+  .run-what {
+    display: none;
+  }
+  .run.is-done .run-row {
+    flex-wrap: wrap;
+  }
+  .run-steps {
+    font-size: 11.5px;
+  }
+  .run-steps li {
+    gap: 5px;
+  }
+  .run-steps li:not(.is-current) span:not(.sr-only) {
+    display: none;
+  }
+}

@@ -13,10 +13,6 @@
   gap: 16px;
   flex-wrap: wrap;
 }
-/* The request screen uses the full width: the conversation stays readable, the form takes the rest. */
-.main:has(.assist) {
-  max-width: none;
-}
 /* The chat gets the larger share (up to 760 px, or 56% on a small laptop); the staff panel and form keep at least 400 px. */
 .assist {
   display: grid;
