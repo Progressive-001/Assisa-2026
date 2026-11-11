@@ -7,6 +7,7 @@ import { formOf } from '../../data/forms'
 import { formatDateTime, STATUS } from '../../lib/format'
 import { useStore } from '../../app/store'
 import RequestHistory from '../organisms/RequestHistory'
+import CasePanel from '../organisms/CasePanel'
 
 const IDENTITY = {
   'not-checked': 'Not checked',
@@ -21,7 +22,8 @@ export default function RequestDetailScreen({ id }: { id: string }) {
   const { requests, go } = useStore()
   const request = requests.find((r) => r.id === id)
   // A form from the kiosk on its way to the desk (until it is sent or the reference recorded).
-  const desk = request?.channel === 'kiosk' && (request.status === 'draft' || request.status === 'printed') && request.phase !== 'closed'
+  // A complaint Assisa looked into stays here too: it is logged at once, then finished at the desk.
+  const desk = request?.channel === 'kiosk' && (request.status === 'draft' || request.status === 'printed' || !!request.caseFile) && request.phase !== 'closed'
   if (!request) {
     return (
       <div className="panel">
@@ -52,7 +54,8 @@ export default function RequestDetailScreen({ id }: { id: string }) {
 
       <div className="detail">
         <div className="detail-main">
-          {!desk && (
+          {!desk && request.caseFile && <CasePanel request={request} />}
+          {!desk && !request.caseFile && (
             <section className="panel">
               <h2>Send and status</h2>
               {request.status === 'draft' ? (

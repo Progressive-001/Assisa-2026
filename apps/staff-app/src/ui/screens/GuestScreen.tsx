@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { formOf } from '../../data/forms'
 import { createPortal } from 'react-dom'
 import ArrowIcon from '../atoms/ArrowIcon'
@@ -8,7 +8,8 @@ import type { DemoFacts } from '../../features/guest/feedback'
 import { checkOnboarding, START_WITH, submitOnboarding, type Onboarding } from '../../features/guest/onboarding'
 import { LANGUAGES, LANGUAGES_SOON, lineFor, NEEDS_SOON, SCENARIOS, situationsFor, storyFor, titleFor, type Lang, type Scenario } from '../../features/guest/scenarios'
 import { opaqueRef } from '../../features/request/fields'
-import type { AssistedRequest, Phase } from '../../types'
+import type { AssistedRequest, CaseFile, Phase } from '../../types'
+import { caseSettled, guestSolved, mayInvestigate } from '../../features/case/caseWords'
 import { readbackCard } from '../../features/assistant/agent'
 import { linesFor } from '../../features/language/lines'
 import GuestAvatar from '../atoms/GuestAvatar'
@@ -28,6 +29,7 @@ import { SITE_URL } from '../../features/guest/site'
 
 const LIMIT_MS = GUEST_LIMITS.minutes * 60 * 1000
 
+/** The last one is "Solved" when Assisa looks into the complaint after the form ("Done" otherwise). */
 const STEPS = ['Say hello', 'Explain', 'Check', 'Done'] as const
 /** The same steps, as counted on the server (how many demos reach each; no content). */
 const STEP_IDS = ['hello', 'explain', 'check', 'done'] as const
@@ -48,7 +50,7 @@ const stepOf = (phase: Phase) =>
 type Stage = 'welcome' | 'try' | 'onboarding' | 'thanks'
 
 export default function GuestScreen() {
-  const { requests, identity, say, patch } = useStore()
+  const { requests, identity, say, patch, approveCase } = useStore()
   const request = requests[0]
   const [stage, setStage] = useState<Stage>('welcome')
   const [scenario, setScenario] = useState<Scenario | null>(null)
@@ -89,14 +91,24 @@ export default function GuestScreen() {
     return () => window.clearTimeout(t)
   }, [phase, id, identity])
 
-  // Confirmed: in the real service, staff would send it to the bank. Say so once, in their language.
+  // Confirmed: say once, in their language, that the bank Assisa now checks is a pretend one. Before
+  // the screen is drawn, so it comes before her case card (the store starts it in the same moment).
   const language = request?.language
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (phase === 'confirmed' && id && !told.current) {
       told.current = true
       say(id, linesFor(language).demoNotice)
     }
   }, [phase, id, say, language])
+
+  // No staff member in a demo: a refund Assisa prepares is approved after a moment, as "A staff
+  // member (demo)", so the guest sees the whole story: found, refund prepared, approved, money back.
+  const caseState = request?.caseFile?.state
+  useEffect(() => {
+    if (caseState !== 'approval' || !id) return
+    const t = window.setTimeout(() => void approveCase(id), 2500)
+    return () => window.clearTimeout(t)
+  }, [caseState, id, approveCase])
 
   // How many details are on the form, shown on the "Form" tab on a phone.
   const filled = request ? Object.entries(request.values).filter(([k, v]) => k !== 'description' && (v.value || v.skipped)).length : 0
@@ -110,13 +122,18 @@ export default function GuestScreen() {
   const messagesLeft = Math.max(0, GUEST_LIMITS.messages - sent.length)
   const finished = request?.phase === 'confirmed' || request?.phase === 'closed'
   const over = msLeft === 0 || messagesLeft === 0 || finished
+  // After the form, Assisa looks into the complaint: the demo ends once she has solved it (or handed it on).
+  const caseFile = request?.caseFile
+  const looksInto = !!caseFile || (!!request && request.phase === 'confirmed' && mayInvestigate(request))
+  const solved = looksInto && caseSettled(caseFile)
+  const endReady = over && (!finished || !looksInto || solved)
 
-  // Open the pop-up a moment after the end, so the guest first sees Assisa's last words.
+  // Open the pop-up a moment after the end, so the guest first sees (and hears) Assisa's last words.
   useEffect(() => {
-    if (!over || endShown) return
-    const t = window.setTimeout(() => setEndShown(true), finished ? 1600 : 400)
+    if (!endReady || endShown) return
+    const t = window.setTimeout(() => setEndShown(true), !finished ? 400 : looksInto ? 3200 : 1600)
     return () => window.clearTimeout(t)
-  }, [over, endShown, finished])
+  }, [endReady, endShown, finished, looksInto])
 
   // What the guest did, for the pop-up.
   const detailsFilled = request ? Object.entries(request.values).filter(([k, v]) => k !== 'description' && v.value).length : 0
@@ -156,7 +173,9 @@ export default function GuestScreen() {
   }
   if (stage === 'onboarding' || stage === 'thanks') return <OnboardingPage stage={stage} scenario={scenario} onDone={() => setStage('thanks')} />
 
-  const step = stepOf(request.phase)
+  // Checked and confirmed: "Solved" is next while Assisa looks into it, and ticked once she has.
+  const step = solved ? STEPS.length : stepOf(request.phase)
+  const stepLabel = (label: string, i: number) => (i === STEPS.length - 1 && looksInto ? 'Solved' : label)
   const clock = `${Math.floor(msLeft / 60000)}:${String(Math.floor((msLeft % 60000) / 1000)).padStart(2, '0')}`
   const ring = 2 * Math.PI * 15
 
@@ -175,7 +194,7 @@ export default function GuestScreen() {
           {STEPS.map((label, i) => (
             <li key={label} className={i < step ? 'is-done' : i === step ? 'is-now' : ''} aria-current={i === step ? 'step' : undefined}>
               <span className="gs-dot">{i < step ? '✓' : i + 1}</span>
-              {label}
+              {stepLabel(label, i)}
             </li>
           ))}
         </ol>
@@ -236,6 +255,7 @@ export default function GuestScreen() {
         <DemoComplete
           request={request}
           finished={finished}
+          caseFile={looksInto ? caseFile : undefined}
           details={detailsFilled}
           messages={sent.length}
           taken={taken}
@@ -311,10 +331,12 @@ const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms 
  * The end of the demo, in two short steps: first a few quick questions (while it's fresh; easy to
  * skip, and skipped if they already gave feedback), then the result and one clear next step.
  */
-function DemoComplete({ request, finished, details, messages, taken, feedback, feedbackSent, onStart, onClose }: {
-  request: AssistedRequest; finished: boolean; details: number; messages: number; taken: number; feedback: ReactNode; feedbackSent: boolean; onStart: () => void; onClose: () => void
+function DemoComplete({ request, finished, caseFile, details, messages, taken, feedback, feedbackSent, onStart, onClose }: {
+  request: AssistedRequest; finished: boolean; caseFile?: CaseFile; details: number; messages: number; taken: number; feedback: ReactNode; feedbackSent: boolean; onStart: () => void; onClose: () => void
 }) {
   const [sentBefore] = useState(feedbackSent)
+  // Assisa looked into it after the form: what she did, in one line.
+  const solved = caseFile ? guestSolved(caseFile) : undefined
   const [skipped, setSkipped] = useState(false)
   // Sending the feedback moves straight on to the result.
   const showResult = skipped || feedbackSent
@@ -337,7 +359,7 @@ function DemoComplete({ request, finished, details, messages, taken, feedback, f
           <button ref={closeRef} type="button" className="fb-close" onClick={onClose} aria-label="Close">×</button>
           <p className="ge-step">Step 1 of 2</p>
           <p className="guest-pill">{finished ? 'Demo complete' : 'Time’s up'}</p>
-          <h2 id="ge-title">{finished ? 'Done! One quick question first.' : 'Time’s up. One quick question first.'}</h2>
+          <h2 id="ge-title">{caseFile?.state === 'done' ? 'Solved! One quick question first.' : finished ? 'Done! One quick question first.' : 'Time’s up. One quick question first.'}</h2>
           <p className="ge-lede">It helps us make Assisa better. Your result is next.</p>
           {feedback}
           <button type="button" className="link ge-skip" onClick={() => setSkipped(true)}>Skip to your result <ArrowIcon /></button>
@@ -361,12 +383,21 @@ function DemoComplete({ request, finished, details, messages, taken, feedback, f
           </span>
         </div>
         <p className="guest-pill">{finished ? 'Demo complete' : 'Time’s up'}</p>
-        <h2 id="ge-title">{finished ? 'Your complaint is on the bank’s form.' : 'That’s a taste of Assisa.'}</h2>
+        <h2 id="ge-title">{solved ? solved.title : finished ? 'Your complaint is on the bank’s form.' : 'That’s a taste of Assisa.'}</h2>
         <p className="ge-lede">
-          {finished
+          {solved
+            ? `You explained it in your own words. Assisa filled the form and checked it with you, then looked into it in the bank’s systems, like a customer care representative. ${solved.line}`
+            : finished
             ? 'You explained it in your own words. Assisa filled the form, checked it with you, and you confirmed it.'
             : 'You’ve seen how Assisa listens, fills the bank’s form and checks it with you.'}
         </p>
+        {caseFile?.ticket && (
+          <p className="ge-ticket">
+            <span>Your ticket</span>
+            <b>{caseFile.ticket}</b>
+            <small>From a pretend bank, with made-up accounts</small>
+          </p>
+        )}
 
         <dl className="ge-stats">
           <div><dt>Details filled</dt><dd>{details}</dd></div>

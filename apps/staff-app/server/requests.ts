@@ -105,6 +105,33 @@ const valuesOf = (keys: Set<string>): Check => (v, at) => {
 }
 const STATUSES = ['draft', 'pending', 'submitted', 'rejected', 'failed', 'printed']
 
+/** After the form: what Assisa checked and did about a complaint (src/types.ts, CaseFile). Bounded:
+ *  a case has a handful of checks, and its facts are short. A card is kept by its last 4 digits only. */
+const CHECK_KINDS = ['account', 'statement', 'network', 'atm-log', 'duplicate', 'card', 'refund', 'ticket']
+const OUTCOMES = ['refund-ready', 'refunded', 'already-back', 'went-through', 'dispute-raised', 'card-blocked', 'not-found', 'with-staff']
+const last4: Check = (v, at) => (typeof v === 'string' && /^\d{4}$/.test(v) ? null : `${at} must be the last 4 digits`)
+const caseFile = shape(
+  {
+    ticket: text(60),
+    state: oneOf('checking', 'approval', 'done', 'staff'),
+    checks: list(24, shape({ kind: oneOf(...CHECK_KINDS), state: oneOf('checking', 'done', 'problem'), fact: text(400), at: number }, ['kind', 'state', 'at'])),
+    outcome: oneOf(...OUTCOMES),
+    txn: shape(
+      { id: text(80), amount: number, at: number, channel: text(60), to: text(120), toBank: text(80), sessionId: text(60), network: oneOf('credited', 'failed', 'failed-refunded', 'no-answer'), atm: text(60) },
+      ['id', 'amount', 'at', 'channel'],
+    ),
+    action: shape(
+      { kind: oneOf('refund', 'reverse-duplicate', 'block-card', 'dispute'), amount: number, byAssisa: flag, approvedBy: text(80), declinedBy: text(80), at: number, ref: text(80), card: last4 },
+      ['kind', 'byAssisa'],
+    ),
+    due: number,
+    reason: text(400),
+    startedAt: number,
+    doneAt: number,
+  },
+  ['state', 'checks', 'startedAt'],
+)
+
 /** Every part of a request that is saved, and what it may hold. `pending` (a message Assisa is still
  *  reading) is never saved. */
 const FIELDS: Record<string, Check> = {
@@ -117,7 +144,7 @@ const FIELDS: Record<string, Check> = {
   status: oneOf(...STATUSES),
   phase: oneOf('greet', 'name', 'identity', 'other', 'story', 'ask', 'staff', 'readback', 'correct', 'confirmed', 'closed'),
   asking: orNull(shape({ key: text(40), mode: oneOf('ask', 'check'), tries: number, fix: flag, resume: oneOf('story', 'name'), unsure: flag, prefill: text(200), misses: number }, ['key', 'mode'])),
-  chat: list(1000, shape({ id: number, from: oneOf('assistant', 'customer'), text: text(4000), at: number, readback: flag }, ['id', 'from', 'text', 'at'])),
+  chat: list(1000, shape({ id: number, from: oneOf('assistant', 'customer'), text: text(4000), at: number, readback: flag, caseCard: flag }, ['id', 'from', 'text', 'at'])),
   otherService: text(400),
   staffChecks: list(50, shape({ key: text(40), said: text(400), at: number }, ['key', 'at'])),
   notice: orNull(shape({ choice: oneOf('voice-or-text', 'text-touch', 'staff-assisted'), at: number }, ['choice', 'at'])),
@@ -144,6 +171,8 @@ const FIELDS: Record<string, Check> = {
   audit: list(3000, shape({ at: number, actor: text(80), action: text(200), detail: text(1000) }, ['at', 'actor', 'action'])),
   /** A synthetic example request (local use without storage). */
   example: flag,
+  /** After the customer confirmed a complaint: what Assisa checked and did about it. */
+  caseFile,
 }
 const REQUIRED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'status', 'phase', 'asking', 'chat', 'notice', 'identity', 'narrative', 'quarantined', 'values', 'version', 'confirmedVersion', 'handoff', 'idempotencyKey', 'audit']
 /** Set when the request is started, never changed after. */

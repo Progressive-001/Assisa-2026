@@ -118,6 +118,7 @@ const PARTS: Record<string, string> = {
   referenceSource: 'Bank reference',
   reason: 'Reason given by the bank',
   assignedTo: 'Staff attending (kiosk)',
+  caseFile: 'Assisa’s case',
 }
 
 /** "Amount", "Conversation"…: what changed, in the console's words, each once. */

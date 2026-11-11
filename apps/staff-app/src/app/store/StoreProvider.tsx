@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { field, formById, formOf, MISSING_FORM } from '../../data/forms'
 import { clearForms, loadForms, useForms } from '../../features/forms/formsApi'
 import { kioskStart, nextStep, opening, readback, respond } from '../../features/assistant/agent'
@@ -16,6 +16,9 @@ import { visibleRequests } from '../../features/staff/access'
 import { fetchMe, signOutOnServer } from '../../features/staff/staffApi'
 import { changeBetween, changeRequest, createRequest, discardRequest, loadRequests, mergeSaved, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
 import { lines, speaking, type Language } from '../../features/language/lines'
+import { approveCase as approveInBank, declineCase as declineInBank, investigate, type DemoAnswer } from '../../features/resolve/investigate'
+import { applyApproval, applyCase, applyDecline, caseStopped, startCase } from '../../features/case/caseOps'
+import { DEMO_APPROVER, mayInvestigate, unverifiedAtKiosk } from '../../features/case/caseWords'
 
 /** Every line Assisa says. */
 const L = lines
@@ -36,6 +39,8 @@ const FIXED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'idempote
 const NOT_SAVING: SaveStatus = { state: 'off', savedIds: new Set(), unsaved: 0, savedAt: 0 }
 /** The most requests the server lists at once (server/requests.ts). */
 const MAX_LIST = 500
+/** Between the steps of looking into a complaint, so the customer can follow each one. */
+const CASE_PACE_MS = 1000
 
 export function StoreProvider({ children, guest = false, kiosk = false }: {
   children: ReactNode
@@ -404,6 +409,85 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
 
   const say = useCallback<Store['say']>((id, text) => update(id, (r) => addMessages(r, 'assistant', [text])), [update])
 
+  // ── After the form: Assisa looks into the complaint (features/resolve, features/case) ──
+  /** Requests whose conversation happens on this screen (the console, the guest demo, the kiosk's
+   *  tablet): only these are looked into here, never a saved one another screen is showing. */
+  const own = useRef(new Set<string>())
+  /** Looked into already, or being looked into: never started twice (StrictMode, re-renders). */
+  const begun = useRef(new Set<string>())
+  /** Being looked into now: the kiosk keeps the form in memory until it is finished and saved. */
+  const investigating = useRef(new Set<string>())
+  const approving = useRef(new Set<string>())
+  const [demoAnswers, setDemoAnswers] = useState<Record<string, DemoAnswer>>({})
+  const demoRef = useRef(demoAnswers)
+  const setDemoAnswer = useCallback<Store['setDemoAnswer']>((id, answer) => {
+    demoRef.current = { ...demoRef.current, [id]: answer }
+    setDemoAnswers(demoRef.current)
+  }, [])
+
+  /** Look into it, step by step: each step is shown as it happens (one update per step). */
+  const lookInto = useCallback(
+    async (r: AssistedRequest) => {
+      investigating.current.add(r.id)
+      try {
+        for await (const c of investigate(r, { demo: demoRef.current[r.id], pace: CASE_PACE_MS })) {
+          // Gone from this screen (signed out, wiped, discarded): stop asking the bank.
+          if (!latest.current.some((x) => x.id === r.id)) break
+          update(r.id, (x) => applyCase(x, c))
+        }
+      } catch {
+        update(r.id, (x) => caseStopped(x))
+      } finally {
+        investigating.current.delete(r.id)
+      }
+    },
+    [update],
+  )
+
+  // A complaint confirmed on this screen: Assisa starts looking into it at once (at the kiosk too, so
+  // it's ready by the time the customer reaches the desk). Before the screen is drawn, so staff never
+  // see "Send to the bank" flash first.
+  useLayoutEffect(() => {
+    for (const r of requests) {
+      if (!own.current.has(r.id) || begun.current.has(r.id) || !mayInvestigate(r)) continue
+      begun.current.add(r.id)
+      update(r.id, (x) => startCase(x))
+      void lookInto(r)
+    }
+  }, [requests, update, lookInto])
+
+  /** Who approves: the signed-in staff member, or "A staff member (demo)" in the guest demo. */
+  const approver = useCallback((r: AssistedRequest) => (guest ? DEMO_APPROVER : staffRef.current?.name ?? r.staffName), [guest])
+
+  const approveCase = useCallback<Store['approveCase']>(
+    async (id) => {
+      const r = latest.current.find((x) => x.id === id)
+      // Moving money needs a person, and at the kiosk only once the desk has checked the customer's ID.
+      if (!r?.caseFile || r.caseFile.state !== 'approval' || unverifiedAtKiosk(r) || approving.current.has(id)) return
+      const by = approver(r)
+      approving.current.add(id)
+      try {
+        const c = await approveInBank(r, by, { demo: demoRef.current[id] })
+        update(id, (x) => applyApproval(x, c, by))
+      } catch {
+        update(id, (x) => addAudit(x, 'Assisa', 'The refund didn’t go through', 'The bank’s system didn’t answer: safe to try again, it never pays twice'))
+      } finally {
+        approving.current.delete(id)
+      }
+    },
+    [approver, update],
+  )
+
+  const declineCase = useCallback<Store['declineCase']>(
+    (id) =>
+      update(id, (r) => {
+        if (r.caseFile?.state !== 'approval') return r
+        const by = approver(r)
+        return applyDecline(r, declineInBank(r.caseFile, by), by)
+      }),
+    [approver, update],
+  )
+
   const identity = useCallback<Store['identity']>(
     // A form confirmed at the kiosk: checked at the desk, and the conversation stays as it ended.
     (id, state, ref, profile) =>
@@ -470,6 +554,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
       audit: [{ at: now, actor: session.name, action: 'Request started', detail: `${form.id === 'txn-complaint' ? 'Transaction complaint' : form.name}${language === 'pcm' ? ', in Pidgin' : ''}` }],
     }
     // Greeted in the chosen language.
+    own.current.add(id)
     setRequests((all) => [speaking(language, () => applyTurn(blank, opening())), ...all])
     setView({ name: 'new', id })
   }, [session])
@@ -510,6 +595,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
       audit: [{ at: now, actor: 'Kiosk', action: 'Started at the kiosk', detail: `${form.id === 'txn-complaint' ? 'Transaction complaint' : form.name}${staff ? `, for ${staff}` : ''}${language === 'pcm' ? ', in Pidgin' : ''}` }],
     }
     // The customer already chose the form on the kiosk's screens: Assisa greets them and asks their name.
+    own.current.add(id)
     setRequests((all) => [speaking(language, () => applyTurn(blank, kioskStart(choice, form, met))), ...all])
     return id
   }, [session])
@@ -531,11 +617,13 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
     },
     [flush],
   )
-  // After each save: what was wiped and is now on the server leaves the tablet's memory.
+  // After each save: what was wiped and is now on the server leaves the tablet's memory. One Assisa is
+  // still looking into stays (hidden) until she has finished and that is saved too.
   useEffect(() => {
     if (!kiosk || saving.state !== 'saved' || !wiped.current.size) return
     const gone = [...wiped.current].filter((id) => {
       const r = latest.current.find((x) => x.id === id)
+      if (r && investigating.current.has(id)) return false
       return !r || JSON.stringify(savedForm(r)) === JSON.stringify(onServer.current.get(id))
     })
     if (!gone.length) return
@@ -616,8 +704,8 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
   const forms = useForms().records
 
   const value = useMemo<Store>(
-    () => ({ session, signIn, signOut, notice, requests: scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave, refresh, take, duty, setDuty }),
-    [session, signIn, signOut, notice, scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave, refresh, take, duty, setDuty],
+    () => ({ session, signIn, signOut, notice, requests: scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave, refresh, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer }),
+    [session, signIn, signOut, notice, scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave, refresh, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer],
   )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

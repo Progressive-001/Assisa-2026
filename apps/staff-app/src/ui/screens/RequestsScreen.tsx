@@ -11,7 +11,8 @@ const FILTERS: Filter[] = ['all', 'id-check', 'draft', 'pending', 'printed', 'fa
 const fits = (r: AssistedRequest, f: Filter) => {
   if (f === 'all') return true
   if (f === 'id-check') return deskStage(r) === 'waiting-id'
-  return r.status === f && !(f === 'draft' && deskStage(r) === 'waiting-id')
+  // A kiosk complaint Assisa looked into is logged already, but still waits for the ID check.
+  return r.status === f && deskStage(r) !== 'waiting-id'
 }
 
 export default function RequestsScreen() {

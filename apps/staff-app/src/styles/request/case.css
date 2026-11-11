@@ -1,0 +1,818 @@
+/* Assisa's case, after the form: the customer's case card in the conversation (light, in both
+   themes, like the read-back card) and the staff member's case panel (the console's own tokens).
+   Calm and bank-grade: each step appears, turns gently while Assisa checks, then ticks. Good news is
+   green, a wait is amber, a protected card is teal, a person taking over is ink: always with words. */
+
+/* ── The customer's case card ─────────────────────────────────────── */
+.msg-case {
+  padding: 14px;
+  box-shadow: inset 0 0 0 1px var(--cust-border), 0 10px 26px -18px rgba(16, 20, 24, 0.35);
+}
+.case-lead {
+  margin: 2px 4px 12px;
+}
+.case-card {
+  --cc-good: #1d7a37;
+  --cc-good-bg: #e8f6ec;
+  --cc-wait: #8a4b00;
+  --cc-wait-bg: #fff4e2;
+  --cc-protect: #00677a;
+  --cc-protect-bg: #e3f4f7;
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--cust-surface);
+  box-shadow: inset 0 0 0 1px var(--cust-border);
+  font-size: 16px;
+  container-type: inline-size;
+}
+.cc-k {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cust-text-secondary);
+}
+
+/* Heading: a magnifier that breathes while Assisa checks */
+.cc-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cc-head > span:last-child {
+  display: grid;
+  gap: 1px;
+}
+.cc-head b {
+  font-size: var(--cust-text-body);
+  font-weight: 590;
+}
+.cc-head small {
+  font-size: 14px;
+  color: var(--cust-text-secondary);
+}
+.cc-glyph {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 99px;
+  color: #fff;
+  background: var(--cust-text);
+}
+.cc-glyph svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.case-card:not(.is-settled) .cc-glyph::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 99px;
+  box-shadow: 0 0 0 2px var(--cust-text);
+  opacity: 0;
+  animation: ccBreathe 2.2s ease-out infinite;
+}
+@keyframes ccBreathe {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+
+/* The checklist: a thin thread joins the steps */
+.cc-steps {
+  list-style: none;
+  display: grid;
+  gap: 0;
+  padding: 2px 0;
+}
+.cc-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+  color: var(--cust-text);
+  animation: ccStepIn 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.cc-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 29px;
+  bottom: -9px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--cust-border);
+}
+.cc-step.is-checking {
+  font-weight: 510;
+}
+.cc-step.is-done {
+  color: var(--cust-text-secondary);
+}
+@keyframes ccStepIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.cc-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 700;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--cust-border);
+}
+.cc-dot svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Checking: a quarter of the ring turns, slowly */
+.is-checking > .cc-dot i {
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  border: 2px solid transparent;
+  border-top-color: var(--cust-text);
+  animation: ccTurn 0.9s linear infinite;
+}
+.is-done > .cc-dot {
+  color: #fff;
+  background: var(--cc-good);
+  box-shadow: none;
+  animation: ccPop 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.is-problem > .cc-dot {
+  color: var(--cc-wait);
+  background: var(--cc-wait-bg);
+  box-shadow: inset 0 0 0 2px rgba(138, 75, 0, 0.35);
+}
+@keyframes ccTurn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ccPop {
+  from {
+    transform: scale(0.6);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* What Assisa found on the statement */
+.cc-txn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--cust-border);
+  animation: ccStepIn 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.cc-amount {
+  grid-row: span 2;
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 590;
+  letter-spacing: -0.01em;
+}
+.cc-txn > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cc-txn b {
+  font-weight: 590;
+}
+.cc-when {
+  font-size: 14px;
+  color: var(--cust-text-secondary);
+}
+
+/* How it ends: centred, the focal point of the card */
+.cc-outcome {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 18px 16px 16px;
+  border-radius: 14px;
+  text-align: center;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--cc-tone-line, var(--cust-border));
+  animation: ccRise 0.48s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.cc-outcome.is-good {
+  --cc-tone: var(--cc-good);
+  --cc-tone-bg: var(--cc-good-bg);
+  --cc-tone-line: rgba(29, 122, 55, 0.4);
+}
+.cc-outcome.is-wait {
+  --cc-tone: var(--cc-wait);
+  --cc-tone-bg: var(--cc-wait-bg);
+  --cc-tone-line: rgba(138, 75, 0, 0.35);
+}
+.cc-outcome.is-protect {
+  --cc-tone: var(--cc-protect);
+  --cc-tone-bg: var(--cc-protect-bg);
+  --cc-tone-line: rgba(0, 103, 122, 0.35);
+}
+.cc-outcome.is-staff {
+  --cc-tone: var(--cust-text);
+  --cc-tone-bg: var(--cust-surface);
+  --cc-tone-line: var(--cust-border);
+}
+@keyframes ccRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.cc-mark {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 6px;
+  border-radius: 99px;
+  color: var(--cc-tone);
+  background: var(--cc-tone-bg);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--cc-tone-bg) 55%, transparent);
+}
+.cc-mark svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cc-title {
+  font-size: var(--cust-text-large);
+  font-weight: 590;
+  line-height: 1.25;
+}
+.cc-big {
+  font-family: var(--font-mono);
+  font-size: clamp(30px, 7cqi, 40px);
+  font-weight: 590;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--cc-tone);
+}
+.cc-body {
+  max-width: 34ch;
+  color: var(--cust-text-secondary);
+}
+.cc-note {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 510;
+  color: var(--cc-tone);
+}
+.cc-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: var(--cc-tone-bg);
+}
+.cc-pending i {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: currentColor;
+  animation: ccBlink 1.6s ease-in-out infinite;
+}
+@keyframes ccBlink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.cc-approved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: var(--cc-tone-bg);
+  animation: ccRise 0.4s ease both;
+}
+.cc-session {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--cust-surface);
+  max-width: 100%;
+}
+.cc-session b {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* The ticket: large, centred, easy to copy or read out */
+.cc-ticket {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 4px 0 2px;
+  text-align: center;
+}
+.cc-ticket-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+}
+.cc-ticket-no {
+  font-family: var(--font-mono);
+  font-size: clamp(20px, 6cqi, 28px);
+  font-weight: 590;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+.cc-copy {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 0;
+  color: var(--cust-text);
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--cust-border);
+  cursor: pointer;
+}
+.cc-copy:hover {
+  box-shadow: inset 0 0 0 1.5px var(--cust-text-secondary);
+}
+.cc-copy.is-copied {
+  color: #fff;
+  background: var(--cc-good);
+  box-shadow: none;
+}
+.cc-copy svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Its name, on hover or keyboard focus */
+.cc-copy::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 510;
+  color: #fff;
+  background: var(--cust-text);
+  opacity: 0;
+  translate: -50% 4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.cc-copy:hover::after,
+.cc-copy:focus-visible::after,
+.cc-copy.is-copied::after {
+  opacity: 1;
+  translate: -50% 0;
+}
+.cc-due {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--cust-border);
+  text-align: center;
+}
+.cc-due b {
+  font-size: var(--cust-text-body);
+  font-weight: 590;
+}
+
+/* At the kiosk, before the ID check: only that the work is under way */
+.cc-calm {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 10px 6px 4px;
+  text-align: center;
+}
+.cc-calm p {
+  max-width: 32ch;
+  color: var(--cust-text-secondary);
+}
+.cc-orbit {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 99px;
+  color: #fff;
+  background: var(--cust-text);
+}
+.cc-orbit i {
+  position: absolute;
+  inset: -5px;
+  border-radius: 99px;
+  border: 2px solid transparent;
+  border-top-color: var(--cust-text);
+  animation: ccTurn 1.6s linear infinite;
+}
+.cc-orbit svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.case-card.is-calm.is-settled .cc-orbit {
+  background: var(--cc-good);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-step,
+  .cc-txn,
+  .cc-outcome,
+  .cc-approved,
+  .is-done > .cc-dot {
+    animation: none;
+  }
+  .case-card:not(.is-settled) .cc-glyph::after {
+    animation: none;
+    opacity: 0.3;
+    transform: none;
+  }
+  /* Checking, without movement: a half-filled ring */
+  .is-checking > .cc-dot i,
+  .cc-orbit i {
+    animation: none;
+    border-right-color: var(--cust-text);
+  }
+  .cc-pending i {
+    animation: none;
+  }
+}
+
+/* ── The staff member's case panel ────────────────────────────────── */
+.case-panel {
+  display: grid;
+  gap: 14px;
+}
+.case-panel:not(.is-bare) {
+  box-shadow: var(--shadow-card), inset 3px 0 0 var(--accent-line);
+}
+.cp-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+.cp-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 99px;
+  font-weight: 590;
+  color: var(--accent-ink);
+  background: var(--accent-tint-2);
+}
+.cp-head h3 {
+  margin-bottom: 2px;
+}
+.cp-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px 3px 8px;
+  border-radius: var(--radius-badges);
+  font-size: 12.5px;
+  font-weight: 510;
+  white-space: nowrap;
+  color: var(--color-paper);
+  background: var(--overlay-1);
+  box-shadow: inset 0 0 0 1px var(--cp-line, var(--color-graphite));
+}
+.cp-state i {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--cp-dot, var(--color-fog));
+}
+.cp-state.is-checking {
+  --cp-dot: var(--color-signal-teal);
+  --cp-line: rgba(2, 184, 204, 0.4);
+}
+.cp-state.is-checking i {
+  animation: idq-beat 1.6s ease-in-out infinite;
+}
+.cp-state.is-approval {
+  --cp-dot: var(--color-amber);
+  --cp-line: rgba(232, 161, 58, 0.5);
+  color: var(--ink-amber-soft);
+  background: rgba(232, 161, 58, 0.08);
+}
+.cp-state.is-done {
+  --cp-dot: var(--color-pulse-green);
+  --cp-line: rgba(39, 166, 68, 0.45);
+}
+.cp-state.is-staff {
+  --cp-dot: var(--color-mist);
+  --cp-line: var(--color-smoke);
+}
+
+/* Each check, with the fact Assisa found */
+.cp-checks {
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.cp-check {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  animation: ccStepIn 0.3s ease both;
+}
+.cp-check:hover {
+  background: var(--overlay-1);
+}
+.cp-dot {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-fog);
+  box-shadow: inset 0 0 0 1.5px var(--color-smoke);
+}
+.cp-check.is-done .cp-dot {
+  color: #fff;
+  background: var(--color-pulse-green);
+  box-shadow: none;
+}
+.cp-check.is-problem .cp-dot {
+  color: var(--color-void);
+  background: var(--color-amber);
+  box-shadow: none;
+}
+.cp-check.is-checking .cp-dot {
+  box-shadow: inset 0 0 0 2px var(--color-signal-teal);
+  animation: idq-beat 1.6s ease-in-out infinite;
+}
+.cp-what {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.cp-what b {
+  font-size: 13.5px;
+  font-weight: 510;
+  color: var(--color-paper);
+}
+.cp-what span {
+  font-size: 13.5px;
+  color: var(--color-mist);
+  overflow-wrap: anywhere;
+}
+.cp-at {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--color-ash);
+  padding-top: 2px;
+}
+
+/* The outcome, what Assisa did and under which rule */
+.cp-outcome,
+.cp-rule {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--overlay-1);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.cp-outcome.is-approval,
+.cp-rule.is-yours {
+  box-shadow: inset 0 0 0 1px rgba(232, 161, 58, 0.4), inset 3px 0 0 var(--color-amber);
+}
+.cp-outcome.is-done,
+.cp-rule.is-alone {
+  box-shadow: inset 0 0 0 1px rgba(39, 166, 68, 0.35), inset 3px 0 0 var(--color-pulse-green);
+}
+.cp-k {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-fog);
+}
+.cp-v {
+  font-size: 15px;
+  font-weight: 510;
+  color: var(--color-paper);
+}
+.cp-approved {
+  color: var(--color-mist);
+}
+
+/* Approve, or "I'll handle it" */
+.cp-approve {
+  display: grid;
+  gap: 10px;
+}
+.cp-why {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--ink-amber-soft);
+  background: rgba(232, 161, 58, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(232, 161, 58, 0.45);
+}
+.cp-approve .primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* The ticket */
+.cp-ticket {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.cp-ticket b {
+  font-size: 18px;
+  font-weight: 590;
+  color: var(--color-paper);
+}
+.cp-ticket .small {
+  grid-column: 1 / -1;
+}
+
+/* Print the form: icon buttons, each named on hover */
+.cp-print {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-graphite);
+}
+.cp-icon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--radius-buttons);
+  border: 0;
+  color: var(--color-mist);
+  background: var(--overlay-1);
+  box-shadow: inset 0 0 0 1px var(--color-smoke);
+  cursor: pointer;
+}
+.cp-icon:hover {
+  color: var(--color-paper);
+  background: var(--surface-hover);
+}
+.cp-icon[aria-expanded="true"] {
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+.cp-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cp-icon::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: 240px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--color-paper);
+  background: var(--color-obsidian);
+  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-graphite);
+  opacity: 0;
+  translate: 0 4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.cp-icon:hover::after,
+.cp-icon:focus-visible::after {
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* Demo only, before the case starts: what the pretend bank answers */
+.sp-demo-bank {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+  outline: 1px dashed var(--color-smoke);
+  outline-offset: -1px;
+}
+.sp-demo-bank .field-label {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-check,
+  .cp-check.is-checking .cp-dot,
+  .cp-state.is-checking i {
+    animation: none;
+  }
+}
+@media (max-width: 520px) {
+  .cp-head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cp-state {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .cp-approve .send-row button {
+    flex: 1;
+    min-height: 44px;
+  }
+}

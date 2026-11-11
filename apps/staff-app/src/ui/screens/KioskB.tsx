@@ -195,6 +195,9 @@ export default function KioskB({ onLeave, onNext }: { onLeave: () => void; onNex
 
   // Confirmed: Assisa thanks them, then who is attending to them, then the reference.
   const confirmed = request?.phase === 'confirmed'
+  // A complaint Assisa looks into: she finishes (a few seconds) before the screen moves on, so the
+  // ticket is ready to show. Never more than half a minute.
+  const checking = request?.caseFile?.state === 'checking'
   useEffect(() => {
     if (stage !== 'thread' || !confirmed || !id) return
     const t = window.setTimeout(() => {
@@ -202,9 +205,9 @@ export default function KioskB({ onLeave, onNext }: { onLeave: () => void; onNex
       // One staff member on duty (known only now): the form goes to them.
       if (staffList.length === 1 && !request?.assignedTo) patch(id, { assignedTo: staffList[0].name }, { actor: 'Kiosk', action: 'Sent to the staff member on duty', detail: staffList[0].name })
       setStage('finish')
-    }, 6000)
+    }, checking ? 30000 : 6000)
     return () => window.clearTimeout(t)
-  }, [stage, confirmed, id, askStaff, staffList, request?.assignedTo, patch])
+  }, [stage, confirmed, id, askStaff, staffList, request?.assignedTo, patch, checking])
   /** Who is attending to them: the form goes to that staff member's queue (or to anyone). */
   const attend = (name?: string) => {
     if (id && name) patch(id, { assignedTo: name }, { actor: 'Kiosk', action: 'Chose who is attending', detail: name })
@@ -239,7 +242,7 @@ export default function KioskB({ onLeave, onNext }: { onLeave: () => void; onNex
         : stage === 'staff'
           ? { key: 'staff', lang, say: [T.kioskStaff], choices: staffChoices, after: [T.kioskStaffSub, sayIt], onPick: (i) => attend(staffList[i]?.name) }
           : stage === 'finish'
-            ? { key: 'finish', lang, say: [assigned ? T.kioskRefSaid({ staff: assigned }) : T.kioskRefSaidDesk, T.kioskEasy], choices: RATINGS.map((r) => ({ label: { easy: T.kioskEasyYes, okay: T.kioskEasyOkay, hard: T.kioskEasyHard }[r] })) }
+            ? { key: 'finish', lang, say: [request?.caseFile ? (assigned ? T.kioskCaseSaid({ staff: assigned }) : T.kioskCaseSaidDesk) : assigned ? T.kioskRefSaid({ staff: assigned }) : T.kioskRefSaidDesk, T.kioskEasy], choices: RATINGS.map((r) => ({ label: { easy: T.kioskEasyYes, okay: T.kioskEasyOkay, hard: T.kioskEasyHard }[r] })) }
             : undefined
   const reader = useReadAloud(now ?? { lang, say: [] })
 
@@ -546,12 +549,12 @@ function Finish({ request, staff, lang, lit, onDone, onRate }: { request: Assist
         <div className="kb-say is-now">
           <span className="kb-who" aria-hidden="true">A</span>
           <div className="kb-lines">
-            <p>{T.kioskReady}</p>
+            <p>{request.caseFile?.ticket ? T.kioskCaseReady : T.kioskReady}</p>
           </div>
         </div>
         <div className="kb-ref">
-          <span className="kb-ref-label">{T.kioskReference}</span>
-          <p className="kb-ref-no">{request.id}</p>
+          <span className="kb-ref-label">{request.caseFile?.ticket ? T.kioskTicket : T.kioskReference}</span>
+          <p className={`kb-ref-no${request.caseFile?.ticket ? ' is-ticket' : ''}`}>{request.caseFile?.ticket ?? request.id}</p>
           <div className="kb-goto">
             <span className={`kb-ini${staff ? '' : ' is-any'}`} aria-hidden="true">{staff ? initials(staff) : '★'}</span>
             <p>

@@ -4,6 +4,7 @@ import type { Heard } from '../../features/voice/focus/turn'
 import { IDLE_MS } from '../../features/staff/access'
 import type { Storage } from '../../features/request/saved'
 import type { FormRecord } from '../../features/forms/formsApi'
+import type { DemoAnswer } from '../../features/resolve/investigate'
 
 // Requests are saved through the API (server/requests.ts, PRD v1.2 §19). In the browser they live
 // in memory only: nothing about a request is written to localStorage, the URL or any cache, and the
@@ -86,6 +87,15 @@ export type Store = {
    *  customers. Undefined until the server has answered (or with no server to keep it). */
   duty: boolean | undefined
   setDuty: (on: boolean) => void
+  // ── After the form: Assisa looks into a complaint (features/resolve, features/case) ──
+  /** A staff member approves the refund Assisa prepared (at the kiosk, only once the ID is checked).
+   *  The guest demo approves as "A staff member (demo)". */
+  approveCase: (id: string) => Promise<void>
+  /** "I'll handle it": the staff member takes the case over; nothing is paid. */
+  declineCase: (id: string) => void
+  /** Demo only: what the pretend bank's systems will answer for this request, chosen before the case starts. */
+  demoAnswers: Readonly<Record<string, DemoAnswer>>
+  setDemoAnswer: (id: string, answer: DemoAnswer) => void
 }
 
 export const StoreContext = createContext<Store | null>(null)

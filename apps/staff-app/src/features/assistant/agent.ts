@@ -44,6 +44,9 @@ import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, spellOut, splitTitle, TITLES } from '../language/names'
 import { currentLanguage, lines, linesFor, speaking } from '../language/lines'
 
+/** A complaint Assisa looks into herself once confirmed (features/resolve): anything but "Something else". */
+const looksInto = (r: AssistedRequest) => isComplaint(formOf(r)) && !!r.values.complaintType?.value && r.values.complaintType.value !== 'Something else'
+
 /** Every line Assisa says. */
 const L = lines
 
@@ -1099,7 +1102,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       const gap = answer === 'yes' ? nextStep(request.values) : undefined
       if (gap && !gap.readback) return { ...base, ...gap, say: [...pre, ...gap.say] }
       if (answer === 'yes') {
-        return { ...base, say: [...pre, request.channel === 'kiosk' ? L.kioskConfirmed({ to: to(request.values) }) : L.confirmed({ to: to(request.values), guest: isGuest() })], phase: 'confirmed', confirm: true }
+        return { ...base, say: [...pre, request.channel === 'kiosk' ? L.kioskConfirmed({ to: to(request.values) }) : L.confirmed({ to: to(request.values), guest: isGuest(), looking: looksInto(request) })], phase: 'confirmed', confirm: true }
       }
       const fix = fixFor(undefined, true)
       if (fix) return applyCorrection(fix, reviewAfter, { fix: true })

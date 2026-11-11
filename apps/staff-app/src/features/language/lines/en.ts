@@ -13,7 +13,7 @@ export const EN = {
   choseVoice: 'Alright, just talk to me. You can cut in any time. If you need a moment, tap the microphone beside the typing box to mute it, and tap it again when you’re ready.',
   choseText: 'Okay, type your answers, or tap one I suggest.',
   choseStaff: 'No problem. Just tell the staff member, and they’ll type it.',
-  demoNotice: 'This is a demo, so nothing is sent to a bank, and nothing you typed is kept.',
+  demoNotice: 'This is a demo, so the bank I check is a pretend one, with made-up accounts. Nothing you typed is kept.',
 
   // ── Safety ──────────────────────────────────────────────────────────
   safety: 'Before we begin, never share your PIN, password, OTP, BVN or NIN with me. If the bank needs to confirm who you are, the staff member will do it securely.',
@@ -253,8 +253,9 @@ export const EN = {
   correctNow: (v: { corrected: string }) => `Thank you.${v.corrected ? ` You corrected ${v.corrected}.` : ''} Is everything on the screen correct now?`,
   justToConfirm: 'Just to confirm: is everything on the screen correct?',
   sayYesIfCorrect: 'Please say yes if everything is correct, or no if something needs changing.',
-  confirmed: (v: { to: string; guest: boolean }) =>
-    `Thank you for confirming${v.to}. ${v.guest ? 'In the real service, a staff member would now send this to the bank.' : 'The staff member will now send this to the bank for you.'}`,
+  /** `looking`: a complaint Assisa now looks into herself (features/resolve), so nobody "sends" it. */
+  confirmed: (v: { to: string; guest: boolean; looking?: boolean }) =>
+    `Thank you for confirming${v.to}.${v.guest || v.looking ? '' : ' The staff member will now send this to the bank for you.'}`,
   readAgainChanged: 'A detail was changed, so let me read it back to you again.',
   readAgainStaffChanged: 'The staff member changed a detail, so let me read it back again.',
 
@@ -280,6 +281,90 @@ export const EN = {
   printing: (v: { to: string }) => `Your form is printing now${v.to}. Please check it carefully, then sign it.`,
   logged: (v: { to: string; reference: string; goodbye: string }) => `Thank you${v.to}. Your signed form has been logged, and your reference number is ${v.reference}. ${v.goodbye}`,
   goodbye: (v: { to: string }) => `Thank you so much for your patience${v.to}. Have a lovely day!`,
+
+  // ── After the form: Assisa looks into the complaint, like a customer care representative ──
+  // The case card in the conversation shows each check as it happens (features/case/).
+  /** She starts, on the case card: the customer watches each check. */
+  caseStart: 'Now let me look into this for you. You can watch what I’m checking.',
+  /** At the kiosk: the ID is checked at the desk, so the work is ready by the time they get there. */
+  caseStartKiosk: 'Now let me start looking into this for you, so it’s ready by the time you get to the desk.',
+  caseTitle: 'Looking into your complaint',
+  caseTitleDone: 'What I found, and what I did',
+  caseSub: 'I’m checking the bank’s systems, one step at a time.',
+  /** At the kiosk before the ID check: no account details, only that the work is under way. */
+  caseKioskCalm: 'I’m looking into this now. The staff member at the desk will have it ready for you.',
+  caseKioskReady: 'Ready for the staff member at the desk.',
+  /** Each check, while it runs, once done, and when it found something wrong. */
+  caseSteps: {
+    account: { checking: 'Finding your account', done: 'Found your account', problem: 'Couldn’t find this account' },
+    statement: { checking: 'Looking for the transaction on your statement', done: 'Found the transaction', problem: 'Couldn’t find it on your statement' },
+    network: { checking: 'Asking the payment network (NIBSS) what happened', done: 'The payment network answered', problem: 'No clear answer from the payment network' },
+    'atm-log': { checking: 'Checking the ATM’s own record', done: 'Checked the ATM’s record', problem: 'The ATM’s record says it gave out the cash' },
+    duplicate: { checking: 'Checking for a double charge', done: 'Found the double charge', problem: 'Couldn’t see a second charge' },
+    card: { checking: 'Blocking your card to keep your money safe', done: 'Your card is blocked', problem: 'Couldn’t block the card' },
+    refund: { checking: 'Putting your money back', done: 'Your money is back', problem: 'The refund hasn’t gone through yet' },
+    ticket: { checking: 'Logging your complaint', done: 'Complaint logged', problem: 'Couldn’t log it: the staff member will' },
+  } as Record<string, { checking: string; done: string; problem: string }>,
+  /** The payment network asked a second time: a dispute with the other bank. */
+  caseStepDispute: { checking: 'Asking the other bank directly', done: 'Asked the other bank', problem: 'Couldn’t reach the other bank' },
+  /** What the case found, on the card. */
+  caseTxnTo: 'To',
+  caseTxnAt: 'At',
+  /** How it ends, on the card: a title and one plain sentence. */
+  caseOutcomes: {
+    'refund-ready': { title: 'Your refund is ready', body: 'Your money is ready to go back to your account. A staff member just needs to approve it.' },
+    refunded: { title: 'Your money is back', body: 'It’s back in your account.' },
+    'already-back': { title: 'It’s already back', body: 'The bank’s system gave it back to your account before you came in.' },
+    'went-through': { title: 'It reached the other bank', body: 'The payment network confirms they received it. Their bank can find it with this session ID.' },
+    'dispute-raised': { title: 'I’ve asked the other bank', body: 'They answer by the time below, and the bank will let you know.' },
+    'card-blocked': { title: 'Your card is blocked', body: 'Nobody can use it now. The fraud team is looking into the debit.' },
+    'not-found': { title: 'A staff member will help', body: 'I couldn’t find this transaction on your statement, so a staff member will go through it with you.' },
+    'with-staff': { title: 'A staff member will take it from here', body: 'I’ve logged it, so nothing is lost.' },
+  } as Record<string, { title: string; body: string }>,
+  caseWaiting: 'Waiting for a staff member to approve it',
+  caseApprovedBy: (v: { by: string }) => `Approved by ${v.by}`,
+  caseByAssisa: 'Done by Assisa, as the bank’s rules allow',
+  caseSessionId: 'Session ID, for their bank',
+  caseCardEnding: (v: { card: string }) => `Card ending in ${v.card}`,
+  caseYourTicket: 'Your ticket number',
+  caseCopy: 'Copy the ticket number',
+  caseCopied: 'Copied',
+  caseBy: 'Expect it by',
+  /** When: "today", "tomorrow, 3 pm", "Friday, 3 pm". */
+  caseToday: 'today',
+  caseTomorrow: 'tomorrow',
+  caseYesterday: 'yesterday',
+  caseDueAt: (v: { day: string; time: string }) => `${v.day}, ${v.time}`,
+  /** Why a refund is ready, in one sentence, before saying so. */
+  caseWhy: {
+    failed: 'The payment network says your transfer didn’t go through.',
+    'not-dispensed': 'The ATM’s own record shows it didn’t give out the cash.',
+    duplicate: 'You were charged twice, and the shop only collected one of them.',
+  } as Record<string, string>,
+  // What she says once she knows, with the ticket and when to expect it, in plain words.
+  caseSayRefundReady: (v: { to: string; why: string; amount: string; ticket: string; due: string }) =>
+    `I’ve found it${v.to}. ${v.why} So I’ve prepared a refund of ${v.amount}, and a staff member is approving it now. Your ticket number is ${v.ticket}. The money should be back by ${v.due}.`,
+  caseSayReversed: (v: { to: string; amount: string; ticket: string }) =>
+    `Good news${v.to}. You were charged twice, so I’ve reversed the extra ${v.amount}. It’s back in your account already. Your ticket number is ${v.ticket}.`,
+  caseSayAlreadyBack: (v: { to: string; amount: string; ticket: string }) =>
+    `Good news${v.to}. The transfer didn’t go through, and the bank’s system has already put the ${v.amount} back in your account. Your ticket number is ${v.ticket}, in case you need it.`,
+  caseSayWentThrough: (v: { to: string; amount: string; bank: string; ticket: string }) =>
+    `I’ve checked${v.to}. The payment network says the ${v.amount} reached ${v.bank}. Please ask the person to check with their bank, using the session ID on your screen. Your ticket number is ${v.ticket}.`,
+  caseSayDispute: (v: { to: string; amount: string; bank: string; ticket: string; due: string }) =>
+    `I couldn’t get a clear answer yet${v.to}, so I’ve asked ${v.bank} directly what happened to your ${v.amount}. They’ll answer by ${v.due}, and the bank will let you know. Your ticket number is ${v.ticket}.`,
+  caseSayCardBlocked: (v: { to: string; card: string; amount: string; ticket: string; due: string }) =>
+    `To keep your money safe${v.to}, I’ve blocked your card ending in ${v.card}, so nobody can use it again. The fraud team will look into the ${v.amount}, and you’ll hear from them by ${v.due}. Your ticket number is ${v.ticket}.`,
+  caseSayNotFound: (v: { to: string; ticket: string }) =>
+    `I couldn’t find a matching transaction on your statement${v.to}, so the staff member will go through it with you. Your ticket number is ${v.ticket}.`,
+  caseSayWithStaff: (v: { to: string; ticket: string }) => `I’ve logged your complaint${v.to}, and the staff member will take it from here. Your ticket number is ${v.ticket}.`,
+  /** Nothing could be logged (the complaints system didn't answer, or the checks stopped). */
+  caseSayStaffNoTicket: (v: { to: string }) => `The staff member will take it from here${v.to}, and log it for you.`,
+  /** The staff member approved the refund she prepared. */
+  caseSayApproved: (v: { to: string; amount: string }) => `Good news${v.to}. ${v.amount} is back in your account.`,
+  /** The staff member chose to handle it themselves. */
+  caseSayStaffTakes: (v: { to: string; ticket: string }) => `The staff member will take it from here${v.to}, and help you with it themselves. Your ticket number is ${v.ticket}.`,
+  /** At the kiosk, before the ID check: nothing about the account, only that it's ready. */
+  caseSayAtDesk: (v: { to: string }) => `I’ve looked into it${v.to}. Your case will be ready for the staff member at the desk.`,
 
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
   /** The start at the kiosk: the customer chose the form on its screens. */
@@ -362,6 +447,11 @@ export const EN = {
   /** The last screen, said aloud: never the reference itself, only where it is. */
   kioskRefSaid: (v: { staff: string }) => `Your reference number is on the screen. Please go to ${v.staff} with your ID.`,
   kioskRefSaidDesk: 'Your reference number is on the screen. Please go to the customer service desk with your ID.',
+  /** The last screen, when Assisa looked into the complaint: the ticket, and the case is ready at the desk. */
+  kioskTicket: 'Your ticket number',
+  kioskCaseReady: 'Assisa has looked into it. Your case is ready at the desk.',
+  kioskCaseSaid: (v: { staff: string }) => `Your ticket number is on the screen. I’ve looked into your complaint, and it’s ready for the staff member. Please go to ${v.staff} with your ID.`,
+  kioskCaseSaidDesk: 'Your ticket number is on the screen. I’ve looked into your complaint, and it’s ready for the staff member. Please go to the customer service desk with your ID.',
   kioskSoundOn: 'Sound on',
   kioskSoundOff: 'Sound off',
   kioskSoundOnTip: 'Assisa reads the screen aloud. Tap to turn the sound off.',

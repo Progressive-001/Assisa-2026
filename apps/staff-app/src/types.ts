@@ -159,6 +159,89 @@ export type ChatMessage = {
   at: number
   /** The read-back card. */
   readback?: boolean
+  /** The case card: what Assisa is checking and doing about the complaint, live (request.caseFile). */
+  caseCard?: boolean
+}
+
+// ── After the form: Assisa looks into the complaint, like a customer care representative ─────────
+// She checks the bank's systems, works out what went wrong, does what the bank lets her do alone,
+// and prepares the rest for a staff member to approve. features/resolve/ does it; in the demo the
+// bank's systems are a pretend bank with made-up accounts (features/bank/pretendBank.ts).
+
+/** What the payment network (NIBSS) says about a transfer. */
+export type NetworkStatus = 'credited' | 'failed' | 'failed-refunded' | 'no-answer'
+
+/** One thing Assisa checks or does in the bank's systems, in order. */
+export type CaseCheckKind = 'account' | 'statement' | 'network' | 'atm-log' | 'duplicate' | 'card' | 'refund' | 'ticket'
+
+export type CaseCheck = {
+  kind: CaseCheckKind
+  /** `checking` while it runs; `problem` when it found something wrong or couldn't be done. */
+  state: 'checking' | 'done' | 'problem'
+  /** For staff: the plain fact found ("NIBSS: not credited (response 91)"). Never a full account number. */
+  fact?: string
+  at: number
+}
+
+/** How the complaint ends, as far as Assisa can take it. */
+export type CaseOutcome =
+  /** A refund is prepared: a staff member approves it (failed transfer, ATM that didn't pay). */
+  | 'refund-ready'
+  /** The money is back in the customer's account (approved by staff, or reversed by Assisa alone). */
+  | 'refunded'
+  /** The bank's system had already given it back before the customer came in. */
+  | 'already-back'
+  /** The payment network says the other bank received it: its session ID, for the person's bank. */
+  | 'went-through'
+  /** No clear answer from the other bank: Assisa asked them, and the answer comes by the due time. */
+  | 'dispute-raised'
+  /** A debit the customer doesn't recognise: Assisa blocked the card at once; the fraud team looks into it. */
+  | 'card-blocked'
+  /** No matching transaction on the statement: a staff member takes over. */
+  | 'not-found'
+  /** Anything else Assisa can't do, or the staff member chose to handle it: a staff member takes over. */
+  | 'with-staff'
+
+export type CaseFile = {
+  /** The complaint's ticket in the bank's complaints system (pretend: "CMP-…"). The customer's reference. */
+  ticket?: string
+  /** checking → approval (a staff member must approve the money move) → done; or staff (a person takes over). */
+  state: 'checking' | 'approval' | 'done' | 'staff'
+  checks: CaseCheck[]
+  outcome?: CaseOutcome
+  /** The transaction Assisa found on the statement. */
+  txn?: {
+    id: string
+    amount: number
+    at: number
+    channel: string
+    /** Who it was sent to, or the shop, as the statement names them. */
+    to?: string
+    toBank?: string
+    sessionId?: string
+    network?: NetworkStatus
+    atm?: string
+  }
+  /** What Assisa did, or prepared for a staff member to approve. */
+  action?: {
+    kind: 'refund' | 'reverse-duplicate' | 'block-card' | 'dispute'
+    amount?: number
+    /** Done by Assisa alone, as the bank's rules allow (features/resolve/policy.ts). */
+    byAssisa: boolean
+    approvedBy?: string
+    declinedBy?: string
+    at?: number
+    /** The bank system's reference for the refund or reversal. */
+    ref?: string
+    /** The card's last 4 digits, for a blocked card. */
+    card?: string
+  }
+  /** When the customer can expect the outcome (ms since epoch), by the bank's own service times. */
+  due?: number
+  /** For staff: why a person takes over. */
+  reason?: string
+  startedAt: number
+  doneAt?: number
 }
 
 export type Staff = {
@@ -231,4 +314,6 @@ export type AssistedRequest = {
   audit: AuditEvent[]
   /** A synthetic example (local use, nothing saved yet): shown as an example, never changed. */
   example?: boolean
+  /** After the customer confirmed a complaint: what Assisa checked and did about it (features/resolve). */
+  caseFile?: CaseFile
 }
