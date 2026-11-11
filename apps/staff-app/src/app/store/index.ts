@@ -5,6 +5,7 @@ import { IDLE_MS } from '../../features/staff/access'
 import type { Storage } from '../../features/request/saved'
 import type { FormRecord } from '../../features/forms/formsApi'
 import type { DemoAnswer } from '../../features/resolve/investigate'
+import type { DecisionResult } from '../../features/case/casesApi'
 
 // Requests are saved through the API (server/requests.ts, PRD v1.2 §19). In the browser they live
 // in memory only: nothing about a request is written to localStorage, the URL or any cache, and the
@@ -88,11 +89,13 @@ export type Store = {
   duty: boolean | undefined
   setDuty: (on: boolean) => void
   // ── After the form: Assisa looks into a complaint (features/resolve, features/case) ──
-  /** A staff member approves the refund Assisa prepared (at the kiosk, only once the ID is checked).
-   *  The guest demo approves as "A staff member (demo)". */
-  approveCase: (id: string) => Promise<void>
-  /** "I'll handle it": the staff member takes the case over; nothing is paid. */
-  declineCase: (id: string) => void
+  /** A staff member approves the refund Assisa prepared (at the kiosk, only once the ID is checked),
+   *  on the server, as whoever is signed in. The guest demo approves as "A staff member (demo)".
+   *  The server's answer: done, or why not (decided elsewhere first, ID not checked, the same person
+   *  who helped the customer, the bank didn't answer). Undefined: nothing to decide, or already on its way. */
+  approveCase: (id: string) => Promise<DecisionResult | undefined>
+  /** "I'll handle it": the staff member takes the case over; nothing is paid. Answered as approveCase. */
+  declineCase: (id: string) => Promise<DecisionResult | undefined>
   /** Demo only: what the pretend bank's systems will answer for this request, chosen before the case starts. */
   demoAnswers: Readonly<Record<string, DemoAnswer>>
   setDemoAnswer: (id: string, answer: DemoAnswer) => void

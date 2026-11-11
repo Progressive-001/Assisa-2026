@@ -1,0 +1,693 @@
+/* Approvals: the dashboard's "Needs your approval", the decision bar (request page, live screen,
+   phone page), the phone approval page, the requests list's outcome, and folded sections.
+   Amber means "waiting for a person"; lime only on the moment of commitment. */
+
+/* ── Needs your approval: the twin of "Waiting for ID check" ─────────────────────── */
+.apq {
+  position: relative;
+  margin-bottom: 18px;
+  padding: 20px 22px 22px;
+  border-radius: var(--radius-cards);
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-card), inset 3px 0 0 var(--color-amber);
+}
+.apq-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--ink-amber);
+  background: color-mix(in srgb, var(--color-amber) 12%, transparent);
+}
+.apq-icon svg,
+.db-mark svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.apq-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-pills);
+  font-size: 14px;
+  font-weight: 590;
+  color: var(--color-void);
+  background: var(--color-amber);
+}
+/* Just approved here: said for a few seconds after the row leaves */
+.apq-said {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 0 54px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--color-paper);
+  background: color-mix(in srgb, var(--color-pulse-green) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-pulse-green) 45%, transparent);
+  animation: apqIn 0.3s ease both;
+}
+.apq-said span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--color-pulse-green);
+}
+@keyframes apqIn {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+.apq-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  transition: background 160ms ease, box-shadow 160ms ease;
+}
+/* Asking once more before the money moves */
+.apq-row.is-asking {
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1px var(--accent-edge), inset 3px 0 0 var(--accent-line);
+}
+.apq-amount {
+  font-weight: 590;
+  color: var(--color-paper);
+}
+.apq-rule {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--color-ash);
+}
+.apq-actions {
+  justify-content: flex-end;
+}
+/* Approve: an outline in the accent; the lime fill is kept for "Yes" */
+.apq-row:not(.is-asking) .apq-actions .primary {
+  color: var(--accent-ink);
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+.apq-row:not(.is-asking) .apq-actions .primary:hover:not(:disabled) {
+  filter: none;
+  background: var(--accent-tint-2);
+}
+.apq-ask {
+  font-size: 14px;
+  font-weight: 590;
+  color: var(--color-paper);
+  white-space: nowrap;
+}
+.apq-wait {
+  padding: 5px 11px;
+  border-radius: var(--radius-pills);
+  font-size: 13px;
+  font-weight: 510;
+  white-space: nowrap;
+  color: var(--ink-amber-soft);
+  outline: 1px dashed color-mix(in srgb, var(--color-amber) 60%, transparent);
+  outline-offset: -1px;
+}
+.apq-refusal {
+  grid-column: 2 / -1;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--ink-amber-soft);
+  background: color-mix(in srgb, var(--color-amber) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 45%, transparent);
+}
+@media (max-width: 720px) {
+  .apq {
+    padding: 16px;
+  }
+  .apq-icon {
+    display: none;
+  }
+  .apq-said {
+    margin-left: 0;
+  }
+  .apq-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .apq-actions {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+  .apq-actions button {
+    flex: 1;
+    min-height: 44px;
+  }
+  .apq-ask {
+    flex-basis: 100%;
+  }
+  .apq-refusal {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ── The decision bar: what Assisa prepared, and the one decision ─────────────────── */
+.db {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 20px;
+  margin-bottom: 14px;
+  padding: 14px 16px 14px 18px;
+  border-radius: var(--radius-cards);
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-card), inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 45%, transparent), inset 3px 0 0 var(--color-amber);
+  transition: box-shadow 160ms ease;
+}
+/* Pinned: in sight while the page scrolls */
+.db.is-sticky {
+  position: sticky;
+  top: 12px;
+  z-index: 6;
+  box-shadow: var(--shadow-float), inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 45%, transparent), inset 3px 0 0 var(--color-amber);
+}
+.db.is-asking {
+  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--accent-edge), inset 3px 0 0 var(--accent-line);
+}
+.db.is-done {
+  box-shadow: var(--shadow-card), inset 0 0 0 1px color-mix(in srgb, var(--color-pulse-green) 45%, transparent), inset 3px 0 0 var(--color-pulse-green);
+}
+.db-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.db-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 99px;
+  color: var(--ink-amber);
+  background: color-mix(in srgb, var(--color-amber) 12%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-amber) 50%, transparent);
+}
+.db.is-done .db-mark {
+  color: var(--color-pulse-green);
+  background: color-mix(in srgb, var(--color-pulse-green) 12%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-pulse-green) 50%, transparent);
+}
+.db-what {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.db-k {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-amber-soft);
+}
+.db-v {
+  font-size: 18px;
+  font-weight: 590;
+  color: var(--color-paper);
+  overflow-wrap: anywhere;
+}
+.db-rule {
+  font-size: 13px;
+  color: var(--color-fog);
+}
+.db-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.db-approve {
+  min-width: 112px;
+}
+.db-actions .primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.db-ask {
+  margin-right: 4px;
+  font-size: 15px;
+  font-weight: 590;
+  color: var(--color-paper);
+  white-space: nowrap;
+}
+.db-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--color-mist);
+}
+.db-done span {
+  color: var(--color-pulse-green);
+  font-weight: 700;
+}
+.db-note,
+.db-refusal {
+  grid-column: 1 / -1;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--ink-amber-soft);
+  background: color-mix(in srgb, var(--color-amber) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 45%, transparent);
+}
+.db-refusal:empty {
+  display: none;
+}
+/* Copy approval link: an icon, named on hover or focus (below it: the bar sits at the top) */
+.db-icon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: var(--radius-buttons);
+  border: 0;
+  color: var(--color-mist);
+  background: var(--overlay-1);
+  box-shadow: inset 0 0 0 1px var(--color-smoke);
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+.db-icon:hover {
+  color: var(--color-paper);
+  background: var(--surface-hover);
+}
+.db-icon.is-copied {
+  color: #fff;
+  background: var(--color-pulse-green);
+  box-shadow: none;
+}
+.db-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.db-icon::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 7;
+  right: 0;
+  top: calc(100% + 8px);
+  width: max-content;
+  max-width: 240px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--color-paper);
+  background: var(--color-obsidian);
+  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-graphite);
+  opacity: 0;
+  translate: 0 -4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.db-icon:hover::after,
+.db-icon:focus-visible::after,
+.db-icon.is-copied::after {
+  opacity: 1;
+  translate: 0 0;
+}
+/* In the live screen's staff column: one column, the buttons below */
+.staff .db {
+  grid-template-columns: minmax(0, 1fr);
+}
+.staff .db-actions {
+  justify-content: flex-start;
+}
+/* Inside a case panel (the guest demo's staff view, the desk's steps): one column, no gap below */
+.case-panel .db {
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 0;
+}
+.case-panel .db-actions {
+  justify-content: flex-start;
+}
+/* "Approve it in the bar at the top": in the case panel, when the page pins the bar */
+.cp-to-bar {
+  justify-self: start;
+}
+@media (max-width: 720px) {
+  .db {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+  }
+  .db.is-sticky {
+    top: 8px;
+  }
+  .db-mark {
+    display: none;
+  }
+  .db-actions {
+    justify-content: flex-start;
+  }
+  .db-actions .primary,
+  .db-actions .secondary,
+  .db-actions .ghost {
+    flex: 1;
+    min-height: 44px;
+  }
+  .db-ask {
+    flex-basis: 100%;
+  }
+}
+
+/* ── The requests list: where Assisa's case is ─────────────────────────────────── */
+.rt-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--color-mist);
+}
+.rt-outcome i {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--rt, var(--color-fog));
+}
+.rt-outcome.is-good {
+  --rt: var(--color-pulse-green);
+}
+.rt-outcome.is-wait,
+.rt-outcome.is-ask {
+  --rt: var(--color-amber);
+}
+.rt-outcome.is-ask {
+  font-weight: 510;
+  color: var(--ink-amber-soft);
+}
+.rt-outcome.is-protect,
+.rt-outcome.is-checking {
+  --rt: var(--color-signal-teal);
+}
+.rt-outcome.is-staff {
+  --rt: var(--color-mist);
+}
+@media (max-width: 700px) {
+  .table .col-low {
+    display: none;
+  }
+  .table td,
+  .table th {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+
+/* ── Folded sections on a request's page: the record, after what to do ──────────── */
+.fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+  cursor: pointer;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+.fold-count {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-fog);
+}
+.fold-count::before {
+  content: "·";
+  margin-right: 8px;
+}
+/* The chevron: down when closed, up when open */
+.fold > summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-right: 1.5px solid var(--color-fog);
+  border-bottom: 1.5px solid var(--color-fog);
+  rotate: 45deg;
+  translate: 0 -2px;
+  transition: rotate 160ms ease;
+}
+.fold[open] > summary::after {
+  rotate: 225deg;
+  translate: 0 2px;
+}
+.fold > summary:hover h2,
+.fold > summary:hover::after {
+  color: var(--color-paper);
+  border-color: var(--color-paper);
+}
+.fold > summary:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.fold[open] > summary {
+  margin-bottom: 14px;
+}
+/* The history inside its fold: the fold is the card */
+.fold-history .history {
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.fold-history .history > h2 {
+  display: none;
+}
+
+/* ── The phone approval page: one case, one decision, calm and centred ─────────────── */
+.ap {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 16px;
+  padding: 18px 16px 40px;
+  background: var(--color-void);
+}
+.ap-top {
+  width: min(460px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ap-card {
+  width: min(460px, 100%);
+  display: grid;
+  gap: 20px;
+  padding: 24px 20px;
+  border-radius: var(--radius-cards);
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-card), var(--shadow-lift);
+}
+.ap-kicker {
+  text-align: center;
+  color: var(--color-fog);
+}
+.ap-who {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.ap-avatar {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 4px;
+  border-radius: 99px;
+  font-size: 26px;
+  font-weight: 590;
+  color: var(--ink-amber);
+  background: color-mix(in srgb, var(--color-amber) 10%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-amber) 55%, transparent);
+}
+.ap-who h1 {
+  font-size: 24px;
+  line-height: 1.25;
+}
+.ap-found {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--overlay-1);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.ap-found h2 {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-fog);
+}
+.ap-found ol {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.ap-found li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+.ap-found li > span:last-child {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  font-size: 14px;
+}
+.ap-found b {
+  font-weight: 510;
+  color: var(--color-paper);
+}
+.ap-found b + span {
+  color: var(--color-mist);
+  overflow-wrap: anywhere;
+}
+.ap-tick {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--color-pulse-green);
+}
+.ap-found li.is-problem .ap-tick {
+  color: var(--color-void);
+  background: var(--color-amber);
+}
+/* The decision, full width with big buttons for a thumb */
+.ap .db {
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 0;
+  padding: 16px;
+}
+.ap .db-mark {
+  display: grid;
+}
+.ap .db-actions {
+  justify-content: flex-start;
+}
+.ap .db-actions .primary,
+.ap .db-actions .secondary,
+.ap .db-actions .ghost {
+  flex: 1;
+  min-height: 50px;
+  font-size: 15px;
+}
+.ap .db-ask {
+  flex-basis: 100%;
+  text-align: center;
+}
+.ap-foot {
+  text-align: center;
+}
+.ap-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 0;
+  color: var(--color-fog);
+}
+/* The end: approved, handed back, or the link can't be used */
+.ap-end {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px 0 6px;
+  text-align: center;
+}
+.ap-end h1 {
+  font-size: 24px;
+}
+.ap-end p {
+  max-width: 34ch;
+  color: var(--color-mist);
+}
+.ap-seal {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 6px;
+  border-radius: 99px;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--color-mist);
+  background: var(--overlay-1);
+  box-shadow: inset 0 0 0 2px var(--color-smoke);
+  animation: apSeal 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.ap-seal.is-good {
+  color: #fff;
+  background: var(--color-pulse-green);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-pulse-green) 16%, transparent);
+}
+.ap-seal.is-stop {
+  color: var(--color-void);
+  background: var(--color-amber);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-amber) 16%, transparent);
+}
+@keyframes apSeal {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+.ap-console {
+  display: inline-block;
+  margin-top: 6px;
+  text-decoration: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .apq-said,
+  .ap-seal {
+    animation: none;
+  }
+}

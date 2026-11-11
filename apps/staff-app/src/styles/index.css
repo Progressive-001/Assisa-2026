@@ -22,6 +22,7 @@
 @import "./request/complaint-form.css"; /* The bank complaint form, live on screen */
 @import "./request/print-sheet.css"; /* The printable A4 form */
 @import "./request/case.css"; /* After the form: the customer's case card and the staff member's case panel */
+@import "./console/approvals.css"; /* Needs your approval, the decision bar, the phone approval page, folded sections */
 @import "./console/responsive.css"; /* Smaller screens */
 @import "./console/compare-voices.css"; /* Button arrows and Compare voices */
 @import "./guest/layout.css"; /* Demo top bar, chat beside the form, end of demo */

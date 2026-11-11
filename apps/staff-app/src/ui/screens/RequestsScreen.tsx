@@ -1,24 +1,18 @@
 import { useEffect, useState } from 'react'
 import RequestTable from '../organisms/RequestTable'
-import { STATUS } from '../../lib/format'
 import { useStore } from '../../app/store'
-import { DESK_STAGE, deskStage, REFRESH_MS } from '../../features/kiosk/desk'
-import type { AssistedRequest, Status } from '../../types'
-
-type Filter = Status | 'all' | 'id-check'
-const FILTERS: Filter[] = ['all', 'id-check', 'draft', 'pending', 'printed', 'failed', 'rejected', 'submitted']
-/** "Waiting for ID check": kiosk forms on their way to the desk; "Draft": the rest of the drafts. */
-const fits = (r: AssistedRequest, f: Filter) => {
-  if (f === 'all') return true
-  if (f === 'id-check') return deskStage(r) === 'waiting-id'
-  // A kiosk complaint Assisa looked into is logged already, but still waits for the ID check.
-  return r.status === f && deskStage(r) !== 'waiting-id'
-}
+import { REFRESH_MS } from '../../features/kiosk/desk'
+import { chooseFilter, chosenFilter, filterLabel, FILTERS, fits, type Filter } from '../../features/case/caseList'
 
 export default function RequestsScreen() {
   const { requests, session, saving, refresh } = useStore()
   const loading = saving.state === 'loading' && !requests.length
-  const [filter, setFilter] = useState<Filter>('all')
+  // The dashboard's tiles open the list on their own filter.
+  const [filter, setFilter] = useState<Filter>(chosenFilter)
+  const pick = (f: Filter) => {
+    chooseFilter(f)
+    setFilter(f)
+  }
   const shown = [...requests].filter((r) => fits(r, filter)).sort((a, b) => b.createdAt - a.createdAt)
   // Forms finished at the kiosk arrive by themselves while the list is open.
   useEffect(() => {
@@ -37,8 +31,8 @@ export default function RequestsScreen() {
       </header>
       <div className="filters" role="group" aria-label="Filter by status">
         {FILTERS.map((f) => (
-          <button key={f} type="button" className={`chip${filter === f ? ' is-on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-            {f === 'all' ? 'All' : f === 'id-check' ? DESK_STAGE['waiting-id'].label : STATUS[f].label} <span>{requests.filter((r) => fits(r, f)).length}</span>
+          <button key={f} type="button" className={`chip${filter === f ? ' is-on' : ''}`} aria-pressed={filter === f} onClick={() => pick(f)}>
+            {filterLabel(f)} <span>{requests.filter((r) => fits(r, f)).length}</span>
           </button>
         ))}
       </div>

@@ -8,6 +8,8 @@ import { formatDateTime, STATUS } from '../../lib/format'
 import { useStore } from '../../app/store'
 import RequestHistory from '../organisms/RequestHistory'
 import CasePanel from '../organisms/CasePanel'
+import { CaseDecision } from '../molecules/DecisionBar'
+import { PinnedDecision } from '../molecules/decisionFlow'
 
 const IDENTITY = {
   'not-checked': 'Not checked',
@@ -17,6 +19,7 @@ const IDENTITY = {
   unavailable: 'Bank check unavailable',
 }
 const NOTICE = { 'voice-or-text': 'Speak or type', 'text-touch': 'Type or tap only', 'staff-assisted': 'Staff fills it in with them' }
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 export default function RequestDetailScreen({ id }: { id: string }) {
   const { requests, go } = useStore()
@@ -35,9 +38,11 @@ export default function RequestDetailScreen({ id }: { id: string }) {
   }
 
   const stage = deskStage(request)
+  // Waiting for a staff member's decision: it stays in sight at the top while the page scrolls.
+  const deciding = request.caseFile?.state === 'approval'
 
   return (
-    <>
+    <PinnedDecision.Provider value={deciding}>
       <button type="button" className="link back" onClick={() => go({ name: 'requests' })}>← Requests</button>
       <header className="top">
         <div>
@@ -48,6 +53,8 @@ export default function RequestDetailScreen({ id }: { id: string }) {
         </div>
         <RequestBadge request={request} />
       </header>
+
+      {deciding && <CaseDecision request={request} />}
 
       {/* What to do comes first: check the customer's ID, then print. */}
       {desk && <DeskPanel id={request.id} />}
@@ -74,9 +81,12 @@ export default function RequestDetailScreen({ id }: { id: string }) {
             <FieldList request={request} />
           </section>
 
+          {/* The record, folded away: the case and what to do come first. */}
           {request.chat.length > 0 && (
-            <section className="panel">
-              <h2>Conversation</h2>
+            <details className="panel fold">
+              <summary>
+                <h2>Conversation <span className="fold-count">{count(request.chat.length, 'message')}</span></h2>
+              </summary>
               <p className="small muted">As shown to the customer. Sensitive numbers were removed before anything was processed.</p>
               <ol className="transcript">
                 {request.chat.map((m) => (
@@ -86,7 +96,7 @@ export default function RequestDetailScreen({ id }: { id: string }) {
                   </li>
                 ))}
               </ol>
-            </section>
+            </details>
           )}
         </div>
 
@@ -100,8 +110,10 @@ export default function RequestDetailScreen({ id }: { id: string }) {
               <div><dt>Hidden from Assisa</dt><dd>{request.quarantined ? `${request.quarantined} sensitive value${request.quarantined > 1 ? 's' : ''}` : 'None found'}</dd></div>
             </dl>
           </section>
-          <section className="panel">
-            <h2>Audit trail</h2>
+          <details className="panel fold">
+            <summary>
+              <h2>Audit trail <span className="fold-count">{count(request.audit.length, 'entry', 'entries')}</span></h2>
+            </summary>
             <ol className="audit">
               {[...request.audit].reverse().map((event, i) => (
                 <li key={i}>
@@ -111,10 +123,15 @@ export default function RequestDetailScreen({ id }: { id: string }) {
                 </li>
               ))}
             </ol>
-          </section>
-          <RequestHistory id={request.id} />
+          </details>
+          <details className="panel fold fold-history">
+            <summary>
+              <h2>History <span className="fold-count">who saved what, when</span></h2>
+            </summary>
+            <RequestHistory id={request.id} />
+          </details>
         </aside>
       </div>
-    </>
+    </PinnedDecision.Provider>
   )
 }

@@ -14,11 +14,13 @@ import type { AssistedRequest, Staff } from '../../types'
 import { setGuest } from '../../features/guest/guest'
 import { visibleRequests } from '../../features/staff/access'
 import { fetchMe, signOutOnServer } from '../../features/staff/staffApi'
-import { changeBetween, changeRequest, createRequest, discardRequest, loadRequests, mergeSaved, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
+import { changeRequest, changeToSave, createRequest, discardRequest, loadRequests, mergeSaved, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
 import { lines, speaking, type Language } from '../../features/language/lines'
-import { approveCase as approveInBank, declineCase as declineInBank, investigate, type DemoAnswer } from '../../features/resolve/investigate'
-import { applyApproval, applyCase, applyDecline, caseStopped, startCase } from '../../features/case/caseOps'
-import { DEMO_APPROVER, mayInvestigate, unverifiedAtKiosk } from '../../features/case/caseWords'
+import type { DemoAnswer } from '../../features/resolve/investigate'
+import { applyCase, applyDecision, caseStopped, decisionToTell, sayDecision, startCase, type DecisionsSeen } from '../../features/case/caseOps'
+import { mayInvestigate } from '../../features/case/caseWords'
+import { unverifiedAtKiosk } from '../../features/case/caseRules'
+import { caseNow, decideCase, investigateOnServer, type DecisionResult } from '../../features/case/casesApi'
 
 /** Every line Assisa says. */
 const L = lines
@@ -41,6 +43,11 @@ const NOT_SAVING: SaveStatus = { state: 'off', savedIds: new Set(), unsaved: 0, 
 const MAX_LIST = 500
 /** Between the steps of looking into a complaint, so the customer can follow each one. */
 const CASE_PACE_MS = 1000
+/** While a case on this screen waits for a decision, ask the server this often whether it was made
+ *  elsewhere (another console, a one-tap link). */
+const CASE_POLL_MS = 3000
+
+const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms))
 
 export function StoreProvider({ children, guest = false, kiosk = false }: {
   children: ReactNode
@@ -129,7 +136,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
           }
         }
         if (before) {
-          const change = changeBetween(before, form)
+          const change = changeToSave(before, form)
           if (Object.keys(change).length) await changeRequest(staff, r.id, change)
         }
         onServer.current.set(r.id, form)
@@ -425,15 +432,35 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
     setDemoAnswers(demoRef.current)
   }, [])
 
-  /** Look into it, step by step: each step is shown as it happens (one update per step). */
+  /** Saved as confirmed: the server looks into its own copy, so it must have this one first. */
+  const savedConfirmed = useCallback(async (id: string) => {
+    for (let tries = 0; tries < 12 && staffRef.current; tries++) {
+      await flushRef.current()
+      const s = onServer.current.get(id)
+      if (s && s.confirmedVersion !== null && s.confirmedVersion === s.version) return true
+      await wait(250)
+    }
+    return false
+  }, [])
+
+  /** Look into it on the server (server/cases.ts), then show each step as it happened, one at a time,
+   *  so the customer can follow. The guest demo sends its request (nothing of it is stored). */
   const lookInto = useCallback(
     async (r: AssistedRequest) => {
       investigating.current.add(r.id)
       try {
-        for await (const c of investigate(r, { demo: demoRef.current[r.id], pace: CASE_PACE_MS })) {
-          // Gone from this screen (signed out, wiped, discarded): stop asking the bank.
+        const staff = guest ? null : staffRef.current
+        if (!guest && !(staff && (await savedConfirmed(r.id)))) throw new Error('Not saved')
+        // The confirmed copy it was started from: `latest` may not have caught up yet (it updates after
+        // the layout effect that starts this). Staff send only its id; the server reads its own saved copy.
+        const steps = await investigateOnServer(staff, r, demoRef.current[r.id])
+        if (!steps.length) throw new Error('No steps')
+        for (let i = 0; i < steps.length; i++) {
+          if (i > 0) await wait(CASE_PACE_MS)
+          // Gone from this screen (signed out, wiped, discarded): nothing more to show.
           if (!latest.current.some((x) => x.id === r.id)) break
-          update(r.id, (x) => applyCase(x, c))
+          const step = steps[i]
+          update(r.id, (x) => applyCase(x, step))
         }
       } catch {
         update(r.id, (x) => caseStopped(x))
@@ -441,7 +468,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
         investigating.current.delete(r.id)
       }
     },
-    [update],
+    [guest, update, savedConfirmed],
   )
 
   // A complaint confirmed on this screen: Assisa starts looking into it at once (at the kiosk too, so
@@ -456,37 +483,77 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
     }
   }, [requests, update, lookInto])
 
-  /** Who approves: the signed-in staff member, or "A staff member (demo)" in the guest demo. */
-  const approver = useCallback((r: AssistedRequest) => (guest ? DEMO_APPROVER : staffRef.current?.name ?? r.staffName), [guest])
-
-  const approveCase = useCallback<Store['approveCase']>(
-    async (id) => {
+  /** Approve or decline on the server, as whoever is signed in (the guest demo: "A staff member
+   *  (demo)"); one at a time per case. The server writes the decision's audit line; it is merged here. */
+  const decide = useCallback(
+    async (id: string, decision: 'approve' | 'decline'): Promise<DecisionResult | undefined> => {
       const r = latest.current.find((x) => x.id === id)
+      if (!r?.caseFile || r.caseFile.state !== 'approval' || approving.current.has(id)) return undefined
       // Moving money needs a person, and at the kiosk only once the desk has checked the customer's ID.
-      if (!r?.caseFile || r.caseFile.state !== 'approval' || unverifiedAtKiosk(r) || approving.current.has(id)) return
-      const by = approver(r)
+      if (decision === 'approve' && unverifiedAtKiosk(r)) return { ok: false, refusal: 'id-not-checked', caseFile: r.caseFile }
+      const staff = guest ? null : staffRef.current
+      if (!guest && !staff) return undefined
       approving.current.add(id)
       try {
-        const c = await approveInBank(r, by, { demo: demoRef.current[id] })
-        update(id, (x) => applyApproval(x, c, by))
-      } catch {
-        update(id, (x) => addAudit(x, 'Assisa', 'The refund didn’t go through', 'The bank’s system didn’t answer: safe to try again, it never pays twice'))
+        let result: DecisionResult
+        let answered = true
+        try {
+          result = await decideCase(staff, r, decision, demoRef.current[id])
+        } catch {
+          // No answer: nothing was decided, and trying again is safe.
+          answered = false
+          result = { ok: false, refusal: 'bank-down' }
+        }
+        if (result.ok) {
+          const { caseFile, audit } = result
+          update(id, (x) => applyDecision(x, caseFile, [audit]))
+        } else if (result.refusal === 'already-decided' && result.caseFile) {
+          // Someone decided first, elsewhere: show it (its audit line comes with the next read).
+          const c = result.caseFile
+          update(id, (x) => applyDecision(x, c, []))
+        } else if (result.refusal === 'bank-down' && answered && decision === 'approve') {
+          update(id, (x) => addAudit(x, 'Assisa', 'The refund didn’t go through', 'The bank’s system didn’t answer: safe to try again, it never pays twice'))
+        }
+        return result
       } finally {
         approving.current.delete(id)
       }
     },
-    [approver, update],
+    [guest, update],
   )
+  const approveCase = useCallback<Store['approveCase']>((id) => decide(id, 'approve'), [decide])
+  const declineCase = useCallback<Store['declineCase']>((id) => decide(id, 'decline'), [decide])
 
-  const declineCase = useCallback<Store['declineCase']>(
-    (id) =>
-      update(id, (r) => {
-        if (r.caseFile?.state !== 'approval') return r
-        const by = approver(r)
-        return applyDecline(r, declineInBank(r.caseFile, by), by)
-      }),
-    [approver, update],
-  )
+  // Once a staff member has decided (here, on another screen, or by a link), Assisa tells the
+  // customer, once: only on the screen the customer is in front of (the one that ran the conversation).
+  const decisions = useRef<DecisionsSeen>({ waiting: new Set(), told: new Set() })
+  useEffect(() => {
+    for (const r of requests) if (own.current.has(r.id) && decisionToTell(r, decisions.current)) update(r.id, (x) => sayDecision(x))
+  }, [requests, update])
+
+  // Decided elsewhere: while a case on this screen waits for a decision, ask the server now and then
+  // (the console and the kiosk alike). Stops by itself once it is decided or leaves the screen.
+  useEffect(() => {
+    if (!session || guest) return
+    const asking = new Set<string>()
+    const timer = window.setInterval(() => {
+      const staff = staffRef.current
+      if (!staff) return
+      for (const r of latest.current) {
+        if (!own.current.has(r.id) || r.caseFile?.state !== 'approval' || approving.current.has(r.id) || asking.has(r.id)) continue
+        asking.add(r.id)
+        void caseNow(staff, r.id)
+          .then((now) => {
+            const c = now?.caseFile
+            if (!now || !c || c.state === 'approval' || staffRef.current !== staff) return
+            update(r.id, (x) => (x.caseFile?.state === 'approval' ? applyDecision(x, c, now.audit) : x))
+          })
+          .catch(() => {})
+          .finally(() => asking.delete(r.id))
+      }
+    }, CASE_POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [session, guest, update])
 
   const identity = useCallback<Store['identity']>(
     // A form confirmed at the kiosk: checked at the desk, and the conversation stays as it ended.
@@ -664,7 +731,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
     storage.current = got.storage
     const here = latest.current
     // Fewer than the most it lists: a request missing from it is gone from the server.
-    const merged = mergeSaved(here, got.requests, onServer.current, got.requests.length < MAX_LIST, toDiscard.current)
+    const merged = mergeSaved(here, got.requests, onServer.current, got.requests.length < MAX_LIST, toDiscard.current, investigating.current)
     // Only if nothing changed on this screen meanwhile (then the next refresh brings it). What the
     // server has moves with what is shown, so nothing is sent back to it that it didn't change.
     setRequests((all) => {

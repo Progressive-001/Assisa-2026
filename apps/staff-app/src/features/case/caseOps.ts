@@ -2,11 +2,13 @@
 // conversation, the case file, the audit trail, and what she says. The store applies them inside
 // `speaking(request.language, …)`, so every line is in the conversation's own language.
 
-import type { AssistedRequest, CaseFile } from '../../types'
+import type { AssistedRequest, AuditEvent, CaseFile } from '../../types'
 import { callName } from '../assistant/agent'
 import { lines as L } from '../language/lines'
+import { mergeAudit } from '../request/mergeAudit'
 import { addAudit, addMessages } from '../request/requestOps'
-import { maskNumbers, naira, outcomeLine, unverifiedAtKiosk } from './caseWords'
+import { unverifiedAtKiosk } from './caseRules'
+import { maskNumbers, naira, outcomeLine } from './caseWords'
 
 /** Who does it, in the audit trail. */
 export const CASE_ACTOR = 'Assisa'
@@ -76,20 +78,35 @@ export function applyCase(r: AssistedRequest, c: CaseFile, now = Date.now()): As
   return next
 }
 
-/** A staff member approved the refund: the bank's answer, in the audit trail and in her words. */
-export function applyApproval(r: AssistedRequest, c: CaseFile, by: string): AssistedRequest {
-  let next = applyCase(r, c)
-  const paid = c.state === 'done' && c.outcome === 'refunded'
-  const amount = naira(c.action?.amount ?? c.txn?.amount ?? 0)
-  next = addAudit(next, by, paid ? 'Approved the refund' : 'Tried to approve the refund', paid ? `${amount}${c.action?.ref ? ` · ${c.action.ref}` : ''}` : 'The bank’s system didn’t answer: safe to try again, it never pays twice')
-  return paid ? addMessages(next, 'assistant', [L.caseSayApproved({ to: toOf(r), amount })]) : next
+/** A decision made on the server (here, on another screen, or by a one-tap link): its case file,
+ *  and its line in the audit trail, which the server wrote (`audit`: that line, or the whole trail as
+ *  the server has it). Each line once, however often it arrives. */
+export function applyDecision(r: AssistedRequest, c: CaseFile, audit: readonly AuditEvent[]): AssistedRequest {
+  return { ...r, caseFile: c, audit: mergeAudit(r.audit, audit) }
 }
 
-/** A staff member chose to handle it themselves: nothing is paid, and she says so. */
-export function applyDecline(r: AssistedRequest, c: CaseFile, by: string): AssistedRequest {
-  const next = addAudit({ ...r, caseFile: c }, by, 'Chose to handle it', 'The refund Assisa prepared was not paid')
+/** Which cases on this screen were seen waiting for a decision, and which customers were told it. */
+export type DecisionsSeen = { waiting: Set<string>; told: Set<string> }
+
+/** True once, when a case this screen saw waiting has been decided (here, on another screen, or by a
+ *  link): Assisa should tell the customer now (sayDecision). A case that never waited (Assisa did it
+ *  all alone) has nothing more to tell. */
+export function decisionToTell(r: AssistedRequest, seen: DecisionsSeen): boolean {
+  const state = r.caseFile?.state
+  if (state === 'approval') seen.waiting.add(r.id)
+  if ((state !== 'done' && state !== 'staff') || !seen.waiting.has(r.id) || seen.told.has(r.id)) return false
+  seen.told.add(r.id)
+  return true
+}
+
+/** What she tells the customer once a staff member has decided: the money is back, or the staff
+ *  member takes it from here. Said only by the screen the customer is in front of. */
+export function sayDecision(r: AssistedRequest): AssistedRequest {
+  const c = r.caseFile
   const to = toOf(r)
-  return addMessages(next, 'assistant', [c.ticket ? L.caseSayStaffTakes({ to, ticket: c.ticket }) : L.caseSayStaffNoTicket({ to })])
+  if (c?.state === 'done' && c.outcome === 'refunded') return addMessages(r, 'assistant', [L.caseSayApproved({ to, amount: naira(c.action?.amount ?? c.txn?.amount ?? 0) })])
+  if (c?.state === 'staff') return addMessages(r, 'assistant', [c.ticket ? L.caseSayStaffTakes({ to, ticket: c.ticket }) : L.caseSayStaffNoTicket({ to })])
+  return r
 }
 
 /** The checks stopped (something failed on the way): a staff member takes over, and she says so. */

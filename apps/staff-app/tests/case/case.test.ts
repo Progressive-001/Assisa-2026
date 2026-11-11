@@ -6,7 +6,7 @@ import { EN } from '../../src/features/language/lines/en'
 import { PCM } from '../../src/features/language/lines/pcm'
 import { speaking } from '../../src/features/language/lines'
 import { byWords, dueWords, guestSolved, maskNumbers, mayInvestigate, outcomeLine, partName, ruleWords, stepWords, whenWords } from '../../src/features/case/caseWords'
-import { applyApproval, applyCase, applyDecline, caseStopped, startCase } from '../../src/features/case/caseOps'
+import { applyCase, applyDecision, caseStopped, sayDecision, startCase } from '../../src/features/case/caseOps'
 import { approveCase, declineCase, investigate } from '../../src/features/resolve/investigate'
 
 /** Wed 11 Nov 2026, 2:30 pm, local time. */
@@ -161,8 +161,11 @@ describe('the case in the conversation and the records', () => {
     // Said once, however many steps came after the outcome.
     expect(said(r).filter((t) => t.startsWith('I’ve found it')).length).toBe(1)
 
+    // The decision and its audit line come from the server (server/cases.ts); the screen the customer
+    // is in front of then says it.
     const by = 'A staff member (demo)'
-    r = applyApproval(r, await approveCase(r, by, { now: () => NOW }), by)
+    const paid = await approveCase(r, by, { now: () => NOW })
+    r = sayDecision(applyDecision(r, paid, [{ at: Date.now(), actor: by, action: 'Approved the refund', detail: '₦250,000 · from the console' }]))
     expect(r.caseFile).toMatchObject({ state: 'done', outcome: 'refunded', action: { approvedBy: by } })
     expect(said(r).at(-1)).toBe('Good news, Kehinde. ₦250,000 is back in your account.')
     expect(r.audit.at(-1)).toMatchObject({ actor: by, action: 'Approved the refund' })
@@ -185,7 +188,7 @@ describe('the case in the conversation and the records', () => {
 
   it('“I’ll handle it”: nothing is paid, and she says the staff member takes it', async () => {
     let r = await lookInto(confirmed(TRANSFER))
-    r = applyDecline(r, declineCase(r.caseFile!, 'T. Bello', NOW), 'T. Bello')
+    r = sayDecision(applyDecision(r, declineCase(r.caseFile!, 'T. Bello', NOW), [{ at: Date.now(), actor: 'T. Bello', action: 'Chose to handle it' }]))
     expect(r.caseFile).toMatchObject({ state: 'staff', outcome: 'with-staff', action: { declinedBy: 'T. Bello' } })
     expect(said(r).at(-1)).toMatch(/^The staff member will take it from here, Kehinde, and help you with it themselves\. Your ticket number is CMP-/)
   })

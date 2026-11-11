@@ -7,11 +7,11 @@
 // The case file is saved to the server and shown on screens: it never holds a full account number,
 // a PIN, a BVN or anything secret. Accounts and cards appear by their last 4 digits only.
 
-import type { AssistedRequest, CaseCheck, CaseCheckKind, CaseFile, NetworkStatus } from '../../types'
-import type { BankSystem, Txn } from '../bank/bankSystem'
-import { createPretendBank, type CaseStory } from '../bank/pretendBank'
-import { formOf, isComplaint } from '../../data/forms'
-import { POLICY, type Policy } from './policy'
+import type { AssistedRequest, CaseCheck, CaseCheckKind, CaseFile, NetworkStatus } from '../../types.ts'
+import type { BankSystem, Txn } from '../bank/bankSystem.ts'
+import { createPretendBank, type CaseStory } from '../bank/pretendBank.ts'
+import { formOf, isComplaint } from '../../data/forms.ts'
+import { POLICY, type Policy } from './policy.ts'
 
 /** Demo only: what the pretend bank's systems will answer, chosen by the staff member before the
  *  customer confirms (like "the mock bank system will…"). `bank`: whatever the made-up account holds. */

@@ -20,6 +20,8 @@ import { checkKioskEvent, MAX_KIOSK_EVENT, noteKioskEvent } from './kioskStats.t
 import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
 import { dutyStoreFromEnv, handleDuty, isDutyPath, markOnDuty, memoryDutyStore, type DutyStore, type Rostered } from './staffDuty.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
+import { handleCases, isCasesPath } from './cases.ts'
+import { linkKeyFrom, linkSecretFrom, memoryUsedLinks, usedLinksFromEnv, type UsedLinks } from './caseLinks.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice, PIDGIN_STYLE } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
@@ -35,6 +37,7 @@ import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/v
 //   POST /api/stt           WAV audio (16 kHz mono), or μ-law audio on a slow line → { text }
 //   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
 //   /api/requests…          the staff console's saved requests and their history (see requests.ts)
+//   /api/cases…             Assisa looks into a complaint, and staff approve or decline (see cases.ts)
 //   POST /api/kiosk/event   the branch kiosk's A/B counts (no content; see kioskStats.ts)
 //   /api/staff/branch, /duty  who is on duty, for the branch kiosk's staff list (see staffDuty.ts)
 //
@@ -87,6 +90,10 @@ export type VoiceKeys = {
   formUsage?: FormUsageStore
   /** The model that reads uploaded forms (OPENAI_FORM_MODEL, default gpt-5.4-mini). */
   formModel?: string
+  /** Signs one-tap approval links (caseLinks.ts): the staff session's secret, else the visitor-code key. */
+  linkSecret?: string
+  /** One-tap approval links already used: Upstash when connected, else memory (caseLinks.ts). */
+  usedLinks?: UsedLinks
 }
 
 /** The server's settings, from environment variables (.env.local locally, Vercel's settings when deployed). */
@@ -113,6 +120,8 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     formStore: formStoreFromEnv(env),
     formUsage: formUsageFromEnv(env),
     formModel: env.OPENAI_FORM_MODEL || undefined,
+    linkSecret: linkSecretFrom(env),
+    usedLinks: usedLinksFromEnv(env),
   }
 }
 
@@ -599,6 +608,14 @@ export function apiHandler(keys: VoiceKeys) {
   const formStore = keys.formStore ?? memoryFormStore()
   const formUsage = keys.formUsage ?? memoryFormUsage()
   const dutyStore = keys.dutyStore ?? memoryDutyStore()
+  const cases = {
+    store: requestStore,
+    counters,
+    accounts: !!keys.staff,
+    linkKey: linkKeyFrom((keys.staff?.ready ? keys.staff.secrets[0] : undefined) || keys.linkSecret),
+    usedLinks: keys.usedLinks ?? memoryUsedLinks(),
+    guestUnlimited: !!keys.guestUnlimited,
+  }
   /** The staff at a branch: its staff accounts, or the demo staff without them. */
   const roster = (branch: string): Rostered[] =>
     keys.staff ? keys.staff.accounts.filter((a) => a.branch === branch).map((a) => ({ id: a.email, name: a.name })) : STAFF.filter((s) => s.branch === branch).map((s) => ({ id: s.id, name: s.name }))
@@ -650,6 +667,13 @@ export function apiHandler(keys: VoiceKeys) {
     if (isRequestsPath(url)) {
       return void requestsAccess(keys, counters, req)
         .then((access) => handleRequests(requestStore, access, req, res, url, formKeys))
+        .catch(fail(res))
+    }
+    // Assisa's casework (cases.ts): looking into a complaint, and approving or declining what she
+    // prepared, from the console or a one-tap link. Guests: the demo's own request, nothing stored.
+    if (isCasesPath(url)) {
+      return void requestsAccess(keys, counters, req)
+        .then((access) => handleCases(cases, access, req, res, url))
         .catch(fail(res))
     }
     // The institution's forms: read from an upload, checked, published by staff (forms.ts). Staff only.

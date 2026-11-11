@@ -6,6 +6,7 @@ import type { AssistedRequest, CaseCheck, CaseFile, CaseOutcome } from '../../ty
 import type { Lines } from '../language/lines'
 import { canInvestigate, naira, type DemoAnswer } from '../resolve/investigate'
 import { POLICY } from '../resolve/policy'
+import type { DecisionRefusal } from './casesApi'
 
 export { naira }
 
@@ -183,6 +184,76 @@ export function ruleWords(c: CaseFile, policy = POLICY): { did: string; rule: st
     did: `Prepared a ${a.kind === 'reverse-duplicate' ? 'reversal' : 'refund'} of ${amount} for you to approve`,
     rule: `The bank’s rule: moving money back needs a staff member.${over ? ` It’s over the ${naira(policy.reverseDuplicateAloneUpTo)} Assisa may reverse alone.` : ''}`,
   }
+}
+
+/** The rule in one short line, for a list ("Moving money back needs a staff member."). */
+export const ruleShort = (c: CaseFile) => {
+  const rule = ruleWords(c)?.rule ?? ''
+  const short = rule.replace(/^The bank’s rule: /, '')
+  return short ? short[0].toUpperCase() + short.slice(1) : ''
+}
+
+/** The customer's account number, last 4 digits only. */
+export const accountEnd = (r: AssistedRequest) => {
+  const digits = r.values.accountNumber?.value?.replace(/\D/g, '') ?? ''
+  return digits.length >= 4 ? digits.slice(-4) : undefined
+}
+
+/** What Assisa prepared, as the decision bar's headline: "Refund ₦250,000 to ••••6789". */
+export function preparedWords(c: CaseFile, account?: string): string {
+  const amount = naira(c.action?.amount ?? c.txn?.amount ?? 0)
+  const to = account ? ` to ••••${account}` : ''
+  return c.action?.kind === 'reverse-duplicate' ? `Reverse the duplicate ${amount}${to}` : `Refund ${amount}${to}`
+}
+
+/** Why a decision didn't go through, in words a staff member can act on. */
+export const REFUSAL: Record<DecisionRefusal, string> = {
+  'already-decided': 'Someone already decided this one.',
+  'id-not-checked': 'Check the customer’s ID at the desk first.',
+  'same-person': 'You helped this customer, so another staff member must approve it.',
+  'link-not-valid': 'This link has expired or was already used. Open the case in the console.',
+  'bank-down': 'The bank’s system didn’t answer. Safe to try again: it never pays twice.',
+}
+
+/** Where a case is, in two or three words, for the requests list. */
+export const OUTCOME_SHORT: Record<CaseOutcome, string> = {
+  'refund-ready': 'Refund to approve',
+  refunded: 'Refunded',
+  'already-back': 'Already back',
+  'went-through': 'Went through',
+  'dispute-raised': 'Dispute raised',
+  'card-blocked': 'Card blocked',
+  'not-found': 'Not found',
+  'with-staff': 'With staff',
+}
+export function outcomeShort(c: CaseFile | undefined): string | undefined {
+  if (!c) return undefined
+  if (c.state === 'checking') return 'Checking'
+  if (c.state === 'approval') return 'Needs approval'
+  return c.outcome ? OUTCOME_SHORT[c.outcome] : CASE_STATE[c.state].label
+}
+
+/** With the fraud team or a staff member: a person carries it on. */
+export const withTeam = (c: CaseFile | undefined) => !!c && (c.state === 'staff' || c.outcome === 'card-blocked' || c.outcome === 'dispute-raised')
+
+/** Solved: Assisa fixed it alone, found the money already back or gone through, or a staff member
+ *  approved the refund she prepared. */
+export const caseSolved = (c: CaseFile | undefined) => !!c && c.state === 'done' && !withTeam(c) && (!!c.action?.byAssisa || c.outcome === 'refunded' || c.outcome === 'went-through' || c.outcome === 'already-back')
+
+/** "40 s", "4 min", "1 h 5 min". */
+export function spanWords(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000))
+  if (s < 60) return `${s} s`
+  const min = Math.round(s / 60)
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`
+}
+
+/** The middle time from starting a case to done, over the done cases. Undefined with none. */
+export function medianSolve(cases: (CaseFile | undefined)[]): number | undefined {
+  const spans = cases.flatMap((c) => (c?.state === 'done' && c.doneAt !== undefined ? [c.doneAt - c.startedAt] : [])).sort((a, b) => a - b)
+  if (!spans.length) return undefined
+  const mid = Math.floor(spans.length / 2)
+  return spans.length % 2 ? spans[mid] : (spans[mid - 1] + spans[mid]) / 2
 }
 
 /** The demo's answers from the pretend bank's systems, in plain words (staff panel). */

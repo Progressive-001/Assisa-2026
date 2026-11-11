@@ -6,6 +6,7 @@ import { fieldDef } from '../../data/workflow'
 import { STATUS } from '../../lib/format'
 import type { AssistedRequest, Staff, Status } from '../../types'
 import { guestHeaders } from '../guest/guest'
+import { mergeAudit } from './mergeAudit'
 
 /** Where the server keeps them: `shared` survives restarts; `memory` is lost when it restarts. */
 export type Storage = 'shared' | 'memory'
@@ -53,17 +54,30 @@ export function savedForm(r: AssistedRequest): Record<string, unknown> {
 }
 
 /** The saved requests read again, merged with those on screen (`here`; `onServer`: each as the
- *  server last had it). One with changes not saved yet stays as it is; the rest are brought up to
- *  date, new ones are added, and, when the list is `complete`, those gone from the server (a draft
- *  discarded at the kiosk) are removed. `saved`: each one as the server now has it, to save against.
- *  `discarding`: drafts discarded on this screen, not yet on the server: never brought back. */
-export function mergeSaved(here: AssistedRequest[], fromServer: AssistedRequest[], onServer: ReadonlyMap<string, Record<string, unknown>>, complete: boolean, discarding: ReadonlySet<string> = new Set()) {
+ *  server last had it). One with changes not saved yet keeps them, but always takes the server's case
+ *  file (only the server writes it) and any audit lines the server added (a decision made elsewhere);
+ *  the rest are brought up to date, new ones are added, and, when the list is `complete`, those gone
+ *  from the server (a draft discarded at the kiosk) are removed. `saved`: each one as the server now
+ *  has it, to save against. `discarding`: drafts discarded on this screen, not yet on the server:
+ *  never brought back. `showing`: cases this screen is still showing step by step: left as they are. */
+export function mergeSaved(here: AssistedRequest[], fromServer: AssistedRequest[], onServer: ReadonlyMap<string, Record<string, unknown>>, complete: boolean, discarding: ReadonlySet<string> = new Set(), showing: ReadonlySet<string> = new Set()) {
   const fresh = new Map(fromServer.map((r) => [r.id, r]))
   const saved = new Map(onServer)
   const known = new Set(here.map((r) => r.id))
   const unchanged = (r: AssistedRequest) => !r.example && onServer.has(r.id) && JSON.stringify(savedForm(r)) === JSON.stringify(onServer.get(r.id))
   const requests = here.flatMap((r) => {
-    if (!unchanged(r)) return [r]
+    if (showing.has(r.id)) return [r]
+    if (!unchanged(r)) {
+      const now = fresh.get(r.id)
+      if (!now) return [r]
+      const audit = mergeAudit(r.audit, now.audit)
+      const caseFile = now.caseFile ?? r.caseFile
+      if (audit === r.audit && JSON.stringify(caseFile) === JSON.stringify(r.caseFile)) return [r]
+      // What the server has of these two moves too, so neither is sent back to it.
+      const was = onServer.get(r.id)
+      if (was) saved.set(r.id, { ...was, audit: savedForm(now).audit, ...(now.caseFile ? { caseFile: savedForm(now).caseFile } : {}) })
+      return [{ ...r, audit, ...(caseFile ? { caseFile } : {}) }]
+    }
     const now = fresh.get(r.id)
     if (now) saved.set(r.id, savedForm(now))
     else if (complete) saved.delete(r.id)
@@ -83,6 +97,13 @@ export function changeBetween(before: Record<string, unknown>, after: Record<str
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
     if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) change[key] = key in after ? after[key] : null
   }
+  return change
+}
+
+/** What a save sends as a change: the parts that differ, never the case file (only the server
+ *  writes it, server/cases.ts; a new request may still carry the one it started with). */
+export function changeToSave(before: Record<string, unknown>, after: Record<string, unknown>): Record<string, unknown> {
+  const { caseFile: _caseFile, ...change } = changeBetween(before, after)
   return change
 }
 

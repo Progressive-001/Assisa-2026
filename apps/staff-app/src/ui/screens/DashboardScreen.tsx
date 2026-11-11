@@ -1,19 +1,12 @@
 import { useEffect } from 'react'
 import RequestTable from '../organisms/RequestTable'
 import IdQueue from '../organisms/IdQueue'
+import ApprovalQueue from '../organisms/ApprovalQueue'
 import ArrowIcon from '../atoms/ArrowIcon'
 import NewRequestButton from '../molecules/NewRequestButton'
 import { useStore } from '../../app/store'
-import { deskStage, REFRESH_MS } from '../../features/kiosk/desk'
-import type { Status } from '../../types'
-
-const TILES: { label: string; statuses: Status[]; note: string }[] = [
-  { label: 'In progress', statuses: ['draft'], note: 'Drafts being prepared with a customer.' },
-  { label: 'Waiting on the bank', statuses: ['pending'], note: 'Sent, not yet acknowledged. Not submitted.' },
-  { label: 'Printed, not logged', statuses: ['printed'], note: 'Record the bank reference once logged.' },
-  { label: 'Needs action', statuses: ['failed', 'rejected'], note: 'Failed to send, or declined by the bank.' },
-  { label: 'Submitted', statuses: ['submitted'], note: 'Acknowledged by the receiving system.' },
-]
+import { REFRESH_MS } from '../../features/kiosk/desk'
+import { chooseFilter, TILES, type Filter } from '../../features/case/caseList'
 
 const greeting = () => {
   const h = new Date().getHours()
@@ -31,6 +24,10 @@ export default function DashboardScreen() {
     return () => window.clearInterval(t)
   }, [refresh])
   const recent = [...requests].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6)
+  const list = (filter: Filter) => {
+    chooseFilter(filter)
+    go({ name: 'requests' })
+  }
 
   return (
     <>
@@ -44,25 +41,23 @@ export default function DashboardScreen() {
       </header>
 
       <IdQueue />
+      <ApprovalQueue />
 
+      {/* What Assisa solved, what waits on a person, and how fast. Each opens the list on it. */}
       <section className="tiles" aria-label="Today at a glance">
-        {TILES.map((tile) => {
-          // A kiosk form the customer confirmed is at the desk (the queue above), not a draft in progress.
-          const count = requests.filter((r) => tile.statuses.includes(r.status) && (deskStage(r) ?? 'at-kiosk') === 'at-kiosk').length
-          return (
-            <button key={tile.label} type="button" className="tile-stat" onClick={() => go({ name: 'requests' })}>
-              <span className="mono">{tile.label.toUpperCase()}</span>
-              {loading ? <strong className="shimmer shimmer-count" aria-label="Loading" /> : <strong>{count}</strong>}
-              <p>{tile.note}</p>
-            </button>
-          )
-        })}
+        {TILES.map((tile) => (
+          <button key={tile.label} type="button" className="tile-stat" onClick={() => list(tile.filter)}>
+            <span className="mono">{tile.label.toUpperCase()}</span>
+            {loading ? <strong className="shimmer shimmer-count" aria-label="Loading" /> : <strong>{tile.value(requests)}</strong>}
+            <p>{tile.note}</p>
+          </button>
+        ))}
       </section>
 
       <section className="panel">
         <div className="panel-head">
           <h2>Recent activity</h2>
-          <button type="button" className="link" onClick={() => go({ name: 'requests' })}>All requests <ArrowIcon /></button>
+          <button type="button" className="link" onClick={() => list('all')}>All requests <ArrowIcon /></button>
         </div>
         <RequestTable requests={recent} loading={loading} />
       </section>

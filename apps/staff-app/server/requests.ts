@@ -4,7 +4,8 @@
 //   GET    /api/requests            → { requests, storage }  your branch's requests, newest first
 //   POST   /api/requests            { request } → 201 { request }   a new request
 //   GET    /api/requests/:id        → { request }
-//   PATCH  /api/requests/:id        { change } → { request }   only the parts that changed
+//   PATCH  /api/requests/:id        { change } → { request }   only the parts that changed (never the
+//                                    case file: cases.ts is its only writer; audit lines are merged)
 //   DELETE /api/requests/:id        → { ok }   a draft only; its history stays
 //   GET    /api/requests/:id/audit  → { entries }  who did what, when (field names, never values)
 //
@@ -18,6 +19,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
 import { canSeeBranch, type StaffRole } from '../src/features/staff/access.ts'
+import { mergeAudit } from '../src/features/request/mergeAudit.ts'
+import type { AuditEvent } from '../src/types.ts'
 import { json, readBody } from './http.ts'
 import type { RequestStore, SavedRequest } from './requestStore.ts'
 
@@ -208,11 +211,15 @@ export function checkChange(body: unknown, details: Set<string> = FIELD_KEYS): C
   return { ok: true, value: body }
 }
 
-/** Apply a checked change. */
+/** Apply a checked change. The case file is never changed by a save (only cases.ts writes it), and
+ *  the audit trail is merged, not replaced: a line the server added (a decision made elsewhere) stays
+ *  even when the screen saving hadn't seen it yet. */
 export function applyChange(request: SavedRequest, change: Record<string, unknown>): SavedRequest {
   const next: SavedRequest = { ...request }
   for (const [key, value] of Object.entries(change)) {
-    if (value === null && CLEARABLE.has(key)) delete next[key]
+    if (key === 'caseFile') continue
+    if (key === 'audit') next.audit = mergeAudit(value as AuditEvent[], Array.isArray(request.audit) ? (request.audit as AuditEvent[]) : [])
+    else if (value === null && CLEARABLE.has(key)) delete next[key]
     else next[key] = value
   }
   return next

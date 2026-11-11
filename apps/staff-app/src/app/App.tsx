@@ -12,6 +12,8 @@ import GuestScreen from '../ui/screens/GuestScreen'
 import { isGuestPath } from '../features/guest/guest'
 import { isKioskPath } from '../features/kiosk/kiosk'
 import KioskScreen from '../ui/screens/KioskScreen'
+import ApprovePage from '../ui/screens/ApprovePage'
+import { isApprovePath } from '../features/case/approvePath'
 
 function Screens() {
   const { session, view } = useStore()
@@ -34,6 +36,14 @@ export default function App() {
     return (
       <StoreProvider kiosk>
         <KioskScreen />
+      </StoreProvider>
+    )
+  }
+  // A one-tap approval link, on a supervisor's phone: sign in, then just that one decision.
+  if (isApprovePath()) {
+    return (
+      <StoreProvider>
+        <ApprovePage />
       </StoreProvider>
     )
   }

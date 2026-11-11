@@ -12,6 +12,8 @@ import { ID_CHECKS } from '../../features/kiosk/desk'
 import { DEMO_ANSWERS } from '../../features/case/caseWords'
 import type { DemoAnswer } from '../../features/resolve/investigate'
 import CasePanel from './CasePanel'
+import { CaseDecision } from '../molecules/DecisionBar'
+import { PinnedDecision } from '../molecules/decisionFlow'
 
 // The staff side: run the identity check, watch the form fill in, correct anything, send.
 export default function StaffPanel({ request }: { request: AssistedRequest }) {
@@ -33,8 +35,12 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
     request.caseFile ? { label: 'Solved', done: request.caseFile.state === 'done' || request.caseFile.state === 'staff' } : { label: 'Sent', done: request.status !== 'draft' },
   ]
 
+  // Waiting for a staff member's decision: pinned at the top of this column, in sight while it scrolls.
+  const deciding = request.caseFile?.state === 'approval'
+
   return (
     <aside className="staff" aria-label="Staff panel">
+      {deciding && <CaseDecision request={request} />}
       <ol className="progress">
         {steps.map((s) => <li key={s.label} className={s.done ? 'is-done' : ''}>{s.done ? '✓ ' : ''}{s.label}</li>)}
       </ol>
@@ -95,7 +101,11 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
       )}
 
       {/* A complaint Assisa looked into: her case, in place of sending it (its ticket is the bank's acknowledgement). */}
-      {request.caseFile && <CasePanel request={request} />}
+      {request.caseFile && (
+        <PinnedDecision.Provider value={deciding}>
+          <CasePanel request={request} />
+        </PinnedDecision.Provider>
+      )}
 
       {/* Send, once the customer has confirmed this exact version. */}
       {!request.caseFile && (request.phase === 'confirmed' || request.status !== 'draft') && (
