@@ -1,0 +1,143 @@
+// Assisa's free stand-in voice: the browser's own speech. In Microsoft Edge on Windows that means
+// Microsoft's natural Nigerian voices (Ezinne and Abeo); elsewhere, the best English voice the
+// device has. It speaks when the cloud voice can't (not set up, no credit left, out of reach), so
+// the customer is never left reading in silence. It costs nothing.
+
+import { setOutsideLevel } from './player'
+
+export const canBrowserSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'
+
+/** The parts of a voice the choice depends on (SpeechSynthesisVoice has these). */
+export type VoiceInfo = { name: string; lang: string; localService?: boolean }
+
+/** How well a voice suits Assisa: Nigerian English first, natural voices over robotic ones, a woman's
+ *  voice (Assisa is "she") over a man's. Below zero: not English, never used. */
+export function voiceScore(v: VoiceInfo): number {
+  const lang = v.lang.toLowerCase().replace('_', '-')
+  if (!lang.startsWith('en')) return -1
+  const name = v.name.toLowerCase()
+  let score = lang === 'en-ng' ? 100 : lang === 'en-gb' ? 20 : 10
+  if (/natural|neural|online/.test(name)) score += 40
+  if (/ezinne|female|zira|sonia|libby|aria|jenny|hazel|susan/.test(name)) score += 3
+  return score
+}
+
+/** The best voice in the list for Assisa, or undefined if none speaks English. */
+export function bestVoice<T extends VoiceInfo>(voices: readonly T[]): T | undefined {
+  let best: T | undefined
+  for (const v of voices) if (voiceScore(v) >= 0 && (!best || voiceScore(v) > voiceScore(best))) best = v
+  return best
+}
+
+/** A message in pieces of about a sentence or two: some browsers stop a long utterance part way. */
+export function pieces(text: string, max = 220): string[] {
+  const sentences = text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?…])\s+/)
+  const out: string[] = []
+  for (const s of sentences) {
+    if (!s) continue
+    const last = out.at(-1)
+    if (last && last.length + s.length + 1 <= max) out[out.length - 1] = `${last} ${s}`
+    else out.push(s)
+  }
+  return out
+}
+
+/** The device's voices; some browsers list them only a moment after the page opens. */
+function voices(): Promise<SpeechSynthesisVoice[]> {
+  const now = speechSynthesis.getVoices()
+  if (now.length) return Promise.resolve(now)
+  return new Promise((resolve) => {
+    const done = () => {
+      speechSynthesis.removeEventListener('voiceschanged', done)
+      window.clearTimeout(wait)
+      resolve(speechSynthesis.getVoices())
+    }
+    const wait = window.setTimeout(done, 1500)
+    speechSynthesis.addEventListener('voiceschanged', done)
+  })
+}
+
+let chosen: SpeechSynthesisVoice | undefined
+/** The voice the free voice speaks with (chosen once). */
+export async function freeVoice(): Promise<SpeechSynthesisVoice | undefined> {
+  chosen ??= bestVoice(await voices())
+  return chosen
+}
+
+// How loud she is, for the turn line: the browser doesn't give the sound itself, so each word lifts
+// it and it settles between words, like speech.
+let talking = false
+let lastWord = 0
+setOutsideLevel(() => (talking ? 0.3 + 0.55 * Math.max(0, 1 - (performance.now() - lastWord) / 260) : 0))
+
+let speakingNow = false
+/** The free voice is talking right now. */
+export const freeVoiceSpeaking = () => speakingNow
+
+/** Say one piece; resolves true when it was said (or stopped), false when the browser couldn't say it. */
+function sayPiece(text: string, voice: SpeechSynthesisVoice | undefined, onStart: () => void): Promise<boolean> {
+  return new Promise((resolve) => {
+    const u = new SpeechSynthesisUtterance(text)
+    if (voice) u.voice = voice
+    u.lang = voice?.lang ?? 'en-NG'
+    u.rate = 0.95
+    let started = false
+    let settled = false
+    const end = (ok: boolean) => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(cap)
+      talking = false
+      resolve(ok)
+    }
+    // A browser with a broken voice can start and never end: never wait on it for long.
+    const cap = window.setTimeout(() => {
+      speechSynthesis.cancel()
+      end(started)
+    }, 5000 + text.length * 90)
+    u.onstart = () => {
+      started = true
+      talking = true
+      lastWord = performance.now()
+      onStart()
+    }
+    u.onboundary = () => {
+      lastWord = performance.now()
+    }
+    u.onend = () => end(true)
+    u.onerror = (e) => end(started || e.error === 'interrupted' || e.error === 'canceled')
+    speechSynthesis.speak(u)
+  })
+}
+
+/** Say a message with the free voice. `onStart` runs when the first word is heard. */
+export async function speakFree(text: string, isCurrent: () => boolean, onStart: () => void): Promise<'done' | 'stopped' | 'failed'> {
+  if (!canBrowserSpeak) return 'failed'
+  const voice = await freeVoice()
+  if (!isCurrent()) return 'stopped'
+  speechSynthesis.cancel()
+  speakingNow = true
+  let started = false
+  try {
+    for (const piece of pieces(text)) {
+      const said = await sayPiece(piece, voice, () => {
+        if (!started && isCurrent()) {
+          started = true
+          onStart()
+        }
+      })
+      if (!isCurrent()) return 'stopped'
+      if (!said && !started) return 'failed'
+    }
+    return started ? 'done' : 'failed'
+  } finally {
+    speakingNow = false
+  }
+}
+
+/** Stop the free voice at once. */
+export function stopFreeVoice() {
+  if (!canBrowserSpeak) return
+  speechSynthesis.cancel()
+  talking = false
+}
