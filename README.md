@@ -51,7 +51,7 @@ Assisa-2026/
 
 ## Getting started
 
-**Requirements:** Node.js 20.19+ or 22.12+, and npm.
+**Requirements:** Node.js 22.13+ (or 24+), and npm. The PDF reader used for uploaded forms needs it.
 
 ```bash
 npm install

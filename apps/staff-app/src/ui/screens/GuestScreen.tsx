@@ -572,7 +572,7 @@ function Welcome({ request, onStart }: { request: AssistedRequest; onStart: (sce
               </span>
             </div>
           )}
-          <p className="small muted start-note">Use made-up details only. Nothing you say is kept.</p>
+          <PrivacyNote className="start-note">Use made-up details only. We don’t save your conversation, but what you say is sent to OpenAI to be understood.</PrivacyNote>
         </div>
 
         {/* What you'll fill: a picture of Assisa at work, then (once a complaint is picked) the form itself */}

@@ -60,6 +60,38 @@ const SENSITIVE: Feature[] = [
   },
 ]
 
+/** Who handles what, today, in the prototype and demo. For a pilot, the list your institution approves. */
+const PROCESSORS: Feature[] = [
+  {
+    key: 'speech',
+    icon: 'wave',
+    label: 'Speech to text',
+    title: 'OpenAI',
+    body: 'Spoken answers are sent to OpenAI to be turned into text, before redaction. Requests ask OpenAI not to store them; OpenAI may keep API data for up to 30 days to check for abuse.',
+  },
+  {
+    key: 'understanding',
+    icon: 'console',
+    label: 'Understanding and voice',
+    title: 'OpenAI and Google (Gemini)',
+    body: 'OpenAI reads the redacted text to fill the form. It does not decide outcomes or judge identity. Assisa’s own lines are spoken by OpenAI or Gemini.',
+  },
+  {
+    key: 'storage',
+    icon: 'shield',
+    label: 'Hosting and storage',
+    title: 'Vercel and Upstash',
+    body: 'Vercel hosts the site and our server. Upstash keeps the demo’s counts and feedback. The demo saves no conversation, and no bank data is stored until a pilot agreement says so.',
+  },
+  {
+    key: 'approval',
+    icon: 'flag',
+    label: 'Your approval gate',
+    title: 'Voice stays off until you approve',
+    body: 'In a pilot, voice is switched on only after your security team approves this list. If they say no, the pilot still runs on text, touch and staff help.',
+  },
+]
+
 const AUDIT = [
   ['09:41', 'Session started'],
   ['09:42', 'Approved notice shown; customer choice recorded'],
@@ -110,6 +142,13 @@ export default function SecurityScreen() {
 
       <PageSection kicker="Sensitive data" title="Sensitive data has hard boundaries." lede="Built into how data moves, not left to an instruction to Assisa. One thing to know: spoken audio reaches the speech provider before redaction.">
         <Features columns={3} items={SENSITIVE} />
+      </PageSection>
+
+      <PageSection kicker="Sub-processors" title="Who processes what." lede="A short list, named in full. In a pilot, you approve it before voice goes live.">
+        <Features columns={2} items={PROCESSORS} />
+        <p className="fine-print">
+          What each service receives from this website and the demo is set out in the <Link to="/privacy">privacy notice</Link>.
+        </p>
       </PageSection>
 
       <PageSection kicker="Audit trail" title="Every step leaves a trace." lede="Each step records who did what and when, and every field keeps its source, without copying sensitive values into the log. In the prototype the trail lives in the app; for a pilot it is stored durably in your approved system.">
