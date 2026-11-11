@@ -27,8 +27,9 @@ export type ReadScreen = {
   onDone?: (spoke: boolean) => void
 }
 
-/** The longest one line may take before she moves on (a voice that never starts, or never ends). */
-const capFor = (text: string) => 12000 + text.length * 90
+/** The longest one line may take before she gives up reading this screen aloud (a voice that never
+ *  starts, or never ends): a little longer than it takes to say. */
+export const capFor = (text: string) => 4000 + text.length * 80
 
 export function useReadAloud(screen: ReadScreen) {
   const { speak, hush, listen, stop, prepare, listening, hearing, speaking } = useVoice()
@@ -65,7 +66,12 @@ export function useReadAloud(screen: ReadScreen) {
     const sayOne = (text: string, onStart?: () => void) =>
       new Promise<boolean>((resolve) => {
         let started = false
-        const cap = window.setTimeout(() => resolve(started), capFor(text))
+        // The voice stalled (it started but never finished, or never started): stop it, and stop
+        // reading this screen aloud. Its words are all on the screen, and the customer carries on.
+        const cap = window.setTimeout(() => {
+          hush()
+          resolve(false)
+        }, capFor(text))
         void speak(
           [text],
           () => {

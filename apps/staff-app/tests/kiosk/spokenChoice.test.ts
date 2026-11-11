@@ -68,3 +68,11 @@ describe('the kiosk’s screens, read aloud', () => {
     expect(PCM.kioskRefSaid({ staff: 'T. Bello' })).toBe('Your reference number dey the screen. Please go meet T. Bello with your ID.')
   })
 })
+
+describe('reading a kiosk screen aloud', () => {
+  it('gives up on a stalled voice soon after a line should have ended, so the customer is never kept waiting', async () => {
+    const { capFor } = await import('../../src/features/kiosk/useReadAloud')
+    expect(capFor('Good morning. I’m Assisa.')).toBeLessThan(6500)
+    expect(capFor('I’ll ask you each question and write your answers on it. You can watch it fill in as you go.')).toBeLessThan(12500)
+  })
+})

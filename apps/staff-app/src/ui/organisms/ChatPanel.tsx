@@ -478,7 +478,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead }: {
             <span>{voice.speaking ? 'Speaking…' : typing || request.pending ? 'Typing…' : voice.listening ? 'Listening…' : isComplaint(formOf(request)) ? 'Here to help with your complaint' : 'Here to help you fill in your form'}</span>
           </div>
         </div>
-        {canSpeak && (
+        {/* At the kiosk the sound button is in the kiosk's own top bar (one, not two). */}
+        {canSpeak && !isKiosk() && (
           <div className="chat-tools">
             {/* Voice settings (providers, voices) are a staff tool: not offered to demo visitors. */}
             {!isGuest() && !isKiosk() && (
