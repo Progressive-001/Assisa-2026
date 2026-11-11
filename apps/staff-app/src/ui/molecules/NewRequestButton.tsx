@@ -10,8 +10,11 @@ const SPOKEN: { id: Language; label: string }[] = [
   { id: 'pcm', label: 'Pidgin' },
 ]
 
-// "+ New assisted request": first the language Assisa will speak (English or Nigerian Pidgin), then
-// which form (the transaction complaint, or one the institution published).
+// "Help a customer here": for a walk-in customer a staff member sits with (someone who can't or won't
+// use the kiosk, a complaint taken over the counter). Most customers are helped by Assisa on their own,
+// so this is a quiet button in the sidebar, not the dashboard's headline. First the language Assisa
+// will speak (English or Nigerian Pidgin), then which form (the transaction complaint, or one the
+// institution published).
 export default function NewRequestButton({ className, disabled }: { className: string; disabled?: boolean }) {
   const { startRequest, forms } = useStore()
   const published = publishedForms(forms)
@@ -37,11 +40,11 @@ export default function NewRequestButton({ className, disabled }: { className: s
   }
   return (
     <div className="new-req" ref={box}>
-      <button type="button" className={className} onClick={() => setOpen((o) => !o)} disabled={disabled} aria-expanded={open} aria-haspopup="menu">
-        + New assisted request
+      <button type="button" className={className} onClick={() => setOpen((o) => !o)} disabled={disabled} aria-expanded={open} aria-haspopup="menu" title="Sit with a walk-in customer: Assisa talks them through a form on this screen">
+        + Help a customer here
       </button>
       {open && (
-        <div className="new-req-menu" role="menu" aria-label="New assisted request">
+        <div className="new-req-menu" role="menu" aria-label="Help a customer here">
           <p className="mono">LANGUAGE</p>
           <div className="new-req-lang" role="radiogroup" aria-label="Language Assisa speaks">
             {SPOKEN.map((l) => (
