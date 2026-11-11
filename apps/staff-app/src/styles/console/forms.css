@@ -1,4 +1,6 @@
-/* ── Forms: upload a blank form, check what Assisa set up, publish ────────── */
+/* Forms: upload a blank form and see every form; one form, checked and published.
+   Inbox style: one surface with divided rows, quiet chips, amber for what waits, lime only on the
+   one action. Also the new-request menu, and the real pages with their boxes. */
 
 /* "+ Help a customer here" with a choice of form */
 .new-req {
@@ -74,81 +76,145 @@
   right: 0;
 }
 
-/* Upload */
-.fm-drop {
+/* ── Forms: the list ───────────────────────────────────────────────────── */
+.fo-page {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 18px 22px;
-  padding: 26px;
-  border-radius: var(--radius-cards);
-  border: 1.5px dashed var(--color-smoke);
-  transition: border-color 150ms ease, background-color 150ms ease;
-}
-.fm-drop.is-over {
-  border-color: var(--accent-line);
-  background: var(--accent-tint);
-}
-.fm-drop-icon {
-  width: 40px;
-  height: 48px;
-  color: var(--accent-ink);
-}
-.fm-drop-text h2 {
-  margin-bottom: 4px;
-}
-.fm-drop-text p {
-  max-width: 62ch;
-}
-.fm-drop-or {
-  grid-column: 2 / -1;
-  margin-top: -8px;
-}
-.fm-error {
-  margin-top: 14px;
-}
-.fm-error ul {
-  margin: 0;
-  padding-left: 18px;
-}
-.fm-promises {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin: 18px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.fm-promises li {
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--color-fog);
-  padding-left: 14px;
-  border-left: 2px solid var(--accent-line);
-}
-.fm-promises b {
-  display: block;
-  color: var(--color-paper);
-  font-weight: 510;
+  gap: 40px;
+  margin-top: 8px;
 }
 
-/* Reading, step by step: the page being scanned beside the steps */
+/* Upload a blank form: one calm drop zone, everything centred */
+.fu-drop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 48px 24px 30px;
+  border-radius: var(--radius-cards);
+  text-align: center;
+  background: radial-gradient(ellipse 60% 70% at 50% 0%, var(--accent-tint), transparent 70%), var(--color-carbon);
+  box-shadow: var(--shadow-card);
+  outline: 1.5px dashed var(--color-graphite);
+  outline-offset: -10px;
+  transition: outline-color 160ms ease, background-color 160ms ease;
+}
+.fu-drop:hover {
+  outline-color: var(--color-smoke);
+}
+.fu-drop.is-over {
+  outline-color: var(--accent-line);
+  background: var(--accent-tint);
+}
+.fu-mark {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  color: var(--color-paper);
+  background: var(--color-obsidian);
+  box-shadow: inset 0 0 0 1px var(--color-smoke);
+  transition: color 160ms ease, translate 200ms ease;
+}
+.fu-drop.is-over .fu-mark {
+  color: var(--accent-ink);
+  translate: 0 -3px;
+}
+.fu-mark svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fu-drop h2 {
+  font-size: 22px;
+  letter-spacing: var(--tracking-heading);
+}
+.fu-what {
+  max-width: 56ch;
+  text-wrap: balance;
+  margin: 8px 0 22px;
+  font-size: 14.5px;
+  color: var(--color-fog);
+}
+.fu-drop .primary {
+  min-height: 42px;
+  padding: 0 24px;
+}
+.fu-promises {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 28px;
+}
+.fu-promises li {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px 4px 10px;
+  border-radius: var(--radius-pills);
+  font-size: 12.5px;
+  color: var(--color-fog);
+  background: var(--overlay-1);
+  cursor: help;
+}
+.fu-promises svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--color-pulse-green);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fu-error {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  color: var(--color-mist);
+  background: color-mix(in srgb, var(--color-amber) 8%, transparent);
+  box-shadow: inset 3px 0 0 var(--color-amber);
+}
+.fu-error b {
+  font-weight: 590;
+  color: var(--ink-amber);
+}
+.fu-error ul {
+  margin-top: 6px;
+  padding-left: 18px;
+  font-size: 13.5px;
+}
+
+/* Reading, step by step: the page being scanned beside the steps, centred */
 .fm-reading {
   display: grid;
-  grid-template-columns: minmax(180px, 260px) 1fr;
-  gap: 28px;
+  grid-template-columns: minmax(160px, 220px) minmax(0, 440px);
+  justify-content: center;
   align-items: center;
+  gap: 40px;
+  padding: 36px 28px;
+  border-radius: var(--radius-cards);
+  background: radial-gradient(ellipse 60% 70% at 50% 0%, var(--accent-tint), transparent 70%), var(--color-carbon);
+  box-shadow: var(--shadow-card);
 }
 .fm-scan {
   position: relative;
   overflow: hidden;
   border-radius: 6px;
-  background: #fff;
-  box-shadow: 0 0 0 1px var(--color-graphite), 0 18px 40px -24px rgba(0, 0, 0, 0.6);
+  background: var(--cust-surface);
+  box-shadow: 0 0 0 1px var(--color-graphite), var(--shadow-float);
 }
 .fm-scan.is-empty {
   aspect-ratio: 1 / 1.414;
-  background: linear-gradient(180deg, var(--overlay-1), transparent);
+  background: linear-gradient(180deg, var(--overlay-2), transparent);
 }
 /* The picture comes softened already: no filter to redraw while the beam moves over it. */
 .fm-scan-page {
@@ -208,16 +274,26 @@
 .fm-scan-side {
   min-width: 0;
 }
-.fm-clock {
-  font-variant-numeric: tabular-nums;
-}
-.fm-scan-note {
-  margin: 18px 0 0;
-}
 .fm-reading-head {
   display: flex;
   align-items: center;
   gap: 14px;
+}
+.fm-reading-head h2 {
+  font-size: 19px;
+}
+.fm-reading-head p {
+  margin-top: 2px;
+  font-size: 13.5px;
+  color: var(--color-fog);
+}
+.fm-clock {
+  font-variant-numeric: tabular-nums;
+}
+.fm-scan-note {
+  margin-top: 20px;
+  font-size: 13px;
+  color: var(--color-ash);
 }
 .fm-spinner {
   width: 26px;
@@ -234,29 +310,28 @@
   }
 }
 .fm-steps {
-  display: grid;
-  gap: 10px;
-  margin: 20px 0 0;
-  padding: 0;
   list-style: none;
+  display: grid;
+  gap: 11px;
+  margin-top: 22px;
 }
 .fm-steps li {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--color-ash);
   font-size: 14px;
+  color: var(--color-ash);
   transition: color 300ms ease;
 }
 .fm-steps i {
-  width: 24px;
-  height: 24px;
+  flex: none;
   display: grid;
   place-items: center;
-  flex: none;
+  width: 24px;
+  height: 24px;
   border-radius: 99px;
-  font-style: normal;
   font-size: 12px;
+  font-style: normal;
   background: var(--overlay-1);
   box-shadow: inset 0 0 0 1px var(--color-graphite);
 }
@@ -275,279 +350,411 @@
   color: var(--color-pulse-green);
 }
 
-/* The list of forms */
-.fm-list {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* Your forms: one surface, a divided row each */
+.fo-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 14px;
 }
-.fm-row {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto auto;
+.fo-head h2 {
+  font-size: 17px;
+}
+.fo-count {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ash);
+}
+.fo-drafts {
+  display: inline-flex;
   align-items: center;
-  gap: 14px;
-  text-align: left;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--overlay-1);
+  gap: 7px;
+  margin-left: auto;
+  font-size: 13.5px;
+  color: var(--ink-amber);
 }
-.fm-row div {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
+.fo-drafts::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--ink-amber);
 }
-.fm-row b {
-  color: var(--color-paper);
-  font-weight: 510;
-}
-button.fm-row:hover {
-  background: var(--overlay-2);
-  box-shadow: inset 0 0 0 1px var(--color-smoke);
-}
-.fm-row.is-built-in {
-  grid-template-columns: 1fr auto;
-}
-.fm-empty {
-  margin-top: 10px;
-}
-.fm-st-draft {
-  --st: var(--color-amber);
-  --st-line: rgba(232, 161, 58, 0.45);
-}
-.fm-st-published {
-  --st: var(--color-pulse-green);
-  --st-line: rgba(39, 166, 68, 0.5);
-}
-.fm-st-retired,
-.fm-st-builtin {
-  --st: var(--color-fog);
-}
-
-/* One form: at a glance */
-.fm-facts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 14px;
-}
-/* What was found on each page, under the numbers. */
-.fm-pages {
-  margin: 10px 0 0;
-  color: var(--color-fog);
-}
-.fm-pages b {
-  color: var(--color-paper);
-  font-weight: 510;
-}
-.fm-pages.is-warn {
-  color: rgb(232, 161, 58);
-}
-.fm-facts div {
-  display: grid;
-  gap: 2px;
-  padding: 14px 16px 16px;
-  background: var(--color-carbon);
+.fo-surface {
   border-radius: var(--radius-cards);
+  background: var(--color-carbon);
   box-shadow: var(--shadow-card);
 }
-.fm-facts strong {
-  color: var(--color-paper);
-  font-size: 28px;
-  font-weight: 510;
-}
-.fm-facts span {
-  color: var(--color-fog);
-  font-size: 13px;
-}
-.fm-left ul {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
+.fo-list {
   list-style: none;
 }
-.fm-left li {
+.fo-row {
   display: grid;
-  gap: 2px;
+  grid-template-columns: 40px minmax(0, 2.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) 104px;
+  grid-template-areas: "mark name qs st when act";
+  align-items: center;
+  gap: 18px;
+  padding: 14px 20px;
   font-size: 14px;
-  padding-left: 14px;
-  border-left: 2px solid var(--ink-amber);
+  color: var(--color-mist);
+  transition: background-color 140ms ease;
 }
-.fm-left b {
-  color: var(--color-paper);
-  font-weight: 510;
+.fo-list .fo-row + .fo-row {
+  border-top: 0.5px solid var(--color-graphite);
 }
-.fm-left .fm-notes {
-  margin-top: 14px;
+.fo-list .fo-row:last-child {
+  border-bottom-left-radius: var(--radius-cards);
+  border-bottom-right-radius: var(--radius-cards);
 }
-.fm-left .fm-notes li {
-  border-left-color: var(--color-graphite);
+.fo-list .fo-row:not(.is-built-in) {
+  cursor: pointer;
 }
-
-/* The questions */
-.fq-section + .fq-section {
-  margin-top: 22px;
-}
-.fq-section > h3 {
-  color: var(--color-fog);
-  margin-bottom: 10px;
-}
-.fq-list {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.fq {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 14px;
-  padding: 14px 16px;
-  border-radius: 10px;
+.fo-list .fo-row:not(.is-built-in):hover {
   background: var(--overlay-1);
-  box-shadow: inset 0 0 0 1px var(--color-graphite);
 }
-.fq.is-staff {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--color-graphite);
-  border: 0;
+.fo-headings {
+  padding-top: 14px;
+  padding-bottom: 10px;
+  border-bottom: 0.5px solid var(--color-graphite);
 }
-.fq-n {
-  width: 26px;
-  height: 26px;
+.fo-headings > span {
+  font-size: 12.5px;
+  color: var(--color-ash);
+}
+.fo-mark {
+  grid-area: mark;
   display: grid;
   place-items: center;
-  border-radius: 99px;
-  font-size: 12px;
-  font-family: var(--font-mono);
-  color: var(--accent-ink);
-  background: var(--accent-tint-2);
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--color-mist);
+  background: var(--color-obsidian);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
 }
-.fq-body {
+.fo-mark svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fo-mark.is-draft {
+  color: var(--ink-amber);
+  background: color-mix(in srgb, var(--color-amber) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 30%, transparent);
+}
+.fo-mark.is-published {
+  color: var(--color-pulse-green);
+  background: color-mix(in srgb, var(--color-pulse-green) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-pulse-green) 28%, transparent);
+}
+.fo-mark.is-retired {
+  color: var(--color-ash);
+  background: none;
+}
+.fo-name {
+  grid-area: name;
   display: grid;
-  gap: 8px;
+  gap: 1px;
   min-width: 0;
 }
-.fq-head {
+.fo-name b {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 510;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-paper);
+}
+.fo-name small {
+  overflow: hidden;
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-fog);
+}
+.fo-qs {
+  grid-area: qs;
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+.fo-qs small {
+  font-size: 12px;
+  color: var(--color-ash);
+}
+.fo-st {
+  grid-area: st;
+}
+.fo-when {
+  grid-area: when;
+  overflow: hidden;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-fog);
+}
+.fo-act {
+  grid-area: act;
+  justify-self: end;
+}
+.fo-act button {
+  min-width: 92px;
+}
+.fo-line {
+  display: none;
+}
+.fo-empty {
+  margin-top: 18px;
+  text-align: center;
+  font-size: 14.5px;
+  color: var(--color-fog);
+}
+
+/* ── One form ──────────────────────────────────────────────────────────── */
+/* The header stays in reach while the questions scroll: name, status, Publish */
+.fp-head {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "mark title act";
+  align-items: center;
+  gap: 18px;
+  margin: -12px calc(-1 * var(--console-pad)) 0;
+  padding: 12px var(--console-pad);
+  background: var(--color-void);
+}
+/* A soft fade under it, in place of a line */
+.fp-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 18px;
+  background: linear-gradient(var(--color-void), transparent);
+  pointer-events: none;
+}
+.fp-head .fo-mark {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+}
+.fp-head .fo-mark svg {
+  width: 26px;
+  height: 26px;
+}
+.fp-title {
+  grid-area: title;
+  min-width: 0;
+}
+.fp-title h1 {
+  overflow: hidden;
+  margin-bottom: 5px;
+  font-size: 28px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fp-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 14px;
+  row-gap: 6px;
+  font-size: 13.5px;
+  color: var(--color-fog);
 }
-.fq-head h3 {
-  font-size: 15px;
+.fp-meta > :not(.ib-chip) + :not(.ib-chip)::before {
+  content: "·";
+  margin: 0 9px;
+  color: var(--color-ash);
 }
-.fq-chips {
+.fp-meta .ib-chip {
+  margin-left: 14px;
+}
+.fp-actions {
+  grid-area: act;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
 }
-.fq-chip {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: var(--radius-badges);
+.fp-actions .primary,
+.fp-actions .ghost {
+  min-height: 42px;
+}
+.fp-actions .primary {
+  padding: 0 24px;
+}
+.fp-icon-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-buttons);
   color: var(--color-fog);
   box-shadow: inset 0 0 0 1px var(--color-graphite);
+  transition: color 140ms ease, box-shadow 140ms ease;
 }
-.fq-chip.is-needed {
-  color: var(--color-paper);
-}
-.fq-chip.is-private {
-  color: var(--ink-teal);
-  box-shadow: inset 0 0 0 1px currentColor;
-}
-.fq-say {
-  color: var(--color-paper);
-  font-size: 15px;
-  line-height: 1.5;
-}
-.fq-say .mono {
-  display: block;
-  color: var(--color-fog);
-  margin-bottom: 2px;
-}
-.fq-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.fq-options li {
-  font-size: 13px;
-  padding: 3px 10px;
-  border-radius: var(--radius-pills);
-  background: var(--overlay-2);
-}
-.fq-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.fq-remove:hover:not(:disabled) {
+.fp-icon-btn:hover:not(:disabled) {
   color: var(--ink-red);
+  box-shadow: inset 0 0 0 1px var(--color-smoke);
 }
-.fq-edit {
-  display: grid;
-  gap: 10px;
+.fp-icon-btn svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.fq-edit label {
-  display: grid;
-  gap: 4px;
-}
-.fq-edit textarea {
-  width: 100%;
-  resize: vertical;
-  font: inherit;
+.fp-remove {
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: var(--radius-buttons);
   font-size: 14px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  color: var(--color-paper);
-  background: var(--color-obsidian);
-  border: 1px solid var(--line-input);
-}
-.fq-error {
   color: var(--ink-red);
+  background: color-mix(in srgb, var(--color-coral-red) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-coral-red) 35%, transparent);
+  animation: fpIn 160ms ease both;
+}
+@keyframes fpIn {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
 }
 
-/* The question in Pidgin, under the English */
-.fq-pcm {
+/* What Assisa found, in one line; where the form is, under it */
+.fp-summary {
   display: grid;
-  gap: 2px;
-  padding-left: 12px;
-  border-left: 2px solid var(--color-graphite);
+  gap: 5px;
+  margin-top: 14px;
 }
-.fq-pcm .mono {
+.fp-found {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: 4px;
+  font-size: 15px;
   color: var(--color-fog);
 }
-.fq-pcm p:not(.small) {
+.fp-found b {
+  font-size: 18px;
+  font-weight: 510;
   color: var(--color-paper);
+}
+.fp-found > span::before {
+  content: "·";
+  margin: 0 10px;
+  color: var(--color-ash);
+}
+.fp-where {
   font-size: 14px;
+  color: var(--color-fog);
+}
+.fp-error {
+  font-size: 14px;
+  color: var(--ink-red);
+}
+.fp-note {
+  margin-top: 18px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
   line-height: 1.5;
+  color: var(--color-mist);
+  background: color-mix(in srgb, var(--color-amber) 7%, transparent);
+  box-shadow: inset 3px 0 0 var(--color-amber);
 }
-.fq-edit-pcm {
+.fp-note b {
+  font-weight: 590;
+  color: var(--color-paper);
+}
+
+/* The questions, and the paper beside them on a wide screen */
+.fp-body {
   display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 10px 12px 12px;
-  border: 1px solid var(--color-graphite);
-  border-radius: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 40px;
+  margin-top: 28px;
 }
-.fq-edit-pcm legend {
-  padding: 0 4px;
+.fp-main {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+
+/* Left out, on purpose: one compact amber-edged note */
+.fp-left {
+  padding: 14px 18px 16px 20px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-amber) 6%, transparent);
+  box-shadow: inset 3px 0 0 var(--color-amber);
+}
+.fp-left h2 {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 590;
+  color: var(--ink-amber);
+}
+.fp-left ul {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 6px 28px;
+}
+.fp-left li {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-mist);
+}
+.fp-left b {
+  font-weight: 510;
+  color: var(--color-paper);
+}
+.fp-left .fp-notes {
+  margin-top: 12px;
+  padding-top: 10px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-amber) 22%, transparent);
+}
+.fp-left .fp-notes li {
+  font-size: 13px;
+  color: var(--color-fog);
+}
+
+.fp-qs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 16px;
+}
+.fp-qs-head h2 {
+  font-size: 17px;
+}
+.fp-qs-head span {
+  font-size: 13px;
+  color: var(--color-ash);
 }
 .fq-pcm-status {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  color: var(--color-fog);
+  background: var(--overlay-1);
 }
 .fq-pcm-status .fm-spinner {
   width: 14px;
@@ -558,51 +765,453 @@ button.fm-row:hover {
   color: var(--ink-red);
 }
 
-/* The printed form */
-.fm-paper summary {
+/* A section: its title, then its questions on one surface */
+.fq-section + .fq-section {
+  margin-top: 28px;
+}
+.fq-section h3 {
   display: flex;
   align-items: baseline;
-  gap: 12px;
-  cursor: pointer;
+  gap: 8px;
+  margin: 0 0 10px 4px;
+  font-size: 14px;
+  font-weight: 590;
+  color: var(--color-mist);
+}
+.fq-section h3 span {
+  font-size: 12.5px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ash);
+}
+.fq-list {
   list-style: none;
-}
-.fm-paper summary::-webkit-details-marker {
-  display: none;
-}
-.fm-paper summary::before {
-  content: "▸";
-  color: var(--color-fog);
-}
-.fm-paper[open] summary::before {
-  content: "▾";
-}
-.fm-paper-page {
-  max-width: 820px;
-  margin-top: 16px;
+  border-radius: var(--radius-cards);
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-card);
 }
 
-/* Publish: always in reach at the bottom */
-.fm-bar {
-  position: sticky;
-  bottom: 12px;
-  z-index: 5;
+/* One question: the words Assisa says first, then small chips */
+.fq {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 34px;
+  align-items: start;
+  gap: 14px;
+  padding: 16px 14px 16px 18px;
+  transition: background-color 140ms ease;
+}
+.fq + .fq {
+  border-top: 0.5px solid var(--color-graphite);
+}
+.fq:first-child {
+  border-top-left-radius: var(--radius-cards);
+  border-top-right-radius: var(--radius-cards);
+}
+.fq:last-child {
+  border-bottom-left-radius: var(--radius-cards);
+  border-bottom-right-radius: var(--radius-cards);
+}
+.fq:hover {
+  background: var(--overlay-1);
+}
+.fq-n {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 99px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-fog);
+  background: var(--color-obsidian);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.fq-body {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 3px;
+}
+.fq-say {
+  font-size: 15.5px;
+  line-height: 1.45;
+  color: var(--color-paper);
+  text-wrap: pretty;
+}
+.fq-say.is-staff {
+  font-weight: 510;
+  color: var(--color-mist);
+}
+.fq-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+  color: var(--color-fog);
+}
+.fq-label {
+  font-weight: 510;
+}
+.fq-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.fq-chip {
+  position: relative;
+  padding: 0 8px;
+  border-radius: var(--radius-pills);
+  font-size: 12px;
+  line-height: 21px;
+  white-space: nowrap;
+  color: var(--color-fog);
+  background: var(--overlay-1);
+}
+.fq-chip.is-needed {
+  color: var(--color-mist);
+  background: var(--overlay-2);
+}
+.fq-chip.is-private {
+  color: var(--ink-teal);
+  background: color-mix(in srgb, var(--color-signal-teal) 11%, transparent);
+  cursor: help;
+}
+.fq-chip.is-staff {
+  color: var(--color-mist);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--color-smoke);
+  cursor: help;
+}
+.fq-simpler {
+  font-size: 13.5px;
+  color: var(--color-fog);
+}
+.fq-options {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.fq-options li {
+  padding: 1px 9px;
+  border-radius: var(--radius-pills);
+  font-size: 12.5px;
+  color: var(--color-mist);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.fq-hint {
+  font-size: 13px;
+  color: var(--color-ash);
+}
+.fq-pcm {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin-top: 2px;
+  font-size: 13.5px;
+  color: var(--color-mist);
+}
+.fq-pcm.is-missing {
+  color: var(--color-ash);
+}
+.fq-pcm-k {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--color-fog);
+  background: var(--overlay-2);
+}
+.fq-pcm small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--color-fog);
+}
+.fq-error {
+  font-size: 13.5px;
+  color: var(--ink-red);
+}
+
+/* The quiet pencil: clearer on the row under the pointer */
+.fq-edit-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: var(--color-fog);
+  opacity: 0.6;
+  transition: opacity 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+.fq:hover .fq-edit-btn,
+.fq-edit-btn:focus-visible {
+  opacity: 1;
+}
+.fq-edit-btn:hover {
+  color: var(--color-paper);
+  background: var(--overlay-2);
+}
+.fq-edit-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (hover: none) {
+  .fq-edit-btn {
+    opacity: 1;
+  }
+}
+
+/* The row as its own editor */
+.fq.is-editing {
+  background: var(--overlay-1);
+  box-shadow: inset 2px 0 0 var(--accent-line);
+}
+.fq.is-editing .fq-body {
+  grid-column: 2 / -1;
+}
+.fq-edit {
+  display: grid;
+  gap: 14px;
+}
+.fq-edit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.fq-edit-head b {
+  font-size: 15px;
+  font-weight: 510;
+  color: var(--color-paper);
+}
+.fq-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px 14px;
+}
+.fq-edit label {
+  display: grid;
+  gap: 5px;
+}
+.fq-edit label > span {
+  font-size: 12.5px;
+  color: var(--color-fog);
+}
+.fq-edit textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius-inputs);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-paper);
+  background: var(--color-obsidian);
+  resize: vertical;
+}
+.fq-edit textarea:focus-visible {
+  outline: none;
+  border-color: var(--color-smoke);
+  box-shadow: 0 0 0 3px var(--input-glow);
+}
+.fq-edit-pcm {
+  border: 0;
+}
+.fq-edit-pcm legend {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 510;
+  color: var(--color-mist);
+}
+.fq-edit-pcm legend span {
+  font-weight: 400;
+  color: var(--color-fog);
+}
+.fq-edit-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.fq-edit .fq-needed {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--color-mist);
+  cursor: pointer;
+}
+.fq-needed input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-line);
+}
+.fq-remove {
+  padding: 6px 2px;
+  font-size: 13.5px;
+  color: var(--color-fog);
+  text-decoration: underline;
+  text-decoration-color: var(--color-smoke);
+  text-underline-offset: 3px;
+}
+.fq-remove:hover:not(:disabled) {
+  color: var(--ink-red);
+  text-decoration-color: currentColor;
+}
+.fq-edit-gap {
+  flex: 1;
+}
+
+/* The paper: a surface of its own, sticky beside the questions on a wide screen */
+.fp-paper {
+  min-width: 0;
+  padding: 16px 18px 18px;
+  border-radius: var(--radius-cards);
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-card);
+}
+.fp-paper-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 20px;
-  margin-top: 18px;
-  padding: 14px 18px;
-  background: var(--color-carbon);
-  border-radius: var(--radius-cards);
+  gap: 10px 16px;
+  margin-bottom: 10px;
+}
+.fp-paper-head h2 {
+  font-size: 16px;
+}
+.fp-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--overlay-1);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.fp-seg button {
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: 7px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--color-fog);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.fp-seg button:hover {
+  color: var(--color-paper);
+}
+.fp-seg button.is-on {
+  color: var(--color-paper);
+  background: var(--color-graphite);
+}
+.fp-paper-hint {
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--color-fog);
+}
+.fp-paper-hint.is-warn {
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: var(--color-mist);
+  background: color-mix(in srgb, var(--color-amber) 7%, transparent);
+  box-shadow: inset 3px 0 0 var(--color-amber);
+}
+.fp-paper-hint b {
+  font-weight: 590;
+  color: var(--color-paper);
+}
+/* What was found on each page */
+.fm-pages {
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--color-fog);
+}
+.fm-pages b {
+  font-weight: 510;
+  color: var(--color-paper);
+}
+.fm-pages.is-warn {
+  color: var(--ink-amber);
+}
+.fp-paper .pe-pages {
+  padding-top: 0;
+}
+.fp-print {
+  overflow-x: auto;
+}
+
+/* Tooltips: the promises, the privacy chips, the pencil and the bin */
+.fu-promises li::after,
+.fq-chip[data-tip]::after,
+.fq-edit-btn::after,
+.fp-icon-btn::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 25;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: 260px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  color: var(--color-paper);
+  background: var(--color-obsidian);
   box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-graphite);
+  opacity: 0;
+  translate: -50% 4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
 }
-.fm-bar .fq-error {
-  flex-basis: 100%;
+.fu-promises li:hover::after,
+.fu-promises li:focus::after,
+.fq-chip[data-tip]:hover::after,
+.fq-chip[data-tip]:focus-visible::after,
+.fq-edit-btn:hover::after,
+.fq-edit-btn:focus-visible::after,
+.fp-icon-btn:hover::after,
+.fp-icon-btn:focus-visible::after {
+  opacity: 1;
+  translate: -50% 0;
 }
-.fm-bar-actions {
-  display: flex;
-  gap: 8px;
+/* At the row's end and in the header, the tooltip lines up with its button's right edge */
+.fq-edit-btn::after,
+.fp-icon-btn::after {
+  left: auto;
+  right: 0;
+  translate: 0 4px;
+}
+.fq-edit-btn:hover::after,
+.fq-edit-btn:focus-visible::after,
+.fp-icon-btn:hover::after,
+.fp-icon-btn:focus-visible::after {
+  translate: 0 0;
+}
+.fp-icon-btn::after {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+.fq-chip[data-tip]::after {
+  left: 0;
+  translate: 0 4px;
+}
+.fq-chip[data-tip]:hover::after,
+.fq-chip[data-tip]:focus-visible::after {
+  translate: 0 0;
 }
 
 /* Where each answer goes: the real pages, with every box outlined, to drag into place */
@@ -723,41 +1332,155 @@ button.fm-row:hover {
   gap: 10px;
 }
 
-@media (max-width: 760px) {
-  .fm-reading {
-    grid-template-columns: 1fr;
-    gap: 20px;
+/* Wide screens: the questions on the left, the paper sticky on the right */
+@media (min-width: 1280px) {
+  .fp-body {
+    grid-template-columns: minmax(0, 1.12fr) minmax(440px, 0.88fr);
+    gap: 40px;
   }
-  .fm-scan {
-    width: min(220px, 70%);
-    justify-self: center;
+  .fp-paper {
+    position: sticky;
+    top: 104px;
+    max-height: calc(100vh - 120px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-smoke) transparent;
   }
-  .fm-drop {
-    grid-template-columns: 1fr;
-    justify-items: start;
-    padding: 20px;
-  }
-  .fm-drop-or {
-    grid-column: auto;
-    margin-top: 0;
-  }
-  .fm-promises,
-  .fm-facts {
-    grid-template-columns: 1fr 1fr;
-  }
-  .fm-promises {
-    grid-template-columns: 1fr;
-  }
-  .fq {
-    grid-template-columns: 1fr;
-  }
-  .fm-bar-actions {
-    width: 100%;
-    justify-content: flex-end;
+  .fp-paper .pe-pages {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Narrower: the last change steps out of the list */
+@media (max-width: 1024px) {
+  .fo-row {
+    grid-template-columns: 40px minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr) 100px;
+    grid-template-areas: "mark name qs st act";
+  }
+  .fo-when {
+    display: none;
+  }
+}
+
+/* Phones */
+@media (max-width: 759px) {
+  .fo-page {
+    gap: 32px;
+  }
+  .fu-drop {
+    padding: 36px 18px 24px;
+  }
+  .fu-drop h2 {
+    font-size: 20px;
+  }
+  .fm-reading {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    padding: 24px 18px;
+  }
+  .fm-scan {
+    justify-self: center;
+    width: min(200px, 64%);
+  }
+  .fo-headings {
+    display: none;
+  }
+  .fo-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas: "mark name act" "mark line act";
+    gap: 4px 14px;
+    padding: 13px 14px;
+  }
+  .fo-qs,
+  .fo-st,
+  .fo-when,
+  .fo-name small {
+    display: none;
+  }
+  .fo-line {
+    grid-area: line;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12.5px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--color-fog);
+  }
+  .fo-line .ib-chip {
+    padding: 1px 8px 1px 7px;
+    font-size: 12px;
+  }
+  .fo-act button {
+    min-width: 0;
+  }
+  .fp-head {
+    position: static;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "mark title" "act act";
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+  }
+  .fp-head::after {
+    display: none;
+  }
+  .fp-head .fo-mark {
+    grid-area: mark;
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+  }
+  .fp-title {
+    grid-area: title;
+  }
+  .fp-title h1 {
+    font-size: 22px;
+    white-space: normal;
+  }
+  .fp-meta .ib-chip {
+    margin-left: 10px;
+  }
+  .fp-actions {
+    grid-area: act;
+  }
+  .fp-actions .primary {
+    flex: 1;
+  }
+  .fp-found b {
+    flex-basis: 100%;
+    font-size: 17px;
+  }
+  .fp-found b + span::before {
+    display: none;
+  }
+  .fq {
+    grid-template-columns: 26px minmax(0, 1fr) 34px;
+    gap: 10px;
+    padding: 14px 8px 14px 12px;
+  }
+  .fq-n {
+    width: 26px;
+    height: 26px;
+  }
+  .fq.is-editing .fq-body {
+    grid-column: 1 / -1;
+  }
+  .fp-paper {
+    padding: 14px;
+  }
+  .fu-promises li::after,
+  .fq-chip[data-tip]::after {
+    max-width: 220px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .fm-spinner {
+  .fm-spinner,
+  .fp-remove {
     animation: none;
   }
   .fm-scan-beam {
@@ -766,5 +1489,12 @@ button.fm-row:hover {
   .fm-scan-spots rect {
     opacity: 1;
     animation: none;
+  }
+  .fu-mark,
+  .fu-promises li::after,
+  .fq-chip[data-tip]::after,
+  .fq-edit-btn::after,
+  .fp-icon-btn::after {
+    transition: none;
   }
 }
