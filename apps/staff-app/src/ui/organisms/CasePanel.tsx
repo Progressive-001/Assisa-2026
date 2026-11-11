@@ -1,39 +1,32 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../../app/store'
 import { isGuest } from '../../features/guest/guest'
-import { CASE_STATE, dueWords, naira, ruleWords, staffCheckName, STAFF_OUTCOME, unverifiedAtKiosk } from '../../features/case/caseWords'
+import { CASE_STATE, dueWords, ruleWords, staffCheckName, STAFF_OUTCOME } from '../../features/case/caseWords'
 import { linesFor } from '../../features/language/lines'
 import { formatDateTime, formatTime } from '../../lib/format'
 import type { AssistedRequest } from '../../types'
 import PrintSheet from './PrintSheet'
+import { CaseDecision } from '../molecules/DecisionBar'
+import { PinnedDecision } from '../molecules/decisionFlow'
 
 // The staff side of Assisa's case: each check she made in the bank's systems with what she found,
 // what she did alone and under which of the bank's rules, the refund she prepared for a person to
 // approve, and the ticket. It replaces "Send to the bank" for a complaint she looked into. The form
 // can still be printed for the customer to sign. `bare`: inside another card (the desk's steps).
+// The decision (approve, or "I'll handle it") is the decision bar: here, or pinned at the top of the
+// page when the page pins it (PinnedDecision).
 export default function CasePanel({ request, bare = false }: { request: AssistedRequest; bare?: boolean }) {
-  const { approveCase, declineCase, patch, session } = useStore()
-  const [busy, setBusy] = useState(false)
+  const { patch, session } = useStore()
+  const pinned = useContext(PinnedDecision)
   const [preview, setPreview] = useState(false)
   const c = request.caseFile
   if (!c) return null
   const state = CASE_STATE[c.state]
   const rule = ruleWords(c)
-  const amount = c.action?.amount ?? c.txn?.amount
-  // Moving money needs a person; at the kiosk, only once the desk has checked the customer's ID.
-  const idFirst = unverifiedAtKiosk(request)
   const canPrint = !isGuest()
   const actor = session?.name ?? request.staffName
 
-  const approve = async () => {
-    setBusy(true)
-    try {
-      await approveCase(request.id)
-    } finally {
-      setBusy(false)
-    }
-  }
   const print = () => {
     // The ticket already says the bank has it: printing is for the customer's signature or their copy.
     const first = !request.audit.some((a) => a.action === 'Printed the form')
@@ -93,24 +86,15 @@ export default function CasePanel({ request, bare = false }: { request: Assisted
         </div>
       )}
 
-      {c.state === 'approval' && (
-        <div className="cp-approve">
-          {idFirst && (
-            <p className="cp-why" role="status">
-              Check the customer’s ID first. They filled this in at the kiosk, so the refund waits for the bank’s ID check.
-            </p>
-          )}
-          <div className="send-row">
-            <button type="button" className="primary" onClick={approve} disabled={busy || idFirst} title={idFirst ? 'Check their ID first' : 'The bank pays it back now. Approving twice never pays twice.'}>
-              {busy ? 'Paying it back…' : `Approve refund ${amount !== undefined ? naira(amount) : ''}`}
-            </button>
-            <button type="button" className="ghost" onClick={() => declineCase(request.id)} disabled={busy}>
-              I’ll handle it
-            </button>
-          </div>
-          <p className="small muted">Approve and the bank pays it back now, and Assisa tells the customer. “I’ll handle it” pays nothing, and the case is yours.</p>
-        </div>
-      )}
+      {/* Moving money needs a person; at the kiosk, only once the desk has checked the customer's ID. */}
+      {c.state === 'approval' &&
+        (pinned ? (
+          <button type="button" className="link cp-to-bar" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            ↑ Approve it, or take it over, in the bar at the top
+          </button>
+        ) : (
+          <CaseDecision request={request} sticky={false} />
+        ))}
 
       {c.ticket && (
         <div className="cp-ticket">

@@ -4,8 +4,8 @@
 // A published form never changes (publishing again makes a new id), so a request always finds the
 // exact form it started with.
 
-import type { AssistedRequest, FieldDef, FieldValue, Workflow } from '../types'
-import { REVIEW_ORDER, WORKFLOW } from './workflow'
+import type { AssistedRequest, FieldDef, FieldValue, Workflow } from '../types.ts'
+import { REVIEW_ORDER, WORKFLOW } from './workflow.ts'
 
 const published = new Map<string, Workflow>()
 

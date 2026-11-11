@@ -4,10 +4,10 @@
 // name, card, statement and answers. Every reference it issues carries "SBX" (sandbox), so it can
 // never be mistaken for a real bank reference.
 
-import type { NetworkStatus } from '../../types'
-import type { DemoAnswer } from '../resolve/investigate'
-import { SCENARIOS } from '../guest/scenarios'
-import type { Account, BankSystem, Txn } from './bankSystem'
+import type { NetworkStatus } from '../../types.ts'
+import type { DemoAnswer } from '../resolve/investigate.ts'
+import { SCENARIOS } from '../guest/scenarios.ts'
+import type { Account, BankSystem, Txn } from './bankSystem.ts'
 
 /** What the customer told Assisa, from the confirmed form. The pretend bank puts that transaction on
  *  the statement, so the demo always finds it (except when the demo answer is "not found"). */

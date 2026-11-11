@@ -2,6 +2,22 @@ import { formatMoney, formatTime } from '../../lib/format'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
 import RequestBadge from '../atoms/RequestBadge'
+import { outcomeShort, TONE } from '../../features/case/caseWords'
+import { caseNote } from '../../features/kiosk/desk'
+
+/** Where Assisa's case is, in two or three words with its colour; the full words on hover. */
+function Outcome({ request }: { request: AssistedRequest }) {
+  const c = request.caseFile
+  const words = outcomeShort(c)
+  if (!c || !words) return <span className="muted">—</span>
+  const tone = c.state === 'approval' ? 'ask' : c.state === 'checking' ? 'checking' : c.outcome ? TONE[c.outcome] : 'staff'
+  return (
+    <span className={`rt-outcome is-${tone}`} title={caseNote(request)}>
+      <i aria-hidden="true" />
+      {words}
+    </span>
+  )
+}
 
 /** `loading`: the saved requests are on their way; their rows shimmer meanwhile. */
 export default function RequestTable({ requests, loading = false }: { requests: AssistedRequest[]; loading?: boolean }) {
@@ -16,7 +32,7 @@ export default function RequestTable({ requests, loading = false }: { requests: 
             {[0, 1, 2, 3].map((i) => (
               <tr key={i}>
                 {[0, 1, 2, 3, 4, 5].map((j) => (
-                  <td key={j}><span className={`shimmer shimmer-line${j === 0 || j === 3 ? ' is-short' : ''}`} /></td>
+                  <td key={j} className={j > 3 ? 'col-low' : undefined}><span className={`shimmer shimmer-line${j === 0 || j === 3 ? ' is-short' : ''}`} /></td>
                 ))}
               </tr>
             ))}
@@ -32,12 +48,14 @@ export default function RequestTable({ requests, loading = false }: { requests: 
         <thead>
           <tr>
             <th scope="col">Draft ID</th>
-            <th scope="col">What happened</th>
+            <th scope="col" className="col-low">What happened</th>
             <th scope="col">Amount</th>
             <th scope="col">Status</th>
-            {branches && <th scope="col">Branch</th>}
-            <th scope="col">Staff</th>
-            <th scope="col">Started</th>
+            <th scope="col">Outcome</th>
+            <th scope="col" className="col-low">Ticket</th>
+            {branches && <th scope="col" className="col-low">Branch</th>}
+            <th scope="col" className="col-low">Staff</th>
+            <th scope="col" className="col-low">Started</th>
           </tr>
         </thead>
         <tbody>
@@ -50,13 +68,15 @@ export default function RequestTable({ requests, loading = false }: { requests: 
                 </button>
                 {r.example && <span className="tag-example" title="A synthetic example: not a real customer, and not saved">Example</span>}
               </td>
-              <td>{r.values.complaintType?.value ?? <span className="muted">Not yet known</span>}</td>
+              <td className="col-low">{r.values.complaintType?.value ?? <span className="muted">Not yet known</span>}</td>
               <td>{r.values.amount ? formatMoney(r.values.amount.value) : '—'}</td>
               <td><RequestBadge request={r} /></td>
-              {branches && <td>{r.branch}</td>}
+              <td><Outcome request={r} /></td>
+              <td className="col-low">{r.caseFile?.ticket ? <span className="mono-ref">{r.caseFile.ticket}</span> : <span className="muted">—</span>}</td>
+              {branches && <td className="col-low">{r.branch}</td>}
               {/* From the kiosk: the staff member the customer chose (the kiosk's own sign-in started it). */}
-              <td>{r.channel === 'kiosk' ? <>{r.assignedTo ?? 'Anyone available'} <span className="tag-kiosk">Kiosk</span></> : r.staffName}</td>
-              <td>{formatTime(r.createdAt)}</td>
+              <td className="col-low">{r.channel === 'kiosk' ? <>{r.assignedTo ?? 'Anyone available'} <span className="tag-kiosk">Kiosk</span></> : r.staffName}</td>
+              <td className="col-low">{formatTime(r.createdAt)}</td>
             </tr>
           ))}
         </tbody>

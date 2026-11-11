@@ -3,7 +3,7 @@
 // the NIBSS payment network, its card system, its complaints system); the demo uses a pretend bank
 // with made-up accounts (pretendBank.ts). Nothing here is a real bank.
 
-import type { NetworkStatus } from '../../types'
+import type { NetworkStatus } from '../../types.ts'
 
 /** A customer's account, as the bank's core system shows it. */
 export type Account = {
