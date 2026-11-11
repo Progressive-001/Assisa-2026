@@ -1,0 +1,668 @@
+/* A request's own page: the customer's name as the title, the decision pinned at the top, the case
+   as a story with its details, the checks beside it, and the record folded away. Also the decision
+   bar's calmer look, the desk's two steps and the list of details. */
+
+/* Header */
+.rq-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 4px 0;
+  font-size: 14px;
+  color: var(--color-fog);
+  transition: color 140ms ease;
+}
+.rq-back:hover {
+  color: var(--color-paper);
+}
+.rq-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 28px;
+}
+.rq-head .ib-avatar {
+  width: 56px;
+  height: 56px;
+  font-size: 22px;
+}
+.rq-head .ib-avatar svg {
+  width: 26px;
+  height: 26px;
+}
+.rq-title h1 {
+  margin: 0 0 6px;
+  font-size: 30px;
+}
+.rq-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 6px;
+  font-size: 13.5px;
+  color: var(--color-fog);
+}
+.rq-meta > :not(.ib-chip) + :not(.ib-chip)::before {
+  content: "·";
+  margin: 0 9px;
+  color: var(--color-ash);
+}
+.rq-meta .mono-ref {
+  font-size: 12.5px;
+}
+.rq-meta .ib-chip {
+  margin-left: 14px;
+}
+.rq-ticket {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-mist);
+}
+.rq-example {
+  margin-top: 8px;
+  color: var(--color-fog);
+}
+.rq-example .ib-tag {
+  margin-right: 6px;
+}
+
+/* Copy the ticket: an icon, named on hover or focus */
+.rq-copy {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--color-fog);
+  transition: background 140ms ease, color 140ms ease;
+}
+.rq-copy:hover {
+  color: var(--color-paper);
+  background: var(--overlay-1);
+}
+.rq-copy.is-copied {
+  color: var(--color-pulse-green);
+}
+.rq-copy svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rq-copy::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  top: calc(100% + 8px);
+  width: max-content;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  color: var(--color-paper);
+  background: var(--color-obsidian);
+  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-graphite);
+  opacity: 0;
+  translate: -50% -4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.rq-copy:hover::after,
+.rq-copy:focus-visible::after,
+.rq-copy.is-copied::after {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* The page: the story, and the checks beside it */
+.rq-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  align-items: start;
+  gap: 56px;
+}
+.rq-main {
+  display: grid;
+  gap: 44px;
+  min-width: 0;
+}
+.rq-section h2,
+.rq-side-block h2 {
+  margin-bottom: 16px;
+  font-size: 17px;
+}
+.rq-draft {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.rq-side {
+  position: sticky;
+  top: 24px;
+  min-width: 0;
+}
+.rq-missing {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 96px 16px;
+  text-align: center;
+}
+
+/* Checks: a short list */
+.rq-checks {
+  list-style: none;
+}
+.rq-checks li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 11px 0;
+  box-shadow: inset 0 1px 0 var(--color-graphite);
+}
+.rq-checks li:first-child {
+  padding-top: 0;
+  box-shadow: none;
+}
+.rq-tick {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 590;
+  color: var(--color-ash);
+  box-shadow: inset 0 0 0 1.5px var(--color-smoke);
+}
+.rq-checks li.is-ok .rq-tick {
+  color: var(--color-pulse-green);
+  background: color-mix(in srgb, var(--color-pulse-green) 14%, transparent);
+  box-shadow: none;
+}
+.rq-check-k {
+  font-size: 12.5px;
+  color: var(--color-fog);
+}
+.rq-check-v {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: 14px;
+  color: var(--color-paper);
+}
+.rq-check-v small {
+  font-size: 11.5px;
+  color: var(--color-ash);
+}
+
+/* The details: label above value, two columns where there's room */
+.fl {
+  display: grid;
+  column-gap: 40px;
+}
+.fl-row {
+  display: grid;
+  gap: 2px;
+  padding: 11px 0;
+  box-shadow: inset 0 1px 0 var(--color-graphite);
+}
+.fl-row:first-child {
+  box-shadow: none;
+}
+.fl dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--color-fog);
+}
+.fl-crit {
+  width: 5px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--color-fog);
+  opacity: 0.8;
+}
+.fl dd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 14px;
+  min-width: 0;
+}
+.fl-v {
+  min-width: 0;
+  font-size: 14.5px;
+  color: var(--color-paper);
+  overflow-wrap: anywhere;
+}
+.fl-v.is-empty {
+  color: var(--color-ash);
+}
+.fl-row.is-long dd {
+  flex-direction: column;
+}
+.fl-row.is-long .fl-v {
+  max-width: 64ch;
+  line-height: 1.55;
+}
+.fl-src {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--color-ash);
+  white-space: nowrap;
+}
+@media (min-width: 640px) and (max-width: 980px), (min-width: 1180px) {
+  .fl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fl-row:nth-child(2) {
+    box-shadow: none;
+  }
+  .fl-row.is-long {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The record: clean disclosure rows with counts */
+.rq-folds {
+  box-shadow: inset 0 1px 0 var(--color-graphite);
+}
+.rq-fold {
+  box-shadow: inset 0 -1px 0 var(--color-graphite);
+}
+.rq-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 6px;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 510;
+  color: var(--color-paper);
+  cursor: pointer;
+}
+.rq-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.rq-fold > summary::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-right: 1.5px solid var(--color-fog);
+  border-bottom: 1.5px solid var(--color-fog);
+  rotate: 45deg;
+  translate: 0 -2px;
+  transition: rotate 160ms ease, translate 160ms ease;
+}
+.rq-fold[open] > summary::after {
+  rotate: 225deg;
+  translate: 0 2px;
+}
+.rq-fold > summary:hover::after {
+  border-color: var(--color-paper);
+}
+.rq-fold-count {
+  min-width: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-pills);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-fog);
+  background: var(--overlay-2);
+}
+.rq-fold > :not(summary) {
+  margin: 0 6px;
+}
+.rq-fold[open] {
+  padding-bottom: 20px;
+}
+.rq-fold .transcript {
+  margin-top: 12px;
+}
+.rq-fold .history-note {
+  margin-bottom: 12px;
+}
+
+/* The audit trail and the history: when, what, who */
+.rq-log {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+.rq-log li {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  column-gap: 16px;
+}
+.rq-log time {
+  grid-row: span 2;
+  padding-top: 1px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ash);
+}
+.rq-log b {
+  font-size: 14px;
+  font-weight: 510;
+  color: var(--color-paper);
+}
+.rq-log li > span:last-child {
+  font-size: 13px;
+  color: var(--color-fog);
+}
+.rq-log .history-skeleton {
+  display: grid;
+  gap: 7px;
+}
+
+/* The decision bar: one surface, an amber edge, the one lime button */
+.db {
+  gap: 12px 24px;
+  padding: 16px 18px 16px 22px;
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-lift), inset 3px 0 0 var(--ink-amber);
+}
+.db.is-sticky {
+  box-shadow: var(--shadow-float), var(--shadow-lift), inset 3px 0 0 var(--ink-amber);
+}
+.rq .db {
+  margin-bottom: 32px;
+}
+.db.is-asking {
+  box-shadow: var(--shadow-float), var(--shadow-lift), inset 3px 0 0 var(--ink-amber);
+}
+.db.is-done {
+  box-shadow: var(--shadow-lift), inset 3px 0 0 var(--color-pulse-green);
+}
+.db-mark {
+  width: 40px;
+  height: 40px;
+  background: color-mix(in srgb, var(--color-amber) 12%, transparent);
+  box-shadow: none;
+}
+.db.is-done .db-mark {
+  box-shadow: none;
+}
+.db-k {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 510;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-amber);
+}
+.db-v {
+  font-size: 19px;
+}
+/* Waiting for the ID check: Approve steps back, so the desk's own step leads */
+.db-actions .primary:disabled {
+  color: var(--color-fog);
+  background: var(--color-graphite);
+  opacity: 1;
+}
+.db-actions .secondary {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.db-actions .secondary:hover:not(:disabled) {
+  background: var(--overlay-1);
+}
+.db-icon {
+  background: none;
+  box-shadow: none;
+}
+.db-icon:hover {
+  background: var(--overlay-1);
+}
+.db-note,
+.db-refusal {
+  color: var(--ink-amber);
+  background: color-mix(in srgb, var(--color-amber) 9%, transparent);
+  box-shadow: none;
+}
+.case-panel .db {
+  margin-bottom: 0;
+  box-shadow: inset 3px 0 0 var(--ink-amber);
+  background: var(--overlay-1);
+}
+
+/* At the desk: a kiosk form's two steps */
+.dk {
+  margin-bottom: 40px;
+  padding: 22px 24px 24px 26px;
+  border-radius: var(--radius-cards);
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-lift), inset 3px 0 0 var(--ink-amber);
+}
+.dk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 32px;
+}
+.dk-lead {
+  margin-top: 3px;
+  font-size: 14.5px;
+  color: var(--color-fog);
+}
+.dk-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+}
+.dk-facts dt {
+  font-size: 12px;
+  color: var(--color-ash);
+}
+.dk-facts dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--color-paper);
+}
+.dk-take {
+  min-height: 30px;
+}
+.dk-steps {
+  list-style: none;
+  display: grid;
+  margin-top: 22px;
+  padding-top: 22px;
+  box-shadow: inset 0 1px 0 var(--color-graphite);
+}
+.dk-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 16px;
+  padding-bottom: 24px;
+}
+.dk-step:last-child {
+  padding-bottom: 0;
+}
+/* The line joining the two steps */
+.dk-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 40px;
+  bottom: 6px;
+  width: 1.5px;
+  border-radius: 2px;
+  background: var(--color-graphite);
+}
+.dk-num {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 590;
+  color: var(--color-ash);
+  box-shadow: inset 0 0 0 1.5px var(--color-smoke);
+}
+.dk-step.is-now .dk-num {
+  color: var(--color-paper);
+  box-shadow: inset 0 0 0 1.5px var(--color-paper);
+}
+.dk-step.is-done .dk-num {
+  color: var(--color-pulse-green);
+  background: color-mix(in srgb, var(--color-pulse-green) 14%, transparent);
+  box-shadow: none;
+}
+.dk-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 5px;
+}
+.dk-step:not(.is-now):not(.is-done) .dk-body h3 {
+  color: var(--color-fog);
+}
+.dk-ok {
+  font-size: 14px;
+  color: var(--color-mist);
+}
+.dk-alert {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--color-bone);
+  background: color-mix(in srgb, var(--color-amber) 10%, transparent);
+}
+.dk-alert.is-stop {
+  background: color-mix(in srgb, var(--color-coral-red) 10%, transparent);
+}
+.dk-body .case-panel {
+  gap: 14px;
+}
+/* Still at the kiosk: a calm note while the customer fills it in */
+.dk-wait {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: var(--shadow-lift), inset 3px 0 0 var(--color-signal-teal);
+}
+.dk-wait p {
+  font-size: 15px;
+  color: var(--color-mist);
+}
+.dk-wait b {
+  font-weight: 510;
+  color: var(--color-paper);
+}
+.dk-pulse {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--color-signal-teal);
+  animation: idq-beat 2.4s ease-in-out infinite;
+}
+
+@media (max-width: 980px) {
+  .rq-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 44px;
+  }
+  .rq-side {
+    position: static;
+  }
+}
+@media (min-width: 641px) and (max-width: 980px) {
+  .rq-checks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+  }
+  .rq-checks li:nth-child(2) {
+    padding-top: 0;
+    box-shadow: none;
+  }
+}
+@media (max-width: 640px) {
+  .rq-back {
+    margin-bottom: 14px;
+  }
+  .rq-head {
+    align-items: start;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .rq-head .ib-avatar {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+  .rq-title h1 {
+    font-size: 26px;
+  }
+  .rq-meta {
+    column-gap: 12px;
+  }
+  .rq-meta > :not(.ib-chip) + :not(.ib-chip)::before {
+    content: none;
+  }
+  .rq-meta .ib-chip {
+    margin-left: 0;
+  }
+  .rq-log li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rq-log time {
+    grid-row: auto;
+  }
+  .db {
+    padding: 14px 14px 14px 18px;
+  }
+  .rq .db {
+    margin-bottom: 24px;
+  }
+  .dk {
+    padding: 18px 16px 18px 20px;
+  }
+  .dk-step {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .dk-num {
+    width: 28px;
+    height: 28px;
+  }
+  .dk-step:not(:last-child)::before {
+    left: 13px;
+    top: 36px;
+  }
+  .dk-body .send-row button {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dk-pulse {
+    animation: none;
+  }
+}

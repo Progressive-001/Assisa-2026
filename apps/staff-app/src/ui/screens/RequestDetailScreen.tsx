@@ -1,136 +1,209 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import FieldList from '../molecules/FieldList'
 import SendPanel from '../organisms/SendPanel'
-import RequestBadge from '../atoms/RequestBadge'
 import DeskPanel from '../organisms/DeskPanel'
-import { DESK_STAGE, deskStage } from '../../features/kiosk/desk'
 import { formOf } from '../../data/forms'
-import { formatDateTime, STATUS } from '../../lib/format'
+import { formatDateTime } from '../../lib/format'
 import { useStore } from '../../app/store'
 import RequestHistory from '../organisms/RequestHistory'
 import CasePanel from '../organisms/CasePanel'
 import { CaseDecision } from '../molecules/DecisionBar'
+import { copyText } from '../../lib/copyText'
 import { PinnedDecision } from '../molecules/decisionFlow'
+import { Avatar, RowChip } from '../organisms/RequestTable'
+import { chipOf, shortName } from '../../features/case/caseView'
+import type { AssistedRequest } from '../../types'
 
 const IDENTITY = {
   'not-checked': 'Not checked',
-  verified: 'Verified by the bank’s own check',
-  'needs-review': 'Verified, but the customer disputes the name on record: staff to review',
-  'not-verified': 'Not verified by the bank’s check',
-  unavailable: 'Bank check unavailable',
+  verified: 'Verified',
+  'needs-review': 'Verified · name to review',
+  'not-verified': 'Not verified',
+  unavailable: 'Check unavailable',
 }
-const NOTICE = { 'voice-or-text': 'Speak or type', 'text-touch': 'Type or tap only', 'staff-assisted': 'Staff fills it in with them' }
+const NOTICE = { 'voice-or-text': 'Speak or type', 'text-touch': 'Type or tap', 'staff-assisted': 'Staff fills it in' }
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+/** The ticket, with a copy button named on hover. */
+function Ticket({ ticket }: { ticket: string }) {
+  const [copied, setCopied] = useState(false)
+  const timer = useRef(0)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const copy = async () => {
+    try {
+      await copyText(ticket)
+      setCopied(true)
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => setCopied(false), 1800)
+    } catch {
+      setCopied(false)
+    }
+  }
+  return (
+    <span className="rq-ticket">
+      <span className="mono-ref">{ticket}</span>
+      <button type="button" className={`rq-copy${copied ? ' is-copied' : ''}`} onClick={copy} aria-label="Copy the ticket" data-tip={copied ? 'Copied' : 'Copy the ticket'}>
+        {copied ? (
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+        ) : (
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="8.5" y="8.5" width="11" height="11" rx="2.2" />
+            <path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8" />
+          </svg>
+        )}
+      </button>
+      <span className="sr-only" role="status">{copied ? 'Ticket copied' : ''}</span>
+    </span>
+  )
+}
+
+/** One check in the side list: a tick when it's settled, a dash when not. */
+function Check({ label, ok, children }: { label: string; ok: boolean; children: ReactNode }) {
+  return (
+    <li className={ok ? 'is-ok' : ''}>
+      <span className="rq-tick" aria-hidden="true">{ok ? '✓' : '–'}</span>
+      <span className="rq-check-k">{label}</span>
+      <span className="rq-check-v">{children}</span>
+    </li>
+  )
+}
+
+function Checks({ request: r }: { request: AssistedRequest }) {
+  const confirmed = r.confirmedVersion !== null && r.confirmedVersion === r.version
+  const verified = r.identity.state === 'verified' || r.identity.state === 'needs-review'
+  return (
+    <section className="rq-side-block" aria-labelledby="rq-checks">
+      <h2 id="rq-checks">Checks</h2>
+      <ul className="rq-checks">
+        <Check label="Notice" ok={!!r.notice}>{r.notice ? NOTICE[r.notice.choice] : 'Not shown yet'}</Check>
+        <Check label="Identity" ok={verified}>
+          {IDENTITY[r.identity.state]}
+          {r.identity.ref && <small className="mono-ref">{r.identity.ref}</small>}
+        </Check>
+        <Check label="Confirmed" ok={confirmed}>{confirmed ? `Yes · version ${r.confirmedVersion}` : 'Not yet'}</Check>
+        <Check label="Hidden from Assisa" ok>{r.quarantined ? count(r.quarantined, 'value') : 'Nothing'}</Check>
+      </ul>
+    </section>
+  )
+}
 
 export default function RequestDetailScreen({ id }: { id: string }) {
   const { requests, go } = useStore()
+  const [saves, setSaves] = useState<number | undefined>()
   const request = requests.find((r) => r.id === id)
-  // A form from the kiosk on its way to the desk (until it is sent or the reference recorded).
-  // A complaint Assisa looked into stays here too: it is logged at once, then finished at the desk.
-  const desk = request?.channel === 'kiosk' && (request.status === 'draft' || request.status === 'printed' || !!request.caseFile) && request.phase !== 'closed'
   if (!request) {
     return (
-      <div className="panel">
-        <h2>Request not found</h2>
+      <div className="rq-missing">
+        <h1>Request not found</h1>
         <p className="muted">It may be from another branch, or the draft was discarded.</p>
-        <button type="button" className="link" onClick={() => go({ name: 'requests' })}>← Back to requests</button>
+        <button type="button" className="link" onClick={() => go({ name: 'requests' })}>← Requests</button>
       </div>
     )
   }
 
-  const stage = deskStage(request)
+  // A form from the kiosk on its way to the desk (until it is sent or the reference recorded).
+  // A complaint Assisa looked into stays here too: it is logged at once, then finished at the desk.
+  const desk = request.channel === 'kiosk' && (request.status === 'draft' || request.status === 'printed' || !!request.caseFile) && request.phase !== 'closed'
   // Waiting for a staff member's decision: it stays in sight at the top while the page scrolls.
   const deciding = request.caseFile?.state === 'approval'
+  const name = shortName(request)
+  const ticket = request.caseFile?.ticket ?? request.reference
 
   return (
     <PinnedDecision.Provider value={deciding}>
-      <button type="button" className="link back" onClick={() => go({ name: 'requests' })}>← Requests</button>
-      <header className="top">
-        <div>
-          <p className="mono">{formOf(request).name.toUpperCase()} · {request.branch.toUpperCase()}</p>
-          <h1 className="h-ref">{request.id}</h1>
-          <p className="muted">{stage ? DESK_STAGE[stage].hint : STATUS[request.status].hint}</p>
-          {request.example && <p className="small example-note"><span className="tag-example">Example</span> Synthetic, to show how the console works. Changes to it aren’t saved.</p>}
-        </div>
-        <RequestBadge request={request} />
-      </header>
+      <div className="rq">
+        <button type="button" className="rq-back" onClick={() => go({ name: 'requests' })}>← Requests</button>
+        <header className="rq-head">
+          <Avatar request={request} />
+          <div className="rq-title">
+            <h1>{name || 'No name yet'}</h1>
+            <p className="rq-meta">
+              <span>{formOf(request).name}</span>
+              <span>{request.branch}</span>
+              <span className="mono-ref">{request.id}</span>
+              {ticket && <Ticket ticket={ticket} />}
+              <RowChip chip={chipOf(request)} />
+            </p>
+            {request.example && <p className="rq-example small"><span className="ib-tag">Example</span> Made up to show the console. Changes aren’t saved.</p>}
+          </div>
+        </header>
 
-      {deciding && <CaseDecision request={request} />}
+        {deciding && <CaseDecision request={request} />}
 
-      {/* What to do comes first: check the customer's ID, then print. */}
-      {desk && <DeskPanel id={request.id} />}
+        {/* What to do comes first: check the customer's ID, then print. */}
+        {desk && <DeskPanel id={request.id} />}
 
-      <div className="detail">
-        <div className="detail-main">
-          {!desk && request.caseFile && <CasePanel request={request} />}
-          {!desk && !request.caseFile && (
-            <section className="panel">
-              <h2>Send and status</h2>
-              {request.status === 'draft' ? (
-                <>
-                  <p className="muted">This request is still a draft.</p>
-                  <button type="button" className="primary" onClick={() => go({ name: 'new', id: request.id })}>Continue the request</button>
-                </>
-              ) : (
-                <SendPanel request={request} />
-              )}
+        <div className="rq-body">
+          <div className="rq-main">
+            {!desk && request.caseFile && <CasePanel request={request} page />}
+            {!desk && !request.caseFile && (
+              <section className="rq-section" aria-labelledby="rq-send">
+                <h2 id="rq-send">Send</h2>
+                {request.status === 'draft' ? (
+                  <div className="rq-draft">
+                    <p className="muted">Still a draft.</p>
+                    <button type="button" className="primary" onClick={() => go({ name: 'new', id: request.id })}>Continue the request</button>
+                  </div>
+                ) : (
+                  <SendPanel request={request} />
+                )}
+              </section>
+            )}
+
+            <section className="rq-section" aria-labelledby="rq-details">
+              <h2 id="rq-details">Details</h2>
+              <FieldList request={request} />
             </section>
-          )}
 
-          <section className="panel">
-            <h2>What will be submitted</h2>
-            <FieldList request={request} />
-          </section>
+            {/* The record, folded away: the case and what to do come first. */}
+            <div className="rq-folds">
+              {request.chat.length > 0 && (
+                <details className="rq-fold">
+                  <summary>
+                    <span>Conversation</span>
+                    <span className="rq-fold-count">{request.chat.length}</span>
+                  </summary>
+                  <p className="small muted">As the customer saw it. Sensitive numbers were removed first.</p>
+                  <ol className="transcript">
+                    {request.chat.map((m) => (
+                      <li key={m.id} className={`t-${m.from}`}>
+                        <b>{m.from === 'assistant' ? 'Assisa' : 'Customer'}</b>
+                        <span>{m.text}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
+              <details className="rq-fold">
+                <summary>
+                  <span>Audit trail</span>
+                  <span className="rq-fold-count">{request.audit.length}</span>
+                </summary>
+                <ol className="rq-log">
+                  {[...request.audit].reverse().map((event, i) => (
+                    <li key={i}>
+                      <time>{formatDateTime(event.at)}</time>
+                      <b>{event.action}</b>
+                      <span>{event.actor}{event.detail ? ` · ${event.detail}` : ''}</span>
+                    </li>
+                  ))}
+                </ol>
+                {!request.audit.length && <p className="small muted">Nothing yet.</p>}
+              </details>
+              <details className="rq-fold">
+                <summary>
+                  <span>History</span>
+                  {saves !== undefined && <span className="rq-fold-count">{saves}</span>}
+                </summary>
+                <RequestHistory id={request.id} onCount={setSaves} />
+              </details>
+            </div>
+          </div>
 
-          {/* The record, folded away: the case and what to do come first. */}
-          {request.chat.length > 0 && (
-            <details className="panel fold">
-              <summary>
-                <h2>Conversation <span className="fold-count">{count(request.chat.length, 'message')}</span></h2>
-              </summary>
-              <p className="small muted">As shown to the customer. Sensitive numbers were removed before anything was processed.</p>
-              <ol className="transcript">
-                {request.chat.map((m) => (
-                  <li key={m.id} className={`t-${m.from}`}>
-                    <b>{m.from === 'assistant' ? 'Assisa' : 'Customer'}</b>
-                    <span>{m.text}</span>
-                  </li>
-                ))}
-              </ol>
-            </details>
-          )}
+          <aside className="rq-side">
+            <Checks request={request} />
+          </aside>
         </div>
-
-        <aside className="detail-side">
-          <section className="panel">
-            <h2>Checks</h2>
-            <dl className="facts">
-              <div><dt>Notice</dt><dd>{request.notice ? NOTICE[request.notice.choice] : 'Not shown yet'}</dd></div>
-              <div><dt>Identity</dt><dd>{IDENTITY[request.identity.state]}{request.identity.ref && <span className="mono-ref small"> {request.identity.ref}</span>}</dd></div>
-              <div><dt>Customer confirmed</dt><dd>{request.confirmedVersion !== null && request.confirmedVersion === request.version ? `Yes, version ${request.confirmedVersion}` : 'No'}</dd></div>
-              <div><dt>Hidden from Assisa</dt><dd>{request.quarantined ? `${request.quarantined} sensitive value${request.quarantined > 1 ? 's' : ''}` : 'None found'}</dd></div>
-            </dl>
-          </section>
-          <details className="panel fold">
-            <summary>
-              <h2>Audit trail <span className="fold-count">{count(request.audit.length, 'entry', 'entries')}</span></h2>
-            </summary>
-            <ol className="audit">
-              {[...request.audit].reverse().map((event, i) => (
-                <li key={i}>
-                  <span className="mono">{formatDateTime(event.at)}</span>
-                  <b>{event.action}</b>
-                  <span>{event.actor}{event.detail ? ` · ${event.detail}` : ''}</span>
-                </li>
-              ))}
-            </ol>
-          </details>
-          <details className="panel fold fold-history">
-            <summary>
-              <h2>History <span className="fold-count">who saved what, when</span></h2>
-            </summary>
-            <RequestHistory id={request.id} />
-          </details>
-        </aside>
       </div>
     </PinnedDecision.Provider>
   )

@@ -3,7 +3,7 @@
    One acid-lime primary action per view. Status is always word + colour.
 
    base/     themes, basics, buttons
-   console/  the staff console: shell, tables, inputs, smaller screens, Compare voices
+   console/  the staff console: shell (rail, top bar), dashboard, tables, inputs, smaller screens, Compare voices
    request/  an assisted request: the conversation, the live form, the printout
    guest/    the "Try the demo" space
    kiosk/    the branch kiosk on the banking hall wall
@@ -17,14 +17,17 @@
 @import "./console/shell.css"; /* Shell, panels, badges, table, inputs, alerts, request detail */
 @import "./console/saved.css"; /* Saving requests, loading shimmer, examples, a request's history */
 @import "./console/forms.css"; /* Forms: upload a blank form, check it, publish */
-@import "./console/desk.css"; /* Kiosk forms at the desk: Waiting for ID check, the two steps, On duty */
+@import "./console/desk.css"; /* Kiosk forms at the desk: the two steps, On duty */
+@import "./console/dashboard.css"; /* The dashboard: Needs you, Assisa today, Recent */
 @import "./request/conversation.css"; /* The conversation and the staff panel */
 @import "./request/complaint-form.css"; /* The bank complaint form, live on screen */
 @import "./request/print-sheet.css"; /* The printable A4 form */
 @import "./request/case.css"; /* After the form: the customer's case card and the staff member's case panel */
-@import "./console/approvals.css"; /* Needs your approval, the decision bar, the phone approval page, folded sections */
-@import "./console/responsive.css"; /* Smaller screens */
+@import "./console/approvals.css"; /* The decision bar, the phone approval page, folded sections */
+@import "./console/responsive.css"; /* Smaller screens: the rail becomes a tab bar on a phone */
 @import "./console/compare-voices.css"; /* Button arrows and Compare voices */
+@import "./console/inbox.css"; /* The requests list: led by the customer, its views and search */
+@import "./request/request-page.css"; /* A request's page, the decision bar's look, the desk's steps, its details */
 @import "./guest/layout.css"; /* Demo top bar, chat beside the form, end of demo */
 @import "./guest/welcome.css"; /* Welcome, Plan a trial, dropdowns */
 @import "./guest/small-screens.css"; /* Phones, scroll rails, desktop fit */
