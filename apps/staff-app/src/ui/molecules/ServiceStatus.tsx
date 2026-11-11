@@ -1,6 +1,7 @@
 import { useStoreValue } from '../../features/voice/modelStatus'
 import { useVoiceSettings } from '../../features/voice/settings'
-import { isResting, PROVIDER_NAMES, voiceState } from '../../features/voice/tts/cloudTts'
+import { canUse, isResting, PROVIDER_NAMES, voiceState } from '../../features/voice/tts/cloudTts'
+import { canBrowserSpeak } from '../../features/voice/tts/browserVoice'
 import { listeningPause, REFUSED_SHORT } from '../../features/voice/refusal'
 import { useAIStatus } from '../../features/assistant/interpret'
 
@@ -18,9 +19,12 @@ export default function ServiceStatus() {
 
   const lines: string[] = []
   if (settings.sound && service.configured) {
-    if (!service.configured[p]) lines.push(`Voice: the ${PROVIDER_NAMES[p]} voice isn’t set up on this laptop, so Assisa’s messages show as text.`)
-    else if (isResting(p)) lines.push(`Voice: ${p === 'openai' ? REFUSED_SHORT[service.refusal] : 'the free allowance is used up for now.'} Messages show as text; it’s tried again in a few minutes.`)
-    else if (service.lastFailed) lines.push('Voice: couldn’t reach the voice service for the last message, so it showed as text.')
+    // Who speaks instead: the other cloud voice, the free voice (the browser's own), or nobody.
+    const other = p === 'openai' ? 'gemini' : 'openai'
+    const instead = canUse(other) ? `the ${PROVIDER_NAMES[other]} voice speaks instead` : canBrowserSpeak ? 'the free voice (this browser’s own) speaks instead' : 'messages show as text'
+    if (!service.configured[p]) lines.push(`Voice: the ${PROVIDER_NAMES[p]} voice isn’t set up on this laptop, so ${instead}.`)
+    else if (isResting(p)) lines.push(`Voice: ${p === 'openai' ? REFUSED_SHORT[service.refusal] : 'the free allowance is used up for now.'} Until it’s tried again in a few minutes, ${instead}.`)
+    else if (service.lastFailed) lines.push(`Voice: couldn’t reach the voice service for the last message, so ${canBrowserSpeak ? 'the free voice said it' : 'it showed as text'}.`)
   }
   if (listening) {
     lines.push(`Listening: ${listening === 'not-set-up' ? 'OpenAI listening isn’t set up.' : REFUSED_SHORT[listening]} The browser’s listening stands in.`)

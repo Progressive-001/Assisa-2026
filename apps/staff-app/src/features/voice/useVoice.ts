@@ -11,12 +11,13 @@ import { pronunciationGuide } from '../language/nigerian'
 import { styleFor } from './tone'
 import { canUse, playSpeech, prepareSpeech, probeVoice, voiceState, type Provider } from './tts/cloudTts'
 import { stopPlayback } from './tts/player'
+import { canBrowserSpeak, freeVoiceSpeaking, speakFree, stopFreeVoice } from './tts/browserVoice'
 import type { VoiceSettings } from './types'
 
 // One hook for the assistant's voice and ears.
-// - Speaking: the chosen cloud voice (OpenAI or Gemini). There is no fallback voice: if it can't speak
-//   (not set up, offline, no credit or allowance left), the message is simply shown as text, and the
-//   chat says why.
+// - Speaking: the chosen cloud voice (OpenAI or Gemini); if it can't speak (not set up, offline, no
+//   credit or allowance left), the other one if it can, else the free voice (the browser's own: in
+//   Edge, Microsoft's Nigerian voices). Only with no voice at all is a message shown as text alone.
 // - Listening: OpenAI (accurate), the browser's speech service, or Whisper (private, on this laptop).
 
 export const canSpeak = typeof window !== 'undefined' && typeof AudioContext !== 'undefined'
@@ -72,10 +73,13 @@ export function useVoice() {
   const run = useRef(0) // bumps on every new speech or stop, so stale audio is ignored
   const pendingDone = useRef<(() => void) | null>(null) // the current speech's "finished" callback
   const stopEars = useRef<(() => void) | null>(null)
+  /** The microphone opened to let the customer cut in while Assisa talks (listenAlong). */
+  const alongEars = useRef<(() => void) | null>(null)
 
   const hush = useCallback(() => {
     run.current++
     stopPlayback()
+    stopFreeVoice()
     setSpeaking(false)
     // Whoever was waiting for this speech to end gets told now, so nothing stays stuck.
     const done = pendingDone.current
@@ -110,15 +114,29 @@ export function useVoice() {
       if (voiceState.get().configured === null) await probeVoice()
       if (run.current !== token) return
       const settings = getVoiceSettings()
-      if (!canUse(settings.provider)) return finished() // shown as text only
+      const said = speakable(text)
+
+      // The free voice: the browser's own. It plays outside this page, where the microphone's echo
+      // cancelling can't take it out, so the customer can't cut in on it: listening waits until she
+      // has finished her line.
+      const free = async () => {
+        if (!canBrowserSpeak) return finished() // shown as text only
+        if (alongEars.current && alongEars.current === stopEars.current) stopEars.current()
+        const result = await speakFree(said, () => run.current === token, begin)
+        if (result !== 'stopped') finished()
+      }
+
+      // The chosen voice, or the other cloud voice if only that one can speak now.
+      const provider = canUse(settings.provider) ? settings.provider : (['openai', 'gemini'] as const).find(canUse)
+      if (!provider) return free()
 
       // One clip per message, so the voice can carry its feeling across the whole message.
-      const said = speakable(text)
-      const get = () => prepareSpeech(settings.provider, said, styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []), options.language === 'pcm' ? 'pcm' : '')
+      const get = () => prepareSpeech(provider, said, styleFor(text), voiceFor(settings, provider), !!options.keep, pronunciationGuide(text, options.names ?? []), options.language === 'pcm' ? 'pcm' : '')
       const play = () => playSpeech(get(), () => run.current === token, begin, START_WAIT_MS, said.length / CHARS_PER_SECOND)
       let result = await play()
-      // A dropped connection: try once more before showing it as text only (never skip a line lightly).
-      if (result === 'failed' && run.current === token && !started && canUse(settings.provider)) result = await play()
+      // A dropped connection: try once more, then hand the line to the free voice (never skip a line lightly).
+      if (result === 'failed' && run.current === token && !started && canUse(provider)) result = await play()
+      if (result === 'failed' && run.current === token && !started) return free()
       if (result !== 'stopped') finished()
     },
     [hush],
@@ -225,7 +243,7 @@ export function useVoice() {
   const listenAlong = useCallback(
     (onFinal: OnHeard, hint: ListenOptions, along: Along) => {
       const toText = recordedListening(hint)
-      if (!toText || stopEars.current) return false
+      if (!toText || stopEars.current || freeVoiceSpeaking()) return false
       setError(null)
       setInterim('')
       listenRecorded(
@@ -238,6 +256,7 @@ export function useVoice() {
         hint.patient,
         along,
       )
+      alongEars.current = stopEars.current
       return true
     },
     [listenRecorded, recordedListening],
@@ -297,6 +316,7 @@ export function useVoice() {
     () => () => {
       run.current++
       stopPlayback()
+      stopFreeVoice()
       stopEars.current?.()
     },
     [],

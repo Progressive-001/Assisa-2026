@@ -19,9 +19,15 @@ function context() {
   return ctx
 }
 
+// A voice played outside this page (the browser's own speech) says how loud it is here.
+let outside: () => number = () => 0
+export function setOutsideLevel(level: () => number) {
+  outside = level
+}
+
 /** How loud Assisa's voice is right now: 0 (silent) to 1. */
 export function speakingLevel(): number {
-  if (!meter || !wave || !sources.length) return 0
+  if (!meter || !wave || !sources.length) return outside()
   meter.getFloatTimeDomainData(wave)
   let sum = 0
   for (let i = 0; i < wave.length; i++) sum += wave[i] * wave[i]
