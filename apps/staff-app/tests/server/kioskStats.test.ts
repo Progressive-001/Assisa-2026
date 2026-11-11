@@ -62,7 +62,7 @@ describe('the counts for each design', () => {
 
     const { A, B } = await kioskTotals(counters, LIVE)
     expect(A).toMatchObject({ started: 2, finished: 1, away: 1, over: 0, left: 0 })
-    expect(A.furthest).toMatchObject({ chat: 1, finish: 1, language: 0 })
+    expect(A.furthest).toMatchObject({ chat: 1, finish: 1, form: 0, staff: 0 })
     expect(A.awayAt.chat).toBe(1)
     expect(A.language).toEqual({ en: 1, pcm: 1 })
     expect(A.how).toEqual({ speak: 1, type: 1 })

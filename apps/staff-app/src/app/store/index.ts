@@ -50,7 +50,8 @@ export type Store = {
   /** A new request, on the complaint form or on a published form, in English or Nigerian Pidgin. */
   startRequest: (formId?: string, language?: 'en' | 'pcm') => void
   /** The kiosk: a customer's form, with what they chose on the kiosk's screens. Its id, or nothing.
-   *  `met`: Assisa already introduced herself (Design B). */
+   *  `staff`: who it goes to, known at the start only when one staff member is on duty (otherwise the
+   *  customer chooses at the end, set with `patch`). `met`: Assisa already introduced herself. */
   startKiosk: (choice: { formId?: string; language: 'en' | 'pcm'; choice: 'voice-or-text' | 'text-touch'; staff?: string; met?: boolean }) => string | undefined
   /** The kiosk: the customer finished or walked away; their form leaves the tablet. */
   wipe: (id: string) => void

@@ -123,14 +123,16 @@ function afterChoice(choice: NoticeChoice, atKiosk = false): Pick<Turn, 'say' | 
   return { say: [how, atKiosk ? L.kioskSafety : L.safety, L.askName], phase: 'name' }
 }
 
-/** The start at the branch kiosk: the customer already chose the form, the staff member attending to
- *  them and speak or type on the kiosk's screens, so Assisa greets them, names both, gives the
- *  safety notice (the kiosk's: the ID is checked at the desk) and asks their name. `met`: she
- *  already said who she is (Design B's welcome). */
-export function kioskStart(choice: 'voice-or-text' | 'text-touch', form: Workflow, staff?: string, met = false): Turn {
-  const next = afterChoice(choice, true)
-  const v = { form: formTitle(form), staff: staff || L.kioskAnyone }
-  return { say: [met ? L.kioskHelloAgain(v) : L.kioskHello(v), ...next.say], phase: next.phase, notice: choice }
+/** The start at the branch kiosk: the customer already chose the form on the kiosk's screens, so
+ *  Assisa greets them, names it, gives the safety notice (the kiosk's: the ID is checked at the desk)
+ *  and asks their name. Speaking is where it starts (typing is always there too, and she says so
+ *  once); typing only if the tablet can't listen. Who is attending to them is asked at the end.
+ *  `met`: she already said who she is on the screens. */
+export function kioskStart(choice: 'voice-or-text' | 'text-touch', form: Workflow, met = false): Turn {
+  const [how, ...rest] = afterChoice(choice, true).say
+  const v = { form: formTitle(form) }
+  const orType = choice === 'voice-or-text' ? [L.kioskOrType] : []
+  return { say: [met ? L.kioskHelloAgain(v) : L.kioskHello(v), how, ...orType, ...rest], phase: 'name', notice: choice }
 }
 
 /** After the name: the bank's identity check with the staff member, then the form. At the kiosk there

@@ -282,21 +282,18 @@ export const EN = {
   goodbye: (v: { to: string }) => `Thank you so much for your patience${v.to}. Have a lovely day!`,
 
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
-  /** The start at the kiosk: the customer chose the form and the staff member on its screens. */
-  kioskHello: (v: { form: string; staff: string }) => `Hello, I’m Assisa, the bank’s digital assistant. I’ll help you fill in your ${v.form} for ${v.staff}.`,
-  kioskAnyone: 'the next available staff member',
+  /** The start at the kiosk: the customer chose the form on its screens. */
+  kioskHello: (v: { form: string }) => `Hello, I’m Assisa, the bank’s digital assistant. I’ll help you fill in your ${v.form}.`,
   /** The safety notice at the kiosk: nobody is beside the customer; their ID is checked at the desk. */
   kioskSafety: 'Before we begin, never share your PIN, password, OTP, BVN or NIN with me. The staff member at the desk will check your ID afterwards.',
   /** At the kiosk, from the third message off the form: help is at the desk, not beside them. */
   kioskOffTopicStaff: 'If you need anything else, please ask at the desk.',
-  kioskConfirmed: (v: { to: string }) => `Thank you for confirming${v.to}. Your reference number is on the screen. Please take it to the desk with your ID.`,
+  /** Confirmed: who is attending to them is asked next, then the reference shows. */
+  kioskConfirmed: (v: { to: string }) => `Thank you for confirming${v.to}. Your form is ready.`,
   kioskWelcome: 'Need to fill a form?',
-  kioskTap: 'Tap to start',
   kioskPromiseTalk: 'Talk or type',
   kioskPromiseLanguage: 'In your language',
   kioskPromiseCleared: 'Cleared when you finish',
-  kioskLanguage: 'Choose your language',
-  kioskLanguageSub: 'Assisa will speak and write in it.',
   kioskSoon: 'Coming soon',
   kioskStaff: 'Who is attending to you today?',
   kioskStaffSub: 'Your form goes straight to them.',
@@ -306,17 +303,10 @@ export const EN = {
   kioskFormSub: 'Choose one. You can ask for anything else at the desk.',
   kioskPreview: 'This is the form you’ll fill in',
   kioskPreviewSub: 'Assisa asks you each question and writes your answers on it. You can watch it fill in as you go.',
-  kioskFillThis: 'Fill in this form',
   kioskChooseAnother: 'Choose another form',
   kioskChatTab: 'Chat',
   kioskFormTab: 'Your form',
-  kioskHow: 'How would you like to fill it?',
-  kioskSpeak: 'Speak',
-  kioskSpeakSub: 'Talk to Assisa',
-  kioskType: 'Type',
-  kioskTypeSub: 'Prefer privacy? Type instead.',
   kioskBack: 'Back',
-  kioskFor: 'For',
   kioskPrivate: 'Only you can see this. It is cleared as soon as you finish.',
   kioskReference: 'Your reference number',
   kioskGoTo: 'Please go to',
@@ -332,9 +322,6 @@ export const EN = {
   /** Design B (one conversation): the welcome is Assisa's own greeting, and she asks each choice. */
   kioskGood: (v: { partOfDay: 'morning' | 'afternoon' | 'evening' }) => `Good ${v.partOfDay}.`,
   kioskIAm: 'I’m Assisa.',
-  kioskBegin: 'Start',
-  kioskAskLanguage: 'Which language would you like?',
-  kioskAnyoneNoted: 'Alright. Your form will go to the first staff member who is free.',
   kioskFormHere: 'Here is your form. I’ll fill it in with you as we talk.',
   kioskFormBeside: 'It’s beside us, so you can watch it fill in.',
   kioskFormTapToSee: 'Tap “Form” at the top any time to see it fill in.',
@@ -352,13 +339,33 @@ export const EN = {
   kioskReady: 'Thank you. Your form is ready.',
   kioskHidden: 'Your answers are hidden now',
   /** The conversation's start in Design B: she already said who she is at the welcome. */
-  kioskHelloAgain: (v: { form: string; staff: string }) => `Alright. I’ll help you fill in your ${v.form} for ${v.staff}.`,
+  kioskHelloAgain: (v: { form: string }) => `Let’s fill in your ${v.form} together.`,
   /** The last screen, both designs: one tap. */
   kioskEasy: 'How easy was this?',
   kioskEasyYes: 'Easy',
   kioskEasyOkay: 'Okay',
   kioskEasyHard: 'Hard',
   kioskThanksRating: 'Thank you for telling us.',
+  /** Fewer taps, and every screen read aloud (both designs). The welcome: one tap picks the language
+   *  and starts, each button in its own language. */
+  kioskStartIn: 'Start in English',
+  /** Said once, in speaking mode: typing is always there too. */
+  kioskOrType: 'If you’d rather not speak out loud, just type your answers.',
+  /** Before the last choice, said aloud: "…, or a debit card". */
+  kioskOr: 'or',
+  kioskSayIt: 'You can say your choice, or tap it.',
+  kioskListening: 'Listening: say your choice, or tap it',
+  kioskNotCaught: 'Sorry, I didn’t catch that. Please say it again, or tap your choice.',
+  /** Design A's form preview, said by Assisa while it shows, before the conversation starts. */
+  kioskPreviewSaid: 'I’ll ask you each question and write your answers on it. You can watch it fill in as we go.',
+  kioskStarting: 'Starting your form',
+  /** The last screen, said aloud: never the reference itself, only where it is. */
+  kioskRefSaid: (v: { staff: string }) => `Your reference number is on the screen. Please go to ${v.staff} with your ID.`,
+  kioskRefSaidDesk: 'Your reference number is on the screen. Please go to the customer service desk with your ID.',
+  kioskSoundOn: 'Sound on',
+  kioskSoundOff: 'Sound off',
+  kioskSoundOnTip: 'Assisa reads the screen aloud. Tap to turn the sound off.',
+  kioskSoundOffTip: 'The sound is off. Tap to turn it back on.',
 
   /** The complaint form's questions in this language, by field. English uses the form's own wording
    *  (data/workflow.ts); an uploaded form always keeps the bank's wording. */

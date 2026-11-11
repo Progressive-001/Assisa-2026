@@ -244,9 +244,7 @@
   justify-items: center;
   gap: 24px;
   padding: 32px 24px;
-  border: 0;
   background: radial-gradient(120% 90% at 50% 0%, #fff 0%, var(--cust-surface) 60%);
-  color: inherit;
   text-align: center;
 }
 .kw-lang {
@@ -258,29 +256,12 @@
 }
 .kw-big {
   max-width: 16ch;
+  margin: 0;
   font-size: clamp(34px, 5vw, 60px);
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.03em;
   text-wrap: balance;
-}
-.kw-tap {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  padding: 18px 32px;
-  border-radius: 99px;
-  background: #08090a;
-  color: #fff;
-  font-size: 21px;
-  font-weight: 600;
-}
-.kw-tap i {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--cust-primary);
-  animation: kioskBlink 1.6s ease-in-out infinite;
 }
 .kw-promise {
   display: flex;
@@ -299,11 +280,6 @@
   border-radius: 50%;
   background: #2bb5a3;
   vertical-align: middle;
-}
-@keyframes kioskBlink {
-  50% {
-    opacity: 0.3;
-  }
 }
 
 /* ── The conversation ────────────────────────────────────── */
@@ -330,7 +306,7 @@
   border-radius: 0;
   box-shadow: none;
 }
-/* Beside the conversation: who it is for, then the real form filling in. */
+/* Beside the conversation: which form it is, then the real form filling in. */
 .kiosk-side {
   min-width: 0;
   min-height: 0;
@@ -354,10 +330,9 @@
   display: grid;
   font-size: 17px;
 }
-.ks-head .kc-initials {
+.ks-head .kc-glyph {
   width: 42px;
   height: 42px;
-  font-size: 15px;
 }
 .ks-label {
   font-family: var(--font-mono);
@@ -653,9 +628,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .kw-tap i {
-    animation: none;
-  }
   .kiosk-card {
     transition: none;
   }

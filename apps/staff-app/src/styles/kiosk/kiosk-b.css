@@ -97,7 +97,6 @@
   align-content: center;
   padding: 16px var(--kb-pad) 40px;
   background: radial-gradient(90% 80% at 15% 30%, #fff 0%, var(--cust-surface) 70%);
-  cursor: pointer;
 }
 .kb-wcol {
   width: 100%;
