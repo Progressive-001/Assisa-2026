@@ -66,6 +66,15 @@
   color: var(--accent-ink);
   background: rgba(228, 242, 34, 0.08);
 }
+/* Built, not yet proven: an open ring rather than a full dot */
+.lang-status.is-testing {
+  color: var(--color-mist);
+  background: rgb(var(--ov) / 0.08);
+}
+.lang-status.is-testing::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
 .mode-p {
   margin-bottom: 20px;
 }
