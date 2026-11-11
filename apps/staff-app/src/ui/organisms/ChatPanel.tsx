@@ -7,6 +7,7 @@ import VoiceAudition from './VoiceAudition'
 import GuestAvatar from '../atoms/GuestAvatar'
 import ScrollRail from '../atoms/ScrollRail'
 import VoiceSettings from './VoiceSettings'
+import CaseCard from '../molecules/CaseCard'
 import { awaitingCustomer, heardNothing, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
 import { isGuest } from '../../features/guest/guest'
 import { isKiosk } from '../../features/kiosk/kiosk'
@@ -458,7 +459,20 @@ export default function ChatPanel({ request, locked = false, outbox, lead }: {
             </>
           ),
         }
-      : { key: String(m.id), from: m.from, body: m.text },
+      : m.caseCard && request.caseFile
+        ? {
+            // Assisa looks into the complaint: her line, then the case card, live, under it.
+            key: String(m.id),
+            from: 'assistant',
+            className: 'msg-card msg-case',
+            body: (
+              <>
+                <p className="case-lead">{m.text}</p>
+                <CaseCard request={request} />
+              </>
+            ),
+          }
+        : { key: String(m.id), from: m.from, body: m.text },
   )
   if (request.pending) lines.push({ key: 'pending', from: 'customer', body: request.pending })
   if (typing || request.pending) lines.push({ key: 'typing', from: 'assistant', className: 'msg-typing', label: 'Assisa is typing', body: <><i /><i /><i /></> })
@@ -475,7 +489,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead }: {
           <span className="chat-avatar" aria-hidden="true">A</span>
           <div>
             <b>Assisa assistant</b>
-            <span>{voice.speaking ? 'Speaking…' : typing || request.pending ? 'Typing…' : voice.listening ? 'Listening…' : isComplaint(formOf(request)) ? 'Here to help with your complaint' : 'Here to help you fill in your form'}</span>
+            <span>{voice.speaking ? 'Speaking…' : typing || request.pending ? 'Typing…' : voice.listening ? 'Listening…' : request.caseFile?.state === 'checking' ? T.caseTitle : isComplaint(formOf(request)) ? 'Here to help with your complaint' : 'Here to help you fill in your form'}</span>
           </div>
         </div>
         {/* At the kiosk the sound button is in the kiosk's own top bar (one, not two). */}

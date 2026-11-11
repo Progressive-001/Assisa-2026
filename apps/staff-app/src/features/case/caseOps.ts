@@ -1,0 +1,102 @@
+// Pure updates to a request as Assisa looks into it (features/resolve): the case card in the
+// conversation, the case file, the audit trail, and what she says. The store applies them inside
+// `speaking(request.language, …)`, so every line is in the conversation's own language.
+
+import type { AssistedRequest, CaseFile } from '../../types'
+import { callName } from '../assistant/agent'
+import { lines as L } from '../language/lines'
+import { addAudit, addMessages } from '../request/requestOps'
+import { maskNumbers, naira, outcomeLine, unverifiedAtKiosk } from './caseWords'
+
+/** Who does it, in the audit trail. */
+export const CASE_ACTOR = 'Assisa'
+
+/** ", Kehinde", or nothing when the name isn't known. */
+const toOf = (r: AssistedRequest) => {
+  const name = callName(r.values)
+  return name ? `, ${name}` : ''
+}
+
+/** She starts: the line with the case card under it, and an empty case file at once (so it can't be
+ *  started twice, here or on another screen). */
+export function startCase(r: AssistedRequest, now = Date.now()): AssistedRequest {
+  if (r.caseFile) return r
+  const said = addMessages(r, 'assistant', [r.channel === 'kiosk' ? L.caseStartKiosk : L.caseStart])
+  const card = { ...said.chat[said.chat.length - 1], caseCard: true }
+  const next = { ...said, chat: [...said.chat.slice(0, -1), card], caseFile: { state: 'checking' as const, checks: [], startedAt: now } }
+  return addAudit(next, CASE_ACTOR, 'Started looking into the complaint', 'In the bank’s systems (pretend bank in the demo)')
+}
+
+/** A check that has just finished, in the audit trail's words. */
+function checkAction(c: CaseFile, i: number): string {
+  const check = c.checks[i]
+  const ok = check.state === 'done'
+  switch (check.kind) {
+    case 'account':
+      return ok ? 'Found the account' : 'Account not found'
+    case 'statement':
+      return ok ? 'Found the transaction' : 'Transaction not found on the statement'
+    case 'network':
+      if (c.checks.slice(0, i).some((k) => k.kind === 'network')) return ok ? 'Raised a dispute with the other bank' : 'Couldn’t raise a dispute'
+      return ok ? 'Payment network answered' : 'No clear answer from the payment network'
+    case 'atm-log':
+      return ok ? 'Read the ATM journal' : 'ATM journal: cash given out'
+    case 'duplicate':
+      return ok ? 'Found the duplicate debit' : 'No clear duplicate'
+    case 'card':
+      return ok ? 'Blocked the card' : 'Couldn’t block the card'
+    case 'refund':
+      if (!ok) return 'The refund didn’t go through'
+      return c.action?.approvedBy ? 'Paid the refund back' : 'Reversed the duplicate'
+    case 'ticket':
+      return ok ? 'Opened a complaint ticket' : 'Couldn’t open a complaint ticket'
+  }
+}
+
+/** The case file as it now stands (one step of `investigate`, or an approval): each check that has
+ *  finished goes in the audit trail; the ticket makes it submitted (the complaints system
+ *  acknowledged it); and once it is known how it ends, Assisa says so. At the kiosk, before the ID
+ *  check, she only says it will be ready at the desk. */
+export function applyCase(r: AssistedRequest, c: CaseFile, now = Date.now()): AssistedRequest {
+  const before = r.caseFile
+  let next: AssistedRequest = { ...r, caseFile: c }
+  c.checks.forEach((check, i) => {
+    const was = before?.checks[i]
+    if (check.state === 'checking' || (was && was.kind === check.kind && was.state === check.state)) return
+    next = addAudit(next, CASE_ACTOR, checkAction(c, i), check.fact ? maskNumbers(check.fact) : undefined)
+  })
+  if (c.ticket && !before?.ticket) {
+    next = addAudit({ ...next, status: 'submitted', reference: c.ticket, referenceSource: 'sandbox' }, 'Complaints system (pretend bank)', 'Acknowledged', `Ticket ${c.ticket}`)
+  }
+  if (c.outcome && !before?.outcome && c.state !== 'checking') {
+    if (c.state === 'approval') next = addAudit(next, CASE_ACTOR, 'Prepared a refund for approval', naira(c.action?.amount ?? c.txn?.amount ?? 0))
+    if (c.state === 'staff') next = addAudit(next, CASE_ACTOR, 'Handed to a staff member', c.reason ? maskNumbers(c.reason) : undefined)
+    next = addMessages(next, 'assistant', [unverifiedAtKiosk(r) ? L.caseSayAtDesk({ to: toOf(r) }) : outcomeLine(c, toOf(r), now, L)])
+  }
+  return next
+}
+
+/** A staff member approved the refund: the bank's answer, in the audit trail and in her words. */
+export function applyApproval(r: AssistedRequest, c: CaseFile, by: string): AssistedRequest {
+  let next = applyCase(r, c)
+  const paid = c.state === 'done' && c.outcome === 'refunded'
+  const amount = naira(c.action?.amount ?? c.txn?.amount ?? 0)
+  next = addAudit(next, by, paid ? 'Approved the refund' : 'Tried to approve the refund', paid ? `${amount}${c.action?.ref ? ` · ${c.action.ref}` : ''}` : 'The bank’s system didn’t answer: safe to try again, it never pays twice')
+  return paid ? addMessages(next, 'assistant', [L.caseSayApproved({ to: toOf(r), amount })]) : next
+}
+
+/** A staff member chose to handle it themselves: nothing is paid, and she says so. */
+export function applyDecline(r: AssistedRequest, c: CaseFile, by: string): AssistedRequest {
+  const next = addAudit({ ...r, caseFile: c }, by, 'Chose to handle it', 'The refund Assisa prepared was not paid')
+  const to = toOf(r)
+  return addMessages(next, 'assistant', [c.ticket ? L.caseSayStaffTakes({ to, ticket: c.ticket }) : L.caseSayStaffNoTicket({ to })])
+}
+
+/** The checks stopped (something failed on the way): a staff member takes over, and she says so. */
+export function caseStopped(r: AssistedRequest, now = Date.now()): AssistedRequest {
+  const was = r.caseFile ?? { state: 'checking' as const, checks: [], startedAt: now }
+  if (was.state !== 'checking') return r
+  const c: CaseFile = { ...was, state: 'staff', outcome: 'with-staff', reason: 'Assisa couldn’t finish looking into it: a staff member takes over', doneAt: now }
+  const next = addAudit({ ...r, caseFile: c }, CASE_ACTOR, 'Stopped looking into the complaint', 'Handed to a staff member')
+  return addMessages(next, 'assistant', [c.ticket ? L.caseSayWithStaff({ to: toOf(r), ticket: c.ticket }) : L.caseSayStaffNoTicket({ to: toOf(r) })])
+}

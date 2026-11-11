@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../../app/store'
 import { formOf } from '../../data/forms'
-import { firstName, idQueue, type QueueRow } from '../../features/kiosk/desk'
+import { caseNote, firstName, idQueue, type QueueRow } from '../../features/kiosk/desk'
 import { formatTime } from '../../lib/format'
 import RequestBadge from '../atoms/RequestBadge'
 
@@ -37,7 +37,7 @@ export default function IdQueue() {
             Waiting for ID check
             <span className="idq-count" aria-label={`${rows.length} waiting`}>{rows.length}</span>
           </h2>
-          <p>Customers who filled a form at the kiosk. Check their ID, then print the form for them to sign.</p>
+          <p>Customers who filled a form at the kiosk. Check their ID, then print the form for them to sign. For a complaint, Assisa has already looked into it, so it’s ready when they reach you.</p>
         </div>
         <span className="idq-live" title="New forms from the kiosk appear here by themselves, every 20 seconds">
           <i aria-hidden="true" />
@@ -52,6 +52,7 @@ export default function IdQueue() {
           {rows.map((row, i) => {
             const r = row.request
             const name = firstName(r)
+            const note = caseNote(r)
             return (
               <li key={r.id} className={`idq-row is-${row.group}`}>
                 <span className="idq-avatar" aria-hidden="true">{name ? name[0].toUpperCase() : '?'}</span>
@@ -65,6 +66,13 @@ export default function IdQueue() {
                     <span aria-hidden="true">·</span>
                     <span>{formatTime(row.since)}, waiting {waited(now - row.since)}</span>
                   </span>
+                  {/* What Assisa already did, while they walked to the desk. */}
+                  {note && (
+                    <span className={`idq-case is-${r.caseFile?.state ?? 'checking'}`}>
+                      <span className="idq-case-mark" aria-hidden="true">A</span>
+                      {note}
+                    </span>
+                  )}
                 </div>
                 <RequestBadge request={r} />
                 <div className="idq-actions">

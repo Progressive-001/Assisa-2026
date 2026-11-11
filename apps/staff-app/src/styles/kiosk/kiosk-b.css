@@ -1164,3 +1164,8 @@ button.kb-me:hover .kb-chg {
     transition: none !important;
   }
 }
+
+/* Design B's last screen: a ticket is longer than a reference */
+.kb-ref-no.is-ticket {
+  font-size: clamp(30px, 5vw, 58px);
+}

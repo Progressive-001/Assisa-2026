@@ -632,3 +632,36 @@
     transition: none;
   }
 }
+
+/* The last screen, when Assisa looked into the complaint: the ticket, and the case ready at the desk */
+.kf-ref.is-ticket {
+  font-size: clamp(28px, 4.6vw, 54px);
+  letter-spacing: 0.04em;
+}
+.kf-case {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 590;
+  color: var(--cust-text);
+}
+.kf-case-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 99px;
+  color: #fff;
+  background: #1d7a37;
+}
+.kf-case-mark svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

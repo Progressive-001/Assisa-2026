@@ -4,6 +4,7 @@
 
 import type { AssistedRequest, IdentityState } from '../../types'
 import { addAudit } from '../request/requestOps'
+import { naira } from '../resolve/investigate'
 
 /** While the dashboard or the requests list is open, saved requests are read again this often, so
  *  a form finished at the kiosk shows up by itself. */
@@ -21,13 +22,49 @@ export type DeskStage =
   | 'not-verified'
   /** ID checked: ready to print for the customer to sign. */
   | 'ready'
+  /** ID checked, and Assisa prepared a refund: the staff member approves it (or handles it). */
+  | 'approve'
 
-/** A kiosk form not yet printed or sent: where it is. Anything else: undefined (its own status says). */
+/** A complaint Assisa looked into at the kiosk: logged already (its ticket is the bank's acknowledgement). */
+const logged = (r: AssistedRequest) => !!r.caseFile && r.status === 'submitted'
+
+/** A kiosk form not yet printed or sent: where it is. Anything else: undefined (its own status says).
+ *  A complaint Assisa looked into is logged as soon as the customer confirms it, but stays at the desk
+ *  until the ID is checked and any refund she prepared is approved. */
 export function deskStage(r: AssistedRequest): DeskStage | undefined {
-  if (r.channel !== 'kiosk' || r.status !== 'draft') return undefined
+  if (r.channel !== 'kiosk' || (r.status !== 'draft' && !logged(r))) return undefined
   if (r.phase !== 'confirmed') return r.phase === 'closed' ? undefined : 'at-kiosk'
   const state = r.identity.state
-  return state === 'not-checked' ? 'waiting-id' : state === 'needs-review' ? 'name-review' : state === 'verified' ? 'ready' : 'not-verified'
+  if (state === 'verified') return !logged(r) ? 'ready' : r.caseFile?.state === 'approval' ? 'approve' : undefined
+  return state === 'not-checked' ? 'waiting-id' : state === 'needs-review' ? 'name-review' : 'not-verified'
+}
+
+/** What Assisa did with a kiosk complaint, for the desk's queue and the form's page ("Refund ready to
+ *  approve after ID check"). Nothing for a form she didn't look into. */
+export function caseNote(r: AssistedRequest): string | undefined {
+  const c = r.caseFile
+  if (!c) return undefined
+  const amount = c.action?.amount ?? c.txn?.amount
+  const money = amount !== undefined ? `${naira(amount)} ` : ''
+  const afterId = r.identity.state === 'verified' ? '' : ' after the ID check'
+  if (c.state === 'checking') return 'Assisa is looking into it now'
+  if (c.state === 'approval') return `Refund of ${money}ready to approve${afterId}`
+  switch (c.outcome) {
+    case 'refunded':
+      return c.action?.approvedBy ? `Refunded ${money}· approved by ${c.action.approvedBy}` : `Assisa reversed the double charge of ${money.trim()}`
+    case 'card-blocked':
+      return 'Card blocked by Assisa; with the fraud team'
+    case 'went-through':
+      return 'The other bank received it: session ID ready for the customer'
+    case 'already-back':
+      return 'The money was already back: nothing to pay'
+    case 'dispute-raised':
+      return 'Dispute raised with the other bank'
+    case 'not-found':
+      return 'No matching transaction: go through the statement with them'
+    default:
+      return 'With you: Assisa took it as far as she could'
+  }
 }
 
 /** Each stage in words (always with its colour, never colour alone). */
@@ -37,6 +74,7 @@ export const DESK_STAGE: Record<DeskStage, { label: string; hint: string }> = {
   'name-review': { label: 'Name to review', hint: 'The name on the bank’s record differs. Review it with the customer before printing.' },
   'not-verified': { label: 'ID not verified', hint: 'The bank’s check didn’t verify the customer. Help them the bank’s usual way.' },
   ready: { label: 'Ready to print', hint: 'ID checked. Print the form for the customer to sign.' },
+  approve: { label: 'Refund to approve', hint: 'ID checked. Assisa prepared a refund: approve it, or handle it yourself.' },
 }
 
 /** The bank's identity check results the staff member can record (the demo's mock check). */

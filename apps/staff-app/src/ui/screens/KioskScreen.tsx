@@ -282,6 +282,9 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
 
   // Confirmed: Assisa thanks them, then who is attending to them, then the reference.
   const confirmed = request?.phase === 'confirmed'
+  // A complaint Assisa looks into: she finishes (a few seconds) before the screen moves on, so the
+  // ticket is ready to show. Never more than half a minute.
+  const checking = request?.caseFile?.state === 'checking'
   useEffect(() => {
     if (step !== 'chat' || !confirmed || !id) return
     const t = window.setTimeout(() => {
@@ -289,9 +292,9 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
       // One staff member on duty (known only now): the form goes to them.
       if (staffList.length === 1 && !request?.assignedTo) patch(id, { assignedTo: staffList[0].name }, { actor: 'Kiosk', action: 'Sent to the staff member on duty', detail: staffList[0].name })
       setStep('finish')
-    }, 6000)
+    }, checking ? 30000 : 6000)
     return () => window.clearTimeout(t)
-  }, [step, confirmed, id, askStaff, staffList, request?.assignedTo, patch])
+  }, [step, confirmed, id, askStaff, staffList, request?.assignedTo, patch, checking])
   /** Who is attending to them: the form goes to that staff member's queue (or to anyone). */
   const attend = (name?: string) => {
     if (id && name) patch(id, { assignedTo: name }, { actor: 'Kiosk', action: 'Chose who is attending', detail: name })
@@ -308,7 +311,7 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
     form: { key: 'form', lang, say: [greeted ? '' : hello, T.kioskForm], choices: formChoices, after: [T.kioskFormSub, sayIt], onPick: (i) => choose(choices[i]) },
     preview: form && { key: `preview-${form.id}`, lang, say: [greeted ? '' : hello, T.kioskPreview, form.name, T.kioskPreviewSaid], onDone: (spoke) => setExplained(spoke ? 'spoke' : 'silent') },
     staff: { key: 'staff', lang, say: [T.kioskStaff], choices: staffChoices, after: [T.kioskStaffSub, sayIt], onPick: (i) => attend(staffList[i]?.name) },
-    finish: { key: 'finish', lang, say: [assigned ? T.kioskRefSaid({ staff: assigned }) : T.kioskRefSaidDesk, T.kioskEasy], choices: RATINGS.map((r) => ({ label: { easy: T.kioskEasyYes, okay: T.kioskEasyOkay, hard: T.kioskEasyHard }[r] })) },
+    finish: { key: 'finish', lang, say: [request?.caseFile ? (assigned ? T.kioskCaseSaid({ staff: assigned }) : T.kioskCaseSaidDesk) : assigned ? T.kioskRefSaid({ staff: assigned }) : T.kioskRefSaidDesk, T.kioskEasy], choices: RATINGS.map((r) => ({ label: { easy: T.kioskEasyYes, okay: T.kioskEasyOkay, hard: T.kioskEasyHard }[r] })) },
     away: { key: 'away', lang, say: [T.kioskAway, T.kioskAwaySub] },
   }
   const reader = useReadAloud(screens[away ? 'away' : step] ?? { lang, say: [] })
@@ -474,7 +477,7 @@ function Kiosk({ onLeave, onNext }: { onLeave: () => void; onNext: (lang: Langua
         )}
 
         {step === 'finish' && request && (
-          <Finish reference={request.id} staff={assigned} lang={lang} lit={reader.lit} onDone={() => cleanSlate(request.id)} onRate={measure.rate} />
+          <Finish reference={request.caseFile?.ticket ?? request.id} ticket={!!request.caseFile?.ticket} staff={assigned} lang={lang} lit={reader.lit} onDone={() => cleanSlate(request.id)} onRate={measure.rate} />
         )}
 
         {away && (
@@ -542,7 +545,7 @@ function Welcome({ onStart }: { onStart: (lang: Language) => void }) {
 }
 
 /** The end: only the reference and where to go (never the customer's details). Then a clean slate. */
-function Finish({ reference, staff, lang, lit, onDone, onRate }: { reference: string; staff?: string; lang: Language; lit?: number; onDone: () => void; onRate: (rating: Rating) => void }) {
+function Finish({ reference, ticket, staff, lang, lit, onDone, onRate }: { reference: string; ticket: boolean; staff?: string; lang: Language; lit?: number; onDone: () => void; onRate: (rating: Rating) => void }) {
   const T = linesFor(lang)
   const [left, setLeft] = useState(FINISH_CLEAR_S)
   useEffect(() => {
@@ -552,8 +555,17 @@ function Finish({ reference, staff, lang, lit, onDone, onRate }: { reference: st
   }, [left, onDone])
   return (
     <section className="kiosk-pane kiosk-finish">
-      <p className="kiosk-sub">{T.kioskReference}</p>
-      <p className="kf-ref">{reference}</p>
+      <p className="kiosk-sub">{ticket ? T.kioskTicket : T.kioskReference}</p>
+      <p className={`kf-ref${ticket ? ' is-ticket' : ''}`}>{reference}</p>
+      {/* Assisa looked into it while they were here: it's ready when they reach the desk. */}
+      {ticket && (
+        <p className="kf-case">
+          <span className="kf-case-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M6 12.5 10.2 16.5 18 8.5" /></svg>
+          </span>
+          {T.kioskCaseReady}
+        </p>
+      )}
       <div className="kf-goto">
         <span className="kc-initials">{staff ? initials(staff) : '★'}</span>
         <span>

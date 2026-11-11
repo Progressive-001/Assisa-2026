@@ -2,6 +2,7 @@ import { formOf } from '../../data/forms'
 import { blockers, needsCheck } from '../../features/request/fields'
 import type { AssistedRequest } from '../../types'
 import BankForm from '../organisms/BankForm'
+import CasePanel from '../organisms/CasePanel'
 
 const at = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
@@ -20,7 +21,7 @@ export default function StaffView({ request }: { request: AssistedRequest }) {
     { label: 'Identity', done: request.identity.state === 'verified' },
     { label: `Details ${filled}/${fields.length}`, done: filled === fields.length },
     { label: 'Customer check', done: confirmed },
-    { label: 'Sent', done: request.status !== 'draft' },
+    request.caseFile ? { label: 'Solved', done: request.caseFile.state === 'done' || request.caseFile.state === 'staff' } : { label: 'Sent', done: request.status !== 'draft' },
   ]
   const identity =
     request.identity.state === 'verified' ? 'Verified with the bank’s own system (simulated in this demo). Assisa never asks for a BVN, NIN or PIN.'
@@ -31,10 +32,16 @@ export default function StaffView({ request }: { request: AssistedRequest }) {
 
   return (
     <section className="staff-view" aria-label="What the bank’s staff see">
-      <p className="sv-lede">The staff member’s side of the same conversation. They watch, step in when needed, and send the form to the bank.</p>
+      <p className="sv-lede">
+        {request.caseFile
+          ? 'The staff member’s side of the same conversation. Assisa looks into the complaint in the bank’s systems; they see every check, and approve the refund she prepares.'
+          : 'The staff member’s side of the same conversation. They watch, step in when needed, and send the form to the bank.'}
+      </p>
       <ol className="progress">
         {steps.map((s) => <li key={s.label} className={s.done ? 'is-done' : ''}>{s.done ? '✓ ' : ''}{s.label}</li>)}
       </ol>
+      {/* What Assisa checked and did, and the refund a person approves. */}
+      {request.caseFile && <CasePanel request={request} />}
       <div className="sv-grid">
         <div className="sv-card">
           <h4>Identity check</h4>

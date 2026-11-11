@@ -1,9 +1,10 @@
 import { useStore } from '../../app/store'
 import { formOf } from '../../data/forms'
-import { deskStage, firstName, ID_CHECKS, waitingSince } from '../../features/kiosk/desk'
+import { caseNote, deskStage, firstName, ID_CHECKS, waitingSince } from '../../features/kiosk/desk'
 import { opaqueRef } from '../../features/request/fields'
 import { formatTime } from '../../lib/format'
 import SendPanel from './SendPanel'
+import CasePanel from './CasePanel'
 
 // At the desk: a form the customer filled at the kiosk on their own. What to do comes first, in two
 // steps: the bank's own ID check (the same check as in the console), then printing the form for the
@@ -29,13 +30,18 @@ export default function DeskPanel({ id }: { id: string }) {
   const checked = request.identity.state === 'verified' || request.identity.state === 'needs-review'
   const canPrint = request.identity.state === 'verified'
   const name = firstName(request)
+  // A complaint Assisa looked into while the customer walked over: step 2 is her case, not printing.
+  const c = request.caseFile
+  const caseDone = !!c && (c.state === 'done' || c.state === 'staff')
 
   return (
     <section className="desk" aria-labelledby="desk-title">
       <header className="desk-head">
         <span className="desk-tag">Kiosk</span>
         <h2 id="desk-title">At the desk</h2>
-        <p className="desk-lead">The customer filled this at the kiosk. Check their ID, then print the form for them to sign.</p>
+        <p className="desk-lead">
+          {c ? 'The customer filled this at the kiosk, and Assisa has already looked into it. Check their ID, then finish the case with them.' : 'The customer filled this at the kiosk. Check their ID, then print the form for them to sign.'}
+        </p>
         <dl className="desk-facts">
           <div>
             <dt>Customer</dt>
@@ -58,6 +64,12 @@ export default function DeskPanel({ id }: { id: string }) {
             <dt>Waiting since</dt>
             <dd>{formatTime(waitingSince(request))}</dd>
           </div>
+          {c && (
+            <div>
+              <dt>Assisa’s case</dt>
+              <dd>{caseNote(request)}</dd>
+            </div>
+          )}
         </dl>
       </header>
 
@@ -108,13 +120,23 @@ export default function DeskPanel({ id }: { id: string }) {
             )}
           </div>
         </li>
-        <li className={`desk-step${request.status === 'printed' ? ' is-done' : canPrint ? ' is-now' : ''}`}>
-          <span className="desk-num" aria-hidden="true">{request.status === 'printed' ? '✓' : '2'}</span>
-          <div className="desk-body">
-            <h3>Print the form for them to sign</h3>
-            {canPrint ? <SendPanel request={request} /> : <p className="small muted">Once their ID is checked.</p>}
-          </div>
-        </li>
+        {c ? (
+          <li className={`desk-step${caseDone ? ' is-done' : canPrint ? ' is-now' : ''}`}>
+            <span className="desk-num" aria-hidden="true">{caseDone ? '✓' : '2'}</span>
+            <div className="desk-body">
+              <h3>{c.state === 'approval' ? 'Approve the refund Assisa prepared' : 'Go through Assisa’s case with them'}</h3>
+              <CasePanel request={request} bare />
+            </div>
+          </li>
+        ) : (
+          <li className={`desk-step${request.status === 'printed' ? ' is-done' : canPrint ? ' is-now' : ''}`}>
+            <span className="desk-num" aria-hidden="true">{request.status === 'printed' ? '✓' : '2'}</span>
+            <div className="desk-body">
+              <h3>Print the form for them to sign</h3>
+              {canPrint ? <SendPanel request={request} /> : <p className="small muted">Once their ID is checked.</p>}
+            </div>
+          </li>
+        )}
       </ol>
     </section>
   )
