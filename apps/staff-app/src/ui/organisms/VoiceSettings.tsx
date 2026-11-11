@@ -1,4 +1,5 @@
 import { REFUSED_SHORT } from '../../features/voice/refusal'
+import { useScrollLock } from '../../lib/smoothScroll'
 import { canBrowserSpeak } from '../../features/voice/tts/browserVoice'
 import { describeStatus, useStoreValue } from '../../features/voice/modelStatus'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
@@ -30,6 +31,7 @@ const ABOUT: Record<Provider, { title: string; tag: string; note: string }> = {
 
 // Voice settings for this laptop: which voice Assisa speaks with, and how it listens.
 export default function VoiceSettings({ onPreview, onClose, onCompare }: Props) {
+  useScrollLock()
   const settings = useVoiceSettings()
   const service = useStoreValue(voiceState)
   const whisper = useStoreValue(whisperStatus)

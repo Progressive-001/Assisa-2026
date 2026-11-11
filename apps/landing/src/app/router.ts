@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { scrollToTarget } from '../lib/smoothScroll'
 
 // A deliberately small client-side router: the site has a handful of static pages,
 // so pathname matching plus pushState covers it without a dependency.
@@ -19,10 +20,10 @@ export function usePathname() {
   return useSyncExternalStore(subscribe, () => window.location.pathname)
 }
 
-function scrollToHash(hash: string, behavior: ScrollBehavior) {
+// Through Lenis: a glide on the same page, a jump to a new one (which also ends any glide still running).
+function scrollToHash(hash: string, immediate: boolean) {
   const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null
-  if (target) target.scrollIntoView({ behavior })
-  else window.scrollTo({ top: 0, behavior })
+  scrollToTarget(target ?? 0, { immediate })
 }
 
 export function navigate(to: string) {
@@ -31,7 +32,7 @@ export function navigate(to: string) {
 
   if (samePage) {
     if (url.hash !== window.location.hash) window.history.pushState(null, '', url)
-    scrollToHash(url.hash, 'smooth')
+    scrollToHash(url.hash, false)
     return
   }
 
@@ -40,7 +41,7 @@ export function navigate(to: string) {
   // Wait for the new page to render, then jump (no glide across a page change).
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
-      scrollToHash(url.hash, 'instant')
+      scrollToHash(url.hash, true)
       if (!url.hash) document.getElementById('main')?.focus({ preventScroll: true })
     }),
   )

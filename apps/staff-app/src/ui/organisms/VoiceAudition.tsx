@@ -9,6 +9,7 @@ import { speakable } from '../../features/voice/speakable'
 import { styleFor } from '../../features/voice/tone'
 import { canUse, isResting, playSpeech, prepareSpeech, probeVoice, voiceState } from '../../features/voice/tts/cloudTts'
 import { stopPlayback } from '../../features/voice/tts/player'
+import { useScrollLock } from '../../lib/smoothScroll'
 
 type Props = { onClose: () => void }
 type Playing = { voice: string; line: string } | null
@@ -20,6 +21,7 @@ const clock = () => performance.now()
 // conversation, with the time to first sound, and a 1-to-5 scorecard to fill in while listening.
 // Nothing plays (and no credit is spent) until someone presses play.
 export default function VoiceAudition({ onClose }: Props) {
+  useScrollLock()
   const settings = useVoiceSettings()
   const service = useStoreValue(voiceState)
   const [playing, setPlaying] = useState<Playing>(null)

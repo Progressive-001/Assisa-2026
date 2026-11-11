@@ -1,0 +1,9 @@
+/* Where in-page links land: just below the sticky header (68px). The smooth scrolling (Lenis,
+   lib/smoothScroll.ts) and the browser both read these. There is no section snapping: snapping fought
+   the wheel's glide, so the page simply eases to a stop wherever the visitor leaves it. */
+html {
+  scroll-padding-top: 68px;
+}
+#pilot-contact {
+  scroll-margin-top: 40px;
+}

@@ -5,6 +5,7 @@ import { isGuest } from '../../features/guest/guest'
 import { CASE_STATE, dueWords, ruleWords, staffCheckName, STAFF_OUTCOME } from '../../features/case/caseWords'
 import { linesFor } from '../../features/language/lines'
 import { formatDateTime, formatTime } from '../../lib/format'
+import { scrollToTop } from '../../lib/smoothScroll'
 import type { AssistedRequest } from '../../types'
 import PrintSheet from './PrintSheet'
 import { CaseDecision } from '../molecules/DecisionBar'
@@ -99,7 +100,7 @@ export default function CasePanel({ request, bare = false, page = false }: { req
       {/* Moving money needs a person; at the kiosk, only once the desk has checked the customer's ID. */}
       {c.state === 'approval' &&
         (pinned ? (
-          <button type="button" className="link cp-to-bar" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+          <button type="button" className="link cp-to-bar" onClick={() => scrollToTop({ immediate: false })}>
             ↑ Decide in the bar at the top
           </button>
         ) : (
