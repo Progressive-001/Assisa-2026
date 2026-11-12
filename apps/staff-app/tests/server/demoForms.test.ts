@@ -96,6 +96,13 @@ describe('the forms the demo offers', () => {
     expect((await fetch(`${base}/api/demo/forms/form-4/pages/2`)).status).toBe(404)
   })
 
+  it('a form published again under the same name is offered once: its newest', async () => {
+    const base = await serve(await storeWith(record('form-old', 'Debit card application', 'published', 1), record('form-new', 'Debit Card Application', 'published', 2), record('form-other', 'Statement request', 'published', 3)))
+    const got = await list(base)
+    expect(got.forms.map((f) => f.id)).toEqual(['form-other', 'form-new'])
+    expect((await fetch(`${base}/api/demo/forms/form-old/pages/1`)).status).toBe(404)
+  })
+
   it('read-only, and the staff console’s own forms stay closed to guests', async () => {
     const base = await serve(await storeWith(record('form-1', 'Card request', 'published', 1)))
     expect((await fetch(`${base}/api/demo/forms`, { method: 'POST', body: '{}' })).status).toBe(405)

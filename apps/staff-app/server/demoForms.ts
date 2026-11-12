@@ -31,13 +31,19 @@ export type DemoFormsDeps = {
   exampleOnly: boolean
 }
 
-/** The published forms, newest first (the few the demo offers); none on a bank's own deployment. */
+/** The published forms, newest first (the few the demo offers); none on a bank's own deployment.
+ *  A form published again under the same name is offered once: its newest. */
 async function publishedForms(deps: DemoFormsDeps): Promise<Workflow[]> {
   if (deps.exampleOnly) return []
   const all = await deps.store.list().catch(() => [])
+  const named = new Set<string>()
   return all
     .filter((r) => r.status === 'published')
     .sort((a, b) => (b.publishedAt ?? b.uploadedAt) - (a.publishedAt ?? a.uploadedAt))
+    .filter((r) => {
+      const name = r.form.name.trim().toLowerCase()
+      return !named.has(name) && !!named.add(name)
+    })
     .slice(0, DEMO_FORMS_MAX)
     .map((r) => r.form)
 }
