@@ -51,5 +51,6 @@ export function useVoiceSettings(): VoiceSettings {
       return () => listeners.delete(l)
     },
     getVoiceSettings,
+    getVoiceSettings,
   )
 }

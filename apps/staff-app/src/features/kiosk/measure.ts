@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import type { AssistedRequest } from '../../types'
-import { guestHeaders } from '../guest/guest'
+import { guestHeaders, isGuest } from '../guest/guest'
 import type { Language } from '../language/lines'
 
 export type Design = 'A' | 'B'
@@ -70,8 +70,10 @@ export const stepOf = (step: string, request?: AssistedRequest): VisitStep | 'we
 export const howOf = (request?: AssistedRequest): How | undefined =>
   request?.notice?.choice === 'voice-or-text' ? 'speak' : request?.notice?.choice === 'text-touch' ? 'type' : undefined
 
-/** Send one event to the server. It never holds up the kiosk, and is sent even as the page closes. */
+/** Send one event to the server. It never holds up the kiosk, and is sent even as the page closes.
+ *  The kiosk demo ("Try the demo") is never counted: its visits would mix with the branch's. */
 export function sendEvent(event: Record<string, string | number>) {
+  if (isGuest()) return
   void fetch('/api/kiosk/event', {
     method: 'POST',
     headers: { ...guestHeaders(), 'Content-Type': 'application/json' },

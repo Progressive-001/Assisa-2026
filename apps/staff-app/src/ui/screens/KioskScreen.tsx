@@ -3,7 +3,7 @@ import { useStore } from '../../app/store'
 import { STAFF, WORKFLOW } from '../../data/workflow'
 import { partOfDay } from '../../features/assistant/agent'
 import { publishedForms } from '../../features/forms/formsApi'
-import { branchStaff, FINISH_CLEAR_S, kioskDesignOf, kioskStarted, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
+import { branchStaff, FINISH_CLEAR_S, kioskDesignOf, LANGUAGES_SOON, kioskStarted, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
 import { designs, howOf, RATINGS, stepOf, useVisit, type Design, type DesignPin, type Rating } from '../../features/kiosk/measure'
 import { ANYONE_WORDS, COMPLAINT_WORDS } from '../../features/kiosk/spokenChoice'
 import { useReadAloud, type ReadScreen } from '../../features/kiosk/useReadAloud'
@@ -62,7 +62,7 @@ const LANGS: { id: Language; native: string }[] = [
   { id: 'pcm', native: 'Pidgin' },
 ]
 /** On the welcome, quietly: the languages still to come. */
-const SOON = 'Yorùbá · Igbo · Hausa'
+const SOON = LANGUAGES_SOON.join(' · ')
 
 const initials = (name: string) =>
   name

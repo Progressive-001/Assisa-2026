@@ -173,32 +173,34 @@ v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail 
 
 ## Guest mode: "Try the demo"
 
-The public site's **Try the demo** opens `/try` in this app: a guest space, with no staff sign-in,
-where anyone tries the real Assisa (full understanding, voice, corrections, read-back) as a bank
-customer with a complaint, using made-up details. A grey guest avatar marks guest mode; the bank's
-form fills in beside the chat (new details light up), and the bank's identity check is simulated,
-since no staff member is there. Assisa never offers a guest a staff member.
+The public site's **Try the demo** opens `/try` in this app: the **branch kiosk (Design B) in demo
+mode**, with no staff sign-in and no "Start the kiosk". A visitor plays a bank customer at the kiosk,
+then steps behind the counter as the bank's staff member, so they see both sides of the product.
 
-- **Welcome first:** what happens in three steps, and three situations to play (a transfer that
-  didn't arrive, a double charge, an ATM that kept the cash), each with made-up details shown beside
-  the chat while they talk (`features/guest/scenarios.ts`), or "make up your own".
-- **While they talk:** a progress bar (Say hello, Explain, Check, Done), a timer ring and messages
-  left, and a one-minute warning. On a phone, the chat and the form are two tabs.
-- **A teaser, not the product:** 5 minutes or 15 messages (choosing how to talk doesn't count),
-  shown on screen. Then, or when the complaint is confirmed, the chat stops and a pop-up opens:
-  "Demo complete" (or "Time's up"), what they did (details filled, messages, time), and
-  **Get started with Assisa**, which opens a short onboarding (institution, name, role, work email,
-  the request to start with, locations to start). "See the filled form" closes the pop-up and
-  leaves a small bar with **Get started** at the bottom.
-- **Onboarding sends nothing yet:** where the details should go (an email, a Google Sheet, a CRM) is
-  not decided, and the page says so. Connect it in one place: `features/guest/onboarding.ts`.
-- **Your OpenAI credit is capped for guests:** every AI and voice request from a guest carries the
-  `X-Assisa-Guest` header, and the server allows each visitor 40 understanding, 120 voice (two full
-  demos) and 30 listening calls an hour, and all guests together `GUEST_DAILY_LIMIT` calls a day
-  (default 500). Over a cap, Assisa carries on with her own rules and text (`server/guestLimits.ts`).
-  The counts are kept in Upstash when it is connected, so restarts don't reset them; otherwise in
-  the server's memory.
-- Code: `ui/screens/GuestScreen.tsx`, `features/guest/`, `ui/atoms/GuestAvatar.tsx`.
+- **Welcome:** the kiosk's own welcome (Start in English, or in Pidgin), marked as a demo, with the
+  "made-up details only" privacy line.
+- **Situations:** Assisa's first question is which made-up situation to play: a transfer that didn't
+  arrive, a double charge, an ATM that kept the cash, money they don't recognise, or their own words
+  (`features/guest/scenarios.ts`). Read aloud and sayable, like the kiosk's other choices. The
+  situation's story and details show in the thread; while they talk, the detail Assisa asks for is
+  one tap above the typing box.
+- **The conversation and case** run exactly as at the kiosk: the form fills in, the read-back, then
+  Assisa looks into it (only "ready at the desk" for the customer until the ID is checked), and says
+  the bank she checks is a pretend one.
+- **"Now see what the bank sees":** a refund waiting for a person turns to the staff view by itself;
+  a case she finished alone offers it. There the visitor checks the ID ("Verified (example)"), sees
+  her checks, the bank's rule and the audit trail, and approves the refund or chooses "I'll handle
+  it" (the guest route: nothing is saved). Back at the kiosk, Assisa tells the customer, aloud.
+- **The end:** the feedback question (step 1 of 2), then the result with the ticket, and **Get
+  started with Assisa** (a short onboarding, `features/guest/onboarding.ts`).
+- **Limits:** 5 minutes or 15 messages on screen, and the server's guest caps on every paid request:
+  each visitor gets 40 understanding, 120 voice and 30 listening calls an hour, and all guests together
+  `GUEST_DAILY_LIMIT` calls a day (default 500), plus daily caps on looking into cases and deciding
+  them (`server/guestLimits.ts`, `server/cases.ts`). Over a cap, Assisa carries on with her own rules.
+- **Counts:** the demo's steps (hello, explain, check, done) go to `/api/demo/step`; the kiosk's A/B
+  counts never include the demo.
+- Code: `ui/screens/KioskDemo.tsx`, `ui/screens/KioskB.tsx` (`demo`), `features/guest/kioskDemo.ts`,
+  `ui/organisms/DemoBankView.tsx`, `ui/organisms/DemoEnd.tsx`.
 
 ## Staff sign-in
 

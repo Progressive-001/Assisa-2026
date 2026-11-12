@@ -90,7 +90,7 @@ export type Store = {
   setDuty: (on: boolean) => void
   // ── After the form: Assisa looks into a complaint (features/resolve, features/case) ──
   /** A staff member approves the refund Assisa prepared (at the kiosk, only once the ID is checked),
-   *  on the server, as whoever is signed in. The guest demo approves as "A staff member (demo)".
+   *  on the server, as whoever is signed in. The guest demo approves as "You, at the desk (demo)".
    *  The server's answer: done, or why not (decided elsewhere first, ID not checked, the same person
    *  who helped the customer, the bank didn't answer). Undefined: nothing to decide, or already on its way. */
   approveCase: (id: string) => Promise<DecisionResult | undefined>

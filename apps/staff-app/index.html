@@ -14,40 +14,144 @@
     <meta name="apple-mobile-web-app-title" content="Assisa" />
     <title>Assisa Staff (prototype)</title>
     <script>
-      // Apply the theme before the page draws: the visitor's choice, else the device's setting.
+      // Before the page draws: the theme (the visitor's choice, else the device's), and which screen is
+      // loading, so the placeholder below has that screen's shape. "Try the demo" and the kiosk are
+      // always light, like the kiosk itself. A staff member who stays signed in (staff accounts) lands
+      // on the console; anyone else sees the sign-in card (features/staff/staffApi.ts keeps that hint).
       (function () {
-        var t = null
-        try { t = localStorage.getItem('assisa.theme') } catch (e) {}
+        var d = document.documentElement, p = location.pathname, t = null, s = false
+        try { t = localStorage.getItem('assisa.theme'); s = localStorage.getItem('assisa.signedIn') === '1' } catch (e) {}
         if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
-        document.documentElement.dataset.theme = t
-        document.documentElement.style.colorScheme = t
+        var b = /\/try\/?$/.test(p) ? 'try' : /\/kiosk\/a\/?$/i.test(p) ? 'kiosk-a' : /\/kiosk(\/b)?\/?$/i.test(p) ? 'kiosk' : !s ? 'login' : /\/approve\/[^/]+\/?$/i.test(p) ? 'approve' : 'console'
+        d.dataset.theme = t
+        d.dataset.boot = b
+        d.style.colorScheme = b === 'try' || b.indexOf('kiosk') === 0 ? 'light' : t
       })()
     </script>
     <style>
-      /* First-load skeleton: a top bar and the welcome card's shape, shimmering, until the app's code
+      /* First-load placeholders: the shape of the screen that is loading, shimmering, until the app's code
          arrives and replaces it (React clears #root). Matters most for guests on slow mobile lines. */
       html[data-theme="dark"]{background:#08090a}
       html[data-theme="light"]{background:#f6f7f9}
-      .boot{--b:rgb(255 255 255 / .06);--s:rgb(255 255 255 / .11);min-height:100svh;padding:0 16px}
-      html[data-theme="light"] .boot{--b:rgb(15 23 42 / .06);--s:rgb(15 23 42 / .11)}
+      html[data-boot="try"],html[data-boot="kiosk"],html[data-boot="kiosk-a"]{background:#f6f7f9;color-scheme:light}
+      body{margin:0}
+      .boot,.boot *{box-sizing:border-box}
+      .boot{--b:rgb(255 255 255 / .06);--s:rgb(255 255 255 / .11);--card:#0f1011;--line:rgb(255 255 255 / .08);min-height:100svh}
+      html[data-theme="light"] .boot{--b:rgb(15 23 42 / .06);--s:rgb(15 23 42 / .11);--card:#fff;--line:rgb(15 23 42 / .1)}
       .boot i{display:block;border-radius:8px;background:linear-gradient(90deg,var(--b) 0%,var(--s) 45%,var(--b) 90%) 0 0/200% 100%;animation:bootShine 1.3s linear infinite}
       @keyframes bootShine{from{background-position:100% 0}to{background-position:-100% 0}}
-      .boot-bar{display:flex;align-items:center;gap:16px;height:60px;max-width:1200px;margin:0 auto}
-      .boot-bar .b1{width:96px;height:24px}.boot-bar .b2{width:110px;height:34px;margin-left:auto;border-radius:99px}
-      .boot-main{max-width:720px;margin:clamp(32px,8vh,96px) auto 0;display:grid;justify-items:center;gap:16px}
-      .boot-main .av{width:64px;height:64px;border-radius:50%}
-      .boot-main .t{width:min(420px,80%);height:30px}.boot-main .l{width:min(560px,92%);height:16px}.boot-main .l.s{width:min(360px,70%)}
-      .boot-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%;margin-top:16px}
-      .boot-cards i{height:120px;border-radius:12px}
-      @media (max-width:640px){.boot-cards{grid-template-columns:1fr}.boot-cards i{height:76px}}
+      .boot>div{display:none}
+      html[data-boot="try"] .bk,html[data-boot="kiosk"] .bk,html[data-boot="kiosk-a"] .ka,html[data-boot="console"] .bc,html[data-boot="login"] .bl,html[data-boot="approve"] .ba{display:block}
+      html[data-boot="console"] .bc{display:grid}
+
+      /* The kiosk (design B) and "Try the demo": its white bar, the three-line greeting, the two big starts */
+      .bk,.ka{--b:rgb(15 23 42 / .06);--s:rgb(15 23 42 / .11)}
+      .kb-b{display:flex;align-items:center;gap:14px;height:65px;padding:0 22px;background:#fff;border-bottom:1px solid #e3e6ea}
+      html[data-boot="try"] .kb-b{height:77px}
+      .kb-b b{width:36px;height:36px;border-radius:10px;background:#08090a;flex:none}
+      .kb-b .w{display:grid;gap:7px}.kb-b .w i:first-child{width:96px;height:14px}.kb-b .w i:last-child{width:52px;height:10px}
+      .kb-b .r{width:96px;height:30px;margin-left:auto;border-radius:99px}
+      .kb-m{width:min(860px,calc(100% - 32px));margin:0 auto;padding-top:58px}
+      .kb-m .in{display:none;width:min(515px,100%);height:14px;margin:-30px 0 32px}
+      html[data-boot="try"] .kb-m .in{display:block}
+      .kb-m .tb{display:flex;gap:18px}.kb-m .tb i{width:56px;height:12px}.kb-m .tb i+i{width:50px}
+      .kb-m .h{display:grid;gap:14px;margin-top:30px}.kb-m .h i{height:56px;border-radius:12px}
+      .kb-m .h i:nth-child(1){width:49%}.kb-m .h i:nth-child(2){width:34%}.kb-m .h i:nth-child(3){width:62%}
+      .kb-m .dl{display:flex;align-items:center;gap:14px;margin-top:37px}
+      .kb-m .dl b{width:60px;height:60px;border-radius:14px;background:#08090a;flex:none}
+      .kb-m .dl i{flex:1;height:6px;border-radius:99px}.kb-m .dl i+i{flex:none;width:56px;height:56px;border-radius:50%}
+      .kb-m .st{display:flex;gap:12px;margin-top:28px}
+      .kb-m .st i{height:76px;border-radius:22px;--b:rgb(228 242 34 / .32);--s:rgb(228 242 34 / .55)}
+      .kb-m .st i:first-child{width:294px}.kb-m .st i:last-child{width:410px}
+      .kb-m .pr{display:grid;gap:14px;margin-top:22px}.kb-m .pr i{height:12px;width:120px}.kb-m .pr i:nth-child(3){width:150px}
+      @media (max-width:640px){
+        .kb-b{padding:0 14px}.kb-b .w{display:none}
+        .kb-m{padding-top:44px}.kb-m .in{margin:-20px 0 28px}
+        .kb-m .h{gap:6px;margin-top:26px}.kb-m .h i{height:30px;border-radius:8px}
+        .kb-m .h i:nth-child(1){width:61%}.kb-m .h i:nth-child(2){width:42%}.kb-m .h i:nth-child(3){width:77%}
+        .kb-m .dl{margin-top:28px}.kb-m .dl b{width:52px;height:52px}.kb-m .dl i+i{width:48px;height:48px}
+        .kb-m .st{flex-direction:column;margin-top:22px}.kb-m .st i:first-child,.kb-m .st i:last-child{width:100%}
+      }
+
+      /* The kiosk's design A: the same bar, then one centred question and "Tap to start" */
+      .ka .kb-b .r{width:44px;height:14px}
+      .ka-m{display:grid;justify-items:center;gap:22px;padding-top:clamp(120px,30vh,250px)}
+      .ka-m .k{width:64px;height:12px}.ka-m .t{width:min(520px,86%);height:56px;border-radius:12px}
+      .ka-m .p{width:196px;height:68px;border-radius:99px}
+      .ka-m .r{display:flex;gap:22px}.ka-m .r i{width:110px;height:12px}
+      @media (max-width:640px){.ka-m .t{height:40px}.ka-m .r{flex-wrap:wrap;justify-content:center}}
+
+      /* The staff console: the slim rail, the top bar, then the dashboard's first rows */
+      .bc{grid-template-columns:72px minmax(0,1fr);min-height:100svh}
+      .bc-r{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 0 16px;background:var(--card);border-right:.5px solid var(--line)}
+      .bc-r b{width:34px;height:34px;margin-bottom:22px;border-radius:10px;box-shadow:inset 0 0 0 1.5px #e4f222}
+      .bc-r i{width:44px;height:44px;border-radius:12px}.bc-r .ft{display:grid;justify-items:center;gap:10px;margin-top:auto}
+      .bc-r .ft i:first-child{border-radius:99px}.bc-r .ft .dt{width:8px;height:8px;border-radius:99px}
+      .bc-c{min-width:0}
+      .bc-t,.bc-m{max-width:1712px;margin:0 auto;padding-left:clamp(24px,2.5vw,48px);padding-right:clamp(24px,2.5vw,48px)}
+      .bc-t{display:flex;align-items:center;gap:12px;min-height:72px;padding-top:16px}
+      .bc-t .a{width:90px;height:18px}.bc-t .b{width:110px;height:34px;margin-left:auto;border-radius:99px}.bc-t .c{width:36px;height:36px;border-radius:99px}
+      .bc-m{padding-top:26px;padding-bottom:48px}
+      .bc-m .m{width:220px;height:12px}.bc-m .g{width:200px;height:18px;margin-top:14px}.bc-m .h{width:min(420px,72%);height:44px;margin-top:12px;border-radius:12px}
+      .bc-m .r1,.bc-m .r2{display:grid;grid-template-columns:3fr 2fr;gap:24px;margin-top:28px}
+      .bc-m .r1 i{height:458px;border-radius:16px}.bc-m .r2 i{height:300px;border-radius:16px}
+      @media (max-width:759px){
+        .bc{grid-template-columns:minmax(0,1fr)}
+        .bc-r{position:fixed;inset:auto 0 0;z-index:2;height:64px;flex-direction:row;justify-content:space-around;padding:6px;border-right:0;border-top:.5px solid var(--line)}
+        .bc-r b,.bc-r .dt,.bc-r .ft i:last-child{display:none}.bc-r .ft{display:contents}.bc-r i{width:52px;height:44px}
+        .bc-t{min-height:56px;padding:10px 16px 0}.bc-m{padding:14px 16px 96px}
+        .bc-m .r1,.bc-m .r2{grid-template-columns:minmax(0,1fr)}.bc-m .r1 i{height:380px}
+      }
+
+      /* Staff sign-in: the centred card */
+      .bl{position:relative;min-height:100svh;display:grid;place-items:center;padding:24px 16px}
+      html[data-boot="login"] .bl{display:grid}
+      .bl>i{position:absolute;top:18px;right:18px;width:40px;height:40px;border-radius:10px}
+      .bl-c{width:min(440px,100%);padding:32px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+      .bl-c .lg{width:84px;height:18px}.bl-c .t{width:220px;height:30px;margin-top:24px}
+      .bl-c .l{height:12px;margin-top:12px}.bl-c .l.s{width:45%}.bl-c .k{width:130px;height:12px;margin-top:30px}
+      .bl-c .o{height:72px;margin-top:10px;border-radius:10px}.bl-c .f{width:210px;height:10px;margin-top:24px}
+      @media (max-width:640px){.bl{place-items:start center;padding-top:72px}.bl>i{top:16px;right:16px}.bl-c{padding:20px}}
+
+      /* A one-tap approval link, signed in: the phone card */
+      .ba{width:min(480px,calc(100% - 32px));margin:0 auto;padding:18px 0 32px}
+      .ba-h{display:flex;align-items:center;justify-content:space-between}.ba-h .a{width:84px;height:18px}.ba-h .b{width:40px;height:40px;border-radius:10px}
+      .ba-c{display:grid;justify-items:center;gap:12px;margin-top:22px;padding:24px 20px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+      .ba-c .m{width:180px;height:10px}.ba-c .v{width:64px;height:64px;border-radius:99px}.ba-c .t{width:200px;height:26px}.ba-c .s{width:240px;height:12px}
+      .ba-c .f{width:100%;height:240px;margin-top:10px;border-radius:12px}.ba-c .d{width:100%;height:150px;border-radius:12px}
       @media (prefers-reduced-motion:reduce){.boot i{animation:none}}
     </style>
   </head>
   <body>
     <div id="root"><div class="boot" role="status" aria-label="Loading">
-      <div class="boot-bar"><i class="b1"></i><i class="b2"></i></div>
-      <div class="boot-main"><i class="av"></i><i class="t"></i><i class="l"></i><i class="l s"></i>
-        <div class="boot-cards"><i></i><i></i><i></i></div></div>
+      <div class="bk">
+        <div class="kb-b"><b></b><span class="w"><i></i><i></i></span><i class="r"></i></div>
+        <div class="kb-m"><i class="in"></i><div class="tb"><i></i><i></i></div>
+          <div class="h"><i></i><i></i><i></i></div>
+          <div class="dl"><b></b><i></i><i></i></div>
+          <div class="st"><i></i><i></i></div>
+          <div class="pr"><i></i><i></i><i></i></div></div>
+      </div>
+      <div class="ka">
+        <div class="kb-b"><b></b><span class="w"><i></i><i></i></span><i class="r"></i></div>
+        <div class="ka-m"><i class="k"></i><i class="t"></i><i class="p"></i><div class="r"><i></i><i></i><i></i></div></div>
+      </div>
+      <div class="bc">
+        <div class="bc-r"><b></b><i></i><i></i><i></i><div class="ft"><i></i><i class="dt"></i><i></i><i></i></div></div>
+        <div class="bc-c">
+          <div class="bc-t"><i class="a"></i><i class="b"></i><i class="c"></i></div>
+          <div class="bc-m"><i class="m"></i><i class="g"></i><i class="h"></i>
+            <div class="r1"><i></i><i></i></div><div class="r2"><i></i><i></i></div></div>
+        </div>
+      </div>
+      <div class="bl"><i></i>
+        <div class="bl-c"><i class="lg"></i><i class="t"></i><i class="l"></i><i class="l"></i><i class="l s"></i>
+          <i class="k"></i><i class="o"></i><i class="o"></i><i class="f"></i></div>
+      </div>
+      <div class="ba">
+        <div class="ba-h"><i class="a"></i><i class="b"></i></div>
+        <div class="ba-c"><i class="m"></i><i class="v"></i><i class="t"></i><i class="s"></i><i class="f"></i><i class="d"></i></div>
+      </div>
     </div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
