@@ -16,7 +16,7 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 /** Who approves a refund in the guest demo (there is no staff member). */
-export const DEMO_APPROVER = 'A staff member (demo)'
+export const DEMO_APPROVER = 'You, at the desk (demo)'
 
 /** Can Assisa look into this one? False too if the bank's side can't say (never throws). */
 export function mayInvestigate(r: AssistedRequest): boolean {
@@ -98,8 +98,8 @@ export const TONE: Record<CaseOutcome, Tone> = {
   'with-staff': 'staff',
 }
 
-/** Who approved it, as said in a sentence ("a staff member (demo)", "T. Bello"). */
-export const byWords = (by: string) => (/^A staff member\b/.test(by) ? `a${by.slice(1)}` : by)
+/** Who approved it, as said in a sentence ("you, at the desk (demo)", "a staff member", "T. Bello"). */
+export const byWords = (by: string) => (/^(A staff member|You)\b/.test(by) ? `${by[0].toLowerCase()}${by.slice(1)}` : by)
 
 /** Why a refund is ready, as a key of `caseWhy`: a failed transfer, an ATM that didn't pay, a duplicate. */
 export function whyKey(c: CaseFile): 'failed' | 'not-dispensed' | 'duplicate' {

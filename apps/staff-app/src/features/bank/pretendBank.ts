@@ -122,7 +122,7 @@ const SCENARIO_TRUTH: Record<string, Partial<Truth>> = {
   // The ATM's journal says no cash came out.
   atm: { dispensed: false, atm: 'KAD-ATM-02' },
   // "Money comot": a card payment on the web the customer didn't make, so the card gets blocked.
-  pidgin: { byCard: true, forced: { type: 'Card payment', channel: 'Internet banking', to: 'WEB*QUICKCART NG' } },
+  unknown: { byCard: true, forced: { type: 'Card payment', channel: 'Internet banking', to: 'WEB*QUICKCART NG' } },
 }
 
 const SCENARIO_ACCOUNTS = new Map<string, string>(

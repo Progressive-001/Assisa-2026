@@ -36,7 +36,7 @@ describe('a saved case file', () => {
     expect(checkNew(draft())).toEqual({ ok: true, value: draft() })
     expect(checkChange({ caseFile }).ok).toBe(true)
     expect(checkChange({ caseFile: { state: 'checking', checks: [], startedAt: at } }).ok).toBe(true)
-    const approved = { ...caseFile, state: 'done', outcome: 'refunded', action: { ...caseFile.action, approvedBy: 'A staff member (demo)', ref: 'RFD-SBX-1', at } }
+    const approved = { ...caseFile, state: 'done', outcome: 'refunded', action: { ...caseFile.action, approvedBy: 'You, at the desk (demo)', ref: 'RFD-SBX-1', at } }
     expect(checkChange({ caseFile: approved }).ok).toBe(true)
     expect(checkChange({ caseFile: { ...caseFile, action: { kind: 'block-card', byAssisa: true, card: '4821', at } } }).ok).toBe(true)
   })

@@ -35,6 +35,9 @@ export const kioskStarted = {
   },
 }
 
+/** On the welcome, quietly: the languages still to come. */
+export const LANGUAGES_SOON = ['Yorùbá', 'Igbo', 'Hausa']
+
 let kiosk = false
 /** This tablet is running as the kiosk (staff-only tools are hidden). */
 export const isKiosk = () => kiosk

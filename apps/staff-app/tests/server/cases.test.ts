@@ -153,12 +153,26 @@ describe('casework with the demo sign-in', () => {
     const c = steps.at(-1)!
     expect(c.state).toBe('approval')
     expect(await api.store.get(r.id)).toBeUndefined()
-    // Approved as "A staff member (demo)", and still nothing stored.
+    // Approved as "You, at the desk (demo)", and still nothing stored.
     const decided = (await (await post(`/api/cases/${r.id}/approve`, { channel: 'console', request: { ...r, caseFile: c } }, GUEST)).json()) as Decided
-    expect(decided).toMatchObject({ ok: true, caseFile: { state: 'done', outcome: 'refunded', action: { approvedBy: 'A staff member (demo)' } }, audit: { actor: 'A staff member (demo)', action: 'Approved the refund' } })
+    expect(decided).toMatchObject({ ok: true, caseFile: { state: 'done', outcome: 'refunded', action: { approvedBy: 'You, at the desk (demo)' } }, audit: { actor: 'You, at the desk (demo)', action: 'Approved the refund' } })
     expect(await api.store.get(r.id)).toBeUndefined()
     // A guest never reads a saved case.
     expect((await call(`/api/cases/${r.id}`, { as: GUEST })).status).toBe(403)
+  })
+
+  it('the kiosk demo: no refund until the visitor, as the staff member, checks the ID; then approved, and nothing stored', async () => {
+    const r = complaint({ branch: 'Demo', staffName: 'Guest demo', channel: 'kiosk', handoff: 'print', status: 'draft', identity: { state: 'not-checked' } })
+    const { steps } = (await (await post('/api/cases/investigate', { request: r }, GUEST)).json()) as Steps
+    const c = steps.at(-1)!
+    expect(c).toMatchObject({ state: 'approval', outcome: 'refund-ready' })
+    expect((await (await post(`/api/cases/${r.id}/approve`, { channel: 'console', request: { ...r, caseFile: c } }, GUEST)).json()) as Decided).toMatchObject({ ok: false, refusal: 'id-not-checked' })
+    // "Verified (example)" on the bank's side: the ID check travels in the request, like the rest.
+    const checked = { ...r, caseFile: c, identity: { state: 'verified', ref: 'IDV-mock-demo' } }
+    const decided = (await (await post(`/api/cases/${r.id}/approve`, { channel: 'console', request: checked }, GUEST)).json()) as Decided
+    expect(decided).toMatchObject({ ok: true, caseFile: { state: 'done', outcome: 'refunded', action: { approvedBy: 'You, at the desk (demo)' } } })
+    expect(await api.store.get(r.id)).toBeUndefined()
+    expect((await api.store.list(500)).some((x) => x.id === r.id)).toBe(false)
   })
 
   it('approve: the money is paid back, the case file is saved, and one audit line is added', async () => {

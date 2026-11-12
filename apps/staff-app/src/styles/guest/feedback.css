@@ -150,9 +150,6 @@
   color: var(--color-paper);
   background: var(--overlay-1);
 }
-.guest-endbar .link {
-  font-size: 14px;
-}
 @keyframes fbOpen {
   from {
     opacity: 0;

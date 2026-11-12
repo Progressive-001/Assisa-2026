@@ -20,7 +20,7 @@ import { lines, speaking, type Language } from '../../features/language/lines'
 import type { DemoAnswer } from '../../features/resolve/investigate'
 import { applyCase, applyDecision, caseStopped, decisionToTell, sayDecision, startCase, type DecisionsSeen } from '../../features/case/caseOps'
 import { mayInvestigate } from '../../features/case/caseWords'
-import { unverifiedAtKiosk } from '../../features/case/caseRules'
+import { DEMO_APPROVER, unverifiedAtKiosk } from '../../features/case/caseRules'
 import { caseNow, decideCase, investigateOnServer, type DecisionResult } from '../../features/case/casesApi'
 
 /** Every line Assisa says. */
@@ -52,7 +52,7 @@ const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done,
 
 export function StoreProvider({ children, guest = false, kiosk = false }: {
   children: ReactNode
-  /** "Try the demo": no sign-in, one request. */
+  /** "Try the demo": no sign-in, nothing saved. With `kiosk`, the kiosk in demo mode. */
   guest?: boolean
   /** The branch kiosk: a staff member signs in to start it; then one customer at a time, each form
    *  wiped from the tablet as soon as it is finished, and no other request ever loaded onto it. */
@@ -560,8 +560,9 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
   const identity = useCallback<Store['identity']>(
     // A form confirmed at the kiosk: checked at the desk, and the conversation stays as it ended.
     (id, state, ref, profile) =>
-      update(id, (r) => (r.channel === 'kiosk' && r.phase === 'confirmed' ? deskIdentity(r, state, staffRef.current?.name ?? r.staffName, ref, profile) : applyIdentity(r, state, ref, profile))),
-    [update],
+      // In the kiosk demo the visitor plays the staff member at the desk.
+      update(id, (r) => (r.channel === 'kiosk' && r.phase === 'confirmed' ? deskIdentity(r, state, staffRef.current?.name ?? (guest ? DEMO_APPROVER : r.staffName), ref, profile) : applyIdentity(r, state, ref, profile))),
+    [update, guest],
   )
 
   const reviewName = useCallback<Store['reviewName']>((id) => update(id, (r) => resolveIdentity(r, r.staffName)), [update])
@@ -677,6 +678,8 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
       window.speechSynthesis?.cancel()
       const r = latest.current.find((x) => x.id === id)
       if (!r) return
+      // The kiosk demo saves nothing: off the screen at once.
+      if (guest) return setRequests((all) => all.filter((x) => x.id !== id))
       if (r.status === 'draft' && r.phase !== 'confirmed') {
         setRequests((all) => all.filter((x) => x.id !== id))
         if (onServer.current.has(id)) toDiscard.current.add(id)
@@ -684,7 +687,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
       } else wiped.current.add(id)
       void flush()
     },
-    [flush],
+    [flush, guest],
   )
   // After each save: what was wiped and is now on the server leaves the tablet's memory. One Assisa is
   // still looking into stays (hidden) until she has finished and that is saved too.
@@ -744,12 +747,13 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
     return true
   }, [guest, kiosk])
 
-  // A guest starts straight away with one new request.
+  // A guest: guest headers and caps on every paid request. The kiosk demo starts each conversation
+  // itself (startKiosk), like a real kiosk.
   useEffect(() => {
     if (!guest) return
     setGuest(true)
-    if (requests.length === 0) startRequest()
-  }, [guest, requests.length, startRequest])
+    if (!kiosk && requests.length === 0) startRequest()
+  }, [guest, kiosk, requests.length, startRequest])
 
   const discard = useCallback(
     (id: string) => {

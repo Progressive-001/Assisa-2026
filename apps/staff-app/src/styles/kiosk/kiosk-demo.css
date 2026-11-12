@@ -1,0 +1,951 @@
+/* "Try the demo": the branch kiosk (Design B) in demo mode. The customer's side stays the kiosk's
+   light paper; the bank's side ("You're the bank's staff member now") is in the console's own theme
+   tokens, dark or light, so it is plainly the other side of the counter. */
+
+/* ── Top bar: "Demo", with the time left ─────────────────── */
+.kd-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 12px 0 10px;
+  border-radius: 99px;
+  background: var(--kb-ink);
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.kd-pill b {
+  color: var(--cust-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.kd-pill span {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.kd-pill svg {
+  width: 18px;
+  height: 18px;
+  transform: rotate(-90deg);
+}
+.kd-pill circle {
+  fill: none;
+  stroke-width: 4;
+}
+.kd-ring-track {
+  stroke: #3a3f44;
+}
+.kd-ring {
+  stroke: var(--cust-primary);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear;
+}
+.kd-pill.is-low .kd-ring {
+  stroke: #ffb347;
+}
+.kd-pill[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  top: calc(100% + 8px);
+  padding: 7px 11px;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #fff;
+  background: var(--kb-ink);
+  opacity: 0;
+  translate: 0 -4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.kd-pill[data-tip]:hover::after {
+  opacity: 1;
+  translate: 0 0;
+}
+a.kb-tool {
+  text-decoration: none;
+}
+
+/* ── The welcome: plainly a demo ─────────────────────────── */
+/* Taller than a phone: it scrolls, and starts at the top. */
+.is-demo .kb-welcome {
+  overflow-y: auto;
+  align-content: safe center;
+}
+.is-demo .kiosk-mark {
+  flex: none;
+}
+.kd-wdemo {
+  margin: 0;
+  font-size: 16px;
+  color: var(--cust-text-secondary);
+}
+.kd-privacy {
+  margin: 0;
+  max-width: 620px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--cust-text-secondary);
+}
+.kd-privacy a {
+  color: var(--cust-text);
+}
+
+/* ── The situations: the amount large, then what happened ── */
+.kb-tiles.kd-sits {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.kb-tile.kd-sit {
+  min-height: 112px;
+  align-content: space-between;
+}
+.kd-amt {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--kb-teal-deep);
+}
+.kb-tile.kd-own {
+  grid-column: 1 / -1;
+  min-height: 84px;
+  grid-template-columns: 52px minmax(0, 1fr);
+  column-gap: 16px;
+  align-content: center;
+  align-items: center;
+  border-style: dashed;
+}
+.kd-own-text {
+  display: grid;
+  gap: 2px;
+}
+
+/* ── The situation card, in Assisa's turn ────────────────── */
+.kd-card {
+  margin-top: 4px;
+  max-width: 620px;
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px 20px;
+  border-radius: 20px;
+  border: 2px solid var(--cust-border);
+  background: #fff;
+  animation: kbRise 360ms ease both;
+}
+.kd-card-k {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cust-text-secondary);
+}
+.kd-card-k span {
+  color: var(--kb-teal-deep);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.kb-lines .kd-card p {
+  margin: 0;
+}
+.kb-lines .kd-card-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--cust-text);
+}
+.kb-lines .kd-card-story {
+  font-size: 16px;
+  color: var(--cust-text-secondary);
+}
+.kb-lines .kd-card-try {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--kb-teal-soft);
+  font-size: 16px;
+  color: var(--cust-text);
+}
+.kd-card-try span {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--kb-teal-deep);
+}
+.kd-card-details,
+.kd-strip-all {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+.kd-card-details dt,
+.kd-strip-all dt {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cust-text-secondary);
+}
+.kd-card-details dd,
+.kd-strip-all dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--cust-text);
+  overflow-wrap: anywhere;
+}
+
+/* ── Above the typing box: the detail she asks for, one tap ── */
+.kd-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.kd-say {
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 620px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 56px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  border: 2px solid var(--kb-teal);
+  background: var(--kb-teal-soft);
+  color: var(--cust-text);
+  text-align: left;
+  animation: kbRise 300ms ease both;
+}
+.kd-say:hover {
+  border-color: var(--kb-teal-deep);
+}
+.kd-say-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--kb-teal-deep);
+}
+.kd-say-k svg {
+  width: 16px;
+  height: 16px;
+}
+.kd-say-v {
+  grid-column: 1;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.kd-say-go {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--kb-ink);
+  color: var(--cust-primary);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.kd-more {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0 14px;
+  border-radius: 16px;
+  border: 1px solid var(--cust-border);
+  background: #fff;
+  color: var(--cust-text);
+  font-size: 15px;
+}
+.kd-more svg {
+  width: 20px;
+  height: 20px;
+}
+.kd-more:hover,
+.kd-more.is-on {
+  border-color: var(--cust-text);
+}
+.kd-more[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  bottom: calc(100% + 8px);
+  padding: 7px 11px;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #fff;
+  background: var(--kb-ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+.kd-more[data-tip]:hover::after,
+.kd-more[data-tip]:focus-visible::after {
+  opacity: 1;
+}
+.kd-strip-all {
+  flex: 1 1 100%;
+  max-width: 680px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--cust-border);
+}
+
+/* ── Once confirmed: waiting, then "Now see what the bank sees", then the end ── */
+.chat-foot.is-custom {
+  display: grid;
+  justify-items: center;
+}
+.kd-wait {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  font-size: 16px;
+  color: var(--cust-text-secondary);
+}
+.kd-wait i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--kb-teal);
+  animation: kdPulse 1.2s ease-in-out infinite;
+}
+.kd-handoff,
+.kd-endbar {
+  width: 100%;
+  max-width: 760px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 14px 16px 14px 14px;
+  border-radius: 20px;
+  background: var(--kb-ink);
+  color: #fff;
+  animation: kbRise 420ms ease both;
+}
+.kd-ho-mark,
+.kd-end-tick {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--cust-primary);
+  color: var(--kb-ink);
+}
+.kd-ho-mark svg,
+.kd-end-tick svg {
+  width: 26px;
+  height: 26px;
+}
+.kd-ho-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.kd-ho-text b {
+  font-size: 19px;
+  line-height: 1.25;
+}
+.kd-ho-text small {
+  font-size: 14.5px;
+  line-height: 1.35;
+  color: #c9cdd2;
+}
+.kd-ho-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 14px;
+}
+.kd-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--cust-primary);
+  color: var(--cust-primary-text);
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.kd-go svg {
+  width: 20px;
+  height: 20px;
+}
+.kd-go:hover {
+  filter: brightness(1.06);
+}
+.kd-skip {
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kd-turning {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #c9cdd2;
+}
+.kd-turning .kb-dial {
+  width: 36px;
+  height: 36px;
+}
+.kd-turning .kb-dial b {
+  font-size: 13px;
+  color: #fff;
+}
+.kd-turning .kb-dial-track {
+  stroke: #3a3f44;
+}
+.kd-endbar {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.kd-endbar > b {
+  font-size: 19px;
+}
+/* Back from the bank's side: the kiosk slides back in. */
+.kb-body.kd-returned {
+  animation: kdBack 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* The end pop-ups sit inside the kiosk: they keep the console's own type and colours. */
+.kiosk .ge-overlay {
+  font-size: 16px;
+}
+.kiosk .ge-card h2 {
+  color: var(--color-paper);
+}
+
+/* ── The bank's side: the console's colours ──────────────── */
+.kd-bank {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-void);
+  color: var(--color-bone);
+  font-size: 16px;
+  animation: kdIn 600ms 380ms ease both;
+}
+.kiosk .kd-bank h1,
+.kiosk .kd-bank h2 {
+  color: var(--color-paper);
+}
+/* The turn: a band sweeps across with who they are now, then lifts away. */
+.kd-turn {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--color-carbon);
+  pointer-events: none;
+  animation: kdTurn 1500ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+.kd-turn span {
+  max-width: 14ch;
+  text-align: center;
+  font-size: clamp(30px, 6vw, 60px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--color-paper);
+  animation: kdWord 1500ms ease both;
+}
+.kd-turn span::before {
+  content: "";
+  display: block;
+  width: 56px;
+  height: 6px;
+  margin: 0 auto 20px;
+  border-radius: 99px;
+  background: var(--accent-line);
+}
+.kd-bank-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--color-graphite);
+  background: var(--color-carbon);
+}
+.kd-bank-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--color-acid-lime);
+  color: var(--color-acid-lime-text);
+  font-family: var(--font-mono);
+  font-size: 16px;
+}
+.kd-bank-where {
+  display: grid;
+  line-height: 1.2;
+}
+.kd-bank-where b {
+  color: var(--color-paper);
+  font-size: 16px;
+}
+.kd-bank-where small {
+  color: var(--color-fog);
+  font-size: 13px;
+}
+.kd-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--accent-tint-2);
+  color: var(--accent-ink);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.kd-role i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-line);
+}
+.kd-bank-tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kd-icon {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid var(--color-graphite);
+  background: var(--color-obsidian);
+  color: var(--color-bone);
+}
+.kd-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.kd-icon:hover {
+  border-color: var(--color-fog);
+}
+.kd-icon[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  top: calc(100% + 8px);
+  padding: 7px 11px;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--color-void);
+  background: var(--color-paper);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+.kd-icon[data-tip]:hover::after,
+.kd-icon[data-tip]:focus-visible::after {
+  opacity: 1;
+}
+.kd-bank-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.kd-bank-col {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 36px 24px 64px;
+  display: grid;
+  gap: 26px;
+}
+.kd-hero {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.kd-eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+.kd-hero h1 {
+  margin: 0;
+  max-width: 18ch;
+  font-size: clamp(30px, 4.4vw, 46px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+.kd-hero h1:focus {
+  outline: none;
+}
+.kd-lede {
+  margin: 0;
+  max-width: 560px;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--color-mist);
+}
+.kd-assisa {
+  margin: 6px 0 0;
+  max-width: 600px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--color-obsidian);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+  font-size: 15.5px;
+  line-height: 1.45;
+  color: var(--color-bone);
+}
+.kd-assisa b {
+  display: block;
+  color: var(--color-paper);
+  font-size: 13px;
+}
+.kd-a {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--color-void);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+.kd-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 14px;
+}
+.kd-step {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-card);
+  opacity: 0.72;
+}
+.kd-step.is-now,
+.kd-step.is-done {
+  opacity: 1;
+}
+.kd-step.is-now {
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+.kd-num {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--color-obsidian);
+  color: var(--color-fog);
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+.kd-step.is-now .kd-num {
+  background: var(--accent-tint-2);
+  color: var(--accent-ink);
+}
+.kd-step.is-done .kd-num {
+  background: var(--accent-line);
+  color: var(--color-void);
+}
+.kd-step-body {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.kd-step-body h2 {
+  margin: 8px 0 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.kd-note {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-fog);
+}
+.kd-ok {
+  margin: 0;
+  font-size: 15px;
+  color: var(--accent-ink);
+}
+.kd-verify,
+.kd-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+.kd-back svg {
+  width: 18px;
+  height: 18px;
+}
+.kd-paper {
+  max-height: 420px;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--cust-canvas);
+}
+.kd-audit {
+  border-radius: 16px;
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-card);
+}
+.kd-audit summary {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  font-size: 15px;
+  color: var(--color-bone);
+  cursor: pointer;
+}
+.kd-audit ol {
+  margin: 0;
+  padding: 0 20px 18px;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.kd-audit li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-mist);
+}
+.kd-audit time {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-fog);
+}
+.kd-audit b {
+  color: var(--color-paper);
+  font-weight: 600;
+}
+.kd-audit small {
+  display: block;
+  color: var(--color-fog);
+}
+
+@keyframes kdPulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+@keyframes kdBack {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+@keyframes kdIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes kdTurn {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  30%,
+  62% {
+    clip-path: inset(0 0 0 0);
+  }
+  100% {
+    clip-path: inset(0 0 100% 0);
+    visibility: hidden;
+  }
+}
+@keyframes kdWord {
+  0%,
+  18% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  34%,
+  60% {
+    opacity: 1;
+    transform: none;
+  }
+  80%,
+  100% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+/* ── Narrower screens ────────────────────────────────────── */
+@media (max-width: 760px) {
+  .kd-pill {
+    padding: 0 10px 0 8px;
+  }
+  .is-demo .kb-bar .kiosk-bank {
+    display: none;
+  }
+  .kd-handoff,
+  .kd-endbar {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 14px;
+  }
+  .kd-ho-actions {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+  .kd-go {
+    flex: 1;
+    justify-content: center;
+  }
+  .kd-amt {
+    font-size: 19px;
+  }
+  .kb-tile.kd-sit {
+    min-height: 100px;
+  }
+  .kb-tile.kd-own {
+    grid-template-columns: 44px minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .kb-tile.kd-own .kb-glyph {
+    width: 44px;
+    height: 44px;
+  }
+  .kd-say {
+    padding: 10px 12px;
+  }
+  .kd-say-v {
+    font-size: 16px;
+  }
+  .kd-bank-bar {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+  .kd-bank-where small {
+    display: none;
+  }
+  .kd-bank-col {
+    padding: 26px 16px 48px;
+    gap: 20px;
+  }
+  .kd-step {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 16px;
+  }
+  .kd-step-body h2 {
+    margin-top: 0;
+  }
+  .kd-verify,
+  .kd-back {
+    justify-self: stretch;
+    justify-content: center;
+  }
+}
+@media (max-width: 480px) {
+  .is-demo .kb-bar .kiosk-mark {
+    display: none;
+  }
+  .is-demo .kb-bar .kb-tool {
+    padding: 0 10px;
+  }
+  .is-demo .kb-right {
+    gap: 4px;
+  }
+}
+@media (max-width: 420px) {
+  .kd-role {
+    display: none;
+  }
+  .kd-card-details,
+  .kd-strip-all {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kd-turn {
+    display: none;
+  }
+  .kd-bank,
+  .kd-bank *,
+  .kb-body.kd-returned {
+    animation: none !important;
+    transition: none !important;
+  }
+}

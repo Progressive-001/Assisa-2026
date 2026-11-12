@@ -90,7 +90,7 @@ describe('what the customer sees', () => {
   })
 
   it('says who approved it in a sentence', () => {
-    expect(byWords('A staff member (demo)')).toBe('a staff member (demo)')
+    expect(byWords('You, at the desk (demo)')).toBe('you, at the desk (demo)')
     expect(byWords('T. Bello')).toBe('T. Bello')
   })
 })
@@ -163,7 +163,7 @@ describe('the case in the conversation and the records', () => {
 
     // The decision and its audit line come from the server (server/cases.ts); the screen the customer
     // is in front of then says it.
-    const by = 'A staff member (demo)'
+    const by = 'You, at the desk (demo)'
     const paid = await approveCase(r, by, { now: () => NOW })
     r = sayDecision(applyDecision(r, paid, [{ at: Date.now(), actor: by, action: 'Approved the refund', detail: '₦250,000 · from the console' }]))
     expect(r.caseFile).toMatchObject({ state: 'done', outcome: 'refunded', action: { approvedBy: by } })

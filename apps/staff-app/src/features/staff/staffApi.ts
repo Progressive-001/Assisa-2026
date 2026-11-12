@@ -16,6 +16,19 @@ export type SignInMode =
   /** The server couldn't be reached. */
   | { mode: 'offline' }
 
+/** A hint for the first-load placeholder in index.html: a staff session is open, so the console (not the
+ *  sign-in card) is about to show. Only "1" or nothing: never who it is. The session itself stays in its
+ *  httpOnly cookie. */
+const SIGNED_IN_HINT = 'assisa.signedIn'
+function hintSignedIn(on: boolean) {
+  try {
+    if (on) localStorage.setItem(SIGNED_IN_HINT, '1')
+    else localStorage.removeItem(SIGNED_IN_HINT)
+  } catch {
+    // Private window or blocked storage: the placeholder just shows the sign-in card's shape.
+  }
+}
+
 export const staffFromAccount = (a: Account): Staff => ({ id: a.email, email: a.email, name: a.name, branch: a.branch, access: a.role, role: roleLabel(a.role) })
 
 type MeAnswer = { mode?: string; ready?: boolean; signedIn?: boolean; staff?: Account }
@@ -29,9 +42,14 @@ export async function fetchMe(): Promise<SignInMode> {
   try {
     const res = await fetch('/api/staff/me', { cache: 'no-store' })
     const data = (await res.json().catch(() => ({}))) as MeAnswer
-    if (data.mode === 'demo') return { mode: 'demo' }
+    if (data.mode === 'demo') {
+      hintSignedIn(false)
+      return { mode: 'demo' }
+    }
     if (data.mode !== 'accounts') return { mode: 'offline' }
-    return { mode: 'accounts', ready: !!data.ready, staff: data.signedIn && data.staff ? staffFromAccount(data.staff) : undefined }
+    const staff = data.signedIn && data.staff ? staffFromAccount(data.staff) : undefined
+    hintSignedIn(!!staff)
+    return { mode: 'accounts', ready: !!data.ready, staff }
   } catch {
     return { mode: 'offline' }
   }
@@ -48,7 +66,10 @@ export async function signInWithPassword(email: string, password: string): Promi
       body: JSON.stringify({ email, password, ...(isKioskPath() ? { kiosk: true } : {}) }),
     })
     const data = (await res.json().catch(() => ({}))) as { staff?: Account; error?: string }
-    if (res.ok && data.staff) return { ok: true, staff: staffFromAccount(data.staff) }
+    if (res.ok && data.staff) {
+      hintSignedIn(true)
+      return { ok: true, staff: staffFromAccount(data.staff) }
+    }
     return { ok: false, error: data.error ?? 'Sign-in didn’t work this time. Please try again.' }
   } catch {
     return { ok: false, error: 'Can’t reach Assisa right now. Check the connection, then try again.' }
@@ -57,6 +78,7 @@ export async function signInWithPassword(email: string, password: string): Promi
 
 /** Ends the session on the server (and clears its cookie). Never throws. */
 export function signOutOnServer(): Promise<void> {
+  hintSignedIn(false)
   ending = fetch('/api/staff/sign-out', { method: 'POST', keepalive: true }).then(
     () => undefined,
     () => undefined, // offline: the session still ends on its own after the idle timeout

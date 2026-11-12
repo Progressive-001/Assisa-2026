@@ -8,7 +8,7 @@ import FormsScreen from '../ui/screens/FormsScreen'
 import FormScreen from '../ui/screens/FormScreen'
 import { useStore } from './store'
 import { StoreProvider } from './store/StoreProvider'
-import GuestScreen from '../ui/screens/GuestScreen'
+import KioskDemo from '../ui/screens/KioskDemo'
 import { isGuestPath } from '../features/guest/guest'
 import { isKioskPath } from '../features/kiosk/kiosk'
 import KioskScreen from '../ui/screens/KioskScreen'
@@ -47,11 +47,11 @@ export default function App() {
       </StoreProvider>
     )
   }
-  // "Try the demo" on the public site: a guest space, no sign-in.
+  // "Try the demo" on the public site: the branch kiosk in demo mode. No sign-in, nothing saved.
   if (isGuestPath()) {
     return (
-      <StoreProvider guest>
-        <GuestScreen />
+      <StoreProvider guest kiosk>
+        <KioskDemo />
       </StoreProvider>
     )
   }

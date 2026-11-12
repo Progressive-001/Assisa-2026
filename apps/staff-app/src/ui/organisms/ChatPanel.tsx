@@ -50,13 +50,19 @@ function Speaker({ from, talking }: { from: Who; talking: boolean }) {
 /** A line to send for the customer, as if they had typed it (the demo's tap-to-try). A new `id` sends it. */
 export type Outbox = { text: string; id: number }
 
-export default function ChatPanel({ request, locked = false, outbox, lead }: {
+export default function ChatPanel({ request, locked = false, outbox, lead, help, footer, seenUpTo = 0 }: {
   request: AssistedRequest
   /** No more answers (a guest's demo is over). */
   locked?: boolean
   outbox?: Outbox
   /** What came before, at the top of the same thread (the kiosk's Design B: Assisa's own questions). */
   lead?: ReactNode
+  /** Just above the typing box (the kiosk demo: the made-up details to tap). */
+  help?: ReactNode
+  /** In place of the typing box (the kiosk demo, once the form is confirmed). */
+  footer?: ReactNode
+  /** Messages up to this id were already seen and heard (back on this screen): not read again. */
+  seenUpTo?: number
 }) {
   const { converse, say } = useStore()
   const voice = useVoice()
@@ -74,7 +80,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead }: {
 
   // Assistant messages up to this id are shown. On reopening a draft, what came after the
   // customer's last words is revealed (and read out) again.
-  const [shownUpTo, setShownUpTo] = useState(() => request.chat.filter((m) => m.from === 'customer').at(-1)?.id ?? 0)
+  const [shownUpTo, setShownUpTo] = useState(() => Math.max(seenUpTo, request.chat.filter((m) => m.from === 'customer').at(-1)?.id ?? 0))
   const [typing, setTyping] = useState(false)
   const shownRef = useRef(shownUpTo)
   const latest = useRef(request)
@@ -554,9 +560,11 @@ export default function ChatPanel({ request, locked = false, outbox, lead }: {
         </div>
       )}
 
+      {footer ? <footer className="chat-foot is-custom">{footer}</footer> : (
       <footer className="chat-foot">
         {/* A blocked microphone is the small mark beside the box (below), not a red line. */}
         {voice.error && !micBlocked && <p className="chat-error" role="alert">{voice.error}</p>}
+        {help}
         {waiting && replies.length > 0 && (
           <div className="replies" role="group" aria-label="Quick answers">
             {replies.map((r) => (
@@ -608,8 +616,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead }: {
         </form>
         {/* Which services run, and any trouble with them, is shown to staff (staff panel), never here. */}
         {/* For the demo and the console; a customer on their own at the kiosk enters their own details. */}
-        {!isKiosk() && <p className="chat-note">Made-up details only, never a real customer.</p>}
+        {(!isKiosk() || isGuest()) && <p className="chat-note">Made-up details only, never a real customer.</p>}
       </footer>
+      )}
     </section>
   )
 }

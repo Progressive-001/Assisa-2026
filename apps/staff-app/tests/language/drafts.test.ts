@@ -6,7 +6,7 @@ import { DRAFTS, missingLines } from '../../src/features/language/lines/drafts'
 import { EN } from '../../src/features/language/lines/en'
 import { PCM } from '../../src/features/language/lines/pcm'
 import { LANGUAGES, lines, linesFor, speaking, type Language, type Lines } from '../../src/features/language/lines'
-import { LANGUAGES_SOON } from '../../src/features/guest/scenarios'
+import { LANGUAGES_SOON } from '../../src/features/kiosk/kiosk'
 import { WORKFLOW } from '../../src/data/workflow'
 import { checkChange } from '../../server/requests'
 
@@ -72,8 +72,8 @@ describe('none of them is on', () => {
     })
   }
 
-  it('the guest demo still shows them as coming soon', () => {
-    expect(LANGUAGES_SOON.map((l) => l.label)).toEqual(['Yorùbá', 'Igbo', 'Hausa'])
+  it('the kiosk (and the demo) still shows them as coming soon', () => {
+    expect(LANGUAGES_SOON).toEqual(['Yorùbá', 'Igbo', 'Hausa'])
   })
 })
 

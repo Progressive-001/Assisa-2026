@@ -78,6 +78,7 @@ export function useForms(): State {
       return () => listeners.delete(l)
     },
     () => state,
+    () => state,
   )
 }
 

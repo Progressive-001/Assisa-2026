@@ -457,6 +457,38 @@ export const EN = {
   kioskSoundOnTip: 'Assisa reads the screen aloud. Tap to turn the sound off.',
   kioskSoundOffTip: 'The sound is off. Tap to turn it back on.',
 
+  // ── "Try the demo": the kiosk in demo mode, with made-up details ────
+  demoPick: 'This is a demo. Which made-up situation would you like to play?',
+  demoPickSub: 'Choose one, or use your own words. Never use real details.',
+  demoOwnTitle: 'Use my own words',
+  demoOwnSub: 'Any money problem, with made-up details',
+  demoOwnWords: ['own', 'words', 'myself', 'mine', 'else'],
+  demoYourSituation: 'Here is your situation, with made-up details to use.',
+  /** Said aloud: the details, with the account number digit by digit. */
+  demoDetailsSaid: (v: { name: string; phone: string; account: string }) => `Your name is ${v.name}. Your phone number is ${v.phone}, and your account number is ${v.account}.`,
+  demoTapHint: 'When I ask for one of these, tap it under our chat to answer, or just say it.',
+  demoOwnSaid: 'Tell me about any money problem, in your own words. Please use made-up details only, never your real ones.',
+  demoSituation: 'Your situation',
+  demoDetails: 'Your made-up details',
+  demoTrySaying: 'Try saying',
+  demoTapToSay: 'Tap to say it',
+  demoAsking: 'Assisa is asking',
+  demoTapToAnswer: 'Tap to answer',
+  demoNeverReal: 'Made-up details only, never real ones.',
+  /** After the case: the visitor plays the bank's staff member. */
+  demoToBank: 'Now see what the bank sees',
+  demoToBankWaiting: 'Your refund is waiting for a staff member. In this demo, that’s you.',
+  demoToBankAlone: 'Assisa did this on her own. See her checks the way the bank’s staff see them.',
+  demoToBankForm: 'Your form is waiting at the desk. In this demo, you’re the staff member.',
+  demoToBankGo: 'See what the bank sees',
+  demoTurning: (v: { seconds: number }) => `Turning in ${v.seconds} s`,
+  demoFinishNow: 'Finish the demo',
+  /** Back from the bank's side, when the desk printed the form (no case). */
+  demoToldPrint: (v: { to: string }) => `Your ID is checked${v.to}, so the staff member is printing your form for you to sign.`,
+  demoFinished: 'Demo finished',
+  demoSeeResult: 'See your result',
+  demoBackToBank: 'Back to the bank’s side',
+
   /** The complaint form's questions in this language, by field. English uses the form's own wording
    *  (data/workflow.ts); an uploaded form always keeps the bank's wording. */
   complaintQuestions: {} as Partial<Record<string, { question?: string; simpler?: string; askFor?: string }>>,

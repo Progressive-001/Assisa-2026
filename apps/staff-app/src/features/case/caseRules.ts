@@ -4,7 +4,7 @@
 import type { AssistedRequest } from '../../types.ts'
 
 /** Who approves a refund in the guest demo (there is no staff member). */
-export const DEMO_APPROVER = 'A staff member (demo)'
+export const DEMO_APPROVER = 'You, at the desk (demo)'
 
 /** At the kiosk before the desk has checked the customer's ID: their screen shows nothing of the
  *  account, and no refund is paid until it is checked. */
