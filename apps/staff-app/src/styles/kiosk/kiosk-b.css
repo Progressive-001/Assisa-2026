@@ -587,7 +587,7 @@ button.kb-me:hover .kb-chg {
   padding-inline: max(16px, calc((100% - var(--kb-col)) / 2 + 16px));
   padding-top: 4px;
   border-top: 0;
-  background: transparent;
+  background: var(--cust-surface);
 }
 .kb .chat-text {
   background: #fff;

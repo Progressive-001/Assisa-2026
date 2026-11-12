@@ -775,13 +775,11 @@ function Handoff({ lang, need, again, onGo, onFinish }: { lang: Language; need: 
       <span className="kd-ho-mark" aria-hidden="true">
         <Svg>{Icon.desk}</Svg>
       </span>
-      <span className="kd-ho-text">
-        <b>{again ? T.demoBackToBank : T.demoToBank}</b>
-        <small>{need === 'approve' ? T.demoToBankWaiting : need === 'case' ? T.demoToBankAlone : T.demoToBankForm}</small>
-      </span>
+      {/* One line of what is waiting, then the one button (its name says where it goes). */}
+      <span className="kd-ho-text">{need === 'approve' ? T.demoToBankWaiting : need === 'case' ? T.demoToBankAlone : T.demoToBankForm}</span>
       <span className="kd-ho-actions">
         <button type="button" className="kd-go" onClick={onGo}>
-          {T.demoToBankGo}
+          {again ? T.demoBackToBank : T.demoToBankGo}
           <Svg>{Icon.arrow}</Svg>
         </button>
         {auto ? <Turning lang={lang} onEnd={onGo} /> : need !== 'approve' && (

@@ -439,19 +439,19 @@ a.kb-tool {
   width: 26px;
   height: 26px;
 }
+/* The bar to the bank's side: its words take the room they need, and the button drops under them
+   when the conversation's column is narrow (the form beside it), so the bar stays low and the
+   conversation above it stays in view. */
+.kd-handoff {
+  display: flex;
+  flex-wrap: wrap;
+}
 .kd-ho-text {
-  display: grid;
-  gap: 3px;
+  flex: 1 1 260px;
   min-width: 0;
-}
-.kd-ho-text b {
-  font-size: 19px;
-  line-height: 1.25;
-}
-.kd-ho-text small {
-  font-size: 14.5px;
+  font-size: 16.5px;
+  font-weight: 600;
   line-height: 1.35;
-  color: #c9cdd2;
 }
 .kd-ho-actions {
   display: flex;
@@ -937,6 +937,7 @@ a.kb-tool {
   }
   .kd-ho-actions {
     grid-column: 1 / -1;
+    flex-basis: 100%;
     justify-content: space-between;
   }
   .kd-go {
