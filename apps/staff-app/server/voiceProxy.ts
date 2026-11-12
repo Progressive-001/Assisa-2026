@@ -146,7 +146,10 @@ const spaceOf = (req: IncomingMessage): Space => (fromThisMachine(req) ? 'demo-l
  *  staff console with the right passcode (or none is needed). */
 async function staffAllowed(keys: VoiceKeys, counters: Counters, req: IncomingMessage) {
   if (keys.staff) return !!(await staffOf(keys.staff, counters, req))
-  if (!keys.staffPasscode) return true
+  // No staff sign-in set up at all: a laptop running the app for itself. From anywhere else the paid
+  // services stay closed (a deployment must set staff accounts or the passcode), so nobody can use
+  // them, uncapped, just by leaving out the guest marker.
+  if (!keys.staffPasscode) return fromThisMachine(req)
   const given = req.headers['x-assisa-staff']
   return typeof given === 'string' && given.length > 0 && sameSecret(given, keys.staffPasscode)
 }

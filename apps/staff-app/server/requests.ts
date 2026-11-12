@@ -300,7 +300,10 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         if (!keys) return json(res, 400, { error: 'This form isn’t published' })
         const checked = checkNew(draft, keys)
         if (!checked.ok) return json(res, 400, { error: checked.error })
-        const request = checked.value
+        // The case file has one writer, the server (cases.ts, after its own checks at the bank): a
+        // new request never arrives with one, whatever the browser sends. Without this, a request
+        // could be saved with "a refund prepared" already in it, and then approved.
+        const { caseFile: _never, ...request } = checked.value as SavedRequest & { caseFile?: unknown }
         if (!sees(request.branch)) return json(res, 403, { error: 'Requests can only be started for your own branch' })
         if (request.example) return json(res, 400, { error: 'Example requests can’t be saved' })
         if (await store.get(request.id)) return json(res, 409, { error: 'A request with this ID already exists' })
