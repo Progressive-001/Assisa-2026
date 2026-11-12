@@ -385,21 +385,38 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     toBottom(true)
     atBottom.current = true
   }, [shownUpTo, typing, lastId, voice.interim, voice.speaking, voice.hearing, toBottom])
-  // When the space for the conversation changes (quick answers or a message appear under it, or
-  // the window is resized), stay at the bottom, unless the customer scrolled up to read.
+  // When the space for the conversation changes (quick answers or the answer to tap appear under
+  // it, or the window is resized), or something in it grows (her case card, step by step), stay at
+  // the bottom, unless the customer scrolled up to read. Only their own scrolling (a wheel, a
+  // finger, the scroll bar, a key) lets go of the bottom: the conversation's own smooth scroll passes
+  // through "not at the bottom" on its way down, and must not count, or a message that arrives with
+  // its quick answers is left half hidden under them.
   useEffect(() => {
     const el = list.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const onScroll = () => {
-      atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+    let theirsAt = 0
+    const theirs = () => {
+      theirsAt = performance.now()
     }
-    const observer = new ResizeObserver(() => {
+    const onScroll = () => {
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < 60) atBottom.current = true
+      else if (performance.now() - theirsAt < 1200) atBottom.current = false
+    }
+    const resized = new ResizeObserver(() => {
       if (atBottom.current) toBottom(false)
     })
-    observer.observe(el)
+    resized.observe(el)
+    const grown = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(() => {
+      if (atBottom.current) toBottom(true)
+    })
+    grown?.observe(el, { childList: true, subtree: true, characterData: true })
+    const own = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
+    own.forEach((name) => el.addEventListener(name, theirs, { passive: true }))
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => {
-      observer.disconnect()
+      resized.disconnect()
+      grown?.disconnect()
+      own.forEach((name) => el.removeEventListener(name, theirs))
       el.removeEventListener('scroll', onScroll)
     }
   }, [toBottom])
