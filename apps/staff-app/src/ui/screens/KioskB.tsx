@@ -9,7 +9,7 @@ import type { DemoFacts } from '../../features/guest/feedback'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
 import { bankDone, bankNeed, cameForChoices, type BankNeed, demoFacts, mmss, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import { SCENARIOS, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
-import { SITE_URL } from '../../features/guest/site'
+import { exitUrl, SITE_URL } from '../../features/guest/site'
 import { useKioskDemo } from '../../features/guest/useKioskDemo'
 import { branchStaff, FINISH_CLEAR_S, LANGUAGES_SOON, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
 import { howOf, RATINGS, stepOf, useVisit, type Rating } from '../../features/kiosk/measure'
@@ -634,7 +634,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
               </button>
             )}
             {demo ? (
-              <a className="kb-tool kd-exit" href={SITE_URL} aria-label="Leave the demo" data-tip="Leave the demo, back to the site">
+              <a className="kb-tool kd-exit" href={exitUrl()} aria-label="Leave the demo" data-tip={SITE_URL ? 'Leave the demo, back to the site' : 'Leave this demo and start again'}>
                 <Svg>{Icon.exit}</Svg>
                 <span>Exit</span>
               </a>

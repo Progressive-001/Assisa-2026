@@ -3,7 +3,7 @@ import { formOf } from '../../data/forms'
 import { readbackCard } from '../../features/assistant/agent'
 import { guestSolved } from '../../features/case/caseWords'
 import { mmss } from '../../features/guest/kioskDemo'
-import { SITE_URL } from '../../features/guest/site'
+import { exitUrl, SITE_URL } from '../../features/guest/site'
 import { useScrollLock } from '../../lib/smoothScroll'
 import type { AssistedRequest, CaseFile } from '../../types'
 import ArrowIcon from '../atoms/ArrowIcon'
@@ -126,7 +126,7 @@ export function DemoComplete({ request, finished, caseFile, details, messages, t
             </>
           )}
           <span aria-hidden="true">·</span>
-          <a className="link" href={SITE_URL}>Back to the site</a>
+          <a className="link" href={exitUrl()}>{SITE_URL ? 'Back to the site' : 'Start the demo again'}</a>
         </div>
       </div>
     </div>
