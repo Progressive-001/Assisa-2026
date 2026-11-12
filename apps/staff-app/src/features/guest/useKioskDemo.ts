@@ -1,15 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from '../../app/store'
+import { formOf, isComplaint } from '../../data/forms'
 import { linesFor } from '../language/lines'
 import { opaqueRef } from '../request/fields'
 import type { AssistedRequest } from '../../types'
 import { setGuestDemo } from './guest'
-import { DEMO_STEPS, demoLimits, demoStepOf, newDemoId, noteStep } from './kioskDemo'
+import { DEMO_STEPS, demoLimits, demoStepOf, newDemoId, noteStep, type DemoLimits } from './kioskDemo'
 
 // The demo's own bookkeeping beside the kiosk: its random id (sent with its paid requests, for the
-// cost per conversation), the step counts, the clock and message limits, and Assisa's line that the
-// bank she checks is a pretend one. Off (`on` false) at a real kiosk.
-export function useKioskDemo(request: AssistedRequest | undefined, on: boolean) {
+// cost per conversation), the step counts, the clock and message limits (`limits`: a longer form of
+// the bank's own gets enough for its questions), and Assisa's line that the bank she checks is a
+// pretend one. Off (`on` false) at a real kiosk.
+export function useKioskDemo(request: AssistedRequest | undefined, on: boolean, limits?: DemoLimits) {
   const { say, identity } = useStore()
   const [demo] = useState(newDemoId)
   useEffect(() => {
@@ -34,16 +36,18 @@ export function useKioskDemo(request: AssistedRequest | undefined, on: boolean) 
   }, [reached, demo])
 
   // Confirmed: say once that the bank she checks is a pretend one, before her case card (the store
-  // starts it in the same moment, after this).
+  // starts it in the same moment, after this). On one of the bank's own forms she checks nothing:
+  // only that nothing is kept.
   const id = request?.id
   const phase = request?.phase
   const language = request?.language
+  const complaint = !request || isComplaint(formOf(request))
   const told = useRef(false)
   useLayoutEffect(() => {
     if (!on || phase !== 'confirmed' || !id || told.current) return
     told.current = true
-    say(id, linesFor(language).demoNotice)
-  }, [on, phase, id, say, language])
+    say(id, complaint ? linesFor(language).demoNotice : linesFor(language).demoNoticeForm)
+  }, [on, phase, id, say, language, complaint])
 
   // A conversation that stops for the bank's ID check mid-way (not the kiosk's way): checked after a moment.
   useEffect(() => {
@@ -52,5 +56,5 @@ export function useKioskDemo(request: AssistedRequest | undefined, on: boolean) 
     return () => window.clearTimeout(t)
   }, [on, phase, id, identity])
 
-  return { now, ...demoLimits(request, now) }
+  return { now, ...demoLimits(request, now, limits) }
 }

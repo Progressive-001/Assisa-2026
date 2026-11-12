@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from 'react'
 import { registerForms } from '../../data/forms'
 import type { Staff, Workflow } from '../../types'
-import { guestHeaders } from '../guest/guest'
+import { guestHeaders, isGuest } from '../guest/guest'
 import type { Layout } from './layout'
 import type { LeftOut, FormEdit } from './normalise'
 
@@ -106,7 +106,8 @@ export function pageUrl(staff: Staff, formId: string, n: number): Promise<string
   const key = `${formId}:${n}`
   let url = pageUrls.get(key)
   if (!url) {
-    url = fetch(`/api/forms/${encodeURIComponent(formId)}/pages/${n}`, { headers: headers(staff) })
+    // "Try the demo" has no staff sign-in: its forms' pages come from the public list (server/demoForms.ts).
+    url = (isGuest() ? fetch(`/api/demo/forms/${encodeURIComponent(formId)}/pages/${n}`) : fetch(`/api/forms/${encodeURIComponent(formId)}/pages/${n}`, { headers: headers(staff) }))
       .then((res) => (res.ok ? res.blob() : Promise.reject(new FormsError(res.status, 'The page couldn’t be loaded'))))
       .then((blob) => URL.createObjectURL(blob))
     // A failed load is tried again next time.

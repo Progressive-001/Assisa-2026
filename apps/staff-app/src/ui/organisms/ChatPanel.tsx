@@ -50,7 +50,7 @@ function Speaker({ from, talking }: { from: Who; talking: boolean }) {
 /** A line to send for the customer, as if they had typed it (the demo's tap-to-try). A new `id` sends it. */
 export type Outbox = { text: string; id: number }
 
-export default function ChatPanel({ request, locked = false, outbox, lead, help, footer, seenUpTo = 0 }: {
+export default function ChatPanel({ request, locked = false, outbox, lead, help, tool, footer, seenUpTo = 0 }: {
   request: AssistedRequest
   /** No more answers (a guest's demo is over). */
   locked?: boolean
@@ -59,6 +59,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   lead?: ReactNode
   /** Just above the typing box (the kiosk demo: the made-up details to tap). */
   help?: ReactNode
+  /** A small control in the typing row, before "Send" (the demo's made-up details). */
+  tool?: ReactNode
   /** In place of the typing box (the kiosk demo, once the form is confirmed). */
   footer?: ReactNode
   /** Messages up to this id were already seen and heard (back on this screen): not read again. */
@@ -383,21 +385,38 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     toBottom(true)
     atBottom.current = true
   }, [shownUpTo, typing, lastId, voice.interim, voice.speaking, voice.hearing, toBottom])
-  // When the space for the conversation changes (quick answers or a message appear under it, or
-  // the window is resized), stay at the bottom, unless the customer scrolled up to read.
+  // When the space for the conversation changes (quick answers or the answer to tap appear under
+  // it, or the window is resized), or something in it grows (her case card, step by step), stay at
+  // the bottom, unless the customer scrolled up to read. Only their own scrolling (a wheel, a
+  // finger, the scroll bar, a key) lets go of the bottom: the conversation's own smooth scroll passes
+  // through "not at the bottom" on its way down, and must not count, or a message that arrives with
+  // its quick answers is left half hidden under them.
   useEffect(() => {
     const el = list.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const onScroll = () => {
-      atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+    let theirsAt = 0
+    const theirs = () => {
+      theirsAt = performance.now()
     }
-    const observer = new ResizeObserver(() => {
+    const onScroll = () => {
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < 60) atBottom.current = true
+      else if (performance.now() - theirsAt < 1200) atBottom.current = false
+    }
+    const resized = new ResizeObserver(() => {
       if (atBottom.current) toBottom(false)
     })
-    observer.observe(el)
+    resized.observe(el)
+    const grown = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(() => {
+      if (atBottom.current) toBottom(true)
+    })
+    grown?.observe(el, { childList: true, subtree: true, characterData: true })
+    const own = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
+    own.forEach((name) => el.addEventListener(name, theirs, { passive: true }))
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => {
-      observer.disconnect()
+      resized.disconnect()
+      grown?.disconnect()
+      own.forEach((name) => el.removeEventListener(name, theirs))
       el.removeEventListener('scroll', onScroll)
     }
   }, [toBottom])
@@ -609,14 +628,23 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
             autoComplete="off"
             value={text}
             disabled={!waiting}
-            placeholder={waiting ? typingLabel : locked ? 'The demo has ended' : 'Waiting for the staff member…'}
+            placeholder={waiting ? (isKiosk() && isGuest() ? T.demoTypeHint : typingLabel) : locked ? 'The demo has ended' : 'Waiting for the staff member…'}
             onChange={(e) => setText(e.target.value)}
           />
-          <button type="submit" className="chat-send" disabled={!waiting || !text.trim()}>Send</button>
+          {tool}
+          {/* At the kiosk the typing row is one box, and "Send" is its arrow (named for a screen reader, and on hover). */}
+          {isKiosk() ? (
+            <button type="submit" className="chat-send" disabled={!waiting || !text.trim()} aria-label="Send" title="Send">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 4.600 5.300 11.300l1.400 1.400L11 8.400V20h2V8.400l4.300 4.300 1.400-1.400L12 4.600Z" /></svg>
+            </button>
+          ) : (
+            <button type="submit" className="chat-send" disabled={!waiting || !text.trim()}>Send</button>
+          )}
         </form>
         {/* Which services run, and any trouble with them, is shown to staff (staff panel), never here. */}
-        {/* For the demo and the console; a customer on their own at the kiosk enters their own details. */}
-        {(!isKiosk() || isGuest()) && <p className="chat-note">Made-up details only, never a real customer.</p>}
+        {/* For the console; a customer on their own at the kiosk enters their own details, and the
+            kiosk demo says it inside the typing box (one row fewer). */}
+        {!isKiosk() && <p className="chat-note">Made-up details only, never a real customer.</p>}
       </footer>
       )}
     </section>

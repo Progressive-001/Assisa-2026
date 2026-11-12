@@ -22,7 +22,7 @@ const Back = () => (
   </svg>
 )
 
-export default function DemoBankView({ request, need, onBack }: { request: AssistedRequest; need: BankNeed; onBack: () => void }) {
+export default function DemoBankView({ request, need, formName, onBack }: { request: AssistedRequest; need: BankNeed; /** One of the bank's own forms (not the complaint). */ formName?: string; onBack: () => void }) {
   const { identity } = useStore()
   const name = firstName(request) || 'The customer'
   const verified = request.identity.state === 'verified'
@@ -41,7 +41,9 @@ export default function DemoBankView({ request, need, onBack }: { request: Assis
         : 'I’ve done the checks and prepared a refund. Your part: check the ID first, then approve it, or choose “I’ll handle it”.'
       : need === 'case'
         ? 'I did this one on my own, as the bank’s rules allow. Check the ID, then see each check I made.'
-        : 'I couldn’t look into this one in the bank’s systems, so the form comes to you. Check the ID, then it’s ready to print for them to sign.'
+        : formName
+          ? `I filled in the bank’s own “${formName}” form with ${name}, by talking, and each answer is in its box. Check the ID, then it’s ready to print for them to sign.`
+          : 'I couldn’t look into this one in the bank’s systems, so the form comes to you. Check the ID, then it’s ready to print for them to sign.'
   const second = need === 'approve' ? (decided ? 'The refund, decided' : 'Approve the refund Assisa prepared') : need === 'case' ? 'What Assisa checked, and did' : 'The form, ready to print for them to sign'
   const recent = [...request.audit].reverse()
 
@@ -54,7 +56,7 @@ export default function DemoBankView({ request, need, onBack }: { request: Assis
         <span className="kd-bank-mark" aria-hidden="true">A</span>
         <span className="kd-bank-where">
           <b>Staff view</b>
-          <small>Demo branch · the desk</small>
+          <small>Sandbox Bank · the desk</small>
         </span>
         <span className="kd-role">
           <i aria-hidden="true" />
@@ -75,7 +77,7 @@ export default function DemoBankView({ request, need, onBack }: { request: Assis
             <h1 id="kd-bank-title" ref={title} tabIndex={-1}>
               You’re the bank’s staff member now
             </h1>
-            <p className="kd-lede">{name} filled in a complaint at the kiosk on their own, and has walked over to your desk.</p>
+            <p className="kd-lede">{name} filled in {formName ? `the “${formName}” form` : 'a complaint'} at the kiosk on their own, and has walked over to your desk.</p>
             <p className="kd-assisa" aria-live="polite">
               <span className="kd-a" aria-hidden="true">A</span>
               <span>

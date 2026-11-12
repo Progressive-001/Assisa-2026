@@ -13,6 +13,7 @@ import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from '.
 import { handleStaffAuth, staffAuthFromEnv, staffOf, type StaffAuth } from './staffAuth.ts'
 import { demoActorOf, FIELD_KEYS, handleRequests, isRequestsPath, type Access, type FormKeys } from './requests.ts'
 import { handleForms, isFormsPath } from './forms.ts'
+import { handleDemoForms, isDemoFormsPath } from './demoForms.ts'
 import { DEFAULT_FORM_MODEL } from './formReader.ts'
 import { formStoreFromEnv, memoryFormStore, type FormStore } from './formStore.ts'
 import { formUsageFromEnv, formUsageReport, memoryFormUsage, type FormUsageStore } from './formUsage.ts'
@@ -62,6 +63,10 @@ export type VoiceKeys = {
   staffPasscode?: string
   /** STATS_KEY: lets the owner see the demo's usage and feedback on a deployment (/api/demo/stats?key=…). */
   statsKey?: string
+  /** DEMO_FORMS: which of the bank's forms "Try the demo" offers. 'published': the ones staff
+   *  published; 'example': only the example form. Not set: published, except with real staff
+   *  accounts (a bank's own deployment), where only the example. */
+  demoForms?: 'published' | 'example'
   /** OPENAI_SPEECH=speech: the old speech model (gpt-4o-mini-tts, until 6 January 2027) instead of
    *  the realtime voice. Default: realtime, falling back to the old model if it fails to start. */
   openaiSpeech?: 'realtime' | 'speech'
@@ -107,6 +112,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     guestUnlimited: env.GUEST_LIMITS === 'off',
     staffPasscode: env.STAFF_PASSCODE || undefined,
     statsKey: env.STATS_KEY || undefined,
+    demoForms: env.DEMO_FORMS === 'published' || env.DEMO_FORMS === 'example' ? env.DEMO_FORMS : undefined,
     openaiSpeech: env.OPENAI_SPEECH === 'speech' ? 'speech' : 'realtime',
     realtimeUrl: env.OPENAI_REALTIME_URL || undefined,
     counters: countersFromEnv(env),
@@ -675,6 +681,11 @@ export function apiHandler(keys: VoiceKeys) {
       return void requestsAccess(keys, counters, req)
         .then((access) => handleCases(cases, access, req, res, url))
         .catch(fail(res))
+    }
+    // The forms "Try the demo" offers: the published ones, or the example (demoForms.ts). Public, read-only.
+    if (isDemoFormsPath(url)) {
+      const exampleOnly = keys.demoForms ? keys.demoForms === 'example' : !!keys.staff
+      return void handleDemoForms({ store: formStore, exampleOnly }, req, res, url).catch(fail(res))
     }
     // The institution's forms: read from an upload, checked, published by staff (forms.ts). Staff only.
     if (isFormsPath(url)) {

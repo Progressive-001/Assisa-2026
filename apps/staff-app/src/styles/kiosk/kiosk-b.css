@@ -105,35 +105,6 @@
   display: grid;
   gap: 28px;
 }
-.kb-lswitch {
-  display: flex;
-  gap: 18px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--cust-text-secondary);
-}
-.kb-lswitch span {
-  position: relative;
-  padding-bottom: 6px;
-  opacity: 0.55;
-}
-.kb-lswitch span.is-on {
-  opacity: 1;
-  color: var(--cust-text);
-}
-.kb-lswitch span.is-on::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 2px;
-  background: var(--cust-text);
-  transform-origin: left;
-  animation: kbFill 4s linear both;
-}
 .kb-hello {
   margin: 0;
   max-width: 20ch;
@@ -147,6 +118,16 @@
 .kb-gm {
   color: var(--cust-text-secondary);
   font-weight: 500;
+}
+.kb-wvoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+}
+.kb-wvoice .kb-wline {
+  flex: 1 1 260px;
+  min-width: 0;
 }
 .kb-wline .turn-line {
   max-width: none;
@@ -190,23 +171,6 @@
 .kb-start svg {
   width: 28px;
   height: 28px;
-}
-.kb-promise {
-  margin: 0;
-  display: grid;
-  gap: 4px;
-  font-size: 15px;
-  color: var(--cust-text-secondary);
-}
-.kb-promise span::before {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 10px;
-  border-radius: 50%;
-  background: var(--kb-teal);
-  vertical-align: middle;
 }
 
 /* ── The thread, and the form beside it ──────────────────── */
@@ -513,6 +477,7 @@ button.kb-me:hover .kb-chg {
 
 /* On a phone: the form's preview in the thread, to tap for the whole form. */
 .kb-peek {
+  position: relative;
   display: grid;
   width: 100%;
   max-width: 420px;
@@ -548,9 +513,13 @@ button.kb-me:hover .kb-chg {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
   min-height: 52px;
   padding: 0 16px;
+  border: 0;
   border-top: 1px solid var(--cust-border);
+  background: none;
+  text-align: left;
   font-size: 17px;
   font-weight: 600;
   color: var(--kb-teal-deep);
@@ -558,6 +527,12 @@ button.kb-me:hover .kb-chg {
 .kb-peek-go svg {
   width: 20px;
   height: 20px;
+}
+/* The whole card opens the form (the page above is a picture: nothing in it can be tapped). */
+.kb-peek-go::before {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 /* The dock: whose turn it is, under the thread. */
@@ -606,8 +581,72 @@ button.kb-me:hover .kb-chg {
 .kb .msg {
   font-size: 19px;
 }
+/* The answers and the typing box sit on the page's own grey (no white slab under the conversation),
+   so the things to tap stand out as white cards. */
 .kb .chat-foot {
   padding-inline: max(16px, calc((100% - var(--kb-col)) / 2 + 16px));
+  padding-top: 4px;
+  border-top: 0;
+  background: var(--cust-surface);
+}
+/* The typing row is one box, as in any chat: the microphone, the typing space, the made-up details
+   (the demo) and the send arrow, all inside one white pill. */
+.kb .chat-input {
+  gap: 4px;
+  padding: 6px;
+  border-radius: 34px;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--cust-border);
+  transition: box-shadow 160ms ease;
+}
+.kb .chat-input:focus-within {
+  box-shadow: inset 0 0 0 2px var(--cust-text);
+}
+.kb .chat-text {
+  height: 48px;
+  padding: 0 10px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.kb .chat-text:focus {
+  box-shadow: none;
+}
+.kb .chat-input .mic,
+.kb .chat-input .mic-mute,
+.kb .chat-input .kd-more {
+  width: 48px;
+  height: 48px;
+}
+/* Inside the box the small controls carry no ring of their own (muted, pointed at, or open: they keep their colour). */
+.kb .chat-input .mic-mute:not(.is-muted, .is-pointed),
+.kb .chat-input .kd-more:not(.is-on) {
+  background: transparent;
+  box-shadow: none;
+}
+.kb .chat-input .mic-mute:not(.is-muted, .is-pointed):hover,
+.kb .chat-input .kd-more:not(.is-on):hover {
+  background: var(--cust-surface);
+}
+.kb .chat-send {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--kb-ink);
+  color: var(--cust-primary);
+  box-shadow: none;
+}
+.kb .chat-send svg {
+  width: 24px;
+  height: 24px;
+}
+.kb .chat-send:disabled {
+  opacity: 1;
+  background: var(--cust-surface);
+  color: var(--cust-text-secondary);
 }
 .chat-lead {
   list-style: none;
