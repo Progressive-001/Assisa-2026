@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { SITE_URL } from '../../features/guest/site'
+import { exitUrl } from '../../features/guest/site'
 import { setVoiceSettings } from '../../features/voice/settings'
 import DemoOnboarding from './DemoOnboarding'
 import KioskB from './KioskB'
@@ -27,7 +27,7 @@ export default function KioskDemo() {
         },
       }}
       onNext={next}
-      onLeave={() => window.location.assign(SITE_URL)}
+      onLeave={() => window.location.assign(exitUrl())}
     />
   )
 }

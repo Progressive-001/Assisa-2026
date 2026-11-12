@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { checkOnboarding, START_WITH, submitOnboarding, type Onboarding } from '../../features/guest/onboarding'
-import { SITE_URL } from '../../features/guest/site'
+import { exitUrl, SITE_URL } from '../../features/guest/site'
 import ArrowIcon from '../atoms/ArrowIcon'
 import GuestAvatar from '../atoms/GuestAvatar'
 import PrivacyNote from '../atoms/PrivacyNote'
@@ -44,7 +44,7 @@ export default function DemoOnboarding({ stage, played, onDone }: { stage: 'onbo
           <GuestAvatar size={60} />
           <h1>Thank you, {d.name.split(' ')[0] || 'and welcome'}.</h1>
           <p>We’ll be in touch to set up Assisa for {d.startWith.toLowerCase()} at {d.institution}, on your own forms, starting in {d.locations === '1' ? 'one location' : `${d.locations} locations`}.</p>
-          <a className="primary ob-back" href={SITE_URL}>Back to the site</a>
+          <a className="primary ob-back" href={exitUrl()}>{SITE_URL ? 'Back to the site' : 'Start the demo again'}</a>
         </div>
       </div>
     )
