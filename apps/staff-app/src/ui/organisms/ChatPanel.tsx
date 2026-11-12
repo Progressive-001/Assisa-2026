@@ -50,7 +50,7 @@ function Speaker({ from, talking }: { from: Who; talking: boolean }) {
 /** A line to send for the customer, as if they had typed it (the demo's tap-to-try). A new `id` sends it. */
 export type Outbox = { text: string; id: number }
 
-export default function ChatPanel({ request, locked = false, outbox, lead, help, footer, seenUpTo = 0 }: {
+export default function ChatPanel({ request, locked = false, outbox, lead, help, tool, footer, seenUpTo = 0 }: {
   request: AssistedRequest
   /** No more answers (a guest's demo is over). */
   locked?: boolean
@@ -59,6 +59,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   lead?: ReactNode
   /** Just above the typing box (the kiosk demo: the made-up details to tap). */
   help?: ReactNode
+  /** A small control in the typing row, before "Send" (the demo's made-up details). */
+  tool?: ReactNode
   /** In place of the typing box (the kiosk demo, once the form is confirmed). */
   footer?: ReactNode
   /** Messages up to this id were already seen and heard (back on this screen): not read again. */
@@ -609,14 +611,16 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
             autoComplete="off"
             value={text}
             disabled={!waiting}
-            placeholder={waiting ? typingLabel : locked ? 'The demo has ended' : 'Waiting for the staff member…'}
+            placeholder={waiting ? (isKiosk() && isGuest() ? T.demoTypeHint : typingLabel) : locked ? 'The demo has ended' : 'Waiting for the staff member…'}
             onChange={(e) => setText(e.target.value)}
           />
+          {tool}
           <button type="submit" className="chat-send" disabled={!waiting || !text.trim()}>Send</button>
         </form>
         {/* Which services run, and any trouble with them, is shown to staff (staff panel), never here. */}
-        {/* For the demo and the console; a customer on their own at the kiosk enters their own details. */}
-        {(!isKiosk() || isGuest()) && <p className="chat-note">Made-up details only, never a real customer.</p>}
+        {/* For the console; a customer on their own at the kiosk enters their own details, and the
+            kiosk demo says it inside the typing box (one row fewer). */}
+        {!isKiosk() && <p className="chat-note">Made-up details only, never a real customer.</p>}
       </footer>
       )}
     </section>

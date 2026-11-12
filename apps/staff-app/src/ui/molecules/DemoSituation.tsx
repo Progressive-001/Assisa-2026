@@ -1,12 +1,12 @@
-import { useState } from 'react'
-import { answerFor, askedDetail } from '../../features/guest/kioskDemo'
-import { lineFor, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
+import { answerFor, askedDetail, type Detail } from '../../features/guest/kioskDemo'
+import { lineFor, storyFor, type Scenario } from '../../features/guest/scenarios'
 import { linesFor, type Language } from '../../features/language/lines'
 import type { AssistedRequest } from '../../types'
 
-// The kiosk demo's made-up situation: the card in Assisa's turn before the conversation (what
-// happened, what to try saying, the details to use), and the strip just above the typing box, where
-// the detail she is asking for becomes one tap to answer.
+// The kiosk demo's made-up situation: the card in Assisa's turn before the conversation (the amount,
+// and what happened; nothing more, so it is read in a glance), and the strip just above the typing
+// box, where the story, and then each detail she asks for, is one tap to say. All the made-up details
+// are behind one small button in the typing row (DetailsButton), so nothing sits there unasked.
 
 const Svg = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -16,43 +16,48 @@ const Svg = ({ d }: { d: string }) => (
 const TAP = 'M9 11.2V5.5a1.5 1.5 0 1 1 3 0v4.7l4.6.9a2 2 0 0 1 1.6 2.3l-.9 5.1A2 2 0 0 1 15.3 20H10a2 2 0 0 1-1.6-.8L5 14.6a1.4 1.4 0 0 1 2.1-1.9L9 14.4v-3.2Z'
 const CARD = 'M3 5h18v14H3V5Zm2 2v10h14V7H5Zm2 2h4v4H7V9Zm6 0h4v1.5h-4V9Zm0 3h4v1.5h-4V12Zm-6 3h10v1.5H7V15Z'
 
-/** In Assisa's turn: the whole situation, to read before starting. */
+/** In Assisa's turn: the situation, to read before starting. Its name is their reply just above, and
+ *  its made-up details come up one by one as she asks (the strip below). */
 export function SituationCard({ scenario, lang }: { scenario: Scenario; lang: Language }) {
   const T = linesFor(lang)
   return (
     <div className="kd-card">
       <p className="kd-card-k">
-        {T.demoSituation}
         <span>{scenario.amount}</span>
       </p>
-      <p className="kd-card-title">{titleFor(scenario, lang)}</p>
       <p className="kd-card-story">{storyFor(scenario, lang)}</p>
-      <p className="kd-card-try">
-        <span>{T.demoTrySaying}</span>“{lineFor(scenario, lang)}”
-      </p>
-      <dl className="kd-card-details" aria-label={T.demoDetails}>
-        {scenario.details.map((d) => (
-          <div key={d.label}>
-            <dt>{d.label}</dt>
-            <dd>{d.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <p className="kd-card-hint">{T.demoTapHint}</p>
     </div>
   )
 }
 
-/** Above the typing box: one tap to say the story, or to answer with the detail she asks for; the
- *  rest of the details one tap away. Tapping sends it as if typed (it counts as a message). */
-export function DetailStrip({ scenario, request, lang, locked, onSay }: { scenario: Scenario; request: AssistedRequest; lang: Language; locked: boolean; onSay: (text: string) => void }) {
+/** The demo's turn is over for these: the conversation is confirmed, closed, or out of time. */
+const over = (request: AssistedRequest, locked: boolean) => locked || request.phase === 'confirmed' || request.phase === 'closed'
+
+/** In the typing row: all the made-up details, one tap away (its name on hover). */
+export function DetailsButton({ request, lang, locked, open, onToggle }: { request: AssistedRequest; lang: Language; locked: boolean; open: boolean; onToggle: () => void }) {
   const T = linesFor(lang)
-  const [open, setOpen] = useState(false)
-  if (locked || request.phase === 'confirmed' || request.phase === 'closed') return null
-  const asked = askedDetail(request, scenario)
-  const story = request.phase === 'story' && !request.pending
+  if (over(request, locked)) return null
+  return (
+    <button type="button" className={`kd-more${open ? ' is-on' : ''}`} aria-expanded={open} onClick={onToggle} aria-label={T.demoDetails} data-tip={T.demoDetails}>
+      <Svg d={CARD} />
+    </button>
+  )
+}
+
+/** Above the typing box, only when there is something to tap: the story to say, or the detail she
+ *  asks for as the answer; and all the details, when opened (DetailsButton). Tapping sends it as if
+ *  typed (it counts as a message). With no situation (one of the bank's own forms), only the
+ *  made-up person's details. */
+export function DetailStrip({ scenario, details, request, lang, locked, open, onSay }: { scenario?: Scenario; details: readonly Detail[]; request: AssistedRequest; lang: Language; locked: boolean; open: boolean; onSay: (text: string) => void }) {
+  const T = linesFor(lang)
+  if (over(request, locked)) return null
+  const asked = askedDetail(request, details)
+  const story = !!scenario && request.phase === 'story' && !request.pending
+  if (!story && !asked && !open) return null
   return (
     <div className="kd-strip">
-      {story ? (
+      {story && scenario ? (
         <button type="button" className="kd-say" onClick={() => onSay(lineFor(scenario, lang))}>
           <span className="kd-say-k">
             <Svg d={TAP} />
@@ -70,13 +75,9 @@ export function DetailStrip({ scenario, request, lang, locked, onSay }: { scenar
           <span className="kd-say-go">{T.demoTapToAnswer}</span>
         </button>
       ) : null}
-      <button type="button" className={`kd-more${open ? ' is-on' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={T.demoDetails} data-tip={T.demoDetails}>
-        <Svg d={CARD} />
-        {!story && !asked && <span>{T.demoDetails}</span>}
-      </button>
       {open && (
         <dl className="kd-strip-all">
-          {scenario.details.map((d) => (
+          {details.map((d) => (
             <div key={d.label}>
               <dt>{d.label}</dt>
               <dd>{d.value}</dd>

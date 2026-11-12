@@ -458,19 +458,27 @@ export const EN = {
   kioskSoundOffTip: 'The sound is off. Tap to turn it back on.',
 
   // ── "Try the demo": the kiosk in demo mode, with made-up details ────
-  demoPick: 'This is a demo. Which made-up situation would you like to play?',
-  demoPickSub: 'Choose one, or use your own words. Never use real details.',
+  // First what they came for (a money problem, or one of the bank's forms); then, for a money problem, which situation.
+  demoMoneyTitle: 'A money problem',
+  demoMoneySub: 'A transfer, a card or an ATM',
+  demoPick: 'Which made-up situation would you like to play?',
   demoOwnTitle: 'Use my own words',
   demoOwnSub: 'Any money problem, with made-up details',
   demoOwnWords: ['own', 'words', 'myself', 'mine', 'else'],
-  demoYourSituation: 'Here is your situation, with made-up details to use.',
-  /** Said aloud: the details, with the account number digit by digit. */
-  demoDetailsSaid: (v: { name: string; phone: string; account: string }) => `Your name is ${v.name}. Your phone number is ${v.phone}, and your account number is ${v.account}.`,
-  demoTapHint: 'When I ask for one of these, tap it under our chat to answer, or just say it.',
+  demoYourSituation: 'Here is your situation.',
+  demoTapHint: 'When I ask for a detail, a made-up one is under our chat to tap.',
   demoOwnSaid: 'Tell me about any money problem, in your own words. Please use made-up details only, never your real ones.',
-  demoSituation: 'Your situation',
+  // The bank's own forms (the ones staff uploaded), beside the made-up situations.
+  demoFormUploaded: (v: { questions: number }) => `The bank’s form · ${v.questions} questions`,
+  demoFormExample: (v: { questions: number }) => `Example form · ${v.questions} questions`,
+  demoFormSaid: 'This is one of the bank’s own forms. The bank uploads it once, then I fill it in with anyone, just by talking.',
+  demoNoticeForm: 'This is a demo, so nothing you typed is kept.',
+  // The demo's welcome, said aloud (a real kiosk says nothing until someone starts).
+  demoWelcomeSaid: 'This is a demo of the kiosk in a bank branch. Tap Start to begin.',
+  demoTypeHint: 'Type your answer. Made-up details only.',
+  demoHear: 'Hear Assisa say hello',
+  demoHearAgain: 'Hear it again',
   demoDetails: 'Your made-up details',
-  demoTrySaying: 'Try saying',
   demoTapToSay: 'Tap to say it',
   demoAsking: 'Assisa is asking',
   demoTapToAnswer: 'Tap to answer',

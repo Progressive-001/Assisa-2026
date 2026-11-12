@@ -13,7 +13,7 @@ import GuestAvatar from '../atoms/GuestAvatar'
 // skip, and skipped if they already gave feedback), then the result, the ticket shown big, and one
 // clear next step. Also the feedback on its own, from the end bar.
 
-export function DemoComplete({ request, finished, caseFile, details, messages, taken, played, feedback, feedbackSent, onStart, onClose }: {
+export function DemoComplete({ request, finished, caseFile, details, messages, taken, played, formName, feedback, feedbackSent, onStart, onClose }: {
   request: AssistedRequest
   finished: boolean
   caseFile?: CaseFile
@@ -22,6 +22,8 @@ export function DemoComplete({ request, finished, caseFile, details, messages, t
   taken: number
   /** The visitor played the bank's staff member too. */
   played: boolean
+  /** One of the bank's own forms was filled in (not the complaint). */
+  formName?: string
   feedback: ReactNode
   feedbackSent: boolean
   onStart: () => void
@@ -61,6 +63,8 @@ export function DemoComplete({ request, finished, caseFile, details, messages, t
   }
 
   const both = played ? ' Then you stepped behind the counter as the bank’s staff member, checked the ID and saw her work.' : ''
+  // One of the bank's own forms: what it shows is that any form a bank uploads is filled in by talking.
+  const ownForm = formName && finished ? `You answered by talking, and Assisa wrote each answer in its box on the bank’s own “${formName}” form, then checked it with you. A bank uploads any of its paper forms, and she fills them in the same way.${both}` : undefined
   return (
     <div className="ge-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="ge-card" role="dialog" aria-modal="true" aria-labelledby="ge-title">
@@ -74,9 +78,11 @@ export function DemoComplete({ request, finished, caseFile, details, messages, t
           </span>
         </div>
         <p className="guest-pill">{finished ? 'Demo complete' : 'Time’s up'}</p>
-        <h2 id="ge-title">{solved ? solved.title : finished ? 'Your complaint is on the bank’s form.' : 'That’s a taste of Assisa.'}</h2>
+        <h2 id="ge-title">{solved ? solved.title : ownForm ? 'The bank’s own form, filled in by talking.' : finished ? 'Your complaint is on the bank’s form.' : 'That’s a taste of Assisa.'}</h2>
         <p className="ge-lede">
-          {solved
+          {ownForm
+            ? ownForm
+            : solved
             ? `At the kiosk, you explained it in your own words. Assisa filled the form, checked it with you, then looked into it in the bank’s systems. ${solved.line}${both}`
             : finished
               ? `At the kiosk, you explained it in your own words. Assisa filled the form, checked it with you, and you confirmed it.${both}`
