@@ -19,6 +19,17 @@ function context() {
   return ctx
 }
 
+/** May this page make sound yet? A browser holds a page's sound until the visitor first taps or
+ *  presses a key on it (unless they came from another page of the same site, or use it often). */
+export async function soundAllowed(): Promise<boolean> {
+  if (typeof AudioContext === 'undefined') return false
+  const ac = context()
+  const running = () => (ac.state as AudioContextState) === 'running'
+  if (running()) return true
+  await Promise.race([ac.resume().catch(() => {}), new Promise((r) => setTimeout(r, 400))])
+  return running()
+}
+
 // A voice played outside this page (the browser's own speech) says how loud it is here.
 let outside: () => number = () => 0
 export function setOutsideLevel(level: () => number) {

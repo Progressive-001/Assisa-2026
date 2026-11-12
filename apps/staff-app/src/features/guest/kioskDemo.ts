@@ -3,16 +3,26 @@
 // Pure helpers here; the screen is ui/screens/KioskB.tsx with `demo`.
 
 import type { AssistedRequest, Phase } from '../../types'
-import type { Spoken } from '../kiosk/spokenChoice'
+import { COMPLAINT_WORDS, type Spoken } from '../kiosk/spokenChoice'
 import { mayInvestigate } from '../case/caseWords'
 import { linesFor, type Language } from '../language/lines'
 import type { DemoFacts } from './feedback'
+import type { Workflow } from '../../types'
 import { GUEST_LIMITS } from './guest'
 import { SCENARIOS, titleFor, type Scenario } from './scenarios'
 
 export const DEMO_LIMIT_MS = GUEST_LIMITS.minutes * 60 * 1000
+/** The demo's limits: the usual ones, or a longer form's (demoForms.ts). */
+export type DemoLimits = { messages: number; ms: number }
+const USUAL: DemoLimits = { messages: GUEST_LIMITS.messages, ms: DEMO_LIMIT_MS }
 
-/** The four situations, then "Use my own words": as the kiosk shows them, says them, and hears them. */
+/** The demo's first question, what they came for: a money problem, or one of the bank's own forms
+ *  (by its name). As the kiosk shows them, says them, and hears them. */
+export function cameForChoices(lang: Language, forms: Workflow[] = []): Spoken[] {
+  return [{ label: linesFor(lang).demoMoneyTitle, words: COMPLAINT_WORDS }, ...forms.map((f) => ({ label: f.name, words: [] }))]
+}
+
+/** Its second, for a money problem: the four situations, then "Use my own words". */
 export function situationChoices(lang: Language): Spoken[] {
   const T = linesFor(lang)
   return [...SCENARIOS.map((s) => ({ label: titleFor(s, lang), words: s.words })), { label: T.demoOwnTitle, words: T.demoOwnWords }]
@@ -38,15 +48,17 @@ export function noteStep(demo: string, step: DemoStep) {
 export const newDemoId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : 'demo-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)
 
-type Detail = Scenario['details'][number]
+export type Detail = { label: 'Name' | 'Phone' | 'Account' | 'Address'; value: string }
 /** The form field each made-up detail answers. */
 const DETAIL_FIELD: Record<Detail['label'], string> = { Name: 'customerName', Phone: 'phone', Account: 'accountNumber', Address: 'address' }
 
-/** The made-up detail Assisa is asking for now, to tap as the answer. */
-export function askedDetail(r: AssistedRequest, s: Scenario): Detail | undefined {
+/** The made-up detail Assisa is asking for now, to tap as the answer (a situation's, or the made-up
+ *  person's on one of the bank's forms). */
+export function askedDetail(r: AssistedRequest, from: Scenario | readonly Detail[]): Detail | undefined {
   if (r.pending) return undefined
   const key = r.phase === 'name' ? 'customerName' : r.phase === 'ask' && r.asking?.mode === 'ask' ? r.asking.key : undefined
-  return key ? s.details.find((d) => DETAIL_FIELD[d.label] === key) : undefined
+  const details = 'details' in from ? from.details : from
+  return key ? details.find((d) => DETAIL_FIELD[d.label] === key) : undefined
 }
 
 /** What a tapped detail sends, as if typed. */
@@ -69,30 +81,31 @@ export function bankNeed(r: AssistedRequest): BankNeed | undefined {
 /** The staff member's part is done: the ID checked, and any refund decided. */
 export const bankDone = (r: AssistedRequest) => r.identity.state === 'verified' && r.caseFile?.state !== 'approval'
 
-/** The demo's limits on screen, counted from the visitor's first message: 5 minutes or 15 messages. */
-export function demoLimits(r: AssistedRequest | undefined, now: number) {
+/** The demo's limits on screen, counted from the visitor's first message: 5 minutes or 15 messages
+ *  (a longer form of the bank's own gets enough for its questions: `limits`). */
+export function demoLimits(r: AssistedRequest | undefined, now: number, limits: DemoLimits = USUAL) {
   const sent = r?.chat.filter((m) => m.from === 'customer') ?? []
   const startedAt = sent[0]?.at
-  const msLeft = startedAt ? Math.max(0, DEMO_LIMIT_MS - (now - startedAt)) : DEMO_LIMIT_MS
-  const messagesLeft = Math.max(0, GUEST_LIMITS.messages - sent.length)
+  const msLeft = startedAt ? Math.max(0, limits.ms - (now - startedAt)) : limits.ms
+  const messagesLeft = Math.max(0, limits.messages - sent.length)
   const finished = r?.phase === 'confirmed' || r?.phase === 'closed'
   const out = !finished && (msLeft === 0 || messagesLeft === 0)
   const lastAt = sent.at(-1)?.at ?? startedAt ?? now
-  const taken = startedAt ? Math.min(DEMO_LIMIT_MS, lastAt - startedAt) : 0
-  return { sent: sent.length, startedAt, msLeft, messagesLeft, finished, out, taken }
+  const taken = startedAt ? Math.min(limits.ms, lastAt - startedAt) : 0
+  return { sent: sent.length, startedAt, msLeft, messagesLeft, finished, out, taken, limitMs: limits.ms }
 }
 
 /** "4:05" */
 export const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`
 
 /** What goes with the visitor's feedback: how the demo went, in counts (nothing they said). */
-export function demoFacts(r: AssistedRequest | undefined, scenario: Scenario | null | undefined, lang: Language, now: number): DemoFacts {
-  const l = demoLimits(r, now)
+export function demoFacts(r: AssistedRequest | undefined, scenario: Scenario | null | undefined, lang: Language, now: number, form?: { name: string; limits: DemoLimits }): DemoFacts {
+  const l = demoLimits(r, now, form?.limits)
   return {
     ended: l.finished ? 'finished' : l.msLeft === 0 ? 'time' : l.messagesLeft === 0 ? 'messages' : 'early',
     details: r ? Object.entries(r.values).filter(([k, v]) => k !== 'description' && v.value).length : 0,
     messages: l.sent,
     seconds: Math.round(l.taken / 1000),
-    situation: `${scenario?.title ?? 'Their own situation'} (kiosk${lang === 'pcm' ? ', in Pidgin' : ''})`,
+    situation: `${form ? `The bank’s form: ${form.name}` : (scenario?.title ?? 'Their own situation')} (kiosk${lang === 'pcm' ? ', in Pidgin' : ''})`,
   }
 }
