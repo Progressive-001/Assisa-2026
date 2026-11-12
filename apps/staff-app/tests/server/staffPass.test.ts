@@ -40,3 +40,30 @@ describe('the staff passcode', () => {
     expect(keysFromEnv({}).staffPasscode).toBeUndefined()
   })
 })
+
+describe('with no staff sign-in set up at all (no accounts, no passcode)', () => {
+  let open: Server
+  let at = ''
+  beforeAll(async () => {
+    const handle = apiHandler(keysFromEnv({ VOICE_MOCK: '1' }))
+    open = createServer((req, res) => handle(req, res, () => { res.statusCode = 404; res.end() }))
+    await new Promise<void>((done) => open.listen(0, done))
+    const address = open.address()
+    at = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`
+  })
+  afterAll(() => open.close())
+  const say = (headers: Record<string, string>) =>
+    fetch(`${at}/api/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ provider: 'openai', text: 'Hello' }) })
+  const outside = { 'X-Forwarded-For': '203.0.113.9' } // as on a deployment
+
+  it('the paid services answer this machine only: a laptop running the app for itself', async () => {
+    expect((await say({})).status).toBe(200)
+  })
+  it('from anywhere else they stay closed, so leaving out the guest marker opens nothing', async () => {
+    expect((await say(outside)).status).toBe(401)
+    expect((await fetch(`${at}/api/understand`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...outside }, body: JSON.stringify({ text: 'hello', context: { fields: [] } }) })).status).toBe(401)
+  })
+  it('demo guests are still served from anywhere, under their caps', async () => {
+    expect((await say({ ...outside, 'X-Assisa-Guest': '1' })).status).toBe(200)
+  })
+})

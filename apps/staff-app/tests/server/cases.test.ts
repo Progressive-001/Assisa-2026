@@ -234,6 +234,30 @@ describe('casework with the demo sign-in', () => {
     expect((await saved(r.id)).caseFile).toEqual(steps.at(-1))
   })
 
+  it('a new request can’t arrive with a case file already in it: there is nothing to approve', async () => {
+    // A forged "refund prepared", as a signed-in person could send it; marked as a kiosk form with
+    // the ID checked, so neither the second-person rule nor the ID check would stand in the way.
+    const { steps } = await waiting()
+    const forged = { ...steps.at(-1)!, ticket: 'CMP-SBX-000001', action: { kind: 'refund', amount: 9_000_000, byAssisa: false } }
+    const r = complaint({ channel: 'kiosk', identity: { state: 'verified', ref: 'IDV-forged' }, caseFile: forged })
+    const created = await post('/api/requests', { request: r })
+    expect(created.status).toBe(201)
+    // Saved, without it; and what the server answers doesn't carry it either.
+    expect(((await created.json()) as Saved).request.caseFile).toBeUndefined()
+    expect((await saved(r.id)).caseFile).toBeUndefined()
+    expect((await api.store.get(r.id))?.caseFile).toBeUndefined()
+    // So there is nothing to approve, from the console or anywhere else.
+    const refused = await post(`/api/cases/${r.id}/approve`, { channel: 'console' })
+    expect(refused.ok).toBe(false)
+    expect(await refused.json()).toEqual({ error: 'No case for this request' })
+    expect((await post(`/api/cases/${r.id}/link`, {})).ok).toBe(false)
+    // The only way to a case is the server looking into it itself, at the bank.
+    const res = await post('/api/cases/investigate', { request: { id: r.id }, demo: 'failed' })
+    const looked = ((await res.json()) as Steps).steps.at(-1)
+    expect(looked).toMatchObject({ state: 'approval', action: { kind: 'refund', amount: 250000 } })
+    expect(looked?.ticket).not.toBe('CMP-SBX-000001')
+  })
+
   it('a save from a screen that hadn’t seen the decision keeps the server’s audit line', async () => {
     const { r } = await waiting()
     const before = (await saved(r.id)).audit
