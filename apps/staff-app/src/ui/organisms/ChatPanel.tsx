@@ -632,7 +632,14 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
             onChange={(e) => setText(e.target.value)}
           />
           {tool}
-          <button type="submit" className="chat-send" disabled={!waiting || !text.trim()}>Send</button>
+          {/* At the kiosk the typing row is one box, and "Send" is its arrow (named for a screen reader, and on hover). */}
+          {isKiosk() ? (
+            <button type="submit" className="chat-send" disabled={!waiting || !text.trim()} aria-label="Send" title="Send">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 4.600 5.300 11.300l1.400 1.400L11 8.400V20h2V8.400l4.300 4.300 1.400-1.400L12 4.600Z" /></svg>
+            </button>
+          ) : (
+            <button type="submit" className="chat-send" disabled={!waiting || !text.trim()}>Send</button>
+          )}
         </form>
         {/* Which services run, and any trouble with them, is shown to staff (staff panel), never here. */}
         {/* For the console; a customer on their own at the kiosk enters their own details, and the

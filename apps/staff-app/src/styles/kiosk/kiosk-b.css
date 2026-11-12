@@ -589,13 +589,64 @@ button.kb-me:hover .kb-chg {
   border-top: 0;
   background: var(--cust-surface);
 }
-.kb .chat-text {
+/* The typing row is one box, as in any chat: the microphone, the typing space, the made-up details
+   (the demo) and the send arrow, all inside one white pill. */
+.kb .chat-input {
+  gap: 4px;
+  padding: 6px;
+  border-radius: 34px;
   background: #fff;
+  box-shadow: inset 0 0 0 2px var(--cust-border);
+  transition: box-shadow 160ms ease;
 }
-.kb .chat-send:not(:disabled) {
+.kb .chat-input:focus-within {
+  box-shadow: inset 0 0 0 2px var(--cust-text);
+}
+.kb .chat-text {
+  height: 48px;
+  padding: 0 10px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.kb .chat-text:focus {
+  box-shadow: none;
+}
+.kb .chat-input .mic,
+.kb .chat-input .mic-mute,
+.kb .chat-input .kd-more {
+  width: 48px;
+  height: 48px;
+}
+/* Inside the box the small controls carry no ring of their own (muted, pointed at, or open: they keep their colour). */
+.kb .chat-input .mic-mute:not(.is-muted, .is-pointed),
+.kb .chat-input .kd-more:not(.is-on) {
+  background: transparent;
+  box-shadow: none;
+}
+.kb .chat-input .mic-mute:not(.is-muted, .is-pointed):hover,
+.kb .chat-input .kd-more:not(.is-on):hover {
+  background: var(--cust-surface);
+}
+.kb .chat-send {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
   background: var(--kb-ink);
   color: var(--cust-primary);
   box-shadow: none;
+}
+.kb .chat-send svg {
+  width: 24px;
+  height: 24px;
+}
+.kb .chat-send:disabled {
+  opacity: 1;
+  background: var(--cust-surface);
+  color: var(--cust-text-secondary);
 }
 .chat-lead {
   list-style: none;
