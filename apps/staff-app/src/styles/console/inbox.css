@@ -470,8 +470,10 @@
   }
 }
 @media (max-width: 400px) {
+  /* "All" is a short word: it still gets a finger's width. */
   .ib-seg {
-    padding: 0 6px;
+    min-width: 44px;
+    padding: 0 5px;
     font-size: 12.5px;
   }
   .ib-seg .ib-count {

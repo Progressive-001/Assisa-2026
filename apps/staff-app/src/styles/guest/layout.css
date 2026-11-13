@@ -183,6 +183,10 @@
   color: var(--color-fog);
   font-size: 14px;
 }
+/* These links sit in rows close together: a larger unseen area would reach into the row above or below. */
+.ge-more .link::before {
+  content: none;
+}
 /* The end, in two steps: the quick questions, then the result */
 .ge-step {
   font-family: var(--font-mono);

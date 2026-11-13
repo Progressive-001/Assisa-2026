@@ -60,6 +60,34 @@
 .link-danger {
   color: var(--ink-red);
 }
+
+/* A finger's worth: small controls keep the size the design gives them, and still give a finger
+   44 × 44 to land on. An unseen area, centred on the control and never smaller than it. */
+.link,
+.rq-back,
+.ib-seg,
+.kiosk-staff {
+  position: relative;
+}
+.link::before,
+.rq-back::before,
+.ib-seg::before,
+.kiosk-staff::before,
+.acct-btn::before,
+.duty::before,
+.nx-more-btn::before,
+.rq-copy::before,
+.cc-copy::before,
+.db-icon::before,
+.fb-close::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  translate: -50% -50%;
+}
 .chip {
   font-size: 13px;
   padding: 6px 11px;
