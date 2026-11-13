@@ -5,7 +5,7 @@
 import type { AssistedRequest, CaseCheck, CaseFile, CaseOutcome } from '../../types'
 import type { Lines } from '../language/lines'
 import { canInvestigate, naira, type DemoAnswer } from '../resolve/investigate'
-import { POLICY } from '../resolve/policy'
+import { mayAct, POLICY } from '../resolve/policy'
 import type { DecisionRefusal } from './casesApi'
 
 export { naira }
@@ -179,7 +179,8 @@ export function ruleWords(c: CaseFile, policy = POLICY): { did: string; rule: st
   if (a.kind === 'block-card') return { did: `Blocked card ••••${a.card ?? ''} at once`, rule: 'The bank’s rule: block the card straight away when the customer doesn’t recognise a card debit. It protects them.' }
   if (a.kind === 'dispute') return { did: `Raised a dispute with ${c.txn?.toBank ?? 'the other bank'}${a.ref ? ` · ${a.ref}` : ''}`, rule: 'Asking the other bank moves no money, so Assisa does it alone.' }
   if (a.byAssisa) return { did: `Reversed the duplicate ${amount}${a.ref ? ` · ${a.ref}` : ''}`, rule: `The bank’s rule: a clear duplicate up to ${naira(policy.reverseDuplicateAloneUpTo)} is reversed without waiting for a person.` }
-  const over = a.kind === 'reverse-duplicate' && a.amount !== undefined && a.amount > policy.reverseDuplicateAloneUpTo
+  // Only a bank that lets Assisa act has a limit to be over; on watch every money move waits for a person.
+  const over = mayAct(policy) && a.kind === 'reverse-duplicate' && a.amount !== undefined && a.amount > policy.reverseDuplicateAloneUpTo
   return {
     did: `Prepared a ${a.kind === 'reverse-duplicate' ? 'reversal' : 'refund'} of ${amount} for you to approve`,
     rule: `The bank’s rule: moving money back needs a staff member.${over ? ` It’s over the ${naira(policy.reverseDuplicateAloneUpTo)} Assisa may reverse alone.` : ''}`,

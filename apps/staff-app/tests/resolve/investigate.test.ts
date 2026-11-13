@@ -1,9 +1,11 @@
 // After the form, Assisa looks into the complaint like a representative at the desk: the account,
-// the statement, the system that knows what happened, then what the bank lets her do alone, and the
-// rest prepared for a staff member to approve. Everything here runs on the pretend bank: no network.
+// the statement, the system that knows what happened, then what should happen next, prepared for a
+// staff member to confirm. On "watch" (every bank's starting point) she changes nothing at the bank
+// by herself; the tests marked "acting" cover a bank that has let her act within limits (ACT).
+// Everything here runs on the pretend bank: no network.
 import { describe, expect, it } from 'vitest'
 import { approveCase, canInvestigate, declineCase, type DemoAnswer } from '../../src/features/resolve/investigate'
-import { POLICY } from '../../src/features/resolve/policy'
+import { ACT, POLICY } from '../../src/features/resolve/policy'
 import { pretendPayments } from '../../src/features/bank/pretendBank'
 import type { Txn } from '../../src/features/bank/bankSystem'
 import { ATM, NOW, PIDGIN, TRANSFER, TWICE, at, complaint, final, fixedBank, run } from './helpers'
@@ -41,8 +43,18 @@ describe('transfer not received', () => {
     expect(factOf(c, 'network')).toMatch(/^NIBSS: not credited \(response 91\); reversed to the account (yesterday|today) \d{1,2}:\d{2} (am|pm)$/)
   })
 
-  it('no clear answer: Assisa raises a dispute with the other bank, answered within the bank’s time', async () => {
+  it('no clear answer, on watch: she raises nothing; a staff member is told to raise the dispute', async () => {
     const c = await final(complaint(TRANSFER), { demo: 'no-answer' })
+    // One question to the payment network, and no second step: no dispute is raised.
+    expect(kinds(c)).toEqual(['account', 'statement', 'network', 'ticket'])
+    expect(c.checks[2]).toMatchObject({ state: 'problem', fact: 'NIBSS: no clear answer from GTBank (status 09)' })
+    expect(c).toMatchObject({ outcome: 'with-staff', state: 'staff', doneAt: NOW })
+    expect(c.reason).toBe('NIBSS gave no clear answer from GTBank: Assisa suggests a dispute through NIBSS, for a staff member to raise')
+    expect(c.action).toBeUndefined()
+  })
+
+  it('no clear answer, acting: Assisa raises a dispute with the other bank, answered within the bank’s time', async () => {
+    const c = await final(complaint(TRANSFER), { demo: 'no-answer', policy: ACT })
     expect(kinds(c)).toEqual(['account', 'statement', 'network', 'network', 'ticket'])
     expect(c.checks[2]).toMatchObject({ state: 'problem', fact: 'NIBSS: no clear answer from GTBank (status 09)' })
     expect(c).toMatchObject({ outcome: 'dispute-raised', state: 'done', action: { kind: 'dispute', byAssisa: true }, due: NOW + POLICY.hours.dispute * HOUR })
@@ -73,9 +85,18 @@ describe('ATM debited, no cash', () => {
 })
 
 describe('debited twice', () => {
-  it('the demo double debit: a clear duplicate under the limit, reversed by Assisa alone', async () => {
+  it('the demo double debit, on watch: the reversal is prepared for a staff member, whatever the amount; nothing is paid', async () => {
     const r = complaint(TWICE)
     const c = await final(r)
+    expect(kinds(c)).toEqual(['account', 'statement', 'duplicate', 'ticket'])
+    expect(c).toMatchObject({ outcome: 'refund-ready', state: 'approval', action: { kind: 'reverse-duplicate', amount: 18500, byAssisa: false } })
+    expect(c.doneAt).toBeUndefined()
+    expect(pretendPayments().some((p) => p.key.startsWith(r.idempotencyKey))).toBe(false)
+  })
+
+  it('the demo double debit, acting: a clear duplicate under the limit, reversed by Assisa alone', async () => {
+    const r = complaint(TWICE)
+    const c = await final(r, { policy: ACT })
     expect(kinds(c)).toEqual(['account', 'statement', 'duplicate', 'refund', 'ticket'])
     expect(factOf(c, 'duplicate')).toMatch(/^Two ₦18,500 card payments to SHOPRITE POLO PARK ENUGU, [1-3] min apart; the shop settled one$/)
     expect(factOf(c, 'statement')).toMatch(/^₦18,500 card payment at SHOPRITE POLO PARK ENUGU, Mon 9 Nov, /)
@@ -85,14 +106,14 @@ describe('debited twice', () => {
     expect(pretendPayments().filter((p) => p.key.startsWith(r.idempotencyKey))).toHaveLength(1)
   })
 
-  it('above the bank’s limit: prepared for a staff member to approve', async () => {
-    const c = await final(complaint({ ...TWICE, amount: '35000' }))
+  it('acting, above the bank’s limit: prepared for a staff member to approve', async () => {
+    const c = await final(complaint({ ...TWICE, amount: '35000' }), { policy: ACT })
     expect(c).toMatchObject({ outcome: 'refund-ready', state: 'approval', action: { kind: 'reverse-duplicate', amount: 35000, byAssisa: false } })
     expect(kinds(c)).not.toContain('refund')
   })
 
-  it('a bank that never reverses alone (limit 0) prepares it too', async () => {
-    const c = await final(complaint(TWICE), { policy: { ...POLICY, reverseDuplicateAloneUpTo: 0 } })
+  it('acting, at a bank that never reverses alone (limit 0): prepared too', async () => {
+    const c = await final(complaint(TWICE), { policy: { ...ACT, reverseDuplicateAloneUpTo: 0 } })
     expect(c.outcome).toBe('refund-ready')
   })
 
@@ -111,17 +132,30 @@ describe('debited twice', () => {
     expect(bank.refunds).toEqual([])
   })
 
-  it('the one reversed is the payment the shop never collected', async () => {
+  it('the one to reverse is the payment the shop never collected: prepared on watch, paid when acting', async () => {
+    const watched = fixedBank([pay('A', at(10, 12)), pay('B', at(10, 12, 2))], { settled: async () => ['A'] })
+    const prepared = await final(complaint({ ...TWICE, amount: '7200', txnDate: '2026-11-10' }), { bank: watched })
+    expect(prepared).toMatchObject({ outcome: 'refund-ready', state: 'approval', txn: { id: 'B' } })
+    expect(watched.refunds).toEqual([])
     const bank = fixedBank([pay('A', at(10, 12)), pay('B', at(10, 12, 2))], { settled: async () => ['A'] })
-    const c = await final(complaint({ ...TWICE, amount: '7200', txnDate: '2026-11-10' }), { bank })
+    const c = await final(complaint({ ...TWICE, amount: '7200', txnDate: '2026-11-10' }), { bank, policy: ACT })
     expect(c).toMatchObject({ outcome: 'refunded', txn: { id: 'B' } })
     expect(bank.refunds).toEqual(['B'])
   })
 })
 
 describe('unrecognised debit', () => {
-  it('the demo “money comot”: a card payment on the web, so Assisa blocks the card at once', async () => {
+  it('the demo “money comot”, on watch: she doesn’t touch the card; a staff member is told it is urgent, with the card’s last 4 digits', async () => {
     const c = await final(complaint(PIDGIN, { language: 'pcm' }))
+    expect(kinds(c)).toEqual(['account', 'statement', 'ticket'])
+    expect(c).toMatchObject({ outcome: 'with-staff', state: 'staff', doneAt: NOW })
+    expect(c.action).toBeUndefined()
+    expect(c.reason).toMatch(/^Urgent: block the card ending \d{4} now \(the customer doesn’t recognise this debit\), then pass it to the fraud team$/)
+    expect(factOf(c, 'account')).toContain(`card ••••${c.reason?.match(/ending (\d{4})/)?.[1]}`)
+  })
+
+  it('the demo “money comot”, acting: a card payment on the web, so Assisa blocks the card at once', async () => {
+    const c = await final(complaint(PIDGIN, { language: 'pcm' }), { policy: ACT })
     expect(kinds(c)).toEqual(['account', 'statement', 'card', 'ticket'])
     expect(factOf(c, 'account')).toMatch(/^Account ••••8475 · CHINEDU EZE · card ••••\d{4}$/)
     expect(factOf(c, 'statement')).toMatch(/^₦45,000 card payment at WEB\*QUICKCART NG, yesterday/)
@@ -139,14 +173,18 @@ describe('unrecognised debit', () => {
     expect(c.reason).toMatch(/sign-in and device/)
   })
 
-  it('“Block my card and investigate”: the card is blocked whatever the channel', async () => {
-    const c = await final(complaint({ ...appTransfer, resolution: 'Block my card and investigate' }))
-    expect(c.outcome).toBe('card-blocked')
+  it('“Block my card and investigate”: urgent for a staff member on watch; blocked whatever the channel when acting', async () => {
+    const asked = complaint({ ...appTransfer, resolution: 'Block my card and investigate' })
+    const watched = await final(asked)
+    expect(watched).toMatchObject({ outcome: 'with-staff', state: 'staff' })
+    expect(watched.reason).toMatch(/^Urgent: block the card/)
+    expect((await final(asked, { policy: ACT })).outcome).toBe('card-blocked')
   })
 
-  it('a bank that doesn’t let Assisa block cards: with staff', async () => {
-    const c = await final(complaint(PIDGIN), { policy: { ...POLICY, blockCardAlone: false } })
+  it('acting, at a bank that doesn’t let Assisa block cards: with staff', async () => {
+    const c = await final(complaint(PIDGIN), { policy: { ...ACT, blockCardAlone: false } })
     expect(c).toMatchObject({ outcome: 'with-staff', state: 'staff' })
+    expect(c.reason).toMatch(/^Urgent: block the card/)
   })
 })
 
@@ -270,7 +308,8 @@ describe('approving and declining', () => {
     // A declined case can't then be approved.
     expect(await approveCase({ ...r, caseFile: declined }, 'A. Johnson')).toBe(declined)
     // Declining a finished case changes nothing.
-    const done = await final(complaint(TWICE))
+    const done = await final(complaint(TRANSFER), { demo: 'credited' })
+    expect(done.state).toBe('done')
     expect(declineCase(done, 'A. Johnson')).toBe(done)
   })
 })

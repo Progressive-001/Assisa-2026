@@ -91,17 +91,17 @@ const YABA = 'Yaba Branch'
 const CASES: CaseSeed[] = [
   // Ikoyi Branch: A. Johnson and K. Musa.
   { id: 'AR-2106', branch: IKOYI, staff: 'K. Musa', ago: 12, kiosk: true, assignedTo: 'K. Musa', name: 'Musa Abdullahi (synthetic)', type: 'ATM debited, no cash', amount: 40000, acct: '3365', card: '7742', atm: 'IKY-ATM-01', txnAgo: 3, ending: 'not-dispensed' },
-  { id: 'AR-2101', branch: IKOYI, staff: 'A. Johnson', ago: 25, kiosk: true, assignedTo: 'A. Johnson', name: 'Adaeze Nwosu (synthetic)', type: 'Debited twice', amount: 18500, acct: '6789', card: '5512', to: 'SHOPRITE LEKKI', txnAgo: 18, ending: 'duplicate' },
+  { id: 'AR-2101', branch: IKOYI, staff: 'A. Johnson', ago: 25, kiosk: true, assignedTo: 'A. Johnson', name: 'Adaeze Nwosu (synthetic)', type: 'Debited twice', amount: 18500, acct: '6789', card: '5512', to: 'SHOPRITE LEKKI', txnAgo: 18, ending: 'duplicate', approvedBy: 'K. Musa', approvedAfter: 4 },
   { id: 'AR-2107', branch: IKOYI, staff: 'K. Musa', ago: 38, name: 'Funmilayo Adeyemi (synthetic)', type: 'Debited twice', amount: 210000, acct: '1043', card: '6630', to: 'SLOT IKOYI', txnAgo: 26, ending: 'duplicate' },
   { id: 'AR-2113', branch: IKOYI, staff: 'A. Johnson', ago: 70, name: 'Halima Yusuf (synthetic)', type: 'Transfer not received', amount: 30000, acct: '5508', card: '9014', to: 'YUSUF A.', toBank: 'UBA', txnAgo: 5, ending: 'credited' },
-  { id: 'AR-2114', branch: IKOYI, staff: 'A. Johnson', ago: 100, kiosk: true, name: 'Oluwaseun Afolabi (synthetic)', type: 'Debited twice', amount: 9800, acct: '2271', card: '4408', to: 'CHICKEN REPUBLIC VI', txnAgo: 21, ending: 'duplicate' },
+  { id: 'AR-2114', branch: IKOYI, staff: 'A. Johnson', ago: 100, kiosk: true, name: 'Oluwaseun Afolabi (synthetic)', type: 'Debited twice', amount: 9800, acct: '2271', card: '4408', to: 'CHICKEN REPUBLIC VI', txnAgo: 21, ending: 'duplicate', approvedBy: 'K. Musa', approvedAfter: 7 },
   { id: 'AR-2102', branch: IKOYI, staff: 'K. Musa', ago: 140, name: 'Kehinde Oladipo (synthetic)', type: 'Transfer not received', amount: 250000, acct: '6120', card: '3317', to: 'ADEBAYO K.', toBank: 'GTBank', txnAgo: 22, ending: 'failed', approvedBy: 'A. Johnson', approvedAfter: 6 },
   { id: 'AR-2103', branch: IKOYI, staff: 'K. Musa', ago: 190, name: 'Chinedu Eze (synthetic)', type: 'Unrecognised debit', amount: 45000, acct: '7781', card: '3801', to: 'JUMIA PAY', txnAgo: 9, ending: 'blocked' },
   { id: 'AR-2108', branch: IKOYI, staff: 'A. Johnson', ago: 230, name: 'Emeka Obi (synthetic)', type: 'Transfer not received', amount: 480000, acct: '9902', card: '1185', to: 'NWANKWO AND SONS LTD', toBank: 'First Bank', txnAgo: 27, ending: 'failed', approvedBy: 'K. Musa', approvedAfter: 9 },
   { id: 'AR-2116', branch: IKOYI, staff: 'K. Musa', ago: 265, name: 'Ibrahim Musa (synthetic)', type: 'Transfer not received', amount: 65000, acct: '3054', card: '8870', to: 'OKORO T.', toBank: 'Access Bank', txnAgo: 30, ending: 'no-answer' },
   { id: 'AR-2104', branch: IKOYI, staff: 'A. Johnson', ago: 290, kiosk: true, name: 'Ifeoma Okafor (synthetic)', type: 'Transfer not received', amount: 12000, acct: '4826', card: '2203', to: 'OBI C.', toBank: 'Access Bank', txnAgo: 19, ending: 'credited' },
   { id: 'AR-2105', branch: IKOYI, staff: 'A. Johnson', ago: 330, name: 'Babatunde Ajayi (synthetic)', type: 'Transfer not received', amount: 75000, acct: '1657', card: '6091', to: 'BELLO R.', toBank: 'Zenith Bank', txnAgo: 23, ending: 'failed-refunded' },
-  { id: 'AR-2111', branch: IKOYI, staff: 'K. Musa', ago: 380, name: 'Tunde Bakare (synthetic)', type: 'Debited twice', amount: 7200, acct: '8340', card: '7725', to: 'MED-PLUS PHARMACY', txnAgo: 16, ending: 'duplicate' },
+  { id: 'AR-2111', branch: IKOYI, staff: 'K. Musa', ago: 380, name: 'Tunde Bakare (synthetic)', type: 'Debited twice', amount: 7200, acct: '8340', card: '7725', to: 'MED-PLUS PHARMACY', txnAgo: 16, ending: 'duplicate', approvedBy: 'A. Johnson', approvedAfter: 5 },
   { id: 'AR-2109', branch: IKOYI, staff: 'K. Musa', ago: 410, kiosk: true, name: 'Aisha Bello (synthetic)', type: 'ATM debited, no cash', amount: 20000, acct: '2918', card: '4467', atm: 'VI-ATM-07', txnAgo: 15, ending: 'dispensed' },
   { id: 'AR-2112', branch: IKOYI, staff: 'A. Johnson', ago: 455, kiosk: true, name: 'Segun Adewale (synthetic)', type: 'Unrecognised debit', amount: 3500, acct: '6402', card: '5521', to: 'QUICKMART ONLINE', txnAgo: 11, ending: 'blocked' },
   // Yaba Branch: T. Bello (hidden from Ikoyi staff, to show branch scoping).
@@ -109,7 +109,7 @@ const CASES: CaseSeed[] = [
   { id: 'AR-2202', branch: YABA, staff: 'T. Bello', ago: 64, kiosk: true, name: 'Grace Etim (synthetic)', type: 'Debited twice', amount: 15000, acct: '3381', card: '9920', to: 'SPAR YABA', txnAgo: 20, ending: 'duplicate' },
   { id: 'AR-2201', branch: YABA, staff: 'T. Bello', ago: 118, name: 'Femi Kolawole (synthetic)', type: 'Transfer not received', amount: 4000, acct: '6045', card: '1139', to: 'KOLAWOLE B.', toBank: 'Opay', txnAgo: 8, ending: 'credited' },
   { id: 'AR-2205', branch: YABA, staff: 'T. Bello', ago: 175, kiosk: true, name: 'Zainab Lawal (synthetic)', type: 'Unrecognised debit', amount: 22500, acct: '8452', card: '7194', to: 'BETKING ONLINE', txnAgo: 7, ending: 'blocked' },
-  { id: 'AR-2204', branch: YABA, staff: 'T. Bello', ago: 240, name: 'Kunle Adebayo (synthetic)', type: 'Transfer not received', amount: 120000, acct: '2764', card: '3358', to: 'ADEBAYO T.', toBank: 'Wema Bank', txnAgo: 25, ending: 'failed', approvedBy: 'T. Bello', approvedAfter: 4 },
+  { id: 'AR-2204', branch: YABA, staff: 'T. Bello', ago: 240, name: 'Kunle Adebayo (synthetic)', type: 'Transfer not received', amount: 120000, acct: '2764', card: '3358', to: 'ADEBAYO T.', toBank: 'Wema Bank', txnAgo: 25, ending: 'failed', approvedBy: 'S. Okon', approvedAfter: 4 },
   { id: 'AR-2206', branch: YABA, staff: 'T. Bello', ago: 300, name: 'Obinna Nwachukwu (synthetic)', type: 'Transfer not received', amount: 60000, acct: '9173', card: '4081', to: 'NWACHUKWU C.', toBank: 'Union Bank', txnAgo: 28, ending: 'failed-refunded' },
   { id: 'AR-2208', branch: YABA, staff: 'T. Bello', ago: 350, kiosk: true, name: 'Damilola Ogun (synthetic)', type: 'Debited twice', amount: 4500, acct: '1590', card: '8803', to: 'BUKKA HUT YABA', txnAgo: 17, ending: 'duplicate' },
   { id: 'AR-2209', branch: YABA, staff: 'T. Bello', ago: 420, name: 'Uche Okeke (synthetic)', type: 'Unrecognised debit', amount: 95000, acct: '4736', card: '5267', to: 'PAYSTACK *GLOBALMART', txnAgo: 30, ending: 'not-found' },
@@ -189,9 +189,8 @@ function caseOf(s: CaseSeed, startedAt: number, now: number, pace = 900): CaseFi
     case 'no-answer': {
       step('network', `NIBSS: no clear answer from ${s.toBank} (status 09)`, 'problem')
       txn.network = 'no-answer'
-      const dispute = `DSP-SBX-${six(`dispute:${s.id}`)}`
-      step('network', `Dispute raised with ${s.toBank} through NIBSS · ${dispute}`)
-      set({ outcome: 'dispute-raised', state: 'done', action: { kind: 'dispute', amount: s.amount, byAssisa: true, ref: dispute, at: t }, due: t + 72 * HOUR })
+      // On watch (policy.ts) a dispute with another bank is a staff member's to raise.
+      set({ outcome: 'with-staff', state: 'staff', reason: `NIBSS gave no clear answer from ${s.toBank}: Assisa suggests a dispute through NIBSS, for a staff member to raise` })
       break
     }
     case 'not-dispensed':
@@ -206,17 +205,13 @@ function caseOf(s: CaseSeed, startedAt: number, now: number, pace = 900): CaseFi
       step('duplicate', `Two ${naira(s.amount)} card payments to ${s.to}, ${2 + (s.amount % 3)} min apart; the shop settled one`)
       txn.id = `SBX-T${six(`twin:${s.id}`)}`
       txn.at = txnAt + 2 * MIN
-      if (s.amount > 20_000) {
-        prepare('reverse-duplicate')
-        break
-      }
-      step('refund', `${naira(s.amount)} reversed to the account · ${ref}`)
-      set({ outcome: 'refunded', state: 'done', action: { kind: 'reverse-duplicate', amount: s.amount, byAssisa: true, ref, at: t } })
+      // On watch every reversal waits for a staff member, whatever the amount.
+      prepare('reverse-duplicate')
       break
     }
     case 'blocked':
-      step('card', `Card ••••${s.card} blocked: no more payments can go through on it`)
-      set({ outcome: 'card-blocked', state: 'done', action: { kind: 'block-card', amount: s.amount, byAssisa: true, card: s.card, at: t }, due: t + 120 * HOUR })
+      // On watch she doesn't touch the card: she says it is urgent, and a staff member blocks it.
+      set({ outcome: 'with-staff', state: 'staff', reason: `Urgent: block the card ending ${s.card} now (the customer doesn’t recognise this debit), then pass it to the fraud team` })
       break
   }
 

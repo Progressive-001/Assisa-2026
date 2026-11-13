@@ -6,6 +6,7 @@ import { EN } from '../../src/features/language/lines/en'
 import { PCM } from '../../src/features/language/lines/pcm'
 import { speaking } from '../../src/features/language/lines'
 import { byWords, dueWords, guestSolved, maskNumbers, mayInvestigate, outcomeLine, partName, ruleWords, stepWords, whenWords } from '../../src/features/case/caseWords'
+import { ACT, type Policy } from '../../src/features/resolve/policy'
 import { applyCase, applyDecision, caseStopped, sayDecision, startCase } from '../../src/features/case/caseOps'
 import { approveCase, declineCase, investigate } from '../../src/features/resolve/investigate'
 
@@ -46,9 +47,9 @@ const TWICE = { customerName: 'Adaeze Okafor', complaintType: 'Debited twice', a
 const PIDGIN = { customerName: 'Chinedu Eze', complaintType: 'Unrecognised debit', amount: '45000', txnDate: '2026-11-10', txnType: 'Other', channel: 'Not sure', resolution: 'Investigate and explain', accountNumber: '4021938475' }
 
 /** Look into it the way the store does: start, then one update per step. */
-async function lookInto(r: AssistedRequest): Promise<AssistedRequest> {
+async function lookInto(r: AssistedRequest, policy?: Policy): Promise<AssistedRequest> {
   let next = speaking(r.language, () => startCase(r, NOW))
-  for await (const c of investigate(r, { pace: 0, now: () => NOW })) next = speaking(r.language, () => applyCase(next, c, NOW))
+  for await (const c of investigate(r, { pace: 0, now: () => NOW, ...(policy ? { policy } : {}) })) next = speaking(r.language, () => applyCase(next, c, NOW))
   return next
 }
 const said = (r: AssistedRequest) => r.chat.filter((m) => m.from === 'assistant').map((m) => m.text)
@@ -123,10 +124,14 @@ describe('one line per outcome, with the ticket and the time', () => {
     expect(line).toMatch(/^I don find am, Ada\./)
   })
 
-  it('says which bank rule let Assisa act alone, and when a person must approve', () => {
-    expect(ruleWords(caseOf({ action: { kind: 'reverse-duplicate', amount: 18500, byAssisa: true } }))?.rule).toMatch(/up to ₦20,000/)
-    expect(ruleWords(caseOf({ action: { kind: 'reverse-duplicate', amount: 25000, byAssisa: false } }))?.rule).toMatch(/needs a staff member\. It’s over the ₦20,000/)
-    expect(ruleWords(caseOf({ action: { kind: 'block-card', byAssisa: true, card: '4821' } }))?.did).toBe('Blocked card ••••4821 at once')
+  it('says which of the bank’s rules applied: on watch a person approves every money move; acting has a limit to be over', () => {
+    const prepared = caseOf({ action: { kind: 'reverse-duplicate', amount: 25000, byAssisa: false } })
+    // On watch (every bank's starting point): no limit is mentioned, because she has none.
+    expect(ruleWords(prepared)).toEqual({ did: 'Prepared a reversal of ₦25,000 for you to approve', rule: 'The bank’s rule: moving money back needs a staff member.' })
+    // A bank that lets her act within limits.
+    expect(ruleWords(prepared, ACT)?.rule).toMatch(/needs a staff member\. It’s over the ₦20,000/)
+    expect(ruleWords(caseOf({ action: { kind: 'reverse-duplicate', amount: 18500, byAssisa: true } }), ACT)?.rule).toMatch(/up to ₦20,000/)
+    expect(ruleWords(caseOf({ action: { kind: 'block-card', byAssisa: true, card: '4821' } }), ACT)?.did).toBe('Blocked card ••••4821 at once')
   })
 })
 
@@ -139,6 +144,17 @@ describe('the case in the conversation and the records', () => {
     expect(started.caseFile).toEqual({ state: 'checking', checks: [], startedAt: NOW })
     expect(mayInvestigate(started)).toBe(false)
     expect(startCase(started)).toBe(started)
+  })
+
+  it('at the kiosk, a debit they don’t recognise: she sends them to the desk now (a card can’t wait), still saying nothing about the account', async () => {
+    const r = await lookInto(confirmed(PIDGIN, { channel: 'kiosk', identity: { state: 'not-checked' } }))
+    expect(r.caseFile).toMatchObject({ state: 'staff', outcome: 'with-staff' })
+    expect(said(r).at(-1)).toBe(EN.caseSayAtDeskNow({ to: ', Chinedu' }))
+    expect(said(r).at(-1)).toMatch(/go to the desk now/)
+    expect(said(r).join(' ')).not.toMatch(/45,000|d{4}/)
+    // In Pidgin too.
+    const p = await lookInto(confirmed(PIDGIN, { channel: 'kiosk', identity: { state: 'not-checked' }, language: 'pcm' }))
+    expect(said(p).at(-1)).toBe(PCM.caseSayAtDeskNow({ to: ', Chinedu' }))
   })
 
   it('at the kiosk: says it will be ready at the desk, and nothing about the account', async () => {
@@ -172,17 +188,32 @@ describe('the case in the conversation and the records', () => {
     expect(guestSolved(r.caseFile!).line).toMatch(/payment network.*a staff member approved it/)
   })
 
-  it('a double charge under the limit: reversed by Assisa alone', async () => {
+  it('a double charge, on watch: the reversal is prepared and waits for a staff member, and she says so', async () => {
     const r = await lookInto(confirmed(TWICE))
+    expect(r.caseFile).toMatchObject({ state: 'approval', outcome: 'refund-ready', action: { kind: 'reverse-duplicate', amount: 18500, byAssisa: false } })
+    expect(said(r).at(-1)).toMatch(/^I’ve found it, Adaeze\. .*a staff member is approving it now\. Your ticket number is CMP-/)
+    expect(r.audit.some((a) => a.action === 'Reversed the duplicate')).toBe(false)
+  })
+
+  it('a double charge under the limit, at a bank that lets her act: reversed by Assisa alone', async () => {
+    const r = await lookInto(confirmed(TWICE), ACT)
     expect(r.caseFile).toMatchObject({ state: 'done', outcome: 'refunded', action: { byAssisa: true } })
     expect(said(r).at(-1)).toMatch(/^Good news, Adaeze\. You were charged twice/)
     expect(r.audit.some((a) => a.action === 'Reversed the duplicate')).toBe(true)
   })
 
-  it('a debit they don’t recognise, in Pidgin: the card is blocked at once', async () => {
+  it('a debit they don’t recognise, in Pidgin, on watch: she doesn’t touch the card; the staff member takes it, urgently', async () => {
     const r = await lookInto(confirmed(PIDGIN, { language: 'pcm' }))
-    expect(r.caseFile?.outcome).toBe('card-blocked')
+    expect(r.caseFile).toMatchObject({ state: 'staff', outcome: 'with-staff' })
+    expect(r.caseFile?.action).toBeUndefined()
+    expect(r.caseFile?.reason).toMatch(/^Urgent: block the card ending \d{4} now/)
     expect(said(r)).toContain(PCM.caseStart)
+    expect(said(r).at(-1)).toMatch(/^I don log your complaint, Chinedu, and the staff go handle am from here\. Your ticket number na CMP-/)
+  })
+
+  it('a debit they don’t recognise, in Pidgin, at a bank that lets her act: the card is blocked at once', async () => {
+    const r = await lookInto(confirmed(PIDGIN, { language: 'pcm' }), ACT)
+    expect(r.caseFile?.outcome).toBe('card-blocked')
     expect(said(r).at(-1)).toMatch(/^Make your money dey safe, Chinedu, I don block your card wey end with \d{4}/)
   })
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useStore } from '../../app/store'
+import { urgentForStaff } from '../../features/case/caseRules'
 import { bankDone, type BankNeed } from '../../features/guest/kioskDemo'
 import { firstName } from '../../features/kiosk/desk'
 import { opaqueRef } from '../../features/request/fields'
@@ -40,11 +41,13 @@ export default function DemoBankView({ request, need, formName, onBack }: { requ
         ? `The ID is checked. Approve the refund I prepared, or choose “I’ll handle it”. Either way, I’ll tell ${name}.`
         : 'I’ve done the checks and prepared a refund. Your part: check the ID first, then approve it, or choose “I’ll handle it”.'
       : need === 'case'
-        ? 'I did this one on my own, as the bank’s rules allow. Check the ID, then see each check I made.'
+        ? c?.state === 'staff'
+          ? `${urgentForStaff(c) ? 'This one is urgent. ' : ''}I checked it in the bank’s systems, and the next step is yours: you’ll find it under my checks. Check the ID first.`
+          : 'I found the answer in the bank’s own records, and nothing needed doing at the bank. Check the ID, then see each check I made.'
         : formName
           ? `I filled in the bank’s own “${formName}” form with ${name}, by talking, and each answer is in its box. Check the ID, then it’s ready to print for them to sign.`
           : 'I couldn’t look into this one in the bank’s systems, so the form comes to you. Check the ID, then it’s ready to print for them to sign.'
-  const second = need === 'approve' ? (decided ? 'The refund, decided' : 'Approve the refund Assisa prepared') : need === 'case' ? 'What Assisa checked, and did' : 'The form, ready to print for them to sign'
+  const second = need === 'approve' ? (decided ? 'The refund, decided' : 'Approve the refund Assisa prepared') : need === 'case' ? 'What Assisa checked, and found' : 'The form, ready to print for them to sign'
   const recent = [...request.audit].reverse()
 
   return (

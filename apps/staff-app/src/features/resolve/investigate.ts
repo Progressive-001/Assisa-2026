@@ -1,8 +1,10 @@
 // After the form: Assisa looks into the complaint the way a customer care representative does.
 // She finds the account, finds the transaction on the statement, asks the system that knows what
-// happened to it (the payment network, the ATM's journal), then does what the bank lets her do alone
-// and prepares the rest for a staff member to approve. Every step is kept in the case file, so the
-// customer can watch it happen and the staff member can see exactly what was checked.
+// happened to it (the payment network, the ATM's journal), then prepares what should happen next for
+// a staff member to confirm. On "watch" (every bank's starting point, policy.ts) she changes nothing
+// at the bank by herself: no money moved, no card blocked, no dispute raised. Every step is kept in
+// the case file, so the customer can watch it happen and the staff member can see exactly what was
+// checked.
 //
 // The case file is saved to the server and shown on screens: it never holds a full account number,
 // a PIN, a BVN or anything secret. Accounts and cards appear by their last 4 digits only.
@@ -11,7 +13,8 @@ import type { AssistedRequest, CaseCheck, CaseCheckKind, CaseFile, NetworkStatus
 import type { BankSystem, Txn } from '../bank/bankSystem.ts'
 import { createPretendBank, type CaseStory } from '../bank/pretendBank.ts'
 import { formOf, isComplaint } from '../../data/forms.ts'
-import { POLICY, type Policy } from './policy.ts'
+import { URGENT } from '../case/caseRules.ts'
+import { mayAct, POLICY, type Policy } from './policy.ts'
 
 /** Demo only: what the pretend bank's systems will answer, chosen by the staff member before the
  *  customer confirms (like "the mock bank system will…"). `bank`: whatever the made-up account holds. */
@@ -184,6 +187,8 @@ export async function* investigate(r: AssistedRequest, options?: InvestigateOpti
     return (c = { ...c, ...patch, checks })
   }
   const withTxn = (patch: Partial<NonNullable<CaseFile['txn']>>) => ({ txn: { ...c.txn!, ...patch } })
+  // The account's card, by its last 4 digits (found with the account), for a card to be blocked.
+  let cardEnd: string | undefined
   const prepareRefund = (kind: 'refund' | 'reverse-duplicate', t: Txn): Ending => ({
     outcome: 'refund-ready',
     state: 'approval',
@@ -218,6 +223,8 @@ export async function* investigate(r: AssistedRequest, options?: InvestigateOpti
       default: {
         yield end('problem', `NIBSS: no clear answer from ${other} (status ${answer.code})`, net)
         await pause()
+        // On watch a dispute with another bank is a staff member's to raise: she says so, and why.
+        if (!mayAct(policy)) return toStaff(`NIBSS gave no clear answer from ${other}: Assisa suggests a dispute through NIBSS, for a staff member to raise`)
         yield start('network')
         await pause()
         const { ref } = await bank.raiseDispute(t.sessionId, keyFor(t.id))
@@ -267,8 +274,9 @@ export async function* investigate(r: AssistedRequest, options?: InvestigateOpti
     const dup = uncollected[0]
     yield end('done', `${what}; the shop settled one`, { txn: caseTxn(dup) })
     await pause()
-    if (policy.reverseDuplicateAloneUpTo <= 0 || dup.amount > policy.reverseDuplicateAloneUpTo) return prepareRefund('reverse-duplicate', dup)
-    // A clear duplicate under the bank's limit: Assisa reverses it alone.
+    // Moving money back is a staff member's to approve: always on watch, and over the limit when acting.
+    if (!mayAct(policy) || policy.reverseDuplicateAloneUpTo <= 0 || dup.amount > policy.reverseDuplicateAloneUpTo) return prepareRefund('reverse-duplicate', dup)
+    // Acting, and a clear duplicate under the bank's limit: Assisa reverses it alone.
     yield start('refund')
     await pause()
     const { ref } = await bank.refund(accountNumber, dup.id, dup.amount, keyFor(dup.id))
@@ -282,7 +290,11 @@ export async function* investigate(r: AssistedRequest, options?: InvestigateOpti
   async function* unrecognised(t: Txn): AsyncGenerator<CaseFile, Ending> {
     const askedToBlock = story.resolution === 'Block my card and investigate'
     if (!byCard(t) && !askedToBlock) return toStaff(`It was a ${t.type.toLowerCase()} on the ${t.channel.toLowerCase()}, not the card: the fraud team checks the sign-in and device, with a staff member`)
-    if (!policy.blockCardAlone) return toStaff('The bank’s rules say a staff member blocks the card')
+    // On watch (or where the bank keeps this for staff) she doesn't touch the card: she says it is
+    // urgent, and a staff member blocks it.
+    if (!mayAct(policy) || !policy.blockCardAlone) {
+      return toStaff(`${URGENT}block the card${cardEnd ? ` ending ${cardEnd}` : ''} now (the customer doesn’t recognise this debit), then pass it to the fraud team`)
+    }
     yield start('card')
     await pause()
     const { last4: card } = await bank.blockCard(accountNumber)
@@ -302,6 +314,7 @@ export async function* investigate(r: AssistedRequest, options?: InvestigateOpti
       await pause()
       return toStaff(`The bank has no account ending ${last4}: a staff member checks the number with the customer`)
     }
+    cardEnd = account.card?.last4
     yield end('done', `Account ${masked(account.last4)} · ${account.name} · ${account.card ? `card ${masked(account.card.last4)}` : 'no debit card'}`)
     await pause()
 

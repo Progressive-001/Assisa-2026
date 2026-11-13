@@ -3,7 +3,7 @@
 // systems she talks to. Pure: nothing here touches React or the store.
 
 import type { AssistedRequest, CaseCheck, CaseFile } from '../../types'
-import { POLICY, type Policy } from '../resolve/policy'
+import { mayAct, POLICY, type Policy } from '../resolve/policy'
 import { liveLine, shortName } from './caseList'
 import { accountEnd, naira, spanWords } from './caseWords'
 
@@ -202,8 +202,9 @@ export function systemsToday(requests: AssistedRequest[], now: number, examples 
 export const activeSystems = (runs: Run[]): Set<SystemId> =>
   new Set(runs.flatMap((run) => (run.running ? run.request.caseFile!.checks.filter((k) => k.state === 'checking').map((k) => systemOf(k.kind)) : [])))
 
-/** What Assisa may do alone, from the bank's rules, in one line. */
+/** How far Assisa goes by herself, from the bank's rules, in one line. */
 export function trustWords(policy: Policy = POLICY): string {
+  if (!mayAct(policy)) return 'Watching · Assisa checks and prepares · a staff member confirms every action'
   const alone = [policy.reverseDuplicateAloneUpTo > 0 ? `reverses double charges up to ${naira(policy.reverseDuplicateAloneUpTo)}` : '', policy.blockCardAlone ? 'blocks cards' : ''].filter(Boolean)
   return `Acting within limits · ${alone.length ? `${alone.join(' and ')} alone` : 'asks a person for everything'} · refunds need a person`
 }
