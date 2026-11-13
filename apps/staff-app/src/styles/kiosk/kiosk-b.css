@@ -426,13 +426,15 @@ button.kb-me:hover .kb-chg {
   align-content: center;
   align-items: center;
 }
+/* A tile's sign: the brand's colour on black, so it shows clearly on the white tile. */
 .kb-glyph {
   width: 52px;
   height: 52px;
   border-radius: 14px;
   display: grid;
   place-items: center;
-  background: var(--cust-surface);
+  background: var(--kb-ink);
+  color: var(--cust-primary);
 }
 .kb-glyph svg {
   width: 28px;
