@@ -3,7 +3,8 @@ import { useStore } from '../../app/store'
 import { STAFF, WORKFLOW } from '../../data/workflow'
 import { partOfDay } from '../../features/assistant/agent'
 import { publishedForms } from '../../features/forms/formsApi'
-import { branchStaff, FINISH_CLEAR_S, kioskDesignOf, LANGUAGES_SOON, kioskStarted, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
+import { useFinishClock } from '../../features/kiosk/finishClock'
+import { branchStaff, kioskDesignOf, LANGUAGES_SOON, kioskStarted, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
 import { designs, howOf, RATINGS, stepOf, useVisit, type Design, type DesignPin, type Rating } from '../../features/kiosk/measure'
 import { ANYONE_WORDS, COMPLAINT_WORDS } from '../../features/kiosk/spokenChoice'
 import { useReadAloud, type ReadScreen } from '../../features/kiosk/useReadAloud'
@@ -548,12 +549,8 @@ function Welcome({ onStart }: { onStart: (lang: Language) => void }) {
 /** The end: only the reference and where to go (never the customer's details). Then a clean slate. */
 function Finish({ reference, ticket, staff, lang, lit, onDone, onRate }: { reference: string; ticket: boolean; staff?: string; lang: Language; lit?: number; onDone: () => void; onRate: (rating: Rating) => void }) {
   const T = linesFor(lang)
-  const [left, setLeft] = useState(FINISH_CLEAR_S)
-  useEffect(() => {
-    if (left <= 0) return onDone()
-    const t = window.setTimeout(() => setLeft((n) => n - 1), 1000)
-    return () => window.clearTimeout(t)
-  }, [left, onDone])
+  // The number stays until "Done"; only a screen left alone counts down and clears.
+  const left = useFinishClock(onDone)
   return (
     <section className="kiosk-pane kiosk-finish">
       <p className="kiosk-sub">{ticket ? T.kioskTicket : T.kioskReference}</p>
@@ -582,7 +579,7 @@ function Finish({ reference, ticket, staff, lang, lit, onDone, onRate }: { refer
         </span>
       </div>
       <button type="button" className="kiosk-done" onClick={onDone}>{T.kioskDone}</button>
-      <span className="kf-clock" aria-live="polite">{T.kioskClearing({ seconds: left })}</span>
+      <span className="kf-clock" aria-live="polite">{left === undefined ? T.kioskTakeTime : T.kioskClearing({ seconds: left })}</span>
       <KioskRating lang={lang} onRate={onRate} lit={lit} />
     </section>
   )

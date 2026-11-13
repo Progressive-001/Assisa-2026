@@ -400,6 +400,7 @@ export const EN = {
   kioskWithId: 'with your ID',
   kioskDone: 'Done',
   kioskClearing: (v: { seconds: number }) => `Clearing in ${v.seconds} s`,
+  kioskTakeTime: 'Take your time. Tap Done when you have your number.',
   kioskAway: 'Are you still there?',
   kioskAwaySub: 'Your form is hidden to keep it private.',
   kioskStillHere: 'I’m still here',
