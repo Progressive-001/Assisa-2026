@@ -29,6 +29,7 @@ import KioskRating from '../molecules/KioskRating'
 import KioskSound from '../molecules/KioskSound'
 import KioskWelcomeArt from '../molecules/KioskWelcomeArt'
 import ChatPanel, { type Outbox } from '../organisms/ChatPanel'
+import { welcomeSaid } from '../../features/kiosk/welcomeSaid'
 import DemoBankView from '../organisms/DemoBankView'
 import { DemoComplete, FeedbackDialog } from '../organisms/DemoEnd'
 import PrintSheet from '../organisms/PrintSheet'
@@ -383,7 +384,6 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   // Assisa reads each turn aloud (never the welcome, but the demo's), and listens for an answer said aloud.
   const hello = `${T.kioskGood({ partOfDay: partOfDay() })} ${T.kioskIAm}`
   // The demo's welcome, in the language she is saying it in.
-  const Tg = linesFor(greetLang)
   const sayIt = canListen ? T.kioskSayIt : ''
   const assigned = request?.assignedTo
   const formChoices = choices.map((f) => ({ label: f.name, words: f.id === WORKFLOW.id ? COMPLAINT_WORDS : [] }))
@@ -404,7 +404,9 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
         ? {
             key: `welcome-${hear}-${greetLang}`,
             lang: greetLang,
-            say: [`${Tg.kioskGood({ partOfDay: partOfDay() })} ${Tg.kioskIAm}`, Tg.kioskWelcome, Tg.demoWelcomeSaid],
+            // Her welcome never changes, so it plays from a recording that ships with the app
+            // (features/kiosk/welcomeSaid.ts, public/voice), not from the voice service.
+            say: welcomeSaid(greetLang, partOfDay()),
             onDone: (spoke) => {
               setWelcomed((w) => ({ ...w, [greetLang]: spoke }))
               // Heard in English: now the same in Pidgin. Not heard (the sound is off), or both said: done.

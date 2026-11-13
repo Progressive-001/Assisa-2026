@@ -95,8 +95,13 @@ describe('demo mode', () => {
     const demo = (child: ReactNode) => renderToStaticMarkup(createElement(StoreProvider, { guest: true, kiosk: true } as ComponentProps<typeof StoreProvider>, child))
     expect(demo(createElement(Probe))).toBe('<b>Guest demo</b>')
     const html = demo(createElement(KioskDemo))
+    // One way to start, in the language on screen (English first), not a button for every language;
+    // the languages are a small switch beside it, with the one on screen marked.
+    expect(html.match(/class="kb-start"/g)).toHaveLength(1)
     expect(html).toContain('Start in English')
-    expect(html).toContain('Make we start for Pidgin')
+    expect(html).not.toContain('Make we start for Pidgin')
+    expect(html).toMatch(/<button[^>]*lang="en"[^>]*class="kb-lang is-on"[^>]*aria-pressed="true"[^>]*>English<\/button>/)
+    expect(html).toMatch(/<button[^>]*lang="pcm"[^>]*class="kb-lang"[^>]*aria-pressed="false"[^>]*>Pidgin<\/button>/)
     expect(html).toContain('Use made-up details only')
     expect(html).not.toMatch(/Sign in|Start the kiosk|Password/)
     expect(html).not.toMatch(/\bAI\b/)

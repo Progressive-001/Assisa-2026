@@ -10,6 +10,8 @@ import { loadWhisper, transcribe, whisperStatus } from './stt/whisperClient'
 import { pronunciationGuide } from '../language/nigerian'
 import { styleFor } from './tone'
 import { canUse, playSpeech, prepareSpeech, probeVoice, voiceState, type Provider } from './tts/cloudTts'
+import { clipId } from './tts/clipId'
+import { isShipped } from './tts/shipped'
 import { stopPlayback } from './tts/player'
 import { canBrowserSpeak, freeVoiceSpeaking, speakFree, stopFreeVoice } from './tts/browserVoice'
 import type { VoiceSettings } from './types'
@@ -50,6 +52,8 @@ export type OnHeard = (text: string, heard?: Heard) => void
 const cleanTranscript = (text: string) => text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
 
 const voiceFor = (s: VoiceSettings, p: Provider) => (p === 'openai' ? s.openaiVoice : s.geminiVoice)
+/** The voice service the shipped recordings were made with (public/voice, scripts/record-voice.mjs). */
+const SHIPPED_IN: Provider = 'openai'
 
 /** What the customer sees when listening can't work just now. Why (a provider, credit, a limit) is
  *  for staff only, in the staff panel: it's not the customer's concern. */
@@ -127,15 +131,22 @@ export function useVoice() {
       }
 
       // The chosen voice, or the other cloud voice if only that one can speak now.
-      const provider = canUse(settings.provider) ? settings.provider : (['openai', 'gemini'] as const).find(canUse)
+      let provider: Provider | undefined = canUse(settings.provider) ? settings.provider : (['openai', 'gemini'] as const).find(canUse)
+      const pronounce = pronunciationGuide(text, options.names ?? [])
+      const language = options.language === 'pcm' ? 'pcm' : ''
+      // No cloud voice just now (not set up, out of credit, resting): a line that ships as a recording
+      // (the welcome) is still said in her own voice, from its file.
+      if (!provider && options.keep && (await isShipped(clipId(SHIPPED_IN, voiceFor(settings, SHIPPED_IN), styleFor(text), pronounce, language, said)))) provider = SHIPPED_IN
+      if (run.current !== token) return
       if (!provider) return free()
+      const voice = provider
 
       // One clip per message, so the voice can carry its feeling across the whole message.
-      const get = () => prepareSpeech(provider, said, styleFor(text), voiceFor(settings, provider), !!options.keep, pronunciationGuide(text, options.names ?? []), options.language === 'pcm' ? 'pcm' : '')
+      const get = () => prepareSpeech(voice, said, styleFor(text), voiceFor(settings, voice), !!options.keep, pronounce, language)
       const play = () => playSpeech(get(), () => run.current === token, begin, START_WAIT_MS, said.length / CHARS_PER_SECOND)
       let result = await play()
       // A dropped connection: try once more, then hand the line to the free voice (never skip a line lightly).
-      if (result === 'failed' && run.current === token && !started && canUse(provider)) result = await play()
+      if (result === 'failed' && run.current === token && !started && canUse(voice)) result = await play()
       if (result === 'failed' && run.current === token && !started) return free()
       if (result !== 'stopped') finished()
     },
