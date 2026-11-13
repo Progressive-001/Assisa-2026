@@ -586,6 +586,20 @@
 .fp-actions .ghost {
   min-height: 42px;
 }
+/* "Publish? It can't be changed after.": the question, then its two answers. */
+.fp-ask {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  animation: fpIn 160ms ease both;
+}
+.fp-ask > span {
+  margin-right: 4px;
+  font-size: 14px;
+  font-weight: 590;
+}
 .fp-actions .primary {
   padding: 0 24px;
 }

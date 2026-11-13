@@ -23,13 +23,16 @@ type Props = {
   doneWords?: { approve: string; decline: string }
   /** The second button: "I'll handle it" at the desk; on a supervisor's phone, back to the branch. */
   declineWords?: string
+  /** What it asks before it goes (it can't be taken back), and the button that says yes. */
+  declineAsk?: { ask: string; yes: string }
 }
 
 const DONE = { approve: 'Approved. Assisa is telling the customer.', decline: 'It’s yours now. Nothing was paid.' }
+const DECLINE_ASK = { ask: 'Handle it yourself? Nothing will be paid.', yes: 'Yes, I’ll handle it' }
 
 // What Assisa prepared and the one decision it needs, kept in sight: Approve, or "I'll handle it".
 // The request page, the live screen and the phone approval page all use it.
-export default function DecisionBar({ caseFile: c, account, idFirst = false, run, onCopyLink, sticky = false, doneWords = DONE, declineWords = 'I’ll handle it' }: Props) {
+export default function DecisionBar({ caseFile: c, account, idFirst = false, run, onCopyLink, sticky = false, doneWords = DONE, declineWords = 'I’ll handle it', declineAsk = DECLINE_ASK }: Props) {
   const [flow, pressed] = useDecision(run)
   const [copy, setCopy] = useState<'idle' | 'busy' | 'copied' | 'failed'>('idle')
   const timer = useRef(0)
@@ -75,11 +78,14 @@ export default function DecisionBar({ caseFile: c, account, idFirst = false, run
             {doneWords[flow.decision]}
           </p>
         ) : flow.step === 'confirm' ? (
-          <>
-            <span className="db-ask">Approve {amount}?</span>
-            <button type="button" className="primary" onClick={() => pressed('yes')} autoFocus>Yes, approve</button>
+          // Either decision is final: one more question, with Cancel beside it (and on Escape).
+          <span className="db-sure" role="group" aria-label={flow.decision === 'approve' ? `Approve ${amount}?` : declineAsk.ask} onKeyDown={(e) => e.key === 'Escape' && pressed('cancel')}>
+            <span className="db-ask">{flow.decision === 'approve' ? `Approve ${amount}?` : declineAsk.ask}</span>
+            <button type="button" className={flow.decision === 'approve' ? 'primary' : 'secondary'} onClick={() => pressed('yes')} autoFocus>
+              {flow.decision === 'approve' ? 'Yes, approve' : declineAsk.yes}
+            </button>
             <button type="button" className="ghost" onClick={() => pressed('cancel')}>Cancel</button>
-          </>
+          </span>
         ) : (
           <>
             <button type="button" className="primary db-approve" onClick={() => pressed('approve')} disabled={busy || idFirst} title={idFirst ? REFUSAL['id-not-checked'] : undefined}>

@@ -1,12 +1,13 @@
 import { createContext, useCallback, useState } from 'react'
 import type { DecisionRefusal, DecisionResult } from '../../features/case/casesApi'
 
-// Approving moves money, so it asks once more ("Approve ₦250,000?") before anything is sent. "I'll
-// handle it" pays nothing and goes straight away. A refusal stays in words until the next try.
+// Neither decision can be taken back, so each asks once more before anything is sent: "Approve
+// ₦250,000?" (it moves money), and "Handle it yourself?" (it drops the refund Assisa prepared, and
+// the customer is told a person is handling it). A refusal stays in words until the next try.
 
 export type Flow =
   | { step: 'idle' }
-  | { step: 'confirm' }
+  | { step: 'confirm'; decision: 'approve' | 'decline' }
   | { step: 'busy'; decision: 'approve' | 'decline' }
   | { step: 'refused'; refusal: DecisionRefusal }
   | { step: 'done'; decision: 'approve' | 'decline' }
@@ -29,9 +30,10 @@ export function settled(decision: 'approve' | 'decline', result: DecisionResult 
 export async function press(flow: Flow, button: Press, run: Decide, set: (f: Flow) => void): Promise<void> {
   if (flow.step === 'busy' || flow.step === 'done') return
   if (button === 'cancel') return set({ step: 'idle' })
-  if (button === 'approve') return set({ step: 'confirm' })
-  if (button === 'yes' && flow.step !== 'confirm') return
-  const decision = button === 'yes' ? 'approve' : 'decline'
+  if (button === 'approve' || button === 'decline') return set({ step: 'confirm', decision: button })
+  // "Yes" counts only as the answer to the question on screen.
+  if (flow.step !== 'confirm') return
+  const decision = flow.decision
   set({ step: 'busy', decision })
   try {
     set(settled(decision, await (decision === 'approve' ? run.approve() : run.decline())))

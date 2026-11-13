@@ -96,12 +96,15 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* "Approve ₦250,000?" / "Handle it yourself?": the question and its two answers take the buttons' place. */
+.db-sure {
+  display: contents;
+}
 .db-ask {
   margin-right: 4px;
   font-size: 15px;
   font-weight: 590;
   color: var(--color-paper);
-  white-space: nowrap;
 }
 .db-done {
   display: flex;

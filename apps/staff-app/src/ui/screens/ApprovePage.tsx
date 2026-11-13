@@ -132,7 +132,7 @@ function Summary({ summary: s, run, now }: { summary: LinkSummary; run: Decide; 
         </ol>
       </section>
 
-      <DecisionBar caseFile={c} account={accountIn(s)} run={run} declineWords="Hand back to the branch" />
+      <DecisionBar caseFile={c} account={accountIn(s)} run={run} declineWords="Hand back to the branch" declineAsk={{ ask: 'Hand it back to the branch? Nothing will be paid.', yes: 'Yes, hand it back' }} />
       <p className="ap-foot small muted">This link works once, for the next {minutes} min. Approving twice never pays twice.</p>
     </>
   )

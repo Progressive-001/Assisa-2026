@@ -125,30 +125,43 @@ describe('the decision', () => {
     const steps: unknown[] = []
     const set = (f: unknown) => steps.push(f)
     await press({ step: 'idle' }, 'approve', { approve, decline }, set)
-    expect(steps).toEqual([{ step: 'confirm' }])
+    expect(steps).toEqual([{ step: 'confirm', decision: 'approve' }])
     expect(approve).not.toHaveBeenCalled()
     await press({ step: 'idle' }, 'yes', { approve, decline }, set)
     expect(approve).not.toHaveBeenCalled()
-    await press({ step: 'confirm' }, 'yes', { approve, decline }, set)
+    await press({ step: 'confirm', decision: 'approve' }, 'yes', { approve, decline }, set)
     expect(approve).toHaveBeenCalledOnce()
     expect(steps.slice(1)).toEqual([{ step: 'busy', decision: 'approve' }, { step: 'done', decision: 'approve' }])
   })
 
   it('shows a refusal in words, and a lost connection as safe to try again', async () => {
     const steps: unknown[] = []
-    await press({ step: 'confirm' }, 'yes', { approve: async () => ({ ok: false, refusal: 'same-person' }), decline: () => {} }, (f) => steps.push(f))
+    await press({ step: 'confirm', decision: 'approve' }, 'yes', { approve: async () => ({ ok: false, refusal: 'same-person' }), decline: () => {} }, (f) => steps.push(f))
     expect(steps.at(-1)).toEqual({ step: 'refused', refusal: 'same-person' })
-    await press({ step: 'confirm' }, 'yes', { approve: async () => Promise.reject(new Error('offline')), decline: () => {} }, (f) => steps.push(f))
+    await press({ step: 'confirm', decision: 'approve' }, 'yes', { approve: async () => Promise.reject(new Error('offline')), decline: () => {} }, (f) => steps.push(f))
     expect(steps.at(-1)).toEqual({ step: 'refused', refusal: 'bank-down' })
     expect(settled('decline', undefined)).toEqual({ step: 'idle' })
     expect(REFUSAL['same-person']).toBe('You helped this customer, so another staff member must approve it.')
     expect(REFUSAL['bank-down']).toBe('The bank’s system didn’t answer. Safe to try again: it never pays twice.')
   })
 
-  it('“I’ll handle it” goes straight away', async () => {
-    const decline = vi.fn(async () => undefined)
-    await press({ step: 'idle' }, 'decline', { approve: async () => undefined, decline }, () => {})
+  it('“I’ll handle it” asks once more too (it can’t be taken back), and Cancel leaves everything as it was', async () => {
+    const approve = vi.fn(async () => undefined)
+    const decline = vi.fn(async () => ({ ok: true as const, caseFile: done(MIN), audit: { at: 1, actor: 'T. Bello', action: 'Chose to handle it' } }))
+    const steps: unknown[] = []
+    const set = (f: unknown) => steps.push(f)
+    await press({ step: 'idle' }, 'decline', { approve, decline }, set)
+    expect(steps).toEqual([{ step: 'confirm', decision: 'decline' }])
+    expect(decline).not.toHaveBeenCalled()
+    // Cancel: back to the two buttons, nothing sent.
+    await press({ step: 'confirm', decision: 'decline' }, 'cancel', { approve, decline }, set)
+    expect(steps.at(-1)).toEqual({ step: 'idle' })
+    expect(decline).not.toHaveBeenCalled()
+    // Yes: the answer to the question on screen, never the other decision.
+    await press({ step: 'confirm', decision: 'decline' }, 'yes', { approve, decline }, set)
     expect(decline).toHaveBeenCalledOnce()
+    expect(approve).not.toHaveBeenCalled()
+    expect(steps.slice(-2)).toEqual([{ step: 'busy', decision: 'decline' }, { step: 'done', decision: 'decline' }])
   })
 })
 

@@ -19,6 +19,8 @@ export default function FormScreen({ id }: { id: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [confirmRemove, setConfirmRemove] = useState(false)
+  // Publishing locks the form, and retiring ends it: neither can be undone, so each asks first.
+  const [asking, setAsking] = useState<'publish' | 'retire'>()
   // The paper: the real pages as customers see them, or the printout.
   const [paper, setPaper] = useState<'pages' | 'print'>('pages')
   const pidgin = usePidginStatus(id)
@@ -117,13 +119,29 @@ export default function FormScreen({ id }: { id: string }) {
               </button>
             )
           )}
-          {draft && <button type="button" className="primary" disabled={busy} onClick={() => void act(() => publishForm(session, form.id))}>Publish</button>}
-          {status === 'published' && (
-            <>
-              <button type="button" className="ghost" disabled={busy} onClick={() => void act(() => retireForm(session, form.id))}>Retire</button>
-              <button type="button" className="primary" onClick={() => startRequest(form.id)}>Help a customer with it</button>
-            </>
-          )}
+          {draft &&
+            (asking === 'publish' ? (
+              <span className="fp-ask" role="group" aria-label="Publish this form?" onKeyDown={(e) => e.key === 'Escape' && setAsking(undefined)}>
+                <span>Publish? It can’t be changed after.</span>
+                <button type="button" className="primary" disabled={busy} autoFocus onClick={() => void act(() => publishForm(session, form.id)).then(() => setAsking(undefined))}>Yes, publish</button>
+                <button type="button" className="ghost" disabled={busy} onClick={() => setAsking(undefined)}>Not yet</button>
+              </span>
+            ) : (
+              <button type="button" className="primary" disabled={busy} onClick={() => setAsking('publish')}>Publish</button>
+            ))}
+          {status === 'published' &&
+            (asking === 'retire' ? (
+              <span className="fp-ask" role="group" aria-label="Retire this form?" onKeyDown={(e) => e.key === 'Escape' && setAsking(undefined)}>
+                <span>Retire it? No new requests can use it.</span>
+                <button type="button" className="fp-remove" disabled={busy} onClick={() => void act(() => retireForm(session, form.id)).then(() => setAsking(undefined))}>Yes, retire</button>
+                <button type="button" className="ghost" disabled={busy} autoFocus onClick={() => setAsking(undefined)}>Keep it</button>
+              </span>
+            ) : (
+              <>
+                <button type="button" className="ghost" disabled={busy} onClick={() => setAsking('retire')}>Retire</button>
+                <button type="button" className="primary" onClick={() => startRequest(form.id)}>Help a customer with it</button>
+              </>
+            ))}
         </div>
       </header>
 

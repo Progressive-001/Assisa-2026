@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import ArrowIcon from '../atoms/ArrowIcon'
 import ChatPanel from '../organisms/ChatPanel'
 import StaffPanel from '../organisms/StaffPanel'
@@ -18,6 +18,14 @@ export default function RequestScreen({ id }: { id: string }) {
   useEffect(() => {
     if (reconfirm) readBack(id, linesFor(request?.language).readAgainStaffChanged)
   }, [reconfirm, id, readBack, request?.language])
+
+  // Discarding a draft can't be undone, so it asks first; the question goes by itself after a moment.
+  const [sure, setSure] = useState(false)
+  useEffect(() => {
+    if (!sure) return
+    const t = window.setTimeout(() => setSure(false), 8000)
+    return () => window.clearTimeout(t)
+  }, [sure])
 
   if (!request) {
     return (
@@ -42,10 +50,18 @@ export default function RequestScreen({ id }: { id: string }) {
         <div className="top-actions">
           <StatusBadge status={request.status} />
           {request.status === 'draft' ? (
-            <>
-              <button type="button" className="link" onClick={() => go({ name: 'dashboard' })}>Leave (draft kept)</button>
-              <button type="button" className="link link-danger" onClick={() => discard(request.id)}>Discard</button>
-            </>
+            sure ? (
+              <span className="top-sure" role="group" aria-label="Discard this draft?" onKeyDown={(e) => e.key === 'Escape' && setSure(false)}>
+                <span>Discard this draft? It can’t be brought back.</span>
+                <button type="button" className="link link-danger" onClick={() => discard(request.id)}>Yes, discard</button>
+                <button type="button" className="link" onClick={() => setSure(false)} autoFocus>Keep it</button>
+              </span>
+            ) : (
+              <>
+                <button type="button" className="link" onClick={() => go({ name: 'dashboard' })}>Leave (draft kept)</button>
+                <button type="button" className="link link-danger" onClick={() => setSure(true)}>Discard</button>
+              </>
+            )
           ) : (
             <button type="button" className="link" onClick={() => go({ name: 'request', id: request.id })}>Audit trail <ArrowIcon /></button>
           )}
