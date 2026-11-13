@@ -209,6 +209,10 @@ export function useVoice() {
         })
         .catch((e: unknown) => {
           setHearing(false)
+          // The recording never started, or broke (no microphone, or not allowed): nothing is
+          // listening any more. Without this, "listening" stayed on for good, with a "Listening…"
+          // bubble left on the screen.
+          if (stopEars.current === recording.stop) stopEars.current = null
           if (e instanceof ListeningUnavailable && onUnavailable) return onUnavailable(e.why)
           setError('Microphone access is blocked, or the recording failed. Allow the microphone, or type instead.')
         })
