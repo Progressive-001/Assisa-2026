@@ -175,12 +175,15 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   // The demo's welcome is said aloud, as soon as the browser lets a page make sound (at once when it
   // does; otherwise at the first tap or key anywhere). `hear`: how many times she was asked to say it.
   const [hear, setHear] = useState(0)
+  // She says it in English, then in Pidgin (the screen shows the one she is speaking).
+  const [greetLang, setGreetLang] = useState<Language>('en')
   // She said the whole welcome, so she doesn't say who she is again after "Start in English".
-  const [welcomed, setWelcomed] = useState(false)
+  const [welcomed, setWelcomed] = useState<Record<Language, boolean>>({ en: false, pcm: false })
   // She is saying it now (from her first word to her last; steady between her lines).
   const [greeting, setGreeting] = useState(false)
   const sayWelcome = useCallback(() => {
     setHear((n) => n + 1)
+    setGreetLang('en')
     setGreeting(true)
   }, [])
   const need = demo && request ? bankNeed(request) : undefined
@@ -266,7 +269,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const start = (l: Language) => {
     setLang(l)
     setStage('thread')
-    if (welcomed && l === 'en') setGreeted(true)
+    if (welcomed[l]) setGreeted(true)
     if (choices.length === 1) setForm(choices[0])
   }
   const pick = (f: Workflow) => {
@@ -379,6 +382,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
 
   // Assisa reads each turn aloud (never the welcome, but the demo's), and listens for an answer said aloud.
   const hello = `${T.kioskGood({ partOfDay: partOfDay() })} ${T.kioskIAm}`
+  // The demo's welcome, in the language she is saying it in.
+  const Tg = linesFor(greetLang)
   const sayIt = canListen ? T.kioskSayIt : ''
   const assigned = request?.assignedTo
   const formChoices = choices.map((f) => ({ label: f.name, words: f.id === WORKFLOW.id ? COMPLAINT_WORDS : [] }))
@@ -396,7 +401,17 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     ? { key: 'away', lang, say: [T.kioskAway, T.kioskAwaySub] }
     : stage === 'welcome'
       ? demo && hear
-        ? { key: `welcome-${hear}`, lang, say: [hello, T.kioskWelcome, T.demoWelcomeSaid], onDone: (spoke) => { setWelcomed(spoke); setGreeting(false) } }
+        ? {
+            key: `welcome-${hear}-${greetLang}`,
+            lang: greetLang,
+            say: [`${Tg.kioskGood({ partOfDay: partOfDay() })} ${Tg.kioskIAm}`, Tg.kioskWelcome, Tg.demoWelcomeSaid],
+            onDone: (spoke) => {
+              setWelcomed((w) => ({ ...w, [greetLang]: spoke }))
+              // Heard in English: now the same in Pidgin. Not heard (the sound is off), or both said: done.
+              if (spoke && greetLang === 'en') setGreetLang('pcm')
+              else setGreeting(false)
+            },
+          }
         : undefined
     : asking && demo
       ? { key: 'form', lang, say: [greeted ? '' : hello, T.kioskForm], choices: cameForChoices(lang, bankForms), after: [sayIt], onPick: (i) => (i === 0 ? pick(WORKFLOW) : bankForms[i - 1] && pickBankForm(bankForms[i - 1])) }
@@ -647,7 +662,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       )}
 
       <main className="kiosk-view kb-view">
-        {stage === 'welcome' && <Welcome onStart={start} demo={!!demo} speaking={greeting} heard={hear > 0} onHear={sayWelcome} />}
+        {stage === 'welcome' && <Welcome onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} />}
 
         {stage === 'thread' && !away && (
           <div className={`kb-body${form ? ' has-form' : ''}${formOpen ? ' is-form-open' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
@@ -838,9 +853,9 @@ function Now() {
 /** While nobody is using it: Assisa's hello, large, in English and Pidgin by turns, and one tap to
  *  start, each button in its own language (the one on screen now is ringed). Few words: her hello,
  *  the two starts, and one quiet row under them. She says nothing here (a busy hall). The demo says it is
- *  one, and that its details are made up; there she says her hello aloud (in English, so the words
- *  stay in English while she speaks), and a speaker button says it again. */
-function Welcome({ onStart, demo, speaking, heard, onHear }: { onStart: (lang: Language) => void; demo: boolean; speaking: boolean; heard: boolean; onHear: () => void }) {
+ *  one, and that its details are made up; there she says her hello aloud, in English and then in
+ *  Pidgin (the words on screen are in the language she is speaking), and a speaker button says it again. */
+function Welcome({ onStart, demo, speaking, heard, onHear }: { onStart: (lang: Language) => void; demo: boolean; /** The language she is saying her hello in now, if she is. */ speaking?: Language; heard: boolean; onHear: () => void }) {
   const [turn, setTurn] = useState(0)
   // The languages take turns, but not while she speaks.
   useEffect(() => {
@@ -848,7 +863,8 @@ function Welcome({ onStart, demo, speaking, heard, onHear }: { onStart: (lang: L
     const t = window.setInterval(() => setTurn((n) => n + 1), 4000)
     return () => window.clearInterval(t)
   }, [speaking])
-  const shown: Language = !speaking && turn % 2 ? 'pcm' : 'en'
+  // While she speaks, the screen is in the language she is speaking: English, then Pidgin.
+  const shown: Language = speaking ?? (turn % 2 ? 'pcm' : 'en')
   const T = linesFor(shown)
   // Her name, marked in the brand's colour, wherever the line has it.
   const [before, after] = T.kioskIAm.split('Assisa')
@@ -868,7 +884,7 @@ function Welcome({ onStart, demo, speaking, heard, onHear }: { onStart: (lang: L
             </p>
           )}
 
-          <h1 key={speaking && turn % 2 ? 'said' : turn} className="kb-hello">
+          <h1 key={speaking === 'pcm' ? 'said-pcm' : speaking && turn % 2 ? 'said-en' : turn} className="kb-hello">
             <span className="kb-gm">{T.kioskGood({ partOfDay: partOfDay() })}</span>
             <br />
             {after === undefined ? (
