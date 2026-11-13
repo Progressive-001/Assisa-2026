@@ -6,14 +6,9 @@
 import type { Staff } from '../../types'
 import { staffHeaders } from '../staff/duty'
 
-/** The kiosk lives at …/kiosk; …/kiosk/a and …/kiosk/b open one design only (for trying them out). */
+/** The kiosk lives at …/kiosk. …/kiosk/a and …/kiosk/b open the same kiosk: they were the addresses of
+ *  the two designs once tried side by side, and a tablet may still have one bookmarked. */
 export const isKioskPath = (path = typeof window === 'undefined' ? '' : window.location.pathname) => /\/kiosk(\/[ab])?\/?$/i.test(path)
-
-/** The design an address asks for: …/kiosk/a → A, …/kiosk/b → B, …/kiosk → none (they take turns). */
-export const kioskDesignOf = (path = typeof window === 'undefined' ? '' : window.location.pathname): 'A' | 'B' | undefined => {
-  const m = path.match(/\/kiosk\/([ab])\/?$/i)
-  return m ? (m[1].toUpperCase() as 'A' | 'B') : undefined
-}
 
 /** A started kiosk is remembered on the tablet, so a reload goes straight back to the welcome. */
 const STARTED_KEY = 'assisa-kiosk-started'

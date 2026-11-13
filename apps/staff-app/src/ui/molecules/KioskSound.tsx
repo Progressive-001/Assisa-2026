@@ -2,7 +2,7 @@ import { linesFor, type Language } from '../../features/language/lines'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { canSpeak } from '../../features/voice/useVoice'
 
-// The kiosk's sound, in the top bar of both designs: Assisa reads every screen aloud unless it is
+// The kiosk's sound, in the top bar: Assisa reads every screen aloud unless it is
 // turned off here (a line she is already saying is finished). Each new customer starts with it on
 // again (KioskScreen).
 

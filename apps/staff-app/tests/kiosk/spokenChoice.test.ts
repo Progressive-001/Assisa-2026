@@ -54,7 +54,7 @@ describe('saying who is attending', () => {
 
 describe('the kiosk’s screens, read aloud', () => {
   it('every new line is in English and Pidgin, and Pidgin keeps the house rules', () => {
-    const keys = ['kioskStartIn', 'kioskOrType', 'kioskSayIt', 'kioskListening', 'kioskNotCaught', 'kioskPreviewSaid', 'kioskStarting', 'kioskRefSaidDesk', 'kioskSoundOnTip', 'kioskSoundOffTip'] as const
+    const keys = ['kioskStartIn', 'kioskOrType', 'kioskSayIt', 'kioskListening', 'kioskNotCaught', 'kioskStarting', 'kioskRefSaidDesk', 'kioskSoundOnTip', 'kioskSoundOffTip'] as const
     for (const key of keys) {
       expect(EN[key]).toBeTruthy()
       expect(PCM[key]).toBeTruthy()

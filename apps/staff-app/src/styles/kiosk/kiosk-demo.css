@@ -124,10 +124,6 @@ a.kb-tool {
 }
 
 /* The bank's own forms (the ones staff uploaded), under the situations */
-.kb-tile.kd-bankform .kb-glyph {
-  background: var(--kb-ink);
-  color: var(--cust-primary);
-}
 
 /* The welcome: the speaker that says Assisa's hello (again). Its sign alone, with its name on hover. */
 .kd-hear {

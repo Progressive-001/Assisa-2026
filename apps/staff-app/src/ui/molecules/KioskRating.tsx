@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { RATINGS, type Rating } from '../../features/kiosk/measure'
 import { linesFor, type Language } from '../../features/language/lines'
 
-// The kiosk's last screen, in both designs: one tap, "How easy was this?". Only the answer is kept
-// (a count for the design they used), never who gave it.
+// The kiosk's last screen: one tap, "How easy was this?". Only the answer is kept (a count), never
+// who gave it.
 
 const FACES: Record<Rating, string> = {
   easy: 'M8 14.5c1 1.4 2.4 2 4 2s3-.6 4-2',

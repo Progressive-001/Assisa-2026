@@ -36,7 +36,7 @@
 @import "./guest/extras.css"; /* Form side, tap-to-try, what staff see, staff passcode */
 @import "./guest/feedback.css"; /* Feedback after the demo */
 @import "./kiosk/kiosk.css"; /* The branch kiosk: customers on their own */
-@import "./kiosk/kiosk-b.css"; /* The kiosk's Design B, the rating, the design pick */
+@import "./kiosk/kiosk-b.css"; /* The kiosk's conversation (Design B), and the rating */
 @import "./kiosk/kiosk-voice.css"; /* The kiosk's one-tap start, and Assisa reading each screen aloud */
 @import "./kiosk/kiosk-demo.css"; /* "Try the demo": the kiosk in demo mode, and the bank's side */
 @import "./kiosk/kiosk-welcome.css"; /* The kiosk's welcome: her hello, and the form filling in beside it */

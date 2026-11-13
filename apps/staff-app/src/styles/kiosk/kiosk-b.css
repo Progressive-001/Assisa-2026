@@ -1,7 +1,7 @@
 /* The branch kiosk, Design B (one conversation): no separate screens. Assisa's hello, set large, is
    the welcome; each choice is her question with big answers under it; the customer's answers stay as
    their replies; the bank's form fills in beside the thread. A thin line on the left joins all of
-   Assisa's turns. Also here: the rating on both designs' last screen, and the staff's design pick. */
+   Assisa's turns. Also here: the rating on the last screen. */
 
 .kb {
   --kb-gut: 44px;
@@ -426,13 +426,15 @@ button.kb-me:hover .kb-chg {
   align-content: center;
   align-items: center;
 }
+/* A tile's sign: the brand's colour on black, so it shows clearly on the white tile. */
 .kb-glyph {
   width: 52px;
   height: 52px;
   border-radius: 14px;
   display: grid;
   place-items: center;
-  background: var(--cust-surface);
+  background: var(--kb-ink);
+  color: var(--cust-primary);
 }
 .kb-glyph svg {
   width: 28px;
@@ -908,7 +910,7 @@ button.kb-me:hover .kb-chg {
   font-size: 15px;
 }
 
-/* ── The last screen, both designs: "How easy was this?" ── */
+/* ── The last screen: "How easy was this?" ───────────────── */
 .kiosk-rating {
   display: grid;
   justify-items: center;
@@ -975,58 +977,12 @@ button.kb-me:hover .kb-chg {
 .kr-pick:disabled {
   opacity: 0.35;
 }
-.kiosk-finish .kiosk-rating {
-  margin-top: 8px;
-}
 
-/* "Cleared": shown over whichever design the next customer gets. */
+/* "Cleared": shown over the next customer's welcome. */
 .kiosk-cleared {
   position: fixed;
   z-index: 30;
   animation: kbRise 300ms ease both;
-}
-
-/* ── Staff: which design customers see ───────────────────── */
-.ks-designs {
-  display: grid;
-  gap: 10px;
-  margin: 4px 0 0;
-  padding: 0;
-  border: 0;
-}
-.ks-designs legend {
-  margin-bottom: 8px;
-  padding: 0;
-  font-weight: 600;
-}
-.ks-pins {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
-}
-.ks-pin {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-height: 84px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--color-smoke);
-  color: inherit;
-  text-align: left;
-}
-.ks-pin small {
-  font-size: 13px;
-  line-height: 1.35;
-  color: var(--color-fog);
-}
-.ks-pin.is-on {
-  background: var(--accent-tint);
-  box-shadow: inset 0 0 0 1.5px var(--accent-line);
-}
-.ks-card .ks-note {
-  font-size: 13px;
 }
 
 @keyframes kbRise {

@@ -1,56 +1,22 @@
-// The kiosk's two designs, tried with real customers: A (step by step) and B (one conversation).
-// Each new customer gets the other design from the last one (A, B, A, B…), unless staff pin one for
-// the session. And for each customer, a few counts and times (server/kioskStats.ts): which design,
-// the language, speak or type, how far they got, finished or walked away (and where), the seconds
-// from start to reference, and one tap: "How easy was this?". Never anything they said or typed.
+// The kiosk, measured: for each customer, a few counts and times (server/kioskStats.ts): the
+// language, speak or type, how far they got, finished or walked away (and where), the seconds from
+// start to reference, and one tap: "How easy was this?". Never anything they said or typed.
+//
+// Two designs were tried with real customers, taking turns: A (separate screens) and B (one
+// conversation). B is the kiosk now and A was retired. Each event still carries the letter, so B's
+// counts carry on from that comparison.
 
 import { useEffect, useMemo, useRef } from 'react'
 import type { AssistedRequest } from '../../types'
 import { guestHeaders, isGuest } from '../guest/guest'
 import type { Language } from '../language/lines'
 
-export type Design = 'A' | 'B'
-/** Staff's choice when starting the kiosk: take turns, or always the one design. */
-export type DesignPin = 'alternate' | Design
+/** The kiosk's one design, by the letter its counts are kept under. */
+type Design = 'B'
 
-const LAST = 'assisa:kiosk:last-design'
-
-/** Which design the next customer gets. The last customer's design is kept in memory, and in the
- *  tablet's storage so a reload keeps taking turns (storage can be missing or refuse: then memory only). */
-export function designSwitch(storage: () => Storage | undefined) {
-  let last: Design | undefined
-  const stored = (): Design | undefined => {
-    try {
-      const v = storage()?.getItem(LAST)
-      return v === 'A' || v === 'B' ? v : undefined
-    } catch {
-      return undefined
-    }
-  }
-  return {
-    /** The pinned design, or the other one from the last customer's (A first). */
-    next(pin: DesignPin): Design {
-      if (pin !== 'alternate') return pin
-      return (last ?? stored()) === 'A' ? 'B' : 'A'
-    },
-    /** A customer started on this design. */
-    used(design: Design) {
-      last = design
-      try {
-        storage()?.setItem(LAST, design)
-      } catch {
-        // Memory only.
-      }
-    },
-  }
-}
-
-export const designs = designSwitch(() => (typeof window === 'undefined' ? undefined : window.localStorage))
-
-/** The steps, in order, the same for both designs: choosing the form (and seeing it), the
- *  conversation, the read-back ("check"), who is attending to them, the reference. The language is
- *  the welcome's one tap, so a visit starts on the form. With only one form, or one staff member on
- *  duty, that step is skipped (in both designs). */
+/** The steps, in order: choosing the form (and seeing it), the conversation, the read-back
+ *  ("check"), who is attending to them, the reference. The language is the welcome's one tap, so a
+ *  visit starts on the form. With only one form, or one staff member on duty, that step is skipped. */
 export const VISIT_STEPS = ['form', 'chat', 'check', 'staff', 'finish'] as const
 export type VisitStep = (typeof VISIT_STEPS)[number]
 export type Ending = 'finished' | 'away' | 'over' | 'left'
@@ -62,8 +28,6 @@ export type How = 'speak' | 'type'
 /** In the conversation, the read-back counts as its own step. */
 export const stepOf = (step: string, request?: AssistedRequest): VisitStep | 'welcome' => {
   if (step === 'chat' && request && ['readback', 'correct', 'confirmed'].includes(request.phase)) return 'check'
-  // Design A's preview of the form is part of choosing the form.
-  if (step === 'preview') return 'form'
   return (VISIT_STEPS as readonly string[]).includes(step) ? (step as VisitStep) : 'welcome'
 }
 /** Speak or type: how the conversation started (speaking, unless the tablet can't listen). */
@@ -135,9 +99,9 @@ export function newVisit(design: Design, send: typeof sendEvent = sendEvent, now
 }
 
 /**
- * One design's screen, measured: a visit starts when the customer leaves the welcome, follows the
+ * The kiosk's screen, measured: a visit starts when the customer leaves the welcome, follows the
  * steps they reach, and ends at the reference ("finished"), back at the welcome ("over"), or when
- * the screen closes or the page is left ("left"). Walking away is ended by the design itself
+ * the screen closes or the page is left ("left"). Walking away is ended by the screen itself
  * (`end('away')`), as it wipes. The language is the first tap's; speak or type from the conversation.
  */
 export function useVisit(design: Design, step: VisitStep | 'welcome', facts: { lang?: Language; how?: How }) {
@@ -149,10 +113,7 @@ export function useVisit(design: Design, step: VisitStep | 'welcome', facts: { l
       visit.current = null
       return
     }
-    if (!visit.current) {
-      visit.current = newVisit(design)
-      designs.used(design)
-    }
+    if (!visit.current) visit.current = newVisit(design)
     visit.current.reach(step, { lang, how })
     if (step === 'finish') visit.current.end('finished')
   }, [design, step, lang, how])
