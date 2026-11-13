@@ -8,8 +8,9 @@ import type { DemoAnswer } from '../../features/resolve/investigate'
 import type { DecisionResult } from '../../features/case/casesApi'
 
 // Requests are saved through the API (server/requests.ts, PRD v1.2 §19). In the browser they live
-// in memory only: nothing about a request is written to localStorage, the URL or any cache, and the
-// screen is cleared on sign-out or timeout (PRD v1.2 §8, §11).
+// in memory only: nothing about a request is written to localStorage or any cache, and the screen is
+// cleared on sign-out or timeout (PRD v1.2 §8, §11). The address of a page names only the page and a
+// request's or form's own ID, never what is in it (app/address.ts), and returns to / on sign-out.
 
 export type View =
   | { name: 'dashboard' }

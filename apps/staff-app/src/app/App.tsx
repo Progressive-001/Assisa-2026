@@ -14,9 +14,21 @@ import { isKioskPath } from '../features/kiosk/kiosk'
 import KioskScreen from '../ui/screens/KioskScreen'
 import ApprovePage from '../ui/screens/ApprovePage'
 import { isApprovePath } from '../features/case/approvePath'
+import { isConsoleAddress, titleOf } from './address'
+import { useEffect } from 'react'
 
 function Screens() {
   const { session, view } = useStore()
+  // The tab (and the browser's history) names the page's kind, never who it is about.
+  const title = session ? titleOf(view) : undefined
+  useEffect(() => {
+    if (!title) return
+    const usual = document.title
+    document.title = title
+    return () => {
+      document.title = usual
+    }
+  }, [title])
   if (!session) return <LoginScreen />
   return (
     <Shell>
@@ -31,8 +43,10 @@ function Screens() {
 }
 
 export default function App() {
+  // A page of the staff console (/requests/…, /forms/…) is never one of the other doors, whatever its ID ends in.
+  const consolePage = typeof window !== 'undefined' && isConsoleAddress(window.location.pathname)
   // The branch kiosk: a tablet on the wall; a staff member signs in once and starts it.
-  if (isKioskPath()) {
+  if (!consolePage && isKioskPath()) {
     return (
       <StoreProvider kiosk>
         <KioskScreen />
@@ -40,7 +54,7 @@ export default function App() {
     )
   }
   // A one-tap approval link, on a supervisor's phone: sign in, then just that one decision.
-  if (isApprovePath()) {
+  if (!consolePage && isApprovePath()) {
     return (
       <StoreProvider>
         <ApprovePage />
@@ -48,7 +62,7 @@ export default function App() {
     )
   }
   // "Try the demo" on the public site: the branch kiosk in demo mode. No sign-in, nothing saved.
-  if (isGuestPath()) {
+  if (!consolePage && isGuestPath()) {
     return (
       <StoreProvider guest kiosk>
         <KioskDemo />
@@ -56,7 +70,7 @@ export default function App() {
     )
   }
   return (
-    <StoreProvider>
+    <StoreProvider addressed>
       <Screens />
     </StoreProvider>
   )

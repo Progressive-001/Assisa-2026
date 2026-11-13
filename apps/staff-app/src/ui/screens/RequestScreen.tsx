@@ -5,12 +5,13 @@ import StaffPanel from '../organisms/StaffPanel'
 import StatusBadge from '../atoms/StatusBadge'
 import { formOf } from '../../data/forms'
 import { useStore } from '../../app/store'
+import Opening from '../atoms/Opening'
 import { linesFor } from '../../features/language/lines'
 
 // One screen for the whole request: the customer talks with the assistant on the left,
 // staff watch the form fill in and step in on the right.
 export default function RequestScreen({ id }: { id: string }) {
-  const { requests, go, discard, readBack } = useStore()
+  const { requests, go, discard, readBack, saving } = useStore()
   const request = requests.find((r) => r.id === id)
 
   // Staff changed a critical detail after the customer confirmed: confirm again (PRD v1.2 §8 step 5).
@@ -27,6 +28,8 @@ export default function RequestScreen({ id }: { id: string }) {
     return () => window.clearTimeout(t)
   }, [sure])
 
+  // Opened by its address (a reload): the requests are still on their way.
+  if (!request && saving.state === 'loading') return <Opening what="request" />
   if (!request) {
     return (
       <div className="panel">

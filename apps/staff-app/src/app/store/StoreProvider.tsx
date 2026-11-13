@@ -9,6 +9,7 @@ import { needsCheck } from '../../features/request/fields'
 import { addAudit, addMessages, applyIdentity, applyTurn, deskIdentity, resolveIdentity, withValue } from '../../features/request/requestOps'
 import { takeOver } from '../../features/kiosk/desk'
 import { sendDuty } from '../../features/staff/duty'
+import { setAddress, viewAt, viewHere } from '../address'
 import { StoreContext, TIMEOUT_MS, type SaveStatus, type Store, type View } from './index'
 import type { AssistedRequest, Staff } from '../../types'
 import { scrollToTop } from '../../lib/smoothScroll'
@@ -50,8 +51,11 @@ const CASE_POLL_MS = 3000
 
 const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms))
 
-export function StoreProvider({ children, guest = false, kiosk = false }: {
+export function StoreProvider({ children, guest = false, kiosk = false, addressed = false }: {
   children: ReactNode
+  /** The staff console: each page has its own address (app/address.ts), so Back, Forward and a
+   *  reload work. The kiosk, the demo and an approval link are one page each: not for them. */
+  addressed?: boolean
   /** "Try the demo": no sign-in, nothing saved. With `kiosk`, the kiosk in demo mode. */
   guest?: boolean
   /** The branch kiosk: a staff member signs in to start it; then one customer at a time, each form
@@ -60,7 +64,24 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
 }) {
   const [session, setSession] = useState<Staff | null>(guest ? GUEST : null)
   const [requests, setRequests] = useState<AssistedRequest[]>([])
-  const [view, setView] = useState<View>({ name: 'dashboard' })
+  const [view, setView] = useState<View>(() => (addressed ? viewHere() : { name: 'dashboard' }))
+  /** Show a page; in the console its address follows (a new step for Back, or in place). */
+  const show = useCallback(
+    (next: View, how: 'push' | 'replace' = 'push') => {
+      setView(next)
+      if (addressed) setAddress(next, how)
+    },
+    [addressed],
+  )
+  // Back and Forward: the page at the address the browser went to. An address that isn't a page
+  // (mistyped) becomes the dashboard's.
+  useEffect(() => {
+    if (!addressed) return
+    if (!viewAt(window.location.pathname)) setAddress({ name: 'dashboard' }, 'replace')
+    const moved = () => setView(viewHere())
+    window.addEventListener('popstate', moved)
+    return () => window.removeEventListener('popstate', moved)
+  }, [addressed])
   const [notice, setNotice] = useState<string | null>(null)
   const [remaining, setRemaining] = useState(TIMEOUT_MS)
   const [duty, setDutyState] = useState<boolean | undefined>(undefined)
@@ -261,7 +282,9 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
       failures.current = 0
       setSession(staff)
       setRequests([])
-      setView({ name: 'dashboard' })
+      // Signed in (or back in after a reload): the page at this address, so a reload keeps their place
+      // and a colleague's link opens what it points to.
+      setView(addressed ? viewHere() : { name: 'dashboard' })
       setNotice(null)
       setSaving({ ...NOT_SAVING, state: 'loading' })
       lastActive.current = Date.now()
@@ -280,7 +303,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
         })
       }
     },
-    [flush, guest, kiosk],
+    [flush, guest, kiosk, addressed],
   )
 
   const signOut = useCallback(
@@ -294,7 +317,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
       window.clearTimeout(retryTimer.current)
       setSession(null)
       setRequests([]) // drafts and conversations leave the browser's memory with the session
-      setView({ name: 'dashboard' })
+      show({ name: 'dashboard' }, 'replace') // and the address bar no longer names a request
       setNotice(reason ?? 'Signed out.')
       setSaving(NOT_SAVING)
       setDutyState(undefined)
@@ -315,7 +338,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
           setNotice(`${reason ?? 'Signed out.'} ${ok ? 'Your requests are saved.' : 'Some recent changes couldn’t be saved.'}`)
         })
     },
-    [guest, save],
+    [guest, save, show],
   )
 
   // The kiosk: no inactivity sign-out (it waits for customers all day; it wipes each customer's form
@@ -365,10 +388,10 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
   }, [session, signOut, guest, kiosk])
 
   const go = useCallback((next: View) => {
-    setView(next)
+    show(next)
     // A jump, through Lenis, so a glide still running can't carry on down the new page.
     scrollToTop()
-  }, [])
+  }, [show])
 
   const update = useCallback((id: string, change: (r: AssistedRequest) => AssistedRequest) => {
     lastActive.current = Date.now() // speaking counts as activity too
@@ -626,8 +649,8 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
     // Greeted in the chosen language.
     own.current.add(id)
     setRequests((all) => [speaking(language, () => applyTurn(blank, opening())), ...all])
-    setView({ name: 'new', id })
-  }, [session])
+    show({ name: 'new', id })
+  }, [session, show])
 
   // ── The kiosk ──
   /** Forms wiped from the kiosk: off the tablet as soon as the server has them. */
@@ -760,7 +783,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
       window.speechSynthesis?.cancel()
       const draft = latest.current.find((r) => r.id === id && r.status === 'draft')
       setRequests((all) => all.filter((r) => r.id !== id || r.status !== 'draft'))
-      setView({ name: 'dashboard' })
+      show({ name: 'dashboard' }, 'replace') // the draft is gone: not a page to go back to
       // Saved already: removed on the server too (its history stays there).
       if (draft && onServer.current.has(id)) {
         toDiscard.current.add(id)
@@ -768,7 +791,7 @@ export function StoreProvider({ children, guest = false, kiosk = false }: {
         void flush()
       }
     },
-    [flush],
+    [flush, show],
   )
 
   // Staff only see their own branch; managers see every branch (PRD v1.2 §11, organisation/branch scoping).

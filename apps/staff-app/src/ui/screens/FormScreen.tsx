@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../../app/store'
-import { editForm, FORM_STATUS, FormsError, publishForm, removeForm, retireForm, usePidginStatus, writePidgin } from '../../features/forms/formsApi'
+import { editForm, FORM_STATUS, FormsError, publishForm, removeForm, retireForm, useForms, usePidginStatus, writePidgin } from '../../features/forms/formsApi'
 import { askedOf, count, FORM_TONE, foundLine, sentenceCase } from '../../features/forms/formList'
 import { needsPidgin, type FormEdit } from '../../features/forms/normalise'
 import { formatDateTime } from '../../lib/format'
 import type { AssistedRequest } from '../../types'
 import FormMark from '../atoms/FormMark'
+import Opening from '../atoms/Opening'
 import BankForm from '../organisms/BankForm'
 import FormQuestionCard from '../molecules/FormQuestionCard'
 import PlaceEditor from '../molecules/PlaceEditor'
@@ -16,6 +17,7 @@ import PlaceEditor from '../molecules/PlaceEditor'
 export default function FormScreen({ id }: { id: string }) {
   const { session, forms, go, startRequest } = useStore()
   const record = forms.find((r) => r.form.id === id)
+  const formsLoaded = useForms().loaded
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [confirmRemove, setConfirmRemove] = useState(false)
@@ -31,6 +33,8 @@ export default function FormScreen({ id }: { id: string }) {
     if (pidginFirst && session) void writePidgin(session, id)
   }, [pidginFirst, session, id])
 
+  // Opened by its address (a reload): the forms are still on their way.
+  if (!record && session && !formsLoaded) return <Opening what="form" />
   if (!record || !session) {
     return (
       <div className="rq-missing">
