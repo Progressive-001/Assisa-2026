@@ -143,7 +143,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const allShown = shownUpTo >= lastAssistantId
   // A guest ("Try the demo") has no staff member beside them and no paper form: speak or type.
   const replies = allShown ? quickReplies(request).filter((r) => !isGuest() || !/staff|paper/i.test(r)) : []
-  const typingLabel = request.notice?.choice === 'staff-assisted' ? 'Staff typing for the customer' : 'Type your answer'
+  const typingLabel = request.notice?.choice === 'staff-assisted' ? 'Staff typing for the customer' : linesFor(request.language).typeYourAnswer
 
   // Listening missed the name twice: it goes in the typing box, ready to correct, once she has asked.
   const inputRef = useRef<HTMLInputElement>(null)
@@ -488,22 +488,22 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           className: 'msg-card',
           body: (
             <>
-              <p className="card-title">{isComplaint(formOf(request)) ? 'Please check your complaint' : 'Please check your details'}</p>
+              <p className="card-title">{isComplaint(formOf(request)) ? T.cardCheckComplaint : T.cardCheckDetails}</p>
               <dl>
                 {card.map((row) => (
                   // Private details are masked; a corrected critical detail is marked to check.
                   <div key={row.key} className={row.corrected ? 'is-corrected' : undefined}>
-                    <dt>{row.label}{row.corrected && <span className="corrected-tag"> · corrected</span>}</dt>
+                    <dt>{row.label}{row.corrected && <span className="corrected-tag"> · {T.cardCorrectedTag}</span>}</dt>
                     <dd>{row.display}</dd>
                   </div>
                 ))}
               </dl>
               {corrected.length > 0 && (
                 <p className="card-corrected">
-                  You corrected the {corrected.map((row) => row.label.toLowerCase()).join(' and ')}. Please make sure that’s right too.
+                  {T.cardYouCorrected({ labels: corrected.map((row) => row.label.toLowerCase()).join(` ${T.cardAnd} `) })}
                 </p>
               )}
-              <p>{request.phase === 'correct' ? 'Anything else to change?' : 'Is this correct?'}</p>
+              <p>{request.phase === 'correct' ? T.cardAnythingElse : T.cardIsCorrect}</p>
             </>
           ),
         }
@@ -524,7 +524,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   )
   if (request.pending) lines.push({ key: 'pending', from: 'customer', body: request.pending })
   if (typing || request.pending) lines.push({ key: 'typing', from: 'assistant', className: 'msg-typing', label: 'Assisa is typing', body: <><i /><i /><i /></> })
-  if (voice.listening && !micDown && (voice.interim || (!typing && !voice.speaking))) lines.push({ key: 'live', from: 'customer', className: voice.interim === UNDERSTANDING ? 'msg-live is-reading' : 'msg-live', body: voice.interim || 'Listening…' })
+  if (voice.listening && !micDown && (voice.interim || (!typing && !voice.speaking))) lines.push({ key: 'live', from: 'customer', className: voice.interim === UNDERSTANDING ? 'msg-live is-reading' : 'msg-live', body: voice.interim === UNDERSTANDING ? T.bubbleUnderstanding : voice.interim && voice.interim !== 'Listening…' ? voice.interim : T.bubbleListening })
   // Whose picture shows the sound wave: Assisa's latest message while she speaks, or the
   // customer's latest line while they speak. Nobody talking, no wave.
   const lastFrom = (from: Who) => lines.findLastIndex((l) => l.from === from && l.key !== 'typing')
@@ -603,7 +603,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
       {footer ? <footer className="chat-foot is-custom">{footer}</footer> : (
       <footer className="chat-foot">
         {/* A blocked microphone is the small mark beside the box (below), not a red line. */}
-        {voice.error && !micBlocked && <p className="chat-error" role="alert">{voice.error}</p>}
+        {voice.error && !micBlocked && <p className="chat-error" role="alert">{/^Sorry, I didn’t catch that/.test(voice.error) ? T.voiceNotCaught : voice.error}</p>}
         {help}
         {waiting && replies.length > 0 && (
           <div className="replies" role="group" aria-label="Quick answers">
@@ -641,7 +641,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" fill="currentColor" /></svg>
             </button>
           )}
-          {micBlocked && voice.error && <MicBlocked text={voice.error} />}
+          {micBlocked && voice.error && <MicBlocked text={T.micBlockedHelp} />}
           <label className="sr-only" htmlFor={`say-${request.id}`}>{typingLabel}</label>
           <input
             ref={inputRef}
