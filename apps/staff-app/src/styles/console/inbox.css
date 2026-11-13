@@ -147,6 +147,11 @@
   color: var(--color-paper);
   background: var(--color-graphite);
 }
+/* On the lit row the count steps up with it, so it stays readable. */
+.ib-menu button:hover .ib-count,
+.ib-menu button.is-on .ib-count {
+  color: var(--color-fog);
+}
 @keyframes ibMenu {
   from {
     opacity: 0;

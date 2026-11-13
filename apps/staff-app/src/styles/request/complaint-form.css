@@ -137,7 +137,7 @@
 .cf-label em {
   font-style: normal;
   text-transform: none;
-  color: #888;
+  color: #666;
 }
 .cf-ai {
   font-style: normal;
@@ -335,7 +335,7 @@ button.cf-tick:hover i {
   inset: 0;
   display: grid;
   place-items: center;
-  color: #7a818b;
+  color: #666;
   font-size: 14px;
 }
 .rf-ink {
