@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { at, fit, nameParts, tickedFor, usePages, written } from '../../features/forms/realPage'
+import { at, fit, nameParts, tickedFor, usePages, writtenOnScreen } from '../../features/forms/realPage'
 import { inBoxes } from '../../features/forms/cells'
 import type { AssistedRequest, FieldDef, Workflow } from '../../types'
 
@@ -30,6 +30,8 @@ type Props = {
   request: AssistedRequest
   form: Workflow
   live: boolean
+  /** On a public screen (the kiosk): private details are written masked, as on the read-back card. */
+  hide?: boolean
   /** The box Assisa is asking about now, and the one she's about to fill. */
   asked?: string
   filling?: string
@@ -42,8 +44,10 @@ type Props = {
 }
 
 /** Every page, with each answer in its box. */
-export default function RealForm({ request, form, live, canEdit, onEditKey, editing, editor, stateOf }: Props) {
+export default function RealForm({ request, form, live, hide = false, canEdit, onEditKey, editing, editor, stateOf }: Props) {
   const urls = usePages(form)
+  /** What is written in a box: the answer as on paper, a private detail masked on a public screen. */
+  const inked = (def: FieldDef) => writtenOnScreen(def, request.values[def.key], hide)
   const pages = form.pages ?? []
   return (
     <div className="rf">
@@ -56,7 +60,7 @@ export default function RealForm({ request, form, live, canEdit, onEditKey, edit
             {here.map((def) => {
               const place = def.place!
               const v = request.values[def.key]
-              const text = written(def, v)
+              const text = inked(def)
               const state = live ? stateOf(def) : ''
               const ink: ReactNode[] = []
               const chosen = place.ticks && v?.value && !v.skipped ? tickedFor(place.ticks, v.value) : []
@@ -122,7 +126,7 @@ export default function RealForm({ request, form, live, canEdit, onEditKey, edit
             {/* The same answer written again on this page (the customer's name at the end of the terms). */}
             {form.fields.flatMap((def) =>
               (def.place?.also ?? []).flatMap((a, j) => {
-                const text = a.page === n ? written(def, request.values[def.key]) : ''
+                const text = a.page === n ? inked(def) : ''
                 return text ? [<span key={`${def.key}-also-${j}`} className="rf-ink" style={{ ...at(a.box), fontSize: fit(a.box, ratio, text) }}>{text}</span>] : []
               }),
             )}

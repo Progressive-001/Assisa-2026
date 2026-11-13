@@ -264,6 +264,12 @@ export const EN = {
   bubbleUnderstanding: 'Understanding…',
   micBlockedHelp: 'The microphone is blocked on this device. Allow it in the browser, or type your answers.',
   voiceNotCaught: 'Sorry, I didn’t catch that. Please try again, or type.',
+  // At the kiosk, on the read-back card: private details are masked on a public screen, and the
+  // customer can ask to see them for a short time (features/kiosk/reveal.ts).
+  cardShowDetails: 'Show my details',
+  cardHideDetails: 'Hide my details',
+  cardDetailsHidden: 'Some details are hidden, because other people may see this screen.',
+  cardDetailsShown: 'They hide again by themselves, in a few seconds.',
   correctNow: (v: { corrected: string }) => `Thank you.${v.corrected ? ` You corrected ${v.corrected}.` : ''} Is everything on the screen correct now?`,
   justToConfirm: 'Just to confirm: is everything on the screen correct?',
   sayYesIfCorrect: 'Please say yes if everything is correct, or no if something needs changing.',

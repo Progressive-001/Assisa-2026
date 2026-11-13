@@ -5,6 +5,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { useStore } from '../../app/store'
 import { pageUrl } from './formsApi'
 import { display } from '../request/fields'
+import { isHidden, onScreen } from '../kiosk/reveal'
 import { formatMoney } from '../../lib/format'
 import type { Box, FieldDef, FieldValue, Workflow } from '../../types'
 
@@ -32,6 +33,13 @@ export function written(def: FieldDef, v?: FieldValue): string {
   if (def.kind === 'date') return paperDate(v.value)
   if (def.kind === 'money') return formatMoney(v.value)
   return display(def, v)
+}
+
+/** What is written in a box on the kiosk's screen, a public one: a private detail is written masked,
+ *  the same way as on the read-back card (features/kiosk/reveal.ts), unless the customer has asked
+ *  to see their details (`hide` is then false). Everything else is written as on paper. */
+export function writtenOnScreen(def: FieldDef, v: FieldValue | undefined, hide: boolean): string {
+  return hide && isHidden(def, v) ? onScreen(def, v, false) : written(def, v)
 }
 
 const sameWords = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `
