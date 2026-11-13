@@ -53,9 +53,9 @@
   --accent-tint: rgba(200, 214, 0, 0.16);
   --accent-tint-2: rgba(200, 214, 0, 0.22);
   --accent-edge: rgba(122, 143, 0, 0.55);
-  --ink-amber: #9a5b00;
-  --ink-amber-soft: #9a5b00;
-  --ink-teal: #007c8c;
+  --ink-amber: #8c5200; /* amber and teal read on their own tint (a "Refund ready" pill), on a panel as well as a card */
+  --ink-amber-soft: #8c5200;
+  --ink-teal: #006f7d;
   --ink-red: #c4302b;
   --ink-red-strong: #c4302b;
   --ink-green: #197335;
