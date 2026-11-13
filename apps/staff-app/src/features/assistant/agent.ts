@@ -283,17 +283,20 @@ export function nextStep(values: Values, form: Workflow = WORKFLOW): Pick<Turn, 
   return { say: [L.thatsEverything({ to: to(values) }), ...back.say], phase: 'readback', asking: null, readback: true }
 }
 
-/** The read-back card on the customer's screen: every detail, private ones masked by policy, and
- *  corrected critical details marked for the customer to check. */
-export function readbackCard(values: Values, form: Workflow = WORKFLOW): { key: string; label: string; display: string; corrected: boolean }[] {
+/** The read-back card on the customer's screen: every detail, private ones masked by policy
+ *  (`display`), and corrected critical details marked for the customer to check. `full` is the same
+ *  detail unmasked, for the kiosk's "Show my details" (features/kiosk/reveal.ts): it differs from
+ *  `display` only for a private detail. */
+export function readbackCard(values: Values, form: Workflow = WORKFLOW): { key: string; label: string; display: string; full: string; corrected: boolean }[] {
   return reviewOrder(form)
     .map((key) => field(form, key)!)
     // A detail only for another answer (the account number of an account they don't have): not shown.
     .filter((f) => !notNeeded(f, values))
     .map((f) => {
       const v = values[f.key]
-      const shown = v?.value && !v.skipped ? present(f, v.value).display : display(f, v)
-      return { key: f.key, label: f.label, display: shown, corrected: !!(f.critical && v?.corrected) }
+      const full = display(f, v)
+      const shown = v?.value && !v.skipped ? present(f, v.value).display : full
+      return { key: f.key, label: f.label, display: shown, full, corrected: !!(f.critical && v?.corrected) }
     })
 }
 

@@ -11,6 +11,9 @@ import CaseCard from '../molecules/CaseCard'
 import { awaitingCustomer, heardNothing, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
 import { isGuest } from '../../features/guest/guest'
 import { isKiosk } from '../../features/kiosk/kiosk'
+import { hideDetails, privateDetails, saidOnScreen } from '../../features/kiosk/reveal'
+import { useRevealed } from '../../features/kiosk/useReveal'
+import ShowDetails from '../molecules/ShowDetails'
 import { turnOf, turnWords } from '../../features/voice/liveTurn'
 import { keepable } from '../../features/voice/keepable'
 import { isEcho, wordForWord } from '../../features/voice/echo'
@@ -480,6 +483,21 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   // Everything in the conversation, in order, so each run of messages ends with who said it.
   const card = readbackCard(request.values, formOf(request))
   const corrected = card.filter((row) => row.corrected)
+  // At the kiosk (a public screen) the customer can ask to see their masked details for a short
+  // time: "Show my details" on the card shows them here and on the form beside it
+  // (features/kiosk/reveal.ts). They hide again when the customer has confirmed, and when this
+  // conversation leaves the screen (they walked away, started over, or it was wiped).
+  const revealed = useRevealed(request.id)
+  const canReveal = isKiosk() && card.some((row) => row.full !== row.display)
+  const settled = request.phase === 'confirmed' || request.phase === 'closed'
+  useEffect(() => {
+    if (settled) hideDetails()
+  }, [settled])
+  useEffect(() => hideDetails, [request.id])
+  const privates = isKiosk() ? privateDetails(request, formOf(request)) : []
+  /** The customer's own words: at the kiosk, a private detail they typed is masked like the card's,
+   *  and shown again with it. */
+  const ownWords = (words: string) => (privates.length ? saidOnScreen(words, privates, revealed) : words)
   const lines: Line[] = visible.map((m) =>
     m.readback && m.id === lastReadback
       ? {
@@ -491,13 +509,15 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
               <p className="card-title">{isComplaint(formOf(request)) ? T.cardCheckComplaint : T.cardCheckDetails}</p>
               <dl>
                 {card.map((row) => (
-                  // Private details are masked; a corrected critical detail is marked to check.
+                  // Private details are masked (shown in full while the customer asked to see them); a
+                  // corrected critical detail is marked to check.
                   <div key={row.key} className={row.corrected ? 'is-corrected' : undefined}>
                     <dt>{row.label}{row.corrected && <span className="corrected-tag"> · {T.cardCorrectedTag}</span>}</dt>
-                    <dd>{row.display}</dd>
+                    <dd className={revealed && row.full !== row.display ? 'is-shown' : undefined}>{revealed ? row.full : row.display}</dd>
                   </div>
                 ))}
               </dl>
+              {canReveal && <ShowDetails id={request.id} lang={request.language} />}
               {corrected.length > 0 && (
                 <p className="card-corrected">
                   {T.cardYouCorrected({ labels: corrected.map((row) => row.label.toLowerCase()).join(` ${T.cardAnd} `) })}
@@ -520,9 +540,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
               </>
             ),
           }
-        : { key: String(m.id), from: m.from, body: m.text },
+        : { key: String(m.id), from: m.from, body: m.from === 'customer' ? ownWords(m.text) : m.text },
   )
-  if (request.pending) lines.push({ key: 'pending', from: 'customer', body: request.pending })
+  if (request.pending) lines.push({ key: 'pending', from: 'customer', body: ownWords(request.pending) })
   if (typing || request.pending) lines.push({ key: 'typing', from: 'assistant', className: 'msg-typing', label: 'Assisa is typing', body: <><i /><i /><i /></> })
   if (voice.listening && !micDown && (voice.interim || (!typing && !voice.speaking))) lines.push({ key: 'live', from: 'customer', className: voice.interim === UNDERSTANDING ? 'msg-live is-reading' : 'msg-live', body: voice.interim === UNDERSTANDING ? T.bubbleUnderstanding : voice.interim && voice.interim !== 'Listening…' ? voice.interim : T.bubbleListening })
   // Whose picture shows the sound wave: Assisa's latest message while she speaks, or the
