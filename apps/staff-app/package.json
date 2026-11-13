@@ -10,6 +10,7 @@
     "test": "vitest run",
     "preview": "vite preview",
     "staff:add": "node scripts/staff-add.mjs",
+    "voice:record": "node scripts/record-voice.mjs",
     "tidy:visitor-codes": "node scripts/tidy-visitor-codes.mjs",
     "build:vercel": "tsc -b && vite build && node scripts/vercel-output.mjs"
   },

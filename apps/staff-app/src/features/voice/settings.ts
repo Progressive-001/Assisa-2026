@@ -7,7 +7,8 @@ import type { VoiceSettings } from './types'
 // v6: OpenAI is now the default voice and listening (Gemini stays as a second voice).
 const KEY = 'assisa.voice.v6'
 
-const DEFAULTS: VoiceSettings = {
+/** The voice a device starts with: Assisa's usual voice (the shipped recordings are in it). */
+export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   sound: true,
   provider: 'openai',
   openaiVoice: 'marin',
@@ -21,9 +22,9 @@ const DEFAULTS: VoiceSettings = {
 function read(): VoiceSettings {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? { ...DEFAULTS, ...(JSON.parse(raw) as Partial<VoiceSettings>) } : DEFAULTS
+    return raw ? { ...DEFAULT_VOICE_SETTINGS, ...(JSON.parse(raw) as Partial<VoiceSettings>) } : DEFAULT_VOICE_SETTINGS
   } catch {
-    return DEFAULTS
+    return DEFAULT_VOICE_SETTINGS
   }
 }
 

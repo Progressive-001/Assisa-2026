@@ -177,8 +177,11 @@ The public site's **Try the demo** opens `/try` in this app: the **branch kiosk 
 mode**, with no staff sign-in and no "Start the kiosk". A visitor plays a bank customer at the kiosk,
 then steps behind the counter as the bank's staff member, so they see both sides of the product.
 
-- **Welcome:** the kiosk's own welcome (Start in English, or in Pidgin), marked as a demo, with the
-  "made-up details only" privacy line.
+- **Welcome:** the kiosk's own welcome, marked as a demo, with the "made-up details only" privacy
+  line. The screen is in one language at a time, with **one way to start, in that language** ("Start
+  in English", then "Make we start for Pidgin" when it turns), and a small switch to choose a language
+  without waiting. Assisa says her welcome in English, then in Pidgin, **from recordings that ship
+  with the app** (see "Recordings that ship with the app"), so it costs nothing to hear.
 - **Situations:** Assisa's first question is which made-up situation to play: a transfer that didn't
   arrive, a double charge, an ATM that kept the cash, money they don't recognise, or their own words
   (`features/guest/scenarios.ts`). Read aloud and sayable, like the kiosk's other choices. The
@@ -404,6 +407,33 @@ Tests: `npm test --workspace=@assisa/staff-app` runs the conversation scenarios,
 full conversation from the live test end to end (`tests/assistant/endtoend.test.ts`). All tests live
 in `tests/` (Vitest), apart from the code they check: `assistant/`, `guest/`, `request/`, `voice/` and `server/`.
 They call no services and spend nothing.
+
+## Recordings that ship with the app
+
+Some lines never change: the demo's welcome is the same ten short lines for everyone (a hello for the
+morning, afternoon and evening, what she is for, and that this is a demo; in English and Pidgin).
+They are recorded once, in Assisa's usual voice, saved in `public/voice`, and played from those
+files. The voice service is never asked for them.
+
+- **What it saves:** a recorded line costs nothing, on any device, however often it is heard. Before,
+  each line was kept on the device and by the hosting's network after its first play, which usually
+  worked but was never certain, and never on a fresh browser or a laptop.
+- **It still speaks without credit.** A recorded line plays even when the voice service is out of
+  credit, resting or not set up, so the first thing a visitor hears doesn't depend on it.
+- **How the app finds one:** a line's audio is named by its words, voice and delivery
+  (`src/features/voice/tts/clipId.ts`). `public/voice/index.json` lists the recorded ones; the app
+  reads it once and, for a listed line, fetches `/voice/<id>.pcm` (or the smaller `.adpcm` on the
+  slowest connections) instead of calling `/api/tts` (`src/features/voice/tts/shipped.ts`).
+- **What is not covered:** a line said in a voice the visitor chose themselves, and every line that
+  isn't recorded, are asked of the voice service as before.
+- **Making the recordings:** `npm run voice:record` (with the app running with its key; add its
+  address if it isn't `http://localhost:5174`). **This spends voice credit, once**: ten short lines
+  the first time. Lines already recorded are skipped, so running it again costs nothing.
+  `npm run voice:record -- --list` only lists the lines. Then commit `public/voice`.
+- **When the voice changes** (`VOICE_VERSION` in `clipId.ts`), recordings made for the older voice are
+  ignored until the command is run again, so an old voice is never played beside a new one.
+- Until the recordings are made, the list is empty and the welcome is said by the voice service, as
+  it was. Tests and checks never run the command.
 
 ## What one demo conversation costs
 
