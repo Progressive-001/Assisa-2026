@@ -22,10 +22,10 @@
         var d = document.documentElement, p = location.pathname, t = null, s = false
         try { t = localStorage.getItem('assisa.theme'); s = localStorage.getItem('assisa.signedIn') === '1' } catch (e) {}
         if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
-        var b = /\/try\/?$/.test(p) ? 'try' : /\/kiosk\/a\/?$/i.test(p) ? 'kiosk-a' : /\/kiosk(\/b)?\/?$/i.test(p) ? 'kiosk' : !s ? 'login' : /\/approve\/[^/]+\/?$/i.test(p) ? 'approve' : 'console'
+        var b = /\/try\/?$/.test(p) ? 'try' : /\/kiosk(\/[ab])?\/?$/i.test(p) ? 'kiosk' : !s ? 'login' : /\/approve\/[^/]+\/?$/i.test(p) ? 'approve' : 'console'
         d.dataset.theme = t
         d.dataset.boot = b
-        d.style.colorScheme = b === 'try' || b.indexOf('kiosk') === 0 ? 'light' : t
+        d.style.colorScheme = b === 'try' || b === 'kiosk' ? 'light' : t
       })()
     </script>
     <style>
@@ -34,11 +34,11 @@
          so nothing jumps when the app's code arrives and replaces it (React clears #root). */
       html[data-theme="dark"]{background:#08090a}
       html[data-theme="light"]{background:#f6f7f9}
-      html[data-boot="try"],html[data-boot="kiosk"],html[data-boot="kiosk-a"]{background:#f6f7f9;color-scheme:light}
+      html[data-boot="try"],html[data-boot="kiosk"]{background:#f6f7f9;color-scheme:light}
       body{margin:0}
       .boot,.boot *{box-sizing:border-box}
       .boot{--card:#0f1011;--line:rgb(255 255 255 / .08);--track:rgb(255 255 255 / .1);--run:#e4f222;--mark:#17181a;--ring:#e4f222;position:relative;min-height:100svh;display:grid;place-items:center}
-      html[data-theme="light"] .boot,html[data-boot="try"] .boot,html[data-boot="kiosk"] .boot,html[data-boot="kiosk-a"] .boot{--card:#fff;--line:#e3e6ea;--track:rgb(15 23 42 / .1);--run:#08090a;--mark:#08090a;--ring:rgb(8 9 10 / .28)}
+      html[data-theme="light"] .boot,html[data-boot="try"] .boot,html[data-boot="kiosk"] .boot{--card:#fff;--line:#e3e6ea;--track:rgb(15 23 42 / .1);--run:#08090a;--mark:#08090a;--ring:rgb(8 9 10 / .28)}
       /* Assisa's mark, drawn (no font to wait for) */
       .boot svg{display:block;fill:#e4f222}
       .bz{display:grid;justify-items:center;gap:22px}
@@ -54,7 +54,7 @@
       .bf svg{width:18px;height:18px}
       .bf b{display:grid;place-items:center;border-radius:10px;flex:none}
       /* The kiosk and "Try the demo": the white bar, with the mark */
-      html[data-boot="try"] .bf-k,html[data-boot="kiosk"] .bf-k,html[data-boot="kiosk-a"] .bf-k{display:flex;align-items:center;inset:0 0 auto;height:65px;padding:0 22px;border-bottom:1px solid var(--line)}
+      html[data-boot="try"] .bf-k,html[data-boot="kiosk"] .bf-k{display:flex;align-items:center;inset:0 0 auto;height:65px;padding:0 22px;border-bottom:1px solid var(--line)}
       html[data-boot="try"] .bf-k{height:77px}
       .bf-k b{width:36px;height:36px;background:#08090a}
       /* The staff console: the slim rail (a bar along the bottom on a phone) */

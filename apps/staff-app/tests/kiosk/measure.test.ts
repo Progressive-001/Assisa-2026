@@ -1,71 +1,8 @@
-// The kiosk's two designs, tried with real customers: each new customer gets the other one, and for
-// each visit only counts and times are sent (never anything said or typed).
+// The kiosk, measured: for each visit only counts and times are sent (never anything said or typed).
 import { describe, expect, it } from 'vitest'
-import { designSwitch, howOf, newVisit, stepOf, VISIT_STEPS } from '../../src/features/kiosk/measure'
+import { howOf, newVisit, stepOf, VISIT_STEPS } from '../../src/features/kiosk/measure'
 import { checkKioskEvent, KIOSK_STEPS } from '../../server/kioskStats'
 import type { AssistedRequest } from '../../src/types'
-
-/** The tablet's storage, as a stand-in. */
-function storage() {
-  const kept = new Map<string, string>()
-  return {
-    kept,
-    get: () =>
-      ({
-        getItem: (k: string) => kept.get(k) ?? null,
-        setItem: (k: string, v: string) => void kept.set(k, v),
-      }) as unknown as Storage,
-  }
-}
-
-describe('which design the next customer gets', () => {
-  it('A first, then the other one each time', () => {
-    const tablet = storage()
-    const designs = designSwitch(tablet.get)
-    const seen: string[] = []
-    for (let i = 0; i < 4; i++) {
-      const d = designs.next('alternate')
-      seen.push(d)
-      designs.used(d)
-    }
-    expect(seen).toEqual(['A', 'B', 'A', 'B'])
-  })
-
-  it('keeps taking turns after a reload', () => {
-    const tablet = storage()
-    designSwitch(tablet.get).used('A')
-    expect(designSwitch(tablet.get).next('alternate')).toBe('B')
-  })
-
-  it('a customer who never started doesn’t use up a turn', () => {
-    const designs = designSwitch(storage().get)
-    expect(designs.next('alternate')).toBe('A')
-    expect(designs.next('alternate')).toBe('A')
-  })
-
-  it('staff can keep one design for the session', () => {
-    const designs = designSwitch(storage().get)
-    designs.used('B')
-    expect(designs.next('B')).toBe('B')
-    expect(designs.next('A')).toBe('A')
-  })
-
-  it('without storage (or when it refuses), it still takes turns in memory', () => {
-    const refusing = () =>
-      ({
-        getItem: () => {
-          throw new Error('blocked')
-        },
-        setItem: () => {
-          throw new Error('blocked')
-        },
-      }) as unknown as Storage
-    for (const designs of [designSwitch(() => undefined), designSwitch(refusing)]) {
-      designs.used(designs.next('alternate'))
-      expect(designs.next('alternate')).toBe('B')
-    }
-  })
-})
 
 describe('one visit', () => {
   const run = () => {
@@ -120,7 +57,6 @@ describe('the step, from the conversation', () => {
     expect(stepOf('chat', r('readback'))).toBe('check')
     expect(stepOf('welcome')).toBe('welcome')
     expect(stepOf('staff')).toBe('staff')
-    expect(stepOf('preview')).toBe('form')
   })
   it('a visit starts on the form: the steps the old screens had (language, speak or type) are gone', () => {
     expect(VISIT_STEPS).toEqual(['form', 'chat', 'check', 'staff', 'finish'])
@@ -128,7 +64,7 @@ describe('the step, from the conversation', () => {
     expect([...KIOSK_STEPS]).toEqual([...VISIT_STEPS])
     expect(stepOf('language')).toBe('welcome')
     const sent: Record<string, string | number>[] = []
-    const visit = newVisit('A', (e) => void sent.push(e))
+    const visit = newVisit('B', (e) => void sent.push(e))
     visit.end('over')
     expect(sent[1]).toMatchObject({ at: 'form', furthest: 'form' })
   })

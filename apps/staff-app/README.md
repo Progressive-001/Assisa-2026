@@ -173,7 +173,7 @@ v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail 
 
 ## Guest mode: "Try the demo"
 
-The public site's **Try the demo** opens `/try` in this app: the **branch kiosk (Design B) in demo
+The public site's **Try the demo** opens `/try` in this app: the **branch kiosk in demo
 mode**, with no staff sign-in and no "Start the kiosk". A visitor plays a bank customer at the kiosk,
 then steps behind the counter as the bank's staff member, so they see both sides of the product.
 
@@ -197,8 +197,11 @@ then steps behind the counter as the bank's staff member, so they see both sides
   each visitor gets 40 understanding, 120 voice and 30 listening calls an hour, and all guests together
   `GUEST_DAILY_LIMIT` calls a day (default 500), plus daily caps on looking into cases and deciding
   them (`server/guestLimits.ts`, `server/cases.ts`). Over a cap, Assisa carries on with her own rules.
-- **Counts:** the demo's steps (hello, explain, check, done) go to `/api/demo/step`; the kiosk's A/B
-  counts never include the demo.
+- **Counts:** the demo's steps (hello, explain, check, done) go to `/api/demo/step`; the kiosk's
+  visit counts (`/api/kiosk/event`) never include the demo. The kiosk (`/kiosk`) has one design, one
+  conversation with Assisa (`ui/screens/KioskB.tsx`); an earlier design with separate screens
+  ("Design A") was tried beside it and retired, and its addresses `/kiosk/a` and `/kiosk/b` still
+  open the kiosk.
 - Code: `ui/screens/KioskDemo.tsx`, `ui/screens/KioskB.tsx` (`demo`), `features/guest/kioskDemo.ts`,
   `ui/organisms/DemoBankView.tsx`, `ui/organisms/DemoEnd.tsx`.
 

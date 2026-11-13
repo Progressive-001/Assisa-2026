@@ -1,5 +1,11 @@
-// The branch kiosk, Design A against Design B: how many customers start and finish on each, where the
-// others stop, how long it takes them, speak or type, which language, and how easy they found it.
+// The branch kiosk, measured: how many customers start and finish, where the others stop, how long it
+// takes them, speak or type, which language, and how easy they found it.
+//
+// The kiosk has one design. Two were tried side by side with real customers, taking turns: A (separate
+// screens) and B (one conversation). B is the kiosk now, and Design A was retired. Every event is for
+// 'B', and the counters keep that letter in their names, so B's counts carry on from the comparison.
+// Design A's counts from then stay where they are, under 'A': nothing here reads them or adds to them,
+// and an event that says 'A' (a tablet still showing the old screens) is refused like any other.
 //
 // Counts and times only. A customer's visit is known by a random id made on the tablet for that one
 // visit. Nothing they said or typed, no name, no reference and no staff member's name ever comes here:
@@ -16,9 +22,10 @@
 import type { Counters } from './counters.ts'
 import type { Space } from './demoStats.ts'
 
-export const KIOSK_DESIGNS = ['A', 'B'] as const
-/** The steps, in order: the same for both designs ("check" is Assisa's read-back; who is attending
- *  to them is asked after it). The same as the tablet's (src/features/kiosk/measure.ts). */
+/** The kiosk's one design, by the letter its events carry and its counts are kept under. */
+const KIOSK_DESIGN = 'B' as const
+/** The steps, in order ("check" is Assisa's read-back; who is attending to them is asked after it).
+ *  The same as the tablet's (src/features/kiosk/measure.ts). */
 export const KIOSK_STEPS = ['form', 'chat', 'check', 'staff', 'finish'] as const
 /** How a visit ended: the reference shown, walked away, started over, or staff left the kiosk. */
 export const KIOSK_OUTCOMES = ['finished', 'away', 'over', 'left'] as const
@@ -37,7 +44,7 @@ const MAX_SECONDS = 4 * 60 * 60
 /** An event is a few short words: anything bigger is refused before it is read. */
 export const MAX_KIOSK_EVENT = 512
 
-export type KioskDesign = (typeof KIOSK_DESIGNS)[number]
+type KioskDesign = typeof KIOSK_DESIGN
 export type KioskStep = (typeof KIOSK_STEPS)[number]
 export type KioskOutcome = (typeof KIOSK_OUTCOMES)[number]
 export type KioskRating = (typeof KIOSK_RATINGS)[number]
@@ -61,8 +68,8 @@ export function checkKioskEvent(data: unknown): KioskEvent | undefined {
   const d = data as Record<string, unknown>
   if (!one(['start', 'end', 'rating'] as const, d.kind)) return undefined
   if (Object.keys(d).some((k) => !ALLOWED[d.kind as KioskEvent['kind']].includes(k))) return undefined
-  if (typeof d.visit !== 'string' || !/^[a-z0-9-]{8,40}$/i.test(d.visit) || !one(KIOSK_DESIGNS, d.design)) return undefined
-  const base = { visit: d.visit, design: d.design }
+  if (typeof d.visit !== 'string' || !/^[a-z0-9-]{8,40}$/i.test(d.visit) || d.design !== KIOSK_DESIGN) return undefined
+  const base = { visit: d.visit, design: KIOSK_DESIGN }
   if (d.kind === 'start') return { kind: 'start', ...base }
   if (d.kind === 'rating') return one(KIOSK_RATINGS, d.rating) ? { kind: 'rating', ...base, rating: d.rating } : undefined
   if (!one(KIOSK_OUTCOMES, d.outcome) || !one(KIOSK_STEPS, d.at) || !one(KIOSK_STEPS, d.furthest)) return undefined
@@ -127,8 +134,8 @@ export async function noteKioskEvent(counters: Counters, place: KioskPlace, even
 }
 
 type PerStep = Record<KioskStep, number>
-/** One design's totals. */
-export type KioskDesignTotals = {
+/** The kiosk's totals. */
+export type KioskTotals = {
   /** Customers who tapped to start. */
   started: number
   finished: number
@@ -151,7 +158,6 @@ export type KioskDesignTotals = {
   time: { timed: number; seconds: number; average?: number; bands: Record<(typeof TIME_BANDS)[number]['name'], number> }
   rating: { easy: number; okay: number; hard: number }
 }
-export type KioskTotals = Record<KioskDesign, KioskDesignTotals>
 
 const NAMES = [
   'started',
@@ -168,7 +174,7 @@ const NAMES = [
 
 const perStep = (n: Record<string, number>, lead: string) => Object.fromEntries(KIOSK_STEPS.map((s) => [s, n[`${lead}${s}`]])) as PerStep
 
-function totalsOf(n: Record<string, number>): KioskDesignTotals {
+function totalsOf(n: Record<string, number>): KioskTotals {
   return {
     started: n.started,
     finished: n.finished,
@@ -185,31 +191,23 @@ function totalsOf(n: Record<string, number>): KioskDesignTotals {
       timed: n.timed,
       seconds: n.seconds,
       ...(n.timed > 0 && { average: Math.round(n.seconds / n.timed) }),
-      bands: Object.fromEntries(TIME_BANDS.map((b) => [b.name, n[`time:${b.name}`]])) as KioskDesignTotals['time']['bands'],
+      bands: Object.fromEntries(TIME_BANDS.map((b) => [b.name, n[`time:${b.name}`]])) as KioskTotals['time']['bands'],
     },
     rating: { easy: n['rating:easy'], okay: n['rating:okay'], hard: n['rating:hard'] },
   }
 }
 
-/** Each design's totals: all time, or over the last `days` days (today included, in Lagos). For the
- *  dashboard's "Kiosk: A vs B". */
+/** The kiosk's totals: all time, or over the last `days` days (today included, in Lagos). */
 export async function kioskTotals(counters: Counters, place: KioskPlace, options: { now?: number; days?: number } = {}): Promise<KioskTotals> {
   const p = prefix(place)
   const now = options.now ?? Date.now()
   const dates = options.days ? Array.from({ length: options.days }, (_, i) => today(now - i * DAY * 1000)) : undefined
-  const keysFor = (design: KioskDesign, name: string) => (dates ? dates.map((d) => `${p}:day:${d}:${design}:${name}`) : [`${p}:all:${design}:${name}`])
-  const keys = KIOSK_DESIGNS.flatMap((design) => NAMES.flatMap((name) => keysFor(design, name)))
-  const values = await counters.read(keys)
+  const keysFor = (name: string) => (dates ? dates.map((d) => `${p}:day:${d}:${KIOSK_DESIGN}:${name}`) : [`${p}:all:${KIOSK_DESIGN}:${name}`])
+  const values = await counters.read(NAMES.flatMap(keysFor))
   const per = dates?.length ?? 1
-  let i = 0
-  const out = {} as KioskTotals
-  for (const design of KIOSK_DESIGNS) {
-    const n: Record<string, number> = {}
-    for (const name of NAMES) {
-      n[name] = values.slice(i, i + per).reduce((a, b) => a + b, 0)
-      i += per
-    }
-    out[design] = totalsOf(n)
-  }
-  return out
+  const n: Record<string, number> = {}
+  NAMES.forEach((name, i) => {
+    n[name] = values.slice(i * per, (i + 1) * per).reduce((a, b) => a + b, 0)
+  })
+  return totalsOf(n)
 }

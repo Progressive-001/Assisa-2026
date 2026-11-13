@@ -39,7 +39,7 @@ import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/v
 //   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
 //   /api/requests…          the staff console's saved requests and their history (see requests.ts)
 //   /api/cases…             Assisa looks into a complaint, and staff approve or decline (see cases.ts)
-//   POST /api/kiosk/event   the branch kiosk's A/B counts (no content; see kioskStats.ts)
+//   POST /api/kiosk/event   the branch kiosk's visit counts (no content; see kioskStats.ts)
 //   /api/staff/branch, /duty  who is on duty, for the branch kiosk's staff list (see staffDuty.ts)
 //
 // The same handler runs inside the Vite dev and preview servers (voiceProxy) and, once deployed, as
@@ -697,7 +697,7 @@ export function apiHandler(keys: VoiceKeys) {
         .then((access) => handleForms(deps, access, req, res, url))
         .catch(fail(res))
     }
-    // The branch kiosk, Design A against B (kioskStats.ts): counts and times only, from a kiosk a staff
+    // The branch kiosk's visits (kioskStats.ts): counts and times only, from a kiosk a staff
     // member started (the same sign-in as the saved requests).
     if (url === '/api/kiosk/event') {
       if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
