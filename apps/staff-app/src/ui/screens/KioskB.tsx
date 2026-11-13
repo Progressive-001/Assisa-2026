@@ -19,6 +19,7 @@ import { useReadAloud, type ReadScreen } from '../../features/kiosk/useReadAloud
 import { linesFor, type Language } from '../../features/language/lines'
 import { soundAllowed } from '../../features/voice/tts/player'
 import { canListen } from '../../features/voice/useVoice'
+import { useDialogFocus } from '../../lib/dialogFocus'
 import type { AssistedRequest, Workflow } from '../../types'
 import PrivacyNote from '../atoms/PrivacyNote'
 import TurnLine, { type LiveState } from '../atoms/TurnLine'
@@ -1047,12 +1048,15 @@ function Finish({ request, staff, lang, lit, onDone, onRate }: { request: Assist
   )
 }
 
-/** The customer stopped: everything is already hidden. Wiped unless they answer. */
+/** The customer stopped: everything is already hidden. Wiped unless they answer. It takes the keyboard
+ *  when it appears ("I'm still here"), so Enter or Space answers it. */
 function Away({ lang, onStay, onWipe }: { lang: Language; onStay: () => void; onWipe: () => void }) {
   const T = linesFor(lang)
   const left = useCountdown(WIPE_AFTER_S, onWipe)
+  const box = useRef<HTMLDivElement>(null)
+  useDialogFocus(box)
   return (
-    <div className="kb-away" role="alertdialog" aria-labelledby="kb-away-title">
+    <div className="kb-away" role="alertdialog" aria-labelledby="kb-away-title" ref={box}>
       <div className="kb-away-box">
         <Dial left={left} total={WIPE_AFTER_S} big />
         <h1 id="kb-away-title">{T.kioskAway}</h1>

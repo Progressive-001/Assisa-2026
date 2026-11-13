@@ -57,7 +57,11 @@
   overflow: hidden;
   font-size: var(--cust-text-body);
 }
+/* On the customer's light card the ring is blue (never lime alone), drawn as a shadow and, in the
+   same place, an outline: a control with its own shadow edge keeps the ring. */
 .chat :focus-visible {
+  outline: 3px solid var(--cust-focus);
+  outline-offset: 3px;
   box-shadow: var(--focus-light);
 }
 .chat-head {

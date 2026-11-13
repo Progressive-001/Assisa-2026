@@ -3,9 +3,13 @@
    site) and the few surface colours below. <html data-theme> is set before the page draws
    (index.html, features/theme/theme.ts). The customer's parts (chat, read-back, the bank's form,
    voice settings and comparison) stay light in both themes; in light they keep an edge so they
-   still read as cards. */
+   still read as cards.
+   Small grey text (--color-ash: column heads, times, draft numbers, counts) is set here for both
+   themes, a step quieter than --color-fog and still 4.5:1 or better on every surface it sits on,
+   a hovered row included. The design system's own value is 3.3:1. */
 :root {
   color-scheme: dark;
+  --color-ash: #828790;
   --accent-ink: var(--color-acid-lime); /* lime as text */
   --accent-line: var(--color-acid-lime); /* lime as a thin line: selected, focus, progress ring */
   --accent-tint: rgba(228, 242, 34, 0.08); /* faint lime fill behind a selected chip or choice */
@@ -16,6 +20,7 @@
   --ink-teal: #9fe8f2;
   --ink-red: #ff9a90;
   --ink-red-strong: var(--color-coral-red);
+  --ink-green: var(--color-pulse-green); /* green as text: ticks, "Refunded" */
   --overlay-1: rgba(255, 255, 255, 0.04); /* hover and badge wash on a surface */
   --overlay-2: rgba(255, 255, 255, 0.05); /* the current nav item */
   --surface-hover: #1d1e20;
@@ -42,17 +47,18 @@
   --color-bone: #1c1f24;
   --color-mist: #2b3037;
   --color-fog: #5c636d;
-  --color-ash: #7a818b;
+  --color-ash: #626973;
   --accent-ink: #5a6b00;
   --accent-line: #7a8f00;
   --accent-tint: rgba(200, 214, 0, 0.16);
   --accent-tint-2: rgba(200, 214, 0, 0.22);
   --accent-edge: rgba(122, 143, 0, 0.55);
-  --ink-amber: #9a5b00;
-  --ink-amber-soft: #9a5b00;
-  --ink-teal: #007c8c;
+  --ink-amber: #8c5200; /* amber and teal read on their own tint (a "Refund ready" pill), on a panel as well as a card */
+  --ink-amber-soft: #8c5200;
+  --ink-teal: #006f7d;
   --ink-red: #c4302b;
   --ink-red-strong: #c4302b;
+  --ink-green: #197335;
   --overlay-1: rgba(16, 20, 24, 0.045);
   --overlay-2: rgba(16, 20, 24, 0.06);
   --surface-hover: #e8ebee;

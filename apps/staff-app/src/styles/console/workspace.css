@@ -381,7 +381,7 @@
   stroke-linejoin: round;
 }
 .run-outcome.is-good {
-  color: var(--color-pulse-green);
+  color: var(--ink-green);
   background: color-mix(in srgb, var(--color-pulse-green) 12%, transparent);
 }
 .run-outcome.is-protect {

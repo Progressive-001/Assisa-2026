@@ -579,7 +579,7 @@
   stroke-linejoin: round;
 }
 .story-ic.is-good {
-  color: var(--color-pulse-green);
+  color: var(--ink-green);
   background: color-mix(in srgb, var(--color-pulse-green) 14%, var(--color-carbon));
 }
 .story-ic.is-protect {
