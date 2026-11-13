@@ -5,6 +5,7 @@ import DeskPanel from '../organisms/DeskPanel'
 import { formOf } from '../../data/forms'
 import { formatDateTime } from '../../lib/format'
 import { useStore } from '../../app/store'
+import Opening from '../atoms/Opening'
 import RequestHistory from '../organisms/RequestHistory'
 import CasePanel from '../organisms/CasePanel'
 import { CaseDecision } from '../molecules/DecisionBar'
@@ -88,9 +89,11 @@ function Checks({ request: r }: { request: AssistedRequest }) {
 }
 
 export default function RequestDetailScreen({ id }: { id: string }) {
-  const { requests, go } = useStore()
+  const { requests, go, saving } = useStore()
   const [saves, setSaves] = useState<number | undefined>()
   const request = requests.find((r) => r.id === id)
+  // Opened by its address (a reload, a colleague's link): the requests are still on their way.
+  if (!request && saving.state === 'loading') return <Opening what="request" />
   if (!request) {
     return (
       <div className="rq-missing">

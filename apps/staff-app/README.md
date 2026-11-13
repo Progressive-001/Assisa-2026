@@ -255,6 +255,29 @@ password privately, never by email with the address.
 signed out. If the secret may have leaked, replace it without keeping the old one: everyone signs in
 again.
 
+## The console's addresses
+
+Each page of the staff console has its own address, so Back returns to the list, a reload keeps the
+staff member's place, and the address of a request can be passed to a colleague (who still signs in,
+and sees it only if it is their branch's).
+
+| Address | Page |
+|---|---|
+| `/` | The dashboard |
+| `/requests` | The list (`?show=needs`, `solved`, … keeps the list's view) |
+| `/requests/AR-…` | One request |
+| `/requests/AR-…/live` | The conversation with the customer, still open |
+| `/forms`, `/forms/form-…` | The bank's forms, and one form |
+
+- **Nothing about a customer is in an address.** Only the page, the list's view and a request's or
+  form's own ID. What is typed in the search box never goes there, and the tab is named after the kind
+  of page ("Request · Assisa Staff"), never the person. Browsers keep addresses in their history.
+- **Signing out** (or timing out) returns the address to `/`, so it no longer names a request.
+- **A request that isn't there** (another branch's, a discarded draft) says so, with a way back. An
+  address that isn't a page opens the dashboard.
+- The kiosk (`/kiosk`), the demo (`/try`) and approval links (`/approve/…`) are their own doors.
+  The code is `src/app/address.ts`.
+
 ## Saved requests and their history
 
 The console's requests are saved on the server, so they survive a refresh, a sign-out and a

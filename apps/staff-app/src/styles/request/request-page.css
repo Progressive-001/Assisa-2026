@@ -666,3 +666,18 @@
     animation: none;
   }
 }
+
+/* A page opened by its address, while what it shows is on its way: a quiet mark and one line. */
+.rq-opening-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--color-smoke);
+  border-right-color: transparent;
+  animation: loginSpin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rq-opening-mark {
+    animation: none;
+  }
+}

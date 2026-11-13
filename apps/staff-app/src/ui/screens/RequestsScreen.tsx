@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import RequestTable from '../organisms/RequestTable'
+import { keepShown, shownIn } from '../../app/address'
 import { useStore } from '../../app/store'
 import { REFRESH_MS } from '../../features/kiosk/desk'
 import { chooseFilter, chosenFilter } from '../../features/case/caseList'
 import { filterOf, inView, listed, MAIN_VIEWS, MORE_VIEWS, viewLabel, viewOf, type View } from '../../features/case/caseView'
 import type { Status } from '../../types'
+
+/** Every view of the list (the address may name one: ?show=…). */
+const VIEWS: readonly View[] = [...MAIN_VIEWS, ...MORE_VIEWS]
 
 // What each view holds, on hover.
 const VIEW_TIP: Record<string, string> = {
@@ -19,7 +23,14 @@ export default function RequestsScreen() {
   const { requests, session, saving, refresh } = useStore()
   const loading = saving.state === 'loading' && !requests.length
   // The dashboard's tiles open the list on their own filter.
-  const [view, setView] = useState<View>(() => viewOf(chosenFilter()))
+  // The view named in the address (a reload, or coming Back from a request); else the one the
+  // dashboard's tiles chose. It is kept in the address, so a reload shows the same list. What is
+  // typed in the search box never goes there (it may be a customer's name).
+  const [view, setView] = useState<View>(() => (typeof window === 'undefined' ? undefined : shownIn(window.location.search, VIEWS)) ?? viewOf(chosenFilter()))
+  useEffect(() => {
+    chooseFilter(filterOf(view))
+    keepShown(view, 'all')
+  }, [view])
   const [query, setQuery] = useState('')
   const [more, setMore] = useState(false)
   const moreRef = useRef<HTMLDivElement>(null)
