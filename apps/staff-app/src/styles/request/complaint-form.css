@@ -299,6 +299,8 @@ button.cf-tick:hover i {
   box-shadow: inset 0 0 0 1px #999;
 }
 .cf :focus-visible {
+  outline: 3px solid var(--cust-focus);
+  outline-offset: 3px;
   box-shadow: var(--focus-light);
 }
 

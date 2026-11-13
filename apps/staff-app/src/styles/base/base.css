@@ -43,8 +43,13 @@ button {
 button:disabled {
   cursor: not-allowed;
 }
+/* The keyboard's focus ring: a gap in the page's colour, then a light line. The line is drawn twice,
+   as a shadow and as an outline in the same place. Many controls draw their own edge with a shadow
+   (the account button, "Copy approval link", chips, secondary buttons), and theirs takes the ring's
+   place; the outline still shows. */
 :focus-visible {
-  outline: none;
+  outline: 2px solid var(--color-mist);
+  outline-offset: 2px;
   box-shadow: var(--focus-dark);
   border-radius: 6px;
 }

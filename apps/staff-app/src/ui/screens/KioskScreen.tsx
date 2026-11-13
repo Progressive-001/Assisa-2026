@@ -6,6 +6,7 @@ import { signInWithPassword } from '../../features/staff/staffApi'
 import { setVoiceSettings } from '../../features/voice/settings'
 import KioskB from './KioskB'
 import LoginScreen from './LoginScreen'
+import { useDialogFocus } from '../../lib/dialogFocus'
 import { useScrollLock } from '../../lib/smoothScroll'
 
 // The branch kiosk: a tablet on the wall of the banking hall. A staff member signs in and starts it;
@@ -67,14 +68,25 @@ function KioskSetup({ onStart }: { onStart: () => void }) {
   )
 }
 
-/** Staff only: leave the kiosk. With a staff account, its password; on the demo sign-in, a long press. */
+/** Staff only: leave the kiosk. With a staff account, its password; on the demo sign-in, a long press
+ *  (or Enter or Space held down). It takes the keyboard when it opens (the password box, or "Hold to
+ *  leave"), Tab stays inside it, and Escape is Cancel. */
 export function LeaveKiosk({ onCancel, onLeave }: { onCancel: () => void; onLeave: () => void }) {
   useScrollLock()
   const { session } = useStore()
   const [password, setPassword] = useState('')
   const [wrong, setWrong] = useState(false)
   const [busy, setBusy] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useDialogFocus(box, onCancel)
+  // The long press: two seconds held, by finger, mouse or key. Letting go, or closing the card, stops it.
   const hold = useRef(0)
+  const letGo = () => window.clearTimeout(hold.current)
+  const press = () => {
+    letGo()
+    hold.current = window.setTimeout(onLeave, 2000)
+  }
+  useEffect(() => () => window.clearTimeout(hold.current), [])
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!session?.email || !password) return
@@ -85,13 +97,13 @@ export function LeaveKiosk({ onCancel, onLeave }: { onCancel: () => void; onLeav
     else setWrong(true)
   }
   return (
-    <div className="kiosk-leave" role="dialog" aria-modal="true" aria-labelledby="kl-title">
+    <div className="kiosk-leave" role="dialog" aria-modal="true" aria-labelledby="kl-title" ref={box}>
       <div className="kl-card">
         <h2 id="kl-title">Leave the kiosk</h2>
         {session?.email ? (
           <form onSubmit={submit}>
             <label htmlFor="kl-pass">Password for {session.name}</label>
-            <input id="kl-pass" type="password" className="input" value={password} autoFocus onChange={(e) => { setPassword(e.target.value); setWrong(false) }} />
+            <input id="kl-pass" type="password" className="input" value={password} onChange={(e) => { setPassword(e.target.value); setWrong(false) }} />
             {wrong && <p className="kl-wrong" role="alert">That password isn’t right.</p>}
             <div className="kl-actions">
               <button type="submit" className="primary" disabled={!password || busy}>Leave the kiosk</button>
@@ -105,9 +117,12 @@ export function LeaveKiosk({ onCancel, onLeave }: { onCancel: () => void; onLeav
               <button
                 type="button"
                 className="primary"
-                onPointerDown={() => { hold.current = window.setTimeout(onLeave, 2000) }}
-                onPointerUp={() => window.clearTimeout(hold.current)}
-                onPointerLeave={() => window.clearTimeout(hold.current)}
+                onPointerDown={press}
+                onPointerUp={letGo}
+                onPointerLeave={letGo}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && !e.repeat && press()}
+                onKeyUp={letGo}
+                onBlur={letGo}
               >
                 Hold to leave
               </button>

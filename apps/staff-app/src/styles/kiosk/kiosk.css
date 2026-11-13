@@ -160,6 +160,12 @@
   display: grid;
   gap: 10px;
 }
+/* The card is white in both themes, so the keyboard's ring here is the blue one for light surfaces. */
+.kl-card :focus-visible {
+  outline: 3px solid var(--cust-focus);
+  outline-offset: 3px;
+  box-shadow: var(--focus-light);
+}
 .kl-wrong {
   margin: 0;
   color: #a3261b;
