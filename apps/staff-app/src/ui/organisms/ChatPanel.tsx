@@ -11,6 +11,7 @@ import CaseCard from '../molecules/CaseCard'
 import { awaitingCustomer, heardNothing, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
 import { isGuest } from '../../features/guest/guest'
 import { isKiosk } from '../../features/kiosk/kiosk'
+import { turnOf, turnWords } from '../../features/voice/liveTurn'
 import { keepable } from '../../features/voice/keepable'
 import { isEcho, wordForWord } from '../../features/voice/echo'
 import { restDue } from '../../features/voice/rest'
@@ -69,6 +70,17 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const { converse, say } = useStore()
   const voice = useVoice()
   const micBlocked = !!voice.error && /^Microphone access is blocked/.test(voice.error)
+  // The microphone can't be used here (not allowed on this tablet, or none): remembered for this
+  // conversation, so Assisa stops trying to listen by herself and the screen says to type, never
+  // "just talk". A tap on the customer's picture or the microphone tries once more.
+  const [micDown, setMicDown] = useState(false)
+  if (micBlocked && !micDown) setMicDown(true)
+  const micDownRef = useRef(false)
+  micDownRef.current = micDown || micBlocked
+  const tryMicAgain = () => {
+    micDownRef.current = false
+    setMicDown(false)
+  }
   const voiceSettings = useVoiceSettings()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [comparing, setComparing] = useState(false)
@@ -234,7 +246,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     converse(latest.current.id, said, true, how)
   }
   const listenNow = () => {
-    if (mutedRef.current || restingRef.current) return
+    if (mutedRef.current || restingRef.current || micDownRef.current) return
     // Nobody has spoken for a while: rest instead of listening on (rest.ts).
     if (restDue(lastActivity.current)) return rest()
     const chatThen = latest.current.chat.length
@@ -426,18 +438,27 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const live = canListen && !locked && (request.phase === 'greet' || choseVoice) && request.phase !== 'confirmed' && request.phase !== 'closed'
   const T = linesFor(request.language)
   const canTalk = waiting && micAllowed(request.phase) && !request.pending
-  const orb: LiveState = voice.speaking ? 'speaking' : muted ? 'muted' : resting ? 'resting' : voice.listening ? (voice.hearing ? 'hearing' : 'listening') : typing || request.pending ? 'thinking' : 'waiting'
-  const orbLabel = { speaking: T.liveSpeaking, muted: T.liveMuted, resting: T.liveResting, hearing: T.liveHearing, listening: T.liveListening, thinking: T.liveThinking, waiting: canTalk ? T.liveTapToTalk : T.liveWaiting }[orb]
-  /** Tap the circle: unmute if muted; otherwise stop Assisa talking and listen now. */
+  const turnNow = { speaking: voice.speaking, muted, micDown, resting, listening: voice.listening, hearing: voice.hearing, thinking: typing || !!request.pending, canTalk }
+  const orb: LiveState = turnOf(turnNow)
+  const orbLabel = turnWords(turnNow, T)
+  /** Tap the circle: unmute if muted; otherwise stop Assisa talking and listen now (with the
+   *  microphone down, that is one more try). */
   const tapOrb = () => {
     if (muted) return toggleMute()
     if (restingRef.current) wake()
     // Never during the bank's identity check, or while there's nothing to answer.
     if (!canTalk || (voice.listening && !voice.speaking)) return
+    tryMicAgain()
     cutIn()
     listenNow()
   }
   function toggleMute() {
+    // The microphone couldn't be used: a tap on it is one more try, not a mute.
+    if (micDownRef.current && !mutedRef.current) {
+      tryMicAgain()
+      if (!revealing.current && canTalk && !voice.earsOpen()) listenNow()
+      return
+    }
     // Listening is resting (not muted): a tap on the microphone wakes it, it doesn't mute.
     if (restingRef.current && !mutedRef.current) {
       wake()
@@ -503,7 +524,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   )
   if (request.pending) lines.push({ key: 'pending', from: 'customer', body: request.pending })
   if (typing || request.pending) lines.push({ key: 'typing', from: 'assistant', className: 'msg-typing', label: 'Assisa is typing', body: <><i /><i /><i /></> })
-  if (voice.listening && (voice.interim || (!typing && !voice.speaking))) lines.push({ key: 'live', from: 'customer', className: voice.interim === UNDERSTANDING ? 'msg-live is-reading' : 'msg-live', body: voice.interim || 'Listening…' })
+  if (voice.listening && !micDown && (voice.interim || (!typing && !voice.speaking))) lines.push({ key: 'live', from: 'customer', className: voice.interim === UNDERSTANDING ? 'msg-live is-reading' : 'msg-live', body: voice.interim || 'Listening…' })
   // Whose picture shows the sound wave: Assisa's latest message while she speaks, or the
   // customer's latest line while they speak. Nobody talking, no wave.
   const lastFrom = (from: Who) => lines.findLastIndex((l) => l.from === from && l.key !== 'typing')
@@ -516,7 +537,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           <span className="chat-avatar" aria-hidden="true">A</span>
           <div>
             <b>Assisa assistant</b>
-            <span>{voice.speaking ? 'Speaking…' : typing || request.pending ? 'Typing…' : voice.listening ? 'Listening…' : request.caseFile?.state === 'checking' ? T.caseTitle : isComplaint(formOf(request)) ? 'Here to help with your complaint' : 'Here to help you fill in your form'}</span>
+            <span>{voice.speaking ? 'Speaking…' : typing || request.pending ? 'Typing…' : voice.listening && !micDown ? 'Listening…' : request.caseFile?.state === 'checking' ? T.caseTitle : isComplaint(formOf(request)) ? 'Here to help with your complaint' : 'Here to help you fill in your form'}</span>
           </div>
         </div>
         {/* At the kiosk the sound button is in the kiosk's own top bar (one, not two). */}
@@ -611,6 +632,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
               className={`mic${voice.listening ? ' is-on' : ''}`}
               onClick={() => {
                 if (voice.listening && !voice.speaking && !typing) return voice.stop()
+                tryMicAgain()
                 cutIn()
                 listenNow()
               }}
