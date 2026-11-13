@@ -11,7 +11,7 @@ import CaseCard from '../molecules/CaseCard'
 import { awaitingCustomer, heardNothing, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
 import { isGuest } from '../../features/guest/guest'
 import { isKiosk } from '../../features/kiosk/kiosk'
-import { hideDetails } from '../../features/kiosk/reveal'
+import { hideDetails, privateDetails, saidOnScreen } from '../../features/kiosk/reveal'
 import { useRevealed } from '../../features/kiosk/useReveal'
 import ShowDetails from '../molecules/ShowDetails'
 import { turnOf, turnWords } from '../../features/voice/liveTurn'
@@ -494,6 +494,10 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     if (settled) hideDetails()
   }, [settled])
   useEffect(() => hideDetails, [request.id])
+  const privates = isKiosk() ? privateDetails(request, formOf(request)) : []
+  /** The customer's own words: at the kiosk, a private detail they typed is masked like the card's,
+   *  and shown again with it. */
+  const ownWords = (words: string) => (privates.length ? saidOnScreen(words, privates, revealed) : words)
   const lines: Line[] = visible.map((m) =>
     m.readback && m.id === lastReadback
       ? {
@@ -536,9 +540,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
               </>
             ),
           }
-        : { key: String(m.id), from: m.from, body: m.text },
+        : { key: String(m.id), from: m.from, body: m.from === 'customer' ? ownWords(m.text) : m.text },
   )
-  if (request.pending) lines.push({ key: 'pending', from: 'customer', body: request.pending })
+  if (request.pending) lines.push({ key: 'pending', from: 'customer', body: ownWords(request.pending) })
   if (typing || request.pending) lines.push({ key: 'typing', from: 'assistant', className: 'msg-typing', label: 'Assisa is typing', body: <><i /><i /><i /></> })
   if (voice.listening && !micDown && (voice.interim || (!typing && !voice.speaking))) lines.push({ key: 'live', from: 'customer', className: voice.interim === UNDERSTANDING ? 'msg-live is-reading' : 'msg-live', body: voice.interim === UNDERSTANDING ? T.bubbleUnderstanding : voice.interim && voice.interim !== 'Listening…' ? voice.interim : T.bubbleListening })
   // Whose picture shows the sound wave: Assisa's latest message while she speaks, or the
