@@ -662,7 +662,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       )}
 
       <main className="kiosk-view kb-view">
-        {stage === 'welcome' && <Welcome onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} />}
+        {stage === 'welcome' && <Welcome onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} />}
 
         {stage === 'thread' && !away && (
           <div className={`kb-body${form ? ' has-form' : ''}${formOpen ? ' is-form-open' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
@@ -855,16 +855,37 @@ function Now() {
  *  the two starts, and one quiet row under them. She says nothing here (a busy hall). The demo says it is
  *  one, and that its details are made up; there she says her hello aloud, in English and then in
  *  Pidgin (the words on screen are in the language she is speaking), and a speaker button says it again. */
-function Welcome({ onStart, demo, speaking, heard, onHear }: { onStart: (lang: Language) => void; demo: boolean; /** The language she is saying her hello in now, if she is. */ speaking?: Language; heard: boolean; onHear: () => void }) {
+function Welcome({ onStart, demo, speaking, heard, onHear, onChoose }: {
+  onStart: (lang: Language) => void
+  demo: boolean
+  /** The language she is saying her hello in now, if she is. */
+  speaking?: Language
+  heard: boolean
+  onHear: () => void
+  /** The customer chose a language on the switch (she stops her hello: they have answered it). */
+  onChoose: () => void
+}) {
   const [turn, setTurn] = useState(0)
-  // The languages take turns, but not while she speaks.
+  // The language the customer chose on the switch: the screen stays in it.
+  const [chosen, setChosen] = useState<Language>()
+  // The languages take turns, but not while she speaks, and not once the customer has chosen.
   useEffect(() => {
-    if (speaking) return
+    if (speaking || chosen) return
     const t = window.setInterval(() => setTurn((n) => n + 1), 4000)
     return () => window.clearInterval(t)
-  }, [speaking])
-  // While she speaks, the screen is in the language she is speaking: English, then Pidgin.
-  const shown: Language = speaking ?? (turn % 2 ? 'pcm' : 'en')
+  }, [speaking, chosen])
+  // The screen is in one language at a time, with one way to start, in that language: the one the
+  // customer chose; else the one she is speaking (English, then Pidgin); else each in turn.
+  const shown: Language = chosen ?? speaking ?? LANGS[turn % LANGS.length].id
+  const choose = (l: Language) => {
+    setChosen(l)
+    onChoose()
+  }
+  // Hearing her hello again: she says it in each language, and the screen follows her.
+  const hearAgain = () => {
+    setChosen(undefined)
+    onHear()
+  }
   const T = linesFor(shown)
   // Her name, marked in the brand's colour, wherever the line has it.
   const [before, after] = T.kioskIAm.split('Assisa')
@@ -884,7 +905,7 @@ function Welcome({ onStart, demo, speaking, heard, onHear }: { onStart: (lang: L
             </p>
           )}
 
-          <h1 key={speaking === 'pcm' ? 'said-pcm' : speaking && turn % 2 ? 'said-en' : turn} className="kb-hello">
+          <h1 key={shown} className="kb-hello" lang={shown}>
             <span className="kb-gm">{T.kioskGood({ partOfDay: partOfDay() })}</span>
             <br />
             {after === undefined ? (
@@ -904,18 +925,33 @@ function Welcome({ onStart, demo, speaking, heard, onHear }: { onStart: (lang: L
               <TurnLine state={speaking ? 'speaking' : 'waiting'} label={T.kioskWelcome} onTap={() => {}} disabled />
             </div>
             {demo && (
-              <button type="button" className={`kd-hear${heard ? ' is-heard' : ''}`} onClick={onHear} aria-label={heard ? T.demoHearAgain : T.demoHear} data-tip={heard ? T.demoHearAgain : T.demoHear}>
+              <button type="button" className={`kd-hear${heard ? ' is-heard' : ''}`} onClick={hearAgain} aria-label={heard ? T.demoHearAgain : T.demoHear} data-tip={heard ? T.demoHearAgain : T.demoHear}>
                 <Svg>{Icon.sound}</Svg>
               </button>
             )}
           </div>
+          {/* One way to start, in the language on screen. */}
           <div className="kb-starts">
-            {LANGS.map((l) => (
-              <button key={l.id} type="button" lang={l.id} className={`kb-start${shown === l.id ? ' is-shown' : ''}`} onClick={() => onStart(l.id)}>
-                {linesFor(l.id).kioskStartIn}
-                <Svg>{Icon.arrow}</Svg>
-              </button>
-            ))}
+            <button key={shown} type="button" lang={shown} className="kb-start" onClick={() => onStart(shown)}>
+              {T.kioskStartIn}
+              <Svg>{Icon.arrow}</Svg>
+            </button>
+          </div>
+          {/* The languages, on a row of their own that never moves: choose one without waiting for
+              the screen to turn (room for more of them); then the ones still to come. */}
+          <div className="kb-langrow">
+            <div className="kb-langs" role="group" aria-label="Language">
+              {LANGS.map((l) => (
+                <button key={l.id} type="button" lang={l.id} className={`kb-lang${shown === l.id ? ' is-on' : ''}`} aria-pressed={shown === l.id} onClick={() => choose(l.id)}>
+                  {l.native}
+                </button>
+              ))}
+            </div>
+            <p className="kb-wsoon">
+              <Svg>{Icon.globe}</Svg>
+              {SOON}
+              <span>{T.kioskSoon}</span>
+            </p>
           </div>
           <ul className="kb-promise">
             <li>
@@ -929,11 +965,6 @@ function Welcome({ onStart, demo, speaking, heard, onHear }: { onStart: (lang: L
                 {T.kioskPromiseCleared}
               </li>
             )}
-            <li className="kb-wsoon">
-              <Svg>{Icon.globe}</Svg>
-              {SOON}
-              <span>{T.kioskSoon}</span>
-            </li>
           </ul>
           {demo && <PrivacyNote className="kd-privacy">Use made-up details only. We don’t save your conversation, but what you say is sent to OpenAI to be understood.</PrivacyNote>}
         </div>

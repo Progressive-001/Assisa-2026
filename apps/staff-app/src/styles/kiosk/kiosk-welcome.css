@@ -80,15 +80,17 @@
   height: 18px;
   color: var(--kb-teal-deep);
 }
-/* The languages still to come: said quietly, at the end of the row. */
-.kb-promise .kb-wsoon {
-  padding: 0 0 0 4px;
-  border: 0;
-  background: none;
-  color: var(--cust-text-secondary);
+/* The languages: the switch, then the ones still to come, said quietly beside it. */
+.kb-langrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
 }
-.kb-promise .kb-wsoon svg {
-  color: var(--cust-text-secondary);
+.kb-langrow .kb-wsoon svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
 }
 
 /* The demo's two parts, in order: the customer, then the bank's staff. */

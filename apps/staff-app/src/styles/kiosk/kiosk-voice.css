@@ -28,19 +28,49 @@
   text-transform: uppercase;
 }
 
-/* ── The welcome: her hello, then the two starts ─────────── */
+/* ── The welcome: her hello, then one way to start, in the language on screen ── */
 .kb-starts {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
 }
+/* The start comes in with its language (the words change, the button stays where it is). */
 .kb-start {
-  outline: 3px solid transparent;
-  outline-offset: 4px;
-  transition: outline-color 300ms ease;
+  animation: kbStartIn 320ms ease both;
 }
-.kb-start.is-shown {
-  outline-color: var(--kv-ink);
+@keyframes kbStartIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* The languages: one short switch, the one on screen marked. A tap keeps the screen in it. */
+.kb-langs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--cust-border);
+  background: var(--cust-surface);
+}
+.kb-lang {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--cust-text-secondary);
+  font-size: 16px;
+  font-weight: 600;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.kb-lang:hover {
+  color: var(--cust-text);
+}
+.kb-lang.is-on {
+  background: var(--kb-ink);
+  color: var(--cust-primary);
 }
 
 /* ── The choice she is saying now ────────────────────────── */
@@ -146,6 +176,9 @@
     animation: none;
   }
   .kb-start {
+    animation: none;
+  }
+  .kb-lang {
     transition: none;
   }
 }
