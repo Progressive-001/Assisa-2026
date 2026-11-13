@@ -757,14 +757,14 @@ a.kb-tool {
   border-radius: 18px;
   background: var(--color-carbon);
   box-shadow: var(--shadow-card);
-  opacity: 0.72;
-}
-.kd-step.is-now,
-.kd-step.is-done {
-  opacity: 1;
 }
 .kd-step.is-now {
   box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+/* A step that isn't yours yet steps back by its name and number only (as at the desk). Fading the
+   whole step took Assisa's checks inside it down to 3:1, in both themes. */
+.kd-bank .kd-step:not(.is-now):not(.is-done) > .kd-step-body > h2 {
+  color: var(--color-fog);
 }
 .kd-num {
   width: 40px;
@@ -781,8 +781,9 @@ a.kb-tool {
   background: var(--accent-tint-2);
   color: var(--accent-ink);
 }
+/* Done: the tick on the accent's text shade (lime in dark; in light the deeper olive, so the tick reads). */
 .kd-step.is-done .kd-num {
-  background: var(--accent-line);
+  background: var(--accent-ink);
   color: var(--color-void);
 }
 .kd-step-body {
