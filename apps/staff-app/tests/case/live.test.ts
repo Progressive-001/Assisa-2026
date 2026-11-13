@@ -8,6 +8,7 @@ import type { AssistedRequest, CaseFile, FieldValue, Staff } from '../../src/typ
 import { StoreContext, type Store } from '../../src/app/store'
 import { replayRun } from '../../src/data/seed'
 import { activeSystems, clockWords, liveRuns, replayAt, stepTracker, systemsToday, toolCall, trustWords } from '../../src/features/case/liveRuns'
+import { ACT } from '../../src/features/resolve/policy'
 import { todayImpact } from '../../src/features/case/caseList'
 import LiveWorkspace from '../../src/ui/organisms/LiveWorkspace'
 
@@ -141,9 +142,10 @@ describe('the bank’s systems', () => {
     expect(systemsToday([down], T0).find((s) => s.id === 'nibss')!.health).toBe('down')
   })
 
-  it('say what Assisa may do alone, from the bank’s rules', () => {
-    expect(trustWords()).toBe('Acting within limits · reverses double charges up to ₦20,000 and blocks cards alone · refunds need a person')
-    expect(trustWords({ reverseDuplicateAloneUpTo: 0, blockCardAlone: false, hours: { refund: 1, dispute: 1, fraud: 1 } })).toBe('Acting within limits · asks a person for everything · refunds need a person')
+  it('say how far Assisa goes by herself, from the bank’s rules: watching by default', () => {
+    expect(trustWords()).toBe('Watching · Assisa checks and prepares · a staff member confirms every action')
+    expect(trustWords(ACT)).toBe('Acting within limits · reverses double charges up to ₦20,000 and blocks cards alone · refunds need a person')
+    expect(trustWords({ mode: 'act', reverseDuplicateAloneUpTo: 0, blockCardAlone: false, hours: { refund: 1, dispute: 1, fraud: 1 } })).toBe('Acting within limits · asks a person for everything · refunds need a person')
   })
 })
 
@@ -157,8 +159,9 @@ describe('the demo’s replay', () => {
     expect(first.caseFile).toMatchObject({ state: 'checking', checks: [{ kind: 'account', state: 'checking' }] })
     const later = replayAt(run, T0 + 3000)!
     expect(stepTracker(later).filter((s) => s.state === 'done').length).toBeGreaterThanOrEqual(2)
+    // The first replay is a double charge: on watch it ends prepared, waiting for a staff member.
     const end = replayAt(run, T0 + 60_000)!
-    expect(end.caseFile).toMatchObject({ state: 'done', outcome: 'refunded' })
+    expect(end.caseFile).toMatchObject({ state: 'approval', outcome: 'refund-ready', action: { kind: 'reverse-duplicate', byAssisa: false } })
     const steps = run.caseFile!.checks.map((k) => k.at)
     for (let i = 1; i < steps.length; i++) expect(steps[i] - steps[i - 1]).toBeGreaterThanOrEqual(1200)
     expect(JSON.stringify(run)).toBe(before)

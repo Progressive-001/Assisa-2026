@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { trustWords, type SystemId, type SystemToday } from '../../features/case/liveRuns'
-import { POLICY } from '../../features/resolve/policy'
+import { mayAct, POLICY } from '../../features/resolve/policy'
 import { naira } from '../../features/case/caseWords'
 
 /** Where each system sits around Assisa (the map is 400 × 300). */
@@ -118,8 +118,12 @@ export default function SystemsMap({ systems, active, now, pretend }: { systems:
           className="trust-info"
           tabIndex={0}
           role="img"
-          aria-label="About these limits"
-          data-tip={`The bank sets what Assisa may do alone. She reverses a clear double charge up to ${naira(POLICY.reverseDuplicateAloneUpTo)} and blocks a card at once to protect the customer. Moving any other money back waits for a staff member’s approval.`}
+          aria-label="About these rules"
+          data-tip={
+            mayAct(POLICY)
+              ? `The bank sets what Assisa may do alone. She reverses a clear double charge up to ${naira(POLICY.reverseDuplicateAloneUpTo)} and blocks a card at once to protect the customer. Moving any other money back waits for a staff member’s approval.`
+              : 'The bank sets how far Assisa goes. On “watch” she reads the bank’s systems, explains what she found and prepares the next step. A staff member confirms every action: money back, a card blocked, a dispute with another bank.'
+          }
         >
           i
         </span>

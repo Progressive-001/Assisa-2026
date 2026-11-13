@@ -379,6 +379,7 @@ export const EN = {
   caseSayStaffTakes: (v: { to: string; ticket: string }) => `The staff member will take it from here${v.to}, and help you with it themselves. Your ticket number is ${v.ticket}.`,
   /** At the kiosk, before the ID check: nothing about the account, only that it's ready. */
   caseSayAtDesk: (v: { to: string }) => `I’ve looked into it${v.to}. Your case will be ready for the staff member at the desk.`,
+  caseSayAtDeskNow: (v: { to: string }) => `I’ve looked into it${v.to}. Please go to the desk now: a staff member needs to make your card safe straight away.`,
 
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
   /** The start at the kiosk: the customer chose the form on its screens. */
@@ -501,7 +502,7 @@ export const EN = {
   /** After the case: the visitor plays the bank's staff member. */
   demoToBank: 'Now see what the bank sees',
   demoToBankWaiting: 'Your refund is waiting for a staff member. In this demo, that’s you.',
-  demoToBankAlone: 'Assisa did this on her own. See her checks the way the bank’s staff see them.',
+  demoToBankAlone: 'Assisa has done her checks. See them the way the bank’s staff see them.',
   demoToBankForm: 'Your form is waiting at the desk. In this demo, you’re the staff member.',
   demoToBankGo: 'See what the bank sees',
   demoTurning: (v: { seconds: number }) => `Turning in ${v.seconds} s`,

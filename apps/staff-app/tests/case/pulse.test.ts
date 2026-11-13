@@ -190,11 +190,20 @@ describe('the example day', () => {
     const day = new Date(NOW).toDateString()
     for (const r of cases) expect(new Date(r.caseFile!.startedAt).toDateString()).toBe(day)
     const outcomes = new Set(cases.map((r) => (r.caseFile!.state === 'approval' ? 'approval' : r.caseFile!.state === 'staff' ? 'staff' : r.caseFile!.outcome)))
-    for (const o of ['refunded', 'card-blocked', 'went-through', 'already-back', 'approval', 'staff']) expect(outcomes).toContain(o)
+    for (const o of ['refunded', 'went-through', 'already-back', 'approval', 'staff']) expect(outcomes).toContain(o)
+    // On watch (every bank's starting point) no example shows Assisa changing anything at the bank
+    // by herself: no card blocked, no dispute raised, and every refund approved by a staff member.
+    for (const r of cases) {
+      expect(r.caseFile!.action?.byAssisa ?? false).toBe(false)
+      expect(['card-blocked', 'dispute-raised']).not.toContain(r.caseFile!.outcome)
+    }
+    expect(cases.some((r) => /^Urgent: block the card ending \d{4} now/.test(r.caseFile!.reason ?? ''))).toBe(true)
     for (const r of cases) {
       const c = r.caseFile!
       if (c.state !== 'checking') expect(c.ticket).toMatch(/^CMP-SBX-\d{6}$/)
-      if (c.outcome === 'refunded') expect(c.action?.byAssisa || !!c.action?.approvedBy).toBe(true)
+      if (c.outcome === 'refunded') expect(!!c.action?.approvedBy).toBe(true)
+      // The staff member who helped the customer never approves their own case.
+      if (c.action?.approvedBy && r.channel !== 'kiosk') expect(c.action.approvedBy).not.toBe(r.staffName)
       if (r.channel === 'kiosk') expect(r.identity.state).toBe('verified')
       expect(Number(r.values.amount.value)).toBeGreaterThanOrEqual(3500)
     }
@@ -213,7 +222,10 @@ describe('the example day', () => {
     const html = render(createElement(DashboardScreen), { session: DEMO, requests: ikoyi })
     expect(html).toContain('2 customers need you')
     expect(html).toContain('returned to customers today')
-    expect(html).toContain('<b>₦18,500</b><span> double charge for </span><b>Adaeze</b>')
+    // The double charge Assisa found: prepared by her, paid back once a second staff member approved.
+    expect(html).toMatch(/Refunded <\/span><b>₦18,500<\/b>.{0,40}<b>Adaeze<\/b><span>, approved by K\. Musa/)
+    expect(html).not.toMatch(/Reversed a |Blocked .{0,60} card|Raised a dispute/)
+    expect(html).toContain('Watching · Assisa checks and prepares · a staff member confirms every action')
     expect(html).toContain('Assisa connected to the bank’s systems')
   })
 })

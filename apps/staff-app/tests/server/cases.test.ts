@@ -207,14 +207,15 @@ describe('casework with the demo sign-in', () => {
     expect((await saved(r.id)).caseFile?.state).toBe('staff')
   })
 
-  it('at the kiosk: no refund until the desk has checked the ID; and no maker to check', async () => {
+  it('at the kiosk: no refund until the desk has checked the ID; whoever checked it is the one who helped', async () => {
     const { r } = await waiting({ channel: 'kiosk', handoff: 'print', identity: { state: 'not-checked' } })
     expect((await (await post(`/api/cases/${r.id}/approve`, { channel: 'console' })).json()) as Decided).toMatchObject({ ok: false, refusal: 'id-not-checked' })
-    // Checked at the desk: approved, with no "same person" note (the customer filled it in alone).
+    // Checked at the desk by A. Johnson, who then approves: with the demo sign-in one person demos
+    // everything, so it goes through, and the record says it was the same person.
     await call(`/api/requests/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { identity: { state: 'verified' } } }), as: AJ })
     const decided = (await (await post(`/api/cases/${r.id}/approve`, { channel: 'console' })).json()) as Decided
     expect(decided.ok).toBe(true)
-    expect(decided.audit?.detail).not.toMatch(/same person/)
+    expect(decided.audit?.detail).toMatch(/same person \(demo sign-in\)/)
   })
 
   it('another branch’s case is not found', async () => {
@@ -374,6 +375,20 @@ describe('maker-checker with staff accounts', () => {
     expect(await post('staff', `/api/cases/link/${url.slice('/approve/'.length)}`, { decision: 'approve' })).toMatchObject({ ok: false, refusal: 'same-person' })
     // Declining ("I'll handle it") is theirs to do; approving is someone else's.
     const decided = await post('manager', `/api/cases/link/${url.slice('/approve/'.length)}`, { decision: 'approve' })
+    expect(decided).toMatchObject({ ok: true, caseFile: { state: 'done', action: { approvedBy: 'H. Office' } } })
+    expect(decided.audit?.detail).not.toMatch(/same person/)
+  })
+
+  it('a kiosk form too: the staff member who checked the customer’s ID can’t approve it; another can', async () => {
+    // The customer filled it in alone at the kiosk; A. Johnson checks their ID at the desk.
+    const r = complaint({ channel: 'kiosk', handoff: 'print', identity: { state: 'not-checked' } })
+    await post('staff', '/api/requests', { request: r })
+    await post('staff', '/api/cases/investigate', { request: { id: r.id }, demo: 'failed' })
+    const checked = await fetch(`${api.base}/api/requests/${r.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Cookie: cookies.staff }, body: JSON.stringify({ change: { identity: { state: 'verified' } } }) })
+    expect(checked.status).toBe(200)
+    // Marking a form "from the kiosk" is no way round the second person.
+    expect(await post('staff', `/api/cases/${r.id}/approve`, { channel: 'console' })).toMatchObject({ ok: false, refusal: 'same-person', caseFile: { state: 'approval' } })
+    const decided = await post('manager', `/api/cases/${r.id}/approve`, { channel: 'console' })
     expect(decided).toMatchObject({ ok: true, caseFile: { state: 'done', action: { approvedBy: 'H. Office' } } })
     expect(decided.audit?.detail).not.toMatch(/same person/)
   })

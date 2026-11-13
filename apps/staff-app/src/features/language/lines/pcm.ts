@@ -343,6 +343,7 @@ export const PCM: typeof EN = {
   caseSayApproved: (v) => `Good news${v.to}. ${v.amount} don enter back your account.`,
   caseSayStaffTakes: (v) => `The staff go handle am from here${v.to}, and dem go help you with am demself. Your ticket number na ${v.ticket}.`,
   caseSayAtDesk: (v) => `I don check am${v.to}. Your case go dey ready for the staff for the desk.`,
+  caseSayAtDeskNow: (v) => `I don check am${v.to}. Abeg go the desk now now: staff need to make your card safe sharp sharp.`,
 
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
   kioskHello: (v) => `Hello, my name na Assisa, the bank digital assistant. I go help you fill your ${v.form}.`,
@@ -446,7 +447,7 @@ export const PCM: typeof EN = {
   demoNeverReal: 'Na details wey we make up only, no be real ones.',
   demoToBank: 'Now see wetin the bank dey see',
   demoToBankWaiting: 'Your refund dey wait for staff. For this demo, na you be the staff.',
-  demoToBankAlone: 'Assisa do am by herself. See her checks the way the bank staff dey see am.',
+  demoToBankAlone: 'Assisa don finish her checks. See them the way the bank staff dey see am.',
   demoToBankForm: 'Your form dey wait for the desk. For this demo, na you be the staff.',
   demoToBankGo: 'See wetin the bank dey see',
   demoTurning: (v) => `E go turn in ${v.seconds} s`,

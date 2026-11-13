@@ -14,8 +14,8 @@
 // (requests.ts). A decision adds its own line to the request's audit trail here. Who decides is the
 // signed-in staff member, never what the body says. Maker-checker: the staff member who helped the
 // customer can't approve the refund on their own case (with real staff accounts; with the demo sign-in
-// one person demos everything, so it is allowed and noted). A kiosk form has no maker: the customer
-// filled it in alone.
+// one person demos everything, so it is allowed and noted). At the console that is who started the
+// request; for a kiosk form (the customer filled it in alone) it is who checked their ID at the desk.
 //
 // "Try the demo" (guests): the whole request comes in the body, nothing is stored, only the pretend
 // bank is used, and each visitor can do it a limited number of times a day.
@@ -83,9 +83,14 @@ function firstName(r: AssistedRequest): string {
   return name ?? 'The customer'
 }
 
-/** Who started a request at the console (the 'created' line of its history): the maker. */
-async function makerOf(store: RequestStore, id: string): Promise<string | undefined> {
-  return (await store.history(id)).find((e) => e.action === 'created')?.actor.id
+/** Who helped the customer (the maker), from the request's own history on the server, never from
+ *  what a screen says. At the console: who started the request (its 'created' line). A kiosk form:
+ *  who last recorded the ID check at the desk (the customer filled the form in alone, so the desk
+ *  officer is the one who stood with them). */
+async function makerOf(store: RequestStore, r: AssistedRequest): Promise<string | undefined> {
+  const history = await store.history(r.id)
+  if (r.channel !== 'kiosk') return history.find((e) => e.action === 'created')?.actor.id
+  return [...history].reverse().find((e) => e.action === 'changed' && e.fields?.includes('identity'))?.actor.id
 }
 
 /** Look into it with no pause between steps; every step as it happened. */
@@ -116,7 +121,7 @@ async function decide(deps: CaseDeps, r: AssistedRequest, decision: 'approve' | 
   if (decision === 'approve' && unverifiedAtKiosk(r)) return { ok: false, refusal: 'id-not-checked', caseFile: c }
   // Maker-checker: the staff member who helped the customer doesn't approve their own refund.
   let note = ''
-  if (decision === 'approve' && !how.guest && r.channel !== 'kiosk' && (await makerOf(deps.store, r.id)) === by.id) {
+  if (decision === 'approve' && !how.guest && (await makerOf(deps.store, r)) === by.id) {
     if (deps.accounts) return { ok: false, refusal: 'same-person', caseFile: c }
     note = ' · same person (demo sign-in)'
   }

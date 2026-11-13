@@ -7,7 +7,7 @@ import { callName } from '../assistant/agent'
 import { lines as L } from '../language/lines'
 import { mergeAudit } from '../request/mergeAudit'
 import { addAudit, addMessages } from '../request/requestOps'
-import { unverifiedAtKiosk } from './caseRules'
+import { unverifiedAtKiosk, urgentForStaff } from './caseRules'
 import { maskNumbers, naira, outcomeLine } from './caseWords'
 
 /** Who does it, in the audit trail. */
@@ -73,7 +73,10 @@ export function applyCase(r: AssistedRequest, c: CaseFile, now = Date.now()): As
   if (c.outcome && !before?.outcome && c.state !== 'checking') {
     if (c.state === 'approval') next = addAudit(next, CASE_ACTOR, 'Prepared a refund for approval', naira(c.action?.amount ?? c.txn?.amount ?? 0))
     if (c.state === 'staff') next = addAudit(next, CASE_ACTOR, 'Handed to a staff member', c.reason ? maskNumbers(c.reason) : undefined)
-    next = addMessages(next, 'assistant', [unverifiedAtKiosk(r) ? L.caseSayAtDesk({ to: toOf(r) }) : outcomeLine(c, toOf(r), now, L)])
+    // At the kiosk, before the ID check, she says nothing about the account; but a card someone else
+    // may be using can't wait in a queue, so she sends them to the desk now.
+    const atDesk = urgentForStaff(c) ? L.caseSayAtDeskNow : L.caseSayAtDesk
+    next = addMessages(next, 'assistant', [unverifiedAtKiosk(r) ? atDesk({ to: toOf(r) }) : outcomeLine(c, toOf(r), now, L)])
   }
   return next
 }
