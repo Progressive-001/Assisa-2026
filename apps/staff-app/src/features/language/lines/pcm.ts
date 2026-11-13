@@ -373,6 +373,7 @@ export const PCM: typeof EN = {
   kioskWithId: 'with your ID',
   kioskDone: 'I don finish',
   kioskClearing: (v) => `E go clear in ${v.seconds} s`,
+  kioskTakeTime: 'Take your time. Tap Done when you don get your number.',
   kioskAway: 'You still dey here?',
   kioskAwaySub: 'We don hide your form make e dey private.',
   kioskStillHere: 'I still dey here',

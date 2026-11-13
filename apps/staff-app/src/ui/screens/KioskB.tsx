@@ -11,6 +11,7 @@ import { bankDone, bankNeed, cameForChoices, type BankNeed, demoFacts, mmss, sit
 import { SCENARIOS, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
 import { exitUrl, SITE_URL } from '../../features/guest/site'
 import { useKioskDemo } from '../../features/guest/useKioskDemo'
+import { useFinishClock } from '../../features/kiosk/finishClock'
 import { branchStaff, FINISH_CLEAR_S, LANGUAGES_SOON, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
 import { howOf, RATINGS, stepOf, useVisit, type Rating } from '../../features/kiosk/measure'
 import { ANYONE_WORDS, COMPLAINT_WORDS } from '../../features/kiosk/spokenChoice'
@@ -943,7 +944,8 @@ function Dial({ left, total, big = false }: { left: number; total: number; big?:
 /** The end: the thread is gone; only the reference, who to see, and "with your ID". Then a clean slate. */
 function Finish({ request, staff, lang, lit, onDone, onRate }: { request: AssistedRequest; staff?: string; lang: Language; lit?: number; onDone: () => void; onRate: (r: Rating) => void }) {
   const T = linesFor(lang)
-  const left = useCountdown(FINISH_CLEAR_S, onDone)
+  // The number stays until "Done"; only a screen left alone counts down and clears.
+  const left = useFinishClock(onDone)
   return (
     <section className="kb-finish">
       <div className="kb-col">
@@ -974,9 +976,15 @@ function Finish({ request, staff, lang, lit, onDone, onRate }: { request: Assist
           </div>
           <div className="kb-actions">
             <button type="button" className="kb-done" onClick={onDone}>{T.kioskDone}</button>
-            <span className="kb-clock" aria-live="polite">
-              <Dial left={left} total={FINISH_CLEAR_S} />
-              {T.kioskClearing({ seconds: left })}
+            <span className={`kb-clock${left === undefined ? ' is-staying' : ''}`} aria-live="polite">
+              {left === undefined ? (
+                T.kioskTakeTime
+              ) : (
+                <>
+                  <Dial left={left} total={FINISH_CLEAR_S} />
+                  {T.kioskClearing({ seconds: left })}
+                </>
+              )}
             </span>
           </div>
         </div>

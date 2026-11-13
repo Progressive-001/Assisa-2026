@@ -50,7 +50,10 @@ export const setKiosk = (on: boolean) => {
 export const STILL_THERE_MS = 60_000
 /** Then, with no answer, everything is wiped after this many seconds. */
 export const WIPE_AFTER_S = 10
-/** The reference shows for this long after the form is confirmed, then the kiosk clears itself. */
+/** The reference stays on the last screen until the customer taps "Done". Left alone for this long
+ *  (nobody touches the screen), the kiosk starts counting down to clear itself for the next customer. */
+export const FINISH_STAYS_S = 90
+/** That countdown, in seconds; any touch stops it (features/kiosk/finishClock.ts). */
 export const FINISH_CLEAR_S = 15
 /** While the kiosk runs, it keeps the staff session that started it alive (the server ends any
  *  session after a working day all the same). */
