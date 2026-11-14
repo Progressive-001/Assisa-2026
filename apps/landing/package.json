@@ -10,9 +10,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@assisa/design-system": "0.1.0",
+    "lucide-react": "^1.73.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "@assisa/design-system": "0.1.0"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
@@ -20,8 +21,9 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "oxlint": "^1.89.0",
+    "playwright-core": "^1.65.1",
     "typescript": "~7.0.2",
     "vite": "^8.3.5"
   },
-  "description": "Assisa landing / pilot pitch page \u2014 Vite + React + TypeScript, built on @assisa/design-system."
+  "description": "Assisa landing / pilot pitch page — Vite + React + TypeScript, built on @assisa/design-system."
 }
