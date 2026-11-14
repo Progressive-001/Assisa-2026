@@ -10,7 +10,6 @@ import SectorsStrip from '../organisms/SectorsStrip'
 import StatementBand from '../organisms/StatementBand'
 import TrustSection from '../organisms/TrustSection'
 import { usePageTitle } from '../../app/router'
-import { useToast } from '../../app/toast'
 
 // The questions people ask before they click: trying first, data, systems, hardware. The rest are on /faq.
 const HOME_FAQS = [
@@ -22,7 +21,6 @@ const HOME_FAQS = [
 
 export default function LandingScreen() {
   usePageTitle('Assisa: Fill the form by voice or text')
-  const showToast = useToast()
 
   return (
     <>
@@ -30,7 +28,7 @@ export default function LandingScreen() {
       <SectorsStrip />
       <ProblemSection />
       <HowSummary />
-      <DemoSection showToast={showToast} />
+      <DemoSection />
       <AccessibilitySection />
       <TrustSection />
       <StatementBand />

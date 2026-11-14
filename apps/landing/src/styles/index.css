@@ -26,6 +26,7 @@
 @import "./home/steps-and-voice.css"; /* How-it-works cards and the listening wave */
 @import "./home/bands-and-spotlight.css"; /* Deck progress, statement band, arrows, spotlight rows */
 @import "./home/hero-demo.css"; /* The live demo in the hero */
+@import "./home/stageshow-demo.css"; /* The Stageshow voice-to-form illustration */
 @import "./home/anchor-offsets.css"; /* Where in-page links land, below the sticky header */
 
 /* ── Navigation and the shared inner-page system ── */
