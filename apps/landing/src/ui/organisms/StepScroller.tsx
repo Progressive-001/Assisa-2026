@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { STEPS } from '../../data/landingContent'
+import { scrollToTarget } from '../../lib/smoothScroll'
 
 // The five steps as a scrolling story: the text scrolls on the left while one picture on the right
 // stays in view and builds up the request, step by step. Synthetic example.
@@ -66,7 +67,8 @@ export default function StepScroller() {
   }, [])
 
   const goTo = (index: number) => {
-    stepRefs.current[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const step = stepRefs.current[index]
+    if (step) scrollToTarget(step, { block: 'center' })
   }
 
   return (

@@ -1,0 +1,1069 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { useStore } from '../../app/store'
+import { WORKFLOW } from '../../data/workflow'
+import { callName, partOfDay } from '../../features/assistant/agent'
+import { outcomeLine } from '../../features/case/caseWords'
+import { publishedForms } from '../../features/forms/formsApi'
+import type { DemoFacts } from '../../features/guest/feedback'
+import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
+import { bankDone, bankNeed, cameForChoices, type BankNeed, demoFacts, mmss, situationAt, situationChoices } from '../../features/guest/kioskDemo'
+import { SCENARIOS, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
+import { exitUrl, SITE_URL } from '../../features/guest/site'
+import { useKioskDemo } from '../../features/guest/useKioskDemo'
+import { useFinishClock } from '../../features/kiosk/finishClock'
+import { branchStaff, FINISH_CLEAR_S, LANGUAGES_SOON, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
+import { howOf, RATINGS, stepOf, useVisit, type Rating } from '../../features/kiosk/measure'
+import { ANYONE_WORDS, COMPLAINT_WORDS } from '../../features/kiosk/spokenChoice'
+import { useReadAloud, type ReadScreen } from '../../features/kiosk/useReadAloud'
+import { linesFor, type Language } from '../../features/language/lines'
+import { soundAllowed } from '../../features/voice/tts/player'
+import { canListen } from '../../features/voice/useVoice'
+import { useDialogFocus } from '../../lib/dialogFocus'
+import type { AssistedRequest, Workflow } from '../../types'
+import PrivacyNote from '../atoms/PrivacyNote'
+import TurnLine, { type LiveState } from '../atoms/TurnLine'
+import DemoFeedback from '../molecules/DemoFeedback'
+import { DetailsButton, DetailStrip, SituationCard } from '../molecules/DemoSituation'
+import KioskForm from '../molecules/KioskForm'
+import KioskRating from '../molecules/KioskRating'
+import KioskSound from '../molecules/KioskSound'
+import KioskWelcomeArt from '../molecules/KioskWelcomeArt'
+import ChatPanel, { type Outbox } from '../organisms/ChatPanel'
+import { welcomeSaid } from '../../features/kiosk/welcomeSaid'
+import DemoBankView from '../organisms/DemoBankView'
+import { DemoComplete, FeedbackDialog } from '../organisms/DemoEnd'
+import PrintSheet from '../organisms/PrintSheet'
+import { LeaveKiosk } from './KioskScreen'
+
+// The branch kiosk, Design B (one conversation): no separate screens. The welcome is Assisa's own
+// greeting, set large, with one tap to start in English or Pidgin. Then she asks what they came for
+// (skipped when there is only one form), reading the answers aloud one by one, with big answers to
+// tap under her question, or they say it. The customer's answer stays in the thread as their reply,
+// and tapping it asks again. The bank's form shows as soon as they choose it, she says so, and the
+// conversation goes on in the same thread, speaking from the start with typing always there. After
+// the read-back: who is attending to them (skipped when only one staff member is on duty), then the
+// reference, and a clean slate. Walking away hides everything at once, then wipes it.
+//
+// `demo` ("Try the demo" at …/try): no staff sign-in, and nothing saved. Her first question is which
+// made-up situation to play (or their own words), read aloud and sayable, with its details. After the
+// read-back and her checks, the visitor steps behind the counter as the bank's staff member (the ID,
+// her case, the refund), then back to the customer, who hears how it ended. Then the feedback and the
+// result. The kiosk's A/B counts never include it.
+
+type Stage = 'welcome' | 'thread' | 'staff' | 'finish' | 'bank'
+/** One line Assisa says, with a smaller line under it. */
+type Said = { text: string; sub?: string }
+
+const LANGS: { id: Language; native: string }[] = [
+  { id: 'en', native: 'English' },
+  { id: 'pcm', native: 'Pidgin' },
+]
+/** On the welcome, quietly: the languages still to come. */
+const SOON = LANGUAGES_SOON.join(' · ')
+
+const initials = (name: string) =>
+  name
+    .replace(/^(mr|mrs|ms|miss|dr)\.?\s+/i, '')
+    .split(/[\s.]+/)
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase())
+    .slice(0, 2)
+    .join('')
+
+const Icon = {
+  complaint: <path fill="currentColor" d="M4 4h16v12H7l-3 3V4Zm7 3v4h2V7h-2Zm0 6v2h2v-2h-2Z" />,
+  form: <path fill="currentColor" d="M6 2h9l5 5v15H6V2Zm8 1.5V8h4.5L14 3.5ZM8 11v2h8v-2H8Zm0 4v2h8v-2H8Z" />,
+  pen: <path fill="currentColor" d="M4 17.3V20h2.7l8-8L12 9.3l-8 8ZM18.7 7.9a1 1 0 0 0 0-1.4l-1.2-1.2a1 1 0 0 0-1.4 0L14.9 6.5l2.6 2.6 1.2-1.2Z" />,
+  restart: <path fill="currentColor" d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8Z" />,
+  arrow: <path fill="currentColor" d="M13.2 5.3 11.8 6.7 16.1 11H4v2h12.1l-4.3 4.3 1.4 1.4L20 12l-6.8-6.7Z" />,
+  lock: <path fill="currentColor" d="M17 9V7a5 5 0 0 0-10 0v2H5v12h14V9h-2ZM9 7a3 3 0 0 1 6 0v2H9V7Zm4 9.7V19h-2v-2.3a2 2 0 1 1 2 0Z" />,
+  id: <path fill="currentColor" d="M2 5h20v14H2V5Zm2 2v10h16V7H4Zm4 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm-3 6.5C5 14.1 6.6 13.5 8 13.5s3 .6 3 2V16H5v-.5ZM13 9h5v1.5h-5V9Zm0 3h5v1.5h-5V12Z" />,
+  close: <path fill="currentColor" d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z" />,
+  exit: <path fill="currentColor" d="M5 3h9v2H7v14h7v2H5V3Zm11.2 4.3L21 12l-4.8 4.7-1.4-1.4 2.3-2.3H10v-2h7.1l-2.3-2.3 1.4-1.4Z" />,
+  desk: <path fill="currentColor" d="M12 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8ZM5 13h14l2 4v2h-2v3h-2v-3H7v3H5v-3H3v-2l2-4Z" />,
+  tick: <path fill="currentColor" d="m9.5 16.2-4.2-4.2-1.4 1.4 5.6 5.6L21.1 7.4 19.7 6 9.5 16.2Z" />,
+  sound: <path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4ZM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6Z" />,
+  mic: <path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2Z" />,
+  globe: <path fill="none" stroke="currentColor" strokeWidth="1.8" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0c2.500 2.600 3.800 5.600 3.800 9s-1.300 6.400-3.800 9c-2.500-2.600-3.800-5.600-3.800-9s1.300-6.400 3.800-9ZM3.500 12h17" />,
+}
+const Svg = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>
+
+const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** A wide screen: the form sits beside the conversation. Narrower: behind the "Form" button. */
+const WIDE = '(min-width: 960px)'
+function useWide() {
+  const [wide, setWide] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(WIDE).matches)
+  useEffect(() => {
+    const query = matchMedia(WIDE)
+    const change = () => setWide(query.matches)
+    query.addEventListener('change', change)
+    return () => query.removeEventListener('change', change)
+  }, [])
+  return wide
+}
+
+/** Seconds left, one a second; at none, `onEnd`. */
+function useCountdown(total: number, onEnd: () => void) {
+  const [left, setLeft] = useState(total)
+  useEffect(() => {
+    if (left <= 0) return onEnd()
+    const t = window.setTimeout(() => setLeft((n) => n - 1), 1000)
+    return () => window.clearTimeout(t)
+  }, [left, onEnd])
+  return left
+}
+
+/** The demo: what happens after "Get started with Assisa" (the onboarding, outside the kiosk). */
+export type KioskDemo = { onGetStarted: (played?: string) => void }
+
+/** The demo turns to the bank's side by itself after this long, once a refund waits for a person. */
+const TURN_S = 8
+
+export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void; onNext: (lang: Language) => void; demo?: KioskDemo }) {
+  const { session, forms, requests, startKiosk, wipe, patch, say: sayTo } = useStore()
+  const [stage, setStage] = useState<Stage>('welcome')
+  const [lang, setLang] = useState<Language>('en')
+  const [form, setForm] = useState<Workflow>()
+  const [id, setId] = useState<string>()
+  const [away, setAway] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const [formOpen, setFormOpen] = useState(false)
+  const [sure, setSure] = useState(false)
+  const [staffList, setStaffList] = useState<KioskStaff[]>([])
+  // Assisa has said the form is here (aloud, or the sound is off), so the conversation starts.
+  const [explained, setExplained] = useState<'spoke' | 'silent'>()
+  // She says who she is once, on the first turn she reads.
+  const [greeted, setGreeted] = useState(false)
+  const wide = useWide()
+  const request = requests.find((r) => r.id === id)
+  const T = linesFor(lang)
+  // The demo: the complaint (with its made-up situations), and the bank's own forms: the ones staff
+  // uploaded and published, or an example of one (features/guest/demoForms.ts).
+  const demoForms = useDemoForms()
+  useEffect(() => {
+    if (demo) loadDemoForms()
+  }, [demo])
+  const bankForms = useMemo(() => (demo ? demoForms.forms : []), [demo, demoForms.forms])
+  const choices = demo ? [WORKFLOW, ...bankForms] : [WORKFLOW, ...publishedForms(forms)]
+  /** The demo, on one of the bank's own forms (not the complaint). */
+  const ownForm = demo && form && form.id !== WORKFLOW.id ? form : undefined
+  // A longer form gets enough messages and minutes for its questions.
+  const limits = useMemo(() => limitsFor(ownForm), [ownForm])
+  // Who is attending to them is asked only when more than one staff member is on duty.
+  const askStaff = staffList.length > 1
+
+  // ── The demo's own parts (none at a real kiosk) ──
+  // The made-up situation: undefined until chosen; null for "Use my own words".
+  const [scenario, setScenario] = useState<Scenario | null>()
+  // Tap-to-answer: a detail sent as if typed.
+  const [outbox, setOutbox] = useState<Outbox>()
+  const sayForMe = useCallback((text: string) => setOutbox((o) => ({ text, id: (o?.id ?? 0) + 1 })), [])
+  // All the made-up details, opened from the small button in the typing row.
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  // Back from the bank's side: the messages up to here were already heard.
+  const [seenUpTo, setSeenUpTo] = useState(0)
+  const [played, setPlayed] = useState(false)
+  // What the bank's side was opened for (it stays so while there: a refund decided is still that).
+  const [bankFor, setBankFor] = useState<BankNeed>()
+  // The customer was told how it ended (or the visitor finished): the demo's end.
+  const [told, setTold] = useState<string | false>(false)
+  const [endShown, setEndShown] = useState(false)
+  const [endClosed, setEndClosed] = useState(false)
+  const [feedbackSent, setFeedbackSent] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const run = useKioskDemo(request, !!demo, limits)
+  // The demo's welcome is said aloud, as soon as the browser lets a page make sound (at once when it
+  // does; otherwise at the first tap or key anywhere). `hear`: how many times she was asked to say it.
+  const [hear, setHear] = useState(0)
+  // She says it in English, then in Pidgin (the screen shows the one she is speaking).
+  const [greetLang, setGreetLang] = useState<Language>('en')
+  // She said the whole welcome, so she doesn't say who she is again after "Start in English".
+  const [welcomed, setWelcomed] = useState<Record<Language, boolean>>({ en: false, pcm: false })
+  // She is saying it now (from her first word to her last; steady between her lines).
+  const [greeting, setGreeting] = useState(false)
+  const sayWelcome = useCallback(() => {
+    setHear((n) => n + 1)
+    setGreetLang('en')
+    setGreeting(true)
+  }, [])
+  const need = demo && request ? bankNeed(request) : undefined
+  const ended = !!demo && (!!told || run.out)
+
+  useEffect(() => {
+    if (session && !demo) void branchStaff(session).then(setStaffList)
+  }, [session, demo])
+
+  // The form question is open: what they came for, not answered yet.
+  const asking = stage === 'thread' && !id && !form
+  // The demo's second question, after "a money problem": which made-up situation.
+  const picking = !!demo && stage === 'thread' && !id && form?.id === WORKFLOW.id && scenario === undefined
+  // The demo is never counted with the branch's visits.
+  const measure = useVisit('B', demo ? 'welcome' : stage === 'thread' ? (id ? stepOf('chat', request) : 'form') : stage === 'bank' ? 'welcome' : stage, { lang, how: howOf(request) })
+
+  const reset = useCallback(() => {
+    setStage('welcome')
+    setLang('en')
+    setForm(undefined)
+    setId(undefined)
+    setAway(false)
+    setFormOpen(false)
+    setSure(false)
+    setExplained(undefined)
+    setGreeted(false)
+    setScenario(undefined)
+  }, [])
+  /** The customer finished or walked away: their form leaves the tablet, and the next customer comes. */
+  const cleanSlate = useCallback(
+    (wipedId?: string) => {
+      if (wipedId) wipe(wipedId)
+      onNext(lang)
+      reset()
+    },
+    [wipe, onNext, lang, reset],
+  )
+  const walkedAway = useCallback(() => {
+    measure.end('away')
+    cleanSlate(id)
+  }, [measure, cleanSlate, id])
+  const finished = useCallback(() => cleanSlate(id), [cleanSlate, id])
+
+  // Walking away: no touch, typing or conversation for a while → hide everything at once and ask.
+  // Not in the demo once the form is confirmed (the visitor reads the case, and the bank's side).
+  const lastActive = useRef(0)
+  const touch = () => {
+    lastActive.current = Date.now()
+  }
+  const chatLength = request ? request.chat.length + (request.pending ? 1 : 0) : 0
+  const confirmed = request?.phase === 'confirmed'
+  const watching = (stage === 'thread' || stage === 'staff') && !(demo && (confirmed || ended))
+  useEffect(() => {
+    lastActive.current = Date.now()
+  }, [chatLength, stage, asking, picking])
+  useEffect(() => {
+    if (!watching || away) return
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastActive.current > STILL_THERE_MS) setAway(true)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [watching, away])
+
+  useEffect(() => {
+    if (!demo || stage !== 'welcome' || hear) return
+    let live = true
+    const go = () => live && sayWelcome()
+    // A tap on a button is its own answer ("Start" goes on; the speaker says it).
+    const touched = (e: Event) => {
+      if (!(e.target instanceof Element && e.target.closest('button, a'))) go()
+    }
+    void soundAllowed().then((ok) => ok && go())
+    window.addEventListener('pointerdown', touched)
+    window.addEventListener('keydown', touched)
+    return () => {
+      live = false
+      window.removeEventListener('pointerdown', touched)
+      window.removeEventListener('keydown', touched)
+    }
+  }, [demo, stage, hear, sayWelcome])
+
+  /** One tap on the welcome: the language, and straight on (to the form when there is only one). */
+  const start = (l: Language) => {
+    setLang(l)
+    setStage('thread')
+    if (welcomed[l]) setGreeted(true)
+    if (choices.length === 1) setForm(choices[0])
+  }
+  const pick = (f: Workflow) => {
+    setGreeted(true)
+    setExplained(undefined)
+    setForm(f)
+  }
+  /** The demo, after "a money problem": a made-up situation, or their own words. */
+  const pickSituation = (s: Scenario | null) => {
+    setGreeted(true)
+    setExplained(undefined)
+    setScenario(s)
+  }
+  /** The demo: one of the bank's own forms, with made-up details to answer with. */
+  const pickBankForm = (f: Workflow) => {
+    setScenario(null)
+    pick(f)
+  }
+  /** Tap the situation they chose: that question again. */
+  const changeSituation = () => {
+    if (id) return
+    setGreeted(true)
+    setExplained(undefined)
+    setFormOpen(false)
+    setScenario(undefined)
+  }
+  /** Tap their answer: the question again (the demo with only the complaint: its situations). */
+  const change = () => {
+    if (id) return
+    changeSituation()
+    if (choices.length > 1) setForm(undefined)
+  }
+  /** The conversation: speaking from the start (typing is always there), or typing if the tablet
+   *  can't listen. With one staff member on duty, the form goes to them. */
+  const begin = useCallback(
+    (f: Workflow) => {
+      const only = staffList.length === 1 ? staffList[0].name : undefined
+      const made = startKiosk({ formId: f.id, language: lang, choice: canListen ? 'voice-or-text' : 'text-touch', staff: only, met: true })
+      if (made) setId(made)
+    },
+    [staffList, startKiosk, lang],
+  )
+  // She says the form is here, then the conversation goes on by itself (no tap).
+  useEffect(() => {
+    if (stage !== 'thread' || id || !form || !explained) return
+    const t = window.setTimeout(() => begin(form), explained === 'spoke' ? 500 : 4000)
+    return () => window.clearTimeout(t)
+  }, [stage, id, form, explained, begin])
+
+  // Confirmed: Assisa thanks them, then who is attending to them, then the reference.
+  // A complaint Assisa looks into: she finishes (a few seconds) before the screen moves on, so the
+  // ticket is ready to show. Never more than half a minute. (The demo goes to the bank's side instead.)
+  const checking = request?.caseFile?.state === 'checking'
+  useEffect(() => {
+    if (demo || stage !== 'thread' || !confirmed || !id) return
+    const t = window.setTimeout(() => {
+      if (askStaff) return setStage('staff')
+      // One staff member on duty (known only now): the form goes to them.
+      if (staffList.length === 1 && !request?.assignedTo) patch(id, { assignedTo: staffList[0].name }, { actor: 'Kiosk', action: 'Sent to the staff member on duty', detail: staffList[0].name })
+      setStage('finish')
+    }, checking ? 30000 : 6000)
+    return () => window.clearTimeout(t)
+  }, [demo, stage, confirmed, id, askStaff, staffList, request?.assignedTo, patch, checking])
+  /** Who is attending to them: the form goes to that staff member's queue (or to anyone). */
+  const attend = (name?: string) => {
+    if (id && name) patch(id, { assignedTo: name }, { actor: 'Kiosk', action: 'Chose who is attending', detail: name })
+    setStage('finish')
+  }
+
+  // ── The demo: back from the bank's side ──
+  /** Back at the kiosk: Assisa tells the customer how it ended (a decision is told by the store, as at
+   *  a real desk; what she did alone, now that the ID is checked). Not done there: the bank waits. */
+  const fromBank = () => {
+    setStage('thread')
+    if (!request || !bankDone(request)) return
+    const c = request.caseFile
+    const name = callName(request.values)
+    const to = name ? `, ${name}` : ''
+    if (bankFor === 'case' && c) {
+      const line = outcomeLine(c, to, c.doneAt ?? Date.now(), linesFor(request.language))
+      sayTo(request.id, line)
+      setTold(line)
+    } else if (bankFor === 'form') {
+      const line = linesFor(request.language).demoToldPrint({ to })
+      sayTo(request.id, line)
+      setTold(line)
+    } else setTold(request.chat.at(-1)?.text ?? ' ')
+  }
+  const finishNow = () => setTold(' ')
+  // The end: the pop-up a moment after the customer is told, so they hear it first.
+  useEffect(() => {
+    if (!ended || endShown) return
+    const t = window.setTimeout(() => setEndShown(true), run.out ? 600 : Math.min(9000, 2200 + (typeof told === 'string' ? told.length : 0) * 55))
+    return () => window.clearTimeout(t)
+  }, [ended, endShown, run.out, told])
+
+  // "Start over" asks once more before clearing; the question goes after a few seconds.
+  useEffect(() => {
+    if (!sure) return
+    const t = window.setTimeout(() => setSure(false), 4000)
+    return () => window.clearTimeout(t)
+  }, [sure])
+  const startOver = () => {
+    if (!sure) return setSure(true)
+    // The demo: a fresh visit (its own id and counts).
+    if (demo) return cleanSlate(id)
+    if (id) wipe(id)
+    reset()
+  }
+
+  // Assisa reads each turn aloud (never the welcome, but the demo's), and listens for an answer said aloud.
+  const hello = `${T.kioskGood({ partOfDay: partOfDay() })} ${T.kioskIAm}`
+  // The demo's welcome, in the language she is saying it in.
+  const sayIt = canListen ? T.kioskSayIt : ''
+  const assigned = request?.assignedTo
+  const formChoices = choices.map((f) => ({ label: f.name, words: f.id === WORKFLOW.id ? COMPLAINT_WORDS : [] }))
+  const staffChoices = [...staffList.map((s) => ({ label: s.name })), { label: T.kioskAnyoneTitle, words: ANYONE_WORDS }]
+  const formWhere = wide ? T.kioskFormBeside : T.kioskFormTapToSee
+  // The demo's situation, said: the story, and that its made-up details come up as she asks.
+  const situationSaid = ownForm
+    ? [T.demoFormSaid, T.demoTapHint]
+    : scenario
+    ? [T.demoYourSituation, storyFor(scenario, lang), T.demoTapHint]
+    : scenario === null
+      ? [T.demoOwnSaid]
+      : []
+  const now: ReadScreen | undefined = away
+    ? { key: 'away', lang, say: [T.kioskAway, T.kioskAwaySub] }
+    : stage === 'welcome'
+      ? demo && hear
+        ? {
+            key: `welcome-${hear}-${greetLang}`,
+            lang: greetLang,
+            // Her welcome never changes, so it plays from a recording that ships with the app
+            // (features/kiosk/welcomeSaid.ts, public/voice), not from the voice service.
+            say: welcomeSaid(greetLang, partOfDay()),
+            onDone: (spoke) => {
+              setWelcomed((w) => ({ ...w, [greetLang]: spoke }))
+              // Heard in English: now the same in Pidgin. Not heard (the sound is off), or both said: done.
+              if (spoke && greetLang === 'en') setGreetLang('pcm')
+              else setGreeting(false)
+            },
+          }
+        : undefined
+    : asking && demo
+      ? { key: 'form', lang, say: [greeted ? '' : hello, T.kioskForm], choices: cameForChoices(lang, bankForms), after: [sayIt], onPick: (i) => (i === 0 ? pick(WORKFLOW) : bankForms[i - 1] && pickBankForm(bankForms[i - 1])) }
+      : picking
+        ? { key: 'situation', lang, say: [greeted ? '' : hello, T.demoPick], choices: situationChoices(lang), after: [sayIt], onPick: (i) => pickSituation(situationAt(i)) }
+      : asking
+        ? { key: 'form', lang, say: [greeted ? '' : hello, T.kioskForm], choices: formChoices, after: [T.kioskFormSub, sayIt], onPick: (i) => pick(choices[i]) }
+        : stage === 'thread' && form && !id
+          ? { key: `here-${form.id}-${scenario?.id ?? scenario}`, lang, say: [greeted ? '' : hello, ...situationSaid, T.kioskFormHere, formWhere], onDone: (spoke) => setExplained(spoke ? 'spoke' : 'silent') }
+          : stage === 'staff'
+            ? { key: 'staff', lang, say: [T.kioskStaff], choices: staffChoices, after: [T.kioskStaffSub, sayIt], onPick: (i) => attend(staffList[i]?.name) }
+            : stage === 'finish'
+              ? { key: 'finish', lang, say: [request?.caseFile ? (assigned ? T.kioskCaseSaid({ staff: assigned }) : T.kioskCaseSaidDesk) : assigned ? T.kioskRefSaid({ staff: assigned }) : T.kioskRefSaidDesk, T.kioskEasy], choices: RATINGS.map((r) => ({ label: { easy: T.kioskEasyYes, okay: T.kioskEasyOkay, hard: T.kioskEasyHard }[r] })) }
+              : undefined
+  const reader = useReadAloud(now ?? { lang, say: [] })
+
+  /** The demo: behind the counter, as the bank's staff member. What she said so far was heard. */
+  const quiet = reader.quiet
+  const toBank = useCallback(() => {
+    if (!request || !need) return
+    quiet()
+    setSeenUpTo(request.chat.at(-1)?.id ?? 0)
+    setPlayed(true)
+    setBankFor(need)
+    setFormOpen(false)
+    setStage('bank')
+  }, [request, need, quiet])
+
+  // Keep Assisa's open question in view, with its answers under it.
+  const stream = useRef<HTMLDivElement>(null)
+  const current = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const box = stream.current
+    const at = current.current
+    if (!box || !at) return
+    const top = box.scrollTop + at.getBoundingClientRect().top - box.getBoundingClientRect().top - 24
+    box.scrollTo({ top: Math.min(box.scrollHeight - box.clientHeight, top), behavior: reduceMotion() ? 'auto' : 'smooth' })
+  }, [asking, picking, form, stage, wide])
+
+  // ── The thread: Assisa's turns, her questions' answers to tap, the customer's replies ──
+  const say = (key: string, lines: Said[], open: boolean, extra?: ReactNode) => (
+    <div key={key} className={`kb-say${open ? ' is-now' : ''}`} ref={open ? current : undefined}>
+      <span className="kb-who" aria-hidden="true">A</span>
+      <div className="kb-lines">
+        {lines.map((l) => (
+          <p key={l.text}>
+            {l.text}
+            {l.sub && <small>{l.sub}</small>}
+          </p>
+        ))}
+        {extra}
+      </div>
+    </div>
+  )
+  const tile = (key: string, i: number, onClick: () => void, body: ReactNode, className = '') => (
+    <button
+      key={key}
+      type="button"
+      className={`kb-tile${className}${reader.lit === i ? ' is-said' : ''}`}
+      style={{ '--i': i } as CSSProperties}
+      onClick={() => {
+        reader.quiet()
+        onClick()
+      }}
+    >
+      {body}
+    </button>
+  )
+  const formTiles = (
+    <div key="t-form" className="kb-tiles kb-tiles-form" role="group" aria-label={T.kioskForm}>
+      {choices.map((f, i) => tile(f.id, i, () => pick(f), <>
+        <span className="kb-glyph"><Svg>{f.id === WORKFLOW.id ? Icon.complaint : Icon.form}</Svg></span>
+        <b>{f.name}</b>
+      </>))}
+    </div>
+  )
+  // The demo's first question: a money problem, or one of the bank's own forms (the ones staff
+  // uploaded, or an example of one).
+  const cameForTiles = (
+    <div key="t-form" className="kb-tiles kb-tiles-form" role="group" aria-label={T.kioskForm}>
+      {tile(WORKFLOW.id, 0, () => pick(WORKFLOW), <>
+        <span className="kb-glyph"><Svg>{Icon.complaint}</Svg></span>
+        <span className="kd-own-text">
+          <b>{T.demoMoneyTitle}</b>
+          <small>{T.demoMoneySub}</small>
+        </span>
+      </>)}
+      {bankForms.map((f, n) => tile(f.id, n + 1, () => pickBankForm(f), <>
+        <span className="kb-glyph"><Svg>{Icon.form}</Svg></span>
+        <span className="kd-own-text">
+          <b>{f.name}</b>
+          <small>{(demoForms.example ? T.demoFormExample : T.demoFormUploaded)({ questions: questionsIn(f) })}</small>
+        </span>
+      </>, ' kd-bankform'))}
+    </div>
+  )
+  // Its second: the situations (the amount large, then what happened); their own words last, full width.
+  const situationTiles = (
+    <div key="t-situation" className="kb-tiles kd-sits" role="group" aria-label={T.demoPick}>
+      {SCENARIOS.map((s, i) => tile(s.id, i, () => pickSituation(s), <>
+        <span className="kd-amt">{s.amount}</span>
+        <b>{titleFor(s, lang)}</b>
+      </>, ' kd-sit'))}
+      {tile('own', SCENARIOS.length, () => pickSituation(null), <>
+        <span className="kb-glyph"><Svg>{Icon.pen}</Svg></span>
+        <span className="kd-own-text">
+          <b>{T.demoOwnTitle}</b>
+          <small>{T.demoOwnSub}</small>
+        </span>
+      </>, ' kd-sit kd-own')}
+    </div>
+  )
+  const staffTiles = (
+    <div key="t-staff" className="kb-tiles kb-tiles-staff" role="group" aria-label={T.kioskStaff}>
+      {staffList.map((s, i) => tile(s.name, i, () => attend(s.name), <>
+        <span className="kb-ini">{initials(s.name)}</span>
+        <b>{s.name}</b>
+      </>))}
+      {tile('anyone', staffList.length, () => attend(), <>
+        <span className="kb-ini is-any" aria-hidden="true">★</span>
+        <b>{T.kioskAnyoneTitle}</b>
+        <small>{T.kioskAnyoneSub}</small>
+      </>)}
+    </div>
+  )
+  // Their answers stay in the thread as their replies; until the conversation starts, a tap changes one.
+  const answered = (key: string, chosen: ReactNode, onChange: () => void) =>
+    !id ? (
+      <button key={key} type="button" className="kb-me" onClick={onChange} title={T.kioskChangeTip}>
+        {chosen}
+        <span className="kb-chg">
+          <Svg>{Icon.pen}</Svg>
+          <b>{T.kioskChange}</b>
+        </span>
+      </button>
+    ) : (
+      <div key={key} className="kb-me">{chosen}</div>
+    )
+  const reply = answered('r-form', <>
+    <Svg>{form?.id === WORKFLOW.id ? Icon.complaint : Icon.form}</Svg>
+    <span>{demo && form?.id === WORKFLOW.id ? T.demoMoneyTitle : form?.name}</span>
+  </>, change)
+  const situationReply = answered('r-situation', <>
+    <Svg>{scenario ? Icon.complaint : Icon.pen}</Svg>
+    <span>{scenario ? titleFor(scenario, lang) : T.demoOwnTitle}</span>
+  </>, changeSituation)
+  // On a phone, the form's preview sits in the thread: tap it to see the whole form.
+  const preview = form && !wide && (
+    <div className="kb-peek">
+      {/* A picture of the form: nothing in it is tapped or read out here. */}
+      <div className="kb-peek-page" aria-hidden="true" inert>
+        <KioskForm form={form} />
+      </div>
+      <button type="button" className="kb-peek-go" onClick={() => setFormOpen(true)}>
+        <Svg>{Icon.form}</Svg>
+        {T.kioskSeeForm}
+      </button>
+    </div>
+  )
+
+  // The thread starts at her question: her hello was the welcome (said again aloud only if it wasn't heard).
+  const thread: ReactNode[] = []
+  if (demo) {
+    // One question at a time: what they came for; then, for a money problem, which situation (and
+    // once that is chosen, only it stays: it says what they came for).
+    if (choices.length > 1 && !(form && !ownForm && scenario !== undefined)) {
+      thread.push(say('q-form', [{ text: T.kioskForm }], asking))
+      thread.push(asking ? cameForTiles : reply)
+    }
+    if (form && !ownForm) {
+      thread.push(say('q-situation', [{ text: T.demoPick }], picking))
+      thread.push(picking ? situationTiles : situationReply)
+    }
+    if (ownForm) thread.push(say('situation', [{ text: T.demoFormSaid }, { text: T.demoTapHint }], false))
+    else if (form && scenario) thread.push(say('situation', [{ text: T.demoYourSituation }], false, <SituationCard scenario={scenario} lang={lang} />))
+    else if (form && scenario === null) thread.push(say('situation', [{ text: T.demoOwnSaid }], false))
+  } else if (choices.length > 1) {
+    thread.push(say('q-form', [{ text: T.kioskForm, sub: T.kioskFormSub }], asking))
+    thread.push(asking ? formTiles : reply)
+  }
+  if (form && !picking) thread.push(say('here', [{ text: T.kioskFormHere, sub: formWhere }], !id, preview))
+
+  // Whose turn it is, under the thread: Assisa reading, listening for their answer, or theirs to tap.
+  const turn: LiveState = reader.speaking ? 'speaking' : reader.listening ? (reader.hearing ? 'hearing' : 'listening') : 'waiting'
+  const turnLabel = turn === 'speaking' ? T.liveSpeaking : turn === 'hearing' ? T.liveHearing : turn === 'listening' ? T.kioskListening : asking || picking || stage === 'staff' ? T.kioskYourTurn : T.kioskStarting
+  const dock = (
+    <div className="kb-dock">
+      <TurnLine state={turn} label={turnLabel} onTap={() => {}} disabled />
+      <p className="kb-status" aria-live="polite">{turnLabel}</p>
+    </div>
+  )
+
+  const native = LANGS.find((l) => l.id === lang)?.native
+
+  // The demo, under the conversation: the details to tap; then the turn to the bank's side; then the end.
+  const facts: DemoFacts = demoFacts(request, scenario, lang, run.now, ownForm ? { name: ownForm.name, limits } : undefined)
+  const feedback = <DemoFeedback demo={facts} sent={feedbackSent} onSent={() => setFeedbackSent(true)} />
+  const madeUp = demo && request && !ended && (scenario || ownForm)
+  const demoHelp = madeUp ? <DetailStrip scenario={scenario ?? undefined} details={scenario ? scenario.details : DEMO_PERSON} request={request} lang={lang} locked={run.out} open={detailsOpen} onSay={sayForMe} /> : undefined
+  const demoTool = madeUp ? <DetailsButton request={request} lang={lang} locked={run.out} open={detailsOpen} onToggle={() => setDetailsOpen((o) => !o)} /> : undefined
+  const demoFoot = !demo || !request ? undefined : ended ? (
+    <EndBar lang={lang} feedbackSent={feedbackSent} onResult={() => { setEndShown(true); setEndClosed(false) }} onFeedback={() => setFeedbackOpen(true)} />
+  ) : need ? (
+    <Handoff key={`${need}-${seenUpTo}`} lang={lang} need={need} again={played} onGo={toBank} onFinish={finishNow} />
+  ) : confirmed ? (
+    <p className="kd-wait" role="status">
+      <i aria-hidden="true" />
+      {T.caseTitle}
+    </p>
+  ) : undefined
+
+  return (
+    <div className={`kiosk kb${demo ? ' is-demo' : ''}`} onPointerDown={touch} onKeyDown={touch}>
+      {stage !== 'bank' && (
+        <header className="kiosk-bar kb-bar">
+          <span className="kiosk-mark" aria-hidden="true">A</span>
+          <span className="kiosk-bank">
+            <b>{demo ? 'Sandbox Bank' : session?.branch}</b>
+            <small>Assisa</small>
+          </span>
+          {demo && <DemoClock msLeft={run.msLeft} limitMs={run.limitMs} messagesLeft={run.messagesLeft} started={!!run.startedAt && !run.finished} />}
+          <span className="kb-right">
+            {stage === 'welcome' && <Now />}
+            {stage !== 'welcome' && native && <span className="kiosk-lang">{native}</span>}
+            {stage !== 'welcome' && <KioskSound lang={lang} />}
+            {stage === 'thread' && form && !wide && (
+              <button type="button" className={`kb-tool kb-form-tool${formOpen ? ' is-on' : ''}`} aria-pressed={formOpen} onClick={() => setFormOpen((o) => !o)} title={T.kioskFormTip} data-tip={T.kioskFormTip}>
+                <Svg>{Icon.form}</Svg>
+                <span>{T.kioskFormButton}</span>
+              </button>
+            )}
+            {stage === 'thread' && (
+              <button type="button" className={`kb-tool${sure ? ' is-sure' : ''}`} onClick={startOver} aria-label={sure ? T.kioskStartOverSure : T.kioskStartOver} data-tip={sure ? undefined : T.kioskStartOver}>
+                <Svg>{Icon.restart}</Svg>
+                <span>{sure ? T.kioskStartOverSure : T.kioskStartOver}</span>
+              </button>
+            )}
+            {demo ? (
+              <a className="kb-tool kd-exit" href={exitUrl()} aria-label="Leave the demo" data-tip={SITE_URL ? 'Leave the demo, back to the site' : 'Leave this demo and start again'}>
+                <Svg>{Icon.exit}</Svg>
+                <span>Exit</span>
+              </a>
+            ) : (
+              <button type="button" className="kiosk-staff" onClick={() => setLeaving(true)}>Staff</button>
+            )}
+          </span>
+        </header>
+      )}
+
+      <main className="kiosk-view kb-view">
+        {stage === 'welcome' && <Welcome onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} />}
+
+        {stage === 'thread' && !away && (
+          <div className={`kb-body${form ? ' has-form' : ''}${formOpen ? ' is-form-open' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
+            <div className="kb-thread">
+              {request ? (
+                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={demoHelp} tool={demoTool} footer={demoFoot} seenUpTo={seenUpTo} />
+              ) : (
+                <>
+                  <div className="kb-stream" ref={stream}>
+                    <div className="kb-col" aria-live="polite">{thread}</div>
+                  </div>
+                  {dock}
+                </>
+              )}
+            </div>
+            {form && (wide || formOpen) && (
+              <aside className="kb-form" aria-label={T.kioskYourForm}>
+                <header className="kb-form-head">
+                  <span>
+                    <Svg>{Icon.form}</Svg>
+                    {request ? T.kioskYourFormLive : T.kioskYourForm}
+                  </span>
+                  {!wide && (
+                    <button type="button" className="kb-tool" onClick={() => setFormOpen(false)}>
+                      <Svg>{Icon.close}</Svg>
+                      <span>{T.kioskBackToChat}</span>
+                    </button>
+                  )}
+                </header>
+                <div className="kb-form-page">
+                  <KioskForm form={form} request={request} />
+                </div>
+              </aside>
+            )}
+          </div>
+        )}
+
+        {/* Who is attending to them: the conversation is already hidden (it has their details). */}
+        {stage === 'staff' && !away && (
+          <div className="kb-body">
+            <div className="kb-thread">
+              <div className="kb-stream" ref={stream}>
+                <div className="kb-col" aria-live="polite">
+                  {say('ready', [{ text: T.kioskReady }], false)}
+                  {say('q-staff', [{ text: T.kioskStaff, sub: T.kioskStaffSub }], true)}
+                  {staffTiles}
+                </div>
+              </div>
+              {dock}
+            </div>
+          </div>
+        )}
+
+        {stage === 'finish' && request && !away && (
+          <Finish request={request} staff={assigned} lang={lang} lit={reader.lit} onDone={finished} onRate={measure.rate} />
+        )}
+
+        {/* The demo: the visitor steps behind the counter. */}
+        {stage === 'bank' && request && bankFor && <DemoBankView request={request} need={bankFor} formName={ownForm?.name} onBack={fromBank} />}
+
+        {away && <Away lang={lang} onStay={() => setAway(false)} onWipe={walkedAway} />}
+      </main>
+
+      {leaving && (
+        <LeaveKiosk
+          onCancel={() => setLeaving(false)}
+          onLeave={() => {
+            if (id) wipe(id)
+            onLeave()
+          }}
+        />
+      )}
+
+      {demo && request && endShown && !endClosed && (
+        <DemoComplete
+          request={request}
+          finished={run.finished}
+          caseFile={request.caseFile}
+          details={facts.details}
+          messages={run.sent}
+          taken={run.taken}
+          played={played}
+          feedback={feedback}
+          feedbackSent={feedbackSent}
+          formName={ownForm?.name}
+          onStart={() => demo.onGetStarted(ownForm?.name ?? scenario?.title)}
+          onClose={() => setEndClosed(true)}
+        />
+      )}
+      {demo && feedbackOpen && !(endShown && !endClosed) && (
+        <FeedbackDialog sent={feedbackSent} onClose={() => setFeedbackOpen(false)}>
+          {feedback}
+        </FeedbackDialog>
+      )}
+      {/* What "Save the form as PDF" prints: the filled form, attached straight to <body>. */}
+      {demo && request && ended && createPortal(<div className="print-root"><PrintSheet request={request} /></div>, document.body)}
+    </div>
+  )
+}
+
+/** The demo's own clock, beside the branch's name: "Demo", then the time left once they start. */
+function DemoClock({ msLeft, limitMs, messagesLeft, started }: { msLeft: number; limitMs: number; messagesLeft: number; started: boolean }) {
+  const ring = 2 * Math.PI * 15
+  const low = started && msLeft < 60000
+  const tip = started ? `${mmss(msLeft)} and ${messagesLeft} message${messagesLeft === 1 ? '' : 's'} left in the demo` : 'A demo of the branch kiosk, with made-up details'
+  return (
+    <span className={`kd-pill${low ? ' is-low' : ''}`} role="timer" aria-label={tip} data-tip={tip}>
+      {started && (
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <circle cx="18" cy="18" r="15" className="kd-ring-track" />
+          <circle cx="18" cy="18" r="15" className="kd-ring" strokeDasharray={ring} strokeDashoffset={ring * (1 - msLeft / limitMs)} />
+        </svg>
+      )}
+      <b>Demo</b>
+      {started && <span aria-hidden="true">{mmss(msLeft)}</span>}
+    </span>
+  )
+}
+
+/** The case is ready: "Now see what the bank sees". A refund waiting for a person turns by itself. */
+function Handoff({ lang, need, again, onGo, onFinish }: { lang: Language; need: 'approve' | 'case' | 'form'; again: boolean; onGo: () => void; onFinish: () => void }) {
+  const T = linesFor(lang)
+  const auto = need === 'approve' && !again
+  return (
+    <div className={`kd-handoff is-${need}`} role="region" aria-label={T.demoToBank}>
+      <span className="kd-ho-mark" aria-hidden="true">
+        <Svg>{Icon.desk}</Svg>
+      </span>
+      {/* One line of what is waiting, then the one button (its name says where it goes). */}
+      <span className="kd-ho-text">{need === 'approve' ? T.demoToBankWaiting : need === 'case' ? T.demoToBankAlone : T.demoToBankForm}</span>
+      <span className="kd-ho-actions">
+        <button type="button" className="kd-go" onClick={onGo}>
+          {again ? T.demoBackToBank : T.demoToBankGo}
+          <Svg>{Icon.arrow}</Svg>
+        </button>
+        {auto ? <Turning lang={lang} onEnd={onGo} /> : need !== 'approve' && (
+          <button type="button" className="kd-skip" onClick={onFinish}>{T.demoFinishNow}</button>
+        )}
+      </span>
+    </div>
+  )
+}
+
+function Turning({ lang, onEnd }: { lang: Language; onEnd: () => void }) {
+  const left = useCountdown(TURN_S, onEnd)
+  return (
+    <span className="kd-turning" aria-live="off">
+      <Dial left={left} total={TURN_S} />
+      {linesFor(lang).demoTurning({ seconds: left })}
+    </span>
+  )
+}
+
+/** The demo is over: the result, and feedback, one tap away. */
+function EndBar({ lang, feedbackSent, onResult, onFeedback }: { lang: Language; feedbackSent: boolean; onResult: () => void; onFeedback: () => void }) {
+  const T = linesFor(lang)
+  return (
+    <div className="kd-endbar" role="region" aria-label={T.demoFinished}>
+      <span className="kd-end-tick" aria-hidden="true">
+        <Svg>{Icon.tick}</Svg>
+      </span>
+      <b>{T.demoFinished}</b>
+      <span className="kd-ho-actions">
+        <button type="button" className="kd-go" onClick={onResult}>
+          {T.demoSeeResult}
+          <Svg>{Icon.arrow}</Svg>
+        </button>
+        {!feedbackSent && <button type="button" className="kd-skip" onClick={onFeedback}>Give feedback</button>}
+      </span>
+    </div>
+  )
+}
+
+/** The date and time, on the welcome: a tablet on the wall looks alive. */
+function Now() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 15000)
+    return () => window.clearInterval(t)
+  }, [])
+  return (
+    <span className="kb-now">
+      {now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · {now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+    </span>
+  )
+}
+
+/** While nobody is using it: Assisa's hello, large, in English and Pidgin by turns, and one tap to
+ *  start, each button in its own language (the one on screen now is ringed). Few words: her hello,
+ *  the two starts, and one quiet row under them. She says nothing here (a busy hall). The demo says it is
+ *  one, and that its details are made up; there she says her hello aloud, in English and then in
+ *  Pidgin (the words on screen are in the language she is speaking), and a speaker button says it again. */
+function Welcome({ onStart, demo, speaking, heard, onHear, onChoose }: {
+  onStart: (lang: Language) => void
+  demo: boolean
+  /** The language she is saying her hello in now, if she is. */
+  speaking?: Language
+  heard: boolean
+  onHear: () => void
+  /** The customer chose a language on the switch (she stops her hello: they have answered it). */
+  onChoose: () => void
+}) {
+  const [turn, setTurn] = useState(0)
+  // The language the customer chose on the switch: the screen stays in it.
+  const [chosen, setChosen] = useState<Language>()
+  // The languages take turns, but not while she speaks, and not once the customer has chosen.
+  useEffect(() => {
+    if (speaking || chosen) return
+    const t = window.setInterval(() => setTurn((n) => n + 1), 4000)
+    return () => window.clearInterval(t)
+  }, [speaking, chosen])
+  // The screen is in one language at a time, with one way to start, in that language: the one the
+  // customer chose; else the one she is speaking (English, then Pidgin); else each in turn.
+  const shown: Language = chosen ?? speaking ?? LANGS[turn % LANGS.length].id
+  const choose = (l: Language) => {
+    setChosen(l)
+    onChoose()
+  }
+  // Hearing her hello again: she says it in each language, and the screen follows her.
+  const hearAgain = () => {
+    setChosen(undefined)
+    onHear()
+  }
+  const T = linesFor(shown)
+  // Her name, marked in the brand's colour, wherever the line has it.
+  const [before, after] = T.kioskIAm.split('Assisa')
+  return (
+    <div className="kb-welcome">
+      <div className="kb-wgrid">
+        <div className="kb-wcol">
+          {demo && (
+            <p className="kd-wdemo">
+              <span>
+                <b>1</b>Be the customer
+              </span>
+              <Svg>{Icon.arrow}</Svg>
+              <span>
+                <b>2</b>Then the bank’s staff
+              </span>
+            </p>
+          )}
+
+          <h1 key={shown} className="kb-hello" lang={shown}>
+            <span className="kb-gm">{T.kioskGood({ partOfDay: partOfDay() })}</span>
+            <br />
+            {after === undefined ? (
+              T.kioskIAm
+            ) : (
+              <>
+                {before}
+                <mark className="kb-name">Assisa</mark>
+                {after}
+              </>
+            )}
+            <br />
+            {T.kioskWelcome}
+          </h1>
+          <div className={`kb-wvoice${speaking ? ' is-speaking' : ''}`}>
+            <div className="kb-wline" aria-hidden="true">
+              <TurnLine state={speaking ? 'speaking' : 'waiting'} label={T.kioskWelcome} onTap={() => {}} disabled />
+            </div>
+            {demo && (
+              <button type="button" className={`kd-hear${heard ? ' is-heard' : ''}`} onClick={hearAgain} aria-label={heard ? T.demoHearAgain : T.demoHear} data-tip={heard ? T.demoHearAgain : T.demoHear}>
+                <Svg>{Icon.sound}</Svg>
+              </button>
+            )}
+          </div>
+          {/* One way to start, in the language on screen. */}
+          <div className="kb-starts">
+            <button key={shown} type="button" lang={shown} className="kb-start" onClick={() => onStart(shown)}>
+              {T.kioskStartIn}
+              <Svg>{Icon.arrow}</Svg>
+            </button>
+          </div>
+          {/* The languages, on a row of their own that never moves: choose one without waiting for
+              the screen to turn (room for more of them); then the ones still to come. */}
+          <div className="kb-langrow">
+            <div className="kb-langs" role="group" aria-label="Language">
+              {LANGS.map((l) => (
+                <button key={l.id} type="button" lang={l.id} className={`kb-lang${shown === l.id ? ' is-on' : ''}`} aria-pressed={shown === l.id} onClick={() => choose(l.id)}>
+                  {l.native}
+                </button>
+              ))}
+            </div>
+            <p className="kb-wsoon">
+              <Svg>{Icon.globe}</Svg>
+              {SOON}
+              <span>{T.kioskSoon}</span>
+            </p>
+          </div>
+          <ul className="kb-promise">
+            <li>
+              <Svg>{Icon.mic}</Svg>
+              {T.kioskPromiseTalk}
+            </li>
+            {/* The demo's own line under this says what happens to what they say. */}
+            {!demo && (
+              <li>
+                <Svg>{Icon.lock}</Svg>
+                {T.kioskPromiseCleared}
+              </li>
+            )}
+          </ul>
+          {demo && <PrivacyNote className="kd-privacy">Use made-up details only. We don’t save your conversation, but what you say is sent to OpenAI to be understood.</PrivacyNote>}
+        </div>
+        <KioskWelcomeArt />
+      </div>
+    </div>
+  )
+}
+
+/** A countdown you can see: a ring that empties, with the seconds in it. */
+function Dial({ left, total, big = false }: { left: number; total: number; big?: boolean }) {
+  const ring = 2 * Math.PI * 44
+  return (
+    <span className={`kb-dial${big ? ' is-big' : ''}`} aria-hidden="true">
+      <svg viewBox="0 0 100 100">
+        <circle className="kb-dial-track" cx="50" cy="50" r="44" />
+        <circle className="kb-dial-arc" cx="50" cy="50" r="44" strokeDasharray={ring} strokeDashoffset={ring * (1 - left / total)} />
+      </svg>
+      <b>{left}</b>
+    </span>
+  )
+}
+
+/** The end: the thread is gone; only the reference, who to see, and "with your ID". Then a clean slate. */
+function Finish({ request, staff, lang, lit, onDone, onRate }: { request: AssistedRequest; staff?: string; lang: Language; lit?: number; onDone: () => void; onRate: (r: Rating) => void }) {
+  const T = linesFor(lang)
+  // The number stays until "Done"; only a screen left alone counts down and clears.
+  const left = useFinishClock(onDone)
+  return (
+    <section className="kb-finish">
+      <div className="kb-col">
+        <div className="kb-say is-now">
+          <span className="kb-who" aria-hidden="true">A</span>
+          <div className="kb-lines">
+            <p>{request.caseFile?.ticket ? T.kioskCaseReady : T.kioskReady}</p>
+          </div>
+        </div>
+        <div className="kb-ref">
+          <span className="kb-ref-label">{request.caseFile?.ticket ? T.kioskTicket : T.kioskReference}</span>
+          <p className={`kb-ref-no${request.caseFile?.ticket ? ' is-ticket' : ''}`}>{request.caseFile?.ticket ?? request.id}</p>
+          <div className="kb-goto">
+            <span className={`kb-ini${staff ? '' : ' is-any'}`} aria-hidden="true">{staff ? initials(staff) : '★'}</span>
+            <p>
+              {staff ? (
+                <>
+                  {T.kioskGoTo} <b>{staff}</b>
+                </>
+              ) : (
+                <b>{T.kioskGoToDesk}</b>
+              )}
+              <span className="kb-id">
+                <Svg>{Icon.id}</Svg>
+                {T.kioskWithId}
+              </span>
+            </p>
+          </div>
+          <div className="kb-actions">
+            <button type="button" className="kb-done" onClick={onDone}>{T.kioskDone}</button>
+            <span className={`kb-clock${left === undefined ? ' is-staying' : ''}`} aria-live="polite">
+              {left === undefined ? (
+                T.kioskTakeTime
+              ) : (
+                <>
+                  <Dial left={left} total={FINISH_CLEAR_S} />
+                  {T.kioskClearing({ seconds: left })}
+                </>
+              )}
+            </span>
+          </div>
+        </div>
+        <KioskRating lang={lang} onRate={onRate} lit={lit} />
+        <p className="kb-status kb-hidden">
+          <Svg>{Icon.lock}</Svg>
+          {T.kioskHidden}
+        </p>
+      </div>
+    </section>
+  )
+}
+
+/** The customer stopped: everything is already hidden. Wiped unless they answer. It takes the keyboard
+ *  when it appears ("I'm still here"), so Enter or Space answers it. */
+function Away({ lang, onStay, onWipe }: { lang: Language; onStay: () => void; onWipe: () => void }) {
+  const T = linesFor(lang)
+  const left = useCountdown(WIPE_AFTER_S, onWipe)
+  const box = useRef<HTMLDivElement>(null)
+  useDialogFocus(box)
+  return (
+    <div className="kb-away" role="alertdialog" aria-labelledby="kb-away-title" ref={box}>
+      <div className="kb-away-box">
+        <Dial left={left} total={WIPE_AFTER_S} big />
+        <h1 id="kb-away-title">{T.kioskAway}</h1>
+        <p>{T.kioskAwaySub}</p>
+        <button type="button" className="kb-still" onClick={onStay}>{T.kioskStillHere}</button>
+        <p className="kb-small" aria-live="polite">{T.kioskWiping({ seconds: left })}</p>
+      </div>
+    </div>
+  )
+}

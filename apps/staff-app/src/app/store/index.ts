@@ -4,10 +4,13 @@ import type { Heard } from '../../features/voice/focus/turn'
 import { IDLE_MS } from '../../features/staff/access'
 import type { Storage } from '../../features/request/saved'
 import type { FormRecord } from '../../features/forms/formsApi'
+import type { DemoAnswer } from '../../features/resolve/investigate'
+import type { DecisionResult } from '../../features/case/casesApi'
 
 // Requests are saved through the API (server/requests.ts, PRD v1.2 §19). In the browser they live
-// in memory only: nothing about a request is written to localStorage, the URL or any cache, and the
-// screen is cleared on sign-out or timeout (PRD v1.2 §8, §11).
+// in memory only: nothing about a request is written to localStorage or any cache, and the screen is
+// cleared on sign-out or timeout (PRD v1.2 §8, §11). The address of a page names only the page and a
+// request's or form's own ID, never what is in it (app/address.ts), and returns to / on sign-out.
 
 export type View =
   | { name: 'dashboard' }
@@ -47,8 +50,14 @@ export type Store = {
   forms: FormRecord[]
   view: View
   go: (view: View) => void
-  /** A new request, on the complaint form or on a published form. */
-  startRequest: (formId?: string) => void
+  /** A new request, on the complaint form or on a published form, in English or Nigerian Pidgin. */
+  startRequest: (formId?: string, language?: 'en' | 'pcm') => void
+  /** The kiosk: a customer's form, with what they chose on the kiosk's screens. Its id, or nothing.
+   *  `staff`: who it goes to, known at the start only when one staff member is on duty (otherwise the
+   *  customer chooses at the end, set with `patch`). `met`: Assisa already introduced herself. */
+  startKiosk: (choice: { formId?: string; language: 'en' | 'pcm'; choice: 'voice-or-text' | 'text-touch'; staff?: string; met?: boolean }) => string | undefined
+  /** The kiosk: the customer finished or walked away; their form leaves the tablet. */
+  wipe: (id: string) => void
   patch: (id: string, change: Partial<AssistedRequest>, audit?: { action: string; detail?: string; actor?: string }) => void
   setValue: (id: string, key: string, value: Omit<FieldValue, 'at' | 'by'>, actor?: string) => void
   /** The customer says something; the assistant answers. */
@@ -71,6 +80,26 @@ export type Store = {
   saving: SaveStatus
   /** Try saving again now (and again what the server refused). */
   retrySave: () => void
+  /** Read the saved requests again, for what others saved meanwhile (the kiosk's forms). Changes
+   *  not saved yet on this screen are kept. True when the server answered. */
+  refresh: () => Promise<boolean>
+  /** "Take this one": a kiosk form for "Anyone available" becomes the signed-in staff member's. */
+  take: (id: string) => void
+  /** "On duty" (true) or "On a break" (false): whether the kiosk offers this staff member to its
+   *  customers. Undefined until the server has answered (or with no server to keep it). */
+  duty: boolean | undefined
+  setDuty: (on: boolean) => void
+  // ── After the form: Assisa looks into a complaint (features/resolve, features/case) ──
+  /** A staff member approves the refund Assisa prepared (at the kiosk, only once the ID is checked),
+   *  on the server, as whoever is signed in. The guest demo approves as "You, at the desk (demo)".
+   *  The server's answer: done, or why not (decided elsewhere first, ID not checked, the same person
+   *  who helped the customer, the bank didn't answer). Undefined: nothing to decide, or already on its way. */
+  approveCase: (id: string) => Promise<DecisionResult | undefined>
+  /** "I'll handle it": the staff member takes the case over; nothing is paid. Answered as approveCase. */
+  declineCase: (id: string) => Promise<DecisionResult | undefined>
+  /** Demo only: what the pretend bank's systems will answer for this request, chosen before the case starts. */
+  demoAnswers: Readonly<Record<string, DemoAnswer>>
+  setDemoAnswer: (id: string, answer: DemoAnswer) => void
 }
 
 export const StoreContext = createContext<Store | null>(null)

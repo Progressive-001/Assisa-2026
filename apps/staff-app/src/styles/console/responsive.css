@@ -1,4 +1,4 @@
-/* Responsive */
+/* Responsive: wide screens keep the page centred; phones get a tab bar */
 @media (max-width: 1180px) {
   .assist {
     grid-template-columns: 1fr;
@@ -10,52 +10,144 @@
   }
 }
 @media (max-width: 1100px) {
-  .tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .detail {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 820px) {
-  .shell {
-    grid-template-columns: 1fr;
-  }
-  .side {
-    position: static;
-    height: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-  }
-  .side-new {
-    width: auto;
-  }
-  .side nav {
-    flex-direction: row;
-  }
-  .side-foot {
-    margin: 0 0 0 auto;
-    display: flex;
-    align-items: center;
-  }
-  .main,
-  .staff-bar,
-  .proto-bar,
-  .timeout-bar {
-    padding-left: 18px;
-    padding-right: 18px;
-  }
-  .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .handoffs {
     grid-template-columns: 1fr;
   }
   .f-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
+  }
+}
+/* Phones: the rail becomes a tab bar along the bottom, with short labels; the top bar stays compact */
+@media (max-width: 759px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rail {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    border-right: 0;
+    border-top: 0.5px solid var(--color-graphite);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .rail-in {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    gap: 0;
+    padding: 6px;
+  }
+  .rail-top,
+  .rail-save,
+  .rail-toggle {
+    display: none;
+  }
+  .rail-nav,
+  .rail-foot {
+    flex: 3;
+    flex-direction: row;
+    justify-content: space-around;
+    gap: 0;
+    margin: 0;
+  }
+  .rail-foot {
+    flex: 2;
+  }
+  .rail-btn {
+    width: 64px;
+    height: 52px;
+    align-content: center;
+    gap: 4px;
+    border-radius: 10px;
+  }
+  .rail-btn svg {
+    width: 21px;
+    height: 21px;
+  }
+  .rail-label {
+    display: block;
+    font-size: 11px;
+    line-height: 1;
+  }
+  .rail-btn.is-active {
+    background: transparent;
+    box-shadow: none;
+  }
+  .rail-btn.is-active::before {
+    left: 50%;
+    top: -6px;
+    bottom: auto;
+    width: 22px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    translate: -50% 0;
+  }
+  .rail .new-req > button {
+    width: 64px;
+  }
+  .rail-new {
+    color: var(--color-fog);
+    box-shadow: none;
+  }
+  .rail-new:hover:not(:disabled),
+  .rail-new[aria-expanded="true"] {
+    background: var(--accent-tint);
+    box-shadow: none;
+  }
+  /* Labels show on a phone, so no tooltips */
+  .rail-btn::after {
+    display: none;
+  }
+  .rail .new-req {
+    position: static;
+  }
+  .rail .new-req-menu {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    min-width: 0;
+  }
+  .topbar-in {
+    min-height: 56px;
+    gap: 8px;
+    padding: 10px 16px 0;
+  }
+  /* The Prototype note spans the bar, under it */
+  .topbar-in {
+    position: relative;
+  }
+  .proto-chip {
+    position: static;
+  }
+  .proto-chip::after {
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-width: none;
+  }
+  .acct-menu {
+    width: min(290px, calc(100vw - 32px));
+  }
+  .main {
+    padding: 14px 16px calc(96px + env(safe-area-inset-bottom));
+  }
+  .timeout-bar {
+    padding: 10px 16px;
+  }
+}
+@media (max-width: 400px) {
+  .topbar-title {
+    font-size: 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

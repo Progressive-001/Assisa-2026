@@ -8,7 +8,7 @@ describe('guest mode', () => {
   afterEach(() => setGuest(false))
   it('never offers a guest a staff member (there is none in the demo)', () => {
     setGuest(true)
-    expect(opening().say.join(' ')).toMatch(/You can speak or type\./)
+    expect(opening().say.join(' ')).toMatch(/Would you like to speak or type\?/)
     expect(opening().say.join(' ')).not.toMatch(/staff/)
     setGuest(false)
     expect(opening().say.join(' ')).toMatch(/have a staff member help/)

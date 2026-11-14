@@ -7,6 +7,7 @@ import ArrowIcon from '../atoms/ArrowIcon'
 import NavIcon from '../atoms/NavIcon'
 import ThemeToggle from '../atoms/ThemeToggle'
 import BrandLogo from '../molecules/BrandLogo'
+import { useScrollLock } from '../../lib/smoothScroll'
 
 const pathOf = (to: string) => to.split('#')[0]
 
@@ -60,7 +61,9 @@ export default function SiteHeader() {
     }
   }, [open, mobileOpen])
 
-  // The phone menu covers the page, so the page behind it should not scroll.
+  // The phone menu covers the page, so the page behind it should not scroll. Lenis holds it; the body
+  // style covers reduced motion, where Lenis is off.
+  useScrollLock(mobileOpen)
   useEffect(() => {
     if (!mobileOpen) return
     const previous = document.body.style.overflow

@@ -1,59 +1,61 @@
-import RequestTable from '../organisms/RequestTable'
-import ArrowIcon from '../atoms/ArrowIcon'
-import NewRequestButton from '../molecules/NewRequestButton'
+import { useEffect, useState } from 'react'
+import NeedsYou from '../organisms/NeedsYou'
+import DashHero from '../organisms/DashHero'
+import TodayImpact from '../organisms/TodayImpact'
+import DayStory from '../organisms/DayStory'
+import LiveWorkspace from '../organisms/LiveWorkspace'
 import { useStore } from '../../app/store'
-import type { Status } from '../../types'
+import { REFRESH_MS } from '../../features/kiosk/desk'
+import { chooseFilter, countsExamples, needCount, needsYou, type Filter } from '../../features/case/caseList'
 
-const TILES: { label: string; statuses: Status[]; note: string }[] = [
-  { label: 'In progress', statuses: ['draft'], note: 'Drafts being prepared with a customer.' },
-  { label: 'Waiting on the bank', statuses: ['pending'], note: 'Sent, not yet acknowledged. Not submitted.' },
-  { label: 'Printed, not logged', statuses: ['printed'], note: 'Record the bank reference once logged.' },
-  { label: 'Needs action', statuses: ['failed', 'rejected'], note: 'Failed to send, or declined by the bank.' },
-  { label: 'Submitted', statuses: ['submitted'], note: 'Acknowledged by the receiving system.' },
-]
-
-const greeting = () => {
-  const h = new Date().getHours()
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
-}
-
-// PRD v1.2 §11, dashboard.
+// The dashboard, a command centre with a pulse: who needs this staff member, then Assisa's live
+// workspace (the cases she is working on now and the bank's systems she is asking), the customers
+// waiting on a person, today's impact in one number and a chart, then her day as an activity log.
+// Helping a walk-in customer in person is the "+" in the rail.
 export default function DashboardScreen() {
-  const { session, requests, go, saving } = useStore()
+  const { session, requests, go, saving, refresh } = useStore()
   const loading = saving.state === 'loading' && !requests.length
-  const recent = [...requests].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6)
+  // While the dashboard is open, forms finished at the kiosk and decisions made elsewhere arrive by themselves.
+  useEffect(() => {
+    void refresh()
+    const t = window.setInterval(() => void refresh(), REFRESH_MS)
+    return () => window.clearInterval(t)
+  }, [refresh])
+  // The greeting, today's numbers and the feed's times follow the clock while the dashboard is open.
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 60_000)
+    return () => window.clearInterval(t)
+  }, [])
+  // The demo sign-in counts the example requests: they are the demo's day.
+  const examples = countsExamples(session)
+  const rows = needsYou(requests, session, examples)
+  const count = needCount(rows)
+  const list = (filter: Filter) => {
+    chooseFilter(filter)
+    go({ name: 'requests' })
+  }
 
   return (
-    <>
-      <header className="top">
-        <div>
-          <p className="mono">{session?.access === 'manager' ? 'ALL BRANCHES' : session?.branch.toUpperCase()} · ASSISTED FORMS</p>
-          <h1>{greeting()}, {session?.name}.</h1>
-          <p className="muted">Help a customer fill in a form by talking or typing.</p>
-        </div>
-        <NewRequestButton className="primary" />
-      </header>
+    <div className={`dash${rows.length || loading ? '' : ' is-clear'}`}>
+      <DashHero now={now} count={count} loading={loading} examples={examples && requests.some((r) => r.example)} />
 
-      <section className="tiles" aria-label="Today at a glance">
-        {TILES.map((tile) => {
-          const count = requests.filter((r) => tile.statuses.includes(r.status)).length
-          return (
-            <button key={tile.label} type="button" className="tile-stat" onClick={() => go({ name: 'requests' })}>
-              <span className="mono">{tile.label.toUpperCase()}</span>
-              {loading ? <strong className="shimmer shimmer-count" aria-label="Loading" /> : <strong>{count}</strong>}
-              <p>{tile.note}</p>
-            </button>
-          )
-        })}
-      </section>
+      <LiveWorkspace examples={examples} />
 
-      <section className="panel">
-        <div className="panel-head">
-          <h2>Recent activity</h2>
-          <button type="button" className="link" onClick={() => go({ name: 'requests' })}>All requests <ArrowIcon /></button>
-        </div>
-        <RequestTable requests={recent} loading={loading} />
-      </section>
-    </>
+      <div className="dash-grid">
+        <section className="dash-needs" aria-labelledby="needs-title">
+          {/* With nobody waiting, the heading is for screen readers only: the line below says it all. */}
+          <div className={`dash-sec-head${rows.length || loading ? '' : ' sr-only'}`}>
+            <h2 id="needs-title">Needs you</h2>
+            <span className="dash-sec-note">Longest wait first</span>
+          </div>
+          <NeedsYou loading={loading} />
+        </section>
+
+        <TodayImpact now={now.getTime()} loading={loading} examples={examples} onPick={list} />
+
+        <DayStory now={now} loading={loading} examples={examples} onAll={() => list('all')} />
+      </div>
+    </div>
   )
 }

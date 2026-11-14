@@ -3,21 +3,21 @@ import { formOf, isComplaint } from '../../data/forms'
 import { awaitingCustomer } from '../../features/assistant/agent'
 import { blockers, needsCheck, opaqueRef } from '../../features/request/fields'
 import { useStore } from '../../app/store'
-import type { AssistedRequest, IdentityState } from '../../types'
+import type { AssistedRequest } from '../../types'
 import BankForm from './BankForm'
 import ServiceStatus from '../molecules/ServiceStatus'
 import ListeningFocus from '../molecules/ListeningFocus'
 import SendPanel from './SendPanel'
-
-const ID_RESULTS: { state: IdentityState; label: string }[] = [
-  { state: 'verified', label: 'Verified' },
-  { state: 'not-verified', label: 'Not verified' },
-  { state: 'unavailable', label: 'Check unavailable' },
-]
+import { ID_CHECKS } from '../../features/kiosk/desk'
+import { DEMO_ANSWERS } from '../../features/case/caseWords'
+import type { DemoAnswer } from '../../features/resolve/investigate'
+import CasePanel from './CasePanel'
+import { CaseDecision } from '../molecules/DecisionBar'
+import { PinnedDecision } from '../molecules/decisionFlow'
 
 // The staff side: run the identity check, watch the form fill in, correct anything, send.
 export default function StaffPanel({ request }: { request: AssistedRequest }) {
-  const { identity, reviewName, setValue, resume, readBack, converse, discard } = useStore()
+  const { identity, reviewName, setValue, resume, readBack, converse, discard, demoAnswers, setDemoAnswer } = useStore()
   const form = formOf(request)
   const fields = form.fields.filter((f) => f.key !== 'description')
   const { missing, unsure } = blockers(request)
@@ -31,11 +31,16 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
     { label: 'Identity', done: request.identity.state === 'verified' },
     { label: `Details ${filled}/${fields.length}`, done: filled === fields.length },
     { label: 'Customer check', done: confirmed },
-    { label: 'Sent', done: request.status !== 'draft' },
+    // A complaint Assisa looks into is sent once its ticket is logged, and solved once she's done.
+    request.caseFile ? { label: 'Solved', done: request.caseFile.state === 'done' || request.caseFile.state === 'staff' } : { label: 'Sent', done: request.status !== 'draft' },
   ]
+
+  // Waiting for a staff member's decision: pinned at the top of this column, in sight while it scrolls.
+  const deciding = request.caseFile?.state === 'approval'
 
   return (
     <aside className="staff" aria-label="Staff panel">
+      {deciding && <CaseDecision request={request} />}
       <ol className="progress">
         {steps.map((s) => <li key={s.label} className={s.done ? 'is-done' : ''}>{s.done ? '✓ ' : ''}{s.label}</li>)}
       </ol>
@@ -61,7 +66,7 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
           <p className="small">{form.identityReason} Use the bank’s own system. Never type a BVN or NIN into Assisa.</p>
           <p className="small muted">Demo: the bank’s check returned…</p>
           <div className="send-row">
-            {ID_RESULTS.map((r) => (
+            {ID_CHECKS.map((r) => (
               <button
                 key={r.state}
                 type="button"
@@ -95,8 +100,15 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
         </section>
       )}
 
+      {/* A complaint Assisa looked into: her case, in place of sending it (its ticket is the bank's acknowledgement). */}
+      {request.caseFile && (
+        <PinnedDecision.Provider value={deciding}>
+          <CasePanel request={request} />
+        </PinnedDecision.Provider>
+      )}
+
       {/* Send, once the customer has confirmed this exact version. */}
-      {(request.phase === 'confirmed' || request.status !== 'draft') && (
+      {!request.caseFile && (request.phase === 'confirmed' || request.status !== 'draft') && (
         <section className="sp-block sp-now">
           <h3>Send to the bank</h3>
           <SendPanel request={request} />
@@ -116,6 +128,17 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
         <button type="button" className="primary sp-cta" disabled={!canReadBack} onClick={() => readBack(request.id)}>
           Read it back to the customer
         </button>
+      )}
+
+      {/* Demo only, before the case starts: what the pretend bank's systems will answer Assisa. */}
+      {isComplaint(form) && !request.caseFile && request.status === 'draft' && request.phase !== 'closed' && request.phase !== 'confirmed' && (
+        <div className="sp-demo-bank">
+          <label className="field-label" htmlFor={`bank-says-${request.id}`}>Demo: the bank’s systems will say…</label>
+          <select id={`bank-says-${request.id}`} className="input input-select" value={demoAnswers[request.id] ?? 'bank'} onChange={(e) => setDemoAnswer(request.id, e.target.value as DemoAnswer)}>
+            {DEMO_ANSWERS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+          </select>
+          <p className="small muted">Once the customer confirms, Assisa looks into the complaint in the bank’s systems (a pretend bank, with made-up accounts). Pick what it answers her.</p>
+        </div>
       )}
 
       {request.status === 'draft' && awaitingCustomer(request.phase) && isComplaint(form) && (

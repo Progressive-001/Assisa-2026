@@ -1,0 +1,1166 @@
+/* The branch kiosk, Design B (one conversation): no separate screens. Assisa's hello, set large, is
+   the welcome; each choice is her question with big answers under it; the customer's answers stay as
+   their replies; the bank's form fills in beside the thread. A thin line on the left joins all of
+   Assisa's turns. Also here: the rating on the last screen. */
+
+.kb {
+  --kb-gut: 44px;
+  --kb-pad: 32px;
+  --kb-col: 860px;
+  --kb-ink: #08090a;
+  --kb-teal: #2bb5a3;
+  --kb-teal-deep: #17806f;
+  --kb-teal-soft: #e3f5f2;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.kb-view {
+  overflow: hidden;
+}
+
+/* ── Top bar ─────────────────────────────────────────────── */
+.kb-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kb-right .kiosk-staff {
+  margin-left: 4px;
+}
+.kb-now {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--cust-text-secondary);
+}
+.kb-tool {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid var(--cust-border);
+  background: #fff;
+  color: var(--cust-text);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.kb-tool svg {
+  width: 18px;
+  height: 18px;
+}
+.kb-tool:hover {
+  border-color: var(--cust-text);
+}
+.kb-tool.is-on {
+  background: var(--kb-ink);
+  border-color: var(--kb-ink);
+  color: #fff;
+}
+/* "Start over", asked once more: plainly a second, deliberate tap. */
+.kb-tool.is-sure {
+  background: #fff4d6;
+  border-color: #c98a00;
+  color: #5b3d00;
+}
+.kb-tool[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  top: calc(100% + 8px);
+  padding: 7px 11px;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #fff;
+  background: var(--kb-ink);
+  opacity: 0;
+  translate: 0 -4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.kb-tool[data-tip]:hover::after,
+.kb-tool[data-tip]:focus-visible::after {
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* ── Welcome: Assisa's own hello, large ──────────────────── */
+.kb-welcome {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: center;
+  padding: 16px var(--kb-pad) 40px;
+  background: radial-gradient(90% 80% at 15% 30%, #fff 0%, var(--cust-surface) 70%);
+}
+.kb-wcol {
+  width: 100%;
+  max-width: var(--kb-col);
+  margin: 0 auto;
+  display: grid;
+  gap: 28px;
+}
+.kb-hello {
+  margin: 0;
+  max-width: 20ch;
+  font-size: clamp(34px, 5.4vw, 66px);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+  text-wrap: balance;
+  animation: kbRise 320ms ease both;
+}
+.kb-gm {
+  color: var(--cust-text-secondary);
+  font-weight: 500;
+}
+.kb-wvoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+}
+.kb-wvoice .kb-wline {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.kb-wline .turn-line {
+  max-width: none;
+}
+.kb-wline .tl-face {
+  width: 60px;
+  height: 60px;
+}
+.kb-wline .tl-assisa {
+  border-radius: 17px;
+  font-size: 22px;
+}
+.kb-wline .tl-you svg {
+  width: 48px;
+}
+.kb-wline .tl-dot {
+  width: 8px;
+  height: 8px;
+}
+.kb-wrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+}
+.kb-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 0 34px 0 38px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--cust-primary);
+  color: var(--cust-primary-text);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: 0 14px 30px -14px rgba(120, 130, 0, 0.6);
+}
+.kb-start svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* ── The thread, and the form beside it ──────────────────── */
+.kb-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.kb-thread {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.kb-stream {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 36px);
+}
+.kb-stream::-webkit-scrollbar {
+  display: none;
+}
+.kb-col {
+  position: relative;
+  min-height: 100%;
+  max-width: var(--kb-col);
+  margin: 0 auto;
+  padding: 40px var(--kb-pad) 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 18px;
+}
+/* The thread: one line from Assisa's first word down to her place in the dock. */
+.kb-col::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--kb-pad) + var(--kb-gut) / 2 - 1px);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(to bottom, transparent, var(--cust-border) 140px);
+}
+
+/* Assisa's turns: the open question large; the ones before it quieter. */
+.kb-say {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--kb-gut) minmax(0, 1fr);
+  column-gap: 18px;
+  align-items: start;
+}
+.kb-who {
+  position: relative;
+  width: var(--kb-gut);
+  height: var(--kb-gut);
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--cust-surface);
+  color: var(--cust-text-secondary);
+  box-shadow: inset 0 0 0 2px var(--cust-border);
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+.kb-lines {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+}
+.kb-lines p {
+  margin: 0;
+  max-width: 660px;
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--cust-text-secondary);
+  text-wrap: pretty;
+}
+.kb-lines small {
+  display: none;
+}
+.kb-say.is-now .kb-who {
+  background: var(--kb-ink);
+  color: var(--cust-primary);
+  box-shadow: none;
+}
+.kb-say.is-now .kb-lines {
+  padding-top: 2px;
+}
+.kb-say.is-now p {
+  font-size: 27px;
+  line-height: 1.28;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--cust-text);
+  animation: kbRise 360ms ease both;
+}
+.kb-say.is-now p:nth-child(2) {
+  animation-delay: 160ms;
+}
+.kb-say.is-now small {
+  display: block;
+  margin-top: 6px;
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--cust-text-secondary);
+}
+
+/* The customer's replies. Tap one to answer that question again. */
+.kb-me {
+  position: relative;
+  align-self: flex-end;
+  max-width: min(78%, 560px);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 24px 24px 6px 24px;
+  background: var(--kb-ink);
+  color: #fff;
+  font-size: 19px;
+  line-height: 1.3;
+  text-align: left;
+  animation: kbRise 300ms ease both;
+}
+.kb-me > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--cust-primary);
+}
+.kb-me-ini {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--cust-primary);
+  color: var(--kb-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+.kb-me-ini.is-any {
+  background: var(--kb-teal-soft);
+  color: var(--kb-teal-deep);
+}
+button.kb-me:hover .kb-chg {
+  text-decoration: underline;
+}
+.kb-chg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 6px;
+  padding-left: 12px;
+  border-left: 1px solid #3a3f44;
+  font-size: 14px;
+  color: var(--cust-primary);
+  white-space: nowrap;
+}
+.kb-chg b {
+  font-weight: 400;
+}
+.kb-chg svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Answers to tap, right under her question. */
+.kb-tiles {
+  display: grid;
+  gap: 12px;
+  margin-left: calc(var(--kb-gut) + 18px);
+}
+.kb-tiles-language {
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+}
+.kb-tiles-staff {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.kb-tiles-form {
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+}
+.kb-tiles-how {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.kb-tile {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
+  min-height: 96px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  border: 2px solid var(--cust-border);
+  background: #fff;
+  color: var(--cust-text);
+  text-align: left;
+  transition: border-color 150ms ease, transform 150ms ease;
+  animation: kbRise 340ms ease both;
+  animation-delay: calc(200ms + var(--i, 0) * 60ms);
+}
+.kb-tile:hover {
+  border-color: var(--cust-text);
+}
+.kb-tile:active {
+  transform: scale(0.98);
+}
+.kb-tile:disabled {
+  background: transparent;
+  border-style: dashed;
+  color: var(--cust-text-secondary);
+  cursor: not-allowed;
+}
+.kb-tile b {
+  font-size: 19px;
+  line-height: 1.25;
+}
+.kb-tile small {
+  font-size: 14.5px;
+  line-height: 1.35;
+  color: var(--cust-text-secondary);
+}
+.kb-native {
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+.kb-soon {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.kb-tiles .kb-tile .kb-soon {
+  font-size: 11px;
+}
+.kb-tiles-form .kb-tile {
+  grid-template-columns: 52px minmax(0, 1fr);
+  column-gap: 16px;
+  align-content: center;
+  align-items: center;
+}
+/* A tile's sign: the brand's colour on black, so it shows clearly on the white tile. */
+.kb-glyph {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--kb-ink);
+  color: var(--cust-primary);
+}
+.kb-glyph svg {
+  width: 28px;
+  height: 28px;
+}
+.kb-ini {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--kb-ink);
+  color: var(--cust-primary);
+  font-size: 17px;
+  font-weight: 700;
+}
+.kb-ini.is-any {
+  background: var(--kb-teal-soft);
+  color: var(--kb-teal-deep);
+}
+.kb-tiles-how .kb-tile {
+  justify-items: center;
+  gap: 8px;
+  padding: 22px 16px;
+  text-align: center;
+}
+.kb-tiles-how .kb-glyph {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--kb-ink);
+  color: var(--cust-primary);
+}
+.kb-tiles-how .kb-glyph svg {
+  width: 32px;
+  height: 32px;
+}
+.kb-tiles-how b {
+  font-size: 23px;
+}
+
+/* On a phone: the form's preview in the thread, to tap for the whole form. */
+.kb-peek {
+  position: relative;
+  display: grid;
+  width: 100%;
+  max-width: 420px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 2px solid var(--cust-border);
+  background: #fff;
+  color: var(--cust-text);
+  text-align: left;
+  animation: kbRise 360ms ease both;
+}
+.kb-peek-page {
+  position: relative;
+  display: block;
+  height: 180px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.kb-peek-page .kiosk-form {
+  width: 200%;
+  transform: scale(0.5);
+  transform-origin: top left;
+}
+.kb-peek-page::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 60px;
+  background: linear-gradient(to bottom, transparent, #fff);
+}
+.kb-peek-go {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-top: 1px solid var(--cust-border);
+  background: none;
+  text-align: left;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--kb-teal-deep);
+}
+.kb-peek-go svg {
+  width: 20px;
+  height: 20px;
+}
+/* The whole card opens the form (the page above is a picture: nothing in it can be tapped). */
+.kb-peek-go::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+/* The dock: whose turn it is, under the thread. */
+.kb-dock {
+  flex: none;
+  width: 100%;
+  max-width: var(--kb-col);
+  margin: 0 auto;
+  padding: 6px var(--kb-pad) 18px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.kb-dock .turn-line {
+  max-width: none;
+}
+.kb-status {
+  margin: 0;
+  min-height: 24px;
+  font-size: 16px;
+  text-align: center;
+  color: var(--cust-text-secondary);
+}
+
+/* The conversation itself, in the same thread: what came before sits above it, quieter. */
+.kb-thread .chat {
+  position: static;
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.kb .chat-head {
+  justify-content: flex-end;
+  padding-block: 8px;
+  border-bottom: 0;
+  background: var(--cust-surface);
+}
+.kb .chat-who {
+  display: none;
+}
+.kb .chat-list {
+  padding-inline: max(16px, calc((100% - var(--kb-col)) / 2 + 16px));
+}
+.kb .msg {
+  font-size: 19px;
+}
+/* The answers and the typing box sit on the page's own grey (no white slab under the conversation),
+   so the things to tap stand out as white cards. */
+.kb .chat-foot {
+  padding-inline: max(16px, calc((100% - var(--kb-col)) / 2 + 16px));
+  padding-top: 4px;
+  border-top: 0;
+  background: var(--cust-surface);
+}
+/* The typing row is one box, as in any chat, in both kiosk designs: the microphone, the typing space, the made-up details
+   (the demo) and the send arrow, all inside one white pill. */
+.kiosk .chat-input {
+  gap: 4px;
+  padding: 6px;
+  border-radius: 34px;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--cust-border);
+  transition: box-shadow 160ms ease;
+}
+.kiosk .chat-input:focus-within {
+  box-shadow: inset 0 0 0 2px var(--cust-text);
+}
+.kiosk .chat-text {
+  height: 48px;
+  padding: 0 10px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.kiosk .chat-text:focus {
+  box-shadow: none;
+}
+.kiosk .chat-input .mic,
+.kiosk .chat-input .mic-mute,
+.kiosk .chat-input .kd-more {
+  width: 48px;
+  height: 48px;
+}
+/* Inside the box the small controls carry no ring of their own (muted, pointed at, or open: they keep their colour). */
+.kiosk .chat-input .mic-mute:not(.is-muted, .is-pointed),
+.kiosk .chat-input .kd-more:not(.is-on) {
+  background: transparent;
+  box-shadow: none;
+}
+.kiosk .chat-input .mic-mute:not(.is-muted, .is-pointed):hover,
+.kiosk .chat-input .kd-more:not(.is-on):hover {
+  background: var(--cust-surface);
+}
+.kiosk .chat-send {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--kb-ink, #08090a);
+  color: var(--cust-primary);
+  box-shadow: none;
+}
+.kiosk .chat-send svg {
+  width: 24px;
+  height: 24px;
+}
+.kiosk .chat-send:disabled {
+  opacity: 1;
+  background: var(--cust-surface);
+  color: var(--cust-text-secondary);
+}
+.chat-lead {
+  list-style: none;
+  margin-bottom: 18px;
+  padding-bottom: 18px;
+  border-bottom: 2px dashed var(--cust-border);
+}
+.kb-col.is-past {
+  min-height: 0;
+  max-width: none;
+  padding: 8px 0 0;
+  justify-content: flex-start;
+}
+.kb-col.is-past::before {
+  left: calc(var(--kb-gut) / 2 - 1px);
+}
+.kb-col.is-past .kb-me {
+  animation: none;
+}
+
+/* The bank's form: beside the thread on a wide screen. */
+.kb-form {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #eceae4;
+  border-left: 1px solid var(--cust-border);
+  animation: kbSlide 380ms ease both;
+}
+.kb-form-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 18px;
+}
+.kb-form-head > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cust-text-secondary);
+}
+.kb-form-head > span svg {
+  width: 18px;
+  height: 18px;
+  color: var(--kb-teal-deep);
+}
+.kb-form-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 18px 24px;
+}
+.kiosk-form .cf {
+  box-shadow: 0 18px 40px -26px rgba(0, 0, 0, 0.45);
+}
+
+/* ── The end: the reference ──────────────────────────────── */
+.kb-finish {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.kb-finish .kb-col {
+  justify-content: center;
+}
+.kb-ref {
+  max-width: 640px;
+  margin-left: calc(var(--kb-gut) + 18px);
+  display: grid;
+  gap: 14px;
+  padding: 22px 28px 24px;
+  border-radius: 26px;
+  border: 2px solid var(--kb-ink);
+  background: #fff;
+  box-shadow: 0 22px 44px -26px rgba(0, 0, 0, 0.4);
+  animation: kbRise 420ms ease both;
+  animation-delay: 160ms;
+}
+.kb-ref-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cust-text-secondary);
+}
+.kb-ref-no {
+  margin: -8px 0 0;
+  font-family: var(--font-mono);
+  font-size: clamp(42px, 6.6vw, 78px);
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+.kb-goto {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 2px dashed var(--cust-border);
+  font-size: 21px;
+  line-height: 1.35;
+}
+.kb-goto .kb-ini {
+  width: 56px;
+  height: 56px;
+  font-size: 19px;
+}
+.kb-goto p {
+  margin: 0;
+}
+.kb-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 18px;
+  color: var(--cust-text-secondary);
+}
+.kb-id svg {
+  width: 24px;
+  height: 24px;
+  color: var(--kb-teal-deep);
+}
+.kb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+}
+.kb-done {
+  min-height: 68px;
+  padding: 0 44px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--cust-primary);
+  color: var(--cust-primary-text);
+  font-size: 24px;
+  font-weight: 700;
+}
+.kb-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  color: var(--cust-text-secondary);
+}
+.kb-dial {
+  position: relative;
+  flex: none;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+}
+.kb-dial svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.kb-dial circle {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.kb-dial-track {
+  stroke: var(--cust-border);
+}
+.kb-dial-arc {
+  stroke: var(--kb-teal);
+  transition: stroke-dashoffset 1s linear;
+}
+.kb-dial b {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--cust-text);
+}
+.kb-dial.is-big {
+  width: 128px;
+  height: 128px;
+}
+.kb-dial.is-big b {
+  font-size: 54px;
+  color: #fff;
+}
+.kb-finish .kiosk-rating {
+  margin-left: calc(var(--kb-gut) + 18px);
+  justify-items: start;
+}
+.kb-hidden {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.kb-hidden svg {
+  width: 17px;
+  height: 17px;
+  color: var(--kb-teal-deep);
+}
+
+/* ── Walked away: hidden at once ─────────────────────────── */
+.kb-away {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--kb-ink);
+  color: #fff;
+  text-align: center;
+}
+.kb-away-box {
+  max-width: 560px;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+.kb-away h1 {
+  margin: 0;
+  font-size: clamp(30px, 4.4vw, 50px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.kb-away p {
+  margin: 0;
+  font-size: 18px;
+  color: #b4bab5;
+}
+.kb-away .kb-dial-track {
+  stroke: #2a2f33;
+}
+.kb-away .kb-dial-arc {
+  stroke: var(--cust-primary);
+}
+.kb-still {
+  min-height: 72px;
+  margin-top: 8px;
+  padding: 0 44px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--cust-primary);
+  color: var(--cust-primary-text);
+  font-size: 24px;
+  font-weight: 700;
+}
+.kb-away .kb-small {
+  font-size: 15px;
+}
+
+/* ── The last screen: "How easy was this?" ───────────────── */
+.kiosk-rating {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.kr-ask {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--cust-text);
+}
+.kr-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.kr-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 0 22px 0 16px;
+  border-radius: 99px;
+  border: 2px solid var(--cust-border);
+  background: #fff;
+  color: var(--cust-text);
+  font-size: 18px;
+  font-weight: 600;
+  transition: border-color 150ms ease, background 150ms ease, opacity 150ms ease;
+}
+.kr-pick svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.kr-pick .kr-eye {
+  fill: currentColor;
+  stroke: none;
+}
+.kr-pick:hover {
+  border-color: var(--cust-text);
+}
+.kr-pick.is-easy svg {
+  color: #17806f;
+}
+.kr-pick.is-okay svg {
+  color: #8a6d00;
+}
+.kr-pick.is-hard svg {
+  color: #a3261b;
+}
+.kr-pick.is-on {
+  border-color: #08090a;
+  background: #08090a;
+  color: #fff;
+}
+.kr-pick.is-on svg {
+  color: var(--cust-primary);
+}
+.kr-pick:disabled {
+  opacity: 0.35;
+}
+
+/* "Cleared": shown over the next customer's welcome. */
+.kiosk-cleared {
+  position: fixed;
+  z-index: 30;
+  animation: kbRise 300ms ease both;
+}
+
+@keyframes kbRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes kbFill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes kbSlide {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+/* ── Narrower screens: the form opens over the thread ────── */
+@media (max-width: 959px) {
+  .kb-body.has-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kb-form {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    border-left: 0;
+    animation-name: kbRise;
+  }
+}
+@media (min-width: 960px) {
+  .kb-body.has-form {
+    grid-template-columns: minmax(0, 1fr) minmax(400px, 44%);
+  }
+}
+
+/* ── Phone width ─────────────────────────────────────────── */
+@media (max-width: 760px) {
+  .kb {
+    --kb-gut: 34px;
+    --kb-pad: 16px;
+  }
+  .kb-bar {
+    padding-inline: 14px;
+    gap: 10px;
+  }
+  .kb-bar .kiosk-bank small {
+    display: none;
+  }
+  .kb-right {
+    gap: 6px;
+  }
+  .kb-tool {
+    padding: 0 12px;
+  }
+  /* Assisa names "Form", so its word stays; the others show their icon (and their name to a screen reader). */
+  .kb-tool:not(.is-sure, .kb-form-tool) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .kb-tool.is-sure span {
+    white-space: normal;
+    max-width: 140px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  .kb-now {
+    display: none;
+  }
+  .kb-wline .tl-face {
+    width: 50px;
+    height: 50px;
+  }
+  .kb-wline .tl-you svg {
+    width: 40px;
+  }
+  .kb-start {
+    width: 100%;
+    justify-content: center;
+  }
+  .kb-welcome {
+    padding-bottom: 28px;
+  }
+  .kb-say {
+    column-gap: 12px;
+  }
+  .kb-who {
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .kb-say.is-now p {
+    font-size: 21px;
+  }
+  .kb-lines p {
+    font-size: 16px;
+  }
+  .kb-say.is-now small {
+    font-size: 15.5px;
+  }
+  .kb-tiles,
+  .kb-ref,
+  .kb-finish .kiosk-rating {
+    margin-left: 0;
+  }
+  .kb-tile {
+    min-height: 84px;
+    padding: 14px;
+  }
+  .kb-native {
+    font-size: 22px;
+  }
+  .kb-tiles-staff {
+    grid-template-columns: 1fr 1fr;
+  }
+  .kb-tiles-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kb-me {
+    max-width: 88%;
+    font-size: 17px;
+  }
+  .kb-chg {
+    width: 34px;
+    height: 34px;
+    margin-left: 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    justify-content: center;
+    background: #262a2e;
+  }
+  .kb-chg b {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .kb-ref {
+    padding: 20px 18px 22px;
+  }
+  .kb-finish .kb-col::before {
+    display: none;
+  }
+  .kb-goto {
+    font-size: 18px;
+  }
+  .kb-done {
+    flex: 1;
+  }
+  .kb .msg {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 480px) {
+  .kb-bar .kiosk-lang {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kb *,
+  .kb *::before,
+  .kb *::after,
+  .kiosk-cleared {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Design B's last screen: a ticket is longer than a reference */
+.kb-ref-no.is-ticket {
+  font-size: clamp(30px, 5vw, 58px);
+}

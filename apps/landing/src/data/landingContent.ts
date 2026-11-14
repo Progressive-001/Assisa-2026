@@ -101,12 +101,17 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'customers',
     q: 'Which languages does Assisa support?',
-    a: 'English comes first, and is validated in the pilot. Nigerian Pidgin, Yorùbá, Igbo and Hausa are planned; each goes live only after native speakers test it for listening, names, numbers, dates and understanding. Text, touch and staff help are always available.',
+    a: 'English comes first, and is validated in the pilot. Nigerian Pidgin is built and in testing: you can try it in the demo. Yorùbá, Igbo and Hausa are planned. Each language, Pidgin included, goes live only after native speakers test it for listening, names, numbers, dates and understanding. Text, touch and staff help are always available.',
   },
   {
     group: 'data',
     q: 'Is the customer’s voice recorded?',
     a: 'Assisa does not keep recordings. In the prototype, speech is sent to OpenAI to be turned into text before the text is redacted. For a pilot, voice is switched on only after your institution approves the speech provider, the cross-border data flow and its retention terms; until then, customers use text, touch or staff help.',
+  },
+  {
+    group: 'data',
+    q: 'Who are your sub-processors?',
+    a: 'The current list is on our security page and in the privacy notice, and we send it in writing as part of pilot due diligence. For a pilot it changes only with your approval.',
   },
   {
     group: 'pilot',

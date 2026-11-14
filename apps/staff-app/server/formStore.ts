@@ -30,6 +30,8 @@ export type FormRecord = {
   retiredAt?: number
   /** What reading the form used: the model, its cost in US dollars if priced, and whether it was practice. */
   reading: { model: string; dollars?: number; practice: boolean }
+  /** When the questions were last written in Pidgin (formPidgin.ts), and what it used. None: not yet. */
+  pidgin?: { at: number; model: string; dollars?: number; practice: boolean }
   /** The files read (names and sizes only). */
   files: { name: string; bytes: number }[]
 }

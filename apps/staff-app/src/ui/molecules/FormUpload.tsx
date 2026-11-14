@@ -16,6 +16,13 @@ const STEPS: { key: Step; label: string; after: Step[] }[] = [
 /** At most this many found spots are drawn on the page while it is read. */
 const SHOWN_SPOTS = 160
 
+/** What Assisa promises with every form: a few words each, the whole promise on hover. */
+const PROMISES = [
+  { short: 'Never asks for secrets', tip: 'PINs, passwords, card numbers, BVN and NIN are left for the customer to fill in by hand.', icon: <><rect x="5.5" y="10.5" width="13" height="9.5" rx="2" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></> },
+  { short: 'Private details stay private', tip: 'Phone and account numbers are said only by their last 4 digits; the email and address are never said aloud.', icon: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" /></> },
+  { short: 'You decide', tip: 'Nothing reaches a customer until you check the questions and publish the form.', icon: <path d="m5 12.5 4.5 4.5L19 7.5" /> },
+]
+
 type Busy = { name: string; started: number; done: Step[]; page?: string; spots?: Spot[] }
 
 // The upload box: drop a blank form (a PDF, a Word document, or photos of the pages), or choose it.
@@ -81,7 +88,7 @@ export default function FormUpload({ onRead }: { onRead: (record: FormRecord) =>
     const seconds = Math.max(0, Math.round((now - busy.started) / 1000))
     const state = (step: (typeof STEPS)[number]) => (busy.done.includes(step.key) ? 'is-done' : step.after.every((a) => busy.done.includes(a)) ? 'is-now' : '')
     return (
-      <section className="panel fm-reading" aria-live="polite">
+      <section className="fm-reading" aria-live="polite">
         <div className={`fm-scan${busy.page ? '' : ' is-empty'}`} aria-hidden="true">
           {busy.page && <img className="fm-scan-page" src={busy.page} alt="" />}
           {busy.spots && (
@@ -105,8 +112,8 @@ export default function FormUpload({ onRead }: { onRead: (record: FormRecord) =>
           <div className="fm-reading-head">
             <span className="fm-spinner" aria-hidden="true" />
             <div>
-              <h2>Assisa is reading your form</h2>
-              <p className="muted small">
+              <h2>Assisa is reading your form, front to back…</h2>
+              <p>
                 {busy.name} · <span className="fm-clock">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
               </p>
             </div>
@@ -119,16 +126,16 @@ export default function FormUpload({ onRead }: { onRead: (record: FormRecord) =>
               </li>
             ))}
           </ol>
-          <p className="small muted fm-scan-note">Usually about half a minute. You can stay on this page while it works.</p>
+          <p className="fm-scan-note">Up to a minute. You can stay on this page while it works.</p>
         </div>
       </section>
     )
   }
 
   return (
-    <section className="panel fm-upload">
+    <section className="fu" aria-label="Upload a blank form">
       <div
-        className={`fm-drop${over ? ' is-over' : ''}`}
+        className={`fu-drop${over ? ' is-over' : ''}`}
         onDragOver={(e) => {
           e.preventDefault()
           setOver(true)
@@ -136,14 +143,14 @@ export default function FormUpload({ onRead }: { onRead: (record: FormRecord) =>
         onDragLeave={() => setOver(false)}
         onDrop={dropped}
       >
-        <svg className="fm-drop-icon" viewBox="0 0 40 48" aria-hidden="true">
-          <path d="M6 2h20l12 12v30a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" strokeWidth="2" />
-          <path d="M26 2v12h12M11 24h18M11 30h18M11 36h11" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
-        <div className="fm-drop-text">
-          <h2>Upload a blank form</h2>
-          <p className="muted">A PDF, a Word document (.docx), or photos of each page. Assisa reads it front to back and works out every question to ask the customer.</p>
-        </div>
+        <span className="fu-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M7 3.5h7l4 4V20.5H7v-17ZM14 3.5V8h4" />
+            <path d="M12.5 17.5v-6M10 14l2.5-2.5L15 14" />
+          </svg>
+        </span>
+        <h2>Upload a blank form</h2>
+        <p className="fu-what">A PDF, a Word document or photos of each page (up to 6). Drop it here, or choose it.</p>
         <button type="button" className="primary" onClick={() => input.current?.click()}>Choose the form</button>
         <input
           ref={input}
@@ -156,10 +163,18 @@ export default function FormUpload({ onRead }: { onRead: (record: FormRecord) =>
             e.target.value = ''
           }}
         />
-        <p className="small muted fm-drop-or">or drop it here · up to 6 photos, one for each page</p>
+        <ul className="fu-promises" aria-label="What Assisa does with a form">
+          {PROMISES.map((p) => (
+            <li key={p.short} tabIndex={0} data-tip={p.tip}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">{p.icon}</svg>
+              {p.short}
+              <span className="sr-only">: {p.tip}</span>
+            </li>
+          ))}
+        </ul>
       </div>
       {error && (
-        <div className="alert alert-warn fm-error" role="alert">
+        <div className="fu-error" role="alert">
           <b>{error.message}</b>
           {error.problems.length > 0 && (
             <ul>
@@ -168,11 +183,6 @@ export default function FormUpload({ onRead }: { onRead: (record: FormRecord) =>
           )}
         </div>
       )}
-      <ul className="fm-promises" aria-label="What Assisa does with a form">
-        <li><b>Never asks for secrets.</b> PINs, passwords, card numbers, BVN and NIN are left for the customer to fill in by hand.</li>
-        <li><b>Keeps private details private.</b> Phone and account numbers are said only by their last 4 digits; the email and address are never said aloud.</li>
-        <li><b>You decide.</b> Nothing reaches a customer until you check the questions and publish the form.</li>
-      </ul>
     </section>
   )
 }

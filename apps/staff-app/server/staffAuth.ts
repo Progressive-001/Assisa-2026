@@ -5,6 +5,8 @@
 //   POST /api/staff/sign-out  → ends the session (on every copy of the server) and clears the cookie
 //   GET  /api/staff/me        → who is signed in (and restarts the idle clock), or 401
 //
+// Signing in counts as being on duty today (staffDuty.ts), except on the branch kiosk's tablet.
+//
 // Settings (Vercel's Environment Variables, or .env.local on a laptop):
 //   STAFF_ACCOUNTS          the accounts (see staffAccounts.ts; `npm run staff:add` writes it)
 //   ALLOWED_STAFF_DOMAINS   the bank's email domains, e.g. examplebank.com
@@ -89,10 +91,13 @@ function crossSite(req: IncomingMessage) {
 
 const noStore = (res: ServerResponse) => res.setHeader('Cache-Control', 'no-store')
 
-async function signIn(auth: StaffAuth, counters: Counters, req: IncomingMessage, res: ServerResponse) {
+/** Told of each sign-in (not the kiosk's): the staff member is on duty today (staffDuty.ts). */
+export type OnSignIn = (account: StaffAccount) => Promise<void>
+
+async function signIn(auth: StaffAuth, counters: Counters, req: IncomingMessage, res: ServerResponse, onSignIn?: OnSignIn) {
   if (!auth.ready) return json(res, 503, { error: NOT_READY })
   if (!/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) return json(res, 415, { error: 'Send JSON' })
-  let input: { email?: unknown; password?: unknown }
+  let input: { email?: unknown; password?: unknown; kiosk?: unknown }
   try {
     input = JSON.parse((await readBody(req, 4096)).toString('utf8') || '{}')
   } catch {
@@ -118,6 +123,8 @@ async function signIn(auth: StaffAuth, counters: Counters, req: IncomingMessage,
     console.info('[staff] sign-in refused')
     return json(res, 401, { error: MISMATCH })
   }
+  // Signing in on the kiosk's tablet isn't being at the desk.
+  if (input.kiosk !== true) await onSignIn?.(account).catch(() => console.warn('[staff] couldn’t note who is on duty'))
   const note = newSession(account.email, account.password)
   res.setHeader('Set-Cookie', sessionCookie(req, signSession(note, auth.secrets[0]), cookieSeconds(note)))
   console.info(`[staff] signed in (${account.role})`)
@@ -125,7 +132,7 @@ async function signIn(auth: StaffAuth, counters: Counters, req: IncomingMessage,
 }
 
 /** Handles /api/staff/sign-in, /sign-out and /me. False: not one of these (or demo sign-in). */
-export function handleStaffAuth(auth: StaffAuth | undefined, counters: Counters, url: string, req: IncomingMessage, res: ServerResponse): Promise<void> | false {
+export function handleStaffAuth(auth: StaffAuth | undefined, counters: Counters, url: string, req: IncomingMessage, res: ServerResponse, onSignIn?: OnSignIn): Promise<void> | false {
   if (url !== '/api/staff/sign-in' && url !== '/api/staff/sign-out' && url !== '/api/staff/me') return false
   return (async () => {
     noStore(res)
@@ -142,7 +149,7 @@ export function handleStaffAuth(auth: StaffAuth | undefined, counters: Counters,
     if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
     if (crossSite(req)) return json(res, 403, { error: 'Not allowed' })
     if (!auth) return json(res, 404, { error: 'Staff accounts are not set up on this server.' })
-    if (url === '/api/staff/sign-in') return signIn(auth, counters, req, res)
+    if (url === '/api/staff/sign-in') return signIn(auth, counters, req, res, onSignIn)
     // Signing out ends this session everywhere (it's remembered until it would have run out anyway).
     const who = await staffOf(auth, counters, req)
     if (who) await counters.add(endedKey(who.note.sid), Math.ceil(MAX_SESSION_MS / 1000))

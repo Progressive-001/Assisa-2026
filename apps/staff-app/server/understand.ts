@@ -31,6 +31,7 @@ type Context = {
   fields: FieldInfo[]
   /** The form's name, for any form other than the transaction complaint. */
   form?: string
+  language?: string
 }
 
 const INSTRUCTIONS = `You help Assisa, a digital assistant in a Nigerian bank branch, understand a customer who is filling in a transaction complaint form by talking or typing. Customers speak Nigerian English or Nigerian Pidgin, and speech-to-text can garble words, so read for meaning.
@@ -66,6 +67,7 @@ story: only if this message tells Assisa something about what happened. Then giv
 other_service: a short label for what they want ("renew a card") when intent is "other_service", otherwise null.
 
 reply: think about what the customer meant, the way a kind, sensible member of staff would. When the message is not simply an answer Assisa can take (they say "yes, I have it" without the value, ask a question, don't understand, are unsure, make small talk, or say something unexpected), write what Assisa should say next: one or two short, warm, plain sentences in Nigerian English that respond to what they said and lead back to the question being asked (end with that question, in simple words). Otherwise null.
+- Write it the way a person at the counter would say it aloud, in natural, correct, everyday wording. Use commas and full stops; never a dash ("—" or "–").
 - Use only facts in the context. Never invent bank rules, timelines, fees or outcomes, and never promise anything.
 - Never ask for or mention a PIN, password, OTP, BVN, NIN, card number or CVV. Never include numbers, links or email addresses.
 - Never say you have noted, recorded, saved, added or changed anything: Assisa says that herself, only once a value is accepted.
@@ -75,10 +77,11 @@ reply: think about what the customer meant, the way a kind, sensible member of s
 
 /** The instructions for the request's form: the complaint form's exactly as written, or the same
  *  with another form's name in place of the complaint. */
-export function instructionsFor(form?: string) {
+export function instructionsFor(form?: string, language?: string) {
+  const base = language === 'pcm' ? INSTRUCTIONS.replace('plain sentences in Nigerian English', 'plain sentences in simple, respectful Nigerian Pidgin (the customer chose Pidgin). Write it the way a respectful bank officer speaks it: "dey" before a feeling or state ("I dey happy", "e dey fine"), never English grammar words like "do you", "is" or "will" ("You get the reference?", "I don write am", "e go reach"), name what happened ("How much money dem comot for your account?"), "please" more than "abeg", never "una" for one person, no slang such as "oya", "omo" or "how far", and the usual spellings (dey, wey, wetin, comot, dem, make, say)') : INSTRUCTIONS
   const name = String(form ?? '').replace(/[^\p{L}\p{N} ,'’()/&-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 80)
-  if (!name) return INSTRUCTIONS
-  return INSTRUCTIONS.replace('filling in a transaction complaint form', `filling in the bank's "${name}" form`)
+  if (!name) return base
+  return base.replace('filling in a transaction complaint form', `filling in the bank's "${name}" form`)
     .replace("wants something that isn't a transaction complaint (card renewal, account opening, statement, PIN reset, loan...)", 'wants something this form does not cover')
     .replace("the bank's complaint form asks for it", "the bank's form asks for it")
 }
@@ -163,7 +166,7 @@ export async function understandMessage(key: string | undefined, model: string, 
   const context = body.context
   if (!text || !context?.fields?.length) return reply(res, 400, { error: 'Nothing to understand' })
   const input = JSON.stringify({ context, message: text })
-  const instructions = instructionsFor(context.form)
+  const instructions = instructionsFor(context.form, context.language)
   // Practice mode: spend nothing; the engine uses its own rules.
   if (mock) {
     onUsage?.(practiceUnderstanding(model, instructions.length + input.length))

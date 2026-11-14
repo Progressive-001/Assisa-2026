@@ -4,7 +4,8 @@
 //   GET    /api/requests            → { requests, storage }  your branch's requests, newest first
 //   POST   /api/requests            { request } → 201 { request }   a new request
 //   GET    /api/requests/:id        → { request }
-//   PATCH  /api/requests/:id        { change } → { request }   only the parts that changed
+//   PATCH  /api/requests/:id        { change } → { request }   only the parts that changed (never the
+//                                    case file: cases.ts is its only writer; audit lines are merged)
 //   DELETE /api/requests/:id        → { ok }   a draft only; its history stays
 //   GET    /api/requests/:id/audit  → { entries }  who did what, when (field names, never values)
 //
@@ -18,6 +19,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
 import { canSeeBranch, type StaffRole } from '../src/features/staff/access.ts'
+import { mergeAudit } from '../src/features/request/mergeAudit.ts'
+import type { AuditEvent } from '../src/types.ts'
 import { json, readBody } from './http.ts'
 import type { RequestStore, SavedRequest } from './requestStore.ts'
 
@@ -105,6 +108,33 @@ const valuesOf = (keys: Set<string>): Check => (v, at) => {
 }
 const STATUSES = ['draft', 'pending', 'submitted', 'rejected', 'failed', 'printed']
 
+/** After the form: what Assisa checked and did about a complaint (src/types.ts, CaseFile). Bounded:
+ *  a case has a handful of checks, and its facts are short. A card is kept by its last 4 digits only. */
+const CHECK_KINDS = ['account', 'statement', 'network', 'atm-log', 'duplicate', 'card', 'refund', 'ticket']
+const OUTCOMES = ['refund-ready', 'refunded', 'already-back', 'went-through', 'dispute-raised', 'card-blocked', 'not-found', 'with-staff']
+const last4: Check = (v, at) => (typeof v === 'string' && /^\d{4}$/.test(v) ? null : `${at} must be the last 4 digits`)
+const caseFile = shape(
+  {
+    ticket: text(60),
+    state: oneOf('checking', 'approval', 'done', 'staff'),
+    checks: list(24, shape({ kind: oneOf(...CHECK_KINDS), state: oneOf('checking', 'done', 'problem'), fact: text(400), at: number }, ['kind', 'state', 'at'])),
+    outcome: oneOf(...OUTCOMES),
+    txn: shape(
+      { id: text(80), amount: number, at: number, channel: text(60), to: text(120), toBank: text(80), sessionId: text(60), network: oneOf('credited', 'failed', 'failed-refunded', 'no-answer'), atm: text(60) },
+      ['id', 'amount', 'at', 'channel'],
+    ),
+    action: shape(
+      { kind: oneOf('refund', 'reverse-duplicate', 'block-card', 'dispute'), amount: number, byAssisa: flag, approvedBy: text(80), declinedBy: text(80), at: number, ref: text(80), card: last4 },
+      ['kind', 'byAssisa'],
+    ),
+    due: number,
+    reason: text(400),
+    startedAt: number,
+    doneAt: number,
+  },
+  ['state', 'checks', 'startedAt'],
+)
+
 /** Every part of a request that is saved, and what it may hold. `pending` (a message Assisa is still
  *  reading) is never saved. */
 const FIELDS: Record<string, Check> = {
@@ -117,7 +147,7 @@ const FIELDS: Record<string, Check> = {
   status: oneOf(...STATUSES),
   phase: oneOf('greet', 'name', 'identity', 'other', 'story', 'ask', 'staff', 'readback', 'correct', 'confirmed', 'closed'),
   asking: orNull(shape({ key: text(40), mode: oneOf('ask', 'check'), tries: number, fix: flag, resume: oneOf('story', 'name'), unsure: flag, prefill: text(200), misses: number }, ['key', 'mode'])),
-  chat: list(1000, shape({ id: number, from: oneOf('assistant', 'customer'), text: text(4000), at: number, readback: flag }, ['id', 'from', 'text', 'at'])),
+  chat: list(1000, shape({ id: number, from: oneOf('assistant', 'customer'), text: text(4000), at: number, readback: flag, caseCard: flag }, ['id', 'from', 'text', 'at'])),
   otherService: text(400),
   staffChecks: list(50, shape({ key: text(40), said: text(400), at: number }, ['key', 'at'])),
   notice: orNull(shape({ choice: oneOf('voice-or-text', 'text-touch', 'staff-assisted'), at: number }, ['choice', 'at'])),
@@ -132,6 +162,11 @@ const FIELDS: Record<string, Check> = {
   version: number,
   confirmedVersion: orNull(number),
   handoff: oneOf('sandbox', 'print'),
+  /** The language Assisa speaks in this conversation: English, or Nigerian Pidgin. */
+  language: oneOf('en', 'pcm'),
+  /** Filled in at the branch kiosk, and the staff member the customer chose. */
+  channel: oneOf('kiosk'),
+  assignedTo: text(80),
   idempotencyKey: text(100),
   reference: text(120),
   referenceSource: oneOf('sandbox', 'staff'),
@@ -139,10 +174,12 @@ const FIELDS: Record<string, Check> = {
   audit: list(3000, shape({ at: number, actor: text(80), action: text(200), detail: text(1000) }, ['at', 'actor', 'action'])),
   /** A synthetic example request (local use without storage). */
   example: flag,
+  /** After the customer confirmed a complaint: what Assisa checked and did about it. */
+  caseFile,
 }
 const REQUIRED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'status', 'phase', 'asking', 'chat', 'notice', 'identity', 'narrative', 'quarantined', 'values', 'version', 'confirmedVersion', 'handoff', 'idempotencyKey', 'audit']
 /** Set when the request is started, never changed after. */
-const FIXED = new Set(['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'idempotencyKey', 'example'])
+const FIXED = new Set(['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'idempotencyKey', 'example', 'channel'])
 /** May be cleared by a change (sent as null). The others that allow null keep it as a value. */
 const CLEARABLE = new Set(['otherService', 'staffChecks', 'unclearHeard', 'reference', 'referenceSource', 'reason'])
 
@@ -174,11 +211,15 @@ export function checkChange(body: unknown, details: Set<string> = FIELD_KEYS): C
   return { ok: true, value: body }
 }
 
-/** Apply a checked change. */
+/** Apply a checked change. The case file is never changed by a save (only cases.ts writes it), and
+ *  the audit trail is merged, not replaced: a line the server added (a decision made elsewhere) stays
+ *  even when the screen saving hadn't seen it yet. */
 export function applyChange(request: SavedRequest, change: Record<string, unknown>): SavedRequest {
   const next: SavedRequest = { ...request }
   for (const [key, value] of Object.entries(change)) {
-    if (value === null && CLEARABLE.has(key)) delete next[key]
+    if (key === 'caseFile') continue
+    if (key === 'audit') next.audit = mergeAudit(value as AuditEvent[], Array.isArray(request.audit) ? (request.audit as AuditEvent[]) : [])
+    else if (value === null && CLEARABLE.has(key)) delete next[key]
     else next[key] = value
   }
   return next
@@ -259,7 +300,10 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         if (!keys) return json(res, 400, { error: 'This form isn’t published' })
         const checked = checkNew(draft, keys)
         if (!checked.ok) return json(res, 400, { error: checked.error })
-        const request = checked.value
+        // The case file has one writer, the server (cases.ts, after its own checks at the bank): a
+        // new request never arrives with one, whatever the browser sends. Without this, a request
+        // could be saved with "a refund prepared" already in it, and then approved.
+        const { caseFile: _never, ...request } = checked.value as SavedRequest & { caseFile?: unknown }
         if (!sees(request.branch)) return json(res, 403, { error: 'Requests can only be started for your own branch' })
         if (request.example) return json(res, 400, { error: 'Example requests can’t be saved' })
         if (await store.get(request.id)) return json(res, 409, { error: 'A request with this ID already exists' })

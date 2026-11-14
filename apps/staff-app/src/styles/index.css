@@ -3,9 +3,10 @@
    One acid-lime primary action per view. Status is always word + colour.
 
    base/     themes, basics, buttons
-   console/  the staff console: shell, tables, inputs, smaller screens, Compare voices
+   console/  the staff console: shell (rail, top bar), dashboard, tables, inputs, smaller screens, Compare voices
    request/  an assisted request: the conversation, the live form, the printout
-   guest/    the "Try the demo" space
+   guest/    "Try the demo": the end, the feedback, the onboarding
+   kiosk/    the branch kiosk on the banking hall wall
 
    Keep the order below: later files build on, and sometimes override, earlier ones.
    Run `npm run format:css` from the repo root after editing. */
@@ -16,13 +17,26 @@
 @import "./console/shell.css"; /* Shell, panels, badges, table, inputs, alerts, request detail */
 @import "./console/saved.css"; /* Saving requests, loading shimmer, examples, a request's history */
 @import "./console/forms.css"; /* Forms: upload a blank form, check it, publish */
+@import "./console/desk.css"; /* Kiosk forms at the desk: the two steps, On duty */
+@import "./console/dashboard.css"; /* The dashboard: the hero with Assisa live, Needs you, the layout */
+@import "./console/workspace.css"; /* The dashboard: Assisa's live workspace, her runs and the bank's systems */
+@import "./console/pulse.css"; /* The dashboard: today's impact, the hour chart, what Assisa did today */
 @import "./request/conversation.css"; /* The conversation and the staff panel */
 @import "./request/complaint-form.css"; /* The bank complaint form, live on screen */
 @import "./request/print-sheet.css"; /* The printable A4 form */
-@import "./console/responsive.css"; /* Smaller screens */
+@import "./request/case.css"; /* After the form: the customer's case card and the staff member's case panel */
+@import "./console/approvals.css"; /* The decision bar, the phone approval page, folded sections */
+@import "./console/responsive.css"; /* Smaller screens: the rail becomes a tab bar on a phone */
 @import "./console/compare-voices.css"; /* Button arrows and Compare voices */
+@import "./console/inbox.css"; /* The requests list: led by the customer, its views and search */
+@import "./request/request-page.css"; /* A request's page, the decision bar's look, the desk's steps, its details */
 @import "./guest/layout.css"; /* Demo top bar, chat beside the form, end of demo */
 @import "./guest/welcome.css"; /* Welcome, Plan a trial, dropdowns */
 @import "./guest/small-screens.css"; /* Phones, scroll rails, desktop fit */
 @import "./guest/extras.css"; /* Form side, tap-to-try, what staff see, staff passcode */
 @import "./guest/feedback.css"; /* Feedback after the demo */
+@import "./kiosk/kiosk.css"; /* The branch kiosk: customers on their own */
+@import "./kiosk/kiosk-b.css"; /* The kiosk's conversation (Design B), and the rating */
+@import "./kiosk/kiosk-voice.css"; /* The kiosk's one-tap start, and Assisa reading each screen aloud */
+@import "./kiosk/kiosk-demo.css"; /* "Try the demo": the kiosk in demo mode, and the bank's side */
+@import "./kiosk/kiosk-welcome.css"; /* The kiosk's welcome: her hello, and the form filling in beside it */

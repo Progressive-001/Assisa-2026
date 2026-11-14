@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from 'react'
 import { registerForms } from '../../data/forms'
 import type { Staff, Workflow } from '../../types'
-import { guestHeaders } from '../guest/guest'
+import { guestHeaders, isGuest } from '../guest/guest'
 import type { Layout } from './layout'
 import type { LeftOut, FormEdit } from './normalise'
 
@@ -22,6 +22,7 @@ export type FormRecord = {
   publishedBy?: { id: string; name: string }
   retiredAt?: number
   reading: { model: string; dollars?: number; practice: boolean }
+  pidgin?: { at: number; model: string; dollars?: number; practice: boolean }
   files: { name: string; bytes: number }[]
 }
 
@@ -77,6 +78,7 @@ export function useForms(): State {
       return () => listeners.delete(l)
     },
     () => state,
+    () => state,
   )
 }
 
@@ -104,7 +106,8 @@ export function pageUrl(staff: Staff, formId: string, n: number): Promise<string
   const key = `${formId}:${n}`
   let url = pageUrls.get(key)
   if (!url) {
-    url = fetch(`/api/forms/${encodeURIComponent(formId)}/pages/${n}`, { headers: headers(staff) })
+    // "Try the demo" has no staff sign-in: its forms' pages come from the public list (server/demoForms.ts).
+    url = (isGuest() ? fetch(`/api/demo/forms/${encodeURIComponent(formId)}/pages/${n}`) : fetch(`/api/forms/${encodeURIComponent(formId)}/pages/${n}`, { headers: headers(staff) }))
       .then((res) => (res.ok ? res.blob() : Promise.reject(new FormsError(res.status, 'The page couldn’t be loaded'))))
       .then((blob) => URL.createObjectURL(blob))
     // A failed load is tried again next time.
@@ -146,6 +149,44 @@ export async function editForm(staff: Staff, id: string, edit: FormEdit): Promis
   const got = await call<{ form: FormRecord }>(staff, `/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ edit }) })
   upsert(got.form)
   return got.form
+}
+
+// ── The questions in Pidgin ──
+// Written once a form is read, while staff look over the English: never in the way. What is
+// happening for each form is kept for the session, so a failed try isn't started again by itself.
+
+export type PidginStatus = { state: 'writing' } | { state: 'failed'; message: string }
+let pidgin: Record<string, PidginStatus> = {}
+const pidginListeners = new Set<() => void>()
+const setPidgin = (id: string, status: PidginStatus | undefined) => {
+  pidgin = { ...pidgin }
+  if (status) pidgin[id] = status
+  else delete pidgin[id]
+  for (const l of pidginListeners) l()
+}
+
+/** Whether a form's questions are being written in Pidgin, or that didn't work. */
+export function usePidginStatus(id: string): PidginStatus | undefined {
+  return useSyncExternalStore(
+    (l) => {
+      pidginListeners.add(l)
+      return () => pidginListeners.delete(l)
+    },
+    () => pidgin[id],
+  )
+}
+
+/** Have the draft's questions still without Pidgin written in Pidgin. */
+export async function writePidgin(staff: Staff, id: string): Promise<void> {
+  if (pidgin[id]?.state === 'writing') return
+  setPidgin(id, { state: 'writing' })
+  try {
+    const got = await call<{ form: FormRecord }>(staff, `/${encodeURIComponent(id)}/pidgin`, { method: 'POST', body: '{}' })
+    upsert(got.form)
+    setPidgin(id, undefined)
+  } catch (e) {
+    setPidgin(id, { state: 'failed', message: e instanceof FormsError ? e.message : 'The questions couldn’t be written in Pidgin just now. Please try again.' })
+  }
 }
 
 export async function publishForm(staff: Staff, id: string): Promise<FormRecord> {

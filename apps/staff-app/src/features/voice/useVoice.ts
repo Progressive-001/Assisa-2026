@@ -10,13 +10,16 @@ import { loadWhisper, transcribe, whisperStatus } from './stt/whisperClient'
 import { pronunciationGuide } from '../language/nigerian'
 import { styleFor } from './tone'
 import { canUse, playSpeech, prepareSpeech, probeVoice, voiceState, type Provider } from './tts/cloudTts'
+import { clipId } from './tts/clipId'
+import { isShipped } from './tts/shipped'
 import { stopPlayback } from './tts/player'
+import { canBrowserSpeak, freeVoiceSpeaking, speakFree, stopFreeVoice } from './tts/browserVoice'
 import type { VoiceSettings } from './types'
 
 // One hook for the assistant's voice and ears.
-// - Speaking: the chosen cloud voice (OpenAI or Gemini). There is no fallback voice: if it can't speak
-//   (not set up, offline, no credit or allowance left), the message is simply shown as text, and the
-//   chat says why.
+// - Speaking: the chosen cloud voice (OpenAI or Gemini); if it can't speak (not set up, offline, no
+//   credit or allowance left), the other one if it can, else the free voice (the browser's own: in
+//   Edge, Microsoft's Nigerian voices). Only with no voice at all is a message shown as text alone.
 // - Listening: OpenAI (accurate), the browser's speech service, or Whisper (private, on this laptop).
 
 export const canSpeak = typeof window !== 'undefined' && typeof AudioContext !== 'undefined'
@@ -32,7 +35,8 @@ const CHARS_PER_SECOND = 14
 
 /** Options for one message. `keep`: it holds no personal details, so its audio may be kept on this laptop.
  *  `names`: the customer's name, so the voice says it the Nigerian way. */
-export type SpeakOptions = { keep?: boolean; names?: string[] }
+/** `language`: the conversation's, so a Pidgin line is said with a Pidgin accent. */
+export type SpeakOptions = { keep?: boolean; names?: string[]; language?: 'en' | 'pcm' }
 
 /** What the customer is about to say: listening waits longer for spelled details and is primed for them. */
 export type ListenOptions = { expect: string; patient: boolean; names: string[]; topic?: 'complaint' | 'form' }
@@ -48,6 +52,8 @@ export type OnHeard = (text: string, heard?: Heard) => void
 const cleanTranscript = (text: string) => text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
 
 const voiceFor = (s: VoiceSettings, p: Provider) => (p === 'openai' ? s.openaiVoice : s.geminiVoice)
+/** The voice service the shipped recordings were made with (public/voice, scripts/record-voice.mjs). */
+const SHIPPED_IN: Provider = 'openai'
 
 /** What the customer sees when listening can't work just now. Why (a provider, credit, a limit) is
  *  for staff only, in the staff panel: it's not the customer's concern. */
@@ -71,10 +77,13 @@ export function useVoice() {
   const run = useRef(0) // bumps on every new speech or stop, so stale audio is ignored
   const pendingDone = useRef<(() => void) | null>(null) // the current speech's "finished" callback
   const stopEars = useRef<(() => void) | null>(null)
+  /** The microphone opened to let the customer cut in while Assisa talks (listenAlong). */
+  const alongEars = useRef<(() => void) | null>(null)
 
   const hush = useCallback(() => {
     run.current++
     stopPlayback()
+    stopFreeVoice()
     setSpeaking(false)
     // Whoever was waiting for this speech to end gets told now, so nothing stays stuck.
     const done = pendingDone.current
@@ -109,15 +118,36 @@ export function useVoice() {
       if (voiceState.get().configured === null) await probeVoice()
       if (run.current !== token) return
       const settings = getVoiceSettings()
-      if (!canUse(settings.provider)) return finished() // shown as text only
+      const said = speakable(text)
+
+      // The free voice: the browser's own. It plays outside this page, where the microphone's echo
+      // cancelling can't take it out, so the customer can't cut in on it: listening waits until she
+      // has finished her line.
+      const free = async () => {
+        if (!canBrowserSpeak) return finished() // shown as text only
+        if (alongEars.current && alongEars.current === stopEars.current) stopEars.current()
+        const result = await speakFree(said, () => run.current === token, begin)
+        if (result !== 'stopped') finished()
+      }
+
+      // The chosen voice, or the other cloud voice if only that one can speak now.
+      let provider: Provider | undefined = canUse(settings.provider) ? settings.provider : (['openai', 'gemini'] as const).find(canUse)
+      const pronounce = pronunciationGuide(text, options.names ?? [])
+      const language = options.language === 'pcm' ? 'pcm' : ''
+      // No cloud voice just now (not set up, out of credit, resting): a line that ships as a recording
+      // (the welcome) is still said in her own voice, from its file.
+      if (!provider && options.keep && (await isShipped(clipId(SHIPPED_IN, voiceFor(settings, SHIPPED_IN), styleFor(text), pronounce, language, said)))) provider = SHIPPED_IN
+      if (run.current !== token) return
+      if (!provider) return free()
+      const voice = provider
 
       // One clip per message, so the voice can carry its feeling across the whole message.
-      const said = speakable(text)
-      const get = () => prepareSpeech(settings.provider, said, styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []))
+      const get = () => prepareSpeech(voice, said, styleFor(text), voiceFor(settings, voice), !!options.keep, pronounce, language)
       const play = () => playSpeech(get(), () => run.current === token, begin, START_WAIT_MS, said.length / CHARS_PER_SECOND)
       let result = await play()
-      // A dropped connection: try once more before showing it as text only (never skip a line lightly).
-      if (result === 'failed' && run.current === token && !started && canUse(settings.provider)) result = await play()
+      // A dropped connection: try once more, then hand the line to the free voice (never skip a line lightly).
+      if (result === 'failed' && run.current === token && !started && canUse(voice)) result = await play()
+      if (result === 'failed' && run.current === token && !started) return free()
       if (result !== 'stopped') finished()
     },
     [hush],
@@ -127,7 +157,7 @@ export function useVoice() {
   const prepare = useCallback((text: string, options: SpeakOptions = {}) => {
     const settings = getVoiceSettings()
     if (!canUse(settings.provider)) return
-    prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []))
+    prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []), options.language === 'pcm' ? 'pcm' : '')
   }, [])
 
   const stop = useCallback(() => stopEars.current?.(), [])
@@ -153,7 +183,7 @@ export function useVoice() {
 
   /** Record one answer from the microphone, then turn it into text with `toText`. */
   const listenRecorded = useCallback(
-    (onFinal: OnHeard, toText: (audio: Float32Array) => Promise<string>, onUnavailable?: (why: ListeningUnavailable['why']) => void, patient = false, along?: Along) => {
+    (onFinal: OnHeard, toText: (audio: Float32Array) => Promise<string>, onUnavailable?: (why: ListeningUnavailable['why']) => void, patient = false, along?: Along, onQuiet?: () => void) => {
       // Spelled details (emails, digits) come with pauses: wait longer before deciding the customer has finished.
       const recording = recordAnswer({
         onSpeechStart: () => {
@@ -173,7 +203,8 @@ export function useVoice() {
         .then(async (turn) => {
           setHearing(false)
           if (stopEars.current === recording.stop) stopEars.current = null
-          if (!turn) return along?.onNothing?.()
+          // Nobody spoke: say so (the chat decides whether to listen on, or rest).
+          if (!turn) return along?.onNothing ? along.onNothing() : onQuiet?.()
           setInterim(UNDERSTANDING)
           const text = cleanTranscript(await toText(turn.audio))
           if (text) {
@@ -189,6 +220,10 @@ export function useVoice() {
         })
         .catch((e: unknown) => {
           setHearing(false)
+          // The recording never started, or broke (no microphone, or not allowed): nothing is
+          // listening any more. Without this, "listening" stayed on for good, with a "Listening…"
+          // bubble left on the screen.
+          if (stopEars.current === recording.stop) stopEars.current = null
           if (e instanceof ListeningUnavailable && onUnavailable) return onUnavailable(e.why)
           setError('Microphone access is blocked, or the recording failed. Allow the microphone, or type instead.')
         })
@@ -223,7 +258,7 @@ export function useVoice() {
   const listenAlong = useCallback(
     (onFinal: OnHeard, hint: ListenOptions, along: Along) => {
       const toText = recordedListening(hint)
-      if (!toText || stopEars.current) return false
+      if (!toText || stopEars.current || freeVoiceSpeaking()) return false
       setError(null)
       setInterim('')
       listenRecorded(
@@ -236,6 +271,7 @@ export function useVoice() {
         hint.patient,
         along,
       )
+      alongEars.current = stopEars.current
       return true
     },
     [listenRecorded, recordedListening],
@@ -244,8 +280,9 @@ export function useVoice() {
   /** The microphone is open (listening, or waiting for the customer to cut in). */
   const earsOpen = useCallback(() => !!stopEars.current, [])
 
+  /** Listen for one answer. `onQuiet`: nobody spoke before listening gave up (recorded listening). */
   const listen = useCallback(
-    (onFinal: OnHeard, hint?: ListenOptions) => {
+    (onFinal: OnHeard, hint?: ListenOptions, onQuiet?: () => void) => {
       hush() // never listen to ourselves
       stopEars.current?.()
       setError(null)
@@ -263,6 +300,8 @@ export function useVoice() {
               setError(listeningPaused(why))
             },
             !!hint?.patient,
+            undefined,
+            onQuiet,
           )
         }
         // Not set up: the browser's listening instead.
@@ -282,7 +321,7 @@ export function useVoice() {
         )
         return
       }
-      listenRecorded(onFinal, transcribe, undefined, !!hint?.patient)
+      listenRecorded(onFinal, transcribe, undefined, !!hint?.patient, undefined, onQuiet)
     },
     [hush, listenBrowser, listenRecorded],
   )
@@ -292,6 +331,7 @@ export function useVoice() {
     () => () => {
       run.current++
       stopPlayback()
+      stopFreeVoice()
       stopEars.current?.()
     },
     [],

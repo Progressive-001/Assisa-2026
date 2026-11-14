@@ -1,0 +1,184 @@
+/* The kiosk: one tap to start (in English or Pidgin), and Assisa reading each screen aloud. The
+   choice she is saying lights up as she says it. Also here: the sound button in the top bar. */
+
+.kiosk {
+  --kv-ink: #08090a;
+  --kv-teal: #2bb5a3;
+  --kv-teal-deep: #17806f;
+  --kv-teal-wash: #f1faf8;
+}
+
+/* ── The welcome: the languages still to come ────────────── */
+.kb-wsoon {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  font-size: 15px;
+  color: var(--cust-text-secondary);
+}
+.kb-wsoon span {
+  padding: 3px 9px;
+  border-radius: 99px;
+  border: 1px dashed var(--cust-border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ── The welcome: her hello, then one way to start, in the language on screen ── */
+.kb-starts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+/* The start comes in with its language (the words change, the button stays where it is). */
+.kb-start {
+  animation: kbStartIn 320ms ease both;
+}
+@keyframes kbStartIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* The languages: one short switch, the one on screen marked. A tap keeps the screen in it. */
+.kb-langs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--cust-border);
+  background: var(--cust-surface);
+}
+.kb-lang {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--cust-text-secondary);
+  font-size: 16px;
+  font-weight: 600;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.kb-lang:hover {
+  color: var(--cust-text);
+}
+.kb-lang.is-on {
+  background: var(--kb-ink);
+  color: var(--cust-primary);
+}
+
+/* ── The choice she is saying now ────────────────────────── */
+.kb-tile.is-said,
+.kr-pick.is-said {
+  border-color: var(--kv-teal-deep);
+  background: var(--kv-teal-wash);
+  box-shadow: 0 0 0 4px rgba(43, 181, 163, 0.22);
+}
+/* A small sound mark in the corner: "this one". */
+.kb-tile.is-said::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--kv-teal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M3 9v6h4l5 5V4L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Z'/%3E%3C/svg%3E") center / 14px no-repeat;
+  animation: kvPulse 1.2s ease-in-out infinite;
+}
+
+/* ── The sound, in the top bar ───────────────────────────── */
+.kiosk-sound {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--cust-border);
+  background: #fff;
+  color: var(--cust-text);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.kiosk-sound svg {
+  width: 20px;
+  height: 20px;
+}
+.kiosk-sound:hover {
+  border-color: var(--cust-text);
+}
+.kiosk-sound.is-off {
+  border-style: dashed;
+  color: var(--cust-text-secondary);
+}
+.kiosk-sound[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  top: calc(100% + 8px);
+  width: max-content;
+  max-width: 260px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: normal;
+  text-align: left;
+  color: #fff;
+  background: var(--kv-ink);
+  opacity: 0;
+  translate: 0 -4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.kiosk-sound[data-tip]:hover::after,
+.kiosk-sound[data-tip]:focus-visible::after {
+  opacity: 1;
+  translate: 0 0;
+}
+.kiosk-sound + .kiosk-staff {
+  margin-left: 4px;
+}
+
+@keyframes kvPulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+@media (max-width: 760px) {
+  .kb-starts {
+    width: 100%;
+  }
+  /* The icon only (its name is read out, and shows on hover). */
+  .kiosk-sound span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .kiosk-sound {
+    padding: 0 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kb-tile.is-said::after {
+    animation: none;
+  }
+  .kb-start {
+    animation: none;
+  }
+  .kb-lang {
+    transition: none;
+  }
+}

@@ -43,7 +43,13 @@ export type FieldDef = {
   when?: { key: string; is: string }
   /** Where it is written on the real form (an uploaded form kept as page images). */
   place?: Place
+  /** An uploaded form's question in Nigerian Pidgin, for a conversation in Pidgin (written after the
+   *  form is read, checked by staff). Missing: the English wording is used. */
+  pcm?: FieldWording
 }
+
+/** How a question is put: the question, simpler words, and what to say after "yes, I have it". */
+export type FieldWording = { question?: string; simpler?: string; askFor?: string }
 
 /** A box on a page of the real form, as fractions of the page's width and height from its top left. */
 export type Box = { x: number; y: number; w: number; h: number }
@@ -142,7 +148,9 @@ export type Asking = { key: string; mode: 'ask' | 'check'; tries?: number; fix?:
   /** How many times the customer has said the value read back to them was wrong. */
   misses?: number
   /** Asked what goes in the space beside this chosen option ("Others (Specify)"). */
-  detail?: string }
+  detail?: string
+  /** This detail's answer doesn't fit these details' answers: asked which one is right. */
+  clash?: string[] }
 
 export type ChatMessage = {
   id: number
@@ -151,6 +159,89 @@ export type ChatMessage = {
   at: number
   /** The read-back card. */
   readback?: boolean
+  /** The case card: what Assisa is checking and doing about the complaint, live (request.caseFile). */
+  caseCard?: boolean
+}
+
+// ── After the form: Assisa looks into the complaint, like a customer care representative ─────────
+// She checks the bank's systems, works out what went wrong, does what the bank lets her do alone,
+// and prepares the rest for a staff member to approve. features/resolve/ does it; in the demo the
+// bank's systems are a pretend bank with made-up accounts (features/bank/pretendBank.ts).
+
+/** What the payment network (NIBSS) says about a transfer. */
+export type NetworkStatus = 'credited' | 'failed' | 'failed-refunded' | 'no-answer'
+
+/** One thing Assisa checks or does in the bank's systems, in order. */
+export type CaseCheckKind = 'account' | 'statement' | 'network' | 'atm-log' | 'duplicate' | 'card' | 'refund' | 'ticket'
+
+export type CaseCheck = {
+  kind: CaseCheckKind
+  /** `checking` while it runs; `problem` when it found something wrong or couldn't be done. */
+  state: 'checking' | 'done' | 'problem'
+  /** For staff: the plain fact found ("NIBSS: not credited (response 91)"). Never a full account number. */
+  fact?: string
+  at: number
+}
+
+/** How the complaint ends, as far as Assisa can take it. */
+export type CaseOutcome =
+  /** A refund is prepared: a staff member approves it (failed transfer, ATM that didn't pay). */
+  | 'refund-ready'
+  /** The money is back in the customer's account (approved by staff, or reversed by Assisa alone). */
+  | 'refunded'
+  /** The bank's system had already given it back before the customer came in. */
+  | 'already-back'
+  /** The payment network says the other bank received it: its session ID, for the person's bank. */
+  | 'went-through'
+  /** No clear answer from the other bank: Assisa asked them, and the answer comes by the due time. */
+  | 'dispute-raised'
+  /** A debit the customer doesn't recognise: Assisa blocked the card at once; the fraud team looks into it. */
+  | 'card-blocked'
+  /** No matching transaction on the statement: a staff member takes over. */
+  | 'not-found'
+  /** Anything else Assisa can't do, or the staff member chose to handle it: a staff member takes over. */
+  | 'with-staff'
+
+export type CaseFile = {
+  /** The complaint's ticket in the bank's complaints system (pretend: "CMP-…"). The customer's reference. */
+  ticket?: string
+  /** checking → approval (a staff member must approve the money move) → done; or staff (a person takes over). */
+  state: 'checking' | 'approval' | 'done' | 'staff'
+  checks: CaseCheck[]
+  outcome?: CaseOutcome
+  /** The transaction Assisa found on the statement. */
+  txn?: {
+    id: string
+    amount: number
+    at: number
+    channel: string
+    /** Who it was sent to, or the shop, as the statement names them. */
+    to?: string
+    toBank?: string
+    sessionId?: string
+    network?: NetworkStatus
+    atm?: string
+  }
+  /** What Assisa did, or prepared for a staff member to approve. */
+  action?: {
+    kind: 'refund' | 'reverse-duplicate' | 'block-card' | 'dispute'
+    amount?: number
+    /** Done by Assisa alone, as the bank's rules allow (features/resolve/policy.ts). */
+    byAssisa: boolean
+    approvedBy?: string
+    declinedBy?: string
+    at?: number
+    /** The bank system's reference for the refund or reversal. */
+    ref?: string
+    /** The card's last 4 digits, for a blocked card. */
+    card?: string
+  }
+  /** When the customer can expect the outcome (ms since epoch), by the bank's own service times. */
+  due?: number
+  /** For staff: why a person takes over. */
+  reason?: string
+  startedAt: number
+  doneAt?: number
 }
 
 export type Staff = {
@@ -169,6 +260,13 @@ export type AssistedRequest = {
   /** Assisa's own draft ID. Never shown as, or mistaken for, a bank reference. */
   id: string
   workflowId: string
+  /** The language Assisa speaks in this conversation: English (default) or Nigerian Pidgin. */
+  language?: 'en' | 'pcm'
+  /** Filled in by the customer alone at the branch kiosk (no staff beside them): the bank's ID check
+   *  happens at the desk afterwards. Absent: with a staff member, in the console. */
+  channel?: 'kiosk'
+  /** At the kiosk: the staff member the customer chose to attend to them (their form goes to them). */
+  assignedTo?: string
   branch: string
   staffName: string
   createdAt: number
@@ -216,4 +314,6 @@ export type AssistedRequest = {
   audit: AuditEvent[]
   /** A synthetic example (local use, nothing saved yet): shown as an example, never changed. */
   example?: boolean
+  /** After the customer confirmed a complaint: what Assisa checked and did about it (features/resolve). */
+  caseFile?: CaseFile
 }

@@ -1,99 +1,14 @@
 /* Smaller screens: the progress moves under the top bar; chat and form become tabs */
-@media (max-width: 1100px) {
-  .guest-top {
-    grid-template-columns: 1fr auto;
-  }
-  .guest-steps {
-    grid-column: 1/-1;
-    grid-row: 2;
-    justify-content: flex-start;
-  }
-}
 @media (max-width: 900px) {
   .guest {
     padding: 12px 12px 28px;
-  }
-  .guest-top {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .guest-limits {
-    justify-content: space-between;
-  }
-  .guest-steps li {
-    padding: 4px 6px;
-    font-size: 12px;
-  }
-  .guest-steps li + li::before {
-    width: 8px;
-  }
-  .guest-tabs {
-    display: flex;
-    gap: 6px;
-    margin-bottom: 10px;
-    background: var(--color-carbon);
-    border-radius: var(--radius-pills);
-    box-shadow: var(--shadow-lift);
-    padding: 4px;
-  }
-  .guest-tabs button {
-    flex: 1;
-    padding: 9px 10px;
-    border-radius: var(--radius-pills);
-    color: var(--color-fog);
-    font-size: 14px;
-  }
-  .guest-tabs .is-on {
-    background: var(--color-obsidian);
-    color: var(--color-bone);
-  }
-  .gt-badge {
-    display: inline-grid;
-    place-items: center;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 10px;
-    background: var(--color-acid-lime);
-    color: var(--color-acid-lime-text);
-    font-size: 11px;
-    font-weight: 590;
-    margin-left: 4px;
-  }
-  .guest-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .guest-body.show-chat .guest-form-wrap,
-  .guest-body.show-form .guest-chat {
-    display: none;
-  }
-  .guest-form-wrap {
-    position: static;
-  }
-  .guest-form {
-    max-height: none;
-    padding-right: 0;
   }
   .guest .chat {
     height: 70vh;
     height: min(70vh, calc(100dvh - 24px));
     min-height: 420px;
   }
-  .guest-role.in-chat {
-    display: block;
-  }
-  .guest-role.in-form {
-    display: none;
-  }
   /* Phones: a shorter situation card, so the chat is reached sooner. */
-  .guest-role .gr-tip {
-    display: none;
-  }
-  .guest-role.is-later > p,
-  .guest-role.is-later > .gr-try {
-    display: none;
-  }
-  .choices-2,
   .onboard-wrap,
   .ob-row {
     grid-template-columns: 1fr;
@@ -120,13 +35,6 @@
   .ge-stats dd {
     font-size: 22px;
   }
-  .guest-endbar {
-    left: 12px;
-    right: 12px;
-    transform: none;
-    justify-content: space-between;
-    animation: none;
-  }
 }
 @keyframes geSheet {
   from {
@@ -140,7 +48,6 @@
   .cf-live .cf-pop,
   .ge-overlay,
   .ge-card,
-  .guest-endbar,
   .cf-box.is-filling .cf-value,
   .cf-box.is-filling .cf-ticks,
   .msg-live.is-reading {
@@ -151,12 +58,8 @@
     stroke-dashoffset: 0;
   }
   .choice,
-  .choice .arrow-icon,
-  .ss-paper {
+  .choice .arrow-icon {
     transition: none;
-  }
-  .start-step {
-    animation: none;
   }
 }
 
@@ -259,38 +162,3 @@
 
 /* Desktop: the demo fits the screen (no page scrollbar); the conversation and the form column
    scroll inside it. Short or narrow screens keep the normal page scroll. */
-@media (min-width: 901px) and (min-height: 620px) {
-  .guest.is-playing {
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    padding-bottom: 16px;
-  }
-  .guest.is-playing .guest-body {
-    flex: 1;
-    min-height: 0;
-    align-items: stretch;
-    grid-template-rows: minmax(0, 1fr);
-  }
-  .guest.is-playing .guest-chat {
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .guest.is-playing .chat {
-    height: auto;
-    flex: 1;
-    min-height: 0;
-  }
-  .guest.is-playing .guest-form-wrap {
-    position: relative;
-    top: 0;
-    height: 100%;
-    align-self: stretch;
-  }
-  .guest.is-playing .guest-form {
-    height: 100%;
-    max-height: none;
-  }
-}

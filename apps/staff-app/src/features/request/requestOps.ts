@@ -65,6 +65,22 @@ export function withValue(r: AssistedRequest, key: string, given: Omit<FieldValu
  *  approved integration returns (`profile`) are filled in to be confirmed, not asked for again.
  *  The demo check returns no profile: there is no bank integration yet. */
 export function applyIdentity(r: AssistedRequest, state: IdentityState, ref?: string, profile?: Record<string, string>): AssistedRequest {
+  const next = recordIdentity(r, state, ref, profile)
+  return applyTurn(next, afterIdentity(state, next.values, formOf(next)))
+}
+
+/** At the desk, for a form the customer filled and confirmed at the kiosk: the check is recorded the
+ *  same way, but the conversation is over, so Assisa says nothing more. A different name on the bank's
+ *  record waits for the staff member to review it with the customer before the form is printed. */
+export function deskIdentity(r: AssistedRequest, state: IdentityState, actor: string, ref?: string, profile?: Record<string, string>): AssistedRequest {
+  let next = recordIdentity(r, state, ref, profile)
+  const differs = (next.staffChecks ?? []).slice((r.staffChecks ?? []).length).find((c) => c.key === 'customerName')
+  if (state === 'verified' && differs) next = { ...next, identity: { ...next.identity, state: 'needs-review', disputedName: differs.said } }
+  return addAudit(next, actor, 'Checked the ID at the desk', 'The customer filled the form at the kiosk')
+}
+
+/** The bank's check, recorded: its result, the name on record and any details it returns. */
+function recordIdentity(r: AssistedRequest, state: IdentityState, ref?: string, profile?: Record<string, string>): AssistedRequest {
   const label = { verified: 'Verified', 'not-verified': 'Not verified', unavailable: 'Check unavailable', 'not-checked': 'Not checked', 'needs-review': 'Needs staff review' }[state]
   let next = addAudit({ ...r, identity: { state, ref, at: Date.now() } }, 'Bank identity check (mock)', `Identity: ${label}`, ref ? `Opaque reference ${ref}` : undefined)
   if (state === 'verified') {
@@ -83,7 +99,7 @@ export function applyIdentity(r: AssistedRequest, state: IdentityState, ref?: st
     }
     if (profile) next = addAudit({ ...next, values }, 'Bank identity check (mock)', 'Details from the bank’s records', `${Object.keys(profile).length} details${onRecord ? ', including the name on record' : ''}`)
   }
-  return applyTurn(next, afterIdentity(state, next.values, formOf(next)))
+  return next
 }
 
 /** The staff member has reviewed a disputed name with the customer (and corrected the form if needed). */

@@ -1,0 +1,701 @@
+/* The dashboard's numbers and story: today's impact (the figure, the ring, the hour chart) and what
+   Assisa did today. Chart marks follow the dataviz rules: bars at most 24px with a 4px rounded top,
+   a 2px gap between stacked parts, hairline grid, a legend, a tooltip per hour, a table view. */
+
+/* ── Today's impact ──────────────────────────────────────────────────────── */
+.impact-card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: 28px;
+  padding: clamp(20px, 2vw, 30px);
+  border-radius: 16px;
+  background: radial-gradient(ellipse 70% 55% at 0% 0%, color-mix(in srgb, var(--color-acid-lime) 7%, transparent), transparent 72%), var(--color-carbon);
+  box-shadow: var(--shadow-card);
+}
+:root[data-theme="light"] .impact-card {
+  background: radial-gradient(ellipse 70% 55% at 0% 0%, color-mix(in srgb, var(--color-acid-lime) 16%, transparent), transparent 72%), var(--color-carbon);
+}
+.impact-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "fig ring" "line line";
+  align-items: center;
+  gap: 18px 24px;
+}
+.impact-lead {
+  display: contents;
+}
+.impact-figure,
+.impact-shimmer {
+  grid-area: fig;
+}
+.impact-line {
+  grid-area: line;
+}
+.impact-top .ring {
+  grid-area: ring;
+}
+.impact-figure {
+  display: grid;
+  gap: 8px;
+}
+/* The one figure the page leads with */
+.impact-figure b {
+  font-size: clamp(54px, 4.6vw, 80px);
+  font-weight: 590;
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+  color: var(--color-paper);
+  background: linear-gradient(175deg, var(--color-paper) 35%, color-mix(in srgb, var(--color-paper) 55%, var(--accent-ink)) 100%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.impact-figure.is-zero b {
+  color: var(--color-ash);
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+.impact-figure span {
+  font-size: 16px;
+  color: var(--color-mist);
+}
+.impact-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  font-size: 14px;
+  color: var(--color-fog);
+}
+.impact-line i {
+  margin: 0 9px;
+  font-style: normal;
+  color: var(--color-ash);
+}
+.impact-shimmer {
+  width: 180px;
+  height: 64px;
+  border-radius: 10px;
+}
+
+/* The ring: the share solved without a person */
+.ring {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 150px;
+  border-radius: 12px;
+  cursor: default;
+}
+.ring svg {
+  width: 108px;
+  height: 108px;
+  rotate: -90deg;
+}
+.ring circle {
+  fill: none;
+  stroke-width: 6;
+}
+.ring-track {
+  stroke: var(--accent-tint-2);
+}
+.ring-fill {
+  stroke: var(--viz-assisa);
+  stroke-linecap: round;
+  transition: stroke-dasharray 700ms ease;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent-line) 45%, transparent));
+}
+.ring-in {
+  position: absolute;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+}
+.ring-in b {
+  font-size: 27px;
+  font-weight: 590;
+  letter-spacing: -0.02em;
+  color: var(--color-paper);
+}
+.ring.is-empty .ring-in b {
+  color: var(--color-ash);
+}
+.ring-k {
+  max-width: 150px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--color-fog);
+}
+
+/* ── The hour chart ──────────────────────────────────────────────────────── */
+.hc {
+  display: grid;
+  gap: 16px;
+  container-type: inline-size;
+}
+.hc-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.hc-head figcaption {
+  margin-right: auto;
+  font-size: 13px;
+  font-weight: 590;
+  color: var(--color-mist);
+}
+.hc-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12.5px;
+  color: var(--color-fog);
+}
+.hc-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hc-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.hc .is-alone {
+  background: var(--viz-assisa);
+}
+.hc .is-person {
+  background: var(--viz-staff);
+}
+.hc-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--color-fog);
+}
+.hc-toggle:hover,
+.hc-toggle[aria-pressed="true"] {
+  color: var(--color-paper);
+  background: var(--overlay-2);
+}
+.hc-toggle svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hc-plot {
+  position: relative;
+  height: 210px;
+  margin-top: 10px;
+  padding-left: 26px;
+}
+/* Hairline gridlines, with their counts at the left */
+.hc-grid {
+  position: absolute;
+  inset: 0 0 24px 26px;
+  pointer-events: none;
+}
+.hc-grid span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid var(--color-graphite);
+}
+.hc-grid span:first-child {
+  border-top-color: var(--color-smoke);
+}
+.hc-grid em {
+  position: absolute;
+  right: calc(100% + 9px);
+  top: -7px;
+  font-size: 11px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ash);
+}
+.hc-bars {
+  position: relative;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  height: 100%;
+}
+.hc-col {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 24px;
+  justify-items: center;
+  outline: none;
+  cursor: default;
+}
+/* The hour under the pointer or in focus: a faint column behind it */
+.hc-col::before {
+  content: "";
+  position: absolute;
+  inset: -6px 2px 24px;
+  border-radius: 7px;
+  background: var(--overlay-1);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.hc-col:hover::before,
+.hc-col:focus-visible::before {
+  opacity: 1;
+}
+.hc-col:focus-visible::before {
+  box-shadow: inset 0 0 0 1.5px var(--color-mist);
+}
+.hc-slot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+.hc-stack {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: min(24px, 60%);
+  transition: filter 140ms ease;
+}
+.hc-stack i {
+  flex-basis: 0;
+  min-height: 3px;
+}
+.hc-stack i:last-of-type {
+  border-radius: 4px 4px 0 0;
+}
+.hc-col:hover .hc-stack,
+.hc-col:focus-visible .hc-stack {
+  filter: brightness(1.15) saturate(1.05);
+}
+/* The busiest hour carries its total */
+.hc-peak {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  translate: -50% 0;
+  font-size: 12px;
+  font-weight: 590;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-mist);
+}
+.hc-x {
+  align-self: end;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ash);
+}
+.hc-col.is-now .hc-x {
+  font-weight: 590;
+  color: var(--accent-ink);
+}
+@container (max-width: 520px) {
+  .hc-col:nth-child(even):not(.is-now) .hc-x {
+    visibility: hidden;
+  }
+  /* The key on its own line, under the title and the table switch */
+  .hc-legend {
+    order: 3;
+    width: 100%;
+  }
+}
+/* An hour's tooltip: the values lead, each with a short line key */
+.hc-tip {
+  position: absolute;
+  z-index: 20;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  display: grid;
+  gap: 5px;
+  width: max-content;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  color: var(--color-fog);
+  background: var(--color-obsidian);
+  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-graphite);
+  opacity: 0;
+  translate: -50% 4px;
+  pointer-events: none;
+  transition: opacity 140ms ease, translate 140ms ease;
+}
+.hc-col.is-first .hc-tip {
+  left: 0;
+  translate: 0 4px;
+}
+.hc-col.is-last .hc-tip {
+  left: auto;
+  right: 0;
+  translate: 0 4px;
+}
+.hc-col:hover .hc-tip,
+.hc-col:focus-visible .hc-tip {
+  opacity: 1;
+  translate: -50% 0;
+}
+.hc-col.is-first:hover .hc-tip,
+.hc-col.is-first:focus-visible .hc-tip,
+.hc-col.is-last:hover .hc-tip,
+.hc-col.is-last:focus-visible .hc-tip {
+  translate: 0 0;
+}
+.hc-tip-h {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ash);
+}
+.hc-tip-r {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.hc-tip-r i {
+  width: 12px;
+  height: 2px;
+  border-radius: 2px;
+}
+.hc-tip-r b {
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-paper);
+}
+.hc-tip-r.is-open {
+  padding-left: 19px;
+  color: var(--color-ash);
+}
+/* The same numbers as a table */
+.hc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.hc-table th,
+.hc-table td {
+  padding: 6px 8px;
+  text-align: right;
+  border-bottom: 0.5px solid var(--color-graphite);
+}
+.hc-table th:first-child {
+  text-align: left;
+}
+.hc-table thead th {
+  font-size: 12px;
+  font-weight: 510;
+  color: var(--color-fog);
+}
+.hc-table tbody th {
+  font-weight: 400;
+  color: var(--color-mist);
+}
+.hc-table td {
+  color: var(--color-paper);
+}
+.hc-table tr.is-now th {
+  font-weight: 590;
+  color: var(--accent-ink);
+}
+
+/* How today's cases ended: thin bars, the count at the end */
+.ob {
+  display: grid;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 0.5px solid var(--color-graphite);
+}
+.ob figcaption {
+  font-size: 13px;
+  font-weight: 590;
+  color: var(--color-mist);
+}
+.ob ul {
+  list-style: none;
+  display: grid;
+  gap: 9px;
+}
+.ob li {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.9fr) minmax(0, 1.4fr) 22px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.ob-k {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-fog);
+}
+.ob-track {
+  display: flex;
+  height: 8px;
+}
+.ob-track i {
+  min-width: 4px;
+  border-radius: 0 4px 4px 0;
+}
+.ob .is-alone {
+  background: var(--viz-assisa);
+}
+.ob .is-person {
+  background: var(--viz-staff);
+}
+.ob b {
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--color-paper);
+}
+
+/* ── What Assisa did today ───────────────────────────────────────────────── */
+.story-list {
+  position: relative;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-card);
+}
+/* Show one kind of outcome */
+.story-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px 8px;
+}
+.story-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 3px 11px;
+  border-radius: var(--radius-pills);
+  font-size: 13px;
+  color: var(--color-fog);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.story-chip span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ash);
+}
+.story-chip:hover {
+  color: var(--color-paper);
+  background: var(--overlay-1);
+}
+.story-chip[aria-pressed="true"] {
+  color: var(--accent-ink);
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+.story-chip[aria-pressed="true"] span {
+  color: var(--accent-ink);
+}
+/* An hour of the day, with a quiet thread through its icons */
+.story-hour {
+  position: relative;
+}
+.story-hour ol {
+  position: relative;
+  list-style: none;
+  display: grid;
+}
+.story-hour ol::before {
+  content: "";
+  position: absolute;
+  left: 26px;
+  top: 20px;
+  bottom: 20px;
+  width: 1px;
+  background: var(--color-graphite);
+}
+.story-hour-k {
+  padding: 8px 10px 4px 12px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ash);
+}
+.story-row {
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 12px 9px 8px;
+  border-radius: 11px;
+  text-align: left;
+  font-size: 14.5px;
+  line-height: 1.4;
+  color: var(--color-fog);
+}
+.story-row:hover {
+  background: var(--overlay-1);
+}
+.story-row:hover .story-text {
+  color: var(--color-mist);
+}
+.story-ic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: var(--color-fog);
+  background: color-mix(in srgb, var(--color-fog) 10%, var(--color-carbon));
+  box-shadow: 0 0 0 3px var(--color-carbon);
+}
+.story-ic svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.story-ic.is-good {
+  color: var(--ink-green);
+  background: color-mix(in srgb, var(--color-pulse-green) 14%, var(--color-carbon));
+}
+.story-ic.is-protect {
+  color: var(--ink-teal);
+  background: color-mix(in srgb, var(--color-signal-teal) 14%, var(--color-carbon));
+}
+.story-ic.is-wait {
+  color: var(--ink-amber);
+  background: color-mix(in srgb, var(--ink-amber) 14%, var(--color-carbon));
+}
+.story-ic.is-checking {
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent-line) 16%, var(--color-carbon));
+}
+.story-ic.is-stop {
+  color: var(--ink-red);
+  background: color-mix(in srgb, var(--ink-red-strong) 14%, var(--color-carbon));
+}
+.story-text {
+  min-width: 0;
+  color: var(--color-mist);
+  text-wrap: pretty;
+}
+.story-text b {
+  font-weight: 590;
+  color: var(--color-paper);
+}
+.story-time {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ash);
+}
+.story-row.is-loading {
+  grid-template-columns: 36px minmax(0, 1fr);
+  padding: 12px 8px;
+}
+.story-row.is-loading .story-ic {
+  box-shadow: none;
+}
+.story-empty {
+  padding: 14px 18px;
+  border-radius: 14px;
+  font-size: 14.5px;
+  color: var(--color-fog);
+  background: var(--overlay-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-fill,
+  .hc-col::before,
+  .hc-stack,
+  .hc-tip {
+    transition: none;
+  }
+}
+/* Phones: the ring sits beside the figure's words; the story's time under the sentence */
+@media (max-width: 759px) {
+  .impact-card {
+    gap: 22px;
+    padding: 18px;
+  }
+  .impact-figure b {
+    font-size: 48px;
+  }
+  .ring {
+    width: 112px;
+  }
+  .ring svg,
+  .ring-in {
+    width: 88px;
+    height: 88px;
+  }
+  .ring-in b {
+    font-size: 22px;
+  }
+  .hc-plot {
+    height: 160px;
+  }
+  /* Each outcome's words over its bar */
+  .ob li {
+    grid-template-columns: minmax(0, 1fr) 22px;
+    grid-template-areas: "k n" "bar n";
+    row-gap: 4px;
+  }
+  .ob-k {
+    grid-area: k;
+  }
+  .ob-track {
+    grid-area: bar;
+  }
+  .ob li b {
+    grid-area: n;
+  }
+  .story-list {
+    padding: 6px;
+  }
+  .story-hour ol::before {
+    left: 21px;
+  }
+  .story-row {
+    grid-template-columns: 34px minmax(0, 1fr);
+    grid-template-areas: "ic text" "ic time";
+    row-gap: 2px;
+    padding: 9px 8px 9px 4px;
+    font-size: 14px;
+  }
+  .story-ic {
+    grid-area: ic;
+    align-self: start;
+    width: 34px;
+    height: 34px;
+  }
+  .story-text {
+    grid-area: text;
+  }
+  .story-time {
+    grid-area: time;
+  }
+}

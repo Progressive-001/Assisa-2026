@@ -3,6 +3,8 @@ import { createStore } from '../modelStatus'
 import { playChunk, queuedSeconds } from './player'
 import { decoderFor, type Codec } from '../codecs'
 import { guestHeaders } from '../../guest/guest'
+import { clipId, VOICE_VERSION } from './clipId'
+import { shippedClip } from './shipped'
 
 // Assisa's voice, from a cloud speech service, through the app's own /api/tts endpoint (the API keys
 // never reach the browser). Two providers:
@@ -101,20 +103,13 @@ export function probeVoice(): Promise<void> {
 export type Clip = { chunks: Float32Array[]; done: boolean; failed: boolean; wake: Set<() => void>; voiceUsed?: string }
 const clips = new Map<string, Clip>()
 
-// Bump the version whenever the voice's direction changes (server/voiceProfile.ts), so lines saved
-// earlier aren't played beside freshly made ones in a different style. Older versions are deleted.
-const CACHE = 'assisa-voice-v5'
+// Lines saved on this device are kept under the voice's version (clipId.ts): when the voice's
+// direction changes, the older ones are deleted, so they aren't played beside freshly made ones.
+const CACHE = VOICE_VERSION
 try {
   void caches.keys().then((names) => names.filter((n) => n.startsWith('assisa-voice-') && n !== CACHE).forEach((n) => void caches.delete(n)))
 } catch {
   // No cache storage here: nothing to clear.
-}
-
-/** A short, stable id for a message's text, voice and delivery. */
-function hash(s: string) {
-  let h = 0x811c9dc5
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193)
-  return (h >>> 0).toString(36) + s.length.toString(36)
 }
 
 async function fromCache(id: string): Promise<Float32Array | null> {
@@ -184,7 +179,7 @@ function notePace(pace: number, sent: Codec) {
 
 // ── Fetching one message's audio ──
 
-async function fill(clip: Clip, id: string, provider: Provider, text: string, style: string, voice: string, keep: boolean, pronounce: string) {
+async function fill(clip: Clip, id: string, provider: Provider, text: string, style: string, voice: string, keep: boolean, pronounce: string, language: string) {
   const wake = () => clip.wake.forEach((w) => w())
   try {
     if (keep) {
@@ -194,14 +189,23 @@ async function fill(clip: Clip, id: string, provider: Provider, text: string, st
         clip.done = true
         return wake()
       }
+      // A line that ships as a recording (the welcome): played from its file, never asked of the
+      // voice service, so it costs nothing however often it is heard (shipped.ts).
+      const recorded = await shippedClip(id, voiceCodec())
+      if (recorded) {
+        clip.chunks.push(recorded)
+        clip.done = true
+        void toCache(id, recorded)
+        return wake()
+      }
     }
     const codec = voiceCodec()
     // A line with nothing personal in it is fetched by its address, so the CDN nearest the customer
     // can keep it: the next visitor gets it at once, and it costs nothing again.
     const res =
       keep && !pronounce && !/[\d@]/.test(text)
-        ? await fetch(`/api/tts?${new URLSearchParams({ provider, text, style, voice, codec, v: CACHE })}`, { headers: guestHeaders() })
-        : await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders() }, body: JSON.stringify({ provider, text, style, voice, pronounce, codec }) })
+        ? await fetch(`/api/tts?${new URLSearchParams({ provider, text, style, voice, codec, v: CACHE, ...(language ? { language } : {}) })}`, { headers: guestHeaders() })
+        : await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders() }, body: JSON.stringify({ provider, text, style, voice, pronounce, codec, ...(language ? { language } : {}) }) })
     if (!res.ok || !res.body) {
       if (res.status === 429) {
         const why = (await res.json().catch(() => ({}))) as { detail?: string; error?: string }
@@ -245,14 +249,15 @@ async function fill(clip: Clip, id: string, provider: Provider, text: string, st
 }
 
 /** Start getting a message's audio (safe to call again: it is shared). `keep`: no personal details, may be saved.
- *  `pronounce`: how to say the names in it (Nigerian names, see language/nigerian.ts). */
-export function prepareSpeech(provider: Provider, text: string, style: string, voice: string, keep: boolean, pronounce = ''): Clip {
-  const id = hash(`${provider}|${voice}|${style}|${pronounce}|${text}`)
+ *  `pronounce`: how to say the names in it (Nigerian names, see language/nigerian.ts).
+ *  `language`: 'pcm' for a line in Nigerian Pidgin (said with a Pidgin accent); empty for English. */
+export function prepareSpeech(provider: Provider, text: string, style: string, voice: string, keep: boolean, pronounce = '', language = ''): Clip {
+  const id = clipId(provider, voice, style, pronounce, language, text)
   let clip = clips.get(id)
   if (!clip) {
     clip = { chunks: [], done: false, failed: false, wake: new Set() }
     clips.set(id, clip)
-    void fill(clip, id, provider, text, style, voice, keep, pronounce)
+    void fill(clip, id, provider, text, style, voice, keep, pronounce, language)
   }
   return clip
 }

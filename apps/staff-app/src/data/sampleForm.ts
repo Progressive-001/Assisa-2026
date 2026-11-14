@@ -195,3 +195,31 @@ const read = normalise(SAMPLE_READING, 'sample-account-opening-v1', SAMPLE_PAGES
 if (!read.ok) throw new Error('The sample form could not be set up')
 
 export const SAMPLE_FORM: Workflow = read.form
+
+/** The sample form's questions in Nigerian Pidgin, as the Pidgin step writes them (server/formPidgin.ts):
+ *  practice mode uses these instead of calling the service. The form's own words stay as printed. */
+export const SAMPLE_PIDGIN: Record<string, { question: string; simpler: string; ask_for: string | null }> = {
+  dateOfBirth: { question: 'Wetin be your date of birth?', simpler: 'When dem born you? Tell me the day, the month and the year.', ask_for: null },
+  gender: { question: 'You be male or female?', simpler: 'Na male or female?', ask_for: null },
+  maritalStatus: { question: 'Wetin be your marital status? If you no want talk am, no wahala.', simpler: 'You be single, or you don marry? You fit skip this one.', ask_for: null },
+  stateOfOrigin: { question: 'Wetin be your state of origin?', simpler: 'Which state you come from?', ask_for: null },
+  phone: { question: 'Wetin be your phone number?', simpler: 'Which phone number the bank fit call you?', ask_for: null },
+  email: {
+    question: 'You get email address? If you no get, no wahala.',
+    simpler: 'You get email? If yes, please tell me. If no, just talk say no.',
+    ask_for: 'Okay. Wetin be your email address?',
+  },
+  address: { question: 'Wetin be your house address?', simpler: 'Where you dey live? The house number, the street and the town.', ask_for: null },
+  occupation: { question: 'Wetin you dey do for work?', simpler: 'Which work you dey do? For example, trader or teacher.', ask_for: null },
+  employer: { question: 'Who you dey work for? If na your own business, no wahala.', simpler: 'Wetin be the name of the place where you dey work? You fit skip this one.', ask_for: null },
+  typeOfAccount: { question: 'You want Savings account or Current account?', simpler: 'Savings or Current account?', ask_for: null },
+  debitCard: { question: 'You want debit card for this account?', simpler: 'You want debit card? Yes or no?', ask_for: null },
+  eBankingServices: {
+    question: 'Which one you want for these ones: SMS alerts, Internet banking or Mobile app?',
+    simpler: 'Which one you want: SMS alerts, Internet banking or Mobile app? You fit pick more than one.',
+    ask_for: null,
+  },
+  nextOfKinsFullName: { question: 'Who be your next of kin? Please tell me the person full name.', simpler: 'Who the bank go contact if anything happen to you? Please, the person full name.', ask_for: null },
+  relationshipNextOfKin: { question: 'Wetin your next of kin be to you?', simpler: 'The person na your husband, wife, pikin, papa, mama, brother or sister?', ask_for: null },
+  nextOfKinsPhoneNumber: { question: 'Wetin be your next of kin phone number?', simpler: 'Which phone number the bank fit use reach your next of kin?', ask_for: null },
+}

@@ -13,13 +13,18 @@ import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from '.
 import { handleStaffAuth, staffAuthFromEnv, staffOf, type StaffAuth } from './staffAuth.ts'
 import { demoActorOf, FIELD_KEYS, handleRequests, isRequestsPath, type Access, type FormKeys } from './requests.ts'
 import { handleForms, isFormsPath } from './forms.ts'
+import { handleDemoForms, isDemoFormsPath } from './demoForms.ts'
 import { DEFAULT_FORM_MODEL } from './formReader.ts'
 import { formStoreFromEnv, memoryFormStore, type FormStore } from './formStore.ts'
 import { formUsageFromEnv, formUsageReport, memoryFormUsage, type FormUsageStore } from './formUsage.ts'
-import { WORKFLOW } from '../src/data/workflow.ts'
+import { checkKioskEvent, MAX_KIOSK_EVENT, noteKioskEvent } from './kioskStats.ts'
+import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
+import { dutyStoreFromEnv, handleDuty, isDutyPath, markOnDuty, memoryDutyStore, type DutyStore, type Rostered } from './staffDuty.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
+import { handleCases, isCasesPath } from './cases.ts'
+import { linkKeyFrom, linkSecretFrom, memoryUsedLinks, usedLinksFromEnv, type UsedLinks } from './caseLinks.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
-import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice } from './voiceProfile.ts'
+import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice, PIDGIN_STYLE } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
 import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/voice/codecs.ts'
 
@@ -33,6 +38,9 @@ import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/v
 //   POST /api/stt           WAV audio (16 kHz mono), or μ-law audio on a slow line → { text }
 //   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
 //   /api/requests…          the staff console's saved requests and their history (see requests.ts)
+//   /api/cases…             Assisa looks into a complaint, and staff approve or decline (see cases.ts)
+//   POST /api/kiosk/event   the branch kiosk's visit counts (no content; see kioskStats.ts)
+//   /api/staff/branch, /duty  who is on duty, for the branch kiosk's staff list (see staffDuty.ts)
 //
 // The same handler runs inside the Vite dev and preview servers (voiceProxy) and, once deployed, as
 // one Vercel Function (server/vercel.ts). A pilot needs the same endpoints in the bank-approved
@@ -55,6 +63,10 @@ export type VoiceKeys = {
   staffPasscode?: string
   /** STATS_KEY: lets the owner see the demo's usage and feedback on a deployment (/api/demo/stats?key=…). */
   statsKey?: string
+  /** DEMO_FORMS: which of the bank's forms "Try the demo" offers. 'published': the ones staff
+   *  published; 'example': only the example form. Not set: published, except with real staff
+   *  accounts (a bank's own deployment), where only the example. */
+  demoForms?: 'published' | 'example'
   /** OPENAI_SPEECH=speech: the old speech model (gpt-4o-mini-tts, until 6 January 2027) instead of
    *  the realtime voice. Default: realtime, falling back to the old model if it fails to start. */
   openaiSpeech?: 'realtime' | 'speech'
@@ -73,6 +85,8 @@ export type VoiceKeys = {
   staff?: StaffAuth
   /** Where the staff console's requests are kept: Upstash when connected, else memory (requestStore.ts). */
   requestStore?: RequestStore
+  /** Who is on duty today, for the kiosk's staff list: Upstash when connected, else memory (staffDuty.ts). */
+  dutyStore?: DutyStore
   /** The key for visitors' one-way codes (VISITOR_SECRET, else the Upstash token; guestLimits.ts). */
   visitorSecret?: string
   /** The institution's forms, read from uploads (formStore.ts): Upstash when connected, else memory. */
@@ -81,6 +95,10 @@ export type VoiceKeys = {
   formUsage?: FormUsageStore
   /** The model that reads uploaded forms (OPENAI_FORM_MODEL, default gpt-5.4-mini). */
   formModel?: string
+  /** Signs one-tap approval links (caseLinks.ts): the staff session's secret, else the visitor-code key. */
+  linkSecret?: string
+  /** One-tap approval links already used: Upstash when connected, else memory (caseLinks.ts). */
+  usedLinks?: UsedLinks
 }
 
 /** The server's settings, from environment variables (.env.local locally, Vercel's settings when deployed). */
@@ -94,6 +112,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     guestUnlimited: env.GUEST_LIMITS === 'off',
     staffPasscode: env.STAFF_PASSCODE || undefined,
     statsKey: env.STATS_KEY || undefined,
+    demoForms: env.DEMO_FORMS === 'published' || env.DEMO_FORMS === 'example' ? env.DEMO_FORMS : undefined,
     openaiSpeech: env.OPENAI_SPEECH === 'speech' ? 'speech' : 'realtime',
     realtimeUrl: env.OPENAI_REALTIME_URL || undefined,
     counters: countersFromEnv(env),
@@ -102,10 +121,13 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     feedbackStore: feedbackStoreFromEnv(env),
     staff: staffAuthFromEnv(env),
     requestStore: requestStoreFromEnv(env),
+    dutyStore: dutyStoreFromEnv(env),
     visitorSecret: visitorSecretFrom(env),
     formStore: formStoreFromEnv(env),
     formUsage: formUsageFromEnv(env),
     formModel: env.OPENAI_FORM_MODEL || undefined,
+    linkSecret: linkSecretFrom(env),
+    usedLinks: usedLinksFromEnv(env),
   }
 }
 
@@ -124,7 +146,10 @@ const spaceOf = (req: IncomingMessage): Space => (fromThisMachine(req) ? 'demo-l
  *  staff console with the right passcode (or none is needed). */
 async function staffAllowed(keys: VoiceKeys, counters: Counters, req: IncomingMessage) {
   if (keys.staff) return !!(await staffOf(keys.staff, counters, req))
-  if (!keys.staffPasscode) return true
+  // No staff sign-in set up at all: a laptop running the app for itself. From anywhere else the paid
+  // services stay closed (a deployment must set staff accounts or the passcode), so nobody can use
+  // them, uncapped, just by leaving out the guest marker.
+  if (!keys.staffPasscode) return fromThisMachine(req)
   const given = req.headers['x-assisa-staff']
   return typeof given === 'string' && given.length > 0 && sameSecret(given, keys.staffPasscode)
 }
@@ -334,10 +359,10 @@ async function speakOpenAIRealtime(keys: VoiceKeys, text: string, voice: string,
   }
 }
 
-async function speakOpenAI(keys: VoiceKeys, text: string, style: string, voice: string, pronounce: string, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
+async function speakOpenAI(keys: VoiceKeys, text: string, style: string, voice: string, pronounce: string, language: string, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
   const key = keys.openai!
-  // Assisa's voice profile, plus this line's feeling (tone.ts) and how to say its names.
-  const instructions = openaiInstructions(style, pronounce)
+  // Assisa's voice profile (in Pidgin, a Pidgin accent), plus this line's feeling (tone.ts) and how to say its names.
+  const instructions = openaiInstructions(style, pronounce, language)
   // The realtime voice first; until 6 January 2027, the old speech model if it fails to start.
   if (keys.openaiSpeech !== 'speech' && (await speakOpenAIRealtime(keys, text, openaiVoice(voice), instructions, res, onUsage))) return
   const started = Date.now()
@@ -481,7 +506,7 @@ export const fixedLine = (text: string, pronounce: string) => !pronounce && !/[\
 const FIXED_CACHE = 'public, max-age=86400, s-maxage=31536000, immutable'
 
 async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
-  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown }
+  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown; language?: unknown }
   const fixed = req.method === 'GET'
   if (fixed) {
     input = Object.fromEntries(new URL(req.url ?? '', 'http://local').searchParams)
@@ -498,6 +523,8 @@ async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, o
   const voice = typeof input.voice === 'string' ? input.voice : ''
   const provider = input.provider === 'gemini' ? 'gemini' : 'openai'
   const pronounce = typeof input.pronounce === 'string' ? input.pronounce.slice(0, 400) : ''
+  // The conversation's language: Nigerian Pidgin gets a Pidgin accent; anything else is English.
+  const language = input.language === 'pcm' ? 'pcm' : 'en'
   if (fixed && !fixedLine(text, pronounce)) return json(res, 400, { error: 'Only fixed lines can be fetched this way' })
   // Smaller audio for slow connections (see src/features/voice/codecs.ts).
   const codec: Codec = CODECS.includes(input.codec as Codec) ? (input.codec as Codec) : 'pcm'
@@ -505,16 +532,16 @@ async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, o
 
   if (keys.mock) {
     // Practice usage, as if the realtime voice had said it (Gemini's free allowance isn't priced).
-    if (provider === 'openai') onUsage?.(practiceSpeaking(OPENAI_REALTIME_MODEL, text, openaiInstructions(style, pronounce).length))
+    if (provider === 'openai') onUsage?.(practiceSpeaking(OPENAI_REALTIME_MODEL, text, openaiInstructions(style, pronounce, language).length))
     startAudio(res, 'practice-mode')
     return res.end(mockSpeech(text))
   }
   if (provider === 'openai') {
     if (!keys.openai) return json(res, 503, { error: 'OPENAI_API_KEY is not set in apps/staff-app/.env.local' })
-    return speakOpenAI(keys, text, style, voice, pronounce, req, res, onUsage)
+    return speakOpenAI(keys, text, style, voice, pronounce, language, req, res, onUsage)
   }
   if (!keys.gemini) return json(res, 503, { error: 'GEMINI_API_KEY is not set in apps/staff-app/.env.local' })
-  return speakGemini(keys.gemini, text, style, voice, req, res)
+  return speakGemini(keys.gemini, text, language === 'pcm' ? [PIDGIN_STYLE, style].filter(Boolean).join('; ') : style, voice, req, res)
 }
 
 async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
@@ -589,6 +616,18 @@ export function apiHandler(keys: VoiceKeys) {
   const requestStore = keys.requestStore ?? memoryRequestStore()
   const formStore = keys.formStore ?? memoryFormStore()
   const formUsage = keys.formUsage ?? memoryFormUsage()
+  const dutyStore = keys.dutyStore ?? memoryDutyStore()
+  const cases = {
+    store: requestStore,
+    counters,
+    accounts: !!keys.staff,
+    linkKey: linkKeyFrom((keys.staff?.ready ? keys.staff.secrets[0] : undefined) || keys.linkSecret),
+    usedLinks: keys.usedLinks ?? memoryUsedLinks(),
+    guestUnlimited: !!keys.guestUnlimited,
+  }
+  /** The staff at a branch: its staff accounts, or the demo staff without them. */
+  const roster = (branch: string): Rostered[] =>
+    keys.staff ? keys.staff.accounts.filter((a) => a.branch === branch).map((a) => ({ id: a.email, name: a.name })) : STAFF.filter((s) => s.branch === branch).map((s) => ({ id: s.id, name: s.name }))
   /** A form's details, for checking saved requests: the complaint form's, or a published form's. */
   const formKeys: FormKeys = async (id, forNew) => {
     if (id === WORKFLOW.id) return FIELD_KEYS
@@ -618,8 +657,15 @@ export function apiHandler(keys: VoiceKeys) {
       return void handleFeedback(keys.contact, counters, !!keys.mock, req, res, keep).catch(fail(res))
     }
     // Staff sign-in, sign-out and "who am I" (staffAuth.ts).
-    const staffRoute = handleStaffAuth(keys.staff, counters, url, req, res)
+    // Signing in counts as being on duty today (staffDuty.ts).
+    const staffRoute = handleStaffAuth(keys.staff, counters, url, req, res, (account) => markOnDuty(dutyStore, account.email))
     if (staffRoute) return void staffRoute.catch(fail(res))
+    // Who is on duty: the kiosk's "Who is attending to you today?", and each staff member's switch.
+    if (isDutyPath(url)) {
+      return void requestsAccess(keys, counters, req)
+        .then((access) => handleDuty(dutyStore, roster, access, req, res, url))
+        .catch(fail(res))
+    }
     // The deployed staff console asks for its passcode first (see staffAllowed).
     if (url === '/api/staff/check') {
       return void staffAllowed(keys, counters, req)
@@ -632,12 +678,41 @@ export function apiHandler(keys: VoiceKeys) {
         .then((access) => handleRequests(requestStore, access, req, res, url, formKeys))
         .catch(fail(res))
     }
+    // Assisa's casework (cases.ts): looking into a complaint, and approving or declining what she
+    // prepared, from the console or a one-tap link. Guests: the demo's own request, nothing stored.
+    if (isCasesPath(url)) {
+      return void requestsAccess(keys, counters, req)
+        .then((access) => handleCases(cases, access, req, res, url))
+        .catch(fail(res))
+    }
+    // The forms "Try the demo" offers: the published ones, or the example (demoForms.ts). Public, read-only.
+    if (isDemoFormsPath(url)) {
+      const exampleOnly = keys.demoForms ? keys.demoForms === 'example' : !!keys.staff
+      return void handleDemoForms({ store: formStore, exampleOnly }, req, res, url).catch(fail(res))
+    }
     // The institution's forms: read from an upload, checked, published by staff (forms.ts). Staff only.
     if (isFormsPath(url)) {
       const deps = { store: formStore, counters, key: keys.openai, model: keys.formModel || DEFAULT_FORM_MODEL, mock: !!keys.mock, usage: formUsage, space: spaceOf(req) }
       return void requestsAccess(keys, counters, req)
         .then((access) => handleForms(deps, access, req, res, url))
         .catch(fail(res))
+    }
+    // The branch kiosk's visits (kioskStats.ts): counts and times only, from a kiosk a staff
+    // member started (the same sign-in as the saved requests).
+    if (url === '/api/kiosk/event') {
+      if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
+      if (Number(req.headers['content-length']) > MAX_KIOSK_EVENT) return json(res, 413, { error: 'Too large' })
+      return void requestsAccess(keys, counters, req)
+        .then(async (access) => {
+          if (!access.allowed) return json(res, 401, { error: access.needed ?? 'Staff sign-in needed' })
+          const event = checkKioskEvent(JSON.parse((await readBody(req, MAX_KIOSK_EVENT)).toString('utf8') || '{}'))
+          if (!event) return json(res, 400, { error: 'Not a kiosk event' })
+          await noteKioskEvent(counters, { space: spaceOf(req), practice: !!keys.mock }, event)
+          return json(res, 200, { ok: true })
+        })
+        .catch(() => {
+          if (!res.headersSent) json(res, 400, { error: 'Bad request' })
+        })
     }
     // "Try the demo" step counts (no content): a demo reached a step; today's totals for the owner.
     if (url === '/api/demo/step' && req.method === 'POST') {

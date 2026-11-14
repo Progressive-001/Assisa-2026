@@ -1,0 +1,570 @@
+/* The dashboard, a command centre with a pulse: the greeting with who needs you, Assisa's live
+   workspace (workspace.css), then Needs you and the day's log on the left, today's impact on the
+   right (pulse.css). Lime is Assisa and the action that commits; amber is waiting. */
+
+.dash {
+  /* The chart's two series: Assisa alone, and a staff member (dataviz palette check passed) */
+  --viz-assisa: var(--accent-line);
+  --viz-staff: var(--color-ash);
+  display: grid;
+  gap: clamp(20px, 2vw, 32px);
+}
+
+/* ── The greeting ────────────────────────────────────────────────────────── */
+.hero {
+  display: grid;
+  gap: 6px;
+}
+.hero-where {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 13px;
+  color: var(--color-fog);
+}
+.hero-chip {
+  position: relative;
+  padding: 1px 9px;
+  border-radius: var(--radius-pills);
+  font-size: 12px;
+  color: var(--color-fog);
+  box-shadow: inset 0 0 0 1px var(--color-smoke);
+  cursor: default;
+}
+.hero-hello {
+  margin-top: 4px;
+  font-size: 17px;
+  font-weight: 510;
+  letter-spacing: var(--tracking-heading);
+  color: var(--color-mist);
+}
+.hero-need {
+  font-size: clamp(30px, 2.8vw, 46px);
+  font-weight: 590;
+  line-height: 1.06;
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-paper);
+  text-wrap: balance;
+}
+.hero-need.is-waiting {
+  color: var(--ink-amber);
+}
+
+/* ── Tooltips on the dashboard: above, from data-tip ─────────────────────── */
+.hero-chip::after,
+.run-ch::after,
+.trust-info::after,
+.nx-tipped::after,
+.nx-more-btn::after,
+.hc-toggle::after,
+.ring::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 25;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: 260px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  color: var(--color-paper);
+  background: var(--color-obsidian);
+  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-graphite);
+  opacity: 0;
+  translate: -50% 4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.hero-chip:hover::after,
+.hero-chip:focus-visible::after,
+.run-ch:hover::after,
+.trust-info:hover::after,
+.trust-info:focus-visible::after,
+.nx-tipped:hover::after,
+.nx-tipped:focus-visible::after,
+.nx-more-btn:hover::after,
+.nx-more-btn:focus-visible::after,
+.hc-toggle:hover::after,
+.hc-toggle:focus-visible::after,
+.ring:hover::after,
+.ring:focus-visible::after {
+  opacity: 1;
+  translate: -50% 0;
+}
+/* At a row's end the tooltip lines up with its button's right edge */
+.nx-more-btn::after,
+.nx-tipped::after,
+.hc-toggle::after,
+.trust-info::after {
+  left: auto;
+  right: 0;
+  translate: 0 4px;
+}
+.nx-more-btn:hover::after,
+.nx-more-btn:focus-visible::after,
+.nx-tipped:hover::after,
+.nx-tipped:focus-visible::after,
+.hc-toggle:hover::after,
+.hc-toggle:focus-visible::after,
+.trust-info:hover::after,
+.trust-info:focus-visible::after {
+  translate: 0 0;
+}
+.run-ch::after {
+  left: 0;
+  translate: 0 4px;
+}
+.run-ch:hover::after {
+  translate: 0 0;
+}
+.nx-more-btn[aria-expanded="true"]::after {
+  display: none;
+}
+
+/* ── Layout: one column, then two from a laptop up ───────────────────────── */
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(24px, 2.2vw, 36px);
+}
+.dash-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.dash-sec-head h2 {
+  font-size: 15px;
+  font-weight: 590;
+  letter-spacing: var(--tracking-body);
+  color: var(--color-paper);
+}
+.dash-sec-note {
+  margin-right: auto;
+  font-size: 12.5px;
+  color: var(--color-ash);
+}
+@media (min-width: 1180px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1.42fr) minmax(400px, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "needs impact" "story impact";
+    align-items: start;
+    column-gap: clamp(24px, 2.4vw, 40px);
+  }
+  .dash-needs {
+    grid-area: needs;
+  }
+  .impact {
+    grid-area: impact;
+  }
+  .story {
+    grid-area: story;
+  }
+}
+
+/* ── Needs you ───────────────────────────────────────────────────────────── */
+.nx {
+  list-style: none;
+  border-radius: 16px;
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-card);
+}
+.nx-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto auto 36px;
+  grid-template-areas: "av main amt act more";
+  align-items: center;
+  gap: 16px;
+  padding: 18px 18px 18px 22px;
+  transition: background-color 160ms ease;
+}
+.nx-row + .nx-row {
+  border-top: 0.5px solid var(--color-graphite);
+}
+.nx-row:first-child {
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+}
+.nx-row:last-child {
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+}
+/* The longest wait: an amber edge that glows */
+.nx-row.is-longest {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ink-amber) 12%, transparent), transparent 58%);
+}
+.nx-row.is-longest::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ink-amber);
+  box-shadow: 0 0 16px 1px color-mix(in srgb, var(--ink-amber) 65%, transparent);
+}
+/* Asking once more before the money moves */
+.nx-row.is-asking {
+  background: var(--accent-tint);
+}
+.nx-avatar {
+  grid-area: av;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 99px;
+  font-size: 16px;
+  font-weight: 590;
+  color: var(--color-paper);
+  background: var(--color-obsidian);
+  box-shadow: inset 0 0 0 1px var(--color-smoke);
+}
+.is-longest .nx-avatar {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink-amber) 60%, transparent), 0 0 0 4px color-mix(in srgb, var(--ink-amber) 12%, transparent);
+}
+.nx-main {
+  grid-area: main;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.nx-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+  font-size: 15px;
+  color: var(--color-fog);
+}
+.nx-title b {
+  font-size: 16px;
+  font-weight: 590;
+  color: var(--color-paper);
+}
+.nx-title > span:not(.nx-wait)::before {
+  content: "·";
+  margin-right: 8px;
+  color: var(--color-ash);
+}
+/* The money: the row's largest figure */
+.nx-amount {
+  grid-area: amt;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 21px;
+  font-weight: 590;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-paper);
+}
+.nx-for {
+  align-self: center;
+  padding: 1px 8px;
+  border-radius: var(--radius-pills);
+  font-size: 12px;
+  font-style: normal;
+  color: var(--color-fog);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.nx-for.for-mine {
+  color: var(--color-paper);
+  box-shadow: inset 0 0 0 1px var(--color-smoke);
+}
+.nx-state {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--color-mist);
+}
+.nx-what {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-fog);
+}
+.nx-what::before {
+  content: "·";
+  margin: 0 8px 0 2px;
+  color: var(--color-ash);
+}
+.nx-state i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--ink-amber);
+}
+.is-approve .nx-state i {
+  background: var(--accent-line);
+}
+.nx-refusal {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--ink-amber-soft);
+}
+/* How long they have waited, beside the name */
+.nx-wait {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  padding: 1px 8px;
+  border-radius: var(--radius-pills);
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 510;
+  background: color-mix(in srgb, var(--ink-amber) 12%, transparent);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-amber);
+}
+.nx-wait i {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--ink-amber);
+  box-shadow: 0 0 8px var(--ink-amber);
+  animation: idq-beat 2.4s ease-in-out infinite;
+}
+/* Waiting for another staff member: in view, but quieter */
+.is-others .nx-wait {
+  color: var(--color-fog);
+  background: var(--overlay-1);
+}
+.is-others .nx-avatar {
+  color: var(--color-fog);
+}
+.nx-act {
+  grid-area: act;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.nx-act button {
+  min-height: 38px;
+}
+/* Approve: lime in outline; the lime fill is kept for "Yes" */
+.nx-row:not(.is-asking) .nx-act .primary {
+  color: var(--accent-ink);
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+.nx-row:not(.is-asking) .nx-act .primary:hover:not(:disabled) {
+  filter: none;
+  background: var(--accent-tint-2);
+}
+/* An example: Approve shown, but there is nothing to approve */
+.nx-tipped {
+  position: relative;
+  display: inline-flex;
+  border-radius: var(--radius-buttons);
+}
+.nx-tipped .primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.nx-ask {
+  font-size: 14px;
+  font-weight: 590;
+  white-space: nowrap;
+  color: var(--color-paper);
+}
+.nx-more,
+.nx-more-gap {
+  grid-area: more;
+  position: relative;
+  width: 36px;
+}
+.nx-more-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--color-fog);
+}
+.nx-more-btn:hover,
+.nx-more-btn[aria-expanded="true"] {
+  color: var(--color-paper);
+  background: var(--overlay-2);
+}
+.nx-more-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.nx-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 200px;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--color-carbon);
+  box-shadow: var(--shadow-pop), inset 0 0 0 1px var(--color-graphite);
+}
+.nx-menu button {
+  padding: 9px 10px;
+  border-radius: 7px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--color-mist);
+}
+.nx-menu button:hover,
+.nx-menu button:focus-visible {
+  color: var(--color-paper);
+  background: var(--overlay-2);
+}
+/* Loading: two quiet rows */
+.nx-row.is-loading {
+  grid-template-columns: 42px minmax(0, 1fr);
+  grid-template-areas: "av main";
+}
+.nx-row.is-loading .nx-main {
+  gap: 8px;
+}
+.nx-row.is-loading .nx-avatar {
+  box-shadow: none;
+}
+/* All clear: one slim line. "Approved": one calm line */
+.nx-clear,
+.nx-said {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 15px;
+  color: var(--color-fog);
+}
+.nx-clear {
+  padding: 15px 20px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-pulse-green) 11%, transparent), transparent 72%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-pulse-green) 22%, transparent);
+}
+.nx-clear b {
+  font-weight: 590;
+  color: var(--color-paper);
+}
+.nx-said {
+  margin-bottom: 12px;
+  color: var(--color-paper);
+  animation: nxIn 0.3s ease both;
+}
+.nx-clear svg,
+.nx-said svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--color-pulse-green);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes nxIn {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-wait i,
+  .nx-said {
+    animation: none;
+  }
+  .nx-row,
+  .hero-chip::after,
+  .run-ch::after,
+  .trust-info::after,
+  .nx-tipped::after,
+  .nx-more-btn::after,
+  .hc-toggle::after,
+  .ring::after {
+    transition: none;
+  }
+}
+
+/* Phones: the action goes full width under the customer */
+@media (max-width: 759px) {
+  .hero-need {
+    font-size: 28px;
+  }
+  .nx-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas: "av main amt" "act act more";
+    align-items: start;
+    gap: 4px 12px;
+    padding: 14px;
+  }
+  .nx-avatar {
+    width: 40px;
+    height: 40px;
+  }
+  .nx-amount {
+    font-size: 18px;
+  }
+  .nx-act {
+    flex-wrap: wrap;
+    align-self: center;
+    margin-top: 10px;
+  }
+  .nx-more {
+    justify-self: end;
+    align-self: center;
+    margin-top: 10px;
+  }
+  /* What happened may take two lines on a phone */
+  .nx-state {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  .nx-what {
+    flex-basis: 100%;
+    padding-left: 14px;
+  }
+  .nx-what::before {
+    display: none;
+  }
+  .nx-act button,
+  .nx-tipped {
+    flex: 1;
+    min-height: 44px;
+  }
+  .nx-tipped button {
+    width: 100%;
+  }
+  .nx-ask {
+    flex-basis: 100%;
+  }
+  .nx-more-gap {
+    display: none;
+  }
+  /* No hover on a phone: the words say enough */
+  .hero-chip::after,
+  .run-ch::after,
+  .ring::after {
+    display: none;
+  }
+}

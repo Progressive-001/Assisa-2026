@@ -15,6 +15,9 @@ import type { Space } from './demoStats.ts'
 export type FormReading = {
   at: number
   ok: boolean
+  /** "pidgin": not a reading but the form's questions written in Pidgin (formPidgin.ts), after it was
+   *  read. Its tokens and dollars count with the readings; it is not another form uploaded. */
+  step?: 'pidgin'
   /** The form's name as read, or the file's name when it wasn't read. */
   name: string
   /** The staff member who uploaded it. */
@@ -50,13 +53,15 @@ const EMPTY: FormUsageTotals = { readings: 0, ok: 0, pages: 0, tokens: 0, micro:
 
 const key = (space: Space) => `assisa:forms:usage:${space}`
 
-/** What a reading adds to the all-time totals (practice adds nothing: it spent nothing). */
+/** What a reading adds to the all-time totals (practice adds nothing: it spent nothing). Writing the
+ *  Pidgin adds what it spent, not a form. */
 function addTo(t: FormUsageTotals, r: FormReading): FormUsageTotals {
   if (r.practice) return t
+  const form = r.step !== 'pidgin'
   return {
-    readings: t.readings + 1,
-    ok: t.ok + (r.ok ? 1 : 0),
-    pages: t.pages + r.pages,
+    readings: t.readings + (form ? 1 : 0),
+    ok: t.ok + (form && r.ok ? 1 : 0),
+    pages: t.pages + (form ? r.pages : 0),
     tokens: t.tokens + r.textIn + r.cachedIn + r.textOut,
     micro: t.micro + Math.round((r.dollars ?? 0) * 1_000_000),
   }
@@ -151,16 +156,18 @@ export function formUsageReport(summary: { recent: FormReading[]; totals: FormUs
   const from = now - days * 86_400_000
   const inPeriod = summary.recent.filter((r) => r.at >= from)
   const real = inPeriod.filter((r) => !r.practice)
-  const ok = real.filter((r) => r.ok)
+  // The forms read (the Pidgin written for them is spent on those forms, so its cost counts too).
+  const forms = real.filter((r) => r.step !== 'pidgin')
+  const ok = forms.filter((r) => r.ok)
   const sum = (list: FormReading[], f: (r: FormReading) => number) => list.reduce((n, r) => n + f(r), 0)
   const dollars = sum(real, (r) => r.dollars ?? 0)
   const tokens = sum(real, (r) => r.textIn + r.cachedIn + r.textOut)
   return {
     days,
     period: {
-      readings: real.length,
+      readings: forms.length,
       ok: ok.length,
-      failed: real.length - ok.length,
+      failed: forms.length - ok.length,
       pages: sum(ok, (r) => r.pages),
       textIn: sum(real, (r) => r.textIn),
       cachedIn: sum(real, (r) => r.cachedIn),
@@ -173,7 +180,7 @@ export function formUsageReport(summary: { recent: FormReading[]; totals: FormUs
       seconds: ok.length ? sum(ok, (r) => r.seconds) / ok.length : undefined,
     },
     allTime: { readings: summary.totals.readings, ok: summary.totals.ok, pages: summary.totals.pages, tokens: summary.totals.tokens, dollars: summary.totals.micro / 1_000_000 },
-    practice: inPeriod.length - real.length,
+    practice: inPeriod.filter((r) => r.practice && r.step !== 'pidgin').length,
     latest: inPeriod.slice(0, 25),
   }
 }

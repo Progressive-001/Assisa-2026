@@ -173,32 +173,40 @@ v1.2 §9). Numbers are read the way people say them and emails as "ada at gmail 
 
 ## Guest mode: "Try the demo"
 
-The public site's **Try the demo** opens `/try` in this app: a guest space, with no staff sign-in,
-where anyone tries the real Assisa (full understanding, voice, corrections, read-back) as a bank
-customer with a complaint, using made-up details. A grey guest avatar marks guest mode; the bank's
-form fills in beside the chat (new details light up), and the bank's identity check is simulated,
-since no staff member is there. Assisa never offers a guest a staff member.
+The public site's **Try the demo** opens `/try` in this app: the **branch kiosk in demo
+mode**, with no staff sign-in and no "Start the kiosk". A visitor plays a bank customer at the kiosk,
+then steps behind the counter as the bank's staff member, so they see both sides of the product.
 
-- **Welcome first:** what happens in three steps, and three situations to play (a transfer that
-  didn't arrive, a double charge, an ATM that kept the cash), each with made-up details shown beside
-  the chat while they talk (`features/guest/scenarios.ts`), or "make up your own".
-- **While they talk:** a progress bar (Say hello, Explain, Check, Done), a timer ring and messages
-  left, and a one-minute warning. On a phone, the chat and the form are two tabs.
-- **A teaser, not the product:** 5 minutes or 15 messages (choosing how to talk doesn't count),
-  shown on screen. Then, or when the complaint is confirmed, the chat stops and a pop-up opens:
-  "Demo complete" (or "Time's up"), what they did (details filled, messages, time), and
-  **Get started with Assisa**, which opens a short onboarding (institution, name, role, work email,
-  the request to start with, locations to start). "See the filled form" closes the pop-up and
-  leaves a small bar with **Get started** at the bottom.
-- **Onboarding sends nothing yet:** where the details should go (an email, a Google Sheet, a CRM) is
-  not decided, and the page says so. Connect it in one place: `features/guest/onboarding.ts`.
-- **Your OpenAI credit is capped for guests:** every AI and voice request from a guest carries the
-  `X-Assisa-Guest` header, and the server allows each visitor 40 understanding, 120 voice (two full
-  demos) and 30 listening calls an hour, and all guests together `GUEST_DAILY_LIMIT` calls a day
-  (default 500). Over a cap, Assisa carries on with her own rules and text (`server/guestLimits.ts`).
-  The counts are kept in Upstash when it is connected, so restarts don't reset them; otherwise in
-  the server's memory.
-- Code: `ui/screens/GuestScreen.tsx`, `features/guest/`, `ui/atoms/GuestAvatar.tsx`.
+- **Welcome:** the kiosk's own welcome, marked as a demo, with the "made-up details only" privacy
+  line. The screen is in one language at a time, with **one way to start, in that language** ("Start
+  in English", then "Make we start for Pidgin" when it turns), and a small switch to choose a language
+  without waiting. Assisa says her welcome in English, then in Pidgin, **from recordings that ship
+  with the app** (see "Recordings that ship with the app"), so it costs nothing to hear.
+- **Situations:** Assisa's first question is which made-up situation to play: a transfer that didn't
+  arrive, a double charge, an ATM that kept the cash, money they don't recognise, or their own words
+  (`features/guest/scenarios.ts`). Read aloud and sayable, like the kiosk's other choices. The
+  situation's story and details show in the thread; while they talk, the detail Assisa asks for is
+  one tap above the typing box.
+- **The conversation and case** run exactly as at the kiosk: the form fills in, the read-back, then
+  Assisa looks into it (only "ready at the desk" for the customer until the ID is checked), and says
+  the bank she checks is a pretend one.
+- **"Now see what the bank sees":** a refund waiting for a person turns to the staff view by itself;
+  a case she finished alone offers it. There the visitor checks the ID ("Verified (example)"), sees
+  her checks, the bank's rule and the audit trail, and approves the refund or chooses "I'll handle
+  it" (the guest route: nothing is saved). Back at the kiosk, Assisa tells the customer, aloud.
+- **The end:** the feedback question (step 1 of 2), then the result with the ticket, and **Get
+  started with Assisa** (a short onboarding, `features/guest/onboarding.ts`).
+- **Limits:** 5 minutes or 15 messages on screen, and the server's guest caps on every paid request:
+  each visitor gets 40 understanding, 120 voice and 30 listening calls an hour, and all guests together
+  `GUEST_DAILY_LIMIT` calls a day (default 500), plus daily caps on looking into cases and deciding
+  them (`server/guestLimits.ts`, `server/cases.ts`). Over a cap, Assisa carries on with her own rules.
+- **Counts:** the demo's steps (hello, explain, check, done) go to `/api/demo/step`; the kiosk's
+  visit counts (`/api/kiosk/event`) never include the demo. The kiosk (`/kiosk`) has one design, one
+  conversation with Assisa (`ui/screens/KioskB.tsx`); an earlier design with separate screens
+  ("Design A") was tried beside it and retired, and its addresses `/kiosk/a` and `/kiosk/b` still
+  open the kiosk.
+- Code: `ui/screens/KioskDemo.tsx`, `ui/screens/KioskB.tsx` (`demo`), `features/guest/kioskDemo.ts`,
+  `ui/organisms/DemoBankView.tsx`, `ui/organisms/DemoEnd.tsx`.
 
 ## Staff sign-in
 
@@ -249,6 +257,29 @@ password privately, never by email with the address.
 `STAFF_SESSION_SECRET` to a new one, redeploy, and remove the previous one a day later; nobody is
 signed out. If the secret may have leaked, replace it without keeping the old one: everyone signs in
 again.
+
+## The console's addresses
+
+Each page of the staff console has its own address, so Back returns to the list, a reload keeps the
+staff member's place, and the address of a request can be passed to a colleague (who still signs in,
+and sees it only if it is their branch's).
+
+| Address | Page |
+|---|---|
+| `/` | The dashboard |
+| `/requests` | The list (`?show=needs`, `solved`, … keeps the list's view) |
+| `/requests/AR-…` | One request |
+| `/requests/AR-…/live` | The conversation with the customer, still open |
+| `/forms`, `/forms/form-…` | The bank's forms, and one form |
+
+- **Nothing about a customer is in an address.** Only the page, the list's view and a request's or
+  form's own ID. What is typed in the search box never goes there, and the tab is named after the kind
+  of page ("Request · Assisa Staff"), never the person. Browsers keep addresses in their history.
+- **Signing out** (or timing out) returns the address to `/`, so it no longer names a request.
+- **A request that isn't there** (another branch's, a discarded draft) says so, with a way back. An
+  address that isn't a page opens the dashboard.
+- The kiosk (`/kiosk`), the demo (`/try`) and approval links (`/approve/…`) are their own doors.
+  The code is `src/app/address.ts`.
 
 ## Saved requests and their history
 
@@ -376,6 +407,33 @@ Tests: `npm test --workspace=@assisa/staff-app` runs the conversation scenarios,
 full conversation from the live test end to end (`tests/assistant/endtoend.test.ts`). All tests live
 in `tests/` (Vitest), apart from the code they check: `assistant/`, `guest/`, `request/`, `voice/` and `server/`.
 They call no services and spend nothing.
+
+## Recordings that ship with the app
+
+Some lines never change: the demo's welcome is the same ten short lines for everyone (a hello for the
+morning, afternoon and evening, what she is for, and that this is a demo; in English and Pidgin).
+They are recorded once, in Assisa's usual voice, saved in `public/voice`, and played from those
+files. The voice service is never asked for them.
+
+- **What it saves:** a recorded line costs nothing, on any device, however often it is heard. Before,
+  each line was kept on the device and by the hosting's network after its first play, which usually
+  worked but was never certain, and never on a fresh browser or a laptop.
+- **It still speaks without credit.** A recorded line plays even when the voice service is out of
+  credit, resting or not set up, so the first thing a visitor hears doesn't depend on it.
+- **How the app finds one:** a line's audio is named by its words, voice and delivery
+  (`src/features/voice/tts/clipId.ts`). `public/voice/index.json` lists the recorded ones; the app
+  reads it once and, for a listed line, fetches `/voice/<id>.pcm` (or the smaller `.adpcm` on the
+  slowest connections) instead of calling `/api/tts` (`src/features/voice/tts/shipped.ts`).
+- **What is not covered:** a line said in a voice the visitor chose themselves, and every line that
+  isn't recorded, are asked of the voice service as before.
+- **Making the recordings:** `npm run voice:record` (with the app running with its key; add its
+  address if it isn't `http://localhost:5174`). **This spends voice credit, once**: ten short lines
+  the first time. Lines already recorded are skipped, so running it again costs nothing.
+  `npm run voice:record -- --list` only lists the lines. Then commit `public/voice`.
+- **When the voice changes** (`VOICE_VERSION` in `clipId.ts`), recordings made for the older voice are
+  ignored until the command is run again, so an old voice is never played beside a new one.
+- Until the recordings are made, the list is empty and the welcome is said by the voice service, as
+  it was. Tests and checks never run the command.
 
 ## What one demo conversation costs
 

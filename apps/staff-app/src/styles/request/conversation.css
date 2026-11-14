@@ -13,9 +13,27 @@
   gap: 16px;
   flex-wrap: wrap;
 }
-/* The request screen uses the full width: the conversation stays readable, the form takes the rest. */
-.main:has(.assist) {
-  max-width: none;
+/* Leave, Discard and their answers: easy to hit, and not on top of each other. */
+.top-actions .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+}
+/* "Discard this draft?": the question, then its two answers. */
+.top-sure {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 0 6px 0 14px;
+  border-radius: var(--radius-buttons);
+  font-size: 14px;
+  background: color-mix(in srgb, var(--color-coral-red) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-coral-red) 30%, transparent);
+}
+.top-sure > span {
+  font-weight: 590;
 }
 /* The chat gets the larger share (up to 760 px, or 56% on a small laptop); the staff panel and form keep at least 400 px. */
 .assist {
@@ -39,7 +57,11 @@
   overflow: hidden;
   font-size: var(--cust-text-body);
 }
+/* On the customer's light card the ring is blue (never lime alone), drawn as a shadow and, in the
+   same place, an outline: a control with its own shadow edge keeps the ring. */
 .chat :focus-visible {
+  outline: 3px solid var(--cust-focus);
+  outline-offset: 3px;
   box-shadow: var(--focus-light);
 }
 .chat-head {
@@ -527,6 +549,105 @@
   color: #8a4b00;
   margin-bottom: 6px;
 }
+/* "Show my details" (the kiosk, a public screen): one control under the card's rows, and one line
+   beside it saying why some are hidden. Tapped, it turns dark and says "Hide my details", with the
+   seconds left inside a small ring that runs down: plainly for a short time only. */
+.card-reveal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cust-border);
+}
+.reveal-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  max-width: 100%;
+  padding: 0 18px 0 14px;
+  border: 2px solid var(--cust-text);
+  border-radius: var(--radius-cust-buttons);
+  font-size: 17px;
+  font-weight: 590;
+  color: var(--cust-text);
+  background: #fff;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.reveal-btn:hover {
+  background: var(--cust-surface);
+}
+.reveal-eye {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.card-reveal.is-on .reveal-btn {
+  padding-right: 9px;
+  color: #fff;
+  background: var(--cust-text);
+}
+.reveal-clock {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+}
+.reveal-clock svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.reveal-clock circle {
+  fill: none;
+  stroke-width: 2.5;
+}
+.reveal-track {
+  stroke: rgba(255, 255, 255, 0.28);
+}
+.reveal-arc {
+  stroke: var(--cust-primary);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  transition: stroke-dashoffset 1s linear;
+}
+.reveal-clock b {
+  position: relative;
+  font-size: 12px;
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.reveal-hint {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--cust-text-secondary);
+}
+/* The details just shown in full, marked so the eye finds them. */
+.msg-card dd.is-shown {
+  width: fit-content;
+  max-width: calc(100% + 12px);
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--cust-primary) 42%, #fff);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-btn,
+  .reveal-arc {
+    transition: none;
+  }
+}
 .chat-foot {
   padding: 12px 16px 14px;
   border-top: 1px solid var(--cust-border);
@@ -595,6 +716,325 @@
 @keyframes micPulse {
   50% {
     box-shadow: 0 0 0 8px rgba(16, 20, 24, 0.12);
+  }
+}
+
+/* The live stage, in a spoken conversation: whose turn it is, like two people talking across a
+   counter. Assisa's "A" on the left, the customer's picture on the right, a line of dots between
+   them. Light runs along the line toward whoever should listen, and the speaker's face rings with
+   sound (--level, 0 to 1, and each dot's --glow, set by TurnLine.tsx). It sits in its own space
+   under the conversation, in the conversation's colour, so it never covers a message. */
+.live-stage {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px 16px 12px;
+  background: var(--cust-surface);
+}
+.turn-line {
+  --level: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 340px;
+}
+.tl-face {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  transition: background 250ms ease, color 250ms ease, box-shadow 250ms ease, opacity 250ms ease;
+}
+.tl-assisa {
+  border-radius: 12px;
+  background: #08090a;
+  color: var(--cust-primary);
+  font-family: var(--font-mono);
+  font-size: 16px;
+  line-height: 1;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+/* The customer's picture is a button: tap it to talk (or to unmute). */
+.tl-you {
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--cust-border);
+  cursor: pointer;
+}
+.tl-you:disabled {
+  cursor: default;
+}
+.tl-you:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--cust-border), var(--focus-light);
+}
+.tl-you svg {
+  display: block;
+  width: 34px;
+  height: auto;
+  overflow: visible;
+}
+/* The ring round whoever is talking: it grows and brightens with their voice. */
+.tl-ring {
+  position: absolute;
+  inset: -5px;
+  border-radius: inherit;
+  border: 2px solid transparent;
+  opacity: 0;
+  scale: calc(1 + var(--level) * 0.18);
+  pointer-events: none;
+  transition: border-color 250ms ease;
+}
+.turn-line.is-speaking .tl-assisa .tl-ring {
+  border-color: #b9c90f;
+  opacity: calc(0.3 + var(--level) * 0.7);
+}
+.turn-line.is-hearing .tl-you .tl-ring {
+  border-color: #2bb5a3;
+  opacity: calc(0.3 + var(--level) * 0.7);
+}
+/* Your turn: your picture is outlined in teal and breathes. */
+.turn-line.is-listening .tl-you,
+.turn-line.is-hearing .tl-you {
+  box-shadow: inset 0 0 0 2.5px #2bb5a3;
+}
+.turn-line.is-listening .tl-you {
+  animation: tlBreathe 2.6s ease-in-out infinite;
+}
+.tl-trail {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 20px;
+}
+.tl-dot {
+  --glow: 0;
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cust-border);
+  scale: calc(1 + var(--glow) * 0.7);
+}
+.turn-line.is-speaking .tl-dot {
+  background: rgba(185, 201, 15, calc(0.25 + var(--glow)));
+}
+.turn-line.is-hearing .tl-dot,
+.turn-line.is-listening .tl-dot,
+.turn-line.is-thinking .tl-dot {
+  background: rgba(43, 181, 163, calc(0.18 + var(--glow)));
+}
+/* Microphone off: Assisa fades back, your picture goes quiet with a crossed-out mic on it. */
+.turn-line.is-muted .tl-assisa {
+  opacity: 0.45;
+}
+.turn-line.is-muted .tl-you {
+  box-shadow: inset 0 0 0 2px var(--cust-text);
+}
+.tl-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--cust-text);
+  box-shadow: 0 0 0 2px var(--cust-surface);
+}
+.tl-badge svg {
+  width: 13px;
+  height: 13px;
+}
+/* Resting: nobody spoke for a while, so listening paused by itself. Calm, with a pause sign. */
+.turn-line.is-resting .tl-assisa {
+  opacity: 0.6;
+}
+.turn-line.is-resting .tl-you {
+  box-shadow: inset 0 0 0 2px var(--cust-border);
+}
+.tl-badge.is-pause {
+  color: var(--cust-text);
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--cust-surface), inset 0 0 0 1.5px var(--cust-border);
+}
+@keyframes tlBreathe {
+  50% {
+    scale: 1.06;
+  }
+}
+/* What is happening, in plain words under the line. */
+.live-status {
+  max-width: 92%;
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  color: var(--cust-text-secondary);
+}
+.live-stage.is-hearing .live-status,
+.live-stage.is-listening .live-status,
+.live-stage.is-muted .live-status {
+  color: var(--cust-text);
+}
+/* The microphone beside the typing box: mute and unmute. Its name shows on hover or focus. */
+.mic-mute {
+  position: relative;
+  flex: none;
+  width: var(--cust-touch-min);
+  height: var(--cust-touch-min);
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  color: var(--cust-text);
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--cust-border);
+  transition: background 160ms ease, color 160ms ease;
+}
+.mic-mute:hover {
+  box-shadow: inset 0 0 0 2px var(--cust-text-secondary);
+}
+.mic-mute svg {
+  width: 24px;
+  height: 24px;
+}
+.mic-mute.is-muted {
+  color: #fff;
+  background: var(--cust-text);
+  box-shadow: none;
+}
+.mic-mute::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  bottom: calc(100% + 10px);
+  padding: 7px 11px;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #fff;
+  background: var(--cust-text);
+  opacity: 0;
+  translate: 0 4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.mic-mute:hover::after,
+.mic-mute:focus-visible::after {
+  opacity: 1;
+  translate: 0 0;
+}
+/* The microphone is blocked: a small crossed-out microphone beside the box, its words on hover,
+   focus or a tap (not a red line) */
+.mic-blocked {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 99px;
+  color: var(--color-coral-red);
+  background: color-mix(in srgb, var(--color-coral-red) 9%, var(--cust-canvas));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-coral-red) 45%, var(--cust-canvas));
+  cursor: help;
+}
+.mic-blocked svg {
+  width: 20px;
+  height: 20px;
+}
+.mic-blocked::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  bottom: calc(100% + 10px);
+  width: max-content;
+  max-width: 260px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  color: #fff;
+  background: var(--cust-text);
+  opacity: 0;
+  translate: 0 4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.mic-blocked:hover::after,
+.mic-blocked:focus-visible::after,
+.mic-blocked.is-open::after {
+  opacity: 1;
+  translate: 0 0;
+}
+/* "This one": while Assisa explains the microphone, it glows lime, sound waves ripple out of it, and
+   a small tag above names it. It settles a few seconds after she finishes. */
+.mic-mute.is-pointed {
+  color: #08090a;
+  background: var(--cust-primary);
+  box-shadow: inset 0 0 0 2px #08090a;
+  animation: micRipple 1.4s ease-out infinite;
+}
+.mic-mute.is-pointed::after {
+  opacity: 0;
+}
+@keyframes micRipple {
+  0% {
+    box-shadow: inset 0 0 0 2px #08090a, 0 0 0 0 rgba(185, 201, 15, 0.55), 0 0 0 0 rgba(185, 201, 15, 0.35);
+  }
+  100% {
+    box-shadow: inset 0 0 0 2px #08090a, 0 0 0 10px rgba(185, 201, 15, 0), 0 0 0 20px rgba(185, 201, 15, 0);
+  }
+}
+.mic-tag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  z-index: 2;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: #08090a;
+  color: var(--cust-primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  translate: -50% 0;
+  pointer-events: none;
+  animation: micTagIn 300ms ease-out;
+}
+.mic-tag::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  border: 6px solid transparent;
+  border-top-color: #08090a;
+  translate: -50% 0;
+}
+@keyframes micTagIn {
+  from {
+    opacity: 0;
+    translate: -50% 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-line.is-listening .tl-you,
+  .mic-mute.is-pointed,
+  .mic-tag {
+    animation: none;
   }
 }
 .chat-text {

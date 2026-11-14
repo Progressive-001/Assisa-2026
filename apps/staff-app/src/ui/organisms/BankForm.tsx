@@ -1,8 +1,11 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { field, formOf, isComplaint } from '../../data/forms'
 import { display, needsCheck } from '../../features/request/fields'
+import { isKiosk } from '../../features/kiosk/kiosk'
+import { onScreen } from '../../features/kiosk/reveal'
+import { useRevealed } from '../../features/kiosk/useReveal'
 import { formatDateTime } from '../../lib/format'
-import type { AssistedRequest, FieldDef } from '../../types'
+import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
 import EditField from '../molecules/EditField'
 import RealForm from './RealForm'
 
@@ -32,6 +35,13 @@ export default function BankForm({ request, mode, onEdit }: Props) {
   const synthetic = complaint || form.id.startsWith('sample-')
   const live = mode === 'live'
   const canEdit = live && !!onEdit && request.status === 'draft'
+  // At the kiosk the form is on a public screen, beside the conversation: private details are masked
+  // the same way as on the read-back card, until the customer asks to see them there ("Show my
+  // details", features/kiosk/reveal.ts). Staff (the console) and the printed form show everything.
+  const guarded = live && !onEdit && isKiosk()
+  const revealed = useRevealed(request.id)
+  /** A box's value as this screen shows it. */
+  const shown = (def: FieldDef, v?: FieldValue) => (guarded ? onScreen(def, v, revealed) : display(def, v))
   const asked = request.phase === 'ask' ? request.asking?.key : undefined
   // While Assisa reads the customer's latest message, the box it's about to fill shimmers:
   // the box she asked about, the name, or the description while the customer tells what happened.
@@ -81,7 +91,7 @@ export default function BankForm({ request, mode, onEdit }: Props) {
             {display(def, v) || (k === asked ? 'Asking now…' : '')}
           </button>
         ) : (
-          <span key={display(def, v)} className={`cf-value${tall ? ' cf-tall' : ''}${live && v?.value ? ' cf-pop' : ''}`}>{display(def, v)}</span>
+          <span key={shown(def, v)} className={`cf-value${tall ? ' cf-tall' : ''}${live && v?.value ? ' cf-pop' : ''}`}>{shown(def, v)}</span>
         )}
       </div>
     )
@@ -148,6 +158,7 @@ export default function BankForm({ request, mode, onEdit }: Props) {
           request={request}
           form={form}
           live={live}
+          hide={guarded && !revealed}
           canEdit={canEdit}
           editing={editing}
           onEditKey={(key) => setEditing((now) => (now === key ? null : key))}

@@ -5,11 +5,11 @@ import { WORKFLOW } from '../../data/workflow'
 import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
 import { display } from '../request/fields'
 import { accountIn, addressIn, amountIn, date, declines, emailIn, nameIn, phoneIn, referenceIn } from './understand'
-import { linesFor } from '../language/lines'
+import { lines } from '../language/lines'
 import { kindWords } from './offTopic'
 
 /** Every line Assisa says. */
-const L = linesFor()
+const L = lines
 
 export type ValueUpdate = { key: string; value: Omit<FieldValue, 'at' | 'by'> }
 
@@ -61,8 +61,19 @@ export function spellEmail(email: string): string {
 
 export function sayValue(def: FieldDef, value: string): string | undefined {
   if (def.spoken === 'omit') return undefined
-  if (def.spoken === 'masked') return `ending in ${value.replace(/\D/g, '').slice(-4)}`
-  return display(def, { value, source: 'customer', at: 0 })
+  if (def.spoken === 'masked') return L.endingIn({ digits: value.replace(/\D/g, '').slice(-4) })
+  const shown = display(def, { value, source: 'customer', at: 0 })
+  return def.kind === 'choice' ? toCustomer(shown) : shown
+}
+
+/** An option written in the customer's own words, said from Assisa's side: "Block my card and
+ *  investigate" → "Block your card and investigate". (Values are English in every language.) */
+export function toCustomer(text: string): string {
+  const YOURS: Record<string, string> = { my: 'your', mine: 'yours', myself: 'yourself', me: 'you' }
+  return text.replace(/\b(my|mine|myself|me)\b/gi, (w) => {
+    const to = YOURS[w.toLowerCase()]
+    return w[0] === w[0].toUpperCase() ? to[0].toUpperCase() + to.slice(1) : to
+  })
 }
 
 export const OPTION_WORDS: Record<string, RegExp> = {
@@ -101,8 +112,8 @@ export function matchOption(def: FieldDef, text: string): string | undefined {
 export function yesNo(text: string): 'yes' | 'no' | undefined {
   const t = norm(text)
   // Also Nigerian Pidgin: "no be so", "e no correct" / "na so", "e correct", "yes o", "oya".
-  if (/^(no|nope|nah)\b|\b(not (right|correct)|wrong|incorrect|that'?s not|no be so|no be am|e no (correct|right))\b/.test(t)) return 'no'
-  if (/\b(yes|yeah|yep|yup|correct|right|exactly|sure|ok|okay|that'?s it|true|confirm|na so|na am|e (dey )?correct|yes o|oya)\b/.test(t)) return 'yes'
+  if (/^(no|nope|nah)\b|\b(not (right|correct)|wrong|incorrect|that'?s not|no be so|no be am|e no (correct|right|fine|okay|ok))\b/.test(t)) return 'no'
+  if (/\b(yes|yeah|yep|yup|correct|right|exactly|sure|ok|okay|that'?s it|true|confirm|na so|na am|na (im|him)|e (dey )?correct|e (dey )?(fine|okay|ok)|everything (dey )?(correct|fine)|yes o|oya)\b/.test(t)) return 'yes'
   return undefined
 }
 
@@ -111,12 +122,41 @@ export const NOT_A_NAME = /^(hi|hello|hey|yes|no|ok|okay|good (morning|afternoon
 /** Words that describe a name rather than being one: "my name is wrong" must not become "Wrong". */
 export const NAME_TALK = /^(name|my|the|is|it|wrong|incorrect|correct|not|please|change|fix|check|spelt|spelled|misspelt|misspelled|to|be|should|actually)$/i
 
-/** A person's name from an answer, or nothing if the answer only talks about the name. */
+/** The little words of a sentence, never part of a person's name: "Sorry, would you like to…" (Assisa's
+ *  own voice heard back) or "I love you" is not a name. Names that are also English words (Blessing,
+ *  Favour, Goodluck, Mercy, Precious, Sunday, Hope, May, Abi, Don) are not here, so they are kept. */
+const SENTENCE_WORDS = new Set([
+  // People and things: "I", "you", "it"…
+  'i', "i'm", 'im', 'me', 'you', 'your', "you're", 'yours', 'we', 'us', 'our', 'they', 'them', 'their', 'he', 'him', 'his', 'she', 'her', 'it', "it's", 'its',
+  // Verbs that hold a sentence together
+  'is', 'are', 'was', 'were', 'am', 'be', 'been', 'being', 'do', 'does', 'did', "don't", 'dont', "didn't", 'have', 'has', 'had', 'will', 'would', 'could', 'should', 'can', "can't", 'shall', 'might', 'must',
+  'like', 'love', 'want', 'need', 'know', 'think', 'mean', 'say', 'said', 'tell', 'talk', 'speak', 'type', 'help', 'go', 'come', 'get', 'give', 'make', 'see', 'hear', 'kiss', 'marry', 'sex',
+  // Asking, greeting, manners
+  'what', 'which', 'why', 'how', 'where', 'when', 'who', 'please', 'sorry', 'thank', 'thanks', 'hello', 'hi', 'hey', 'okay', 'ok', 'yes', 'no', 'not',
+  // Joining words
+  'the', 'a', 'an', 'to', 'of', 'for', 'with', 'about', 'this', 'that', 'these', 'those', 'there', 'here', 'just', 'so', 'very', 'really', 'again', 'also', 'but', 'or', 'if', 'because',
+  // Nigerian Pidgin
+  'dey', 'wey', 'wetin', 'abeg', 'na', 'wan', 'fit', 'dem', 'sha', 'sef', 'oya', 'comot', 'wahala',
+])
+
+/** A sentence or a phrase, not a person's name: it has a sentence's little words, or is far too long. */
+export function notAName(text: string): boolean {
+  const words = text.toLowerCase().replace(/[’‘]/g, "'").split(/[^\p{L}']+/u).filter(Boolean)
+  return words.length > 6 || words.some((w) => SENTENCE_WORDS.has(w))
+}
+
+/** A person's name from an answer, or nothing if the answer only talks about the name, or is a
+ *  sentence rather than a name. */
 export function nameFrom(text: string): string | undefined {
   const name = nameIn(text)
-  if (!name || NOT_A_NAME.test(name)) return undefined
+  if (!name || NOT_A_NAME.test(name) || notAName(name)) return undefined
   return name.split(/\s+/).every((w) => NAME_TALK.test(w)) ? undefined : name
 }
+
+/** A box for a person's name on a form ("Next of kin's name", "Mother's maiden name"), not a
+ *  business's, a school's or a street's. */
+const PERSON_NAME = /\bnames?\b/i
+const NOT_A_PERSON = /\b(employer|company|business|organi[sz]ation|school|institution|bank|branch|street|estate|road|town|city|state|country|account type|product)\b/i
 
 export function parseAnswer(def: FieldDef, text: string): string | undefined {
   if (def.kind === 'money') return amountIn(text, true)?.value
@@ -131,6 +171,11 @@ export function parseAnswer(def: FieldDef, text: string): string | undefined {
   if (def.kind === 'address') return addressIn(text)
   if (def.kind === 'reference') return referenceIn(text)
   if (def.key === 'customerName') return nameFrom(text)
+  // Another person's name on the form: written as said ("Mrs Ada Eze"), but never a sentence.
+  if (def.kind === 'text' && PERSON_NAME.test(def.label) && !NOT_A_PERSON.test(def.label)) {
+    const name = freeText(text, 300)
+    return name && !notAName(name.replace(/^(?:my|our)\s+\p{L}+,?\s+/iu, '')) ? name : undefined
+  }
   if (def.kind === 'text' || def.kind === 'longtext') return freeText(text, def.kind === 'longtext' ? 2000 : 300)
   return undefined
 }
@@ -167,7 +212,7 @@ export function hint(def: FieldDef) {
 }
 
 /** "Not sure", "I don't know", "no idea": the customer doesn't know the answer. */
-export const UNSURE = /\b(not sure|i(?:'|’)?m not sure|i don(?:'|’)?t know|no idea|can(?:'|’)?t remember|i no know|i no sure)\b/
+export const UNSURE = /\b(not sure|i(?:'|’)?m not sure|i don(?:'|’)?t know|no idea|can(?:'|’)?t remember|i no know|i no sure|i no sabi|i no remember|i no fit remember)\b/
 
-/** "I don't understand", "what do you mean?", Pidgin "I no understand": ask in simpler words. */
-export const LOST = /\b(i don'?t understand|don'?t get (it|you|what)|what do you mean|i no understand|i no hear|come again|say (it|that) again|repeat (it|that|the question))\b/
+/** "I don't understand", "what do you mean?", Pidgin "I no understand", "wetin you mean": ask in simpler words. */
+export const LOST = /\b(i don'?t understand|don'?t get (it|you|what)|what do you mean|i no understand|i no hear|i no get (wetin|what) you (talk|mean|say)|wetin (you|una) mean|wetin be (that|dat)|talk am again|come again|say (it|that) again|repeat (it|that|the question))\b/

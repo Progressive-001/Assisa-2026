@@ -3,6 +3,7 @@
 
 import type { Staff } from '../../types'
 import { roleLabel, type StaffRole } from './access'
+import { isKioskPath } from '../kiosk/kiosk'
 
 type Account = { email: string; name: string; branch: string; role: StaffRole }
 
@@ -14,6 +15,14 @@ export type SignInMode =
   | { mode: 'demo' }
   /** The server couldn't be reached. */
   | { mode: 'offline' }
+
+// The loading screen once kept a hint here that a staff session was open (to draw the console's frame
+// while it loaded). It has no frame now: the hint is no longer written, and an old one is cleared.
+try {
+  localStorage.removeItem('assisa.signedIn')
+} catch {
+  // Private window or blocked storage: nothing to clear.
+}
 
 export const staffFromAccount = (a: Account): Staff => ({ id: a.email, email: a.email, name: a.name, branch: a.branch, access: a.role, role: roleLabel(a.role) })
 
@@ -28,9 +37,12 @@ export async function fetchMe(): Promise<SignInMode> {
   try {
     const res = await fetch('/api/staff/me', { cache: 'no-store' })
     const data = (await res.json().catch(() => ({}))) as MeAnswer
-    if (data.mode === 'demo') return { mode: 'demo' }
+    if (data.mode === 'demo') {
+      return { mode: 'demo' }
+    }
     if (data.mode !== 'accounts') return { mode: 'offline' }
-    return { mode: 'accounts', ready: !!data.ready, staff: data.signedIn && data.staff ? staffFromAccount(data.staff) : undefined }
+    const staff = data.signedIn && data.staff ? staffFromAccount(data.staff) : undefined
+    return { mode: 'accounts', ready: !!data.ready, staff }
   } catch {
     return { mode: 'offline' }
   }
@@ -43,10 +55,13 @@ export async function signInWithPassword(email: string, password: string): Promi
     const res = await fetch('/api/staff/sign-in', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      // On the kiosk's tablet, signing in doesn't put this staff member on duty (server/staffDuty.ts).
+      body: JSON.stringify({ email, password, ...(isKioskPath() ? { kiosk: true } : {}) }),
     })
     const data = (await res.json().catch(() => ({}))) as { staff?: Account; error?: string }
-    if (res.ok && data.staff) return { ok: true, staff: staffFromAccount(data.staff) }
+    if (res.ok && data.staff) {
+      return { ok: true, staff: staffFromAccount(data.staff) }
+    }
     return { ok: false, error: data.error ?? 'Sign-in didn’t work this time. Please try again.' }
   } catch {
     return { ok: false, error: 'Can’t reach Assisa right now. Check the connection, then try again.' }

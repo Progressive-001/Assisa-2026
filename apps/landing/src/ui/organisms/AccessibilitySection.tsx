@@ -52,12 +52,13 @@ const INPUTS = [
   },
 ]
 
-const LANGUAGES = [
-  { name: 'English', status: 'First language', ready: true },
-  { name: 'Nigerian Pidgin', status: 'Planned', ready: false },
-  { name: 'Yorùbá', status: 'Planned', ready: false },
-  { name: 'Hausa', status: 'Planned', ready: false },
-  { name: 'Igbo', status: 'Planned', ready: false },
+/** Where each language is: live, built and in testing with native speakers, or planned. */
+const LANGUAGES: { name: string; status: string; stage: 'ready' | 'testing' | 'planned' }[] = [
+  { name: 'English', status: 'First language', stage: 'ready' },
+  { name: 'Nigerian Pidgin', status: 'In testing', stage: 'testing' },
+  { name: 'Yorùbá', status: 'Planned', stage: 'planned' },
+  { name: 'Hausa', status: 'Planned', stage: 'planned' },
+  { name: 'Igbo', status: 'Planned', stage: 'planned' },
 ]
 
 /** Bar heights for the sound wave: a natural-looking phrase, louder in the middle of words. */
@@ -123,11 +124,11 @@ export default function AccessibilitySection() {
               {LANGUAGES.map((lang) => (
                 <li key={lang.name}>
                   <span>{lang.name}</span>
-                  <span className={`lang-status${lang.ready ? ' is-ready' : ''}`}>{lang.status}</span>
+                  <span className={`lang-status is-${lang.stage}`}>{lang.status}</span>
                 </li>
               ))}
             </ul>
-            <p className="mode-p">English first. Each other language goes live only after native speakers have tested it.</p>
+            <p className="mode-p">English first. Pidgin is built and can be tried in the demo; it goes live, like every other language, only after native speakers have tested it.</p>
             <blockquote className="mode-quote">A misheard amount is worse than no voice at all.</blockquote>
           </article>
         </div>
