@@ -70,6 +70,28 @@ In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026
 - Settings: `https://<staff address>/api/voice/status` shows `"limits": "shared"` once Upstash is connected, and `"contact": { "configured": true }` once the email settings are in.
 - Contact form: send one from the site's Contact page; the email arrives at `CONTACT_TO`.
 
+## The site does not ship private listening
+
+The site's "Watch it fill the form" section mounts the staff app's real kiosk, which brings its voice
+code with it. One part of that must not reach the website: the Whisper client starts a worker, and the
+worker imports the model runtime (`@huggingface/transformers`, about 22 MB of WebAssembly).
+
+Vercel installs only the dependencies of the project it is building. The site's own list does not
+include the model runtime, so building the site failed there:
+
+> Rolldown failed to resolve import "@huggingface/transformers" from
+> apps/staff-app/src/features/voice/stt/whisper.worker.ts
+
+It passed on a laptop only because the staff app's dependencies are installed too. Even where it did
+build, the site carried 27 MB — the model runtime and the worker — for a demo that refuses every
+request and can never run private listening.
+
+So `apps/landing/vite.config.ts` swaps that one file for `apps/landing/src/ui/organisms/kiosk/
+whisperClient.stub.ts`, which keeps the same three names and starts nothing. The site's build passes
+without the staff app's packages installed, and is about 5.5 MB. The staff app is untouched and still
+loads the model, once, on a device that chooses private listening. If the kiosk ever needs a new export from the Whisper client, add it to the stand-in too,
+or the site build will fail to type-check.
+
 ## Good to know
 
 - **Plan.** Vercel's free (Hobby) plan is for personal, non-commercial projects. It's fine for testing. Move to Pro before using it with prospects or clients.
