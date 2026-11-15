@@ -35,6 +35,7 @@ export type Cue =
 // C, and its minor colours. Every cue takes its notes from here, so nothing ever clashes: D minor-ish
 // under the everyday beats, C major on the two that resolve (the approval, the result).
 const C2 = 65.41
+const G2 = 98.0
 const C3 = 130.81
 const G3 = 196.0
 const A3 = 220.0
@@ -46,6 +47,7 @@ const A4 = 440.0
 const C5 = 523.25
 const E5 = 659.25
 const G5 = 783.99
+const C6 = 1046.5
 
 type Voice = { osc: OscillatorNode; gain: GainNode }
 
@@ -88,122 +90,144 @@ type CueScore = { tones?: Tone[]; noise?: Noise[]; pulses?: Pulse[] }
  * continuous instead of like eight separate jingles.
  */
 const CUES: Record<Cue, CueScore & { bed?: number }> = {
-  // Her hello. The theme, quietly stated: a low fifth (the room), then the first three notes of the
-  // piece over it, high and thin, so the visitor knows sound is on without it announcing itself.
+  // Her hello. The theme, stated once and quietly: a low fifth (the room), a minor third over it (the
+  // colour), then the first three notes of the piece, high and thin. It should feel like a title card,
+  // not like a notification: everything swells in over a second and left to ring.
   welcome: {
-    bed: 0.5,
+    bed: 0.52,
     tones: [
-      { at: 0, freq: C3, len: 3.2, gain: 0.16, attack: 0.9, release: 1.2 },
-      { at: 0, freq: G3, len: 3.2, gain: 0.1, attack: 0.9, release: 1.2 },
-      { at: 0.3, freq: G4, len: 1.5, gain: 0.05, type: 'triangle', attack: 0.02, release: 1.2 },
-      { at: 0.52, freq: C5, len: 1.6, gain: 0.045, type: 'triangle', attack: 0.02, release: 1.3 },
-      { at: 0.74, freq: E5, len: 2.0, gain: 0.038, type: 'triangle', attack: 0.02, release: 1.6 },
+      { at: 0, freq: C2, len: 4.0, gain: 0.13, attack: 1.1, release: 1.8 },
+      { at: 0.1, freq: C3, len: 3.8, gain: 0.16, attack: 0.9, release: 1.6 },
+      { at: 0.1, freq: G3, len: 3.8, gain: 0.1, attack: 0.9, release: 1.6 },
+      { at: 0.35, freq: E4, len: 3.0, gain: 0.045, type: 'triangle', attack: 0.6, release: 1.4 },
+      { at: 0.75, freq: G4, len: 1.8, gain: 0.05, type: 'triangle', attack: 0.02, release: 1.5 },
+      { at: 1.05, freq: C5, len: 1.8, gain: 0.045, type: 'triangle', attack: 0.02, release: 1.5 },
+      { at: 1.35, freq: E5, len: 2.2, gain: 0.038, type: 'triangle', attack: 0.02, release: 1.8 },
     ],
-    noise: [{ at: 0.2, len: 2.4, gain: 0.014, from: 2600, to: 900, q: 0.7, attack: 0.6, release: 1.6 }],
+    noise: [
+      { at: 0.2, len: 2.8, gain: 0.013, from: 2800, to: 800, q: 0.7, attack: 0.8, release: 1.8 },
+      { at: 1.3, len: 2.0, gain: 0.008, from: 4200, to: 3200, q: 1.0, attack: 0.9, release: 1.0 },
+    ],
   },
 
   // A press. A short tick, felt more than heard: the click of a pen on a form. Deliberately the
-  // quietest thing in the piece — there are dozens of these.
+  // quietest thing in the piece — there are dozens of these, and they must never become a rhythm.
   tap: {
-    tones: [{ at: 0, freq: 1180, len: 0.07, gain: 0.035, type: 'triangle', attack: 0.004, release: 0.06 }],
+    tones: [{ at: 0, freq: 1180, len: 0.07, gain: 0.032, type: 'triangle', attack: 0.004, release: 0.06 }],
   },
 
-  // The form filling in. The bed comes up, the pulse starts: this is the passage where something is
-  // being written, so the score gives it a slow, regular heartbeat underneath.
+  // The form filling in. This is the passage where something is being written, so the score gives it
+  // time: the bed comes up, a sub-bass pulse marks a slow quarter, and a two-note figure repeats under
+  // the answers like a page being turned.
   filling: {
-    bed: 0.62,
+    bed: 0.6,
     tones: [
-      { at: 0, freq: C3, len: 3.4, gain: 0.17, attack: 0.7, release: 1.4 },
-      { at: 0, freq: D4, len: 3.4, gain: 0.05, attack: 1.0, release: 1.4 },
-      { at: 0.6, freq: A4, len: 1.1, gain: 0.042, type: 'triangle', attack: 0.02, release: 0.9 },
+      { at: 0, freq: C2, len: 3.6, gain: 0.12, attack: 0.8, release: 1.6 },
+      { at: 0, freq: C3, len: 3.4, gain: 0.15, attack: 0.7, release: 1.5 },
+      { at: 0, freq: D4, len: 3.4, gain: 0.045, attack: 1.1, release: 1.5 },
+      { at: 0.5, freq: A4, len: 1.2, gain: 0.04, type: 'triangle', attack: 0.02, release: 1.0 },
+      { at: 1.6, freq: G4, len: 1.2, gain: 0.034, type: 'triangle', attack: 0.02, release: 1.0 },
+      { at: 2.7, freq: A4, len: 1.4, gain: 0.03, type: 'triangle', attack: 0.02, release: 1.1 },
     ],
     pulses: [
-      { at: 0.0, len: 0.34, gain: 0.1 },
-      { at: 0.72, len: 0.34, gain: 0.075 },
-      { at: 1.44, len: 0.34, gain: 0.06 },
-      { at: 2.16, len: 0.34, gain: 0.045 },
+      { at: 0.0, len: 0.36, gain: 0.1 },
+      { at: 0.74, len: 0.36, gain: 0.078 },
+      { at: 1.48, len: 0.36, gain: 0.062 },
+      { at: 2.22, len: 0.36, gain: 0.048 },
+      { at: 2.96, len: 0.36, gain: 0.036 },
     ],
-    noise: [{ at: 0, len: 3.2, gain: 0.012, from: 500, to: 1400, q: 0.5, attack: 1.2, release: 1.6 }],
+    noise: [{ at: 0, len: 3.4, gain: 0.011, from: 500, to: 1500, q: 0.5, attack: 1.4, release: 1.7 }],
   },
 
-  // The read-back: everything the customer said, read back to them. The pulse stops, the bed lifts, and
-  // one held note asks them to look. A small riser hands over to the beat after it.
+  // The read-back: everything the customer said, said back to them. The pulse stops. The bed lifts, a
+  // minor third holds, and one clean note asks them to look. A riser hands over to the next beat.
   readback: {
-    bed: 0.78,
+    bed: 0.8,
     tones: [
-      { at: 0, freq: C3, len: 2.2, gain: 0.19, attack: 0.35, release: 1.0 },
-      { at: 0, freq: G3, len: 2.4, gain: 0.11, attack: 0.5, release: 1.1 },
-      { at: 0.05, freq: E4, len: 2.0, gain: 0.06, type: 'triangle', attack: 0.28, release: 1.0 },
-      { at: 0.3, freq: C5, len: 1.9, gain: 0.05, type: 'triangle', attack: 0.02, release: 1.4 },
+      { at: 0, freq: C2, len: 2.6, gain: 0.14, attack: 0.4, release: 1.2 },
+      { at: 0, freq: C3, len: 2.4, gain: 0.19, attack: 0.35, release: 1.1 },
+      { at: 0, freq: G3, len: 2.6, gain: 0.11, attack: 0.5, release: 1.2 },
+      { at: 0.06, freq: E4, len: 2.2, gain: 0.06, type: 'triangle', attack: 0.3, release: 1.1 },
+      { at: 0.35, freq: C5, len: 2.0, gain: 0.05, type: 'triangle', attack: 0.02, release: 1.5 },
+      { at: 0.62, freq: G5, len: 1.6, gain: 0.022, attack: 0.02, release: 1.4 },
     ],
-    noise: [{ at: 0.1, len: 2.0, gain: 0.02, from: 700, to: 3200, q: 0.8, attack: 1.4, release: 0.5 }],
+    noise: [{ at: 0.15, len: 2.2, gain: 0.018, from: 700, to: 3400, q: 0.8, attack: 1.6, release: 0.5 }],
   },
 
   // Behind the counter. The one place the piece moves: a riser into a soft impact, then the pulse at a
-  // walking pace. A door opening, not a fanfare.
+  // walking pace, three notes stepping up. A door opening, not a fanfare.
   handoff: {
     bed: 0.66,
     tones: [
-      { at: 0, freq: C2, len: 1.5, gain: 0.14, attack: 0.6, release: 0.7 },
-      { at: 0.55, freq: G3, len: 0.5, gain: 0.07, type: 'triangle', attack: 0.02, release: 0.4 },
-      { at: 0.7, freq: A3, len: 0.5, gain: 0.07, type: 'triangle', attack: 0.02, release: 0.4 },
-      { at: 0.85, freq: C4, len: 1.2, gain: 0.08, type: 'triangle', attack: 0.02, release: 0.9 },
+      { at: 0, freq: C2, len: 1.8, gain: 0.13, attack: 0.7, release: 0.9 },
+      { at: 0.6, freq: G3, len: 0.55, gain: 0.07, type: 'triangle', attack: 0.02, release: 0.45 },
+      { at: 0.78, freq: A3, len: 0.55, gain: 0.07, type: 'triangle', attack: 0.02, release: 0.45 },
+      { at: 0.96, freq: C4, len: 1.4, gain: 0.08, type: 'triangle', attack: 0.02, release: 1.0 },
+      { at: 0.96, freq: G4, len: 1.2, gain: 0.03, attack: 0.05, release: 1.0 },
     ],
     pulses: [
-      { at: 0.9, len: 0.3, gain: 0.08 },
-      { at: 1.5, len: 0.3, gain: 0.06 },
+      { at: 0.96, len: 0.32, gain: 0.085 },
+      { at: 1.6, len: 0.32, gain: 0.062 },
+      { at: 2.24, len: 0.32, gain: 0.045 },
     ],
     noise: [
-      { at: 0, len: 0.9, gain: 0.03, from: 400, to: 3000, q: 1.1, attack: 0.85, release: 0.12 },
-      { at: 0.88, len: 0.7, gain: 0.035, from: 1600, to: 180, q: 0.6, attack: 0.01, release: 0.65 },
+      { at: 0, len: 0.95, gain: 0.03, from: 380, to: 3200, q: 1.1, attack: 0.9, release: 0.12 },
+      { at: 0.94, len: 0.8, gain: 0.032, from: 1700, to: 170, q: 0.6, attack: 0.01, release: 0.7 },
     ],
   },
 
-  // Approved: the first time the piece resolves. A braam under it, C major over it, the pulse landing
-  // with the word.
+  // Approved: the first time the piece resolves. A braam under it, C major over it, and the pulse
+  // landing exactly with the word. The braam is the trailer's move: a low fifth, swelling, falling away.
   approve: {
-    bed: 0.85,
+    bed: 0.86,
     tones: [
-      { at: 0, freq: C2, len: 1.7, gain: 0.2, attack: 0.1, release: 1.1, glide: C2 * 0.97 },
-      { at: 0, freq: C3, len: 2.2, gain: 0.15, attack: 0.25, release: 1.2 },
-      { at: 0.02, freq: G4, len: 0.9, gain: 0.06, type: 'triangle', attack: 0.02, release: 0.9 },
-      { at: 0.16, freq: C5, len: 1.0, gain: 0.06, type: 'triangle', attack: 0.02, release: 1.0 },
-      { at: 0.3, freq: E5, len: 1.4, gain: 0.05, type: 'triangle', attack: 0.02, release: 1.2 },
-      { at: 0.3, freq: G5, len: 1.4, gain: 0.022, attack: 0.02, release: 1.3 },
+      { at: 0, freq: C2, len: 2.0, gain: 0.19, attack: 0.09, release: 1.3, glide: C2 * 0.965 },
+      { at: 0, freq: G2, len: 1.9, gain: 0.11, attack: 0.13, release: 1.2 },
+      { at: 0.02, freq: C3, len: 2.4, gain: 0.15, attack: 0.25, release: 1.3 },
+      { at: 0.02, freq: E4, len: 2.2, gain: 0.055, type: 'triangle', attack: 0.2, release: 1.2 },
+      { at: 0.18, freq: G4, len: 1.0, gain: 0.055, type: 'triangle', attack: 0.02, release: 0.95 },
+      { at: 0.34, freq: C5, len: 1.1, gain: 0.055, type: 'triangle', attack: 0.02, release: 1.05 },
+      { at: 0.5, freq: E5, len: 1.5, gain: 0.045, type: 'triangle', attack: 0.02, release: 1.3 },
+      { at: 0.5, freq: G5, len: 1.5, gain: 0.02, attack: 0.02, release: 1.4 },
     ],
-    pulses: [{ at: 0, len: 0.4, gain: 0.13 }],
-    noise: [{ at: 0, len: 1.2, gain: 0.028, from: 900, to: 140, q: 0.7, attack: 0.02, release: 1.1 }],
+    pulses: [{ at: 0, len: 0.42, gain: 0.125 }],
+    noise: [
+      { at: 0, len: 1.3, gain: 0.028, from: 900, to: 140, q: 0.7, attack: 0.02, release: 1.2 },
+      { at: 0.5, len: 1.8, gain: 0.01, from: 4000, to: 3000, q: 1.0, attack: 0.8, release: 1.0 },
+    ],
   },
 
-  // The money is back. The largest sound in the piece and the only one with a real chord: C major, an
-  // octave of shimmer over it, a soft impact to place it, then left to ring out into the loop.
+  // The money is back. The largest sound in the piece and the only real chord: C major held wide, an
+  // octave of shimmer over it, an impact to place it, then left to ring out into the loop.
   result: {
     bed: 0.9,
     tones: [
-      { at: 0, freq: C2, len: 3.6, gain: 0.19, attack: 0.12, release: 2.2 },
-      { at: 0, freq: C3, len: 3.8, gain: 0.13, attack: 0.4, release: 2.0 },
-      { at: 0, freq: E4, len: 3.6, gain: 0.075, attack: 0.7, release: 2.0 },
-      { at: 0.04, freq: G4, len: 3.4, gain: 0.06, attack: 0.7, release: 2.0 },
-      { at: 0.1, freq: C5, len: 3.0, gain: 0.05, attack: 0.5, release: 2.0 },
-      { at: 0.5, freq: E5, len: 2.2, gain: 0.035, type: 'triangle', attack: 0.02, release: 1.8 },
-      { at: 0.72, freq: G5, len: 2.0, gain: 0.026, type: 'triangle', attack: 0.02, release: 1.7 },
-      { at: 0.94, freq: C5 * 2, len: 1.8, gain: 0.018, attack: 0.02, release: 1.6 },
+      { at: 0, freq: C2, len: 4.2, gain: 0.17, attack: 0.14, release: 2.6 },
+      { at: 0, freq: G2, len: 3.8, gain: 0.09, attack: 0.2, release: 2.4 },
+      { at: 0, freq: C3, len: 4.0, gain: 0.13, attack: 0.45, release: 2.2 },
+      { at: 0, freq: E4, len: 3.8, gain: 0.07, attack: 0.75, release: 2.1 },
+      { at: 0.05, freq: G4, len: 3.6, gain: 0.058, attack: 0.75, release: 2.1 },
+      { at: 0.1, freq: C5, len: 3.2, gain: 0.05, attack: 0.55, release: 2.1 },
+      { at: 0.45, freq: E5, len: 2.4, gain: 0.035, type: 'triangle', attack: 0.02, release: 1.9 },
+      { at: 0.68, freq: G5, len: 2.2, gain: 0.026, type: 'triangle', attack: 0.02, release: 1.8 },
+      { at: 0.9, freq: C6, len: 2.0, gain: 0.017, attack: 0.02, release: 1.7 },
     ],
-    pulses: [{ at: 0, len: 0.45, gain: 0.12 }],
+    pulses: [{ at: 0, len: 0.48, gain: 0.115 }],
     noise: [
-      { at: 0, len: 0.9, gain: 0.03, from: 2200, to: 200, q: 0.6, attack: 0.01, release: 0.85 },
-      { at: 0.05, len: 3.0, gain: 0.015, from: 3800, to: 2600, q: 0.9, attack: 1.2, release: 1.8 },
+      { at: 0, len: 1.0, gain: 0.03, from: 2300, to: 190, q: 0.6, attack: 0.01, release: 0.95 },
+      { at: 0.06, len: 3.4, gain: 0.014, from: 3900, to: 2700, q: 0.9, attack: 1.4, release: 2.0 },
     ],
   },
 
-  // A fresh visit. The pulse and the theme's first note, and the piece starts again on the welcome.
+  // A fresh visit. The pulse, the theme's first note, and the piece starts again on the welcome.
   loop: {
     bed: 0.42,
     tones: [
-      { at: 0, freq: C3, len: 1.8, gain: 0.12, attack: 0.5, release: 1.2 },
-      { at: 0.12, freq: G3, len: 1.5, gain: 0.06, attack: 0.4, release: 1.1 },
+      { at: 0, freq: C2, len: 2.0, gain: 0.1, attack: 0.6, release: 1.3 },
+      { at: 0, freq: C3, len: 2.0, gain: 0.12, attack: 0.5, release: 1.3 },
+      { at: 0.14, freq: G3, len: 1.7, gain: 0.06, attack: 0.4, release: 1.2 },
     ],
-    pulses: [{ at: 0, len: 0.3, gain: 0.06 }],
+    pulses: [{ at: 0, len: 0.32, gain: 0.06 }],
   },
 }
 

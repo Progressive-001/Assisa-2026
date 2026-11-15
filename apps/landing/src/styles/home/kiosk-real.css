@@ -5849,14 +5849,20 @@
     background-position: -20% 0;
   }
 }
-/* Messages arrive one at a time, with a soft rise, and a typing indicator while the next is composed. */
+/* Messages arrive one at a time, with a soft rise, and a typing indicator while the next is composed.
+   The rise is a little longer and starts from further down than it used to: a line that appears in
+   32ms reads as a jump cut, and the conversation is meant to flow — her turn, then yours, then hers,
+   each easing in under the one before it. */
 .sk-scope .msg {
-  animation: msgIn 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: msgIn 0.52s cubic-bezier(0.16, 0.84, 0.24, 1) both;
 }
 @keyframes msgIn {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.985);
+    transform: translateY(14px) scale(0.992);
+  }
+  60% {
+    opacity: 1;
   }
   to {
     opacity: 1;
@@ -6200,13 +6206,21 @@
   border-color: #2bb5a3;
   opacity: calc(0.3 + var(--level) * 0.7);
 }
+/* Both pictures breathe, always: the kiosk is never still while it waits for someone. Assisa's mark
+   swells a little, and your picture answers it half a beat later, so the line reads as a conversation
+   even while nothing is being said. Whoever is talking takes over with the ring and the wave; the
+   breathe stays under it. */
+.sk-scope .tl-assisa {
+  animation: tlBreathe 3.4s ease-in-out infinite;
+}
+.sk-scope .tl-you {
+  animation: tlBreathe 3.4s ease-in-out infinite;
+  animation-delay: -1.7s;
+}
 /* Your turn: your picture is outlined in teal and breathes. */
 .sk-scope .turn-line.is-listening .tl-you,
 .sk-scope .turn-line.is-hearing .tl-you {
   box-shadow: inset 0 0 0 2.5px #2bb5a3;
-}
-.sk-scope .turn-line.is-listening .tl-you {
-  animation: tlBreathe 2.6s ease-in-out infinite;
 }
 .sk-scope .tl-trail {
   flex: 1;
@@ -12271,7 +12285,7 @@
   }
 }
 
-/* ── Narrower screens: the form opens over the thread ────── */
+/* ── Narrower screens: the form opens over the thread, from the Form button ────── */
 @container kiosk (max-width: 959px) {
   .sk-scope .kb-body.has-form {
     grid-template-columns: minmax(0, 1fr);
@@ -12284,9 +12298,24 @@
     animation-name: kbRise;
   }
 }
-@container kiosk (min-width: 960px) {
+/*
+ * The form sits beside the conversation, always. There is a screen that needs a button for it: a
+ * tablet held in portrait, where the conversation and the paper would each be too narrow together.
+ * The form is shown whenever it can be. Until now it waited behind a Form button at 960px and under,
+ * so a visitor watching the demo saw the paper only after pressing something: the whole point of the
+ * screen is watching it fill in.
+ */
+@container kiosk (min-width: 720px) {
   .sk-scope .kb-body.has-form {
-    grid-template-columns: minmax(0, 1fr) minmax(400px, 44%);
+    grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr);
+  }
+  /* There is land beside the paper here, so it never covers what she is saying. */
+  .sk-scope .kb-form {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    border-left: 1px solid var(--cust-border);
+    animation-name: kbSlide;
   }
 }
 

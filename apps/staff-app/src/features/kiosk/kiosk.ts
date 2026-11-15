@@ -40,6 +40,19 @@ export const setKiosk = (on: boolean) => {
   kiosk = on
 }
 
+let selfPlaying = false
+/**
+ * The kiosk's demo, playing itself on the website: there is nobody at the screen. It answers with the
+ * demo's own words, so no microphone is ever opened (a browser would ask the visitor for permission
+ * the moment one was), and the screen never asks anyone to tap or talk.
+ *
+ * Different from `isKiosk`: a kiosk in a bank has a person standing at it, and does listen.
+ */
+export const isSelfPlaying = () => selfPlaying
+export const setSelfPlaying = (on: boolean) => {
+  selfPlaying = on
+}
+
 /** Nobody has touched the screen, typed or spoken for this long: the form is hidden at once and
  *  "Are you still there?" asked. */
 export const STILL_THERE_MS = 60_000

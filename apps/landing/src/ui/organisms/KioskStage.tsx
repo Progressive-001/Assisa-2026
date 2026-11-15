@@ -138,8 +138,17 @@ export default function KioskStage() {
     await new Promise<void>((done) => requestAnimationFrame(() => done()))
   }, [])
 
+  /** How many visits the stage has played: the language alternates with it, visit by visit. */
+  const visit = useRef(0)
+
   const script = useCallback(
     async (act: Act<State>) => {
+      /**
+       * Which language this visit is in. English first — it is what the kiosk opens in, and what most
+       * visitors to this page read — then Pidgin, and so on. A visitor who stays sees the same demo in
+       * both of the languages it really speaks, rather than the same words twice.
+       */
+      const pidgin = visit.current++ % 2 === 1
       const play = reader(() => kiosk.current?.root() ?? null)
 
       /** Aim the cursor at an element and press it, for real. Waits for it to appear first. */
@@ -215,18 +224,22 @@ export default function KioskStage() {
         return true
       }
 
-      // ── The welcome: her hello, in Pidgin, and one way to start ────────
+      // ── The welcome: her hello in English, and one way to start ────────
+      // English is what the kiosk opens in, and what most visitors to this page read. The Pidgin visit
+      // is the next loop: the same walkthrough, in the language most customers actually use.
       act.mark('welcome')
       cue('welcome')
       kiosk.current?.restart()
       await bump()
       await act.wait(1800)
-      await press(() => play.button(/^Pidgin$/), 'lang-pcm', { settle: 900 })
-      await press(() => play.button(/Make we start/), 'start', { settle: 1600 })
+      if (pidgin) {
+        await press(() => play.button(/^Pidgin$/), 'lang-pcm', { settle: 900 })
+      }
+      await press(() => play.button(/Make we start|Start in English/), 'start', { settle: 1600 })
 
       // ── Which made-up situation: charged twice ─────────────────────────
       act.mark('situations')
-      await press(() => play.button(/Dem charge me two times/), 'situation', { settle: 1800 })
+      await press(() => play.button(/Dem charge me two times|charged twice/i), 'situation', { settle: 1800 })
 
       // ── The story, said by tapping it: her form appears beside it ──────
       act.mark('story')

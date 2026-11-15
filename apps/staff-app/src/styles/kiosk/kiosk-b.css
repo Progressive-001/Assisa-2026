@@ -1003,7 +1003,7 @@ button.kb-me:hover .kb-chg {
   }
 }
 
-/* ── Narrower screens: the form opens over the thread ────── */
+/* ── Narrower screens: the form opens over the thread, from the Form button ────── */
 @media (max-width: 959px) {
   .kb-body.has-form {
     grid-template-columns: minmax(0, 1fr);
@@ -1016,9 +1016,24 @@ button.kb-me:hover .kb-chg {
     animation-name: kbRise;
   }
 }
-@media (min-width: 960px) {
+/*
+ * The form sits beside the conversation, always. There is a screen that needs a button for it: a
+ * tablet held in portrait, where the conversation and the paper would each be too narrow together.
+ * The form is shown whenever it can be. Until now it waited behind a Form button at 960px and under,
+ * so a visitor watching the demo saw the paper only after pressing something: the whole point of the
+ * screen is watching it fill in.
+ */
+@media (min-width: 720px) {
   .kb-body.has-form {
-    grid-template-columns: minmax(0, 1fr) minmax(400px, 44%);
+    grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr);
+  }
+  /* There is land beside the paper here, so it never covers what she is saying. */
+  .kb-form {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    border-left: 1px solid var(--cust-border);
+    animation-name: kbSlide;
   }
 }
 

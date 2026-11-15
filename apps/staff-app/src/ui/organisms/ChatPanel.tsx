@@ -10,7 +10,7 @@ import VoiceSettings from './VoiceSettings'
 import CaseCard from '../molecules/CaseCard'
 import { awaitingCustomer, heardNothing, listeningHint, micAllowed, quickReplies, readbackCard } from '../../features/assistant/agent'
 import { isGuest } from '../../features/guest/guest'
-import { isKiosk } from '../../features/kiosk/kiosk'
+import { isKiosk, isSelfPlaying } from '../../features/kiosk/kiosk'
 import { hideDetails, privateDetails, saidOnScreen } from '../../features/kiosk/reveal'
 import { useRevealed } from '../../features/kiosk/useReveal'
 import ShowDetails from '../molecules/ShowDetails'
@@ -78,6 +78,10 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   // "just talk". A tap on the customer's picture or the microphone tries once more.
   const [micDown, setMicDown] = useState(false)
   if (micBlocked && !micDown) setMicDown(true)
+  // The kiosk's own demo plays itself: nobody is at the screen to tap a microphone, so it says nothing
+  // about one. ("The microphone is off here. Please type your answer." is right at a kiosk, and noise in
+  // a walkthrough that is answering by itself.)
+  const selfPlaying = isSelfPlaying()
   const micDownRef = useRef(false)
   micDownRef.current = micDown || micBlocked
   const tryMicAgain = () => {
@@ -249,6 +253,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     converse(latest.current.id, said, true, how)
   }
   const listenNow = () => {
+    // Never on the self-playing demo: no microphone is opened anywhere in this walkthrough.
+    if (selfPlaying) return
     if (mutedRef.current || restingRef.current || micDownRef.current) return
     // Nobody has spoken for a while: rest instead of listening on (rest.ts).
     if (restDue(lastActivity.current)) return rest()
@@ -284,6 +290,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
       // With OpenAI or private listening, the customer can cut in while Assisa is talking.
       const listenAlong = () => {
         const r = latest.current
+        // The kiosk's demo plays itself: it must never open a microphone. A browser asks the visitor for
+        // permission the moment one opens, and nothing in this walkthrough is going to be heard.
+        if (selfPlaying) return
         if (lockedRef.current || mutedRef.current || restingRef.current || !soundRef.current || !listensBy(r) || !micAllowed(r.phase) || voice.earsOpen()) return
         voice.listenAlong(heard, listeningHint(r), {
           talking: () => revealing.current,
@@ -375,7 +384,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
         // Then listen for their answer: from the greeting on (no tap needed), and all through once
         // they chose to speak.
         const r = latest.current
-        if (alive.current && !lockedRef.current && revealedAny && listensBy(r) && canListen && micAllowed(r.phase) && !voice.earsOpen()) listenNow()
+        if (alive.current && !selfPlaying && !lockedRef.current && revealedAny && listensBy(r) && canListen && micAllowed(r.phase) && !voice.earsOpen()) listenNow()
       } finally {
         revealing.current = false
         if (alive.current) setTyping(false)
@@ -442,8 +451,12 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const T = linesFor(request.language)
   const canTalk = waiting && micAllowed(request.phase) && !request.pending
   const turnNow = { speaking: voice.speaking, muted, micDown, resting, listening: voice.listening, hearing: voice.hearing, thinking: typing || !!request.pending, canTalk }
+  // Where nothing can be tapped, the line says what she is doing and never asks for a microphone.
+  const turnLabel = selfPlaying && turnOf(turnNow) === 'waiting' ? (typing || request.pending ? T.liveThinking : '') : turnWords(turnNow, T)
   const orb: LiveState = turnOf(turnNow)
-  const orbLabel = turnWords(turnNow, T)
+  const orbLabel = turnLabel || turnWords(turnNow, T)
+  // The demo has no microphone, so its turn line is a picture of the conversation, not a control.
+  const orbControls = !selfPlaying
   /** Tap the circle: unmute if muted; otherwise stop Assisa talking and listen now (with the
    *  microphone down, that is one more try). */
   const tapOrb = () => {
@@ -615,8 +628,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           and in words just under it. */}
       {live && (
         <div className={`live-stage is-${orb}`}>
-          <TurnLine state={orb} label={orbLabel} onTap={tapOrb} disabled={!muted && !canTalk} />
-          <p className="live-status" aria-live="polite">{orbLabel}</p>
+          <TurnLine state={orb} label={orbLabel} onTap={tapOrb} disabled={!orbControls || (!muted && !canTalk)} />
+          <p className="live-status" aria-live="polite">{turnLabel}</p>
         </div>
       )}
 
