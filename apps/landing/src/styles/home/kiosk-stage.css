@@ -1,0 +1,81 @@
+/* "Watch it fill the form": the real /try demo, drawn in the landing page.
+   The demo's own look is the staff app's stylesheet (styles/home/kiosk-real.css, generated and
+   scoped to .sk-scope); this file is only the frame around it — the stage, the tablet's edge, the
+   small caption — so nothing here can alter what the demo itself looks like. */
+
+.kiosk-stage {
+  --sk-height: 890px; /* the stage's design height: the kiosk fills the stage, not the window */
+  position: relative;
+  width: 100%;
+  margin: 0;
+}
+
+.kiosk-stage .ss-kiosk-stage {
+  overflow: hidden;
+  border: 1px solid var(--color-graphite, #e3e6ea);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(16 20 24 / 4%), 0 18px 44px -18px rgb(16 20 24 / 22%), 0 2px 6px rgb(16 20 24 / 6%);
+}
+
+.kiosk-stage .kiosk-frame,
+.kiosk-stage .kiosk-frame > * {
+  height: 100%;
+}
+
+/* The kiosk's screen fills the stage. The box clips nothing by itself: the kiosk scrolls its own
+   pages (`.kb-form-page`, `.kb-stream`), and the demo's form paper is drawn a little lower than its
+   first screenful by design. What keeps it off the page is the stage's frame, above. */
+.kiosk-stage .sk-scope {
+  position: relative;
+  height: 100%;
+  border-radius: 13px;
+}
+
+.kiosk-stage .sk-scope .kiosk {
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+/* The demo's own overlays (the result, the feedback question) are drawn for a tablet screen: pinned
+   to the stage's box and sized to it, so the card is whole inside the frame, never taller than it.
+   Same rules, the box they are measured against is the stage. */
+.kiosk-stage .sk-scope .ge-overlay {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  /* One definite row, so the card's own height limits are measured against the stage, not its
+     content (in an auto-sized row a percentage height is read as auto). */
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* More specific than the demo's own rule, which measures its card in the tablet's height tokens. */
+.kiosk-stage .sk-scope .ge-overlay .ge-card {
+  max-height: calc(100% - 24px);
+}
+
+/* Where the cursor waits between loops: over the top bar's empty middle, clear of every control. */
+.kiosk-stage .kiosk-rest {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.kiosk-stage-note {
+  margin: 12px 0 0;
+  color: var(--color-fog, #5c636d);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The stage holds its still frame; the caption says what the section is. */
+  .kiosk-stage .ss-stage {
+    transition: none;
+  }
+}
