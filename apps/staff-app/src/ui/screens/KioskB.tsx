@@ -129,6 +129,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const [id, setId] = useState<string>()
   const [away, setAway] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  // The form is shown beside the conversation, always, on a screen wide enough for both. `formOpen`
+  // only means anything when it cannot be: on a phone the form is a sheet, opened from the Form button.
   const [formOpen, setFormOpen] = useState(false)
   const [sure, setSure] = useState(false)
   const [staffList, setStaffList] = useState<KioskStaff[]>([])
@@ -681,14 +683,14 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
                 </>
               )}
             </div>
-            {form && (wide || formOpen) && (
+            {form && (
               <aside className="kb-form" aria-label={T.kioskYourForm}>
                 <header className="kb-form-head">
                   <span>
                     <Svg>{Icon.form}</Svg>
                     {request ? T.kioskYourFormLive : T.kioskYourForm}
                   </span>
-                  {!wide && (
+                  {formOpen && (
                     <button type="button" className="kb-tool" onClick={() => setFormOpen(false)}>
                       <Svg>{Icon.close}</Svg>
                       <span>{T.kioskBackToChat}</span>

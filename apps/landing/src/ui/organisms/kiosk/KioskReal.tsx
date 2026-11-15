@@ -14,7 +14,7 @@
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, forwardRef, type ReactNode } from 'react'
 import KioskB from '../../../../../staff-app/src/ui/screens/KioskB'
-import { setKiosk } from '../../../../../staff-app/src/features/kiosk/kiosk'
+import { setKiosk, setSelfPlaying } from '../../../../../staff-app/src/features/kiosk/kiosk'
 import { setGuest } from '../../../../../staff-app/src/features/guest/guest'
 import { setVoiceSettings } from '../../../../../staff-app/src/features/voice/settings'
 import type { AssistedRequest } from '../../../../../staff-app/src/types'
@@ -64,7 +64,12 @@ const KioskReal = forwardRef<KioskHandle, KioskRealProps>(function KioskReal({ o
   useEffect(() => {
     realFetch = realFetch ?? window.fetch
     window.fetch = refused as typeof window.fetch
+    // The kiosk's demo, playing itself: no microphone is opened, so a browser never asks this page's
+    // visitor for permission. `setSelfPlaying` says so beside `setKiosk`: the screen leaves out what
+    // only a person at the tablet could use (asking them to tap or talk), and the walkthrough answers
+    // with the demo's own words.
     setKiosk(true)
+    setSelfPlaying(true)
     setGuest(true)
     // The sound is off, and so are the ears: the browser's own listening, never a service, and no
     // "listening is getting ready" line while a download that can't happen is attempted.
@@ -72,6 +77,7 @@ const KioskReal = forwardRef<KioskHandle, KioskRealProps>(function KioskReal({ o
     return () => {
       window.fetch = realFetch as typeof window.fetch
       setKiosk(false)
+      setSelfPlaying(false)
       setGuest(false)
     }
   }, [])

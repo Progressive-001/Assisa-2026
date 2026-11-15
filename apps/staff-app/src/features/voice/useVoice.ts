@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getVoiceSettings, useVoiceSettings } from './settings'
+import { isSelfPlaying } from '../kiosk/kiosk'
 import { speakable } from './speakable'
 import { canBrowserListen, listenWithBrowser } from './stt/browserStt'
 import { ListeningUnavailable, transcribeCloud } from './stt/cloudStt'
@@ -283,6 +284,13 @@ export function useVoice() {
   /** Listen for one answer. `onQuiet`: nobody spoke before listening gave up (recorded listening). */
   const listen = useCallback(
     (onFinal: OnHeard, hint?: ListenOptions, onQuiet?: () => void) => {
+      /*
+       * The kiosk's demo, playing itself on the website, never opens a microphone. A browser asks the
+       * visitor for permission the moment one does, and this walkthrough is answering with the demo's
+       * own words: there is nothing to hear, and the prompt would be a demand on someone watching a
+       * page. (A kiosk in a bank, where a person is standing at it, does listen.)
+       */
+      if (isSelfPlaying()) return
       hush() // never listen to ourselves
       stopEars.current?.()
       setError(null)

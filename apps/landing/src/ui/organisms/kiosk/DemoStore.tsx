@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { setKiosk } from '../../../../../staff-app/src/features/kiosk/kiosk'
 import { setGuest } from '../../../../../staff-app/src/features/guest/guest'
 import { StoreContext, type Store, type View } from '../../../../../staff-app/src/app/store'
+import { waitForAssisa } from '../../../../../staff-app/src/ui/organisms/ChatPanel'
 import { WORKFLOW } from '../../../../../staff-app/src/data/workflow'
 import { kioskStart, respond } from '../../../../../staff-app/src/features/assistant/agent'
 import { applyIdentity, applyTurn, withValue } from '../../../../../staff-app/src/features/request/requestOps'
@@ -127,7 +128,10 @@ export function DemoStore({ children, onChange, onReady }: {
   // The conversation on screen, and the way to answer as the customer (the stage's script uses it).
   const live = requests.find((r) => !r.caseFile || r.caseFile.state === 'checking' || r.caseFile.state === 'approval')
   useEffect(() => {
-    if (live) onReady?.((text: string) => converse(live.id, text))
+    // The stage's script answers as the customer. It waits for her turn to finish first — her last line
+    // shown, and a moment to read it (ChatPanel.waitForAssisa) — so the conversation reads as a
+    // conversation: her question, then the answer, never the two crossing over each other.
+    if (live) onReady?.((text: string) => void waitForAssisa().then(() => converse(live.id, text)))
   }, [live, converse, onReady])
 
   /** The bank's ID check at the desk (the demo's pretend one): the same call /try makes. */

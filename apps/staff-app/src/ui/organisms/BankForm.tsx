@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { field, formOf, isComplaint } from '../../data/forms'
 import { display, needsCheck } from '../../features/request/fields'
 import { isKiosk } from '../../features/kiosk/kiosk'
@@ -47,6 +47,27 @@ export default function BankForm({ request, mode, onEdit }: Props) {
   // the box she asked about, the name, or the description while the customer tells what happened.
   const next = request.phase === 'name' ? 'customerName' : request.phase === 'story' ? 'description' : undefined
   const filling = live && request.pending ? (asked ?? next) : undefined
+  /*
+   * Keep the box she is asking about in view. On the landing page the form is a panel the length of a
+   * sheet of paper with only its first third on screen, so the box being filled could be well below the
+   * fold: the visitor watching saw a form that never changed while she asked about a field they could
+   * not see. It now slides that box into view, smoothly, and leaves it there. Only when the box is
+   * outside the panel's window — never a nudge while it is already visible.
+   */
+  const formRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const focus = filling ?? asked
+    if (!live || !focus) return
+    const box = formRef.current?.querySelector<HTMLElement>(`[data-cf="${focus}"]`)
+    const window_ = box?.closest<HTMLElement>('.kb-form-page, .fp-paper')
+    if (!box || !window_) return
+    const b = box.getBoundingClientRect()
+    const w = window_.getBoundingClientRect()
+    const below = b.bottom > w.bottom - 12
+    const above = b.top < w.top + 12
+    if (!below && !above) return
+    window_.scrollTo({ top: window_.scrollTop + (b.top - w.top) - w.height * 0.34, behavior: 'smooth' })
+  }, [filling, asked, live])
   const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version
   const printed = [...request.audit].reverse().find((e) => e.action === 'Printed the form' || e.action === 'Reprinted the form')
 
@@ -69,7 +90,7 @@ export default function BankForm({ request, mode, onEdit }: Props) {
     if (!def) return null
     const v = request.values[k]
     return (
-      <div className={`cf-box ${wide ? 'cf-wide' : ''} ${stateOf(def)}`}>
+      <div className={`cf-box ${wide ? 'cf-wide' : ''} ${stateOf(def)}`} data-cf={k}>
         <span className="cf-label">
           {def.label}
           {!def.required && <em> (optional)</em>}
@@ -103,7 +124,7 @@ export default function BankForm({ request, mode, onEdit }: Props) {
     if (!def) return null
     const current = request.values[k]?.value
     return (
-      <div className={`cf-box cf-wide ${stateOf(def)}`}>
+      <div className={`cf-box cf-wide ${stateOf(def)}`} data-cf={def.key}>
         <span className="cf-label">
           {def.label}
           {!complaint && !def.required && <em> (optional)</em>}
@@ -153,7 +174,7 @@ export default function BankForm({ request, mode, onEdit }: Props) {
   // The bank's own form, kept as page images: each answer is written in its box on the real pages.
   if (form.pages?.length) {
     return (
-      <article className={`cf cf-${mode} cf-real`} aria-label={`${form.name} form`}>
+      <article ref={formRef} className={`cf cf-${mode} cf-real`} aria-label={`${form.name} form`}>
         <RealForm
           request={request}
           form={form}
@@ -186,7 +207,7 @@ export default function BankForm({ request, mode, onEdit }: Props) {
   }
 
   return (
-    <article className={`cf cf-${mode}`} aria-label={complaint ? 'Customer complaint form' : `${form.name} form`}>
+    <article ref={formRef} className={`cf cf-${mode}`} aria-label={complaint ? 'Customer complaint form' : `${form.name} form`}>
       <header className="cf-head">
         <div>
           <p className="cf-bank">{form.institution ?? 'Sandbox Bank Plc'} {synthetic && <span>(synthetic)</span>}</p>
