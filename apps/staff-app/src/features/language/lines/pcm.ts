@@ -179,6 +179,7 @@ export const PCM: typeof EN = {
   liveListening: 'Na your turn: just talk',
   liveHearing: 'I dey listen',
   liveThinking: 'Wait small…',
+  liveHerTurn: 'Assisa still dey talk…',
   liveTapToTalk: 'Tap your picture make you talk',
   liveWaiting: 'Please wait small…',
   liveMuted: 'Microphone don off: tap the microphone icon make you talk again',
@@ -350,8 +351,8 @@ export const PCM: typeof EN = {
   caseSayAtDeskNow: (v) => `I don check am${v.to}. Abeg go the desk now now: staff need to make your card safe sharp sharp.`,
 
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
-  kioskHello: (v) => `Hello, my name na Assisa, the bank digital assistant. I go help you fill your ${v.form}.`,
-  kioskSafety: 'Before we start, please no tell me your PIN, password, OTP, BVN or NIN at all. The staff for the desk go check your ID after.',
+  kioskHello: () => 'Just talk to me, I go fill your form.',
+  kioskSafety: 'No tell me your PIN, password or OTP at all. The staff for the desk go check your ID after.',
   kioskOffTopicStaff: 'If you need any other thing, please ask for the desk.',
   kioskConfirmed: (v) => `Thank you say you confirm am${v.to}. Your form don ready.`,
   kioskWelcome: 'You wan fill form?',

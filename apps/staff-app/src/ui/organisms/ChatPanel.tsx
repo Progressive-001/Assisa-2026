@@ -142,7 +142,15 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const alive = useRef(true)
   const revealing = useRef(false)
 
-  const waiting = awaitingCustomer(request.phase) && !locked
+  /**
+   * Her turn: from the moment she has something still to say until her last line is on the screen.
+   * While it lasts the typing box is hers — a key pressed mid-question cannot cut her off halfway
+   * through it (the voice can still be talked over: see the cut-in in features/voice/focus/turn.ts,
+   * which now needs a deliberate voice, not the room). The words wait in the box, ready to send,
+   * rather than being thrown away.
+   */
+  const [herTurn, setHerTurn] = useState(false)
+  const waiting = awaitingCustomer(request.phase) && !locked && !herTurn
   const choseVoice = request.notice?.choice === 'voice-or-text'
   /** Assisa listens by herself: while greeting (they can just answer out loud), and all through
    *  the conversation once they chose to speak. Not if they chose to type or have staff type. */
@@ -321,6 +329,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
       if (revealing.current) return
       revealing.current = true
       let revealedAny = false
+      // She has something to say: her turn, and the typing box waits for it.
+      setHerTurn(true)
       // With OpenAI or private listening, the customer can cut in while Assisa is talking.
       const listenAlong = () => {
         const r = latest.current
@@ -436,7 +446,11 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
         if (alive.current && !selfPlaying && !lockedRef.current && revealedAny && listensBy(r) && canListen && micAllowed(r.phase) && !voice.earsOpen()) listenNow()
       } finally {
         revealing.current = false
-        if (alive.current) setTyping(false)
+        if (alive.current) {
+          setTyping(false)
+          // Her turn is over: the box is the customer's again, and her question can be answered.
+          setHerTurn(false)
+        }
         // Her turn is over: the demo's script may answer now (see waitForAssisa).
         if (alive.current) assisaDone()
       }
@@ -735,7 +749,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
             autoComplete="off"
             value={text}
             disabled={!waiting}
-            placeholder={waiting ? (isKiosk() && isGuest() ? T.demoTypeHint : typingLabel) : locked ? 'The demo has ended' : 'Waiting for the staff member…'}
+            placeholder={waiting ? (isKiosk() && isGuest() ? T.demoTypeHint : typingLabel) : herTurn ? T.liveHerTurn : locked ? 'The demo has ended' : 'Waiting for the staff member…'}
             onChange={(e) => setText(e.target.value)}
           />
           {tool}

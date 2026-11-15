@@ -193,8 +193,24 @@ const PART_END = /^(and|my|the|but|then|while|plus|also|is|na)$/i
 /** Words that are never part of a name. */
 const FILLER = /^(and|or|my|the|is|its|it's|name|names|surname|please|sir|ma|madam|okay|ok|so|yes|no|correct|that|thats|spelt|spelled|spelling|letters?)$/i
 
-/** Keep the customer's own capitals; an all-lowercase word gets a capital first letter. */
-const tidy = (w: string) => (w === w.toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w)
+/**
+ * A name's capitals: one at the start of each part, however it was written. A name said aloud reaches
+ * Assisa in any case at all — "ADAEZE OKAFOR" from a shout across the hall, "adAEze" from a keyboard —
+ * and the form, the read-back and her own voice all want the name as it would be written on a card.
+ * An apostrophe or a hyphen starts a new part (O'Brien, N'Duka, Adebayo-Esho), accents are kept
+ * (Ọláyínká, Àjàyí), and a name already written properly comes back exactly as it went in.
+ */
+const tidy = (w: string) => {
+  // A name written its own way, in the one way a name is written (McDonald, MacAulay, deVere,
+  // O'Brien): their spelling, kept as it is. A name said aloud arrives in any case at all — "ADAEZE
+  // OKAFOR" from a shout across the hall, "adAEze" from a keyboard — and there is no name written
+  // that way, so capitals that fell on a name are put right rather than kept.
+  const inner = [...w].flatMap((ch, i) => (i > 0 && /\p{Lu}/u.test(ch) ? [i] : []))
+  if (inner.length === 1 && /\p{Ll}/u.test(w[inner[0] + 1] ?? '')) return w
+  return w
+    .toLowerCase()
+    .replace(/(^|[-'’ʼ])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase())
+}
 
 /** What name, or which parts of it, the customer gave. Undefined when there is no name in it. */
 export function readName(raw: string): SaidName | undefined {
@@ -277,6 +293,10 @@ export function mergeName(current: string | undefined, said: SaidName): string |
   }
   const words = said.words
   if (!words.length) return undefined
+  // A part they already have, said again ("my name is Okafor" for "Adaeze Okafor"): the name is
+  // what it was. Nothing is replaced, and nothing is added twice.
+  const have = now.map((w) => w.toLowerCase())
+  if (words.every((w) => have.includes(w.toLowerCase()))) return now.join(' ')
   if (now.length > 1 && words.length === 1) {
     // One word that is several parts heard apart ("Ola Miposi" + "O-L-A-M-I-P-O-S-I"): it replaces
     // all of them, not just one.
@@ -291,6 +311,13 @@ export function mergeName(current: string | undefined, said: SaidName): string |
 }
 
 const isGiven = (w: string) => ENGLISH_NAMES.has(w.toLowerCase())
+
+/** Two names, or a name and what was said of it, come to the same words (capitals, dots and commas
+ *  aside): "Adaeze Okafor" and "my name is adaeze okafor" are the same name. */
+export function sameName(a: string, b: string): boolean {
+  const words = (t: string) => t.toLowerCase().replace(/[^\p{L}\s'’-]+/gu, ' ').split(/\s+/).filter(Boolean).join(' ')
+  return words(a) === words(b)
+}
 
 /** How far apart two spellings are, from 0 (the same) to 1. */
 const apart = (a: string, b: string) => distance(a.toLowerCase(), b.toLowerCase()) / Math.max(a.length, b.length)

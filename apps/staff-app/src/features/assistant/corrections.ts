@@ -6,7 +6,7 @@ import { askOrder, field, isComplaint } from '../../data/forms'
 import type { FieldDef, Workflow } from '../../types'
 import { nameFrom, norm, parseAnswer, sayValue, type Values, type ValueUpdate } from './answers'
 import { date, declines, digitWords, understand } from './understand'
-import { distance } from '../language/names'
+import { distance, mergeName } from '../language/names'
 import { lines } from '../language/lines'
 
 /** Every line Assisa says. */
@@ -137,7 +137,11 @@ export const STATEMENTS: { key: string; re: RegExp; append?: boolean }[] = [
 /** Where the stated value ends: the end of the sentence, ", not …", ", and my …", "and someone…". */
 export const CLAUSE_END = /[;!?]|\.(?=\s|$)|,?\s+not\b|,\s*(?:and|but|so|please|my|i|it|they|someone)\b|\s+(?:and|but|so)\s+(?:my|i|the|someone|they|he|she|it|we)\b/i
 
-export type Stated = { def: FieldDef; value: string; start: number; end: number; append?: boolean }
+/** Which part of the name a statement named ("my surname", "my middle name"): the part it puts
+ *  right, in place of the part it sounds like. */
+export type NamePart = 'first' | 'middle' | 'surname'
+
+export type Stated = { def: FieldDef; value: string; start: number; end: number; append?: boolean; part?: NamePart }
 
 /** Every detail the customer states outright in this message. */
 export function statedDetails(text: string, form: Workflow = WORKFLOW): Stated[] {
@@ -151,7 +155,9 @@ export function statedDetails(text: string, form: Workflow = WORKFLOW): Stated[]
       const stop = rest.search(CLAUSE_END)
       const clause = (stop < 0 ? rest : rest.slice(0, stop)).trim()
       const value = key === 'customerName' ? nameFrom(clause) : parseAnswer(def, clause)
-      if (value && !out.some((o) => o.start <= m.index && m.index < o.end)) out.push({ def, value, start: m.index, end: from + (stop < 0 ? rest.length : stop), append })
+      const said = m[0].toLowerCase()
+      const part: NamePart | undefined = !append ? undefined : /surname|last|family/.test(said) ? 'surname' : /first/.test(said) ? 'first' : 'middle'
+      if (value && !out.some((o) => o.start <= m.index && m.index < o.end)) out.push({ def, value, start: m.index, end: from + (stop < 0 ? rest.length : stop), append, part })
     }
   }
   return out
@@ -171,10 +177,19 @@ export function statedChanges(values: Values, text: string, current?: string, fo
     if (s.def.key === current || changes.some((c) => 'def' in c && c.def.key === s.def.key)) continue
     const old = values[s.def.key]
     if (s.append) {
-      // Add the new part unless the name already has it.
+      // The part named ("my surname is …") puts that part right, in place of the part it sounds
+      // like: "Adaeze Okafor" + "my surname is Nwosu" → "Adaeze Nwosu", never "… Okafor Nwosu".
       const have = (old?.value ?? '').toLowerCase().split(/\s+/)
       if (s.value.toLowerCase().split(/\s+/).every((w) => have.includes(w))) continue
-      s.value = `${old?.value ?? ''} ${s.value}`.trim()
+      // A middle or other name is one more part of the name, at the end ("Oyerinde Emmanuel" +
+      // "my third name is Oluwatosin"): the first and the surname stay as they are.
+      const merged =
+        old?.value && s.part === 'middle' ? [...old.value.split(/\s+/), s.value].join(' ')
+        : old?.value && s.part ? mergeName(old.value, { words: [], spelled: [], [s.part]: s.value })
+        : undefined
+      if (!merged) s.value = `${old?.value ?? ''} ${s.value}`.trim()
+      else if (merged.toLowerCase() === old.value!.toLowerCase()) continue
+      else s.value = merged
     }
     if (old?.value && old.value.toLowerCase() === s.value.toLowerCase()) continue
     changes.push({ def: s.def, update: { key: s.def.key, value: { value: s.value, source: 'customer' } }, adding: !old?.value })

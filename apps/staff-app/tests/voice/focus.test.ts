@@ -152,10 +152,25 @@ describe('Assisa’s own voice and cutting in (Phase 1: echo, barge-in)', () => 
     const { events, result } = listen(mix(talking + 3, [assisa, 0.2], [answer, 1.2]), { session: new FocusSession(), holdUntil: talking })
     const start = events.find((e) => e.e === 'start')
     expect(start).toBeDefined()
-    // Heard while Assisa is still talking, within 0.8 s of the customer starting (a person takes about as long to stop).
+    // Heard while Assisa is still talking: a person interrupting says a few clear syllables over her,
+    // and it takes about a second for her to stop and for the ears to be sure it is a voice.
     expect(start!.at).toBeGreaterThan(1.2)
-    expect(start!.at).toBeLessThan(Math.min(talking, 1.2 + leadingSilence(answer) + 0.8))
-    expect(seconds(result?.audio)).toBeGreaterThan(secondsOf(answer) * 0.7)
+    expect(start!.at).toBeLessThan(Math.min(talking, 1.2 + leadingSilence(answer) + 1.2))
+    // Their words are kept from where they rose over her: the first syllable or two of a cut-in are
+    // the quietest part of it, and the turn starts once the voice is sure (about 0.4 s in).
+    expect(seconds(result?.audio)).toBeGreaterThan(secondsOf(answer) * 0.6)
+  })
+
+  it('a word, a knock or the room does not cut her off', () => {
+    // The room at the level of her own voice from the speaker: a keyboard, and a single short word.
+    const assisa = far(clip('zira-assisa'), -16)
+    const talking = 0.2 + secondsOf(assisa)
+    const word = clip('david-amount').subarray(0, Math.round(0.3 * RATE))
+    const { events } = listen(
+      mix(talking + 0.5, [assisa, 0.2], [keyboard(talking * RATE, -14), 0.1], [word, 1.4], [keyboard(0.4 * RATE, -16), 2.6]),
+      { session: new FocusSession(), holdUntil: talking, waitMs: 2000 },
+    )
+    expect(events.filter((e) => e.e === 'start')).toEqual([])
   })
 })
 

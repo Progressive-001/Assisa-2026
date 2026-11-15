@@ -22,37 +22,48 @@ function atKiosk(choice: 'voice-or-text' | 'text-touch' = 'text-touch', staff?: 
 const said = (r: AssistedRequest) => r.chat.filter((m) => m.from === 'assistant').map((m) => m.text).join(' ')
 
 describe('the kiosk conversation', () => {
-  it('starts at the name: Assisa greets them, names the form (never a staff member), gives the safety notice', () => {
+  it('starts at the name, in three short lines: talk to me, the safety notice, then their name', () => {
     const r = atKiosk('voice-or-text', 'T. Bello')
     expect(r.phase).toBe('name')
     expect(r.notice?.choice).toBe('voice-or-text')
-    expect(said(r)).toContain('I’ll help you fill in your transaction complaint form.')
+    // Three messages, not five: a visitor is here for an answer, not a preamble.
+    expect(r.chat.filter((m) => m.from === 'assistant').map((m) => m.text)).toEqual([
+      'Just talk to me, and I’ll fill in your form.',
+      'Never share your PIN, password or OTP with me. The desk will check your ID afterwards.',
+      'May I know your name, please?',
+    ])
     expect(said(r)).not.toMatch(/Bello|next available/)
-    expect(said(r)).toMatch(/PIN, password, OTP, BVN or NIN/)
-    expect(said(r)).toMatch(/your name/i)
+    expect(said(r)).not.toMatch(/I’m Assisa|digital assistant/)
   })
 
-  it('speaking: she says once that they can type instead', () => {
-    expect(said(atKiosk('voice-or-text'))).toContain('If you’d rather not speak out loud, just type your answers.')
-    // Typing only (the tablet can't listen): nothing about speaking out loud.
-    expect(said(atKiosk('text-touch'))).not.toMatch(/out loud/)
-    expect(said(atKiosk('voice-or-text', undefined, 'pcm'))).toContain('If you no wan talk am loud, please just type your answers.')
+  it('every line of it is short enough to hear at a glance', () => {
+    for (const line of kioskStart('voice-or-text', WORKFLOW, true).say) {
+      expect(line.split(/\s+/).length).toBeLessThanOrEqual(16)
+    }
+  })
+
+  it('what the opening used to say is on the screen instead: the typing hint, the microphone’s own label', () => {
+    const r = atKiosk('voice-or-text')
+    expect(said(r)).not.toMatch(/tap the microphone beside the typing box/)
+    expect(said(r)).not.toMatch(/just type your answers/)
   })
 
   it('in Pidgin', () => {
-    expect(said(atKiosk('text-touch', 'T. Bello', 'pcm'))).toContain('I go help you fill your transaction complaint form.')
+    const pidgin = speaking('pcm', () => kioskStart('text-touch', WORKFLOW, true).say)
+    expect(pidgin).toEqual([
+      'Just talk to me, I go fill your form.',
+      'No tell me your PIN, password or OTP at all. The staff for the desk go check your ID after.',
+      'Please, wetin be your name?',
+    ])
+    expect(pidgin.join(' ')).not.toMatch(/\boya\b/i)
   })
 
-  it('she already said who she is on the screens, so she doesn’t again', () => {
+  it('she never says who she is on this screen: the welcome did, and the form is beside her', () => {
     const start = kioskStart('voice-or-text', WORKFLOW, true).say.join(' ')
-    expect(start).toMatch(/^Let’s fill in your transaction complaint form together\. Alright, just talk to me\./)
+    expect(start).toMatch(/^Just talk to me, and I’ll fill in your form\./)
     expect(start).not.toMatch(/I’m Assisa/)
-    expect(start).toMatch(/PIN, password, OTP, BVN or NIN/)
-    const pidgin = speaking('pcm', () => kioskStart('text-touch', WORKFLOW, true).say.join(' '))
-    expect(pidgin).toMatch(/^Make we fill your transaction complaint form together\./)
-    expect(pidgin).not.toMatch(/oya/i)
+    expect(start).toMatch(/PIN, password or OTP/)
   })
-
   it('no identity step after the name: the ID is checked at the desk', () => {
     let r = atKiosk()
     r = applyTurn(r, respond(r, 'Ada Eze'))

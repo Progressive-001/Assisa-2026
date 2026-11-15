@@ -129,7 +129,7 @@ describe('what Assisa says at the kiosk, where the customer is on their own', ()
 
   it('the safety notice: their ID is checked at the desk, not by someone beside them', () => {
     expect(said(start())).toContain(linesFor('en').kioskSafety)
-    expect(said(start())).toMatch(/staff member at the desk will check your ID/)
+    expect(said(start())).toMatch(/The desk will check your ID/)
     expect(said(start())).not.toMatch(/do it securely/)
     expect(said(start('pcm'))).toContain('The staff for the desk go check your ID after.')
     expect(said(start('pcm'))).not.toContain(linesFor('pcm').safety)
