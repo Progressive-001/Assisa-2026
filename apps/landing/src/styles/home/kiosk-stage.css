@@ -4,7 +4,7 @@
    small caption — so nothing here can alter what the demo itself looks like. */
 
 .kiosk-stage {
-  --sk-height: 745px; /* the stage's design height: the kiosk fills the stage, not the window */
+  --sk-height: 890px; /* the stage's design height: the kiosk fills the stage, not the window */
   position: relative;
   width: 100%;
   margin: 0;

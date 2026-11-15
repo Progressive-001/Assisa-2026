@@ -16,7 +16,7 @@ import KioskReal, { type KioskHandle } from './kiosk/KioskReal'
 
 /** The stage is designed at the kiosk's own tablet size, so its layout is the kiosk's layout. */
 const WIDTH = 1180
-const HEIGHT = 745
+const HEIGHT = 890
 
 type State = { step: number }
 
