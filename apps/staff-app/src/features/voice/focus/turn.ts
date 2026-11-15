@@ -36,9 +36,14 @@ export type TurnEvent = 'start' | 'ignored' | 'end' | null
 /** Onset: this many voiced frames in the last ONSET_OF (about 0.1–0.15 s of voice). */
 const ONSET = 3
 const ONSET_OF = 5
-/** Cutting in while Assisa talks: about a third of a second of clear voice, like a person interrupting. */
-const CUT_IN = 8
-const CUT_IN_OF = 10
+/**
+ * Cutting in while Assisa talks: a person interrupting says several clear syllables over her at once,
+ * with no gap — about 0.4 s of unbroken voice, a little louder than her own voice from the speaker,
+ * and not sounding like her echo. A single word from the room, a door or a cough never gets there:
+ * the count needs almost every frame of a third of a second to be voice, end to end.
+ */
+const CUT_IN = 12
+const CUT_IN_OF = 16
 /** Assisa's first half-second: only her echo is learned (nobody interrupts that fast). */
 const ECHO_LEARN = 16
 const PRE_ROLL = 20 // ~0.6 s kept before the start, so the first syllable isn't cut
@@ -46,7 +51,8 @@ const MERGE_GAP = 10 // pauses shorter than ~0.3 s are inside one stretch of spe
 const PAD = 5 // ~0.15 s of audio kept around each stretch of speech
 const WINDOW = 16 // ~0.5 s windows for "who is speaking now"
 const SHORT = 8 // ~0.25 s of voice: in overlapping speech, one voice usually dominates each of these
-/** While Assisa talks, a cut-in must be this much louder than her echo's peaks (dB). */
+/** While Assisa talks, a cut-in must be this much louder than her echo's peaks (dB): a voice clearly
+ *  over the speaker, not the room's own level next to it. */
 const OVER_ECHO = 3
 /** A stretch this much quieter than the loudest one in the turn, in a different voice, is background. */
 const QUIETER_DB = 10
@@ -99,7 +105,10 @@ export class FocusedTurn {
       this.pre.push(slot)
       if (this.pre.length > PRE_ROLL) this.pre.shift()
       const last = this.pre.slice(-(held ? CUT_IN_OF : ONSET_OF))
-      const onset = last.filter((x) => x.voiced).length >= (held ? CUT_IN : ONSET) && (!held || this.heldFrames > ECHO_LEARN)
+      // A cut-in is a person speaking, not just a loud frame: nearly every frame of the window has to
+      // be voice, end to end — a knock, a door or a cough at the same level is one or two frames.
+      const voiced = last.filter((x) => x.voiced).length
+      const onset = held ? this.heldFrames > ECHO_LEARN && voiced >= CUT_IN : voiced >= ONSET
       // (After the first moments, a voice clearly louder than her echo is someone else: not learned.)
       const echoLike = this.heldFrames <= ECHO_LEARN || Number.isNaN(s.echoPeak) || f.db < s.echoPeak + OVER_ECHO
       if (held && voiceLike(f) && f.db - this.floorDb() > 6 && echoLike) {

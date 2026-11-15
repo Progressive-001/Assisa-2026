@@ -27,6 +27,12 @@ describe('a name is a name', () => {
       ['Precious Mercy Adeyemi', 'Precious Mercy Adeyemi'],
       ['Sunday Abi', 'Sunday Abi'],
       ['Hope Musa', 'Hope Musa'],
+      // Given names that are ordinary English words too: a real customer said "Love Adeyemi", and
+      // Assisa answered that she hadn't caught the name at all.
+      ['Love Adeyemi', 'Love Adeyemi'],
+      ['Oluwaseun Love', 'Oluwaseun Love'],
+      ['Kiss Daniel', 'Kiss Daniel'],
+      ['Marry Johnson', 'Marry Johnson'],
     ]) {
       expect(nameFrom(said), said).toBe(name)
     }

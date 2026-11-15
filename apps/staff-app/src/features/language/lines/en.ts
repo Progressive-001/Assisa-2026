@@ -184,6 +184,8 @@ export const EN = {
   liveListening: 'Your turn: just talk',
   liveHearing: 'I’m listening',
   liveThinking: 'One moment…',
+  /** Her turn: the typing box waits for her to finish, and says so. */
+  liveHerTurn: 'Assisa is talking…',
   liveTapToTalk: 'Tap your picture to talk',
   liveWaiting: 'Please wait…',
   liveMuted: 'Microphone off: tap the microphone icon to talk again',
@@ -388,10 +390,12 @@ export const EN = {
   caseSayAtDeskNow: (v: { to: string }) => `I’ve looked into it${v.to}. Please go to the desk now: a staff member needs to make your card safe straight away.`,
 
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
-  /** The start at the kiosk: the customer chose the form on its screens. */
-  kioskHello: (v: { form: string }) => `Hello, I’m Assisa, the bank’s digital assistant. I’ll help you fill in your ${v.form}.`,
-  /** The safety notice at the kiosk: nobody is beside the customer; their ID is checked at the desk. */
-  kioskSafety: 'Before we begin, never share your PIN, password, OTP, BVN or NIN with me. The staff member at the desk will check your ID afterwards.',
+  /** The start at the kiosk: the customer chose the form on its screens. Short on purpose: a
+   *  visitor is here for an answer, not a preamble — the form's name is already on the screen. */
+  kioskHello: () => 'Just talk to me, and I’ll fill in your form.',
+  /** The safety notice at the kiosk: nobody is beside the customer; their ID is checked at the desk.
+   *  The one thing she must say, said in a breath. */
+  kioskSafety: 'Never share your PIN, password or OTP with me. The desk will check your ID afterwards.',
   /** At the kiosk, from the third message off the form: help is at the desk, not beside them. */
   kioskOffTopicStaff: 'If you need anything else, please ask at the desk.',
   /** Confirmed: who is attending to them is asked next, then the reference shows. */

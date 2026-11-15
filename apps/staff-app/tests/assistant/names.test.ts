@@ -6,6 +6,7 @@ import { applyTurn } from '../../src/features/request/requestOps'
 import { callName, listeningHint, opening, respond } from '../../src/features/assistant/agent'
 import { nameIn } from '../../src/features/assistant/understand'
 import { likelyFullName, likelyName, mergeName, readName, spellOut, splitTitle, unspell } from '../../src/features/language/names'
+import { nameFrom } from '../../src/features/assistant/answers'
 
 function atName(): AssistedRequest {
   const blank = {
@@ -319,5 +320,80 @@ describe('a whole name spelled as one word replaces every part it covers', () =>
     r = applyTurn(r, respond(r, 'No', undefined, voice))
     r = applyTurn(r, respond(r, 'O-L-A-M-I-P-O-S-I', undefined, voice))
     expect(r.values.customerName?.value).toBe('Olamiposi')
+  })
+})
+
+describe('the capitals a name arrives in (a shout across the hall, a keyboard)', () => {
+  // A name said aloud reaches Assisa in any case at all. The form, the read-back and her own voice
+  // all want the name as it would be written on a card.
+  it('a shouted or scrambled name is written properly, and said properly', () => {
+    for (const [heard, name] of [
+      ['ADAEZE OKAFOR', 'Adaeze Okafor'],
+      ['adAEze oKAfor', 'Adaeze Okafor'],
+      ['ADA EZE', 'Ada Eze'],
+      ['adaeze', 'Adaeze'],
+      ['ỌLÁYÍNKÁ ADÉYẸMÍ', 'Ọláyínká Adéyẹmí'],
+      ["O'BRIEN KELECHI", "O'Brien Kelechi"],
+      ['ADEBAYO-ESHO KEHINDE', 'Adebayo-Esho Kehinde'],
+    ]) {
+      expect(nameFrom(heard), heard).toBe(name)
+    }
+  })
+
+  it('a name written its own way is kept exactly as it is', () => {
+    for (const name of ['McDonald Obi', 'MacAulay Ada', 'deVere Eze', "O'Brien Kelechi", 'Ọláyínká Adéyẹmí', 'Adebayo-Esho Kehinde']) {
+      expect(nameFrom(name), name).toBe(name)
+    }
+  })
+
+  it('in the conversation: a shouted name is said back properly', () => {
+    let r = atName()
+    r = applyTurn(r, respond(r, 'ADAEZE OKAFOR', undefined, voice))
+    expect(r.values.customerName?.value).toBe('Adaeze Okafor')
+    expect(said(r)).toMatch(/Adaeze Okafor, spelled A, D, A, E, Z, E/)
+    r = applyTurn(r, respond(r, 'Yes', undefined, voice))
+    expect(r.values.customerName?.value).toBe('Adaeze Okafor')
+  })
+})
+
+describe('a part of the name they already have, said again', () => {
+  // "My surname is Okafor" while checking "Adaeze Okafor" used to leave her with "Okafor" — the
+  // first name gone — or with "Okafor Okafor".
+  it('changes nothing, and drops no part of the name', () => {
+    for (const again of ['My surname is Okafor', 'My name is Okafor', 'my name is Adaeze']) {
+      let r = atName()
+      r = applyTurn(r, respond(r, 'Adaeze Okafor', undefined, voice))
+      r = applyTurn(r, respond(r, again, undefined, voice))
+      expect(r.values.customerName?.value, again).toBe('Adaeze Okafor')
+    }
+  })
+
+  it('a different surname puts right only the surname', () => {
+    let r = atName()
+    r = applyTurn(r, respond(r, 'Adaeze Okafor', undefined, voice))
+    r = applyTurn(r, respond(r, 'My surname is Nwosu', undefined, voice))
+    expect(r.values.customerName?.value).toBe('Adaeze Nwosu')
+  })
+
+  // The demo's own path: the name confirmed, the conversation moved on, then a part of the name
+  // put right. "My surname is Nwosu" used to give "Adaeze Okafor Nwosu", the old surname kept.
+  it('a part put right after the name was confirmed replaces that part', () => {
+    let r = atName()
+    r = applyTurn(r, respond(r, 'Adaeze Okafor', undefined, voice))
+    r = applyTurn(r, respond(r, 'Yes', undefined, voice))
+    const atStory = applyTurn(r, respond(r, 'I sent 5,000 naira and it did not arrive', undefined, voice))
+    const changed = applyTurn(atStory, respond(atStory, 'My surname is Nwosu', undefined, voice))
+    expect(changed.values.customerName?.value).toBe('Adaeze Nwosu')
+    // Said again with the same surname there: nothing to change, and nothing dropped.
+    const again = applyTurn(atStory, respond(atStory, 'My surname is Okafor', undefined, voice))
+    expect(again.values.customerName?.value).toBe('Adaeze Okafor')
+  })
+
+  it('the whole name said again is still the same name', () => {
+    let r = atName()
+    r = applyTurn(r, respond(r, 'Adaeze Okafor', undefined, voice))
+    r = applyTurn(r, respond(r, 'It is Adaeze Okafor', undefined, voice))
+    expect(r.values.customerName?.value).toBe('Adaeze Okafor')
+    expect(said(r)).toMatch(/I still have Adaeze Okafor/)
   })
 })

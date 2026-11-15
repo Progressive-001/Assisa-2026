@@ -41,7 +41,7 @@ import { aiChanges, GUESSABLE, readAI, safeReply, STORY_FIELDS, UNCONFIRMED } fr
 import { agreeing, clashChoices, clashIn, clashQuestion, described, pickSide, settle, type Clash } from './agree'
 import { kindWords, offTopic } from './offTopic'
 import { fitsBoxes } from '../forms/cells'
-import { likelyFullName, mergeName, readName, spellOut, splitTitle, TITLES } from '../language/names'
+import { likelyFullName, mergeName, readName, sameName, spellOut, splitTitle, TITLES } from '../language/names'
 import { currentLanguage, lines, linesFor, speaking } from '../language/lines'
 
 /** A complaint Assisa looks into herself once confirmed (features/resolve): anything but "Something else". */
@@ -116,26 +116,27 @@ export function opening(): Turn {
   }
 }
 
-function afterChoice(choice: NoticeChoice, atKiosk = false): Pick<Turn, 'say' | 'phase'> {
+function afterChoice(choice: NoticeChoice): Pick<Turn, 'say' | 'phase'> {
   const how =
     choice === 'voice-or-text' ? L.choseVoice :
     choice === 'text-touch' ? L.choseText :
     L.choseStaff
-  // The safety notice, once the customer has chosen how to continue. At the kiosk nobody is beside
-  // them: their ID is checked at the desk afterwards.
-  return { say: [how, atKiosk ? L.kioskSafety : L.safety, L.askName], phase: 'name' }
+  // The safety notice, once the customer has chosen how to continue.
+  return { say: [how, L.safety, L.askName], phase: 'name' }
 }
 
-/** The start at the branch kiosk: the customer already chose the form on the kiosk's screens, so
- *  Assisa greets them, names it, gives the safety notice (the kiosk's: the ID is checked at the desk)
- *  and asks their name. Speaking is where it starts (typing is always there too, and she says so
- *  once); typing only if the tablet can't listen. Who is attending to them is asked at the end.
- *  `met`: she already said who she is on the screens. */
-export function kioskStart(choice: 'voice-or-text' | 'text-touch', form: Workflow, met = false): Turn {
-  const [how, ...rest] = afterChoice(choice, true).say
-  const v = { form: formTitle(form) }
-  const orType = choice === 'voice-or-text' ? [L.kioskOrType] : []
-  return { say: [met ? L.kioskHelloAgain(v) : L.kioskHello(v), how, ...orType, ...rest], phase: 'name', notice: choice }
+/**
+ * The start at the branch kiosk: the customer already chose the form on the kiosk's screens, and its
+ * name is on the screen beside her. So she wastes no time on a preamble: one short line, the safety
+ * notice (the kiosk's own: the ID is checked at the desk), and straight to the name — three short
+ * messages to their first question, not five long ones. What the longer opening used to say, the
+ * screen already says: the form's name is on the paper, the microphone beside the typing box is
+ * labelled, and the box says they can type. `met`: nothing different now that she has introduced
+ * herself on the screens — the opening no longer introduces her at all.
+ * Who is attending to them is asked at the end.
+ */
+export function kioskStart(choice: 'voice-or-text' | 'text-touch', _form?: Workflow, _met = false): Turn {
+  return { say: [L.kioskHello(), L.kioskSafety, L.askName], phase: 'name', notice: choice }
 }
 
 /** After the name: the bank's identity check with the staff member, then the form. At the kiosk there
@@ -494,11 +495,27 @@ function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: 
   const swapped = swap && current && swap.good.length > 1 ? applySwap(current, swap, false, true) : undefined
   const said = swapped ? undefined : nameFrom(text) ? readName(text) : undefined
   const spelled = !!said?.spelled.length
-  const { name, title } = swapped ? { name: swapped, title: undefined } : cleanName(said ? mergeName(current, said) : read?.values.get('customerName'), how.spoken && !spelled)
+  const merged = swapped ? swapped : said ? mergeName(current, said) : read?.values.get('customerName')
+  // The message turned out to say nothing the name doesn't already say ("my name is Okafor" while
+  // checking "Adaeze Okafor"): a slip, not a correction — she asks again rather than dropping a part.
+  const repeatsOnly = !swapped && !!said && !!current && !!merged && sameName(merged, current) && !sameName(text, current)
+  const { name, title } = cleanName(repeatsOnly ? undefined : merged, how.spoken && !spelled)
+
   const answer = read?.intent === 'yes' ? 'yes' : read?.intent === 'no' ? 'no' : yesNo(text)
   const misses = asking.tries ?? 0
   const keepTitle = title ?? request.values.customerName?.title
   const keep = (value: string): ValueUpdate => ({ key: 'customerName', value: { value, source: 'customer', heard: text.trim().slice(0, 200), ...(keepTitle && { title: keepTitle }) } })
+
+  if (repeatsOnly && current) {
+    // Only a part of the name, already there: nothing put right, and nothing dropped either. She
+    // says the name she has, and how to put it right if it isn't.
+    const def = field(formOf(request), 'customerName')
+    return {
+      say: [`${L.stillHave({ value: current })} ${L.tellRight({ label: def?.label.toLowerCase() ?? 'customer name' })} ${def ? hint(def) : ''}`.trim()],
+      phase: 'ask',
+      asking,
+    }
+  }
 
   if (name && name !== current && answer !== 'yes') {
     // Correcting a name that was said back counts as a miss.

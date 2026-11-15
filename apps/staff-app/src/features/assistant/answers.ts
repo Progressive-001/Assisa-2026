@@ -124,13 +124,16 @@ export const NAME_TALK = /^(name|my|the|is|it|wrong|incorrect|correct|not|please
 
 /** The little words of a sentence, never part of a person's name: "Sorry, would you like to…" (Assisa's
  *  own voice heard back) or "I love you" is not a name. Names that are also English words (Blessing,
- *  Favour, Goodluck, Mercy, Precious, Sunday, Hope, May, Abi, Don) are not here, so they are kept. */
+ *  Favour, Goodluck, Mercy, Precious, Sunday, Hope, May, Abi, Don) are not here, so they are kept —
+ *  nor are the given names that are ordinary English words too (Love Adeyemi, Kiss Daniel, Marry
+ *  Johnson): the words around them are what give a sentence away, and "I love you" is still caught
+ *  by "i" and "you". */
 const SENTENCE_WORDS = new Set([
   // People and things: "I", "you", "it"…
   'i', "i'm", 'im', 'me', 'you', 'your', "you're", 'yours', 'we', 'us', 'our', 'they', 'them', 'their', 'he', 'him', 'his', 'she', 'her', 'it', "it's", 'its',
   // Verbs that hold a sentence together
   'is', 'are', 'was', 'were', 'am', 'be', 'been', 'being', 'do', 'does', 'did', "don't", 'dont', "didn't", 'have', 'has', 'had', 'will', 'would', 'could', 'should', 'can', "can't", 'shall', 'might', 'must',
-  'like', 'love', 'want', 'need', 'know', 'think', 'mean', 'say', 'said', 'tell', 'talk', 'speak', 'type', 'help', 'go', 'come', 'get', 'give', 'make', 'see', 'hear', 'kiss', 'marry', 'sex',
+  'like', 'want', 'need', 'know', 'think', 'mean', 'say', 'said', 'tell', 'talk', 'speak', 'type', 'help', 'go', 'come', 'get', 'give', 'make', 'see', 'hear', 'sex',
   // Asking, greeting, manners
   'what', 'which', 'why', 'how', 'where', 'when', 'who', 'please', 'sorry', 'thank', 'thanks', 'hello', 'hi', 'hey', 'okay', 'ok', 'yes', 'no', 'not',
   // Joining words
