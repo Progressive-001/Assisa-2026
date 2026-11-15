@@ -22,6 +22,8 @@ import { createScore, type Cue, type Score } from './kiosk/score'
 const WIDTH = 1180
 const HEIGHT = 872
 
+
+
 type State = { step: number }
 
 /** A real click on an element (Stageshow's own click draws the press; this is what the product hears). */
@@ -195,6 +197,57 @@ function useFullScreen(ref: RefObject<HTMLDivElement | null>, onEnter: () => voi
   }, [open, close, onEnter])
 
   return { open, native, openFull, close }
+}
+
+/**
+ * How much room the visitor's screen leaves for the demo, so the stage can be drawn to fit it.
+ *
+ * The section is a tablet's shape at its design size — 1180 × 872 — and at the page's full column
+ * width the stage is scaled *up*, so on a laptop the demo ran past the bottom of the screen: the
+ * visitor had to scroll to see the end of the conversation and the foot of the form, and then scroll
+ * back. Nobody watching a walkthrough should have to follow it with the mouse. So the stage is sized
+ * to the screen it is on: as big as the column allows, never taller than what the window has left
+ * once the section's own heading and the controls under the stage are accounted for. The demo reads a
+ * little smaller and everything is in one view, which is the point of a section that plays itself.
+ */
+function useScreenRoom(shell: RefObject<HTMLDivElement | null>, on: boolean) {
+  const [room, setRoom] = useState(0)
+  useEffect(() => {
+    const measure = () => {
+      const el = shell.current
+      if (!el) return
+      const bar = el.querySelector('.kiosk-stage-bar')
+      const hint = el.querySelector('.kiosk-stage-hint')
+      // How much of the window the demo does not get: everything from the section's own top to the
+      // stage's top (the section's padding, its heading and lede, the gap above the stage), plus the
+      // strip under the stage. Both tops move with the page as it scrolls, so their difference is the
+      // same wherever the visitor is.
+      const below = (bar?.getBoundingClientRect().height ?? 0) + (hint?.getBoundingClientRect().height ?? 0) + 18
+      // The site's header is sticky: scrolled to this section, it covers the top of the window, so the
+      // room is what is left under it once the strip below the stage has been taken off. The heading
+      // above the stage is deliberately not taken off: it scrolls away as the visitor comes down to
+      // the demo, and counting it would cost the demo a third of the screen it could have had. Sized
+      // this way, the whole walkthrough is on screen at once — all of the conversation, all of the form
+      // — and the visitor never scrolls while it plays.
+      const header = document.querySelector<HTMLElement>('header')?.offsetHeight ?? 0
+      setRoom(Math.max(360, window.innerHeight - header - below - 12))
+    }
+    measure()
+    // Again once the fonts are in: a heading set in the real face is taller than its fallback, and the
+    // stage would be a few pixels too tall for the screen that was measured before it.
+    void document.fonts?.ready.then(measure)
+    const ro = new ResizeObserver(measure)
+    const head = shell.current?.closest('section')?.firstElementChild
+    if (head) ro.observe(head)
+    window.addEventListener('resize', measure)
+    window.addEventListener('orientationchange', measure)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('orientationchange', measure)
+    }
+  }, [shell, on])
+  return room
 }
 
 /** The frame's own bar: what this is, pause, sound, and the way back to the page. */
@@ -477,6 +530,8 @@ export default function KioskStage() {
   )
 
   const full = useFullScreen(shellRef, bump)
+  // The room the visitor's screen leaves for the demo: the stage is drawn to it.
+  const room = useScreenRoom(shellRef, full.open)
 
   /**
    * The kiosk's design width, in full screen only. The tablet's own width is 1180, and a screen is
@@ -486,20 +541,35 @@ export default function KioskStage() {
    * stylesheet is built for), so the visitor's `fill` is spent on the demo, not on the dark around
    * it: the conversation and the form are both wider, and the type is back to its real size.
    */
+  /*
+   * The kiosk's design width: wider than the tablet's 1180, so the demo fills the room it is given
+   * rather than being letterboxed inside it.
+   *
+   * The stage is drawn to the height the window leaves it (see `useScreenRoom`), and the scene it
+   * draws is a tablet's shape — 1180 × 872, taller than it is wide. Fit a shape that tall into a
+   * column this wide by height alone and the demo is a small tablet in the middle of an empty one:
+   * the visitor's width is spent on margin. So the scene is given a box shaped like the room instead
+   * (never narrower than the tablet's own layout, never wider than the widest one its stylesheet is
+   * written for), and the kiosk's own container queries lay it out for that box. Same components,
+   * same words — more room for the conversation and the form, and the demo at the screen's size.
+   */
   const [designW, setDesignW] = useState(WIDTH)
   useEffect(() => {
-    if (!full.open) {
-      setDesignW(WIDTH)
-      return
-    }
     const measure = () => {
-      const shape = (window.innerWidth / Math.max(1, window.innerHeight)) * HEIGHT
-      setDesignW(Math.round(Math.min(1560, Math.max(WIDTH, shape))))
+      // How much room the column gives, and how much it is tall: the shape the demo should take.
+      const column = shellRef.current?.querySelector<HTMLElement>('.ss-kiosk-stage')?.parentElement
+      const width = column?.clientWidth || window.innerWidth
+      const height = full.open ? window.innerHeight : room
+      const shape = height > 0 ? (width / height) * HEIGHT : WIDTH
+      // No wider than the kiosk's own layout column (1240 in its stylesheet): past that the demo would
+      // not use the room — its welcome grid and its thread both stop there — and the frame would grow
+      // wide and empty either side of the product.
+      setDesignW(Math.round(Math.min(full.open ? 1560 : 1260, Math.max(WIDTH, shape))))
     }
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [full.open])
+  }, [full.open, room])
 
   const stage = (
     <Stage<State>
@@ -519,7 +589,10 @@ export default function KioskStage() {
       fill
       // Full screen, the screen is the box: the whole tablet fits top to bottom, both panels at
       // once, with no page around it to scroll past. (Its layout is still the kiosk's own.)
-      fitToHeight={full.open}
+      // On the page, the stage fits the screen the visitor has (so nothing is cut off and nothing has
+      // to be scrolled to); in full screen it fits the whole screen.
+      fitToHeight
+      maxFitHeight={full.open ? undefined : room}
       className="ss-kiosk-stage"
     >
       {() => (
