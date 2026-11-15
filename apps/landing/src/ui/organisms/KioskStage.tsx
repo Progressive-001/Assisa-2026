@@ -250,32 +250,44 @@ export default function KioskStage() {
       // ── Her questions, one answer at a time ───────────────────────────
       // She offers the made-up detail to tap (`.kd-say`), or quick replies (`.reply`). The read-back is
       // the card with her check in it: that is the next beat.
+      //
+      // One answer per beat. The demo sends an answer only once her turn is over (DemoStore waits for
+      // it), and between beats this loop waits for the next control to actually appear — so what plays
+      // is what a person at the kiosk would see: her question, then the answer to it, then her next
+      // question. Answering as soon as anything is on screen made her reply look faster than the
+      // question it was answering.
       const readback = () => play.reply(/e correct|that.s correct|^Yes, that.s correct/)
       const began = Date.now()
       let answered = 0
       let last = ''
+      /** The next control to answer with, waiting (briefly) for her to finish asking. */
+      const nextAnswer = async (): Promise<HTMLElement | null> => {
+        for (let i = 0; i < 60; i++) {
+          if (act.signal.aborted || readback()) return null
+          const strip = play.strip()
+          if (strip && textOf(strip) !== last) return strip
+          const offered = play.replyWanted()
+          if (offered) return offered
+          await act.wait(250)
+        }
+        return null
+      }
       while (answered < 14 && !readback() && Date.now() - began < 70000) {
         if (act.signal.aborted) return
-        const strip = play.strip()
-        const words = strip ? textOf(strip) : ''
-        const target = strip && words !== last ? strip : null
-        if (target) {
+        const control = await nextAnswer()
+        if (!control) break
+        const words = textOf(control)
+        if (control.classList.contains('kd-say')) {
           last = words
           await choose(() => play.strip(), `say-${answered}`, { settle: 1600 })
-          answered++
           if (answered === 2) act.mark('details-fill')
-          continue
-        }
-        const offered = play.replyWanted()
-        if (offered) {
-          const words = textOf(offered)
-          await choose(() => play.reply(new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)), `answer-${answered}`, { settle: 1600 })
+        } else {
           last = words
-          answered++
+          const exact = new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
+          await choose(() => play.reply(exact), `answer-${answered}`, { settle: 1600 })
           if (answered <= 3) act.mark('answers')
-          continue
         }
-        await act.wait(400)
+        answered++
       }
 
       // ── The read-back: the whole form, checked with the customer ───────

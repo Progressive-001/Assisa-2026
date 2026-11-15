@@ -209,9 +209,38 @@ button.cf-value:hover {
 button.cf-tick:hover i {
   background: #eef0f3;
 }
+/*
+ * The box she is asking about just now. A pale box and a thin border was not enough to see on a page
+ * someone is only watching, so it is a spotlight: the box lifts off the paper, the teal ring sits out
+ * clear of it, and a soft halo breathes around it. Nothing else on the form moves, so the eye goes
+ * there without having to look for it.
+ */
 .cf-box.is-asked {
+  position: relative;
+  z-index: 2;
   background: #e6f7f9;
-  box-shadow: 0 0 0 2px #02b8cc;
+  box-shadow: 0 0 0 2px #02b8cc, 0 10px 22px -10px rgb(2 184 204 / 55%);
+  scale: 1.012;
+  animation: cfSpot 2.4s ease-in-out infinite;
+}
+@keyframes cfSpot {
+  50% {
+    box-shadow: 0 0 0 3px #02b8cc, 0 0 0 9px rgb(2 184 204 / 14%), 0 12px 26px -10px rgb(2 184 204 / 60%);
+  }
+}
+/* The label says what is happening, in the form's own hand: nothing to decode. */
+.cf-box.is-asked .cf-label::after {
+  content: " · filling this now";
+  color: #04808f;
+  font-weight: 590;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* Reading her words into it: the box itself shimmers, not only the value inside it. */
+.cf-box.is-filling {
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 0 0 2px #02b8cc, 0 10px 22px -10px rgb(2 184 204 / 45%);
 }
 .cf-box.is-check {
   background: #fff4e2;

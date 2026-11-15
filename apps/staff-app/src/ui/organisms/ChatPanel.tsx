@@ -30,6 +30,35 @@ const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms))
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 type Who = 'assistant' | 'customer'
+
+/**
+ * When the customer's answer may come. The kiosk's demo plays itself from the landing page, and its
+ * script has to wait for *her* turn to finish before it sends the next line: without this it was
+ * answering in about a second, before her question had finished appearing, so the two crossed over.
+ *
+ * A store's `converse` runs through `waitForAssisa`, which resolves when the last line she said has
+ * been shown and has sat on the screen for a moment — the time a person takes to read it.
+ */
+let assisaDone = () => {}
+const assisaIdle = new Promise<void>((resolve) => {
+  assisaDone = resolve
+})
+/** Seconds a line she has just said stays on screen before the demo answers it. */
+const READ_MS = 1400
+
+/** Wait for her turn to finish: her last line shown, and time enough to read it. */
+export function waitForAssisa(): Promise<void> {
+  return new Promise((resolve) => {
+    assisaIdle.then(() => {
+      const me = assisaDone
+      window.setTimeout(() => {
+        // Only the wait that is still the latest one resolves the next caller.
+        if (me === assisaDone) resolve()
+        else waitForAssisa().then(resolve)
+      }, READ_MS)
+    })
+  })
+}
 /** One line in the chat: who it's from, and what it shows. */
 type Line = { key: string; from: Who; className?: string; label?: string; body: ReactNode }
 
@@ -104,6 +133,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const [shownUpTo, setShownUpTo] = useState(() => Math.max(seenUpTo, request.chat.filter((m) => m.from === 'customer').at(-1)?.id ?? 0))
   const [typing, setTyping] = useState(false)
   const shownRef = useRef(shownUpTo)
+  /** The line being held on screen as the one she is saying now (the demo, with no voice). */
+  const holding = useRef(0)
   const latest = useRef(request)
   latest.current = request
   const soundRef = useRef(sound)
@@ -272,6 +303,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const namesOf = (r: AssistedRequest) => (r.values.customerName?.value ? [r.values.customerName.value] : [])
 
   const reveal = (id: number) => {
+    // While the demo is holding her last line on screen (the seconds she would be saying it), the
+    // bubble is not drawn: it would show her finished before she has finished.
+    if (holding.current === id) return
     if (id <= shownRef.current) return
     shownRef.current = id
     setShownUpTo(id)
@@ -312,6 +346,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
         while (alive.current) {
           const next = latest.current.chat.find((m) => m.from === 'assistant' && m.id > shownRef.current)
           if (!next) break
+          // Playing herself on the website there is no voice, but she is still *talking*: the seconds the
+          // words are arriving are her turn, and her picture should say so (the sound wave under it).
+          const noVoice = selfPlaying && !soundRef.current
           revealedAny = true
           const said = linesFor(latest.current.language)
           // A new line from Assisa starts the wait for an answer again (not her own "resting" line).
@@ -331,8 +368,20 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           setTyping(true)
           const instant = reduceMotion()
           // A short "thinking" pause; a little longer for longer messages when there is no voice to pace them.
-          await sleep(instant || next.id <= silentUpTo.current ? 0 : soundRef.current ? 350 : Math.min(1600, 450 + next.text.length * 16))
+          const pacing = soundRef.current ? 350 : Math.min(2200, 700 + next.text.length * 22)
+          await sleep(instant || (!noVoice && next.id <= silentUpTo.current) ? 0 : pacing)
           if (!alive.current) break
+          // Nothing more is said before this one: it is the last line of her turn, so it is the one that
+          // holds the talking wave, for about as long as it would take her to say it.
+          const lastOfTurn = !latest.current.chat.some((m) => m.from === 'assistant' && m.id > next.id)
+          if (noVoice && lastOfTurn) {
+            holding.current = next.id
+            const hold = Math.min(6000, 1500 + next.text.length * 45)
+            await sleep(instant ? 0 : hold)
+            holding.current = 0
+            reveal(next.id)
+            if (!alive.current) break
+          }
           if (!silent && next.id > silentUpTo.current) {
             // The bubble appears when speech starts (or after a few seconds, if the voice is slow to
             // arrive: it is still spoken when it does). The loop moves on when speech ends.
@@ -388,6 +437,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
       } finally {
         revealing.current = false
         if (alive.current) setTyping(false)
+        // Her turn is over: the demo's script may answer now (see waitForAssisa).
+        if (alive.current) assisaDone()
       }
     }
     void run()
@@ -561,7 +612,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   // Whose picture shows the sound wave: Assisa's latest message while she speaks, or the
   // customer's latest line while they speak. Nobody talking, no wave.
   const lastFrom = (from: Who) => lines.findLastIndex((l) => l.from === from && l.key !== 'typing')
-  const talkingAt = voice.speaking ? lastFrom('assistant') : voice.hearing ? lastFrom('customer') : -1
+  // With no voice (the demo playing itself), her newest line is still her turn: it holds the wave.
+  const talkingAt = voice.speaking || selfPlaying ? lastFrom('assistant') : voice.hearing ? lastFrom('customer') : -1
 
   return (
     <section className="chat" aria-label="Conversation with the customer">
