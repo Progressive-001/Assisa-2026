@@ -12,8 +12,13 @@
 //     the browser window;
 //   · `position: fixed` becomes `position: absolute`, so an overlay (Exit's "leave?", "Cleared")
 //     covers the stage rather than the whole landing page;
-//   · the kiosk's own width breakpoints (960px, 760px, 480px) are kept as they are: the stage is
-//     designed at 1180px and scales as a whole, so they read exactly as they do at /try.
+//   · the kiosk's own breakpoints measure the stage's box, not the browser window. The page inside is a
+//     tablet whatever size the visitor's window is, so `(min-width: 1100px)` has to mean "the stage is
+//     at least 1100px wide". Left as window queries, a phone-width window collapsed the demo into its
+//     phone layout (no welcome picture, no side-by-side form), and a window shorter than 840px hid
+//     parts of the welcome — in the very section meant to show it. Width and height conditions become
+//     container queries on `.sk-scope` (the box the demo is drawn in); motion and pointer preferences
+//     stay `@media`, because those are about the visitor, not the box.
 //
 // Run it after changing the staff app's styles: `npm run kiosk:css` in apps/landing.
 
@@ -27,6 +32,12 @@ const root = resolve(here, '../..')
 const SOURCE = resolve(root, 'staff-app/src/styles/index.css')
 const OUT = resolve(here, '../src/styles/home/kiosk-real.css')
 const SCOPE = '.sk-scope'
+
+/** The container the demo measures its own size against (set on `.sk-scope` by kiosk-stage.css). */
+const CONTAINER = 'kiosk'
+
+/** A size condition, or null when the query is not (only) about the box's size. */
+const SIZE = /^(min|max)-(width|height|aspect-ratio)$/i
 
 /** Nesting at-rules: their rules are scoped like any other. */
 const NESTING = /^(media|supports|layer|container|document|scope|starting-style)$/i
@@ -56,10 +67,47 @@ const toBoxPosition = (decl) => {
 /** `100dvh` and `100vh` are the stage's box here, not the browser's window. */
 const toBoxHeight = (value) => value.replace(/\b100(?:d|s|l)?vh\b/g, 'var(--sk-height)')
 
+/**
+ * One `@media` rewritten for the box, or null to leave it as it is. A query made only of width and
+ * height conditions becomes a container query on the demo's own box (one container query per comma
+ * list, as a media query's list is read the same way); anything else (motion, pointer, colour) stays
+ * a media query, because it is about the visitor, not the box.
+ */
+function stageQuery(params) {
+  // A comma list is an OR: each part becomes its own container query.
+  const list = params.split(/\s*,\s*/).map((part) => {
+    const conditions = part.split(/\s+and\s+/i).map((c) => c.trim())
+    const sized = conditions.every((c) => SIZE.test(c.replace(/^\(|\)$/g, '').split(':')[0].trim()))
+    return sized ? { sized: true, part } : { sized: false }
+  })
+  if (!list.every((q) => q.sized)) return null
+  return { parts: list.map((q) => `${CONTAINER} ${q.part}`) }
+}
+
 function walk(container) {
   container.each((node) => {
     const at = node.type === 'atrule' ? node : null
     if (at) {
+      if (at.name.toLowerCase() === 'media' && node.nodes) {
+        const q = stageQuery(at.params)
+        if (q?.parts.length === 1) {
+          // `@media (min-width: 1100px)` → `@container kiosk (min-width: 1100px)`
+          at.name = 'container'
+          at.params = q.parts[0]
+        } else if (q) {
+          // A comma list is an OR. One container query per part, each with the same rules (a
+          // container query's own comma list isn't read everywhere yet).
+          const queries = q.parts.map((part) => {
+            const copy = node.clone()
+            copy.name = 'container'
+            copy.params = part
+            return copy
+          })
+          node.replaceWith(...queries)
+          queries.forEach((copy) => walk(copy))
+          return
+        }
+      }
       if (NESTING.test(at.name)) walk(node)
       else if (!OPAQUE.test(at.name) && node.nodes) walk(node)
       return

@@ -4,7 +4,11 @@
    small caption — so nothing here can alter what the demo itself looks like. */
 
 .kiosk-stage {
-  --sk-height: 890px; /* the stage's design height: the kiosk fills the stage, not the window */
+  /* The stage's design size. The demo inside is a tablet at /try, so the frame is a tablet's: wide
+     enough for the kiosk's own wide layout (its welcome's picture, its form beside the conversation)
+     and tall enough for the whole welcome — the greeting, one way to start, the language row, what
+     she can do, and the demo's note. The section scales this whole thing to fit the page. */
+  --sk-height: 872px;
   position: relative;
   width: 100%;
   margin: 0;
@@ -30,6 +34,9 @@
   position: relative;
   height: 100%;
   border-radius: 13px;
+  /* The demo measures its own box, not the visitor's window (see scripts/kiosk-css.mjs): every width
+     and height breakpoint in the staff app's stylesheet is a container query on this box. */
+  container: kiosk / size;
 }
 
 .kiosk-stage .sk-scope .kiosk {
@@ -65,12 +72,71 @@
   pointer-events: none;
 }
 
+.kiosk-stage-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+
 .kiosk-stage-note {
-  margin: 12px 0 0;
+  margin: 0;
   color: var(--color-fog, #5c636d);
   font-size: 12px;
   letter-spacing: 0.01em;
-  text-align: center;
+}
+
+/* Pause and sound: small, quiet, and out of the demo's way. */
+.kiosk-stage-controls {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.kiosk-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 11px 0 9px;
+  border: 1px solid var(--color-graphite, #e3e6ea);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-ink, #16181c);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.kiosk-ctl:hover {
+  background: #f4f5f6;
+  border-color: #cfd4da;
+}
+
+.kiosk-ctl:focus-visible {
+  outline: 2px solid var(--color-ink, #16181c);
+  outline-offset: 2px;
+}
+
+.kiosk-ctl[aria-pressed='true'] {
+  background: #16181c;
+  border-color: #16181c;
+  color: #fff;
+}
+
+@media (max-width: 520px) {
+  .kiosk-stage-bar {
+    justify-content: center;
+  }
+
+  .kiosk-stage-controls {
+    margin-left: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

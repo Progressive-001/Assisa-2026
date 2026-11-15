@@ -9,14 +9,18 @@
 // Stageshow runs the script and draws the cursor; every press is a real press on the real button. So
 // the section cannot drift from the product: if the kiosk changes what it says or what it offers, this
 // follows it, because it only ever acts on what is actually on the screen.
+//
+// Two controls under it, both under the visitor's hand: pause (the whole walkthrough holds where it is,
+// cursor and all) and sound (the score in score.ts, made in the browser, and off until asked for).
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Stage, type Act } from './stageshow/kit'
 import KioskReal, { type KioskHandle } from './kiosk/KioskReal'
+import { createScore, type Cue, type Score } from './kiosk/score'
 
 /** The stage is designed at the kiosk's own tablet size, so its layout is the kiosk's layout. */
 const WIDTH = 1180
-const HEIGHT = 890
+const HEIGHT = 872
 
 type State = { step: number }
 
@@ -68,6 +72,10 @@ function reader(root: () => HTMLElement | null) {
     texts() {
       return all().map((el) => textOf(el).slice(0, 40))
     },
+    /** The kiosk's own sound switch, if it is on the screen (the demo's "Sound dey off"). */
+    kioskSound() {
+      return all().find((el) => /sound dey (on|off)/i.test(textOf(el))) ?? null
+    },
     /** The bank's own form, filling in beside the conversation. */
     form() {
       return root()?.querySelector<HTMLElement>('.kb-form-page') ?? null
@@ -75,9 +83,53 @@ function reader(root: () => HTMLElement | null) {
   }
 }
 
+/** The two controls under the stage, drawn in the site's own line weight (not the demo's). */
+const icon = { viewBox: '0 0 24 24', width: 15, height: 15, 'aria-hidden': true } as const
+const PauseIcon = () => (
+  <svg {...icon} fill="currentColor">
+    <rect x="7" y="5" width="3.4" height="14" rx="1.1" />
+    <rect x="13.6" y="5" width="3.4" height="14" rx="1.1" />
+  </svg>
+)
+const PlayIcon = () => (
+  <svg {...icon} fill="currentColor">
+    <path d="M8.4 5.6a1 1 0 0 1 1.53-.85l8.1 5.4a1 1 0 0 1 0 1.7l-8.1 5.4a1 1 0 0 1-1.53-.85Z" />
+  </svg>
+)
+const SoundOnIcon = () => (
+  <svg {...icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M11 5.5 6.8 9H4.5v6h2.3L11 18.5Z" fill="currentColor" stroke="none" />
+    <path d="M15 9.2a3.6 3.6 0 0 1 0 5.6M17.6 6.6a7.2 7.2 0 0 1 0 10.8" />
+  </svg>
+)
+const SoundOffIcon = () => (
+  <svg {...icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M11 5.5 6.8 9H4.5v6h2.3L11 18.5Z" fill="currentColor" stroke="none" />
+    <path d="m15.2 9.6 4.6 4.8M19.8 9.6l-4.6 4.8" />
+  </svg>
+)
+
 export default function KioskStage() {
   const [, setState] = useState<State>({ step: 0 })
   const kiosk = useRef<KioskHandle>(null)
+  const [paused, setPaused] = useState(false)
+  const [sound, setSound] = useState(false)
+  const score = useRef<Score>(null)
+  score.current ??= createScore()
+
+  // The score follows the visitor's switch, and stays quiet once the section is off the page.
+  useEffect(() => {
+    score.current?.setOn(sound)
+  }, [sound])
+  useEffect(() => () => score.current?.dispose(), [])
+
+  /** Play a cue, unless the walkthrough is paused (a paused film has no sound). */
+  const cue = useCallback(
+    (name: Cue) => {
+      if (!paused) score.current?.play(name)
+    },
+    [paused],
+  )
 
   /** Redraw the stage, so it holds the kiosk's newest markup and measures the newest targets. */
   const bump = useCallback(async () => {
@@ -107,6 +159,7 @@ export default function KioskStage() {
         await act.move(name, { duration: 460 })
         await act.click(name)
         reallyClick(el)
+        cue('tap')
         await act.wait(opts.settle ?? 1200)
         await bump()
         return el
@@ -164,6 +217,7 @@ export default function KioskStage() {
 
       // ── The welcome: her hello, in Pidgin, and one way to start ────────
       act.mark('welcome')
+      cue('welcome')
       kiosk.current?.restart()
       await bump()
       await act.wait(1800)
@@ -178,6 +232,7 @@ export default function KioskStage() {
       act.mark('story')
       await choose(() => play.strip(), 'say-story', { settle: 1800 })
       act.mark('form-fills')
+      cue('filling')
 
       // ── Her questions, one answer at a time ───────────────────────────
       // She offers the made-up detail to tap (`.kd-say`), or quick replies (`.reply`). The read-back is
@@ -212,9 +267,11 @@ export default function KioskStage() {
 
       // ── The read-back: the whole form, checked with the customer ───────
       act.mark('read-back')
+      cue('readback')
       await act.wait(1800)
       await choose(() => readback(), 'confirm', { settle: 800 })
       act.mark('handoff')
+      cue('handoff')
       await press(() => play.button(/See wetin the bank dey see|See what the bank sees/), 'to-bank', { settle: 3000 })
 
       // ── Behind the counter: the bank's side, the ID, the refund ────────
@@ -224,12 +281,14 @@ export default function KioskStage() {
       await scrollTo(/^Approve$/, 'approve')
       await press(() => play.button(/^Approve$/), 'approve', { settle: 1000 })
       await press(() => play.button(/^Yes, approve$/), 'approve-yes', { settle: 3000 })
+      cue('approve')
 
       // ── Back to the customer, and the result ──────────────────────────
       act.mark('back')
       await scrollTo(/Back to the customer/, 'back-to-customer')
       await press(() => play.button(/Back to the customer/), 'back-to-customer', { settle: 3400 })
       act.mark('result')
+      cue('result')
       // Assisa's word, on the kiosk's own speaker: the result is read too, as at the kiosk with its
       // sound turned up (a visitor reading the page hears nothing until they ask for it themselves).
       kiosk.current?.sound(true)
@@ -243,9 +302,10 @@ export default function KioskStage() {
       await press(() => play.button(/Get started with Assisa/), 'get-started', { settle: 1600 })
       // The next loop is a silent one, as it starts: back out again before the demo restarts.
       kiosk.current?.sound(false)
+      cue('loop')
       act.mark('done')
     },
-    [bump],
+    [bump, cue],
   )
 
   return (
@@ -257,6 +317,7 @@ export default function KioskStage() {
         compact={{ below: 700, width: 400, height: 760 }}
         initial={{ step: 0 }}
         script={script}
+        paused={paused}
         play="loop"
         cursor={{ at: 'cursor-rest', kind: 'pointer', ripple: true, idle: 2600 }}
         unframed
@@ -272,7 +333,19 @@ export default function KioskStage() {
           </>
         )}
       </Stage>
-      <p className="kiosk-stage-note">Stageshow walkthrough · the demo itself, with made-up details</p>
+      <div className="kiosk-stage-bar">
+        <p className="kiosk-stage-note">Stageshow walkthrough · the demo itself, with made-up details</p>
+        <div className="kiosk-stage-controls">
+          <button type="button" className="kiosk-ctl" onClick={() => setSound((on) => !on)} aria-pressed={sound} title={sound ? 'Turn the sound off' : 'Turn the sound on'}>
+            {sound ? <SoundOnIcon /> : <SoundOffIcon />}
+            <span>{sound ? 'Sound on' : 'Sound off'}</span>
+          </button>
+          <button type="button" className="kiosk-ctl" onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
+            {paused ? <PlayIcon /> : <PauseIcon />}
+            <span>{paused ? 'Play' : 'Pause'}</span>
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
