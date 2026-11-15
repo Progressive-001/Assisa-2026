@@ -16,6 +16,14 @@
 // It sits *under* the demo: low in level, nothing above about 4 kHz that would fight a voice, and the
 // kiosk's own words are on the screen anyway.
 //
+// Under the score, the brand's own music: `atlas-advertising.mp3` (Atlas Audio, "advertising"), a
+// three-minute advertising bed. It is played on a loop, at a deliberately low level — it is a floor
+// under the section, not the thing the visitor is listening to — and it is left alone while the
+// score's own cues sit on top of it. The file is one mono, 32 kHz, 40 kbps encode (885 kB) taken
+// from the original 5.7 MB master, trimmed to its last audible bar and gently faded at both ends, so
+// the page does not carry three minutes of stereo it will never use. If the file is missing, the
+// section still has its score: the bed simply never starts.
+//
 // Three promises, all kept here:
 //   · silent until the visitor turns it on (a browser may not play sound before a press anyway);
 //   · off for anyone who asked for reduced motion, and muted while the walkthrough is paused;
@@ -248,10 +256,27 @@ export type Score = {
   play(cue: Cue): void
   /** On or off. Turning it on starts the bed; turning it off fades everything and closes the audio. */
   setOn(on: boolean): void
+  /**
+   * Whether the section should be heard at all just now: false while the walkthrough is paused, and
+   * false while the section is off the page (a visitor who has scrolled past does not want the
+   * brand's music still playing from a stage they cannot see). The cues are the stage's business;
+   * this is the bed that would otherwise loop on regardless.
+   */
+  setAudible(audible: boolean): void
   readonly on: boolean
   /** The page was left: put everything down. */
   dispose(): void
 }
+
+/** The brand's advertising bed, under the score. Served from the site's own public folder. */
+const BED_URL = '/sound/atlas-advertising.mp3'
+/**
+ * The level the bed is played at. The file is mastered to about -21 LUFS with peaks near -5 dBFS, so
+ * at 0.15 of full scale it peaks around -21 dBFS — measured against the score, which peaks around
+ * -2 dBFS, that is the music sitting roughly nineteen decibels under the cues: present in the room,
+ * never over the walkthrough. It is a floor, not a soundtrack.
+ */
+const BED_LEVEL = 0.15
 
 /**
  * The score, or silence where the browser has no Web Audio (an old browser, or a page that has not
@@ -266,6 +291,12 @@ export function createScore(): Score {
   // The bed: one drone, always the same graph, whose level the cues lean on. It is started once and
   // left running, so the score has no seam between cues — it breathes rather than stopping and starting.
   let bed: { osc: OscillatorNode; sub: OscillatorNode; gain: GainNode; breath: OscillatorNode } | undefined
+
+  // The brand's music, looping under the drone: one element and one fade at a time, so turning the
+  // sound off takes it down with everything else instead of stopping it dead.
+  let music: { el: HTMLAudioElement; gain: GainNode } | undefined
+  // Whether the bed should be heard: sound on, the walkthrough playing, and the section on screen.
+  let audible = true
 
   const audio = () => {
     if (typeof window === 'undefined' || typeof window.AudioContext === 'undefined') return undefined
@@ -353,9 +384,84 @@ export function createScore(): Score {
     g.exponentialRampToValueAtTime(Math.max(level, 0.0001), t + seconds)
   }
 
+  /**
+   * Start the brand's bed, or resume it. It begins at silence and swells in over four seconds, so it
+   * never lands on the visitor as a jolt, and it loops for as long as the section is on screen.
+   * Nothing here throws: a browser that will not play, or a file that is not served, leaves the score
+   * playing on its own.
+   */
+  const startMusic = (a: AudioContext, b: GainNode) => {
+    if (!audible) return
+    if (music) {
+      // Back within earshot after a pause or a scroll past: it comes up again from where it stopped.
+      if (music.el.paused) {
+        void music.el.play().then(() => {
+          const t = a.currentTime
+          const g = music!.gain.gain
+          g.cancelScheduledValues(t)
+          g.setValueAtTime(Math.max(g.value, 0.0001), t)
+          g.linearRampToValueAtTime(BED_LEVEL, t + 1.5)
+        }).catch(() => {})
+      }
+      return
+    }
+    try {
+      const el = new Audio(BED_URL)
+      el.loop = true
+      el.preload = 'none'
+      el.crossOrigin = 'anonymous'
+      // Through the same graph as the score, so one switch (and one pause) governs both.
+      const src = a.createMediaElementSource(el)
+      const gain = a.createGain()
+      gain.gain.value = 0.0001
+      src.connect(gain).connect(b)
+      music = { el, gain }
+      void el.play().then(() => {
+        // Swell in, once it is actually playing (so the ramp is not spent on a stalled load).
+        const t = a.currentTime
+        gain.gain.cancelScheduledValues(t)
+        gain.gain.setValueAtTime(0.0001, t)
+        gain.gain.linearRampToValueAtTime(BED_LEVEL, t + 4)
+      }).catch(() => {
+        // No sound to be had (a browser's autoplay rule, or the file is not there): the drone carries on.
+        music = undefined
+      })
+    } catch {
+      music = undefined
+    }
+  }
+
+  /** Take the music down (sound switched off, or the page left) without a click. */
+  const fadeMusic = (seconds: number) => {
+    if (!ctx || !music) return
+    const t = ctx.currentTime
+    const g = music.gain.gain
+    g.cancelScheduledValues(t)
+    g.setValueAtTime(Math.max(g.value, 0.0001), t)
+    g.linearRampToValueAtTime(0.0001, t + seconds)
+  }
+
+  /** Bring the bed in line with `audible`: swelling in, or fading out and pausing. */
+  const syncMusic = () => {
+    if (!audible) {
+      fadeMusic(0.6)
+      const el = music?.el
+      if (el) window.setTimeout(() => !audible && el.pause(), 700)
+      return
+    }
+    if (!on) return
+    const a = audio()
+    if (a && bus) startMusic(a, bus)
+  }
+
   return {
     get on() {
       return on
+    },
+    setAudible(next: boolean) {
+      if (audible === next) return
+      audible = next
+      syncMusic()
     },
     play(cue: Cue) {
       if (!on) return
@@ -365,6 +471,7 @@ export function createScore(): Score {
       clear(0.2)
       const score = CUES[cue]
       startBed(a, bus)
+      startMusic(a, bus)
       setBed(score.bed ?? RESTING_BED, cue === 'tap' ? 1.2 : 0.55)
       const t0 = a.currentTime + 0.02
 
@@ -445,12 +552,18 @@ export function createScore(): Score {
         clear(0.3)
         // The bed falls silent with everything else; it is started again on the next cue.
         setBed(0.0001, 0.3)
+        // The brand's music stops with it, a moment after the score so it does not cut.
+        syncMusic()
         return
       }
       audio()
+      syncMusic()
     },
     dispose() {
       on = false
+      audible = false
+      music?.el.pause()
+      music = undefined
       clear(0.1)
       if (bed) {
         try {

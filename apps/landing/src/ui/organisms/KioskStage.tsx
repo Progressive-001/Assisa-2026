@@ -246,6 +246,21 @@ export default function KioskStage() {
   useEffect(() => {
     score.current?.setOn(sound)
   }, [sound])
+  // Pausing the walkthrough pauses the brand's bed too (a paused film has no music), and the bed is
+  // silent while the section is off the page: a visitor who has scrolled past the demo must not hear
+  // it looping on from behind them.
+  const shellRef = useRef<HTMLDivElement>(null)
+  const [onScreen, setOnScreen] = useState(false)
+  useEffect(() => {
+    const el = shellRef.current
+    if (!el) return
+    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.15 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  useEffect(() => {
+    score.current?.setAudible(!paused && onScreen)
+  }, [paused, onScreen])
   useEffect(() => () => score.current?.dispose(), [])
 
   /** Play a cue, unless the walkthrough is paused (a paused film has no sound). */
@@ -458,8 +473,7 @@ export default function KioskStage() {
     [bump, cue],
   )
 
-  const shell = useRef<HTMLDivElement>(null)
-  const full = useFullScreen(shell, bump)
+  const full = useFullScreen(shellRef, bump)
 
   /**
    * The kiosk's design width, in full screen only. The tablet's own width is 1180, and a screen is
@@ -521,7 +535,7 @@ export default function KioskStage() {
   // restyles it — the bar above the screen (CSS `order`) — because moving the stage to a different
   // parent would unmount it, and the visitor's demo would start again from the welcome.
   return (
-    <div ref={shell} className={`kiosk-stage${full.open ? ' is-full' : ''}`} data-fullscreen={full.native ? 'native' : undefined}>
+    <div ref={shellRef} className={`kiosk-stage${full.open ? ' is-full' : ''}`} data-fullscreen={full.native ? 'native' : undefined}>
       <div className="kiosk-stage-screen">{stage}</div>
       <StageBar
         full={full.open}
