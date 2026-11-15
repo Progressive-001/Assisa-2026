@@ -561,10 +561,11 @@ export default function KioskStage() {
       const width = column?.clientWidth || window.innerWidth
       const height = full.open ? window.innerHeight : room
       const shape = height > 0 ? (width / height) * HEIGHT : WIDTH
-      // No wider than the kiosk's own layout column (1240 in its stylesheet): past that the demo would
-      // not use the room — its welcome grid and its thread both stop there — and the frame would grow
-      // wide and empty either side of the product.
-      setDesignW(Math.round(Math.min(full.open ? 1560 : 1260, Math.max(WIDTH, shape))))
+      // The design box takes the shape of the column, so the demo's width is the column's width: the
+      // conversation gets its share and the form gets its share of everything the page has. Its
+      // *height* is untouched — the stage is still drawn to the room the window leaves (see
+      // `useScreenRoom`), so it stays exactly as tall as it was; only the scene inside is wider.
+      setDesignW(Math.round(Math.max(WIDTH, shape)))
     }
     measure()
     window.addEventListener('resize', measure)
