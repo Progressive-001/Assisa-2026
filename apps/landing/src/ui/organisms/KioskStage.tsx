@@ -321,6 +321,10 @@ export default function KioskStage() {
         play="loop"
         cursor={{ at: 'cursor-rest', kind: 'pointer', ripple: true, idle: 2600 }}
         unframed
+        // Fill the section's width: the kiosk is a tablet, but the page is wider than one, and a stage
+        // that stopped at 1180 left the demo small with empty room beside it. Its layout is still the
+        // kiosk's own (the box it measures stays 1180 wide); only the drawing is bigger.
+        fill
         className="ss-kiosk-stage"
       >
         {() => (

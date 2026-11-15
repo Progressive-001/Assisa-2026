@@ -1,85 +1,228 @@
 // The sound of the walkthrough: a small score, made in the browser as it plays.
 //
-// Nothing here is downloaded or streamed, and nothing is asked of a voice service: every note is a
-// sine, a triangle and a filtered noise burst from the Web Audio API, so the section can have sound
-// without a single request and without costing anything to run. It is the film-score layer under the
-// demo, not Assisa's voice: the kiosk's own words are on the screen.
+// Nothing here is downloaded or streamed, and nothing is asked of a voice service: every sound is
+// synthesised from the Web Audio API, so the section can have sound without a single request and
+// without costing anything to run.
 //
-// The score follows the beats the walkthrough marks (`stage.mark`): a soft tick as a press lands, a
-// low pad while the form fills, a held breath at the read-back, a small rising figure as the staff
-// member approves the refund, and a warm chord on the result. It never plays over itself: each cue
-// owns its notes, and a new cue fades the old one out.
+// The arrangement is the one an advert uses. Not a tune: a bed. A low, slowly breathing drone carries
+// underneath the whole visit; a sub-bass pulse marks time like a held heartbeat; and at the beats that
+// matter the score leans on the same four moves a film trailer uses — the braam (a low, brassy swell
+// hitting on the cut), the riser (a filtered noise sweep up into the next beat), the impact (a soft
+// thump under the moment), and the shimmer (a few high, glassy notes left to ring). Everything is in
+// the same key, so the cues stack instead of clashing, and each one hands over to the next rather than
+// cutting: the bed keeps running between cues, so the piece sounds like one continuous score that
+// notices what the demo is doing.
 //
-// Two promises:
+// It sits *under* the demo: low in level, nothing above about 4 kHz that would fight a voice, and the
+// kiosk's own words are on the screen anyway.
+//
+// Three promises, all kept here:
 //   · silent until the visitor turns it on (a browser may not play sound before a press anyway);
-//   · off for anyone who asked for reduced motion, and muted while the walkthrough is paused.
+//   · off for anyone who asked for reduced motion, and muted while the walkthrough is paused;
+//   · nothing plays over itself — a cue takes the bed over, it does not add a second one on top.
 
 export type Cue =
-  | 'welcome' // her hello, on the welcome
+  | 'welcome' // her hello, on the welcome: the theme, stated
   | 'tap' // a press landing
   | 'filling' // the form filling in beside the conversation
   | 'readback' // the whole form, checked with the customer
   | 'handoff' // the turn to the bank's side
   | 'approve' // the refund, approved
-  | 'result' // the money is back
+  | 'result' // the money is back: the warmest chord in the piece
   | 'loop' // a fresh visit
+
+// ── The key ───────────────────────────────────────────────────────────────────────────────────
+// C, and its minor colours. Every cue takes its notes from here, so nothing ever clashes: D minor-ish
+// under the everyday beats, C major on the two that resolve (the approval, the result).
+const C2 = 65.41
+const C3 = 130.81
+const G3 = 196.0
+const A3 = 220.0
+const C4 = 261.63
+const D4 = 293.66
+const E4 = 329.63
+const G4 = 392.0
+const A4 = 440.0
+const C5 = 523.25
+const E5 = 659.25
+const G5 = 783.99
 
 type Voice = { osc: OscillatorNode; gain: GainNode }
 
-/** A note: `at` seconds from now, `freq` in Hz, `len` in seconds. */
-type Note = { at: number; freq: number; len: number; gain?: number; type?: OscillatorType; glide?: number }
-
-/** The cues: short, in C major-ish, so they sit under the demo without ever asking for attention. */
-const CUES: Record<Cue, Note[]> = {
-  // Her hello: two soft notes, rising.
-  welcome: [
-    { at: 0, freq: 392, len: 1.1, gain: 0.1 },
-    { at: 0.22, freq: 587.33, len: 1.3, gain: 0.08 },
-  ],
-  // A press: a short, quiet tick (the click a pen makes on a form).
-  tap: [{ at: 0, freq: 1244.5, len: 0.09, gain: 0.05, type: 'triangle' }],
-  // The form filling in: a low, still pad, then one note over it as an answer lands.
-  filling: [
-    { at: 0, freq: 130.81, len: 2.6, gain: 0.07 },
-    { at: 0, freq: 196, len: 2.6, gain: 0.05 },
-    { at: 0.5, freq: 523.25, len: 0.9, gain: 0.05, type: 'triangle' },
-  ],
-  // The read-back: everything stops, and one held note asks the customer to look.
-  readback: [
-    { at: 0, freq: 261.63, len: 1.8, gain: 0.07 },
-    { at: 0.18, freq: 392, len: 1.6, gain: 0.05 },
-  ],
-  // The turn behind the counter: a small step up, a door opening.
-  handoff: [
-    { at: 0, freq: 261.63, len: 0.5, gain: 0.07, type: 'triangle' },
-    { at: 0.16, freq: 329.63, len: 0.5, gain: 0.07, type: 'triangle' },
-    { at: 0.32, freq: 392, len: 0.9, gain: 0.06, type: 'triangle' },
-  ],
-  // Approved: a short rising figure, the one moment in the piece that moves.
-  approve: [
-    { at: 0, freq: 392, len: 0.34, gain: 0.09, type: 'triangle' },
-    { at: 0.14, freq: 493.88, len: 0.34, gain: 0.09, type: 'triangle' },
-    { at: 0.28, freq: 659.25, len: 0.9, gain: 0.08, type: 'triangle' },
-    { at: 0.28, freq: 987.77, len: 0.9, gain: 0.03 },
-  ],
-  // The result: a warm chord, held, then left to ring.
-  result: [
-    { at: 0, freq: 261.63, len: 2.4, gain: 0.08 },
-    { at: 0, freq: 392, len: 2.4, gain: 0.06 },
-    { at: 0.06, freq: 523.25, len: 2.2, gain: 0.05 },
-    { at: 0.6, freq: 783.99, len: 1.6, gain: 0.035 },
-  ],
-  // A fresh visit: one quiet note, like a page turning.
-  loop: [{ at: 0, freq: 220, len: 0.7, gain: 0.05 }],
+/** A sustained tone: `at` seconds from now, `freq` in Hz, held for `len` seconds. */
+type Tone = {
+  at: number
+  freq: number
+  len: number
+  gain?: number
+  type?: OscillatorType
+  /** Slide to this frequency across the note (a braam's fall, a riser's climb). */
+  glide?: number
+  /** Seconds to reach full level, and to fall away. Long values are pads; short are hits. */
+  attack?: number
+  release?: number
 }
 
-/** How long a cue rings for, so the next one can fade it out instead of cutting it. */
-const lengthOf = (notes: Note[]) => Math.max(...notes.map((n) => n.at + n.len))
+/** A breath of filtered noise: a riser's sweep, an impact's tail, the room around everything. */
+type Noise = {
+  at: number
+  len: number
+  gain?: number
+  /** Start and end of the swept band. Low→high is a riser, high→low a fall. */
+  from?: number
+  to?: number
+  q?: number
+  attack?: number
+  release?: number
+}
+
+/** A heartbeat of low pulse: the bed's time-keeping. */
+type Pulse = { at: number; len: number; freq?: number; gain?: number }
+
+type CueScore = { tones?: Tone[]; noise?: Noise[]; pulses?: Pulse[] }
+
+/**
+ * The cues. `bed` is the level the drone sits at while this cue is the current one: the everyday beats
+ * keep it low and even, and the turns - the read-back, the approval, the result - lift it. When a cue
+ * ends the bed returns to its resting level rather than stopping, which is what makes the piece feel
+ * continuous instead of like eight separate jingles.
+ */
+const CUES: Record<Cue, CueScore & { bed?: number }> = {
+  // Her hello. The theme, quietly stated: a low fifth (the room), then the first three notes of the
+  // piece over it, high and thin, so the visitor knows sound is on without it announcing itself.
+  welcome: {
+    bed: 0.5,
+    tones: [
+      { at: 0, freq: C3, len: 3.2, gain: 0.16, attack: 0.9, release: 1.2 },
+      { at: 0, freq: G3, len: 3.2, gain: 0.1, attack: 0.9, release: 1.2 },
+      { at: 0.3, freq: G4, len: 1.5, gain: 0.05, type: 'triangle', attack: 0.02, release: 1.2 },
+      { at: 0.52, freq: C5, len: 1.6, gain: 0.045, type: 'triangle', attack: 0.02, release: 1.3 },
+      { at: 0.74, freq: E5, len: 2.0, gain: 0.038, type: 'triangle', attack: 0.02, release: 1.6 },
+    ],
+    noise: [{ at: 0.2, len: 2.4, gain: 0.014, from: 2600, to: 900, q: 0.7, attack: 0.6, release: 1.6 }],
+  },
+
+  // A press. A short tick, felt more than heard: the click of a pen on a form. Deliberately the
+  // quietest thing in the piece — there are dozens of these.
+  tap: {
+    tones: [{ at: 0, freq: 1180, len: 0.07, gain: 0.035, type: 'triangle', attack: 0.004, release: 0.06 }],
+  },
+
+  // The form filling in. The bed comes up, the pulse starts: this is the passage where something is
+  // being written, so the score gives it a slow, regular heartbeat underneath.
+  filling: {
+    bed: 0.62,
+    tones: [
+      { at: 0, freq: C3, len: 3.4, gain: 0.17, attack: 0.7, release: 1.4 },
+      { at: 0, freq: D4, len: 3.4, gain: 0.05, attack: 1.0, release: 1.4 },
+      { at: 0.6, freq: A4, len: 1.1, gain: 0.042, type: 'triangle', attack: 0.02, release: 0.9 },
+    ],
+    pulses: [
+      { at: 0.0, len: 0.34, gain: 0.1 },
+      { at: 0.72, len: 0.34, gain: 0.075 },
+      { at: 1.44, len: 0.34, gain: 0.06 },
+      { at: 2.16, len: 0.34, gain: 0.045 },
+    ],
+    noise: [{ at: 0, len: 3.2, gain: 0.012, from: 500, to: 1400, q: 0.5, attack: 1.2, release: 1.6 }],
+  },
+
+  // The read-back: everything the customer said, read back to them. The pulse stops, the bed lifts, and
+  // one held note asks them to look. A small riser hands over to the beat after it.
+  readback: {
+    bed: 0.78,
+    tones: [
+      { at: 0, freq: C3, len: 2.2, gain: 0.19, attack: 0.35, release: 1.0 },
+      { at: 0, freq: G3, len: 2.4, gain: 0.11, attack: 0.5, release: 1.1 },
+      { at: 0.05, freq: E4, len: 2.0, gain: 0.06, type: 'triangle', attack: 0.28, release: 1.0 },
+      { at: 0.3, freq: C5, len: 1.9, gain: 0.05, type: 'triangle', attack: 0.02, release: 1.4 },
+    ],
+    noise: [{ at: 0.1, len: 2.0, gain: 0.02, from: 700, to: 3200, q: 0.8, attack: 1.4, release: 0.5 }],
+  },
+
+  // Behind the counter. The one place the piece moves: a riser into a soft impact, then the pulse at a
+  // walking pace. A door opening, not a fanfare.
+  handoff: {
+    bed: 0.66,
+    tones: [
+      { at: 0, freq: C2, len: 1.5, gain: 0.14, attack: 0.6, release: 0.7 },
+      { at: 0.55, freq: G3, len: 0.5, gain: 0.07, type: 'triangle', attack: 0.02, release: 0.4 },
+      { at: 0.7, freq: A3, len: 0.5, gain: 0.07, type: 'triangle', attack: 0.02, release: 0.4 },
+      { at: 0.85, freq: C4, len: 1.2, gain: 0.08, type: 'triangle', attack: 0.02, release: 0.9 },
+    ],
+    pulses: [
+      { at: 0.9, len: 0.3, gain: 0.08 },
+      { at: 1.5, len: 0.3, gain: 0.06 },
+    ],
+    noise: [
+      { at: 0, len: 0.9, gain: 0.03, from: 400, to: 3000, q: 1.1, attack: 0.85, release: 0.12 },
+      { at: 0.88, len: 0.7, gain: 0.035, from: 1600, to: 180, q: 0.6, attack: 0.01, release: 0.65 },
+    ],
+  },
+
+  // Approved: the first time the piece resolves. A braam under it, C major over it, the pulse landing
+  // with the word.
+  approve: {
+    bed: 0.85,
+    tones: [
+      { at: 0, freq: C2, len: 1.7, gain: 0.2, attack: 0.1, release: 1.1, glide: C2 * 0.97 },
+      { at: 0, freq: C3, len: 2.2, gain: 0.15, attack: 0.25, release: 1.2 },
+      { at: 0.02, freq: G4, len: 0.9, gain: 0.06, type: 'triangle', attack: 0.02, release: 0.9 },
+      { at: 0.16, freq: C5, len: 1.0, gain: 0.06, type: 'triangle', attack: 0.02, release: 1.0 },
+      { at: 0.3, freq: E5, len: 1.4, gain: 0.05, type: 'triangle', attack: 0.02, release: 1.2 },
+      { at: 0.3, freq: G5, len: 1.4, gain: 0.022, attack: 0.02, release: 1.3 },
+    ],
+    pulses: [{ at: 0, len: 0.4, gain: 0.13 }],
+    noise: [{ at: 0, len: 1.2, gain: 0.028, from: 900, to: 140, q: 0.7, attack: 0.02, release: 1.1 }],
+  },
+
+  // The money is back. The largest sound in the piece and the only one with a real chord: C major, an
+  // octave of shimmer over it, a soft impact to place it, then left to ring out into the loop.
+  result: {
+    bed: 0.9,
+    tones: [
+      { at: 0, freq: C2, len: 3.6, gain: 0.19, attack: 0.12, release: 2.2 },
+      { at: 0, freq: C3, len: 3.8, gain: 0.13, attack: 0.4, release: 2.0 },
+      { at: 0, freq: E4, len: 3.6, gain: 0.075, attack: 0.7, release: 2.0 },
+      { at: 0.04, freq: G4, len: 3.4, gain: 0.06, attack: 0.7, release: 2.0 },
+      { at: 0.1, freq: C5, len: 3.0, gain: 0.05, attack: 0.5, release: 2.0 },
+      { at: 0.5, freq: E5, len: 2.2, gain: 0.035, type: 'triangle', attack: 0.02, release: 1.8 },
+      { at: 0.72, freq: G5, len: 2.0, gain: 0.026, type: 'triangle', attack: 0.02, release: 1.7 },
+      { at: 0.94, freq: C5 * 2, len: 1.8, gain: 0.018, attack: 0.02, release: 1.6 },
+    ],
+    pulses: [{ at: 0, len: 0.45, gain: 0.12 }],
+    noise: [
+      { at: 0, len: 0.9, gain: 0.03, from: 2200, to: 200, q: 0.6, attack: 0.01, release: 0.85 },
+      { at: 0.05, len: 3.0, gain: 0.015, from: 3800, to: 2600, q: 0.9, attack: 1.2, release: 1.8 },
+    ],
+  },
+
+  // A fresh visit. The pulse and the theme's first note, and the piece starts again on the welcome.
+  loop: {
+    bed: 0.42,
+    tones: [
+      { at: 0, freq: C3, len: 1.8, gain: 0.12, attack: 0.5, release: 1.2 },
+      { at: 0.12, freq: G3, len: 1.5, gain: 0.06, attack: 0.4, release: 1.1 },
+    ],
+    pulses: [{ at: 0, len: 0.3, gain: 0.06 }],
+  },
+}
+
+/** The bed's resting level: the drone between cues, and under the quiet ones. */
+const RESTING_BED = 0.34
+
+/** How long a cue rings for, so a caller can wait for one to end. */
+const lengthOf = (cue: CueScore) =>
+  Math.max(
+    0.4,
+    ...(cue.tones ?? []).map((n) => n.at + n.len),
+    ...(cue.noise ?? []).map((n) => n.at + n.len),
+    ...(cue.pulses ?? []).map((n) => n.at + n.len),
+  )
 
 export type Score = {
   /** Play one cue (fading out whatever is still ringing). */
   play(cue: Cue): void
-  /** On or off. Turning it off fades what is ringing and closes the audio. */
+  /** On or off. Turning it on starts the bed; turning it off fades everything and closes the audio. */
   setOn(on: boolean): void
   readonly on: boolean
   /** The page was left: put everything down. */
@@ -95,6 +238,10 @@ export function createScore(): Score {
   let bus: GainNode | undefined
   let on = false
   const ringing = new Set<Voice>()
+
+  // The bed: one drone, always the same graph, whose level the cues lean on. It is started once and
+  // left running, so the score has no seam between cues — it breathes rather than stopping and starting.
+  let bed: { osc: OscillatorNode; sub: OscillatorNode; gain: GainNode; breath: OscillatorNode } | undefined
 
   const audio = () => {
     if (typeof window === 'undefined' || typeof window.AudioContext === 'undefined') return undefined
@@ -115,12 +262,71 @@ export function createScore(): Score {
     const t = ctx.currentTime
     voice.gain.gain.cancelScheduledValues(t)
     voice.gain.gain.setValueAtTime(voice.gain.gain.value, t)
-    voice.gain.gain.linearRampToValueAtTime(0, t + fade)
-    voice.osc.stop(t + fade + 0.02)
+    voice.gain.gain.linearRampToValueAtTime(0.0001, t + fade)
+    try {
+      voice.osc.stop(t + fade + 0.02)
+    } catch {
+      // Already stopped: nothing to do.
+    }
   }
 
   const clear = (fade = 0.25) => {
     for (const voice of [...ringing]) stop(voice, fade)
+  }
+
+  /** Start the bed if it is not running (the first cue after sound is turned on). */
+  const startBed = (a: AudioContext, b: GainNode) => {
+    if (bed) return bed
+    const gain = a.createGain()
+    gain.gain.value = 0.0001
+    // A low pass keeps the drone under the demo's voice; nothing above ~600 Hz comes out of the bed.
+    const tone = a.createBiquadFilter()
+    tone.type = 'lowpass'
+    tone.frequency.value = 520
+    tone.Q.value = 0.4
+    gain.connect(tone).connect(b)
+
+    const osc = a.createOscillator() // C2: the room
+    const sub = a.createOscillator() // C3, a fifth of it above: the colour
+    const third = a.createOscillator() // G3: the fifth, faint
+    osc.type = 'sine'
+    sub.type = 'sine'
+    third.type = 'triangle'
+    osc.frequency.value = C2
+    sub.frequency.value = C3
+    third.frequency.value = G3
+
+    const subGain = a.createGain()
+    subGain.gain.value = 0.45
+    const thirdGain = a.createGain()
+    thirdGain.gain.value = 0.14
+    osc.connect(gain)
+    sub.connect(subGain).connect(gain)
+    third.connect(thirdGain).connect(gain)
+
+    // A slow swell on the bed, so it breathes instead of sitting still (0.05 Hz: one breath per 20s).
+    const breath = a.createOscillator()
+    const breathDepth = a.createGain()
+    breath.frequency.value = 0.05
+    breathDepth.gain.value = 0.04
+    breath.connect(breathDepth).connect(gain.gain)
+    breath.start()
+
+    osc.start()
+    sub.start()
+    third.start()
+    bed = { osc, sub, gain, breath }
+    return bed
+  }
+
+  /** Take the bed to a level over a moment: the cues lean on it, the loop lets it fall away. */
+  const setBed = (level: number, seconds = 0.6) => {
+    if (!ctx || !bed) return
+    const t = ctx.currentTime
+    const g = bed.gain.gain
+    g.cancelScheduledValues(t)
+    g.setValueAtTime(Math.max(g.value, 0.0001), t)
+    g.exponentialRampToValueAtTime(Math.max(level, 0.0001), t + seconds)
   }
 
   return {
@@ -131,23 +337,79 @@ export function createScore(): Score {
       if (!on) return
       const a = audio()
       if (!a || !bus) return
-      // One cue at a time: what is ringing fades under the new one.
+      // One cue at a time: what is ringing fades under the new one, and the bed moves to this cue's level.
       clear(0.2)
+      const score = CUES[cue]
+      startBed(a, bus)
+      setBed(score.bed ?? RESTING_BED, cue === 'tap' ? 1.2 : 0.55)
       const t0 = a.currentTime + 0.02
-      for (const note of CUES[cue]) {
+
+      for (const note of score.tones ?? []) {
         const osc = a.createOscillator()
         const gain = a.createGain()
         osc.type = note.type ?? 'sine'
         osc.frequency.setValueAtTime(note.freq, t0 + note.at)
         if (note.glide) osc.frequency.linearRampToValueAtTime(note.glide, t0 + note.at + note.len)
-        // A soft edge on each note: nothing clicks, nothing stabs.
+        // A soft edge on every note: pads swell in, hits have a short attack and a long fall. Nothing clicks.
         const peak = note.gain ?? 0.06
+        const attack = note.attack ?? Math.min(0.08, note.len / 3)
+        const release = note.release ?? Math.min(0.5, note.len / 2)
         gain.gain.setValueAtTime(0.0001, t0 + note.at)
-        gain.gain.exponentialRampToValueAtTime(peak, t0 + note.at + Math.min(0.08, note.len / 3))
-        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + note.at + note.len)
+        gain.gain.exponentialRampToValueAtTime(peak, t0 + note.at + attack)
+        gain.gain.setValueAtTime(peak, t0 + note.at + Math.max(attack, note.len - release))
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + note.at + note.len + release)
         osc.connect(gain).connect(bus)
         osc.start(t0 + note.at)
-        osc.stop(t0 + note.at + note.len + 0.05)
+        osc.stop(t0 + note.at + note.len + release + 0.05)
+        const voice = { osc, gain }
+        ringing.add(voice)
+        osc.onended = () => ringing.delete(voice)
+      }
+
+      for (const hit of score.noise ?? []) {
+        // A short buffer of noise, through a band-pass that sweeps: that is a riser, an impact's tail,
+        // or the air around a pad. No file, no request.
+        const frames = Math.ceil(a.sampleRate * (hit.len + (hit.release ?? 0.3) + 0.1))
+        const buffer = a.createBuffer(1, frames, a.sampleRate)
+        const data = buffer.getChannelData(0)
+        for (let i = 0; i < frames; i++) data[i] = Math.random() * 2 - 1
+        const src = a.createBufferSource()
+        src.buffer = buffer
+        const band = a.createBiquadFilter()
+        band.type = 'bandpass'
+        band.Q.value = hit.q ?? 0.8
+        const from = hit.from ?? 800
+        const to = hit.to ?? 1600
+        band.frequency.setValueAtTime(from, t0 + hit.at)
+        band.frequency.exponentialRampToValueAtTime(Math.max(to, 40), t0 + hit.at + hit.len)
+        const gain = a.createGain()
+        const peak = hit.gain ?? 0.02
+        const attack = hit.attack ?? Math.min(0.1, hit.len / 3)
+        const release = hit.release ?? 0.3
+        gain.gain.setValueAtTime(0.0001, t0 + hit.at)
+        gain.gain.exponentialRampToValueAtTime(peak, t0 + hit.at + attack)
+        gain.gain.setValueAtTime(peak, t0 + hit.at + Math.max(attack, hit.len - release))
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + hit.at + hit.len + release)
+        src.connect(band).connect(gain).connect(bus)
+        src.start(t0 + hit.at)
+        src.stop(t0 + hit.at + hit.len + release + 0.05)
+      }
+
+      for (const pulse of score.pulses ?? []) {
+        // The heartbeat: a sub-bass thump with a fast fall, the time-keeping under the bed.
+        const osc = a.createOscillator()
+        const gain = a.createGain()
+        osc.type = 'sine'
+        const f = pulse.freq ?? C2 * 0.75
+        osc.frequency.setValueAtTime(f * 1.6, t0 + pulse.at)
+        osc.frequency.exponentialRampToValueAtTime(f, t0 + pulse.at + 0.06)
+        const peak = pulse.gain ?? 0.1
+        gain.gain.setValueAtTime(0.0001, t0 + pulse.at)
+        gain.gain.exponentialRampToValueAtTime(peak, t0 + pulse.at + 0.012)
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + pulse.at + pulse.len)
+        osc.connect(gain).connect(bus)
+        osc.start(t0 + pulse.at)
+        osc.stop(t0 + pulse.at + pulse.len + 0.05)
         const voice = { osc, gain }
         ringing.add(voice)
         osc.onended = () => ringing.delete(voice)
@@ -157,6 +419,8 @@ export function createScore(): Score {
       on = next
       if (!next) {
         clear(0.3)
+        // The bed falls silent with everything else; it is started again on the next cue.
+        setBed(0.0001, 0.3)
         return
       }
       audio()
@@ -164,6 +428,16 @@ export function createScore(): Score {
     dispose() {
       on = false
       clear(0.1)
+      if (bed) {
+        try {
+          bed.osc.stop()
+          bed.sub.stop()
+          bed.breath.stop()
+        } catch {
+          // Already stopped.
+        }
+        bed = undefined
+      }
       const a = ctx
       ctx = undefined
       bus = undefined

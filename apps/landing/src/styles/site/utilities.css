@@ -1,6 +1,10 @@
-/* The live preview now has its own section */
+/* The live preview now has its own section.
+   The stage is as wide as the page allows. It used to stop at 1100px, so the demo — a tablet at /try,
+   laid out at 1180 — was drawn at about 0.93 with empty room either side of it. Now the row uses the
+   column and the stage fills it, so the demo reads at its own size or a little more: bigger type, more
+   of the bank's form in view. The cap keeps it from growing into a zoomed photograph on a wide screen. */
 .demo-stage {
-  max-width: 1100px;
+  max-width: 1320px;
   margin: 36px auto 0;
 }
 
