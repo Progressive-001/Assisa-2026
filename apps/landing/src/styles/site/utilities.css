@@ -1,10 +1,10 @@
 /* The live preview now has its own section.
-   The stage is as wide as the page allows. It used to stop at 1100px, so the demo — a tablet at /try,
-   laid out at 1180 — was drawn at about 0.93 with empty room either side of it. Now the row uses the
-   column and the stage fills it, so the demo reads at its own size or a little more: bigger type, more
-   of the bank's form in view. The cap keeps it from growing into a zoomed photograph on a wide screen. */
+   The stage is the column: the same left and right edge as the heading above it and the cards below it
+   (the page's `.wrap`, which caps the whole site at 1712px). It used to stop at 1320, so on a wide
+   screen the demo sat in a narrower box with the rest of the page's content stepping out either side
+   of it — one column, two widths. Now there is one edge for everything. The stage's own `fill` decides
+   how much of that width the tablet is drawn at. */
 .demo-stage {
-  max-width: 1320px;
   margin: 36px auto 0;
 }
 
