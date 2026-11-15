@@ -13,7 +13,7 @@
 // Two controls under it, both under the visitor's hand: pause (the whole walkthrough holds where it is,
 // cursor and all) and sound (the score in score.ts, made in the browser, and off until asked for).
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { Stage, type Act } from './stageshow/kit'
 import KioskReal, { type KioskHandle } from './kiosk/KioskReal'
 import { createScore, type Cue, type Score } from './kiosk/score'
@@ -102,12 +102,137 @@ const SoundOnIcon = () => (
     <path d="M15 9.2a3.6 3.6 0 0 1 0 5.6M17.6 6.6a7.2 7.2 0 0 1 0 10.8" />
   </svg>
 )
+const ExpandIcon = () => (
+  <svg {...icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9.5 4.5H4.5v5M14.5 19.5h5v-5M4.9 4.9l4.6 4.6M19.1 19.1l-4.6-4.6" />
+  </svg>
+)
+const CollapseIcon = () => (
+  <svg {...icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M10 4.5v5.5H4.5M14 19.5V14h5.5M4.9 4.9 9.5 9.5M19.1 19.1 14.5 14.5" />
+  </svg>
+)
 const SoundOffIcon = () => (
   <svg {...icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
     <path d="M11 5.5 6.8 9H4.5v6h2.3L11 18.5Z" fill="currentColor" stroke="none" />
     <path d="m15.2 9.6 4.6 4.8M19.8 9.6l-4.6 4.8" />
   </svg>
 )
+
+/**
+ * Full screen: the demo on a screen of its own.
+ *
+ * The section's stage is a tablet's shape, so on a laptop the visitor sees its middle band — the
+ * conversation's newest line, part of the form — and has to scroll inside it to follow what she is
+ * filling. Full screen is the way out: the demo is given the whole screen, its frame is measured
+ * against that screen instead of the page's column, and both panels are whole at once (see
+ * `fitToHeight` on the stage). It is a mode, not a page: the same kiosk, the same walkthrough, the
+ * same beat it was on — nothing restarts, and closing it puts the visitor back where they were.
+ *
+ * Two full screens, in this order: the browser's own (the element over everything, the Escape key,
+ * the screen without the page around it) when it will have this element, and the site's own
+ * (the element pinned over the page in a dark room) when it will not — an iPhone's Safari, an
+ * embedded frame, or a visitor whose browser refuses. The visitor gets the same picture either way.
+ */
+function useFullScreen(ref: RefObject<HTMLDivElement | null>, onEnter: () => void) {
+  const [open, setOpen] = useState(false)
+  const [native, setNative] = useState(false)
+
+  /** The browser's full screen, if it will take this element and the moment is the visitor's press. */
+  const enterNative = async (el: HTMLElement) => {
+    if (!el.requestFullscreen) return false
+    try {
+      await el.requestFullscreen({ navigationUI: 'hide' })
+      return true
+    } catch {
+      // A browser that refuses (a frame without the permission, a phone that will not) gets the
+      // site's own full screen instead, which looks the same to the visitor.
+      return false
+    }
+  }
+
+  const openFull = useCallback(async () => {
+    const el = ref.current
+    if (!el) return
+    setOpen(true)
+    const took = await enterNative(el)
+    setNative(took)
+  }, [ref])
+
+  const close = useCallback(() => {
+    setOpen(false)
+    setNative(false)
+    if (document.fullscreenElement) void document.exitFullscreen?.()
+  }, [])
+
+  // Leaving the browser's full screen by its own Escape (or its own button) closes this one too.
+  useEffect(() => {
+    if (!native) return
+    const onFullScreenChange = () => {
+      if (!document.fullscreenElement) close()
+    }
+    document.addEventListener('fullscreenchange', onFullScreenChange)
+    return () => document.removeEventListener('fullscreenchange', onFullScreenChange)
+  }, [native, close])
+
+  // Escape closes the site's own full screen as well; the page behind it is held still, so nothing
+  // scrolls under the pointer while the visitor watches.
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close()
+    }
+    document.addEventListener('keydown', onKey)
+    const root = document.documentElement
+    const had = root.style.overflow
+    root.style.overflow = 'hidden'
+    // The stage rescales to the screen it now has; one redraw so its targets are measured against it.
+    onEnter()
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      root.style.overflow = had
+    }
+  }, [open, close, onEnter])
+
+  return { open, native, openFull, close }
+}
+
+/** The frame's own bar: what this is, pause, sound, and the way back to the page. */
+function StageBar({
+  full,
+  onFull,
+  paused,
+  onPause,
+  sound,
+  onSound,
+}: {
+  full: boolean
+  onFull: () => void
+  paused: boolean
+  onPause: () => void
+  sound: boolean
+  onSound: () => void
+}) {
+  return (
+    <div className="kiosk-stage-bar">
+      <p className="kiosk-stage-note">Stageshow walkthrough · the demo itself, with made-up details</p>
+      <div className="kiosk-stage-controls">
+        <button type="button" className="kiosk-ctl" onClick={onSound} aria-pressed={sound} title={sound ? 'Turn the sound off' : 'Turn the sound on'}>
+          {sound ? <SoundOnIcon /> : <SoundOffIcon />}
+          <span>{sound ? 'Sound on' : 'Sound off'}</span>
+        </button>
+        <button type="button" className="kiosk-ctl" onClick={onPause} aria-pressed={paused}>
+          {paused ? <PlayIcon /> : <PauseIcon />}
+          <span>{paused ? 'Play' : 'Pause'}</span>
+        </button>
+        <button type="button" className="kiosk-ctl kiosk-ctl-full" onClick={onFull} aria-pressed={full} title={full ? 'Back to the page (Esc)' : 'Watch it full screen'}>
+          {full ? <CollapseIcon /> : <ExpandIcon />}
+          <span>{full ? 'Close' : 'Full screen'}</span>
+        </button>
+      </div>
+    </div>
+  )
+}
 
 export default function KioskStage() {
   const [, setState] = useState<State>({ step: 0 })
@@ -121,6 +246,21 @@ export default function KioskStage() {
   useEffect(() => {
     score.current?.setOn(sound)
   }, [sound])
+  // Pausing the walkthrough pauses the brand's bed too (a paused film has no music), and the bed is
+  // silent while the section is off the page: a visitor who has scrolled past the demo must not hear
+  // it looping on from behind them.
+  const shellRef = useRef<HTMLDivElement>(null)
+  const [onScreen, setOnScreen] = useState(false)
+  useEffect(() => {
+    const el = shellRef.current
+    if (!el) return
+    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.15 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  useEffect(() => {
+    score.current?.setAudible(!paused && onScreen)
+  }, [paused, onScreen])
   useEffect(() => () => score.current?.dispose(), [])
 
   /** Play a cue, unless the walkthrough is paused (a paused film has no sound). */
@@ -196,6 +336,9 @@ export default function KioskStage() {
         await bump()
         await act.move(name, { duration: 460 })
         await act.click(name)
+        // Every press the walkthrough makes is a click, whoever is pressing: the customer's own taps
+        // (a made-up detail, a quick answer) sound the same as the controls do.
+        cue('tap')
         // What this control says when it is tapped; the story and the quick answers are both "what the
         // customer said", so they go where a typed answer goes.
         const said = el.getAttribute('data-say') ?? (el.classList.contains('kd-say') ? el.querySelector('.kd-say-v')?.textContent : words) ?? words
@@ -333,48 +476,79 @@ export default function KioskStage() {
     [bump, cue],
   )
 
+  const full = useFullScreen(shellRef, bump)
+
+  /**
+   * The kiosk's design width, in full screen only. The tablet's own width is 1180, and a screen is
+   * rarely that shape: a laptop is wider per unit of height, so fitting the tablet's height leaves
+   * room either side of it, and the demo is drawn smaller than the screen could read. Full screen
+   * instead gives the kiosk a box as wide as the screen's own shape allows (up to the width its own
+   * stylesheet is built for), so the visitor's `fill` is spent on the demo, not on the dark around
+   * it: the conversation and the form are both wider, and the type is back to its real size.
+   */
+  const [designW, setDesignW] = useState(WIDTH)
+  useEffect(() => {
+    if (!full.open) {
+      setDesignW(WIDTH)
+      return
+    }
+    const measure = () => {
+      const shape = (window.innerWidth / Math.max(1, window.innerHeight)) * HEIGHT
+      setDesignW(Math.round(Math.min(1560, Math.max(WIDTH, shape))))
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [full.open])
+
+  const stage = (
+    <Stage<State>
+      width={designW}
+      height={HEIGHT}
+      // A phone: the kiosk's own narrow layout (its own breakpoints), not this one shrunk.
+      compact={{ below: 700, width: 400, height: 760 }}
+      initial={{ step: 0 }}
+      script={script}
+      paused={paused}
+      play="loop"
+      cursor={{ at: 'cursor-rest', kind: 'pointer', ripple: true, idle: 2600 }}
+      unframed
+      // Fill the section's width: the kiosk is a tablet, but the page is wider than one, and a stage
+      // that stopped at 1180 left the demo small with empty room beside it. Its layout is still the
+      // kiosk's own (the box it measures stays 1180 wide); only the drawing is bigger.
+      fill
+      // Full screen, the screen is the box: the whole tablet fits top to bottom, both panels at
+      // once, with no page around it to scroll past. (Its layout is still the kiosk's own.)
+      fitToHeight={full.open}
+      className="ss-kiosk-stage"
+    >
+      {() => (
+        <>
+          {/* Where the cursor waits between loops, clear of every control. */}
+          <span className="kiosk-rest" data-target="cursor-rest" aria-hidden="true" />
+          <div className="kiosk-frame">
+            <KioskReal ref={kiosk} onChange={bump} onDone={bump} />
+          </div>
+        </>
+      )}
+    </Stage>
+  )
+
+  // One tree in both modes, in this order: the screen, the bar, the way back. Full screen only
+  // restyles it — the bar above the screen (CSS `order`) — because moving the stage to a different
+  // parent would unmount it, and the visitor's demo would start again from the welcome.
   return (
-    <div className="kiosk-stage">
-      <Stage<State>
-        width={WIDTH}
-        height={HEIGHT}
-        // A phone: the kiosk's own narrow layout (its own breakpoints), not this one shrunk.
-        compact={{ below: 700, width: 400, height: 760 }}
-        initial={{ step: 0 }}
-        script={script}
+    <div ref={shellRef} className={`kiosk-stage${full.open ? ' is-full' : ''}`} data-fullscreen={full.native ? 'native' : undefined}>
+      <div className="kiosk-stage-screen">{stage}</div>
+      <StageBar
+        full={full.open}
+        onFull={full.open ? full.close : () => void full.openFull()}
         paused={paused}
-        play="loop"
-        cursor={{ at: 'cursor-rest', kind: 'pointer', ripple: true, idle: 2600 }}
-        unframed
-        // Fill the section's width: the kiosk is a tablet, but the page is wider than one, and a stage
-        // that stopped at 1180 left the demo small with empty room beside it. Its layout is still the
-        // kiosk's own (the box it measures stays 1180 wide); only the drawing is bigger.
-        fill
-        className="ss-kiosk-stage"
-      >
-        {() => (
-          <>
-            {/* Where the cursor waits between loops, clear of every control. */}
-            <span className="kiosk-rest" data-target="cursor-rest" aria-hidden="true" />
-            <div className="kiosk-frame">
-              <KioskReal ref={kiosk} onChange={bump} onDone={bump} />
-            </div>
-          </>
-        )}
-      </Stage>
-      <div className="kiosk-stage-bar">
-        <p className="kiosk-stage-note">Stageshow walkthrough · the demo itself, with made-up details</p>
-        <div className="kiosk-stage-controls">
-          <button type="button" className="kiosk-ctl" onClick={() => setSound((on) => !on)} aria-pressed={sound} title={sound ? 'Turn the sound off' : 'Turn the sound on'}>
-            {sound ? <SoundOnIcon /> : <SoundOffIcon />}
-            <span>{sound ? 'Sound on' : 'Sound off'}</span>
-          </button>
-          <button type="button" className="kiosk-ctl" onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
-            {paused ? <PlayIcon /> : <PauseIcon />}
-            <span>{paused ? 'Play' : 'Pause'}</span>
-          </button>
-        </div>
-      </div>
+        onPause={() => setPaused((p) => !p)}
+        sound={sound}
+        onSound={() => setSound((on) => !on)}
+      />
+      <p className="kiosk-stage-hint">Esc, or Close, to come back to the page</p>
     </div>
   )
 }

@@ -129,6 +129,108 @@
   color: #fff;
 }
 
+/* ── Full screen ──────────────────────────────────────────────────────
+   The same stage, given the screen instead of the page's column. Its bar comes first (the way out
+   is the first thing on the screen, where a visitor who opened it looks), then the screen itself:
+   a full-height row the stage fits into, so the whole tablet — the conversation's newest line and
+   the form's live box — is on the screen at once, with nothing to scroll past. */
+.kiosk-stage.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 6px;
+  background: #101317;
+}
+
+/* Taken over by the browser's own full screen, the element is already the whole screen: no padding
+   is needed, and its own backdrop is the screen's. */
+.kiosk-stage.is-full[data-fullscreen='native'] {
+  padding: 0;
+  gap: 0;
+  background: #0b0d0f;
+}
+
+.kiosk-stage.is-full .kiosk-stage-bar {
+  /* Above the screen: the way out is the first thing on a screen the visitor just opened — and in the
+     document it stays after the screen, so the stage is never remounted by the switch. */
+  order: -1;
+  flex: none;
+  margin: 0;
+  padding: 0 2px;
+}
+
+.kiosk-stage.is-full .kiosk-stage-note {
+  color: #9aa2ad;
+}
+
+.kiosk-stage.is-full .kiosk-ctl {
+  background: #ffffff0f;
+  border-color: #ffffff26;
+  color: #eef1f4;
+}
+
+.kiosk-stage.is-full .kiosk-ctl:hover {
+  background: #ffffff1f;
+  border-color: #ffffff3d;
+}
+
+.kiosk-stage.is-full .kiosk-ctl[aria-pressed='true'] {
+  background: #fff;
+  border-color: #fff;
+  color: #16181c;
+}
+
+.kiosk-stage.is-full .kiosk-ctl-full {
+  background: #fff;
+  border-color: #fff;
+  color: #16181c;
+}
+
+/* The room the stage is fitted into: one full-height row, the tablet as big as the shorter side
+   allows. `min-height: 0` so the row is what the screen gives it, never what the stage asks for;
+   the stage centres itself in it (its `fitToHeight` does the arithmetic, up and down). */
+.kiosk-stage-screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.kiosk-stage.is-full .kiosk-stage-screen .ss-kiosk-stage {
+  margin: 0 auto;
+}
+
+/* Only in full screen: the way back, said quietly at the foot of the screen. */
+.kiosk-stage .kiosk-stage-hint {
+  display: none;
+}
+
+.kiosk-stage.is-full .kiosk-stage-hint {
+  display: block;
+}
+
+.kiosk-stage-hint {
+  flex: none;
+  margin: 0;
+  padding: 0 0 2px;
+  color: #7d8590;
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+
+/* A small screen in the site's own full screen (a phone that will not give the browser's): there is
+   no room for a note above and beneath, so the screen keeps it all. */
+@media (max-height: 560px) {
+  .kiosk-stage.is-full .kiosk-stage-note,
+  .kiosk-stage-hint {
+    display: none;
+  }
+}
+
 @media (max-width: 520px) {
   .kiosk-stage-bar {
     justify-content: center;
