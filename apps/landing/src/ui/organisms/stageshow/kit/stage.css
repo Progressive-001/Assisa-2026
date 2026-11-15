@@ -10,6 +10,9 @@
   .ss-fit {
     position: relative;
     width: 100%;
+    /* A stage given a box to fit in (`fitToHeight`) is centred in it by the
+       stage itself; in a flex column, never squeezed narrower than its box */
+    flex: none;
     /* Stopped at its design size in a wider slot, a stage sits in the middle
        of it, not against its left edge */
     margin-inline: auto;

@@ -68,6 +68,13 @@ export interface StageProps<S> {
   tokens?: LookTokens
   /** Grow past the design size to fill the container (up to 2x), for a hero or a docs plate. A host page can set data-ss-fill on any wrapper instead. */
   fill?: boolean
+  /**
+   * Also fit the design's height into the container's own height (the box's parent), not just its
+   * width: for a stage shown on a whole screen, where growing by width alone would push the scene
+   * past the bottom of the screen. The parent must have a height of its own (a sized flex row, a
+   * full-screen panel), never one sized by the stage, or the two would chase each other.
+   */
+  fitToHeight?: boolean
   /** The accent color for this stage (any CSS color). Sets --ss-accent, its soft fill and the gradient's second stop together. */
   accent?: string
   /** What the scene sits on. `orbs`: a pale tile lit by a few huge, soft
@@ -111,6 +118,7 @@ export function Stage<S extends object>({
   tokens,
   ground,
   fill: fillProp = false,
+  fitToHeight = false,
   theme: themeProp = 'light',
   paused = false,
   className,
@@ -180,6 +188,7 @@ export function Stage<S extends object>({
   // the drag owns the kind until release.
   const autoRef = useRef<((p: Point) => void) | null>(null)
   const [inset, setInset] = useState(0)
+  const [top, setTop] = useState(0)
   const autoUsed = useRef(false)
   const dragging = useRef(false)
   const hovered = useRef<Element | null>(null)
@@ -201,8 +210,17 @@ export function Stage<S extends object>({
       const grow = fillProp || !!fit.parentElement?.closest('[data-ss-fill]')
       setGrows(grow)
       const dw = next === 'compact' ? compact!.width : width
-      const s = Math.min(grow ? 2 : 1, w / dw)
+      const dh = next === 'compact' ? compact!.height : height
+      // A stage on a whole screen must fit the shorter of the two: a 1180-wide scene grown to fill a
+      // laptop's width would stand 1000px tall on an 800px screen, and the bottom of the demo would be
+      // off the screen it was opened to fill.
+      const room = fitToHeight ? (fit.parentElement?.clientHeight ?? 0) : 0
+      const byHeight = room > 0 ? room / dh : Infinity
+      const s = Math.min(grow ? 2 : 1, w / dw, byHeight)
       setScale(s)
+      // Centre it in the room it was given, both ways (a stage that only fits by height leaves
+      // width over, and the other way round).
+      setTop(fitToHeight && room > 0 ? Math.max(0, (room - dh * s) / 2) : 0)
       // A design narrower than its box (a compact layout, or a stage that has
       // stopped at its design size) sits in the middle of it, not at its left
       setInset(Math.max(0, (w - dw * s) / 2))
@@ -220,7 +238,7 @@ export function Stage<S extends object>({
       ro.disconnect()
       hosts.disconnect()
     }
-  }, [width, compact?.below, compact?.width, fillProp]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [width, compact?.below, compact?.width, fillProp, fitToHeight]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Rects of every data-target, in stage pixels, refreshed after each commit.
   const [rects, setRects] = useState<Record<string, Rect>>({})
@@ -591,7 +609,11 @@ export function Stage<S extends object>({
   const showCursor = cursor && (!script || !still || cursor.still)
 
   return (
-    <div ref={fitRef} className={`ss-fit${className ? ` ${className}` : ''}`} style={{ maxWidth: grows ? undefined : width, height: designH * scale }}>
+    <div
+      ref={fitRef}
+      className={`ss-fit${className ? ` ${className}` : ''}`}
+      style={{ maxWidth: grows ? undefined : width, height: designH * scale, marginTop: top || undefined }}
+    >
       <div
         ref={rootRef}
         className="ss-stage"
