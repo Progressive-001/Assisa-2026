@@ -336,6 +336,9 @@ export default function KioskStage() {
         await bump()
         await act.move(name, { duration: 460 })
         await act.click(name)
+        // Every press the walkthrough makes is a click, whoever is pressing: the customer's own taps
+        // (a made-up detail, a quick answer) sound the same as the controls do.
+        cue('tap')
         // What this control says when it is tapped; the story and the quick answers are both "what the
         // customer said", so they go where a typed answer goes.
         const said = el.getAttribute('data-say') ?? (el.classList.contains('kd-say') ? el.querySelector('.kd-say-v')?.textContent : words) ?? words
