@@ -1,0 +1,278 @@
+// "Watch it fill the form": the real /try demo, played on the landing page.
+//
+// The screen in this section is not an illustration of the demo — it is the demo. KioskReal mounts the
+// staff app's own KioskB (its welcome, its ChatPanel, its live bank form, its staff side, its end) with
+// the staff app's own stylesheet, and this file does what a visitor's hands would do: choose a
+// language, pick a made-up situation, say the story, answer her questions, confirm the read-back, step
+// behind the counter, approve the refund, come back and see the result.
+//
+// Stageshow runs the script and draws the cursor; every press is a real press on the real button. So
+// the section cannot drift from the product: if the kiosk changes what it says or what it offers, this
+// follows it, because it only ever acts on what is actually on the screen.
+
+import { useCallback, useRef, useState } from 'react'
+import { Stage, type Act } from './stageshow/kit'
+import KioskReal, { type KioskHandle } from './kiosk/KioskReal'
+
+/** The stage is designed at the kiosk's own tablet size, so its layout is the kiosk's layout. */
+const WIDTH = 1180
+const HEIGHT = 745
+
+type State = { step: number }
+
+/** A real click on an element (Stageshow's own click draws the press; this is what the product hears). */
+const reallyClick = (el: HTMLElement) => {
+  const init = { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true }
+  el.dispatchEvent(new PointerEvent('pointerdown', init))
+  el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+  el.dispatchEvent(new PointerEvent('pointerup', init))
+  el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }))
+  el.click()
+}
+
+const textOf = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+
+/** What the kiosk is showing just now, read fresh each time: nothing here is cached between beats. */
+function reader(root: () => HTMLElement | null) {
+  const all = () => [...(root()?.querySelectorAll<HTMLElement>('button, a[href], [role="button"]') ?? [])]
+  return {
+    /** The first button whose words match, on the screen the customer is looking at. */
+    button(text: RegExp) {
+      return all().find((el) => text.test(textOf(el))) ?? null
+    },
+    /** Is this any of the words on the screen (not only a button)? */
+    says(text: RegExp) {
+      return text.test(textOf(root()?.querySelector('.kb-thread, .kb-finish, .kd-bank') ?? root() ?? document.body))
+    },
+    /** One of the quick answers she offers under her question (the kiosk's own reply row). */
+    reply(text: RegExp) {
+      return [...(root()?.querySelectorAll<HTMLElement>('.replies .reply') ?? [])].find((el) => text.test(textOf(el))) ?? null
+    },
+    /** Every quick answer on the screen just now (their words, for the audit trail above). */
+    replyTexts() {
+      return [...(root()?.querySelectorAll<HTMLElement>('.replies .reply') ?? [])].map((el) => textOf(el))
+    },
+    /** The made-up detail or story the demo offers to say, one tap away. */
+    strip() {
+      return root()?.querySelector<HTMLElement>('.kd-say') ?? null
+    },
+    /** The quick answer this walkthrough wants next, if she is offering it. */
+    replyWanted() {
+      for (const want of [/^Card payment$/, /^POS terminal$/, /^Mobile app$/, /^I (don.t|no) (get|have)/, /^Refund or reverse/, /^Investigate and explain$/, /^Yes$/, /^No, na only that$/, /^Yes, e correct$/]) {
+        const el = this.reply(want)
+        if (el) return el
+      }
+      return null
+    },
+    /** Every button's words, for the audit trail the console keeps while the record is being built. */
+    texts() {
+      return all().map((el) => textOf(el).slice(0, 40))
+    },
+    /** The bank's own form, filling in beside the conversation. */
+    form() {
+      return root()?.querySelector<HTMLElement>('.kb-form-page') ?? null
+    },
+  }
+}
+
+export default function KioskStage() {
+  const [, setState] = useState<State>({ step: 0 })
+  const kiosk = useRef<KioskHandle>(null)
+
+  /** Redraw the stage, so it holds the kiosk's newest markup and measures the newest targets. */
+  const bump = useCallback(async () => {
+    setState((s) => ({ step: s.step + 1 }))
+    // One paint, so the next target is measurable (the stage measures after each commit).
+    await new Promise<void>((done) => requestAnimationFrame(() => done()))
+  }, [])
+
+  const script = useCallback(
+    async (act: Act<State>) => {
+      const play = reader(() => kiosk.current?.root() ?? null)
+
+      /** Aim the cursor at an element and press it, for real. Waits for it to appear first. */
+      const press = async (find: () => HTMLElement | null, name: string, opts: { wait?: number; settle?: number } = {}) => {
+        let el = find()
+        for (let i = 0; i < (opts.wait ?? 80) && !el; i++) {
+          await act.wait(150)
+          if (act.signal.aborted) return null
+          el = find()
+        }
+        if (!el) {
+          console.info('[stage] not found:', name)
+          return null
+        }
+        el.setAttribute('data-target', name)
+        await bump()
+        await act.move(name, { duration: 460 })
+        await act.click(name)
+        reallyClick(el)
+        await act.wait(opts.settle ?? 1200)
+        await bump()
+        return el
+      }
+
+      /**
+       * The customer says what this control says. A tap on a made-up detail, a quick answer or a
+       * picked tile is the customer's own turn: the kiosk hands its words to the assistant
+       * (`converse`). The cursor presses it, and the same words take the same route, so the
+       * walkthrough follows the product's own path without racing its paint.
+       */
+      const choose = async (find: () => HTMLElement | null, name: string, opts: { wait?: number; settle?: number } = {}) => {
+        let el = find()
+        for (let i = 0; i < (opts.wait ?? 80) && !el; i++) {
+          await act.wait(150)
+          if (act.signal.aborted) return false
+          el = find()
+        }
+        if (!el) {
+          console.info('[stage] not found:', name)
+          return false
+        }
+        const words = textOf(el)
+        el.setAttribute('data-target', name)
+        await bump()
+        await act.move(name, { duration: 460 })
+        await act.click(name)
+        // What this control says when it is tapped; the story and the quick answers are both "what the
+        // customer said", so they go where a typed answer goes.
+        const said = el.getAttribute('data-say') ?? (el.classList.contains('kd-say') ? el.querySelector('.kd-say-v')?.textContent : words) ?? words
+        kiosk.current?.say(said.replace(/^[“"]|[”"]$/g, '').trim())
+        await act.wait(opts.settle ?? 1400)
+        await bump()
+        return true
+      }
+
+      /**
+       * Scroll the page the button is on until the button is in view, the way a person does: the
+       * pointer goes to the page, and the page moves under it. The kiosk's own scroll containers
+       * (`.kd-bank-scroll`, `.kb-form-page`) are the ones that move; nothing else on the landing page
+       * is touched.
+       */
+      const scrollTo = async (text: RegExp, name: string) => {
+        const el = play.button(text)
+        const scroller = el?.closest<HTMLElement>('.kd-bank-scroll, .kb-form-page, .kb-stream')
+        if (!el || !scroller) return false
+        scroller.setAttribute('data-target', 'page-scroll')
+        el.setAttribute('data-target', name)
+        await bump()
+        await act.scroll('page-scroll', name, { offset: 120, duration: 900 })
+        await act.wait(400)
+        await bump()
+        return true
+      }
+
+      // ── The welcome: her hello, in Pidgin, and one way to start ────────
+      act.mark('welcome')
+      kiosk.current?.restart()
+      await bump()
+      await act.wait(1800)
+      await press(() => play.button(/^Pidgin$/), 'lang-pcm', { settle: 900 })
+      await press(() => play.button(/Make we start/), 'start', { settle: 1600 })
+
+      // ── Which made-up situation: charged twice ─────────────────────────
+      act.mark('situations')
+      await press(() => play.button(/Dem charge me two times/), 'situation', { settle: 1800 })
+
+      // ── The story, said by tapping it: her form appears beside it ──────
+      act.mark('story')
+      await choose(() => play.strip(), 'say-story', { settle: 1800 })
+      act.mark('form-fills')
+
+      // ── Her questions, one answer at a time ───────────────────────────
+      // She offers the made-up detail to tap (`.kd-say`), or quick replies (`.reply`). The read-back is
+      // the card with her check in it: that is the next beat.
+      const readback = () => play.reply(/e correct|that.s correct|^Yes, that.s correct/)
+      const began = Date.now()
+      let answered = 0
+      let last = ''
+      while (answered < 14 && !readback() && Date.now() - began < 70000) {
+        if (act.signal.aborted) return
+        const strip = play.strip()
+        const words = strip ? textOf(strip) : ''
+        const target = strip && words !== last ? strip : null
+        if (target) {
+          last = words
+          await choose(() => play.strip(), `say-${answered}`, { settle: 1600 })
+          answered++
+          if (answered === 2) act.mark('details-fill')
+          continue
+        }
+        const offered = play.replyWanted()
+        if (offered) {
+          const words = textOf(offered)
+          await choose(() => play.reply(new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)), `answer-${answered}`, { settle: 1600 })
+          last = words
+          answered++
+          if (answered <= 3) act.mark('answers')
+          continue
+        }
+        await act.wait(400)
+      }
+
+      // ── The read-back: the whole form, checked with the customer ───────
+      act.mark('read-back')
+      await act.wait(1800)
+      await choose(() => readback(), 'confirm', { settle: 800 })
+      act.mark('handoff')
+      await press(() => play.button(/See wetin the bank dey see|See what the bank sees/), 'to-bank', { settle: 3000 })
+
+      // ── Behind the counter: the bank's side, the ID, the refund ────────
+      act.mark('bank')
+      await press(() => play.button(/Verified \(example\)/), 'check-id', { settle: 2000 })
+      // The page is longer than the tablet: the cursor scrolls down to the decision, as a person does.
+      await scrollTo(/^Approve$/, 'approve')
+      await press(() => play.button(/^Approve$/), 'approve', { settle: 1000 })
+      await press(() => play.button(/^Yes, approve$/), 'approve-yes', { settle: 3000 })
+
+      // ── Back to the customer, and the result ──────────────────────────
+      act.mark('back')
+      await scrollTo(/Back to the customer/, 'back-to-customer')
+      await press(() => play.button(/Back to the customer/), 'back-to-customer', { settle: 3400 })
+      act.mark('result')
+      // Assisa's word, on the kiosk's own speaker: the result is read too, as at the kiosk with its
+      // sound turned up (a visitor reading the page hears nothing until they ask for it themselves).
+      kiosk.current?.sound(true)
+      // The end bar's own button (it is in the footer, not the thread): the result, the ticket, the
+      // reference to take to a person.
+      await press(() => play.button(/See your result|See wetin happen/), 'see-result', { settle: 2600 })
+      // The result comes after its one quick question; the walkthrough skips to the result, so the
+      // ticket and the refund are what the section ends on.
+      await press(() => play.button(/Skip to your result/), 'skip', { settle: 2600 })
+      await act.wait(1200)
+      await press(() => play.button(/Get started with Assisa/), 'get-started', { settle: 1600 })
+      // The next loop is a silent one, as it starts: back out again before the demo restarts.
+      kiosk.current?.sound(false)
+      act.mark('done')
+    },
+    [bump],
+  )
+
+  return (
+    <div className="kiosk-stage">
+      <Stage<State>
+        width={WIDTH}
+        height={HEIGHT}
+        // A phone: the kiosk's own narrow layout (its own breakpoints), not this one shrunk.
+        compact={{ below: 700, width: 400, height: 760 }}
+        initial={{ step: 0 }}
+        script={script}
+        play="loop"
+        cursor={{ at: 'cursor-rest', kind: 'pointer', ripple: true, idle: 2600 }}
+        unframed
+        className="ss-kiosk-stage"
+      >
+        {() => (
+          <>
+            {/* Where the cursor waits between loops, clear of every control. */}
+            <span className="kiosk-rest" data-target="cursor-rest" aria-hidden="true" />
+            <div className="kiosk-frame">
+              <KioskReal ref={kiosk} onChange={bump} onDone={bump} />
+            </div>
+          </>
+        )}
+      </Stage>
+      <p className="kiosk-stage-note">Stageshow walkthrough · the demo itself, with made-up details</p>
+    </div>
+  )
+}

@@ -1,18 +1,17 @@
 import HeroScene from './HeroScene'
 import SectionHead from '../molecules/SectionHead'
 
-/** The staged preview follows the customer conversation through the bank-side review. */
+/** The demo, played by the product itself: the customer's conversation, then the bank's side. */
 export default function DemoSection() {
   return (
     <section id="demo" className="demo-section">
       <div className="wrap">
         <SectionHead
           title="Watch it fill the form."
-          lede="A made-up Pidgin complaint becomes a customer-checked bank form."
+          lede="The real demo, playing itself: a made-up Pidgin complaint becomes a customer-checked bank form, and you step behind the counter to approve it."
         />
         <div className="demo-stage">
           <HeroScene />
-          <p className="mock-cap">Stageshow walkthrough · made-up details · no real transaction is submitted</p>
         </div>
       </div>
     </section>
