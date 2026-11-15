@@ -75,6 +75,13 @@ export interface StageProps<S> {
    * full-screen panel), never one sized by the stage, or the two would chase each other.
    */
   fitToHeight?: boolean
+  /**
+   * When `fitToHeight`, the most height the stage may take (a CSS length or a number in px). The box's
+   * own height is often not the limit — a section on a page is as tall as its content — so a host that
+   * wants its stage to fit on the visitor's screen says how much room there is. With no room left the
+   * stage shrinks below its design size; it never grows past it without `fill` growing it by width.
+   */
+  maxFitHeight?: number | string
   /** The accent color for this stage (any CSS color). Sets --ss-accent, its soft fill and the gradient's second stop together. */
   accent?: string
   /** What the scene sits on. `orbs`: a pale tile lit by a few huge, soft
@@ -119,6 +126,7 @@ export function Stage<S extends object>({
   ground,
   fill: fillProp = false,
   fitToHeight = false,
+  maxFitHeight,
   theme: themeProp = 'light',
   paused = false,
   className,
@@ -188,6 +196,13 @@ export function Stage<S extends object>({
   // the drag owns the kind until release.
   const autoRef = useRef<((p: Point) => void) | null>(null)
   const [inset, setInset] = useState(0)
+  /**
+   * When the stage is fitted to a height and that shrinks it below its slot's width, the scene is
+   * narrower than the box it was given. Left at the full width, the frame around the scene would be
+   * a wide empty margin with the product small in the middle; this is the width the scene is actually
+   * drawn at, so a host's frame hugs it.
+   */
+  const [hug, setHug] = useState(0)
   const [top, setTop] = useState(0)
   const autoUsed = useRef(false)
   const dragging = useRef(false)
@@ -199,12 +214,16 @@ export function Stage<S extends object>({
     const fit = fitRef.current
     if (!fit) return
     const measure = () => {
-      const w = fit.clientWidth
+      // Everything is measured against the slot the stage is given, never against the stage itself: a
+      // stage that hugs its scene (see `hug`) is narrower than its slot, so measuring itself would
+      // shrink it, which shrinks its own measurement, and on — the scene would crawl down to a phone.
+      const w = fit.parentElement?.clientWidth || fit.clientWidth
+      const slot = w
       // A host that sizes the stage by something other than the screen (a
       // bento tile set by its row's height) marks a wrapper data-ss-wide to
       // keep the wide design, scaled, rather than the phone-width one
       const wide = !!fit.parentElement?.closest('[data-ss-wide]')
-      const next: Layout = compact && !wide && w < compact.below ? 'compact' : 'wide'
+      const next: Layout = compact && !wide && slot < compact.below ? 'compact' : 'wide'
       setLayout(next)
       // fill (or a host wrapper marked data-ss-fill) lets the stage grow past its design size, within reason
       const grow = fillProp || !!fit.parentElement?.closest('[data-ss-fill]')
@@ -214,16 +233,26 @@ export function Stage<S extends object>({
       // A stage on a whole screen must fit the shorter of the two: a 1180-wide scene grown to fill a
       // laptop's width would stand 1000px tall on an 800px screen, and the bottom of the demo would be
       // off the screen it was opened to fill.
-      const room = fitToHeight ? (fit.parentElement?.clientHeight ?? 0) : 0
-      const byHeight = room > 0 ? room / dh : Infinity
+      const cap = typeof maxFitHeight === 'number' ? maxFitHeight : maxFitHeight ? Number.parseFloat(maxFitHeight) : 0
+      // A number given by the host wins over the parent's own height: on a page, the parent is as tall
+      // as the stage, so measuring it would make the stage shrink, which shrinks the parent, and on.
+      const room = !fitToHeight ? 0 : cap > 0 ? cap : fit.parentElement?.clientHeight || 0
+      const byHeight = room > 0 && Number.isFinite(room) ? room / dh : Infinity
       const s = Math.min(grow ? 2 : 1, w / dw, byHeight)
       setScale(s)
+      // Rounded up, never down: the host's frame clips, and a pixel of rounding is a pixel of product
+      // a visitor loses.
+      const hugging = fitToHeight && Number.isFinite(room) && room > 0 && byHeight < w / dw
+      setHug(hugging ? Math.ceil(dw * s) + 1 : 0)
       // Centre it in the room it was given, both ways (a stage that only fits by height leaves
       // width over, and the other way round).
-      setTop(fitToHeight && room > 0 ? Math.max(0, (room - dh * s) / 2) : 0)
+      setTop(fitToHeight && Number.isFinite(room) && room > 0 ? Math.max(0, (room - dh * s) / 2) : 0)
       // A design narrower than its box (a compact layout, or a stage that has
-      // stopped at its design size) sits in the middle of it, not at its left
-      setInset(Math.max(0, (w - dw * s) / 2))
+      // stopped at its design size) sits in the middle of it, not at its left.
+      // Hugging the scene, the fit box is already the scene's width, so no inset
+      // is owed — and the two would fight: an inset shrinks the box the scene is
+      // centred in, which recentres it, and so on.
+      setInset(hugging ? 0 : Math.max(0, (w - dw * s) / 2))
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -238,7 +267,7 @@ export function Stage<S extends object>({
       ro.disconnect()
       hosts.disconnect()
     }
-  }, [width, compact?.below, compact?.width, fillProp, fitToHeight]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [width, compact?.below, compact?.width, fillProp, fitToHeight, maxFitHeight]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Rects of every data-target, in stage pixels, refreshed after each commit.
   const [rects, setRects] = useState<Record<string, Rect>>({})
@@ -612,7 +641,13 @@ export function Stage<S extends object>({
     <div
       ref={fitRef}
       className={`ss-fit${className ? ` ${className}` : ''}`}
-      style={{ maxWidth: grows ? undefined : width, height: designH * scale, marginTop: top || undefined }}
+      style={{
+        maxWidth: hug || (grows ? undefined : width),
+        height: designH * scale,
+        marginTop: top || undefined,
+        // A stage hugging its scene sits in the middle of the column, not against its left edge.
+        marginInline: hug ? 'auto' : undefined,
+      }}
     >
       <div
         ref={rootRef}
