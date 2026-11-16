@@ -638,6 +638,10 @@ export default function KioskStage() {
       // On the page, the stage fits the screen the visitor has (so nothing is cut off and nothing has
       // to be scrolled to); in full screen it fits the whole screen.
       fitToHeight
+      // A visitor whose device asks for less motion still gets the walkthrough: the demo playing
+      // itself is the whole section, and a still welcome screen with a Start button nobody presses
+      // is not the quieter version of it, it is a broken one.
+      playWhenReduced
       maxFitHeight={full.open ? undefined : room}
       className="ss-kiosk-stage"
     >

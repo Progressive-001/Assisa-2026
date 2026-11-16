@@ -100,6 +100,14 @@ export interface StageProps<S> {
   unframed?: boolean
   /** `layout` is 'wide' or 'compact' (see `compact`); useLook() also has it, but only in components rendered inside the stage. */
   children: (s: S, rect: (name: string) => Rect, layout: Layout) => ReactNode
+  /**
+   * Play even when the viewer asked for reduced motion. For a walkthrough whose whole point is that
+   * it plays itself, a still frame is not the gentler version of the page, it is a dead one: the
+   * visitor is left looking at a welcome screen with a Start button nobody is going to press.
+   * The motion the preference asks to be spared (the cursor's travel, easing, looping slides) is
+   * still skipped by the parts themselves; this only lets the script run.
+   */
+  playWhenReduced?: boolean
 }
 
 const NONE = {}
@@ -129,6 +137,7 @@ export function Stage<S extends object>({
   maxFitHeight,
   theme: themeProp = 'light',
   paused = false,
+  playWhenReduced = false,
   className,
   children,
 }: StageProps<S>) {
@@ -153,7 +162,7 @@ export function Stage<S extends object>({
   const pausedAnimations = useRef<Animation[]>([])
   const playback = useMemo(() => createPlayback(), [])
   const reduced = useReducedMotion()
-  const still = !script || reduced
+  const still = !script || (reduced && !playWhenReduced)
 
   const [state, setState] = useState<S>(() => (still && poster ? poster : initial))
   const stateRef = useRef(state)

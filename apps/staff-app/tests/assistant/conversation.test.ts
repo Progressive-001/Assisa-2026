@@ -109,3 +109,27 @@ describe('when the network or the AI fails', () => {
     expect(await interpret(req('ask', name, asking('amount')), '50k')).toBeUndefined()
   })
 })
+
+describe('a question that cannot be read has a way out', () => {
+  // The home address at /try: the customer kept giving a one-word answer that the rules won't take,
+  // and Assisa kept saying she was having trouble with it. The conversation had no way on: the same
+  // two lines, for as long as the customer was willing to repeat themselves.
+  it('after asking again twice, the detail is left for the staff member and the form moves on', () => {
+    let r = req('ask', { ...name, phone: v('0809 555 0142') }, asking('address'))
+    const lines: string[] = []
+    for (let said = 0; said < 3; said++) {
+      const t = respond(r, 'Enugu')
+      lines.push(t.say.at(-1) ?? '')
+      r = { ...r, phase: t.phase ?? r.phase, asking: t.asking ?? r.asking, values: { ...r.values, ...Object.fromEntries((t.values ?? []).map((u) => [u.key, u.value])) } } as AssistedRequest
+    }
+    // The last answer is not another "having trouble": it lets the question go.
+    expect(lines.at(-1)).not.toMatch(/having trouble/)
+    expect(r.asking?.key).not.toBe('address')
+  })
+  it('what it was left as: a skipped detail, not a guessed one', () => {
+    const r = req('ask', { ...name }, { key: 'address', mode: 'ask', tries: 2 })
+    // One word, shorter than an address, and nothing else: not something to write on the form.
+    const t = respond(r, 'Enugu')
+    expect(t.values?.[0]).toMatchObject({ key: 'address', value: { value: '', skipped: true } })
+  })
+})
