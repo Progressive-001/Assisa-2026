@@ -62,13 +62,27 @@ function reader(root: () => HTMLElement | null) {
     strip() {
       return root()?.querySelector<HTMLElement>('.kd-say') ?? null
     },
-    /** The quick answer this walkthrough wants next, if she is offering it. */
+    /**
+     * The quick answer this walkthrough wants next.
+     *
+     * Her preferences first (the walkthrough reads best with a card payment at a POS terminal, a
+     * refund, and every question she asks confirmed), and then — this is the part that keeps it
+     * moving — whatever answers she is actually offering. The kiosk changes its questions and its
+     * wording; a list of exact answers goes stale the moment one of them is reworded ("Refund or
+     * reverse it", "Investigate it for me"), and a stale list is what used to leave the walkthrough
+     * frozen on a question it could not answer. Any offered answer is a true answer, so the
+     * walkthrough takes it rather than stopping.
+     */
     replyWanted() {
       for (const want of [/^Card payment$/, /^POS terminal$/, /^Mobile app$/, /^I (don.t|no) (get|have)/, /^Refund or reverse/, /^Investigate and explain$/, /^Yes$/, /^No, na only that$/, /^Yes, e correct$/]) {
         const el = this.reply(want)
         if (el) return el
       }
-      return null
+      // Nothing on the list: answer what she asked, in her own offered words. Never the button that
+      // says something is wrong (the walkthrough's form is right), and never "No" to a read-back.
+      const offered = [...(root()?.querySelectorAll<HTMLElement>('.replies .reply') ?? [])]
+      const right = offered.find((el) => !/something is wrong|\bsomething wrong\b/i.test(textOf(el)))
+      return right ?? offered[0] ?? null
     },
     /** Every button's words, for the audit trail the console keeps while the record is being built. */
     texts() {
@@ -345,6 +359,12 @@ export default function KioskStage() {
       const play = reader(() => kiosk.current?.root() ?? null)
 
       /** Aim the cursor at an element and press it, for real. Waits for it to appear first. */
+      /** Which beats this visit got through, for the console: a walkthrough that cannot finish says where. */
+      const got: string[] = []
+      const missed = (name: string) => {
+        console.info(`[stage] visit gave up at: ${name} (reached: ${got.join(', ') || 'the welcome'})`)
+        return null
+      }
       const press = async (find: () => HTMLElement | null, name: string, opts: { wait?: number; settle?: number } = {}) => {
         let el = find()
         for (let i = 0; i < (opts.wait ?? 80) && !el; i++) {
@@ -354,8 +374,9 @@ export default function KioskStage() {
         }
         if (!el) {
           console.info('[stage] not found:', name)
-          return null
+          return missed(name)
         }
+        got.push(name)
         el.setAttribute('data-target', name)
         await bump()
         await act.move(name, { duration: 460 })
@@ -382,8 +403,9 @@ export default function KioskStage() {
         }
         if (!el) {
           console.info('[stage] not found:', name)
-          return false
+          return !!missed(name)
         }
+        got.push(name)
         const words = textOf(el)
         el.setAttribute('data-target', name)
         await bump()
@@ -439,7 +461,7 @@ export default function KioskStage() {
 
       // ── The story, said by tapping it: her form appears beside it ──────
       act.mark('story')
-      await choose(() => play.strip(), 'say-story', { settle: 1800 })
+      await choose(() => play.strip(), 'say-story', { settle: 1000 })
       act.mark('form-fills')
       cue('filling')
 
@@ -453,9 +475,10 @@ export default function KioskStage() {
       // question. Answering as soon as anything is on screen made her reply look faster than the
       // question it was answering.
       const readback = () => play.reply(/e correct|that.s correct|^Yes, that.s correct/)
-      const began = Date.now()
       let answered = 0
       let last = ''
+      /** How long without a new control before the walkthrough gives up on this visit (ms). */
+      const QUIET_MS = 24000
       /** The next control to answer with, waiting (briefly) for her to finish asking. */
       const nextAnswer = async (): Promise<HTMLElement | null> => {
         for (let i = 0; i < 60; i++) {
@@ -464,36 +487,58 @@ export default function KioskStage() {
           if (strip && textOf(strip) !== last) return strip
           const offered = play.replyWanted()
           if (offered) return offered
-          await act.wait(250)
+          await act.wait(150)
         }
         return null
       }
-      while (answered < 14 && !readback() && Date.now() - began < 70000) {
+      // Every question the form asks, and a moment of silence after the last one to be sure there is
+      // nothing more. The clock is a guard against a screen that has stopped changing, not a budget
+      // the form has to fit in: a long form used to run out mid-question, and the walkthrough then
+      // pressed controls that were not there and left the demo on a question nobody answered.
+      let quietSince = Date.now()
+      while (answered < 24 && !readback() && Date.now() - quietSince < QUIET_MS) {
         if (act.signal.aborted) return
         const control = await nextAnswer()
         if (!control) break
+        quietSince = Date.now()
         const words = textOf(control)
         if (control.classList.contains('kd-say')) {
           last = words
-          await choose(() => play.strip(), `say-${answered}`, { settle: 1600 })
+          await choose(() => play.strip(), `say-${answered}`, { settle: 1000 })
           if (answered === 2) act.mark('details-fill')
         } else {
           last = words
           const exact = new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
-          await choose(() => play.reply(exact), `answer-${answered}`, { settle: 1600 })
+          await choose(() => play.reply(exact), `answer-${answered}`, { settle: 1000 })
           if (answered <= 3) act.mark('answers')
         }
         answered++
+        quietSince = Date.now()
       }
 
       // ── The read-back: the whole form, checked with the customer ───────
       act.mark('read-back')
       cue('readback')
-      await act.wait(1800)
+      // The card appears once she has asked about every detail; wait for it, then confirm it. If it
+      // does not come, this visit cannot finish: go round again from the welcome rather than sit on
+      // the last question forever (what the section used to do).
+      let card = null
+      for (let i = 0; i < 60 && !card; i++) {
+        if (act.signal.aborted) return
+        card = readback()
+        if (!card) await act.wait(500)
+      }
+      if (!card) {
+        missed('read-back')
+        return
+      }
+      await act.wait(1200)
       await choose(() => readback(), 'confirm', { settle: 800 })
       act.mark('handoff')
       cue('handoff')
-      await press(() => play.button(/See wetin the bank dey see|See what the bank sees/), 'to-bank', { settle: 3000 })
+      // The bank's side opens once the checks have run and a refund is waiting: the button is not
+      // there yet for the first few seconds, so wait for it rather than pressing at nothing.
+      await press(() => play.button(/See wetin the bank dey see|See what the bank sees/), 'to-bank', { wait: 160, settle: 3000 })
 
       // ── Behind the counter: the bank's side, the ID, the refund ────────
       act.mark('bank')
@@ -515,7 +560,7 @@ export default function KioskStage() {
       kiosk.current?.sound(true)
       // The end bar's own button (it is in the footer, not the thread): the result, the ticket, the
       // reference to take to a person.
-      await press(() => play.button(/See your result|See wetin happen/), 'see-result', { settle: 2600 })
+      await press(() => play.button(/See your result|See wetin happen/), 'see-result', { wait: 160, settle: 2600 })
       // The result comes after its one quick question; the walkthrough skips to the result, so the
       // ticket and the refund are what the section ends on.
       await press(() => play.button(/Skip to your result/), 'skip', { settle: 2600 })
