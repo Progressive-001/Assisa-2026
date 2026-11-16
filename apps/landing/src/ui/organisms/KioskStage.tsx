@@ -372,11 +372,9 @@ export default function KioskStage() {
           if (act.signal.aborted) return null
           el = find()
         }
-        if (!el) {
-          console.info('[stage] not found:', name)
-          return missed(name)
-        }
+        must(el, name)
         got.push(name)
+        el = el as HTMLElement
         el.setAttribute('data-target', name)
         await bump()
         await act.move(name, { duration: 460 })
@@ -401,11 +399,9 @@ export default function KioskStage() {
           if (act.signal.aborted) return false
           el = find()
         }
-        if (!el) {
-          console.info('[stage] not found:', name)
-          return !!missed(name)
-        }
+        must(el, name)
         got.push(name)
+        el = el as HTMLElement
         const words = textOf(el)
         el.setAttribute('data-target', name)
         await bump()
@@ -421,6 +417,22 @@ export default function KioskStage() {
         await act.wait(opts.settle ?? 1400)
         await bump()
         return true
+      }
+
+      /**
+       * Every beat goes through one of these, so a visit can never end standing still.
+       *
+       * A walkthrough is watched, not driven: if one control it expects is not on the screen — a
+       * wording change, a step that has not painted yet, a beat that went past — the old code simply
+       * moved on to the next press, pressed nothing, and left the demo frozen on whatever screen it
+       * had reached. That is the "stuck" a visitor sees. Now a beat that cannot be played at all
+       * throws, and the loop starts the visit again instead of sitting there: the visitor sees the
+       * walkthrough go round, which is a demo, rather than a still screen that looks broken.
+       */
+      const must = (found: unknown, name: string) => {
+        if (found) return
+        // Recording it is the point: the console line says which beat, and the throw goes round again.
+        throw new Error(`stage beat not playable: ${name} (reached: ${got.join(', ') || 'the welcome'})`)
       }
 
       /**
@@ -442,134 +454,151 @@ export default function KioskStage() {
         return true
       }
 
-      // ── The welcome: her hello in English, and one way to start ────────
-      // English is what the kiosk opens in, and what most visitors to this page read. The Pidgin visit
-      // is the next loop: the same walkthrough, in the language most customers actually use.
-      act.mark('welcome')
-      cue('welcome')
-      kiosk.current?.restart()
-      await bump()
-      await act.wait(1800)
-      if (pidgin) {
-        await press(() => play.button(/^Pidgin$/), 'lang-pcm', { settle: 900 })
-      }
-      await press(() => play.button(/Make we start|Start in English/), 'start', { settle: 1600 })
-
-      // ── Which made-up situation: charged twice ─────────────────────────
-      act.mark('situations')
-      await press(() => play.button(/Dem charge me two times|charged twice/i), 'situation', { settle: 1800 })
-
-      // ── The story, said by tapping it: her form appears beside it ──────
-      act.mark('story')
-      await choose(() => play.strip(), 'say-story', { settle: 1000 })
-      act.mark('form-fills')
-      cue('filling')
-
-      // ── Her questions, one answer at a time ───────────────────────────
-      // She offers the made-up detail to tap (`.kd-say`), or quick replies (`.reply`). The read-back is
-      // the card with her check in it: that is the next beat.
-      //
-      // One answer per beat. The demo sends an answer only once her turn is over (DemoStore waits for
-      // it), and between beats this loop waits for the next control to actually appear — so what plays
-      // is what a person at the kiosk would see: her question, then the answer to it, then her next
-      // question. Answering as soon as anything is on screen made her reply look faster than the
-      // question it was answering.
-      const readback = () => play.reply(/e correct|that.s correct|^Yes, that.s correct/)
-      let answered = 0
-      let last = ''
-      /** How long without a new control before the walkthrough gives up on this visit (ms). */
-      const QUIET_MS = 24000
-      /** The next control to answer with, waiting (briefly) for her to finish asking. */
-      const nextAnswer = async (): Promise<HTMLElement | null> => {
-        for (let i = 0; i < 60; i++) {
-          if (act.signal.aborted || readback()) return null
-          const strip = play.strip()
-          if (strip && textOf(strip) !== last) return strip
-          const offered = play.replyWanted()
-          if (offered) return offered
-          await act.wait(150)
+      /**
+       * One visit, played for real. If any beat cannot be played, this throws (see `must`),
+       * and the caller starts the visit again rather than leaving the demo standing still.
+       */
+      const oneVisit = async () => {
+        // ── The welcome: her hello in English, and one way to start ────────
+        // English is what the kiosk opens in, and what most visitors to this page read. The Pidgin visit
+        // is the next loop: the same walkthrough, in the language most customers actually use.
+        act.mark('welcome')
+        cue('welcome')
+        kiosk.current?.restart()
+        await bump()
+        await act.wait(1800)
+        if (pidgin) {
+          await press(() => play.button(/^Pidgin$/), 'lang-pcm', { settle: 900 })
         }
-        return null
-      }
-      // Every question the form asks, and a moment of silence after the last one to be sure there is
-      // nothing more. The clock is a guard against a screen that has stopped changing, not a budget
-      // the form has to fit in: a long form used to run out mid-question, and the walkthrough then
-      // pressed controls that were not there and left the demo on a question nobody answered.
-      let quietSince = Date.now()
-      while (answered < 24 && !readback() && Date.now() - quietSince < QUIET_MS) {
-        if (act.signal.aborted) return
-        const control = await nextAnswer()
-        if (!control) break
-        quietSince = Date.now()
-        const words = textOf(control)
-        if (control.classList.contains('kd-say')) {
-          last = words
-          await choose(() => play.strip(), `say-${answered}`, { settle: 1000 })
-          if (answered === 2) act.mark('details-fill')
-        } else {
-          last = words
-          const exact = new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
-          await choose(() => play.reply(exact), `answer-${answered}`, { settle: 1000 })
-          if (answered <= 3) act.mark('answers')
+        await press(() => play.button(/Make we start|Start in English/), 'start', { settle: 1600 })
+
+        // ── Which made-up situation: charged twice ─────────────────────────
+        act.mark('situations')
+        await press(() => play.button(/Dem charge me two times|charged twice/i), 'situation', { settle: 1800 })
+
+        // ── The story, said by tapping it: her form appears beside it ──────
+        act.mark('story')
+        await choose(() => play.strip(), 'say-story', { settle: 1000 })
+        act.mark('form-fills')
+        cue('filling')
+
+        // ── Her questions, one answer at a time ───────────────────────────
+        // She offers the made-up detail to tap (`.kd-say`), or quick replies (`.reply`). The read-back is
+        // the card with her check in it: that is the next beat.
+        //
+        // One answer per beat. The demo sends an answer only once her turn is over (DemoStore waits for
+        // it), and between beats this loop waits for the next control to actually appear — so what plays
+        // is what a person at the kiosk would see: her question, then the answer to it, then her next
+        // question. Answering as soon as anything is on screen made her reply look faster than the
+        // question it was answering.
+        const readback = () => play.reply(/e correct|that.s correct|^Yes, that.s correct/)
+        let answered = 0
+        let last = ''
+        /** How long without a new control before the walkthrough gives up on this visit (ms). */
+        const QUIET_MS = 24000
+        /** The next control to answer with, waiting (briefly) for her to finish asking. */
+        const nextAnswer = async (): Promise<HTMLElement | null> => {
+          for (let i = 0; i < 60; i++) {
+            if (act.signal.aborted || readback()) return null
+            const strip = play.strip()
+            if (strip && textOf(strip) !== last) return strip
+            const offered = play.replyWanted()
+            if (offered) return offered
+            await act.wait(150)
+          }
+          return null
         }
-        answered++
-        quietSince = Date.now()
+        // Every question the form asks, and a moment of silence after the last one to be sure there is
+        // nothing more. The clock is a guard against a screen that has stopped changing, not a budget
+        // the form has to fit in: a long form used to run out mid-question, and the walkthrough then
+        // pressed controls that were not there and left the demo on a question nobody answered.
+        let quietSince = Date.now()
+        while (answered < 24 && !readback() && Date.now() - quietSince < QUIET_MS) {
+          if (act.signal.aborted) return
+          const control = await nextAnswer()
+          if (!control) break
+          quietSince = Date.now()
+          const words = textOf(control)
+          if (control.classList.contains('kd-say')) {
+            last = words
+            await choose(() => play.strip(), `say-${answered}`, { settle: 1000 })
+            if (answered === 2) act.mark('details-fill')
+          } else {
+            last = words
+            const exact = new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
+            await choose(() => play.reply(exact), `answer-${answered}`, { settle: 1000 })
+            if (answered <= 3) act.mark('answers')
+          }
+          answered++
+          quietSince = Date.now()
+        }
+
+        // ── The read-back: the whole form, checked with the customer ───────
+        act.mark('read-back')
+        cue('readback')
+        // The card appears once she has asked about every detail; wait for it, then confirm it. If it
+        // does not come, this visit cannot finish: go round again from the welcome rather than sit on
+        // the last question forever (what the section used to do).
+        let card = null
+        for (let i = 0; i < 60 && !card; i++) {
+          if (act.signal.aborted) return
+          card = readback()
+          if (!card) await act.wait(500)
+        }
+        if (!card) {
+          missed('read-back')
+          return
+        }
+        await act.wait(1200)
+        await choose(() => readback(), 'confirm', { settle: 800 })
+        act.mark('handoff')
+        cue('handoff')
+        // The bank's side opens once the checks have run and a refund is waiting: the button is not
+        // there yet for the first few seconds, so wait for it rather than pressing at nothing.
+        await press(() => play.button(/See wetin the bank dey see|See what the bank sees/), 'to-bank', { wait: 160, settle: 3000 })
+
+        // ── Behind the counter: the bank's side, the ID, the refund ────────
+        act.mark('bank')
+        await press(() => play.button(/Verified \(example\)/), 'check-id', { settle: 2000 })
+        // The page is longer than the tablet: the cursor scrolls down to the decision, as a person does.
+        await scrollTo(/^Approve$/, 'approve')
+        await press(() => play.button(/^Approve$/), 'approve', { settle: 1000 })
+        await press(() => play.button(/^Yes, approve$/), 'approve-yes', { settle: 3000 })
+        cue('approve')
+
+        // ── Back to the customer, and the result ──────────────────────────
+        act.mark('back')
+        await scrollTo(/Back to the customer/, 'back-to-customer')
+        await press(() => play.button(/Back to the customer/), 'back-to-customer', { settle: 3400 })
+        act.mark('result')
+        cue('result')
+        // Assisa's word, on the kiosk's own speaker: the result is read too, as at the kiosk with its
+        // sound turned up (a visitor reading the page hears nothing until they ask for it themselves).
+        kiosk.current?.sound(true)
+        // The end bar's own button (it is in the footer, not the thread): the result, the ticket, the
+        // reference to take to a person.
+        await press(() => play.button(/See your result|See wetin happen/), 'see-result', { wait: 160, settle: 2600 })
+        // The result comes after its one quick question; the walkthrough skips to the result, so the
+        // ticket and the refund are what the section ends on. If the end screen opened straight on the
+        // result (no question in between), there is nothing to skip: carry on to it.
+        if (play.button(/Skip to your result/)) await press(() => play.button(/Skip to your result/), 'skip', { wait: 4, settle: 2600 })
+        await act.wait(1200)
+        await press(() => play.button(/Get started with Assisa/), 'get-started', { settle: 1600 })
+        // The next loop is a silent one, as it starts: back out again before the demo restarts.
+        kiosk.current?.sound(false)
+        cue('loop')
+        act.mark('done')
       }
 
-      // ── The read-back: the whole form, checked with the customer ───────
-      act.mark('read-back')
-      cue('readback')
-      // The card appears once she has asked about every detail; wait for it, then confirm it. If it
-      // does not come, this visit cannot finish: go round again from the welcome rather than sit on
-      // the last question forever (what the section used to do).
-      let card = null
-      for (let i = 0; i < 60 && !card; i++) {
+      try {
+        await oneVisit()
+      } catch (err) {
+        // A beat that could not be played: say which, and let the loop go round again from
+        // the welcome, so a visitor watching never sees the demo stop.
+        console.info(`[stage] ${(err as Error).message}`)
         if (act.signal.aborted) return
-        card = readback()
-        if (!card) await act.wait(500)
+        kiosk.current?.restart()
       }
-      if (!card) {
-        missed('read-back')
-        return
-      }
-      await act.wait(1200)
-      await choose(() => readback(), 'confirm', { settle: 800 })
-      act.mark('handoff')
-      cue('handoff')
-      // The bank's side opens once the checks have run and a refund is waiting: the button is not
-      // there yet for the first few seconds, so wait for it rather than pressing at nothing.
-      await press(() => play.button(/See wetin the bank dey see|See what the bank sees/), 'to-bank', { wait: 160, settle: 3000 })
-
-      // ── Behind the counter: the bank's side, the ID, the refund ────────
-      act.mark('bank')
-      await press(() => play.button(/Verified \(example\)/), 'check-id', { settle: 2000 })
-      // The page is longer than the tablet: the cursor scrolls down to the decision, as a person does.
-      await scrollTo(/^Approve$/, 'approve')
-      await press(() => play.button(/^Approve$/), 'approve', { settle: 1000 })
-      await press(() => play.button(/^Yes, approve$/), 'approve-yes', { settle: 3000 })
-      cue('approve')
-
-      // ── Back to the customer, and the result ──────────────────────────
-      act.mark('back')
-      await scrollTo(/Back to the customer/, 'back-to-customer')
-      await press(() => play.button(/Back to the customer/), 'back-to-customer', { settle: 3400 })
-      act.mark('result')
-      cue('result')
-      // Assisa's word, on the kiosk's own speaker: the result is read too, as at the kiosk with its
-      // sound turned up (a visitor reading the page hears nothing until they ask for it themselves).
-      kiosk.current?.sound(true)
-      // The end bar's own button (it is in the footer, not the thread): the result, the ticket, the
-      // reference to take to a person.
-      await press(() => play.button(/See your result|See wetin happen/), 'see-result', { wait: 160, settle: 2600 })
-      // The result comes after its one quick question; the walkthrough skips to the result, so the
-      // ticket and the refund are what the section ends on.
-      await press(() => play.button(/Skip to your result/), 'skip', { settle: 2600 })
-      await act.wait(1200)
-      await press(() => play.button(/Get started with Assisa/), 'get-started', { settle: 1600 })
-      // The next loop is a silent one, as it starts: back out again before the demo restarts.
-      kiosk.current?.sound(false)
-      cue('loop')
-      act.mark('done')
     },
     [bump, cue],
   )
