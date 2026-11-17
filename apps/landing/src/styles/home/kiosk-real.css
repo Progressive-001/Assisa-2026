@@ -12623,7 +12623,9 @@
   padding: 0 10px;
 }
 .sk-scope .kb-menu-dots svg {
-  width: 4px;
+  /* Three dots, stacked: the circles are drawn in a 24-square, so the box must stay square-ish or
+     they shrink to nothing (a 4px-wide box made them sub-pixel, and the button read as a blob). */
+  width: 20px;
   height: 20px;
 }
 .sk-scope .kb-menu {
@@ -12685,6 +12687,55 @@
 /* The wrap has to be the anchor the menu hangs from. */
 .sk-scope .kb-right {
   position: relative;
+}
+
+/* The voice picker, opened from the kiosk bar. VoiceSettings positions itself inside the chat
+   header (top: 64px, max-height taken from that ancestor); the kiosk bar is only ~76px tall, so
+   there it collapsed to a clipped strip. On the kiosk it is a sheet inside the kiosk instead.
+
+   Inside the kiosk, not fixed to the viewport: the landing page replays this kiosk inside a scaled
+   stage (a CSS transform), and `position: fixed` there is measured against the transformed box, not
+   the screen — the panel collapsed to a 28px sliver. Anchored to .kiosk, it lands the same way
+   wherever the kiosk is drawn. */
+.sk-scope .kiosk {
+  position: relative;
+}
+.sk-scope .kiosk > .vs {
+  position: absolute;
+  z-index: 60;
+  inset: auto 0 0;
+  top: auto;
+  right: auto;
+  bottom: 0;
+  margin: 0 auto;
+  width: min(560px, 100%);
+  max-height: min(78%, 680px);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 0 0 1.5px var(--cust-border), 0 -18px 60px -12px rgba(16, 20, 24, 0.45);
+  animation: kbSheetUp 220ms ease both;
+}
+@keyframes kbSheetUp {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+/* With room, a centred panel rather than a sheet along the bottom. */
+@container kiosk (min-width: 720px) {
+  .sk-scope .kiosk > .vs {
+    inset: 6% auto auto 50%;
+    bottom: auto;
+    transform: translateX(-50%);
+    border-radius: 20px;
+    max-height: 88%;
+    animation: kbSheetIn 180ms ease both;
+  }
+  @keyframes kbSheetIn {
+    from {
+      transform: translateX(-50%) translateY(-8px);
+      opacity: 0;
+    }
+  }
 }
 /* The kiosk's conversation (Design B), and the rating */
 /* The kiosk: one tap to start (in English or Pidgin), and Assisa reading each screen aloud. The
