@@ -2,6 +2,7 @@ import { FRAME, RATE } from '../focus/frames'
 import { activeSession } from '../focus/session'
 import { FocusedTurn, type TurnResult } from '../focus/turn'
 import { noteHeard, stopHearing } from '../level'
+import { Resampler } from './resample'
 
 // Records one spoken answer from the microphone, focused on the customer (see ../focus/turn.ts):
 // it starts when the customer speaks, stops when THEY pause, and leaves out other voices nearby
@@ -45,6 +46,13 @@ export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs
         const turn = new FocusedTurn({ session: activeSession(), silenceMs, maxMs, waitMs, hold })
         let closed = false
 
+        // What rate the browser actually gave us. Asking for 16 kHz is only a request: Safari (iOS
+        // especially) ignores it and runs the microphone at the device's own rate, usually 44.1 or
+        // 48 kHz. Everything in ../focus assumes 16 kHz, so the audio is brought to it first
+        // (resample.ts) — otherwise she cut the customer off partway through a sentence and the
+        // transcriber was handed audio playing three times too fast.
+        const resampler = new Resampler(ctx.sampleRate)
+
         const close = (result: TurnResult | null) => {
           if (closed) return
           closed = true
@@ -57,14 +65,20 @@ export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs
         }
         finish = () => close(turn.stop())
 
+        const frame = new Float32Array(FRAME)
         node.onaudioprocess = (e) => {
-          const frame = e.inputBuffer.getChannelData(0)
+          // The browser delivers its own block size, at its own rate. `resampler` turns it into
+          // 16 kHz and queues it; a frame is analysed only when a whole one has arrived.
+          const input = e.inputBuffer.getChannelData(0)
           // How loud it is, for the live circle (level.ts); only the loudness, never the sound.
-          noteHeard(frame)
-          const event = turn.push(frame)
-          if (event === 'start') onSpeechStart?.()
-          else if (event === 'ignored') onIgnored?.()
-          else if (event === 'end') close(turn.result ?? null)
+          noteHeard(input)
+          resampler.push(input)
+          for (let f = resampler.next(frame); f && !closed; f = resampler.next(frame)) {
+            const event = turn.push(f.slice())
+            if (event === 'start') onSpeechStart?.()
+            else if (event === 'ignored') onIgnored?.()
+            else if (event === 'end') close(turn.result ?? null)
+          }
         }
         source.connect(node)
         node.connect(ctx.destination) // required for processing to run; it outputs silence

@@ -12613,6 +12613,79 @@
 .sk-scope .kb-ref-no.is-ticket {
   font-size: clamp(30px, 5vw, 58px);
 }
+
+/* The three-dot menu: which voice she speaks with, how she understands. Over the page, never a
+   screen of its own, so someone half-way through the form picks a voice and comes straight back. */
+.sk-scope .kb-menu-wrap {
+  display: inline-flex;
+}
+.sk-scope .kb-menu-dots {
+  padding: 0 10px;
+}
+.sk-scope .kb-menu-dots svg {
+  width: 4px;
+  height: 20px;
+}
+.sk-scope .kb-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(300px, calc(100vw - 32px));
+  padding: 10px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--cust-text);
+  box-shadow: 0 0 0 1.5px var(--cust-border), 0 18px 40px -12px rgba(16, 20, 24, 0.35);
+  text-align: left;
+  animation: kbMenuIn 160ms ease both;
+}
+@keyframes kbMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.sk-scope .kb-menu-k {
+  margin: 8px 4px 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cust-text-secondary);
+}
+.sk-scope .kb-menu-k:first-child {
+  margin-top: 2px;
+}
+.sk-scope .kb-menu-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sk-scope .kb-menu-row:hover,
+.sk-scope .kb-menu-row:focus-visible {
+  background: var(--cust-canvas);
+}
+.sk-scope .kb-menu-row small {
+  flex: none;
+  font-size: 12px;
+  color: var(--cust-text-secondary);
+}
+/* The wrap has to be the anchor the menu hangs from. */
+.sk-scope .kb-right {
+  position: relative;
+}
 /* The kiosk's conversation (Design B), and the rating */
 /* The kiosk: one tap to start (in English or Pidgin), and Assisa reading each screen aloud. The
    choice she is saying lights up as she says it. Also here: the sound button in the top bar. */

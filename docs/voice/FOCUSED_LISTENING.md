@@ -10,7 +10,7 @@
 
 | Stage | File | Service | Before | Now |
 |---|---|---|---|---|
-| Microphone capture | `src/features/voice/stt/micRecorder.ts` | Browser `getUserMedia`, 16 kHz mono | Browser echo cancellation, noise suppression and automatic gain | Same, except **automatic gain is off**. How loud a voice arrives tells near (the customer) from far (others); Assisa levels the speech herself before transcription. |
+| Microphone capture | `src/features/voice/stt/micRecorder.ts` | Browser `getUserMedia`; 16 kHz mono, **whatever rate the browser actually gives** (`stt/resample.ts`) | Browser echo cancellation, noise suppression and automatic gain | Same, except **automatic gain is off**. How loud a voice arrives tells near (the customer) from far (others); Assisa levels the speech herself before transcription. |
 | Audio analysis | `src/features/voice/focus/frames.ts` | On the device | None | Every 32 ms: loudness, voicing (does it repeat like a voice), pitch, noise-likeness, and 12 timbre numbers (MFCCs). |
 | Speech detection (VAD) | `focus/detector.ts` | On the device | Loudness only, against the first 0.2 s of room level | Speech must be clearly above the room's level **and** sound like a voice. The room level keeps adapting, so fans and AC stop counting; clicks (keyboards, printers, doors) never start a turn. |
 | Customer focus | `focus/session.ts`, `focus/voiceprint.ts`, `focus/turn.ts` | On the device | None: every voice was an answer | Assisa learns the customer's voice from their first answers and keeps it **for this conversation only**. Other voices are left out, and the turn ends when the customer stops, even if someone else carries on. |
@@ -94,6 +94,28 @@ Also checked:
 - **In Chrome**, on the practice server (practice mode, no credit): the real microphone path opens at 16 kHz, learns the voice, recognises the customer, and leaves out a staff member farther away;
 - **in the staff console:** sign in, new request, "Speak", and the listening line shows;
 - **whole suite:** 187 tests, type check, lint and build all pass.
+
+### The rate the browser chooses (found in the field)
+
+Asking an `AudioContext` for 16 kHz is only a request. Chrome usually grants it; **Safari, and iOS
+especially, ignores it** and runs the microphone at the device's own rate — usually 44.1 or 48 kHz.
+Every constant in `focus/` assumes 16 kHz, so raw 48 kHz samples meant a 512-sample "frame" was
+10.7 ms instead of 32 ms: a 1.1 s silence arrived after 0.37 s of audio, and she cut the customer off
+a third of the way through a sentence. What she kept then played three times too fast, which the
+transcriber cannot turn into words — so on Safari she appeared not to listen at all.
+
+The old tests could never see it: every one fed exactly 16 kHz. `stt/resample.ts` now brings the
+microphone to 16 kHz whatever the browser gives (queued, so a 128-sample block at 48 kHz — only ~43
+samples at 16 kHz — still becomes whole frames, with nothing dropped between them).
+`tests/voice/mic-rate.test.ts` feeds the real speech fixtures at 44.1 and 48 kHz and checks a turn is
+heard the same length as at 16 kHz; with the fix removed, three of its six fail.
+
+Measured on the fixtures, one 8 s sentence:
+
+| Microphone rate | Kept before the fix | Kept after |
+|---|---|---|
+| 16 kHz (as the old tests fed it) | 4.10 s | 4.10 s |
+| 48 kHz (Safari) | 2.27 s — cut off mid-sentence | 4.10 s |
 
 ## 6. Limits, stated plainly
 
