@@ -123,6 +123,31 @@ Set in **Voice settings** (chat header), remembered on the laptop.
 | **Speaking** | **OpenAI voice** (`gpt-realtime-2.1-mini`, through OpenAI's Realtime API; `server/realtimeSpeech.ts`): told that every message is a line to read aloud word for word, not a conversation to join. If it can't start, the older `gpt-4o-mini-tts` says the line instead, until OpenAI shuts it down on 6 January 2027. Each message gets a delivery note from its content (`features/voice/tone.ts`: sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks), plus a standing direction: an experienced customer-care officer talking face to face across the counter, relaxed and kind, with a smile in the voice, natural breaths and pauses, slowing a little for amounts, dates and numbers, in warm Nigerian English. Assisa's lines are written to be spoken: short, with contractions and natural acknowledgements ("Okay", "Alright", "Sorry about that"). Voice "marin" by default (OpenAI's recommended best quality). Paid per use, roughly a few US cents a conversation. | **Google Gemini voice**: warm and expressive, but its free tier allows only a few messages a day; the server works through four Gemini models as allowances run out. |
 | **Listening** | **OpenAI listening** (`gpt-transcribe`): records one answer (stops when the customer pauses), sends it as a short WAV with hints for local words (naira, POS, BVN, Ikoyi…). About half a US cent a minute. | **Browser listening** (free; audio goes to Google or Microsoft), **private listening** with Whisper (on the laptop, slower). |
 
+**Every line is said.** Reading aloud is the product: a customer who can't read the screen hears
+every line Assisa shows, at the kiosk and in the demo (`/try`) alike.
+
+- **A slow voice is waited for, never given up on.** A screen's lines are fetched together and said
+  in order. A line that doesn't come is asked for again; after twenty seconds with nothing, the
+  browser's own voice says it; if the browser has none, she goes on waiting for her own. (The choice
+  screens used to give up after about six seconds and stay silent.)
+- **A noise doesn't make her start again.** When a voice starts while she talks, she holds her
+  breath exactly where she is (the speaker is paused, nothing is thrown away). If it was only a noise
+  she carries on from the same word. (She used to stop and say the whole line again.)
+- **A cut-in drops only her question.** When the customer really speaks over her, or taps to speak,
+  she stops. The one line left unsaid is her question, because they have answered it. Anything else
+  she had to tell them, the safety notice included, is said once they have spoken
+  (`features/voice/cutIn.ts`).
+- **The screen waits for her.** After the customer confirms, the kiosk moves to the next screen a few
+  seconds after her last word, and the demo starts its count to the bank's side then, never while
+  she is still speaking. A voice that can't finish holds the kiosk for a minute and a half at most.
+- **One voice never cuts another.** The conversation and the screens read aloud share one speaker
+  (`features/voice/tts/player.ts`): each stops only its own sound, and waits for the other to finish.
+- **A dropped connection is picked up.** If the line's sound stops arriving after she has begun, the
+  line is asked for again and played from where it stopped (half a second is said again at the join).
+- **Sound the browser is holding isn't counted as said.** A browser holds a page's sound until the
+  customer first taps; a line waits for that, and the sound starts again at the next tap if the
+  device paused it.
+
 **Nigerian names, emails and Pidgin.** `features/language/nigerian.ts` holds the sound rules of
 Yorùbá, Igbo and Hausa (pure vowels; ẹ, ọ, ṣ; letter pairs like ch, gb, kp, nw; Hausa c = "ch";
 a syllabic n/m) and turns a name into a respelling for the voice ("Oyerinde" → "oh-yeh-reen-deh",

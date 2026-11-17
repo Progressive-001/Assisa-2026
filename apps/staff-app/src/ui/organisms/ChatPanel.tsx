@@ -17,6 +17,7 @@ import ShowDetails from '../molecules/ShowDetails'
 import { turnOf, turnWords } from '../../features/voice/liveTurn'
 import { keepable } from '../../features/voice/keepable'
 import { isEcho, wordForWord } from '../../features/voice/echo'
+import { cutInOn } from '../../features/voice/cutIn'
 import { restDue } from '../../features/voice/rest'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
@@ -87,7 +88,7 @@ function Speaker({ from, talking }: { from: Who; talking: boolean }) {
 /** A line to send for the customer, as if they had typed it (the demo's tap-to-try). A new `id` sends it. */
 export type Outbox = { text: string; id: number }
 
-export default function ChatPanel({ request, locked = false, outbox, lead, help, tool, footer, seenUpTo = 0 }: {
+export default function ChatPanel({ request, locked = false, outbox, lead, help, tool, footer, seenUpTo = 0, onHerTurn }: {
   request: AssistedRequest
   /** No more answers (a guest's demo is over). */
   locked?: boolean
@@ -102,6 +103,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   footer?: ReactNode
   /** Messages up to this id were already seen and heard (back on this screen): not read again. */
   seenUpTo?: number
+  /** Told while it is her turn (she has lines still to say), and when it ends: so a screen never
+   *  moves on while she is mid-sentence. */
+  onHerTurn?: (hers: boolean) => void
 }) {
   const { converse, say } = useStore()
   const voice = useVoice()
@@ -154,6 +158,12 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
    * rather than being thrown away.
    */
   const [herTurn, setHerTurn] = useState(false)
+  const tellTurn = useRef(onHerTurn)
+  tellTurn.current = onHerTurn
+  useEffect(() => {
+    tellTurn.current?.(herTurn)
+  }, [herTurn])
+  useEffect(() => () => tellTurn.current?.(false), [])
   const waiting = awaitingCustomer(request.phase) && !locked && !herTurn
   const choseVoice = request.notice?.choice === 'voice-or-text'
   /** Assisa listens by herself: while greeting (they can just answer out loud), and all through
@@ -210,32 +220,77 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     box.setSelectionRange(box.value.length, box.value.length)
   }, [prefill])
 
-  // Assistant messages up to this id are shown without being spoken: the customer cut in.
-  const silentUpTo = useRef(0)
-  /** The customer cut in (spoke, typed or tapped): stop talking, like a person would, and show the rest as text. */
+  // Her question, when the customer cut in before she asked it: shown without being spoken (they
+  // have answered it). Every other line is still said (features/voice/cutIn.ts).
+  const answered = useRef(new Set<number>())
+  /** The line she is saying now, and the one to say again (it was talked over). */
+  const sayingId = useRef(0)
+  const sayAgain = useRef(0)
+  /** The customer cut in (spoke, typed or tapped): stop talking, like a person would. Only her
+   *  question is left unsaid; what else she had to tell them is said once they have spoken. */
   const cutIn = () => {
-    silentUpTo.current = latest.current.chat.filter((m) => m.from === 'assistant').at(-1)?.id ?? 0
+    const hers = latest.current.chat.filter((m) => m.from === 'assistant').map((m) => m.id)
+    const { answered: question, again } = cutInOn(hers, shownRef.current, sayingId.current)
+    if (question) answered.current.add(question)
+    if (again) sayAgain.current = again
     voice.hush()
     paused.current?.settle('drop')
   }
-  /** Assisa stopped because a voice started while she talked. Until it is known whether that was
-   *  the customer (words came through) or just a noise, she waits; after a noise she carries on with
-   *  what she was saying, so no line is ever left unsaid. */
+  /** The customer has the floor (they tapped to speak): she says nothing more until they have
+   *  spoken, or a little while has passed with nothing heard. */
+  const floor = useRef<{ wait: Promise<void>; give: () => void } | null>(null)
+  const giveFloor = () => {
+    const f = floor.current
+    floor.current = null
+    f?.give()
+  }
+  /** Resolves when she may speak again (at once when nobody has the floor). */
+  const floorWait = () => floor.current?.wait ?? Promise.resolve()
+  const takeFloor = () => {
+    if (floor.current) return
+    let give: () => void = () => {}
+    const wait = new Promise<void>((resolve) => (give = resolve))
+    const timer = window.setTimeout(giveFloor, 12000)
+    floor.current = {
+      wait,
+      give: () => {
+        window.clearTimeout(timer)
+        give()
+      },
+    }
+  }
+  /** A voice started while Assisa talked. Until it is known whether that was the customer (words
+   *  came through) or just a noise, she holds her breath exactly where she is. After a noise she
+   *  carries on from the same word: the line is never started again, and nothing of it is lost. */
   const paused = useRef<{ settle: (v: 'drop' | 'resume') => void; verdict: Promise<'drop' | 'resume'> } | null>(null)
+  /** The guard on the line being said (so it can't hold the conversation for ever): it stops while
+   *  she holds her breath. */
+  const lineGuard = useRef<{ hold: () => void; go: () => void } | null>(null)
+  const listenAlongNow = useRef<(() => void) | null>(null)
   const pauseForVoice = () => {
     if (paused.current) return
     let settle: (v: 'drop' | 'resume') => void = () => {}
     const verdict = new Promise<'drop' | 'resume'>((resolve) => (settle = resolve))
     // Listening failed without a word either way: carry on after a moment.
-    const timer = window.setTimeout(() => settle('resume'), 10000)
-    paused.current = {
-      settle: (v) => {
+    const timer = window.setTimeout(() => settle('resume'), 6000)
+    const mine = {
+      settle: (v: 'drop' | 'resume') => {
         window.clearTimeout(timer)
         settle(v)
       },
       verdict,
     }
-    voice.hush()
+    paused.current = mine
+    lineGuard.current?.hold()
+    voice.pause()
+    void verdict.then((v) => {
+      if (paused.current === mine) paused.current = null
+      // The customer: cutIn has stopped her. Only a noise: on she goes, and listens along again.
+      if (v !== 'resume' || !alive.current) return
+      lineGuard.current?.go()
+      voice.resume()
+      listenAlongNow.current?.()
+    })
   }
 
   /** Listening paused by itself; it starts again from now. */
@@ -275,6 +330,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
 
   // Listening knows what is coming (an email, a phone number…) so it waits for spelled details.
   const heard: OnHeard = (said, how) => {
+    // They have spoken (or it was only a noise): the floor is hers again.
+    giveFloor()
     // Assisa's own voice from the speaker, not the customer's (it was doubted, and it is her last
     // line): carry on as if nothing was heard, and listen again for the customer.
     // Her last few lines as she said them aloud (the message and any choices read after it): an echo
@@ -303,6 +360,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     if (restDue(lastActivity.current)) return rest()
     const chatThen = latest.current.chat.length
     voice.listen(heard, listeningHint(latest.current), () => {
+      giveFloor()
       // Nobody spoke before listening gave up: listen on, until it is time to rest. Not if anything
       // happened meanwhile (they typed or tapped, Assisa spoke, or listening was stopped on purpose).
       const r = latest.current
@@ -356,10 +414,18 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           },
         })
       }
+      listenAlongNow.current = listenAlong
       try {
         while (alive.current) {
           const next = latest.current.chat.find((m) => m.from === 'assistant' && m.id > shownRef.current)
           if (!next) break
+          // The customer has the floor (they tapped to speak): she waits until they have spoken.
+          if (floor.current) {
+            setTyping(false)
+            await floor.current.wait
+            if (!alive.current) break
+            continue
+          }
           // Playing herself on the website there is no voice, but she is still *talking*: the seconds the
           // words are arriving are her turn, and her picture should say so (the sound wave under it).
           const noVoice = selfPlaying && !soundRef.current
@@ -371,7 +437,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           const pointing = next.text === said.choseVoice
           if (pointing) setPointMic(true)
           listenAlong()
-          const silent = !soundRef.current || next.id <= silentUpTo.current
+          const silent = !soundRef.current || answered.current.has(next.id)
           // Premium voice: start preparing this and the next couple of messages now, in parallel.
           if (soundRef.current) {
             latest.current.chat
@@ -386,7 +452,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           // long enough to read: a shorter pause here keeps the whole run to a few minutes rather
           // than the better part of one line at a time.
           const pacing = soundRef.current ? 350 : noVoice ? Math.min(1100, 300 + next.text.length * 12) : Math.min(2200, 700 + next.text.length * 22)
-          await sleep(instant || (!noVoice && next.id <= silentUpTo.current) ? 0 : pacing)
+          await sleep(instant || (!noVoice && answered.current.has(next.id)) ? 0 : pacing)
           if (!alive.current) break
           // Nothing more is said before this one: it is the last line of her turn, so it is the one that
           // holds the talking wave, for about as long as it would take her to say it.
@@ -402,16 +468,25 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
             reveal(next.id)
             if (!alive.current) break
           }
-          if (!silent && next.id > silentUpTo.current) {
+          if (!silent && !answered.current.has(next.id)) {
             // The bubble appears when speech starts (or after a few seconds, if the voice is slow to
             // arrive: it is still spoken when it does). The loop moves on when speech ends.
             const say = () =>
               new Promise<void>((done) => {
                 const show = window.setTimeout(() => reveal(next.id), 6000)
                 // Only a guard for a browser whose audio never starts or ends, so the conversation
-                // can't get stuck. Counted from when she starts talking, and generous, so it never
-                // cuts her off mid-sentence on a slow line.
-                let cap = window.setTimeout(done, 45000)
+                // can't get stuck. Generous before she starts (a slow voice is waited for, asked for
+                // again, then given to the browser's voice); from when she starts, the time the line
+                // takes and more. It stops while she holds her breath.
+                let guardMs = 75000
+                let cap = window.setTimeout(done, guardMs)
+                lineGuard.current = {
+                  hold: () => window.clearTimeout(cap),
+                  go: () => {
+                    window.clearTimeout(cap)
+                    cap = window.setTimeout(done, guardMs)
+                  },
+                }
                 const finish = () => {
                   window.clearTimeout(show)
                   window.clearTimeout(cap)
@@ -426,29 +501,34 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
                   () => {
                     window.clearTimeout(show)
                     reveal(next.id)
-                    window.clearTimeout(cap)
-                    cap = window.setTimeout(done, 10000 + words.length * 120)
+                    guardMs = 10000 + words.length * 120
+                    lineGuard.current?.go()
                   },
                   { keep: keepable(words, latest.current), names: namesOf(latest.current), language: latest.current.language },
                 )
               })
+            sayingId.current = next.id
             await say()
-            // A voice started while she talked: wait to know if it was the customer. If it was only a
-            // noise, she says the line again (it was cut short), then carries on.
-            for (let p = paused.current; p && alive.current; p = paused.current) {
-              const verdict = await p.verdict
-              paused.current = null
-              if (verdict !== 'resume' || !alive.current || lockedRef.current || next.id <= silentUpTo.current) break
+            // They cut in on a line that wasn't her question: she says it again, whole, once they
+            // have spoken, so nothing she had to tell them is lost.
+            while (sayAgain.current === next.id && alive.current && !lockedRef.current) {
+              sayAgain.current = 0
+              await floorWait()
+              if (!alive.current) break
               listenAlong()
               await say()
             }
+            sayingId.current = 0
+            lineGuard.current = null
+            // A pause still open here is a stale one: on she goes.
+            paused.current?.settle('resume')
           } else {
             reveal(next.id)
           }
           // The microphone settles a few seconds after she has explained it.
           if (pointing) window.setTimeout(() => setPointMic(false), silent ? 6000 : 3000)
           if (!alive.current) break
-          if (!instant && next.id > silentUpTo.current) await sleep(soundRef.current ? 150 : 380)
+          if (!instant && !answered.current.has(next.id)) await sleep(soundRef.current ? 150 : 380)
         }
         // Then listen for their answer: from the greeting on (no tap needed), and all through once
         // they chose to speak.
@@ -541,6 +621,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     if (!canTalk || (voice.listening && !voice.speaking)) return
     tryMicAgain()
     cutIn()
+    // They asked to speak: she says nothing more until they have.
+    takeFloor()
     listenNow()
   }
   function toggleMute() {
@@ -743,6 +825,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
                 if (voice.listening && !voice.speaking && !typing) return voice.stop()
                 tryMicAgain()
                 cutIn()
+                // They asked to speak: she says nothing more until they have.
+                takeFloor()
                 listenNow()
               }}
               aria-label={voice.listening ? 'Stop listening' : 'Tap to speak'}

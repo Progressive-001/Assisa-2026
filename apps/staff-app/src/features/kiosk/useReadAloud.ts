@@ -10,6 +10,8 @@ import { pickSpoken, type Spoken } from './spokenChoice'
 // Only the screens' own words, never anything the customer said or typed, so the audio is kept on
 // the tablet and costs almost nothing after the first time. With the sound off she says nothing
 // (listening still works); if listening can't work (no microphone, refused), tapping always does.
+// A slow voice is waited for: every line is said, by her own voice or, if that doesn't come, by the
+// browser's (useVoice). The screen's choices can be tapped all the while.
 
 export type ReadScreen = {
   /** Which screen this is: a new one is read from the start. None: nothing is read. */
@@ -27,9 +29,10 @@ export type ReadScreen = {
   onDone?: (spoke: boolean) => void
 }
 
-/** The longest one line may take before she gives up reading this screen aloud (a voice that never
- *  starts, or never ends): a little longer than it takes to say. */
-export const capFor = (text: string) => 4000 + text.length * 80
+/** A guard only: the longest one line may go on before the reading moves past it, so a voice that
+ *  starts and never ends can't hold a screen for ever. Far longer than any line takes, even on a
+ *  slow connection (the voice itself gives a line that doesn't come to the browser's voice sooner). */
+export const stallFor = (text: string) => 45000 + text.length * 150
 
 export function useReadAloud(screen: ReadScreen) {
   const { speak, hush, listen, stop, prepare, listening, hearing, speaking } = useVoice()
@@ -66,12 +69,12 @@ export function useReadAloud(screen: ReadScreen) {
     const sayOne = (text: string, onStart?: () => void) =>
       new Promise<boolean>((resolve) => {
         let started = false
-        // The voice stalled (it started but never finished, or never started): stop it, and stop
-        // reading this screen aloud. Its words are all on the screen, and the customer carries on.
+        // A voice that never ends: stop it and move on (stallFor). A voice that is only slow is
+        // waited for, never given up on.
         const cap = window.setTimeout(() => {
           hush()
-          resolve(false)
-        }, capFor(text))
+          resolve(started)
+        }, stallFor(text))
         void speak(
           [text],
           () => {
@@ -109,7 +112,7 @@ export function useReadAloud(screen: ReadScreen) {
         for (const l of lines) {
           const heard = await sayOne(l.text, () => setLit(l.lit))
           if (!live()) return
-          // No voice just now: the screen shows it all.
+          // No voice at all just now (not hers, not the browser's): the screen shows it all.
           if (!heard) break
           spoke = true
         }

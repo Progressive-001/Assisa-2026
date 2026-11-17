@@ -13,8 +13,8 @@ import { styleFor } from './tone'
 import { canUse, playSpeech, prepareSpeech, probeVoice, voiceState, type Provider } from './tts/cloudTts'
 import { clipId } from './tts/clipId'
 import { isShipped } from './tts/shipped'
-import { stopPlayback } from './tts/player'
-import { canBrowserSpeak, freeVoiceSpeaking, speakFree, stopFreeVoice } from './tts/browserVoice'
+import { newSpeaker, pausePlayback, resumePlayback, stopPlayback, voiceBusy } from './tts/player'
+import { canBrowserSpeak, freeVoiceBusy, freeVoiceSpeaking, pauseFreeVoice, resumeFreeVoice, speakFree, stopFreeVoice } from './tts/browserVoice'
 import type { VoiceSettings } from './types'
 
 // One hook for the assistant's voice and ears.
@@ -33,6 +33,12 @@ export const UNDERSTANDING = 'Understanding…'
 const START_WAIT_MS = 20000
 /** About how many characters a second Assisa says (for how much audio to hold on a slow line). */
 const CHARS_PER_SECOND = 14
+/** The longest she waits for another part of the app to finish talking before she starts. */
+const OTHER_VOICE_MS = 30000
+/** Picking a line up after a dropped connection: this much of what was said is said again, so no
+ *  word is lost at the join. */
+const REWIND_S = 0.5
+const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
 /** Options for one message. `keep`: it holds no personal details, so its audio may be kept on this laptop.
  *  `names`: the customer's name, so the voice says it the Nigerian way. */
@@ -76,6 +82,8 @@ export function useVoice() {
   const [interim, setInterim] = useState('')
   const [error, setError] = useState<string | null>(null)
   const run = useRef(0) // bumps on every new speech or stop, so stale audio is ignored
+  // This voice's own name at the speaker: stopping it never stops another part of the app's voice.
+  const [me] = useState(newSpeaker)
   const pendingDone = useRef<(() => void) | null>(null) // the current speech's "finished" callback
   const stopEars = useRef<(() => void) | null>(null)
   /** The microphone opened to let the customer cut in while Assisa talks (listenAlong). */
@@ -83,14 +91,17 @@ export function useVoice() {
 
   const hush = useCallback(() => {
     run.current++
-    stopPlayback()
-    stopFreeVoice()
+    stopPlayback(me)
+    stopFreeVoice(me)
+    // Stopped while holding her breath: the speaker is free again.
+    resumePlayback()
+    resumeFreeVoice()
     setSpeaking(false)
     // Whoever was waiting for this speech to end gets told now, so nothing stays stuck.
     const done = pendingDone.current
     pendingDone.current = null
     done?.()
-  }, [])
+  }, [me])
 
   /** Speak one message. `onStart` fires when the voice begins; `onDone` when it ends, or at once if it can't speak. */
   const speak = useCallback(
@@ -118,17 +129,26 @@ export function useVoice() {
       if (!text) return finished()
       if (voiceState.get().configured === null) await probeVoice()
       if (run.current !== token) return
+      // One speaker for the whole page: while another part of the app is still talking (a screen being
+      // read, the conversation), wait for it to finish. Never talk over it, and never cut it off.
+      for (let waited = 0; (voiceBusy(me) || freeVoiceBusy(me)) && waited < OTHER_VOICE_MS; waited += 100) {
+        await sleep(100)
+        if (run.current !== token) return
+      }
       const settings = getVoiceSettings()
       const said = speakable(text)
 
       // The free voice: the browser's own. It plays outside this page, where the microphone's echo
       // cancelling can't take it out, so the customer can't cut in on it: listening waits until she
       // has finished her line.
-      const free = async () => {
-        if (!canBrowserSpeak) return finished() // shown as text only
+      // True: it said the line (or was stopped). False: this browser has no voice that can say it.
+      const free = async (): Promise<boolean> => {
+        if (!canBrowserSpeak) return false
         if (alongEars.current && alongEars.current === stopEars.current) stopEars.current()
-        const result = await speakFree(said, () => run.current === token, begin)
+        const result = await speakFree(said, () => run.current === token, begin, me)
+        if (result === 'failed') return false
         if (result !== 'stopped') finished()
+        return true
       }
 
       // The chosen voice, or the other cloud voice if only that one can speak now.
@@ -139,23 +159,57 @@ export function useVoice() {
       // (the welcome) is still said in her own voice, from its file.
       if (!provider && options.keep && (await isShipped(clipId(SHIPPED_IN, voiceFor(settings, SHIPPED_IN), styleFor(text), pronounce, language, said)))) provider = SHIPPED_IN
       if (run.current !== token) return
-      if (!provider) return free()
+      if (!provider) {
+        // No voice at all: shown as text only.
+        if (!(await free())) finished()
+        return
+      }
       const voice = provider
 
       // One clip per message, so the voice can carry its feeling across the whole message.
       const get = () => prepareSpeech(voice, said, styleFor(text), voiceFor(settings, voice), !!options.keep, pronounce, language)
-      const play = () => playSpeech(get(), () => run.current === token, begin, START_WAIT_MS, said.length / CHARS_PER_SECOND)
-      let result = await play()
-      // A dropped connection: try once more, then hand the line to the free voice (never skip a line lightly).
-      if (result === 'failed' && run.current === token && !started && canUse(voice)) result = await play()
-      if (result === 'failed' && run.current === token && !started) return free()
+      const play = async (from = 0) => {
+        const clip = get()
+        const result = await playSpeech(clip, () => run.current === token, begin, START_WAIT_MS, said.length / CHARS_PER_SECOND, { owner: me, from })
+        return { result, played: clip.played ?? 0 }
+      }
+      let { result, played } = await play()
+      // A line is never skipped lightly. It didn't come (slow, or the connection dropped) before she
+      // began: ask again. It was cut after she began: pick it up from where it stopped.
+      for (let tries = 0; tries < 2 && run.current === token; tries++) {
+        if (result === 'cut') ({ result, played } = await play(Math.max(0, played - REWIND_S)))
+        else if (result === 'failed' && !started && canUse(voice)) ({ result, played } = await play())
+        else break
+      }
+      // Still nothing from this voice (or the browser is holding its sound): the free voice says it.
+      if ((result === 'failed' || result === 'slow' || result === 'held') && run.current === token && !started) {
+        if (await free()) return
+        // The browser has no voice either. Hers was only slow: wait for it, rather than leave the line unsaid.
+        if (result === 'slow' && run.current === token) ({ result } = await play())
+      }
       if (result !== 'stopped') finished()
     },
-    [hush],
+    [hush, me],
   )
 
+  /** Hold her breath exactly where she is (a voice started, and it isn't known yet whether it was the
+   *  customer): nothing of the line is lost. `resume` carries on from the same word. */
+  const pause = useCallback(() => {
+    pausePlayback()
+    pauseFreeVoice()
+    setSpeaking(false)
+  }, [])
+  const resume = useCallback(() => {
+    resumePlayback()
+    resumeFreeVoice()
+    if (pendingDone.current) setSpeaking(true)
+  }, [])
+
   /** Start preparing a message's audio before it is spoken, so it plays sooner. */
-  const prepare = useCallback((text: string, options: SpeakOptions = {}) => {
+  const prepare = useCallback(async (text: string, options: SpeakOptions = {}) => {
+    // Not known yet which voices are set up (the first screen): find out, so the lines are on their
+    // way before she needs them, also on a slow connection.
+    if (voiceState.get().configured === null) await probeVoice()
     const settings = getVoiceSettings()
     if (!canUse(settings.provider)) return
     prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []), options.language === 'pcm' ? 'pcm' : '')
@@ -338,14 +392,15 @@ export function useVoice() {
   useEffect(
     () => () => {
       run.current++
-      stopPlayback()
-      stopFreeVoice()
+      stopPlayback(me)
+      stopFreeVoice(me)
+      resumePlayback()
       stopEars.current?.()
     },
-    [],
+    [me],
   )
 
-  return { listening, speaking, hearing, interim, error, listen, listenAlong, earsOpen, stop, speak, hush, prepare }
+  return { listening, speaking, hearing, interim, error, listen, listenAlong, earsOpen, stop, speak, hush, pause, resume, prepare }
 }
 
 /** Check which voice services are set up, and start downloading private listening if chosen, as soon as staff sign in. */

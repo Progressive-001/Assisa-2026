@@ -71,8 +71,12 @@ let lastWord = 0
 setOutsideLevel(() => (talking ? 0.3 + 0.55 * Math.max(0, 1 - (performance.now() - lastWord) / 260) : 0))
 
 let speakingNow = false
+/** Who the free voice is speaking for (player.ts: one speaker, several parts of the app). */
+let speakingFor = 0
 /** The free voice is talking right now. */
 export const freeVoiceSpeaking = () => speakingNow
+/** The free voice is talking for someone else (not `owner`). */
+export const freeVoiceBusy = (owner: number) => speakingNow && speakingFor !== owner
 
 /** Say one piece; resolves true when it was said (or stopped), false when the browser couldn't say it. */
 function sayPiece(text: string, voice: SpeechSynthesisVoice | undefined, onStart: () => void): Promise<boolean> {
@@ -111,12 +115,13 @@ function sayPiece(text: string, voice: SpeechSynthesisVoice | undefined, onStart
 }
 
 /** Say a message with the free voice. `onStart` runs when the first word is heard. */
-export async function speakFree(text: string, isCurrent: () => boolean, onStart: () => void): Promise<'done' | 'stopped' | 'failed'> {
+export async function speakFree(text: string, isCurrent: () => boolean, onStart: () => void, owner = 0): Promise<'done' | 'stopped' | 'failed'> {
   if (!canBrowserSpeak) return 'failed'
   const voice = await freeVoice()
   if (!isCurrent()) return 'stopped'
   speechSynthesis.cancel()
   speakingNow = true
+  speakingFor = owner
   let started = false
   try {
     for (const piece of pieces(text)) {
@@ -135,9 +140,18 @@ export async function speakFree(text: string, isCurrent: () => boolean, onStart:
   }
 }
 
-/** Stop the free voice at once. */
-export function stopFreeVoice() {
+/** Stop the free voice at once. With an `owner`: only if it is speaking for them. */
+export function stopFreeVoice(owner?: number) {
   if (!canBrowserSpeak) return
+  if (owner !== undefined && speakingNow && speakingFor !== owner) return
   speechSynthesis.cancel()
   talking = false
+}
+
+/** Hold the free voice where it is, and carry on from there. */
+export function pauseFreeVoice() {
+  if (canBrowserSpeak && speakingNow) speechSynthesis.pause()
+}
+export function resumeFreeVoice() {
+  if (canBrowserSpeak) speechSynthesis.resume()
 }
