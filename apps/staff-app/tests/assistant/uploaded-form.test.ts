@@ -55,7 +55,7 @@ const GIVEN = {
 describe('starting another form', () => {
   it('goes from the name straight to the form’s first question: no story', () => {
     const turn = respond(request('name', {}), 'Ada Eze')
-    expect(turn.say.join(' ')).toContain('Let’s fill in your account opening form together.')
+    expect(turn.say.join(' ')).toContain('Let’s fill in your account opening form, one question at a time.')
     expect(turn.say.at(-1)).toBe('What is your date of birth?')
     expect(turn.phase).toBe('ask')
     expect(turn.asking).toEqual({ key: 'dateOfBirth', mode: 'ask' })
