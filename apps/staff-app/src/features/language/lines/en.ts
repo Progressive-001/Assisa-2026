@@ -84,7 +84,7 @@ export const EN = {
   // ── Asking ──────────────────────────────────────────────────────────
   /** The form's name in a sentence: "account opening form". */
   formTitle: (v: { name: string }) => `${v.name} form`,
-  letsFillIn: (v: { form: string }) => `Let’s fill in your ${v.form} together. I’ll ask one question at a time.`,
+  letsFillIn: (v: { form: string }) => `Let’s fill in your ${v.form}, one question at a time.`,
   whatIsThe: (v: { label: string }) => `What is the ${v.label}?`,
   thanks: 'Thank you.',
   okay: 'Okay.',
@@ -425,7 +425,7 @@ export const EN = {
   /** Design B (one conversation): the welcome is Assisa's own greeting, and she asks each choice. */
   kioskGood: (v: { partOfDay: 'morning' | 'afternoon' | 'evening' }) => `Good ${v.partOfDay}.`,
   kioskIAm: 'I’m Assisa.',
-  kioskFormHere: 'Here is your form. I’ll fill it in with you as we talk.',
+  kioskFormHere: 'Here is your form.',
   kioskFormBeside: 'It’s beside us, so you can watch it fill in.',
   kioskFormTapToSee: 'Tap “Form” at the top any time to see it fill in.',
   kioskSeeForm: 'See the whole form',
@@ -453,7 +453,6 @@ export const EN = {
   kioskReady: 'Thank you. Your form is ready.',
   kioskHidden: 'Your answers are hidden now',
   /** The conversation's start in Design B: she already said who she is at the welcome. */
-  kioskHelloAgain: (v: { form: string }) => `Let’s fill in your ${v.form} together.`,
   /** The last screen, both designs: one tap. */
   kioskEasy: 'How easy was this?',
   kioskEasyYes: 'Easy',
@@ -464,7 +463,6 @@ export const EN = {
    *  and starts, each button in its own language. */
   kioskStartIn: 'Start in English',
   /** Said once, in speaking mode: typing is always there too. */
-  kioskOrType: 'If you’d rather not speak out loud, just type your answers.',
   /** Before the last choice, said aloud: "…, or a debit card". */
   kioskOr: 'or',
   kioskSayIt: 'You can say your choice, or tap it.',
@@ -493,12 +491,12 @@ export const EN = {
   demoOwnSub: 'Any money problem, with made-up details',
   demoOwnWords: ['own', 'words', 'myself', 'mine', 'else'],
   demoYourSituation: 'Here is your situation.',
-  demoTapHint: 'When I ask for a detail, a made-up one is under our chat to tap.',
+  demoTapHint: 'Tap the made-up answers under our chat.',
   demoOwnSaid: 'Tell me about any money problem, in your own words. Please use made-up details only, never your real ones.',
   // The bank's own forms (the ones staff uploaded), beside the made-up situations.
   demoFormUploaded: (v: { questions: number }) => `The bank’s form · ${v.questions} questions`,
   demoFormExample: (v: { questions: number }) => `Example form · ${v.questions} questions`,
-  demoFormSaid: 'This is one of the bank’s own forms. The bank uploads it once, then I fill it in with anyone, just by talking.',
+  demoFormSaid: 'This is one of the bank’s own forms.',
   demoNoticeForm: 'This is a demo, so nothing you typed is kept.',
   // The demo's welcome, said aloud (a real kiosk says nothing until someone starts).
   demoWelcomeSaid: 'This is a demo of the kiosk in a bank branch. Tap Start to begin.',

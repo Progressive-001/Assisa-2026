@@ -361,13 +361,83 @@ button.cf-tick:hover i {
   height: 100%;
   display: block;
 }
+/* A page whose picture is on its way: the shape of a form, soft and out of focus, with the loader
+   over it near the top (where a short preview of the page shows too). Never a blank sheet. */
 .rf-loading {
   position: absolute;
   inset: 0;
+}
+.rf-sketch {
+  position: absolute;
+  inset: 0;
   display: grid;
-  place-items: center;
-  color: #666;
-  font-size: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 4.2cqw 5cqw;
+  padding: 7cqw 7cqw 0;
+  filter: blur(0.7cqw);
+}
+.rf-sketch i {
+  height: 4.4cqw;
+  border-radius: 0.8cqw;
+  background: linear-gradient(100deg, #e9ecf0 30%, #f6f7f9 50%, #e9ecf0 70%);
+  background-size: 300% 100%;
+  animation: rfSheen 1.6s ease-in-out infinite;
+}
+/* A heading, a line under it, then boxes two to a row, with a wide one now and then. */
+.rf-sketch i:nth-child(1) {
+  grid-column: 1 / -1;
+  width: 56%;
+  height: 5.6cqw;
+}
+.rf-sketch i:nth-child(2) {
+  grid-column: 1 / -1;
+  width: 34%;
+  height: 2.6cqw;
+  margin-bottom: 3cqw;
+}
+.rf-sketch i:nth-child(5),
+.rf-sketch i:nth-child(10) {
+  grid-column: 1 / -1;
+}
+.rf-wait {
+  position: absolute;
+  top: 17cqw;
+  left: 50%;
+  width: 7cqw;
+  height: 7cqw;
+  min-width: 22px;
+  min-height: 22px;
+  margin-left: -3.5cqw;
+  border-radius: 50%;
+  border: max(2px, 0.7cqw) solid rgb(8 9 10 / 0.14);
+  border-right-color: #08090a;
+  background: rgb(255 255 255 / 0.7);
+  animation: rfTurn 0.8s linear infinite;
+}
+@keyframes rfSheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes rfTurn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rf-sketch i,
+  .rf-wait {
+    animation: none;
+  }
+}
+@media print {
+  .rf-loading {
+    display: none;
+  }
 }
 .rf-ink {
   position: absolute;

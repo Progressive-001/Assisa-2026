@@ -456,7 +456,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       : asking
         ? { key: 'form', lang, say: [greeted ? '' : hello, T.kioskForm], choices: formChoices, after: [T.kioskFormSub, sayIt], onPick: (i) => pick(choices[i]) }
         : stage === 'thread' && form && !id
-          ? { key: `here-${form.id}-${scenario?.id ?? scenario}`, lang, say: [greeted ? '' : hello, ...situationSaid, T.kioskFormHere, formWhere], onDone: (spoke) => setExplained(spoke ? 'spoke' : 'silent') }
+          ? { key: `here-${form.id}-${scenario?.id ?? scenario}`, lang, say: [greeted ? '' : hello, ...situationSaid, T.kioskFormHere], onDone: (spoke) => setExplained(spoke ? 'spoke' : 'silent') }
           : stage === 'staff'
             ? { key: 'staff', lang, say: [T.kioskStaff], choices: staffChoices, after: [T.kioskStaffSub, sayIt], onPick: (i) => attend(staffList[i]?.name) }
             : stage === 'finish'
