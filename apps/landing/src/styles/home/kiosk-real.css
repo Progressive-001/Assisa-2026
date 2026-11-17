@@ -7097,6 +7097,114 @@
     box-shadow: none;
   }
 }
+
+/* ── The sheet itself ──────────────────────────────────────────────────────────
+ * The form the customer fills at the kiosk is a sheet of paper before it is anything else: it is
+ * read from a few feet away, in a bank, while a conversation happens beside it. Paper is not a white
+ * card: it has a colour of its own (never blue-white), a faint tooth in its surface, a printed edge
+ * that is not perfectly square, a shadow that says it is lying on something, and a little weight at
+ * one corner. All of it is static — none of it moves, so it reads as paper rather than as a panel
+ * that happens to be cream.
+ *
+ * Every answer already on the sheet is written on a printed line, not in a box: the lines are the
+ * printed guide the customer writes on, so the ink sits above the rule and the rule runs past the
+ * end of the writing, as on a real form. Boxes the customer fills in by hand stay empty and ruled.
+ */
+.sk-scope .cf {
+  --paper: #fbf8f1;
+  --paper-edge: #efe9dc;
+  --paper-ink: #1b1a17;
+  --paper-rule: #c9c3b4;
+  --paper-label: #6b6659;
+  /* The tooth of the paper: a paper-coloured grain, at a paper's own strength (very faint). */
+  background-image: radial-gradient(circle at 18% 12%, rgb(255 255 255 / 55%) 0 40%, transparent 41%), repeating-linear-gradient(0deg, rgb(102 92 70 / 2.2%) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgb(102 92 70 / 2%) 0 1px, transparent 1px 4px);
+  background-color: var(--paper);
+  color: var(--paper-ink);
+}
+/* Printed, and on a desk: a sheet has thickness, a shadow under it, and corners that are not the
+ * exact same shade. The dark edge is on one side only, as a light above and to the left would cast. */
+.sk-scope .cf-live {
+  border-radius: 2px;
+  border: 1px solid var(--paper-edge);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 80%) inset, 0 26px 44px -28px rgb(38 30 12 / 30%), 0 2px 4px rgb(38 30 12 / 9%);
+}
+.sk-scope .cf-live::after {
+  /* The fold: a hairline where the sheet was folded through the post, a third of the way down. */
+  content: "";
+  position: absolute;
+  inset: 33% 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(120 105 70 / 8%) 14%, rgb(120 105 70 / 8%) 86%, transparent);
+  pointer-events: none;
+}
+.sk-scope .cf {
+  position: relative;
+}
+.sk-scope .cf-head {
+  border-bottom-color: var(--paper-ink);
+}
+.sk-scope .cf-head h2 {
+  color: var(--paper-ink);
+  letter-spacing: -0.015em;
+}
+.sk-scope .cf-bank,
+.sk-scope .cf-sub,
+.sk-scope .cf-label,
+.sk-scope .cf-ref span,
+.sk-scope .cf-ref small {
+  color: var(--paper-label);
+}
+/* Section headings: printed bars, as on the bank's own stationery — flat, not pill-shaped. */
+.sk-scope .cf-section h3 {
+  color: var(--paper-ink);
+  background: rgb(27 26 23 / 7%);
+  border-left-color: var(--paper-ink);
+  border-radius: 1px;
+}
+/* The value of a box: writing on a printed line. */
+.sk-scope .cf-value {
+  border-bottom: 1px solid var(--paper-rule);
+  color: var(--paper-ink);
+  padding-bottom: 2px;
+}
+.sk-scope .cf-live .cf-value {
+  font-variant-numeric: tabular-nums;
+}
+/* A tick is a pen mark in a printed box, not a filled button. */
+.sk-scope .cf-tick i {
+  border: 1.4px solid #57524a;
+  border-radius: 1px;
+  background: #fffdf8;
+}
+.sk-scope .cf-tick.is-on {
+  font-weight: 590;
+}
+.sk-scope .cf-tick.is-on i {
+  background: #fffdf8;
+}
+.sk-scope .cf-tick.is-on i::after {
+  content: "✓";
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #17408b;
+  transform: rotate(-4deg);
+}
+/* Nothing on the sheet is blue-white: the ask and the shimmer sit on the paper, not over it. */
+.sk-scope .cf-box.is-asked {
+  background: rgb(2 184 204 / 9%);
+}
+.sk-scope .cf-box.is-check {
+  background: rgb(232 161 58 / 13%);
+}
+.sk-scope .cf-box.is-filling .cf-value {
+  background: linear-gradient(90deg, rgb(2 184 204 / 10%) 0%, rgb(2 184 204 / 3%) 45%, rgb(2 184 204 / 10%) 90%);
+  background-size: 200% 100%;
+}
+/* The printed footer, in small print along the bottom edge. */
+.sk-scope .cf-foot {
+  color: var(--paper-label);
+  border-top: 1px solid rgb(27 26 23 / 12%);
+}
 /* The bank complaint form, live on screen */
 /* ── Printable form (A4). Shown on screen only as a preview. ── */
 .sk-scope .print-root {
@@ -10868,6 +10976,21 @@
   font-weight: 510;
   overflow-wrap: anywhere;
 }
+/* "Show details": the summary on the card, and the whole of it when a visitor asks to read it. */
+.sk-scope .ge-details {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--color-accent);
+}
+.sk-scope .ge-words.is-open dl {
+  animation: geDetails 260ms ease both;
+}
+@keyframes geDetails {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
 
 /* What staff see (read-only, in the demo) */
 @container kiosk (max-width: 640px) {
@@ -13200,6 +13323,11 @@
 }
 .sk-scope .kiosk .ge-card h2 {
   color: var(--color-paper);
+}
+/* The card can grow taller than the frame it sits in (it opens out to the whole read-back): it
+   scrolls inside the frame, so nothing important — the buttons, "Show details" — falls off the edge. */
+.sk-scope .kiosk .ge-card {
+  max-height: min(calc(var(--sk-height) - 32px), calc(100% - 32px));
 }
 
 /* ── The bank's side: the console's colours ──────────────── */

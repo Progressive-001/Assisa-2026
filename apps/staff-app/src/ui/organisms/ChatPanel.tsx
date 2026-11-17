@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { formOf, isComplaint } from '../../data/forms'
-import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
+import { getVoiceSettings, setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { canListen, canSpeak, UNDERSTANDING, useVoice, type OnHeard } from '../../features/voice/useVoice'
 import { focusOn, forgetVoices } from '../../features/voice/focus/session'
 import VoiceAudition from './VoiceAudition'
@@ -43,8 +43,12 @@ let assisaDone = () => {}
 const assisaIdle = new Promise<void>((resolve) => {
   assisaDone = resolve
 })
-/** Seconds a line she has just said stays on screen before the demo answers it. */
-const READ_MS = 1400
+/**
+ * How long a line she has just said stays on screen before the demo answers it: the time a person
+ * takes to read it. Shorter when there is no voice at all (the demo on the website, its sound off),
+ * where nothing has to finish being spoken and the walkthrough already waits for each line.
+ */
+const readMs = () => (isSelfPlaying() && !getVoiceSettings().sound ? 700 : 1400)
 
 /** Wait for her turn to finish: her last line shown, and time enough to read it. */
 export function waitForAssisa(): Promise<void> {
@@ -55,7 +59,7 @@ export function waitForAssisa(): Promise<void> {
         // Only the wait that is still the latest one resolves the next caller.
         if (me === assisaDone) resolve()
         else waitForAssisa().then(resolve)
-      }, READ_MS)
+      }, readMs())
     })
   })
 }
@@ -378,7 +382,10 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           setTyping(true)
           const instant = reduceMotion()
           // A short "thinking" pause; a little longer for longer messages when there is no voice to pace them.
-          const pacing = soundRef.current ? 350 : Math.min(2200, 700 + next.text.length * 22)
+          // The website's demo has no voice to pace it, and its walkthrough already holds each line
+          // long enough to read: a shorter pause here keeps the whole run to a few minutes rather
+          // than the better part of one line at a time.
+          const pacing = soundRef.current ? 350 : noVoice ? Math.min(1100, 300 + next.text.length * 12) : Math.min(2200, 700 + next.text.length * 22)
           await sleep(instant || (!noVoice && next.id <= silentUpTo.current) ? 0 : pacing)
           if (!alive.current) break
           // Nothing more is said before this one: it is the last line of her turn, so it is the one that
@@ -386,7 +393,10 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           const lastOfTurn = !latest.current.chat.some((m) => m.from === 'assistant' && m.id > next.id)
           if (noVoice && lastOfTurn) {
             holding.current = next.id
-            const hold = Math.min(6000, 1500 + next.text.length * 45)
+            // On the website the walkthrough plays itself and a visitor is watching a demo, not
+            // listening to a person: each line still holds the screen long enough to read, but the
+            // run as a whole stays a few minutes rather than one long line after another.
+            const hold = selfPlaying ? Math.min(2200, 600 + next.text.length * 14) : Math.min(6000, 1100 + next.text.length * 38)
             await sleep(instant ? 0 : hold)
             holding.current = 0
             reveal(next.id)

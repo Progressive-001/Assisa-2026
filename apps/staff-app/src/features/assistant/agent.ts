@@ -1013,6 +1013,16 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           // They didn't understand, or it didn't work the first time: ask again in simpler words.
           // Don't repeat the same thing after that: offer the buttons and the staff member.
           const lost = LOST.test(t)
+          // Still nothing after asking twice: stop going round in circles on the same question and
+          // let it go to the counter. Without this the conversation had no way out of a question it
+          // could not read — the customer repeated themselves, and Assisa repeated that she was
+          // having trouble, for as long as they were willing to type (seen on the home address at
+          // /try, where a one-word answer never passes the bar and the question never moves on).
+          if (tries > 2) {
+            const skipped: ValueUpdate[] = [{ key: def.key, value: { value: '', source: 'customer', skipped: true, heard: text.trim().slice(0, 300) } }]
+            const next = nextStep(merge(request.values, skipped))
+            return { ...base, values: skipped, say: [...pre, def.options ? L.troubleTap : L.staffAddsMissing, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+          }
           const again =
             tries === 1 || lost
               ? `${lost ? L.putAnotherWay : L.didntGetThat} ${worded(def).simpler ?? worded(def).question ?? ''} ${worded(def).askFor ? '' : hint(def)}`

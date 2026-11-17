@@ -33,6 +33,21 @@
   font-weight: 510;
   overflow-wrap: anywhere;
 }
+/* "Show details": the summary on the card, and the whole of it when a visitor asks to read it. */
+.ge-details {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--color-accent);
+}
+.ge-words.is-open dl {
+  animation: geDetails 260ms ease both;
+}
+@keyframes geDetails {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
 
 /* What staff see (read-only, in the demo) */
 @media (max-width: 640px) {

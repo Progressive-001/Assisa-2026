@@ -523,6 +523,11 @@ a.kb-tool {
 .kiosk .ge-card h2 {
   color: var(--color-paper);
 }
+/* The card can grow taller than the frame it sits in (it opens out to the whole read-back): it
+   scrolls inside the frame, so nothing important — the buttons, "Show details" — falls off the edge. */
+.kiosk .ge-card {
+  max-height: min(calc(100vh - 32px), calc(100% - 32px));
+}
 
 /* ── The bank's side: the console's colours ──────────────── */
 .kd-bank {
