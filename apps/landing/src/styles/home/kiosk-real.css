@@ -94,7 +94,7 @@
   --cust-edge: 0 0 0 1px var(--cust-border), 0 1px 2px rgba(16, 20, 24, 0.05), 0 10px 28px -14px rgba(16, 20, 24, 0.18);
   --cust-edge-inset: inset 0 0 0 1px var(--cust-border);
 }
- /* Dark and light themes */
+/* Dark and light themes */
 .sk-scope * {
   box-sizing: border-box;
   margin: 0;
@@ -198,7 +198,7 @@
   transition-duration: 1ms;
   transition-behavior: allow-discrete;
 }
- /* Reset and text styles */
+/* Reset and text styles */
 /* Buttons */
 .sk-scope .primary {
   background: var(--color-acid-lime);
@@ -599,7 +599,7 @@
   top: 18px;
   right: 18px;
 }
- /* Buttons, sign-in, theme switch */
+/* Buttons, sign-in, theme switch */
 /* Shell: a slim rail of places on the left (a tab bar on a phone), a top bar, the page centred */
 /* The page as wide as the website's homepage (apps/landing .wrap): up to 1712px, edges that grow with the screen */
 .sk-scope .shell {
@@ -812,11 +812,11 @@
     padding-left: 5px;
   }
   .sk-scope .shell.is-wide .rail-nav,
-.sk-scope .shell.is-wide .rail-foot {
+  .sk-scope .shell.is-wide .rail-foot {
     align-items: stretch;
   }
   .sk-scope .shell.is-wide .rail-btn,
-.sk-scope .shell.is-wide .rail .new-req > button {
+  .sk-scope .shell.is-wide .rail .new-req > button {
     display: flex;
     align-items: center;
     justify-content: flex-start;
@@ -853,7 +853,7 @@
   }
   /* The names are there, so no tooltips */
   .sk-scope .shell.is-wide .rail-btn::after,
-.sk-scope .shell.is-wide .rail-save::after {
+  .sk-scope .shell.is-wide .rail-save::after {
     display: none;
   }
   .sk-scope .shell.is-wide .rail-toggle svg {
@@ -862,8 +862,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .rail-btn,
-.sk-scope .rail-btn::after,
-.sk-scope .rail-save::after {
+  .sk-scope .rail-btn::after,
+  .sk-scope .rail-save::after {
     transition: none;
   }
   .sk-scope .rail-save i {
@@ -1499,7 +1499,7 @@
   font-size: 13px;
   color: var(--color-fog);
 }
- /* Shell, panels, badges, table, inputs, alerts, request detail */
+/* Shell, panels, badges, table, inputs, alerts, request detail */
 /* Saved requests: the save line in the sidebar, the banner when they can't be saved, loading
    shimmer, example tags and a request's history */
 
@@ -1649,7 +1649,7 @@
 
 @container kiosk (max-width: 820px) {
   .sk-scope .save-bar,
-.sk-scope .out-warn {
+  .sk-scope .out-warn {
     padding-left: 18px;
     padding-right: 18px;
   }
@@ -1661,11 +1661,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .shimmer,
-.sk-scope .save-state i {
+  .sk-scope .save-state i {
     animation: none;
   }
 }
- /* Saving requests, loading shimmer, examples, a request's history */
+/* Saving requests, loading shimmer, examples, a request's history */
 /* Forms: upload a blank form and see every form; one form, checked and published.
    Inbox style: one surface with divided rows, quiet chips, amber for what waits, lime only on the
    one action. Also the new-request menu, and the real pages with their boxes. */
@@ -3075,9 +3075,9 @@
     padding: 13px 14px;
   }
   .sk-scope .fo-qs,
-.sk-scope .fo-st,
-.sk-scope .fo-when,
-.sk-scope .fo-name small {
+  .sk-scope .fo-st,
+  .sk-scope .fo-when,
+  .sk-scope .fo-name small {
     display: none;
   }
   .sk-scope .fo-line {
@@ -3155,14 +3155,14 @@
     padding: 14px;
   }
   .sk-scope .fu-promises li::after,
-.sk-scope .fq-chip[data-tip]::after {
+  .sk-scope .fq-chip[data-tip]::after {
     max-width: 220px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .fm-spinner,
-.sk-scope .fp-remove {
+  .sk-scope .fp-remove {
     animation: none;
   }
   .sk-scope .fm-scan-beam {
@@ -3173,14 +3173,14 @@
     animation: none;
   }
   .sk-scope .fu-mark,
-.sk-scope .fu-promises li::after,
-.sk-scope .fq-chip[data-tip]::after,
-.sk-scope .fq-edit-btn::after,
-.sk-scope .fp-icon-btn::after {
+  .sk-scope .fu-promises li::after,
+  .sk-scope .fq-chip[data-tip]::after,
+  .sk-scope .fq-edit-btn::after,
+  .sk-scope .fp-icon-btn::after {
     transition: none;
   }
 }
- /* Forms: upload a blank form, check it, publish */
+/* Forms: upload a blank form, check it, publish */
 /* The branch kiosk's forms at the desk: a kiosk form's two steps (check the ID, then print), and
    the "On duty / On a break" switch in the top bar.
    Waiting is amber, ready is lime, stopped is red: always with the word beside the colour. */
@@ -3446,8 +3446,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .duty,
-.sk-scope .duty-track,
-.sk-scope .duty-knob {
+  .sk-scope .duty-track,
+  .sk-scope .duty-knob {
     transition: none;
   }
 }
@@ -3495,7 +3495,7 @@
 .sk-scope .desk-body .case-panel {
   gap: 12px;
 }
- /* Kiosk forms at the desk: the two steps, On duty */
+/* Kiosk forms at the desk: the two steps, On duty */
 /* The dashboard, a command centre with a pulse: the greeting with who needs you, Assisa's live
    workspace (workspace.css), then Needs you and the day's log on the left, today's impact on the
    right (pulse.css). Lime is Assisa and the action that commits; amber is waiting. */
@@ -3989,17 +3989,17 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .nx-wait i,
-.sk-scope .nx-said {
+  .sk-scope .nx-said {
     animation: none;
   }
   .sk-scope .nx-row,
-.sk-scope .hero-chip::after,
-.sk-scope .run-ch::after,
-.sk-scope .trust-info::after,
-.sk-scope .nx-tipped::after,
-.sk-scope .nx-more-btn::after,
-.sk-scope .hc-toggle::after,
-.sk-scope .ring::after {
+  .sk-scope .hero-chip::after,
+  .sk-scope .run-ch::after,
+  .sk-scope .trust-info::after,
+  .sk-scope .nx-tipped::after,
+  .sk-scope .nx-more-btn::after,
+  .sk-scope .hc-toggle::after,
+  .sk-scope .ring::after {
     transition: none;
   }
 }
@@ -4046,7 +4046,7 @@
     display: none;
   }
   .sk-scope .nx-act button,
-.sk-scope .nx-tipped {
+  .sk-scope .nx-tipped {
     flex: 1;
     min-height: 44px;
   }
@@ -4061,12 +4061,12 @@
   }
   /* No hover on a phone: the words say enough */
   .sk-scope .hero-chip::after,
-.sk-scope .run-ch::after,
-.sk-scope .ring::after {
+  .sk-scope .run-ch::after,
+  .sk-scope .ring::after {
     display: none;
   }
 }
- /* The dashboard: the hero with Assisa live, Needs you, the layout */
+/* The dashboard: the hero with Assisa live, Needs you, the layout */
 /* Assisa's live workspace: her runs (each case she is working on, its steps, what she is doing and
    the call she is making, with a timer) beside a map of the bank's systems she asks. */
 
@@ -4646,9 +4646,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .ws-head h2.is-working > i::after,
-.sk-scope .run.is-running,
-.sk-scope .run-steps .is-current i::after,
-.sk-scope .sm-me.is-on .sm-halo {
+  .sk-scope .run.is-running,
+  .sk-scope .run-steps .is-current i::after,
+  .sk-scope .sm-me.is-on .sm-halo {
     animation: none;
   }
   .sk-scope .run-line {
@@ -4658,8 +4658,8 @@
     animation: none;
   }
   .sk-scope .run,
-.sk-scope .sm-link path,
-.sk-scope .sm-node rect {
+  .sk-scope .sm-link path,
+  .sk-scope .sm-node rect {
     transition: none;
   }
 }
@@ -4696,7 +4696,7 @@
     display: none;
   }
 }
- /* The dashboard: Assisa's live workspace, her runs and the bank's systems */
+/* The dashboard: Assisa's live workspace, her runs and the bank's systems */
 /* The dashboard's numbers and story: today's impact (the figure, the ring, the hour chart) and what
    Assisa did today. Chart marks follow the dataviz rules: bars at most 24px with a 4px rounded top,
    a 2px gap between stacked parts, hairline grid, a legend, a tooltip per hour, a table view. */
@@ -5328,9 +5328,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .ring-fill,
-.sk-scope .hc-col::before,
-.sk-scope .hc-stack,
-.sk-scope .hc-tip {
+  .sk-scope .hc-col::before,
+  .sk-scope .hc-stack,
+  .sk-scope .hc-tip {
     transition: none;
   }
 }
@@ -5347,7 +5347,7 @@
     width: 112px;
   }
   .sk-scope .ring svg,
-.sk-scope .ring-in {
+  .sk-scope .ring-in {
     width: 88px;
     height: 88px;
   }
@@ -5398,7 +5398,7 @@
     grid-area: time;
   }
 }
- /* The dashboard: today's impact, the hour chart, what Assisa did today */
+/* The dashboard: today's impact, the hour chart, what Assisa did today */
 /* ── Assisted request: conversation (customer, light) + staff panel (dark) ── */
 .sk-scope .sr-only {
   position: absolute;
@@ -5792,7 +5792,7 @@
     transform: scaleY(0.7);
   }
   .sk-scope .msg-avatar.is-talking,
-.sk-scope .msg-avatar.is-talking::after {
+  .sk-scope .msg-avatar.is-talking::after {
     animation: none;
   }
 }
@@ -6051,7 +6051,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .reveal-btn,
-.sk-scope .reveal-arc {
+  .sk-scope .reveal-arc {
     transition: none;
   }
 }
@@ -6447,8 +6447,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .turn-line.is-listening .tl-you,
-.sk-scope .mic-mute.is-pointed,
-.sk-scope .mic-tag {
+  .sk-scope .mic-mute.is-pointed,
+  .sk-scope .mic-tag {
     animation: none;
   }
 }
@@ -6633,7 +6633,7 @@
 .sk-scope .transcript .t-customer b {
   color: var(--color-paper);
 }
- /* The conversation and the staff panel */
+/* The conversation and the staff panel */
 /* ── The bank's complaint form (paper look). Live on screen, and the printout. ── */
 .sk-scope .cf {
   background: #fff;
@@ -7205,7 +7205,7 @@
   color: var(--paper-label);
   border-top: 1px solid rgb(27 26 23 / 12%);
 }
- /* The bank complaint form, live on screen */
+/* The bank complaint form, live on screen */
 /* ── Printable form (A4). Shown on screen only as a preview. ── */
 .sk-scope .print-root {
   display: none;
@@ -7229,7 +7229,7 @@
 }
 @media print {
   .sk-scope,
-.sk-scope {
+  .sk-scope {
     background: #fff;
     margin: 0;
   }
@@ -7279,7 +7279,7 @@
     grid-column: auto;
   }
 }
- /* The printable A4 form */
+/* The printable A4 form */
 /* Assisa's case, after the form: the customer's case card in the conversation (light, in both
    themes, like the read-back card) and the staff member's case panel (the console's own tokens).
    Calm and bank-grade: each step appears, turns gently while Assisa checks, then ticks. Good news is
@@ -7773,10 +7773,10 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .cc-step,
-.sk-scope .cc-txn,
-.sk-scope .cc-outcome,
-.sk-scope .cc-approved,
-.sk-scope .is-done > .cc-dot {
+  .sk-scope .cc-txn,
+  .sk-scope .cc-outcome,
+  .sk-scope .cc-approved,
+  .sk-scope .is-done > .cc-dot {
     animation: none;
   }
   .sk-scope .case-card:not(.is-settled) .cc-glyph::after {
@@ -7786,7 +7786,7 @@
   }
   /* Checking, without movement: a half-filled ring */
   .sk-scope .is-checking > .cc-dot i,
-.sk-scope .cc-orbit i {
+  .sk-scope .cc-orbit i {
     animation: none;
     border-right-color: var(--cust-text);
   }
@@ -8079,8 +8079,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .cp-check,
-.sk-scope .cp-check.is-checking .cp-dot,
-.sk-scope .cp-state.is-checking i {
+  .sk-scope .cp-check.is-checking .cp-dot,
+  .sk-scope .cp-state.is-checking i {
     animation: none;
   }
 }
@@ -8093,7 +8093,7 @@
     min-height: 44px;
   }
 }
- /* After the form: the customer's case card and the staff member's case panel */
+/* After the form: the customer's case card and the staff member's case panel */
 /* Approvals: the decision bar (request page, live screen, phone page), the phone approval page,
    the requests list's outcome, and folded sections. The dashboard's "Needs you" is in dashboard.css.
    Amber means "waiting for a person"; lime only on the moment of commitment. */
@@ -8322,8 +8322,8 @@
     justify-content: flex-start;
   }
   .sk-scope .db-actions .primary,
-.sk-scope .db-actions .secondary,
-.sk-scope .db-actions .ghost {
+  .sk-scope .db-actions .secondary,
+  .sk-scope .db-actions .ghost {
     flex: 1;
     min-height: 44px;
   }
@@ -8369,7 +8369,7 @@
     display: none;
   }
   .sk-scope .table td,
-.sk-scope .table th {
+  .sk-scope .table th {
     padding-left: 6px;
     padding-right: 6px;
   }
@@ -8642,7 +8642,7 @@
     animation: none;
   }
 }
- /* The decision bar, the phone approval page, folded sections */
+/* The decision bar, the phone approval page, folded sections */
 /* Responsive: wide screens keep the page centred; phones get a tab bar */
 @container kiosk (max-width: 1180px) {
   .sk-scope .assist {
@@ -8691,12 +8691,12 @@
     padding: 6px;
   }
   .sk-scope .rail-top,
-.sk-scope .rail-save,
-.sk-scope .rail-toggle {
+  .sk-scope .rail-save,
+  .sk-scope .rail-toggle {
     display: none;
   }
   .sk-scope .rail-nav,
-.sk-scope .rail-foot {
+  .sk-scope .rail-foot {
     flex: 3;
     flex-direction: row;
     justify-content: space-around;
@@ -8743,7 +8743,7 @@
     box-shadow: none;
   }
   .sk-scope .rail-new:hover:not(:disabled),
-.sk-scope .rail-new[aria-expanded="true"] {
+  .sk-scope .rail-new[aria-expanded="true"] {
     background: var(--accent-tint);
     box-shadow: none;
   }
@@ -8815,7 +8815,7 @@
   color: var(--ink-amber-soft);
   font-weight: 590;
 }
- /* Smaller screens: the rail becomes a tab bar on a phone */
+/* Smaller screens: the rail becomes a tab bar on a phone */
 /* The arrow in buttons and links (as on the public site): sized to the text, nudges right on hover */
 .sk-scope .arrow-icon {
   display: inline-block;
@@ -9030,7 +9030,7 @@
   font-size: 13px;
   color: var(--cust-text-secondary);
 }
- /* Button arrows and Compare voices */
+/* Button arrows and Compare voices */
 /* The requests list, as an inbox: led by the customer, one chip each, light rows with dividers.
    The views (Needs you, Solved, With a team, All, More) and the search sit above it. */
 
@@ -9480,11 +9480,11 @@
     padding: 12px 8px;
   }
   .sk-scope .ib-what,
-.sk-scope .ib-amount,
-.sk-scope .ib-ticket,
-.sk-scope .ib-staff,
-.sk-scope .ib-time,
-.sk-scope .ib-name small {
+  .sk-scope .ib-amount,
+  .sk-scope .ib-ticket,
+  .sk-scope .ib-staff,
+  .sk-scope .ib-time,
+  .sk-scope .ib-name small {
     display: none;
   }
   .sk-scope .ib-line {
@@ -9498,7 +9498,7 @@
     text-overflow: ellipsis;
   }
   .sk-scope .ib-row.is-loading .ib-what,
-.sk-scope .ib-row.is-loading .ib-amount {
+  .sk-scope .ib-row.is-loading .ib-amount {
     display: none;
   }
 }
@@ -9521,7 +9521,7 @@
     animation: none;
   }
 }
- /* The requests list: led by the customer, its views and search */
+/* The requests list: led by the customer, its views and search */
 /* A request's own page: the customer's name as the title, the decision pinned at the top, the case
    as a story with its details, the checks beside it, and the record folded away. Also the decision
    bar's calmer look, the desk's two steps and the list of details. */
@@ -10216,7 +10216,7 @@
     animation: none;
   }
 }
- /* A request's page, the decision bar's look, the desk's steps, its details */
+/* A request's page, the decision bar's look, the desk's steps, its details */
 /* ── Guest mode ("Try the demo") ──────────────────────────────────────
    A welcome, then the chat with the bank's form beside it, filling in as they answer, then "Plan a trial".
    Dark page (staff side) around the light customer chat, like the real product. */
@@ -10501,7 +10501,7 @@
   font-size: 12px;
   color: var(--color-fog);
 }
- /* Demo top bar, chat beside the form, end of demo */
+/* Demo top bar, chat beside the form, end of demo */
 /* Welcome: three quick choices, one question at a time. On a wide screen, "Your demo" sits
    beside them: each pick, and a still picture of what Assisa does. */
 /* Kept at the top (not centred), so it doesn't jump as each step changes height. */
@@ -10775,7 +10775,7 @@
   text-align: center;
   margin-top: -2px;
 }
- /* Welcome, Plan a trial, dropdowns */
+/* Welcome, Plan a trial, dropdowns */
 /* Smaller screens: the progress moves under the top bar; chat and form become tabs */
 @container kiosk (max-width: 900px) {
   .sk-scope .guest {
@@ -10788,7 +10788,7 @@
   }
   /* Phones: a shorter situation card, so the chat is reached sooner. */
   .sk-scope .onboard-wrap,
-.sk-scope .ob-row {
+  .sk-scope .ob-row {
     grid-template-columns: 1fr;
   }
   .sk-scope .guest-center {
@@ -10824,11 +10824,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .cf-live .cf-pop,
-.sk-scope .ge-overlay,
-.sk-scope .ge-card,
-.sk-scope .cf-box.is-filling .cf-value,
-.sk-scope .cf-box.is-filling .cf-ticks,
-.sk-scope .msg-live.is-reading {
+  .sk-scope .ge-overlay,
+  .sk-scope .ge-card,
+  .sk-scope .cf-box.is-filling .cf-value,
+  .sk-scope .cf-box.is-filling .cf-ticks,
+  .sk-scope .msg-live.is-reading {
     animation: none;
   }
   .sk-scope .ge-check svg {
@@ -10836,7 +10836,7 @@
     stroke-dashoffset: 0;
   }
   .sk-scope .choice,
-.sk-scope .choice .arrow-icon {
+  .sk-scope .choice .arrow-icon {
     transition: none;
   }
 }
@@ -10933,14 +10933,14 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .scroll-rail,
-.sk-scope .scroll-thumb {
+  .sk-scope .scroll-thumb {
     transition: none;
   }
 }
 
 /* Desktop: the demo fits the screen (no page scrollbar); the conversation and the form column
    scroll inside it. Short or narrow screens keep the normal page scroll. */
- /* Phones, scroll rails, desktop fit */
+/* Phones, scroll rails, desktop fit */
 /* Beside the chat: the form, or what staff see */
 
 /* Tap-to-try: the try-saying line and the detail Assisa is asking for become buttons */
@@ -11029,7 +11029,7 @@
   font-size: 13px;
   color: var(--ink-red);
 }
- /* Form side, tap-to-try, what staff see, staff passcode */
+/* Form side, tap-to-try, what staff see, staff passcode */
 /* Feedback after the demo: one question first, the rest opens once it is answered */
 .sk-scope .fb {
   width: 100%;
@@ -11257,7 +11257,7 @@
     stroke-dashoffset: 0;
   }
 }
- /* Feedback after the demo */
+/* Feedback after the demo */
 /* The branch kiosk: a tablet on the wall of the banking hall, used by customers on their own.
    Light and large (customer Mode B). Full screen; nothing of a customer left on screen after they
    finish. Here: its frame (the top bar, the screen under it), and the staff's cards to start and
@@ -11431,7 +11431,7 @@
   color: #a3261b;
   font-size: 15px;
 }
- /* The branch kiosk: customers on their own */
+/* The branch kiosk: customers on their own */
 /* The branch kiosk, Design B (one conversation): no separate screens. Assisa's hello, set large, is
    the welcome; each choice is her question with big answers under it; the customer's answers stay as
    their replies; the bank's form fills in beside the thread. A thin line on the left joins all of
@@ -12556,8 +12556,8 @@
     font-size: 15.5px;
   }
   .sk-scope .kb-tiles,
-.sk-scope .kb-ref,
-.sk-scope .kb-finish .kiosk-rating {
+  .sk-scope .kb-ref,
+  .sk-scope .kb-finish .kiosk-rating {
     margin-left: 0;
   }
   .sk-scope .kb-tile {
@@ -12619,9 +12619,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .kb *,
-.sk-scope .kb *::before,
-.sk-scope .kb *::after,
-.sk-scope .kiosk-cleared {
+  .sk-scope .kb *::before,
+  .sk-scope .kb *::after,
+  .sk-scope .kiosk-cleared {
     animation: none !important;
     transition: none !important;
   }
@@ -12762,7 +12762,7 @@
     opacity: 0;
   }
 }
- /* The kiosk's conversation (Design B), and the rating */
+/* The kiosk's conversation (Design B), and the rating */
 /* The kiosk: one tap to start (in English or Pidgin), and Assisa reading each screen aloud. The
    choice she is saying lights up as she says it. Also here: the sound button in the top bar. */
 
@@ -12947,7 +12947,7 @@
     transition: none;
   }
 }
- /* The kiosk's one-tap start, and Assisa reading each screen aloud */
+/* The kiosk's one-tap start, and Assisa reading each screen aloud */
 /* "Try the demo": the branch kiosk (Design B) in demo mode. The customer's side stays the kiosk's
    light paper; the bank's side ("You're the bank's staff member now") is in the console's own theme
    tokens, dark or light, so it is plainly the other side of the counter. */
@@ -13883,7 +13883,7 @@
     display: none;
   }
   .sk-scope .kd-handoff,
-.sk-scope .kd-endbar {
+  .sk-scope .kd-endbar {
     grid-template-columns: auto minmax(0, 1fr);
     padding: 14px;
   }
@@ -13936,7 +13936,7 @@
     margin-top: 0;
   }
   .sk-scope .kd-verify,
-.sk-scope .kd-back {
+  .sk-scope .kd-back {
     justify-self: stretch;
     justify-content: center;
   }
@@ -13957,7 +13957,7 @@
     display: none;
   }
   .sk-scope .kd-card-details,
-.sk-scope .kd-strip-all {
+  .sk-scope .kd-strip-all {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -13967,13 +13967,13 @@
     display: none;
   }
   .sk-scope .kd-bank,
-.sk-scope .kd-bank *,
-.sk-scope .kb-body.kd-returned {
+  .sk-scope .kd-bank *,
+  .sk-scope .kb-body.kd-returned {
     animation: none !important;
     transition: none !important;
   }
 }
- /* "Try the demo": the kiosk in demo mode, and the bank's side */
+/* "Try the demo": the kiosk in demo mode, and the bank's side */
 /* The kiosk's welcome (Design B, and "Try the demo"): Assisa's hello on one side, and beside it a
    picture of what happens here: a customer says an answer, and it is written in its box on the
    bank's paper form. One column on a phone (no picture); the picture under the hello on a tall
@@ -14642,10 +14642,10 @@
 /* Reduced motion: the form already filled in, and still. */
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .kw-ink,
-.sk-scope .kw-i4,
-.sk-scope .kw-ready,
-.sk-scope .kw-b,
-.sk-scope .kw-bars i {
+  .sk-scope .kw-i4,
+  .sk-scope .kw-ready,
+  .sk-scope .kw-b,
+  .sk-scope .kw-bars i {
     animation: none;
   }
   .sk-scope .kw-b4 {
@@ -14658,5 +14658,4 @@
     transform: scaleY(0.7);
   }
 }
- /* The kiosk's welcome: her hello, and the form filling in beside it */
-
+/* The kiosk's welcome: her hello, and the form filling in beside it */
