@@ -18,6 +18,7 @@ import { ANYONE_WORDS, COMPLAINT_WORDS } from '../../features/kiosk/spokenChoice
 import { useReadAloud, type ReadScreen } from '../../features/kiosk/useReadAloud'
 import { linesFor, type Language } from '../../features/language/lines'
 import { soundAllowed } from '../../features/voice/tts/player'
+import { useVoiceSettings } from '../../features/voice/settings'
 import { canListen } from '../../features/voice/useVoice'
 import { useDialogFocus } from '../../lib/dialogFocus'
 import type { AssistedRequest, Workflow } from '../../types'
@@ -28,6 +29,7 @@ import { DetailsButton, DetailStrip, SituationCard } from '../molecules/DemoSitu
 import KioskForm from '../molecules/KioskForm'
 import KioskRating from '../molecules/KioskRating'
 import KioskSound from '../molecules/KioskSound'
+import KioskMenu from '../molecules/KioskMenu'
 import KioskWelcomeArt from '../molecules/KioskWelcomeArt'
 import ChatPanel, { type Outbox } from '../organisms/ChatPanel'
 import { welcomeSaid } from '../../features/kiosk/welcomeSaid'
@@ -432,6 +434,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
               ? { key: 'finish', lang, say: [request?.caseFile ? (assigned ? T.kioskCaseSaid({ staff: assigned }) : T.kioskCaseSaidDesk) : assigned ? T.kioskRefSaid({ staff: assigned }) : T.kioskRefSaidDesk, T.kioskEasy], choices: RATINGS.map((r) => ({ label: { easy: T.kioskEasyYes, okay: T.kioskEasyOkay, hard: T.kioskEasyHard }[r] })) }
               : undefined
   const reader = useReadAloud(now ?? { lang, say: [] })
+  const { sound } = useVoiceSettings()
 
   /** The demo: behind the counter, as the bank's staff member. What she said so far was heard. */
   const quiet = reader.quiet
@@ -642,6 +645,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
             {stage === 'welcome' && <Now />}
             {stage !== 'welcome' && native && <span className="kiosk-lang">{native}</span>}
             {stage !== 'welcome' && <KioskSound lang={lang} />}
+            {/* Which voice, and how she understands: there for the whole visit, the form included. */}
+            {stage !== 'welcome' && <KioskMenu lang={lang} sound={sound} />}
             {stage === 'thread' && form && !wide && (
               <button type="button" className={`kb-tool kb-form-tool${formOpen ? ' is-on' : ''}`} aria-pressed={formOpen} onClick={() => setFormOpen((o) => !o)} title={T.kioskFormTip} data-tip={T.kioskFormTip}>
                 <Svg>{Icon.form}</Svg>
