@@ -31,7 +31,7 @@ const { FakeLenis, made } = vi.hoisted(() => {
 })
 vi.mock('lenis', () => ({ default: FakeLenis }))
 
-import { getLenis, initSmoothScroll, scrollToTop, startScroll, stopScroll } from '../../src/lib/smoothScroll'
+import { getLenis, glideWithin, initSmoothScroll, scrollToTop, startScroll, stopScroll } from '../../src/lib/smoothScroll'
 
 // A stand-in for the browser's reduced-motion setting, which the test can flip.
 function motionSetting(reduce: boolean) {
@@ -173,5 +173,79 @@ describe('inner scrollers keep native scrolling', () => {
     const atBottom = { overflowY: 'auto', scrollHeight: 900, clientHeight: 300, scrollTop: 600 }
     expect(nested(atBottom)).toBe(false)
     expect(nested({ ...atBottom, overscroll: 'contain' })).toBe(true)
+  })
+})
+
+// An element that scrolls, driven by hand: the glide sets `scrollTop`, a frame at a time.
+function scroller(scrollHeight = 1200, clientHeight = 600, scrollTop = 0) {
+  const el = { scrollTop, scrollHeight, clientHeight }
+  return el as unknown as HTMLElement
+}
+
+describe('gliding inside a list', () => {
+  // A frame clock the test controls, so a 1.6 s glide runs in a few lines.
+  let now = 0
+  let pending: ((t: number) => void)[] = []
+  beforeEach(() => {
+    now = 0
+    pending = []
+    vi.stubGlobal('performance', { now: () => now })
+    vi.stubGlobal('requestAnimationFrame', (fn: (t: number) => void) => {
+      pending.push(fn)
+      return pending.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  /** Runs the frames queued so far, advancing the clock by `step` each. */
+  function frames(count: number, step = 16) {
+    for (let i = 0; i < count; i++) {
+      now += step
+      const due = pending
+      pending = []
+      due.forEach((fn) => fn(now))
+    }
+  }
+
+  it('travels to the end over many frames rather than all at once', () => {
+    start(false)
+    const el = scroller()
+    glideWithin(el as HTMLElement, 600, { ms: 1600 })
+    frames(10)
+    const partway = el.scrollTop
+    expect(partway).toBeGreaterThan(0)
+    expect(partway).toBeLessThan(600)
+    frames(120)
+    expect(el.scrollTop).toBe(600)
+  })
+
+  it('clamps to what the list can actually scroll', () => {
+    start(false)
+    const el = scroller(1200, 600)
+    glideWithin(el as HTMLElement, 5000, { ms: 400 })
+    frames(40)
+    expect(el.scrollTop).toBe(600)
+  })
+
+  it('jumps when the visitor asks for reduced motion', () => {
+    start(true)
+    const el = scroller()
+    glideWithin(el as HTMLElement, 600, { ms: 1600 })
+    expect(el.scrollTop).toBe(600)
+    expect(pending).toHaveLength(0)
+  })
+
+  it('stops when a hand takes over the list, rather than dragging it back', () => {
+    start(false)
+    const el = scroller()
+    glideWithin(el as HTMLElement, 600, { ms: 1600 })
+    frames(4)
+    // The visitor scrolls: the next frame finds the list somewhere the glide did not put it.
+    el.scrollTop = 5
+    frames(1)
+    const where = el.scrollTop
+    frames(60)
+    expect(el.scrollTop).toBe(where)
   })
 })

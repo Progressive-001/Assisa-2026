@@ -109,6 +109,50 @@ export function scrollToTarget(target: HTMLElement | number, { offset = 0, immed
   run(10)
 }
 
+// Glides running on each inner scroller (the chat, the form column), so a new one can take over.
+const glides = new WeakMap<Element, number>()
+
+/** The slowest this will move while travelling; longer distances take longer, up to the cap. */
+const GLIDE_MS_PER_PX = 0.55
+const GLIDE_MS_MAX = 1800
+
+/**
+ * Glides an element's own scrolling to a position — the chat, the form column, not the page — so a
+ * long jump is followed by the eye rather than lost in a blink. Jumps when motion is reduced, and
+ * hands over from a glide already running on the same element.
+ */
+export function glideWithin(el: HTMLElement, to: number, { ms }: { ms?: number } = {}) {
+  const running = glides.get(el)
+  if (running !== undefined) cancelAnimationFrame(running)
+  const max = Math.max(0, el.scrollHeight - el.clientHeight)
+  const start = el.scrollTop
+  const end = Math.max(0, Math.min(max, to))
+  const distance = Math.abs(end - start)
+  if (reducedMotion() || distance < 2) {
+    el.scrollTop = end
+    return
+  }
+  const duration = ms ?? Math.min(GLIDE_MS_MAX, 260 + distance * GLIDE_MS_PER_PX)
+  const begun = performance.now()
+  let placed = start
+  const tick = (now: number) => {
+    // A hand on the wheel (or the scrollbar) takes over the moment it moves the list itself: the
+    // glide stops there rather than dragging the view back to where it was going.
+    if (Math.abs(el.scrollTop - placed) > 3) {
+      glides.delete(el)
+      return
+    }
+    const t = Math.min(1, (now - begun) / duration)
+    // Eased at both ends: it sets off gently and settles rather than stopping dead.
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+    placed = start + (end - start) * eased
+    el.scrollTop = placed
+    if (t < 1) glides.set(el, requestAnimationFrame(tick))
+    else glides.delete(el)
+  }
+  glides.set(el, requestAnimationFrame(tick))
+}
+
 /** Back to the top of the page: a jump by default (a new page), or a glide. */
 export function scrollToTop({ immediate = true }: { immediate?: boolean } = {}) {
   scrollToTarget(0, { immediate })
