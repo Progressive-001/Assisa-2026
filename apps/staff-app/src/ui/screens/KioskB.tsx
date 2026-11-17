@@ -121,7 +121,7 @@ function useCountdown(total: number, onEnd: () => void) {
 export type KioskDemo = { onGetStarted: (played?: string) => void }
 
 /** The demo turns to the bank's side by itself after this long, once a refund waits for a person. */
-const TURN_S = 8
+const TURN_S = 14
 
 export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void; onNext: (lang: Language) => void; demo?: KioskDemo }) {
   const { session, forms, requests, startKiosk, wipe, patch, say: sayTo } = useStore()
@@ -131,9 +131,12 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const [id, setId] = useState<string>()
   const [away, setAway] = useState(false)
   const [leaving, setLeaving] = useState(false)
-  // The form is shown beside the conversation, always, on a screen wide enough for both. `formOpen`
-  // only means anything when it cannot be: on a phone the form is a sheet, opened from the Form button.
-  const [formOpen, setFormOpen] = useState(false)
+  // The form is shown beside the conversation, always, on a screen wide enough for both. On a phone
+  // there is room for one at a time, so the screen follows the work instead of asking a visitor to
+  // press "Form" at the right moment: it turns to the paper while an answer is being written into it,
+  // and back to the conversation while she is talking. `pinned` is the Form button, held until the
+  // visitor closes it — a deliberate look at the whole sheet.
+  const [pinned, setPinned] = useState(false)
   const [sure, setSure] = useState(false)
   const [staffList, setStaffList] = useState<KioskStaff[]>([])
   // Assisa has said the form is here (aloud, or the sound is off), so the conversation starts.
@@ -143,6 +146,32 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const wide = useWide()
   const request = requests.find((r) => r.id === id)
   const T = linesFor(lang)
+  /*
+   * On a phone the screen turns to the paper when an answer lands in a box, and back to the
+   * conversation afterwards — so a visitor watches each answer go into its box, and never loses the
+   * chat to do it. What it watches is the boxes themselves: a
+   * value arriving (or being corrected) is the moment worth seeing. Keying it on `request.pending`
+   * would only fire while an AI call is in flight, which in practice mode never happens at all.
+   */
+  const [showPaper, setShowPaper] = useState(false)
+  const written = useRef<Record<string, string>>({})
+  useEffect(() => {
+    if (!request || !form) return
+    const now = Object.fromEntries(Object.entries(request.values).map(([k, v]) => [k, String(v?.value ?? '')]))
+    const before = written.current
+    const changed = Object.keys(now).filter((k) => now[k] && now[k] !== before[k])
+    written.current = now
+    if (!changed.length) return
+    setShowPaper(true)
+  }, [request?.version, request, form])
+  // Left on the paper long enough to see the value in its box, then back to what she is saying.
+  useEffect(() => {
+    if (!showPaper) return
+    const t = setTimeout(() => setShowPaper(false), 2600)
+    return () => clearTimeout(t)
+  }, [showPaper, request?.version])
+  // The sheet is what the screen shows: held open by the visitor, or turned to while writing.
+  const paperUp = pinned || showPaper
   // The demo: the complaint (with its made-up situations), and the bank's own forms: the ones staff
   // uploaded and published, or an example of one (features/guest/demoForms.ts).
   const demoForms = useDemoForms()
@@ -212,7 +241,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     setForm(undefined)
     setId(undefined)
     setAway(false)
-    setFormOpen(false)
+    setPinned(false)
     setSure(false)
     setExplained(undefined)
     setGreeted(false)
@@ -299,7 +328,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     if (id) return
     setGreeted(true)
     setExplained(undefined)
-    setFormOpen(false)
+    setPinned(false)
     setScenario(undefined)
   }
   /** Tap their answer: the question again (the demo with only the complaint: its situations). */
@@ -444,7 +473,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     setSeenUpTo(request.chat.at(-1)?.id ?? 0)
     setPlayed(true)
     setBankFor(need)
-    setFormOpen(false)
+    setPinned(false)
     setStage('bank')
   }, [request, need, quiet])
 
@@ -573,7 +602,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       <div className="kb-peek-page" aria-hidden="true" inert>
         <KioskForm form={form} />
       </div>
-      <button type="button" className="kb-peek-go" onClick={() => setFormOpen(true)}>
+      <button type="button" className="kb-peek-go" onClick={() => setPinned(true)}>
         <Svg>{Icon.form}</Svg>
         {T.kioskSeeForm}
       </button>
@@ -648,7 +677,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
             {/* Which voice, and how she understands: there for the whole visit, the form included. */}
             {stage !== 'welcome' && <KioskMenu lang={lang} sound={sound} />}
             {stage === 'thread' && form && !wide && (
-              <button type="button" className={`kb-tool kb-form-tool${formOpen ? ' is-on' : ''}`} aria-pressed={formOpen} onClick={() => setFormOpen((o) => !o)} title={T.kioskFormTip} data-tip={T.kioskFormTip}>
+              <button type="button" className={`kb-tool kb-form-tool${pinned ? ' is-on' : ''}`} aria-pressed={pinned} onClick={() => setPinned((p) => !p)} title={T.kioskFormTip} data-tip={T.kioskFormTip}>
                 <Svg>{Icon.form}</Svg>
                 <span>{T.kioskFormButton}</span>
               </button>
@@ -675,7 +704,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
         {stage === 'welcome' && <Welcome onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} />}
 
         {stage === 'thread' && !away && (
-          <div className={`kb-body${form ? ' has-form' : ''}${formOpen ? ' is-form-open' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
+          <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
             <div className="kb-thread">
               {request ? (
                 <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={demoHelp} tool={demoTool} footer={demoFoot} seenUpTo={seenUpTo} />
@@ -695,8 +724,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
                     <Svg>{Icon.form}</Svg>
                     {request ? T.kioskYourFormLive : T.kioskYourForm}
                   </span>
-                  {formOpen && (
-                    <button type="button" className="kb-tool" onClick={() => setFormOpen(false)}>
+                  {paperUp && (
+                    <button type="button" className="kb-tool" onClick={() => { setPinned(false); setShowPaper(false) }}>
                       <Svg>{Icon.close}</Svg>
                       <span>{T.kioskBackToChat}</span>
                     </button>
@@ -795,6 +824,8 @@ function DemoClock({ msLeft, limitMs, messagesLeft, started }: { msLeft: number;
 /** The case is ready: "Now see what the bank sees". A refund waiting for a person turns by itself. */
 function Handoff({ lang, need, again, onGo, onFinish }: { lang: Language; need: 'approve' | 'case' | 'form'; again: boolean; onGo: () => void; onFinish: () => void }) {
   const T = linesFor(lang)
+  // A person reads that line and takes in whose turn it is now: it was 8 seconds, which a slower
+  // reader barely got through before the screen changed under them. 14 gives time to read it twice.
   const auto = need === 'approve' && !again
   return (
     <div className={`kd-handoff is-${need}`} role="region" aria-label={T.demoToBank}>

@@ -1,8 +1,10 @@
+import { fillingKey } from '../../features/kiosk/filling'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { field, formOf, isComplaint } from '../../data/forms'
 import { display, needsCheck } from '../../features/request/fields'
 import { isKiosk } from '../../features/kiosk/kiosk'
 import { onScreen } from '../../features/kiosk/reveal'
+import { glideWithin } from '../../lib/smoothScroll'
 import { useRevealed } from '../../features/kiosk/useReveal'
 import { formatDateTime } from '../../lib/format'
 import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
@@ -45,8 +47,8 @@ export default function BankForm({ request, mode, onEdit }: Props) {
   const asked = request.phase === 'ask' ? request.asking?.key : undefined
   // While Assisa reads the customer's latest message, the box it's about to fill shimmers:
   // the box she asked about, the name, or the description while the customer tells what happened.
-  const next = request.phase === 'name' ? 'customerName' : request.phase === 'story' ? 'description' : undefined
-  const filling = live && request.pending ? (asked ?? next) : undefined
+  // (One definition, shared with the phone's turn to the paper: features/kiosk/filling.ts.)
+  const filling = live ? fillingKey(request) : undefined
   /*
    * Keep the box she is asking about in view. On the landing page the form is a panel the length of a
    * sheet of paper with only its first third on screen, so the box being filled could be well below the
@@ -68,6 +70,22 @@ export default function BankForm({ request, mode, onEdit }: Props) {
     if (!below && !above) return
     window_.scrollTo({ top: window_.scrollTop + (b.top - w.top) - w.height * 0.34, behavior: 'smooth' })
   }, [filling, asked, live])
+  /*
+   * "Show my details" is about the whole sheet, not one box: the customer asks to see the private
+   * values, and the sheet beside the card can be longer than the space it is drawn in. So when they
+   * ask, the form travels down its own window to the end — slowly, a little at a time, so the eye can
+   * follow the paper moving rather than find itself somewhere else. Once, per tap: it does not repeat
+   * while they stay revealed.
+   */
+  const wasRevealed = useRef(false)
+  useEffect(() => {
+    const askedToSee = revealed && !wasRevealed.current
+    wasRevealed.current = revealed
+    if (!askedToSee || !live || !guarded) return
+    const window_ = formRef.current?.closest<HTMLElement>('.kb-form-page')
+    if (!window_) return
+    glideWithin(window_, window_.scrollHeight - window_.clientHeight, { ms: 1600 })
+  }, [revealed, live, guarded])
   const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version
   const printed = [...request.audit].reverse().find((e) => e.action === 'Printed the form' || e.action === 'Reprinted the form')
 
