@@ -1,3 +1,4 @@
+import { fillingKey } from '../../features/kiosk/filling'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { field, formOf, isComplaint } from '../../data/forms'
 import { display, needsCheck } from '../../features/request/fields'
@@ -45,8 +46,8 @@ export default function BankForm({ request, mode, onEdit }: Props) {
   const asked = request.phase === 'ask' ? request.asking?.key : undefined
   // While Assisa reads the customer's latest message, the box it's about to fill shimmers:
   // the box she asked about, the name, or the description while the customer tells what happened.
-  const next = request.phase === 'name' ? 'customerName' : request.phase === 'story' ? 'description' : undefined
-  const filling = live && request.pending ? (asked ?? next) : undefined
+  // (One definition, shared with the phone's turn to the paper: features/kiosk/filling.ts.)
+  const filling = live ? fillingKey(request) : undefined
   /*
    * Keep the box she is asking about in view. On the landing page the form is a panel the length of a
    * sheet of paper with only its first third on screen, so the box being filled could be well below the

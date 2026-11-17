@@ -612,6 +612,14 @@ export default function KioskStage() {
           return
         }
         await act.wait(1200)
+        // Before saying it is all correct, open her details and let them be read: the card masks the
+        // phone, account number, email and address in a public hall, and a visitor should see that
+        // the customer can check hers — that is part of what the read-back is for. Then close them
+        // again (they are plainly temporary) and confirm.
+        if (play.button(/Show my details/)) {
+          await press(() => play.button(/Show my details/), 'show-my-details', { wait: 40, settle: 2600 })
+          if (play.button(/Hide my details/)) await press(() => play.button(/Hide my details/), 'hide-my-details', { wait: 30, settle: 900 })
+        }
         await choose(() => readback(), 'confirm', { settle: 800 })
         act.mark('handoff')
         cue('handoff')

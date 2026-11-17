@@ -1008,12 +1008,28 @@ button.kb-me:hover .kb-chg {
   .kb-body.has-form {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* The form waits behind the "Form" button when there is no room beside the conversation. It used
+     to be absolutely positioned over the thread whether or not the visitor had asked for it, so a
+     phone showed the paper only: the conversation was underneath it, unreachable, from the moment
+     the form existed. `formOpen` was in the markup but styled nowhere, which is why the button
+     appeared to do nothing. */
   .kb-form {
+    display: none;
+  }
+  /* Turned to the paper: while an answer is being written into it, or held there by the Form button.
+     It fades rather than slides, so the screen flips between the two like a page, not a shutter. */
+  .kb-body.is-form-open .kb-form {
     position: absolute;
     inset: 0;
     z-index: 4;
+    display: flex;
     border-left: 0;
-    animation-name: kbRise;
+    animation-name: kbFlip;
+    animation-duration: 160ms;
+  }
+  /* Held open by the visitor: the paper stays until they close it, and the chat waits behind it. */
+  .kb-body.is-pinned .kb-form {
+    animation: none;
   }
 }
 /*
@@ -1027,8 +1043,10 @@ button.kb-me:hover .kb-chg {
   .kb-body.has-form {
     grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr);
   }
-  /* There is land beside the paper here, so it never covers what she is saying. */
+  /* There is land beside the paper here, so it never covers what she is saying: shown beside the
+     conversation whether or not the Form button was pressed. */
   .kb-form {
+    display: flex;
     position: relative;
     inset: auto;
     z-index: auto;
@@ -1301,5 +1319,12 @@ button.kb-me:hover .kb-chg {
       transform: translateX(-50%) translateY(-8px);
       opacity: 0;
     }
+  }
+}
+
+/* A phone turning to the paper: quick enough to catch the value landing, soft enough not to flash. */
+@keyframes kbFlip {
+  from {
+    opacity: 0;
   }
 }
