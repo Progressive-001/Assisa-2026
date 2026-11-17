@@ -93,7 +93,7 @@ The thresholds (`SAME = 1.2`, `OTHER = 1.7`, `FAR_DB = 6`) were set from measure
 Also checked:
 - **In Chrome**, on the practice server (practice mode, no credit): the real microphone path opens at 16 kHz, learns the voice, recognises the customer, and leaves out a staff member farther away;
 - **in the staff console:** sign in, new request, "Speak", and the listening line shows;
-- **whole suite:** 187 tests, type check, lint and build all pass.
+- **whole suite:** tests (95 files, 1,059 of them at the last count), type check, lint and both builds pass.
 
 ### The rate the browser chooses (found in the field)
 
