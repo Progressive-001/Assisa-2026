@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import VoiceSettings from '../organisms/VoiceSettings'
 import { linesFor, type Language } from '../../features/language/lines'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
@@ -19,6 +20,9 @@ export default function KioskMenu({ lang, sound }: { lang: Language; sound: bool
   const [open, setOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const wrap = useRef<HTMLSpanElement>(null)
+  // The kiosk itself: the panel is drawn there, not inside this small inline wrap.
+  const [kioskRoot, setKioskRoot] = useState<HTMLElement | null>(null)
+  useEffect(() => setKioskRoot(wrap.current?.closest<HTMLElement>('.kiosk') ?? null), [])
   const settings = useVoiceSettings()
   const voice = useVoice()
   // "Hear a sample" says her line in whichever voice is chosen, so a visitor can pick by ear.
@@ -89,7 +93,10 @@ export default function KioskMenu({ lang, sound }: { lang: Language; sound: bool
         </div>
       )}
 
-      {picking && <VoiceSettings onPreview={preview} onClose={() => setPicking(false)} />}
+      {/* Kept out of the wrap: the wrap is an inline span sized to the button, and an absolutely
+          positioned panel inside it collapses to the button's own height. It is portalled into the
+          kiosk instead, which is what it should be measured against. */}
+      {picking && kioskRoot && createPortal(<VoiceSettings onPreview={preview} onClose={() => setPicking(false)} />, kioskRoot)}
     </span>
   )
 }
