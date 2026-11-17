@@ -39,6 +39,22 @@ export function DemoComplete({ request, finished, caseFile, details, messages, t
   const startRef = useRef<HTMLButtonElement>(null)
   // What Assisa took from the visitor's own words (private details masked, as in the read-back).
   const words = readbackCard(request.values, formOf(request)).filter((row) => row.display && request.values[row.key]?.source !== 'staff').slice(0, 8)
+  // The result card says what it has; "Show details" opens it, a few at a time, for a visitor who
+  // wants to read the whole of what Assisa took from their words rather than the summary of it.
+  const [allDetails, setAllDetails] = useState(false)
+  const cardRef = useRef<HTMLDivElement>(null)
+  const wordsRef = useRef<HTMLDivElement>(null)
+  // Opening them reads on down the card, the way a person would; closing them comes back up to the
+  // summary. The card is taller than the frame it sits in, so the rest is only there if it's scrolled to.
+  useEffect(() => {
+    const card = cardRef.current
+    const words = wordsRef.current
+    if (!card || !words) return
+    const box = card.getBoundingClientRect()
+    const row = words.getBoundingClientRect()
+    const to = allDetails ? row.bottom - box.bottom + 16 : row.top - box.top - 8
+    if (Math.abs(to) > 4) card.scrollBy({ top: to, behavior: 'smooth' })
+  }, [allDetails])
   useEffect(() => (showResult ? startRef : closeRef).current?.focus({ preventScroll: true }), [showResult])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -67,7 +83,7 @@ export function DemoComplete({ request, finished, caseFile, details, messages, t
   const ownForm = formName && finished ? `You answered by talking, and Assisa wrote each answer in its box on the bank’s own “${formName}” form, then checked it with you. A bank uploads any of its paper forms, and she fills them in the same way.${both}` : undefined
   return (
     <div className="ge-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ge-card" role="dialog" aria-modal="true" aria-labelledby="ge-title">
+      <div ref={cardRef} className="ge-card" role="dialog" aria-modal="true" aria-labelledby="ge-title">
         {!sentBefore && <p className="ge-step">Step 2 of 2</p>}
         <div className="ge-badge-row">
           <span className="ge-avatar">
@@ -105,11 +121,16 @@ export function DemoComplete({ request, finished, caseFile, details, messages, t
         {feedbackSent && !sentBefore && <p className="ge-thanks" role="status"><span aria-hidden="true">✓</span> Thanks for your feedback.</p>}
 
         {words.length > 0 && (
-          <div className="ge-words">
+          <div ref={wordsRef} className={`ge-words${allDetails ? ' is-open' : ''}`}>
             <p className="ge-words-k">From your own words, Assisa filled in</p>
             <dl>
-              {words.map((row) => <div key={row.key}><dt>{row.label}</dt><dd>{row.display}</dd></div>)}
+              {(allDetails ? words : words.slice(0, 4)).map((row) => <div key={row.key}><dt>{row.label}</dt><dd>{row.display}</dd></div>)}
             </dl>
+            {words.length > 4 && (
+              <button type="button" className="link ge-details" aria-expanded={allDetails} onClick={() => setAllDetails((open) => !open)}>
+                {allDetails ? 'Show less' : `Show details (${words.length})`}
+              </button>
+            )}
           </div>
         )}
 

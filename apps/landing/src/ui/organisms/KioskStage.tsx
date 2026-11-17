@@ -96,6 +96,10 @@ function reader(root: () => HTMLElement | null) {
     form() {
       return root()?.querySelector<HTMLElement>('.kb-form-page') ?? null
     },
+    /** The box on the form a detail is written in (the one she is asking about, or filling). */
+    box(key: string) {
+      return root()?.querySelector<HTMLElement>(`.kb-form-page [data-cf="${key}"]`) ?? null
+    },
   }
 }
 
@@ -455,6 +459,32 @@ export default function KioskStage() {
       }
 
       /**
+       * Read the sheet: the form is longer than the panel it sits in, and a visitor watching it fill
+       * in from the top would never see the lower half — the amount, what happened, what the customer
+       * wants — being written. So the walkthrough scrolls the form itself, as a person following the
+       * writing does: down the sheet to the box she is filling, and on to each new section as the
+       * conversation reaches it. The kiosk's own keep-in-view (BankForm) only nudges a box that is
+       * already out of the window; this is the deliberate read of the whole thing.
+       */
+      const readDownTo = async (key: string, name: string, opts: { wait?: number } = {}) => {
+        let box = play.box(key)
+        for (let i = 0; i < (opts.wait ?? 40) && !box; i++) {
+          await act.wait(150)
+          if (act.signal.aborted) return false
+          box = play.box(key)
+        }
+        const sheet = play.form()
+        if (!box || !sheet) return false
+        sheet.setAttribute('data-target', 'form-sheet')
+        box.setAttribute('data-target', name)
+        await bump()
+        await act.scroll('form-sheet', name, { offset: 90, duration: 1100 })
+        await act.wait(500)
+        await bump()
+        return true
+      }
+
+      /**
        * One visit, played for real. If any beat cannot be played, this throws (see `must`),
        * and the caller starts the visit again rather than leaving the demo standing still.
        */
@@ -491,6 +521,32 @@ export default function KioskStage() {
         // is what a person at the kiosk would see: her question, then the answer to it, then her next
         // question. Answering as soon as anything is on screen made her reply look faster than the
         // question it was answering.
+        /**
+         * Which box on the form she is on about now, read from the form itself: the panel marks the
+         * box she is asking about (`.is-asked`) and the one she is filling in (`.is-filling`). Nothing
+         * here keeps its own idea of where the conversation has got to — it looks at the screen.
+         */
+        const boxOn = (cls: string) => play.form()?.querySelector<HTMLElement>(`.cf-box.${cls}`)?.getAttribute('data-cf') ?? undefined
+        const askedBox = async () => {
+          for (let i = 0; i < 20; i++) {
+            const key = boxOn('is-asked') ?? boxOn('is-filling')
+            if (key) return key
+            await act.wait(150)
+            if (act.signal.aborted) return undefined
+          }
+          return undefined
+        }
+        /** The box just written in: the form pops the value it has just taken (`cf-pop`). */
+        const filledThisTurn = async () => {
+          for (let i = 0; i < 20; i++) {
+            const key = play.form()?.querySelector<HTMLElement>('.cf-pop')?.closest<HTMLElement>('[data-cf]')?.getAttribute('data-cf') ?? undefined
+            if (key) return key
+            await act.wait(150)
+            if (act.signal.aborted) return undefined
+          }
+          return undefined
+        }
+
         const readback = () => play.reply(/e correct|that.s correct|^Yes, that.s correct/)
         let answered = 0
         let last = ''
@@ -523,11 +579,17 @@ export default function KioskStage() {
             last = words
             await choose(() => play.strip(), `say-${answered}`, { settle: 1000 })
             if (answered === 2) act.mark('details-fill')
+            // The box that has just been written in: read down the sheet to it, so the writing is
+            // seen happening rather than happening off the bottom of the panel.
+            const filled = await filledThisTurn()
+            if (filled) await readDownTo(filled, `read-${answered}`)
           } else {
             last = words
             const exact = new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
             await choose(() => play.reply(exact), `answer-${answered}`, { settle: 1000 })
             if (answered <= 3) act.mark('answers')
+            const asked = await askedBox()
+            if (asked) await readDownTo(asked, `follow-${answered}`)
           }
           answered++
           quietSince = Date.now()
@@ -582,7 +644,27 @@ export default function KioskStage() {
         // ticket and the refund are what the section ends on. If the end screen opened straight on the
         // result (no question in between), there is nothing to skip: carry on to it.
         if (play.button(/Skip to your result/)) await press(() => play.button(/Skip to your result/), 'skip', { wait: 4, settle: 2600 })
-        await act.wait(1200)
+        // The result card: open its details and read what Assisa took from the visitor's own words,
+        // then close it again and leave the card as the section ends on. A visitor who wants the whole
+        // list should have seen it opened, not have to find it.
+        await act.wait(900)
+        if (play.button(/^Show details/)) {
+          // The result card is taller than the frame: the details are below its fold, so the page
+          // comes down to the button first — the same read-down as on the form.
+          const more = play.button(/^Show details/)
+          const card = more?.closest<HTMLElement>('.ge-card')
+          if (more && card) {
+            card.setAttribute('data-target', 'result-card')
+            more.setAttribute('data-target', 'show-details')
+            await bump()
+            await act.scroll('result-card', 'show-details', { offset: 80, duration: 700 })
+            await act.wait(300)
+            await bump()
+          }
+          await press(() => play.button(/^Show details/), 'show-details', { wait: 60, settle: 2400 })
+          if (play.button(/^Show less/)) await press(() => play.button(/^Show less/), 'show-less', { wait: 20, settle: 900 })
+        }
+        await act.wait(800)
         await press(() => play.button(/Get started with Assisa/), 'get-started', { settle: 1600 })
         // The next loop is a silent one, as it starts: back out again before the demo restarts.
         kiosk.current?.sound(false)

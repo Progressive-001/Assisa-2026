@@ -10976,6 +10976,21 @@
   font-weight: 510;
   overflow-wrap: anywhere;
 }
+/* "Show details": the summary on the card, and the whole of it when a visitor asks to read it. */
+.sk-scope .ge-details {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--color-accent);
+}
+.sk-scope .ge-words.is-open dl {
+  animation: geDetails 260ms ease both;
+}
+@keyframes geDetails {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
 
 /* What staff see (read-only, in the demo) */
 @container kiosk (max-width: 640px) {
@@ -13308,6 +13323,11 @@
 }
 .sk-scope .kiosk .ge-card h2 {
   color: var(--color-paper);
+}
+/* The card can grow taller than the frame it sits in (it opens out to the whole read-back): it
+   scrolls inside the frame, so nothing important — the buttons, "Show details" — falls off the edge. */
+.sk-scope .kiosk .ge-card {
+  max-height: min(calc(var(--sk-height) - 32px), calc(100% - 32px));
 }
 
 /* ── The bank's side: the console's colours ──────────────── */
