@@ -7,6 +7,8 @@ Config.setChromiumOpenGlRenderer('angle')
 Config.setVideoImageFormat('jpeg')
 Config.setJpegQuality(92)
 Config.setOverwriteOutput(true)
+// The first frame of a clip can take a while to arrive on a busy computer: wait, don't fail.
+Config.setDelayRenderTimeoutInMilliseconds(120000)
 // Never port 3000 (it belongs to another project on this computer): the Studio and the renderer
 // have their own.
 Config.setStudioPort(3210)

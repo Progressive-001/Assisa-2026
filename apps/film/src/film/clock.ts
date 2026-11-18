@@ -8,9 +8,6 @@
 import voiceData from './voice.json'
 
 export const FPS = 30
-/** The stage every scene is composed on (16:9). */
-export const W = 1920
-export const H = 1080
 
 export type VoiceId = 'name' | 'account' | 'wetin' | 'confirm' | 'correct'
 type VoiceInfo = { seconds: number; from: number; to: number; pauses: number[][]; levels: number[] }

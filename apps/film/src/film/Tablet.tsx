@@ -1,11 +1,11 @@
 // Assisa, on the kiosk tablet: her mark, her voice (the bars move with her real recording), the line
 // she is saying, and whose turn it is. The tablet forms around the point of light that the voice
-// line gathered into, and turns a little towards the paper.
-import { useCurrentFrame } from 'remotion'
+// line gathered into, and (in the wide film) turns a little towards the paper.
 import { C, MONO, SANS } from '../theme'
-import { FPS, lineAt, T, voiceLevel, WORDS } from './clock'
-import { GEO } from './journey'
+import { lineAt, T, voiceLevel, WORDS } from './clock'
+import { markOf } from './layout'
 import { E, spring, tw } from './light'
+import { useFilm, useT, useTone } from './setup'
 
 /** Assisa's mark, as in the app: a lime frame, and her "A". */
 export function Mark({ size, glow = 0 }: { size: number; glow?: number }) {
@@ -34,9 +34,12 @@ export function Mark({ size, glow = 0 }: { size: number; glow?: number }) {
 }
 
 export default function Tablet() {
-  const t = useCurrentFrame() / FPS
-  if (t < T.lift - 0.06 || t > T.desk + 0.5) return null
-  const g = GEO.tablet
+  const { L } = useFilm()
+  const t = useT()
+  const tn = useTone()
+  if (t < T.lift - 0.06 || t > T.checked + 0.6) return null
+  const g = L.tablet
+  const m = markOf(L)
   const up = spring(t, T.lift - 0.04, 2.7, 0.74)
   const off = tw(t, T.checked + 0.1, T.checked + 0.55, E.in)
   const line = lineAt(t)
@@ -44,6 +47,8 @@ export default function Tablet() {
   const speaking = !!line && t >= line.from && t < line.to + 0.08
   // Her words rise in as she begins, and soften once she has said them.
   const shown = line ? tw(t, line.from - 0.02, line.from + 0.28, E.out) : 0
+  // It leaves the way it faces: to the left in the wide film, up and away on a phone.
+  const away = L.id === 'wide' ? `${(-280 * off).toFixed(1)}px, ${((1 - up) * 150).toFixed(1)}px` : `0px, ${((1 - up) * 150 - 240 * off).toFixed(1)}px`
   return (
     <div
       style={{
@@ -51,13 +56,13 @@ export default function Tablet() {
         left: g.left,
         top: g.top,
         width: g.width,
-        transformOrigin: `${g.markX - g.left}px ${g.markY - g.top}px`,
-        transform: `translate(${(-280 * off).toFixed(1)}px, ${((1 - up) * 150).toFixed(1)}px) perspective(2200px) rotateY(${(9 + 26 * off).toFixed(2)}deg) rotateX(${((1 - up) * 24 + 1.5).toFixed(2)}deg)`,
+        transformOrigin: `${m.x - g.left}px ${m.y - g.top}px`,
+        transform: `translate(${away}) perspective(2200px) rotateY(${(g.turn + 26 * off * (L.id === 'wide' ? 1 : 0)).toFixed(2)}deg) rotateX(${((1 - up) * 24 + 1.5).toFixed(2)}deg)`,
         opacity: Math.min(1, up * 1.8) * (1 - off),
         fontFamily: SANS,
       }}
     >
-      <div style={{ borderRadius: 48, padding: 18, background: 'linear-gradient(155deg, #2e3035 0%, #131416 38%, #0a0b0c 100%)', boxShadow: `0 60px 130px rgba(0,0,0,0.72), inset 0 0 0 1.5px rgba(255,255,255,0.14), 0 0 120px rgba(228,242,34,${(0.05 + 0.12 * level).toFixed(3)})` }}>
+      <div style={{ borderRadius: 48, padding: 18, background: 'linear-gradient(155deg, #2e3035 0%, #131416 38%, #0a0b0c 100%)', boxShadow: tn.bright ? `0 60px 120px ${tn.shadow}, 0 12px 30px ${tn.shadow}, inset 0 0 0 1.5px rgba(255,255,255,0.14)` : `0 60px 130px rgba(0,0,0,0.72), inset 0 0 0 1.5px rgba(255,255,255,0.14), 0 0 120px rgba(228,242,34,${(0.05 + 0.12 * level).toFixed(3)})` }}>
         <div style={{ borderRadius: 32, padding: 34, minHeight: 404, boxSizing: 'border-box', background: 'radial-gradient(520px circle at 66px 66px, rgba(228,242,34,0.10), rgba(228,242,34,0) 70%), #0c0d0e', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.06)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 22, height: 64 }}>
             <Mark size={g.mark} glow={level} />

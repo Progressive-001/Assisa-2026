@@ -1,16 +1,18 @@
 // Behind the counter: the finished complaint reaches the staff member, one tap approves the refund
 // Assisa prepared, and the customer leaves with a ticket. The same words as the app, made-up details.
 // At the end the ticket's outline shrinks into the frame of Assisa's mark (EndCard takes over).
-import { useCurrentFrame } from 'remotion'
 import { C, MONO, SANS } from '../theme'
-import { FPS, T } from './clock'
-import { frameAt, GEO } from './journey'
+import { T } from './clock'
+import { frameAt } from './journey'
 import { E, spring, tw } from './light'
+import { useFilm, useT, useTone } from './setup'
 
 export default function Desk() {
-  const t = useCurrentFrame() / FPS
+  const { L } = useFilm()
+  const t = useT()
+  const tn = useTone()
   if (t < T.card - 0.02 || t > T.morph[1]) return null
-  const d = GEO.desk
+  const d = L.desk
   const land = spring(t, T.card, 3.2, 0.72)
   const gone = tw(t, T.clear - 0.45, T.clear, E.in)
   const approved = t >= T.approved
@@ -18,7 +20,9 @@ export default function Desk() {
   const ring = tw(t, T.tap, T.tap + 0.5, E.out)
   const ticket = spring(t, T.ticket, 3.6, 0.66)
   // The ticket follows its outline as it shrinks towards the mark, and is gone before it gets there.
-  const f = frameAt(t)
+  const f = frameAt(L, t)
+  // It comes in from the side in the wide film, from below on a phone.
+  const slide = (1 - land) * 90 + gone * 140
   return (
     <>
       <div
@@ -32,9 +36,10 @@ export default function Desk() {
           padding: '40px 44px',
           borderRadius: 38,
           fontFamily: SANS,
-          background: 'linear-gradient(160deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04))',
-          boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,0.2), 0 50px 120px rgba(0,0,0,0.6)',
-          transform: `translate(${((1 - land) * 90 + gone * 140).toFixed(1)}px, 0) scale(${(0.94 + 0.06 * land).toFixed(4)})`,
+          // Glass on a dark stage; a solid dark card (so it reads) on a bright one.
+          background: tn.bright ? 'linear-gradient(160deg, #1c1e22, #0c0d0e)' : 'linear-gradient(160deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04))',
+          boxShadow: tn.bright ? `0 50px 110px ${tn.shadow}, 0 10px 26px ${tn.shadow}` : 'inset 0 0 0 1.5px rgba(255,255,255,0.2), 0 50px 120px rgba(0,0,0,0.6)',
+          transform: `translate(${L.id === 'wide' ? `${slide.toFixed(1)}px, 0` : `0, ${slide.toFixed(1)}px`}) scale(${(0.94 + 0.06 * land).toFixed(4)})`,
           opacity: Math.min(1, land * 2) * (1 - gone),
         }}
       >
@@ -87,11 +92,11 @@ export default function Desk() {
             boxSizing: 'border-box',
             borderRadius: Math.max(8, f.r - 7),
             overflow: 'hidden',
-            background: C.paper,
+            background: tn.bright ? '#ffffff' : C.paper,
             textAlign: 'center',
             fontFamily: SANS,
             paddingTop: 22,
-            boxShadow: '0 40px 90px rgba(0,0,0,0.55)',
+            boxShadow: tn.bright ? `0 40px 90px ${tn.shadow}` : '0 40px 90px rgba(0,0,0,0.55)',
             transform: `translateY(${((1 - ticket) * 40).toFixed(1)}px) scale(${(0.86 + 0.14 * ticket).toFixed(4)})`,
             opacity: Math.min(1, ticket * 2) * (1 - tw(f.m, 0.05, 0.55, (x) => x)),
           }}

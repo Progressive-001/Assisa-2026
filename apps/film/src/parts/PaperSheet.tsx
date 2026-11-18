@@ -29,7 +29,7 @@ export type PaperPose = {
   opacity: number
 }
 
-function Sheet({ form, pose }: { form: FormState; pose: PaperPose }) {
+function Sheet({ form, pose, shadow }: { form: FormState; pose: PaperPose; shadow: number }) {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const t = frame / fps
@@ -52,6 +52,19 @@ function Sheet({ form, pose }: { form: FormState; pose: PaperPose }) {
     return tex
   }, [canvas])
   const geometry = useMemo(() => new THREE.PlaneGeometry(W, H, 48, 68), [])
+  // The shadow under the sheet (a bright stage only): a soft dark shape, a little larger than the paper.
+  const shade = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 256
+    c.height = 362
+    const g = c.getContext('2d')
+    if (g) {
+      g.filter = 'blur(16px)'
+      g.fillStyle = 'rgba(15, 25, 50, 0.6)'
+      g.fillRect(34, 34, 188, 294)
+    }
+    return new THREE.CanvasTexture(c)
+  }, [])
   const rest = useMemo(() => Float32Array.from(geometry.attributes.position.array as Float32Array), [geometry])
   // What is on the canvas now: the form is only drawn again when what is written on it changes.
   const drawn = useRef('')
@@ -92,14 +105,22 @@ function Sheet({ form, pose }: { form: FormState; pose: PaperPose }) {
   }, [texture, geometry])
 
   return (
-    <mesh geometry={geometry} position={[pose.x, pose.y, 0]} rotation={[pose.rotX, pose.rotY, pose.rotZ]} scale={pose.scale}>
-      <meshStandardMaterial map={texture} roughness={0.93} metalness={0} side={THREE.DoubleSide} transparent opacity={pose.opacity} />
-    </mesh>
+    <>
+      {shadow > 0 && (
+        <mesh position={[pose.x + 0.05 * pose.scale, pose.y - 0.1 * pose.scale, -0.1]} rotation={[pose.rotX, pose.rotY, pose.rotZ]} scale={pose.scale * 1.3}>
+          <planeGeometry args={[W, H]} />
+          <meshBasicMaterial map={shade} transparent opacity={shadow * pose.opacity} depthWrite={false} />
+        </mesh>
+      )}
+      <mesh geometry={geometry} position={[pose.x, pose.y, 0]} rotation={[pose.rotX, pose.rotY, pose.rotZ]} scale={pose.scale}>
+        <meshStandardMaterial map={texture} roughness={0.93} metalness={0} side={THREE.DoubleSide} transparent opacity={pose.opacity} />
+      </mesh>
+    </>
   )
 }
 
 /** The paper, filling the frame's layer; the scene places it with `pose`. */
-export default function PaperSheet({ form, pose }: { form: FormState; pose: PaperPose }) {
+export default function PaperSheet({ form, pose, shadow = 0 }: { form: FormState; pose: PaperPose; shadow?: number }) {
   const { width, height } = useVideoConfig()
   return (
     // `flat`: no film-style tone curve, so the paper stays its own warm white.
@@ -109,7 +130,7 @@ export default function PaperSheet({ form, pose }: { form: FormState; pose: Pape
       <ambientLight intensity={2.1} color="#fff6e8" />
       <directionalLight position={[-2.5, 3.2, 4]} intensity={1.25} />
       <pointLight position={[-3, -3, 2.5]} intensity={3.5} color="#e4f222" distance={9} />
-      <Sheet form={form} pose={pose} />
+      <Sheet form={form} pose={pose} shadow={shadow} />
     </ThreeCanvas>
   )
 }

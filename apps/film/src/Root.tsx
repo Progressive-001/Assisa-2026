@@ -1,19 +1,28 @@
-// Every cut, in every shape it is published in. Open them all in Remotion Studio (npm run studio).
+// Every cut, in every shape and design it is made in. Open them all in Remotion Studio (npm run studio).
 import { Composition } from 'remotion'
-import Film from './Film'
-import { DURATION } from './film/clock'
-import Teaser from './Teaser'
-import { FPS, TEASER } from './timeline'
+import Film, { type FilmProps } from './Film'
+import { DURATION, FPS } from './film/clock'
+import { TEASER } from './film/setup'
+
+const teaser = Math.ceil(TEASER.length * FPS)
+const cuts: { id: string; frames: number; width: number; height: number; props: FilmProps }[] = [
+  // "Say it": the film. One take, one line of light, Assisa's own voice. Wide, and tall for a phone.
+  { id: 'Film-16x9', frames: DURATION, width: 1920, height: 1080, props: { shape: 'wide', look: 'night', cut: 'whole' } },
+  { id: 'Film-9x16', frames: DURATION, width: 1080, height: 1920, props: { shape: 'tall', look: 'night', cut: 'whole' } },
+  // The 15-second teaser: chosen stretches of the same film.
+  { id: 'Teaser-9x16', frames: teaser, width: 1080, height: 1920, props: { shape: 'tall', look: 'night', cut: 'teaser' } },
+  { id: 'Teaser-16x9', frames: teaser, width: 1920, height: 1080, props: { shape: 'wide', look: 'night', cut: 'teaser' } },
+  // Two more designs of the same film, to choose between (film/look.ts).
+  { id: 'FilmDay-16x9', frames: DURATION, width: 1920, height: 1080, props: { shape: 'wide', look: 'day', cut: 'whole' } },
+  { id: 'FilmPop-16x9', frames: DURATION, width: 1920, height: 1080, props: { shape: 'wide', look: 'pop', cut: 'whole' } },
+]
 
 export function Root() {
   return (
     <>
-      {/* "Say it": the film. One take, one line of light, Assisa's own voice. */}
-      <Composition id="Film-16x9" component={Film} durationInFrames={DURATION} fps={FPS} width={1920} height={1080} />
-      {/* The 15-second teaser: the website's hero, and social media. */}
-      <Composition id="Teaser-16x9" component={Teaser} durationInFrames={TEASER.duration} fps={FPS} width={1920} height={1080} />
-      <Composition id="Teaser-1x1" component={Teaser} durationInFrames={TEASER.duration} fps={FPS} width={1080} height={1080} />
-      <Composition id="Teaser-9x16" component={Teaser} durationInFrames={TEASER.duration} fps={FPS} width={1080} height={1920} />
+      {cuts.map((c) => (
+        <Composition key={c.id} id={c.id} component={Film} durationInFrames={c.frames} fps={FPS} width={c.width} height={c.height} defaultProps={c.props} />
+      ))}
     </>
   )
 }
