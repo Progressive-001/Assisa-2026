@@ -195,7 +195,12 @@ describe('the end', () => {
     const result = renderToStaticMarkup(createElement(DemoComplete, { ...props, feedbackSent: true }))
     expect(result).toContain('Your ticket')
     expect(result).toContain('CMP-SBX-000002')
-    expect(result).toContain('as the bank’s staff member')
+    expect(result).toContain('from the staff side')
     expect(result).toContain('Get started with Assisa')
+    // Short: no step label, no list of everything filled in, no row of boxes, a few links only.
+    expect(result).not.toContain('Step 2 of 2')
+    expect(result).not.toContain('From your own words')
+    expect(result).not.toContain('ge-stats')
+    expect(result.match(/class="link"/g)?.length ?? 0).toBeLessThanOrEqual(2)
   })
 })

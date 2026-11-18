@@ -10320,37 +10320,19 @@
 .sk-scope .ge-lede {
   max-width: 420px;
 }
-.sk-scope .ge-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  width: 100%;
-  margin: 6px 0 2px;
-}
-.sk-scope .ge-stats div {
-  background: var(--color-carbon);
-  border-radius: 14px;
-  padding: 12px 8px;
-  box-shadow: inset 0 0 0 1px var(--color-graphite);
-}
-.sk-scope .ge-stats dt {
-  font-size: 11px;
-  font-family: var(--font-mono);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+/* The numbers, in one quiet line under the ticket: "10 details · 10 messages · 4:58". */
+.sk-scope .ge-tally {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  font-size: 14px;
   color: var(--color-fog);
 }
-.sk-scope .ge-stats dd {
-  font-size: 26px;
+.sk-scope .ge-tally b {
+  font-family: var(--font-mono);
   font-weight: 590;
   color: var(--color-bone);
-  font-family: var(--font-mono);
-  margin-top: 2px;
-}
-.sk-scope .ge-ask {
-  color: var(--color-bone);
-  font-weight: 510;
-  max-width: 400px;
 }
 .sk-scope .ge-start {
   width: 100%;
@@ -10770,9 +10752,6 @@
     max-height: 92vh;
     animation: geSheet 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
   }
-  .sk-scope .ge-stats dd {
-    font-size: 22px;
-  }
 }
 @keyframes geSheet {
   from {
@@ -10901,58 +10880,6 @@
 /* Phones, scroll rails, desktop fit */
 /* Beside the chat: the form, or what staff see */
 /* Tap-to-try: the try-saying line and the detail Assisa is asking for become buttons */
-/* The end of the demo: what Assisa took from the visitor's own words */
-.sk-scope .ge-words {
-  width: 100%;
-  text-align: left;
-  background: var(--color-carbon);
-  border-radius: 14px;
-  padding: 12px 14px;
-  box-shadow: inset 0 0 0 1px var(--color-graphite);
-}
-.sk-scope .ge-words-k {
-  font-size: 11px;
-  font-family: var(--font-mono);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--color-fog);
-  margin-bottom: 8px;
-}
-.sk-scope .ge-words dl {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 14px;
-}
-.sk-scope .ge-words dt {
-  font-size: 12px;
-  color: var(--color-fog);
-}
-.sk-scope .ge-words dd {
-  color: var(--color-bone);
-  font-weight: 510;
-  overflow-wrap: anywhere;
-}
-/* "Show details": the summary on the card, and the whole of it when a visitor asks to read it. */
-.sk-scope .ge-details {
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--color-accent);
-}
-.sk-scope .ge-words.is-open dl {
-  animation: geDetails 260ms ease both;
-}
-@keyframes geDetails {
-  from {
-    opacity: 0;
-    transform: translateY(-3px);
-  }
-}
-/* What staff see (read-only, in the demo) */
-@container kiosk (max-width: 640px) {
-  .sk-scope .ge-words dl {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 /* Staff passcode (public test deployments only) */
 .sk-scope .login-pass {
   display: grid;
