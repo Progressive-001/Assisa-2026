@@ -389,13 +389,15 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   }
 
   // A line sent for the customer from outside the chat (the demo's tap-to-try), like typing it.
+  // Tapped while Assisa is still talking: it waits for the customer's turn and goes then (it used to
+  // be dropped, and the conversation sat waiting for an answer the customer thought they had given).
   const sentOutbox = useRef(0)
   useEffect(() => {
-    if (!outbox || outbox.id === sentOutbox.current) return
+    if (!outbox || outbox.id === sentOutbox.current || !waiting) return
     sentOutbox.current = outbox.id
     send(outbox.text)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [outbox?.id])
+  }, [outbox?.id, waiting])
 
   // Listening knows what is coming (an email, a phone number…) so it waits for spelled details.
   const heard: OnHeard = (said, how) => {

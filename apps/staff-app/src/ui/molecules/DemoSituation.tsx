@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { answerFor, askedDetail, type Detail } from '../../features/guest/kioskDemo'
 import { lineFor, storyFor, type Scenario } from '../../features/guest/scenarios'
 import { linesFor, type Language } from '../../features/language/lines'
@@ -45,20 +46,41 @@ export function DetailsButton({ request, lang, locked, open, onToggle }: { reque
   )
 }
 
+/** How long a new made-up answer stays lit, if it isn't tapped. */
+const STRIP_LIT_MS = 6000
+
 /** Above the typing box, only when there is something to tap: the story to say, or the detail she
  *  asks for as the answer; and all the details, when opened (DetailsButton). Tapping sends it as if
  *  typed (it counts as a message). With no situation (one of the bank's own forms), only the
  *  made-up person's details. */
 export function DetailStrip({ scenario, details, request, lang, locked, open, onSay }: { scenario?: Scenario; details: readonly Detail[]; request: AssistedRequest; lang: Language; locked: boolean; open: boolean; onSay: (text: string) => void }) {
   const T = linesFor(lang)
-  if (over(request, locked)) return null
-  const asked = askedDetail(request, details)
-  const story = !!scenario && request.phase === 'story' && !request.pending
+  const ended = over(request, locked)
+  const asked = ended ? undefined : askedDetail(request, details)
+  const story = !ended && !!scenario && request.phase === 'story' && !request.pending
+  /*
+   * The made-up answer lights up each time a new one appears (Assisa has said to tap the
+   * made-up answers under the chat), and settles after a few seconds or once it is tapped. The same
+   * as the answers under her questions (ChatPanel). No tag: the button already says "Tap to answer".
+   */
+  const shownKey = story ? 'story' : asked ? asked.label : ''
+  const [seenKey, setSeenKey] = useState('')
+  useEffect(() => {
+    if (!shownKey) return
+    const t = window.setTimeout(() => setSeenKey(shownKey), STRIP_LIT_MS)
+    return () => window.clearTimeout(t)
+  }, [shownKey])
+  const lit = !!shownKey && seenKey !== shownKey
+  const say = (text: string) => {
+    setSeenKey(shownKey)
+    onSay(text)
+  }
+  if (ended) return null
   if (!story && !asked && !open) return null
   return (
-    <div className="kd-strip">
+    <div className={`kd-strip${lit ? ' is-pointed' : ''}`}>
       {story && scenario ? (
-        <button type="button" className="kd-say" onClick={() => onSay(lineFor(scenario, lang))}>
+        <button type="button" className="kd-say" onClick={() => say(lineFor(scenario, lang))}>
           <span className="kd-say-k">
             <Svg d={TAP} />
             {T.demoTapToSay}
@@ -66,7 +88,7 @@ export function DetailStrip({ scenario, details, request, lang, locked, open, on
           <span className="kd-say-v">“{lineFor(scenario, lang)}”</span>
         </button>
       ) : asked ? (
-        <button type="button" className="kd-say is-asked" onClick={() => onSay(answerFor(asked))}>
+        <button type="button" className="kd-say is-asked" onClick={() => say(answerFor(asked))}>
           <span className="kd-say-k">
             <Svg d={TAP} />
             {T.demoAsking} · {asked.label}

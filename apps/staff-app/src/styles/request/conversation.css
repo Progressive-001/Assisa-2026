@@ -1184,13 +1184,47 @@
 .tl-you.is-pointed {
   animation: pointRing 1.4s ease-out infinite;
 }
+/* The kiosk's own screens: Start, the Form button at the top, the made-up answer in the demo. */
+.kb-start.is-pointed,
+.kb-tool.is-pointed,
+.kd-strip.is-pointed .kd-say {
+  position: relative;
+  animation: pointRing 1.4s ease-out infinite;
+}
+.kd-strip.is-pointed {
+  position: relative;
+}
+/* A button at the top of the screen: the tag hangs below it, pointing up. */
+.point-tag.is-below {
+  top: calc(100% + 12px);
+  bottom: auto;
+  animation-name: pointTagDrop;
+}
+.point-tag.is-below::after {
+  top: auto;
+  bottom: 100%;
+  border-top-color: transparent;
+  border-bottom-color: #08090a;
+}
+.point-tag.is-below .point-hand {
+  rotate: 0deg;
+}
+@keyframes pointTagDrop {
+  from {
+    opacity: 0;
+    translate: -50% -6px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .point-tag,
   .point-hand,
   .replies.is-pointed .reply,
   .chat-foot .chat-input.is-pointed,
   .chat-foot .chat-send.is-pointed,
-  .tl-you.is-pointed {
+  .tl-you.is-pointed,
+  .kb-start.is-pointed,
+  .kb-tool.is-pointed,
+  .kd-strip.is-pointed .kd-say {
     animation: none;
   }
   .replies.is-pointed .reply,
