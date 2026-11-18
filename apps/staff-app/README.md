@@ -269,6 +269,14 @@ domains only. The bank's single sign-in (SSO or Active Directory, with its roles
 
 - **Roles:** `staff` see their own branch's requests; `manager` see every branch's (with a Branch
   column). The rule is in `features/staff/access.ts`, shared by the console and the server.
+- **Who may approve a refund, and up to how much:** a `staff` member approves what Assisa prepared
+  up to the bank's limit (`APPROVAL_LIMIT_STAFF`, in naira; ₦100,000 until the bank sets its own);
+  above it, only a `manager` can. The server decides (`server/cases.ts`), whichever screen or one-tap
+  link the decision comes from. The screens don't offer an Approve button that would be refused: they
+  say **Needs a manager** and offer **Copy link for a manager**, which opens the case on the
+  manager's phone. "I'll handle it" pays nothing, so anyone may. A manager is told why a case has
+  come to them ("Above staff limit"), and the record of their approval says so. The demo sign-in has
+  a manager too (F. Okafor), so this can be shown. The rule is in `features/case/approvalLimit.ts`.
 - **The session** is a signed, httpOnly cookie (HMAC with `STAFF_SESSION_SECRET`; SameSite=Lax;
   Secure everywhere but localhost). It ends after 10 minutes without activity, the console's own
   inactivity timeout, on the server too, and after 12 hours however active. Signing out ends it on
@@ -291,6 +299,10 @@ the dev server). All four are needed; with any missing, nobody can sign in and t
 | `ALLOWED_STAFF_DOMAINS` | The bank's email domains, comma-separated, e.g. `examplebank.com`. |
 | `STAFF_SESSION_SECRET` | 32+ random characters, e.g. `openssl rand -base64 48`. |
 | `STAFF_SESSION_SECRET_PREVIOUS` | Optional, only while rotating the secret. |
+
+`APPROVAL_LIMIT_STAFF` (optional, with or without staff accounts): the most a staff member may
+approve, in naira, e.g. `250000`. `0` means every refund needs a manager. Unset, or not an amount:
+₦100,000.
 
 **Adding a staff member** (from the repo root):
 

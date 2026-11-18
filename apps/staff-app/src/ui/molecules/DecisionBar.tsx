@@ -4,6 +4,7 @@ import { absoluteLink } from '../../features/case/approvePath'
 import { approvalLink } from '../../features/case/casesApi'
 import { accountEnd, CASE_STATE, naira, preparedWords, REFUSAL, ruleShort, unverifiedAtKiosk } from '../../features/case/caseWords'
 import { isGuest } from '../../features/guest/guest'
+import { useManagerAbove } from '../../features/case/useManagerAbove'
 import type { AssistedRequest, CaseFile } from '../../types'
 import { useDecision, type Decide } from './decisionFlow'
 import { copyText } from '../../lib/copyText'
@@ -25,6 +26,12 @@ type Props = {
   declineWords?: string
   /** What it asks before it goes (it can't be taken back), and the button that says yes. */
   declineAsk?: { ask: string; yes: string }
+  /** The staff limit, when this refund is above what the signed-in person may approve: a manager
+   *  must. There is no Approve button then (the server would refuse it): the way forward is the
+   *  link for a manager, or handling it themselves. */
+  managerAbove?: number
+  /** What to do about it, where there is no link to copy (the phone page: pass this one on). */
+  managerHint?: string
 }
 
 const DONE = { approve: 'Approved. Assisa is telling the customer.', decline: 'It’s yours now. Nothing was paid.' }
@@ -32,13 +39,14 @@ const DECLINE_ASK = { ask: 'Handle it yourself? Nothing will be paid.', yes: 'Ye
 
 // What Assisa prepared and the one decision it needs, kept in sight: Approve, or "I'll handle it".
 // The request page, the live screen and the phone approval page all use it.
-export default function DecisionBar({ caseFile: c, account, idFirst = false, run, onCopyLink, sticky = false, doneWords = DONE, declineWords = 'I’ll handle it', declineAsk = DECLINE_ASK }: Props) {
+export default function DecisionBar({ caseFile: c, account, idFirst = false, run, onCopyLink, sticky = false, doneWords = DONE, declineWords = 'I’ll handle it', declineAsk = DECLINE_ASK, managerAbove, managerHint }: Props) {
   const [flow, pressed] = useDecision(run)
   const [copy, setCopy] = useState<'idle' | 'busy' | 'copied' | 'failed'>('idle')
   const timer = useRef(0)
   useEffect(() => () => window.clearTimeout(timer.current), [])
   const amount = naira(c.action?.amount ?? c.txn?.amount ?? 0)
   const busy = flow.step === 'busy'
+  const forManager = managerAbove !== undefined
 
   const copyLink = async () => {
     if (!onCopyLink || copy === 'busy') return
@@ -65,9 +73,9 @@ export default function DecisionBar({ caseFile: c, account, idFirst = false, run
           </svg>
         </span>
         <div className="db-what">
-          <p className="db-k">{flow.step === 'done' ? 'Decided' : CASE_STATE.approval.label}</p>
+          <p className="db-k">{flow.step === 'done' ? 'Decided' : forManager ? 'Needs a manager' : CASE_STATE.approval.label}</p>
           <p className="db-v">{preparedWords(c, account)}</p>
-          <p className="db-rule">{ruleShort(c)}</p>
+          <p className="db-rule">{forManager && flow.step !== 'done' ? `Above the ${naira(managerAbove)} you can approve.` : ruleShort(c)}</p>
         </div>
       </div>
 
@@ -86,6 +94,18 @@ export default function DecisionBar({ caseFile: c, account, idFirst = false, run
             </button>
             <button type="button" className="ghost" onClick={() => pressed('cancel')}>Cancel</button>
           </span>
+        ) : forManager ? (
+          // Above what this person may approve: the link for a manager is the way forward.
+          <>
+            {onCopyLink && (
+              <button type="button" className="primary db-approve db-link" onClick={copyLink} disabled={copy === 'busy'}>
+                {copy === 'copied' ? 'Link copied' : copy === 'failed' ? 'Couldn’t make the link. Try again' : 'Copy link for a manager'}
+              </button>
+            )}
+            <button type="button" className="secondary" onClick={() => pressed('decline')} disabled={busy}>
+              {busy && flow.decision === 'decline' ? 'Handing it over…' : declineWords}
+            </button>
+          </>
         ) : (
           <>
             <button type="button" className="primary db-approve" onClick={() => pressed('approve')} disabled={busy || idFirst} title={idFirst ? REFUSAL['id-not-checked'] : undefined}>
@@ -111,6 +131,9 @@ export default function DecisionBar({ caseFile: c, account, idFirst = false, run
       </div>
 
       {idFirst && flow.step !== 'done' && <p className="db-note">{REFUSAL['id-not-checked']} They filled this in at the kiosk, so the refund waits for the bank’s ID check.</p>}
+      {forManager && flow.step !== 'done' && (
+        <p className="db-note">{managerHint ?? (onCopyLink ? 'Send a manager the link: it opens this case on their phone.' : 'Ask a manager to open this case.')}</p>
+      )}
       <p className="db-refusal" role="alert">{flow.step === 'refused' ? REFUSAL[flow.refusal] : ''}</p>
       <span className="sr-only" role="status">{copy === 'copied' ? 'Approval link copied' : ''}</span>
     </section>
@@ -123,8 +146,10 @@ export function CaseDecision({ request, sticky = true }: { request: AssistedRequ
   const { approveCase, declineCase, session, saving } = useStore()
   const id = request.id
   const run = useMemo<Decide>(() => ({ approve: () => approveCase(id), decline: () => declineCase(id) }), [approveCase, declineCase, id])
+  // Above what this staff member may approve: a manager must (never on an example: nothing is approved there).
+  const above = useManagerAbove(request.example ? null : session, request.caseFile?.action?.amount ?? request.caseFile?.txn?.amount ?? 0)
   if (!request.caseFile) return null
   const linkable = !!session && !isGuest() && !request.example && saving.savedIds.has(id)
   const copy = linkable ? async () => absoluteLink((await approvalLink(session, id)).url) : undefined
-  return <DecisionBar caseFile={request.caseFile} account={accountEnd(request)} idFirst={unverifiedAtKiosk(request)} run={run} onCopyLink={copy} sticky={sticky} />
+  return <DecisionBar caseFile={request.caseFile} account={accountEnd(request)} idFirst={unverifiedAtKiosk(request)} run={run} onCopyLink={copy} sticky={sticky} managerAbove={above} />
 }

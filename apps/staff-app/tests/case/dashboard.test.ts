@@ -10,10 +10,16 @@ import { assisaToday, nairaShort, needCount, needsLine, needState, needsYou, rec
 import NeedsYou from '../../src/ui/organisms/NeedsYou'
 import DashboardScreen from '../../src/ui/screens/DashboardScreen'
 import Shell from '../../src/ui/organisms/Shell'
+import { approvalLimit } from '../../src/features/case/useManagerAbove'
 
 vi.mock('../../src/features/case/casesApi', () => ({ approvalLink: vi.fn(), decideCase: vi.fn(), caseNow: vi.fn(), investigateOnServer: vi.fn() }))
 // The voice download starts on sign-in; not in a test.
 vi.mock('../../src/features/voice/useVoice', () => ({ useVoicePreload: () => {} }))
+
+// The bank in these tests lets a staff member approve these refunds (₦250,000); the limit itself is
+// tested where it says so, with the product's own default.
+const HIGH_LIMIT = 1_000_000
+approvalLimit.set(HIGH_LIMIT)
 
 const MIN = 60_000
 const T0 = new Date(2026, 10, 11, 10, 0).getTime()

@@ -22,6 +22,7 @@ import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
 import { dutyStoreFromEnv, handleDuty, isDutyPath, markOnDuty, memoryDutyStore, type DutyStore, type Rostered } from './staffDuty.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
 import { handleCases, isCasesPath } from './cases.ts'
+import { approvalLimitFrom, STAFF_APPROVAL_LIMIT } from '../src/features/case/approvalLimit.ts'
 import { linkKeyFrom, linkSecretFrom, memoryUsedLinks, usedLinksFromEnv, type UsedLinks } from './caseLinks.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice, PIDGIN_STYLE } from './voiceProfile.ts'
@@ -97,6 +98,8 @@ export type VoiceKeys = {
   formModel?: string
   /** Signs one-tap approval links (caseLinks.ts): the staff session's secret, else the visitor-code key. */
   linkSecret?: string
+  /** The most a staff member may approve, in naira (APPROVAL_LIMIT_STAFF); above it, a manager. */
+  approvalLimit?: number
   /** One-tap approval links already used: Upstash when connected, else memory (caseLinks.ts). */
   usedLinks?: UsedLinks
 }
@@ -127,6 +130,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     formUsage: formUsageFromEnv(env),
     formModel: env.OPENAI_FORM_MODEL || undefined,
     linkSecret: linkSecretFrom(env),
+    approvalLimit: approvalLimitFrom(env.APPROVAL_LIMIT_STAFF),
     usedLinks: usedLinksFromEnv(env),
   }
 }
@@ -621,6 +625,7 @@ export function apiHandler(keys: VoiceKeys) {
     store: requestStore,
     counters,
     accounts: !!keys.staff,
+    staffLimit: keys.approvalLimit,
     linkKey: linkKeyFrom((keys.staff?.ready ? keys.staff.secrets[0] : undefined) || keys.linkSecret),
     usedLinks: keys.usedLinks ?? memoryUsedLinks(),
     guestUnlimited: !!keys.guestUnlimited,
@@ -658,7 +663,7 @@ export function apiHandler(keys: VoiceKeys) {
     }
     // Staff sign-in, sign-out and "who am I" (staffAuth.ts).
     // Signing in counts as being on duty today (staffDuty.ts).
-    const staffRoute = handleStaffAuth(keys.staff, counters, url, req, res, (account) => markOnDuty(dutyStore, account.email))
+    const staffRoute = handleStaffAuth(keys.staff, counters, url, req, res, (account) => markOnDuty(dutyStore, account.email), keys.approvalLimit ?? STAFF_APPROVAL_LIMIT)
     if (staffRoute) return void staffRoute.catch(fail(res))
     // Who is on duty: the kiosk's "Who is attending to you today?", and each staff member's switch.
     if (isDutyPath(url)) {
