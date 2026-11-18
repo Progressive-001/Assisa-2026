@@ -27,6 +27,8 @@ export type ReadScreen = {
   onPick?: (at: number) => void
   /** Everything was said. `spoke`: it was heard aloud (not with the sound off, or no voice just now). */
   onDone?: (spoke: boolean) => void
+  /** A line has started (heard aloud): the screen can light up what it talks about ("Tap Start"). */
+  onLine?: (text: string) => void
 }
 
 /** A guard only: the longest one line may go on before the reading moves past it, so a voice that
@@ -110,7 +112,10 @@ export function useReadAloud(screen: ReadScreen) {
         // Start fetching every line at once, so they follow each other without a gap.
         lines.forEach((l) => prepare(l.text, { keep: true, language: s.lang }))
         for (const l of lines) {
-          const heard = await sayOne(l.text, () => setLit(l.lit))
+          const heard = await sayOne(l.text, () => {
+            setLit(l.lit)
+            latest.current.onLine?.(l.text)
+          })
           if (!live()) return
           // No voice at all just now (not hers, not the browser's): the screen shows it all.
           if (!heard) break

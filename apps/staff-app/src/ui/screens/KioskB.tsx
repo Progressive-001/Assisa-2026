@@ -27,6 +27,7 @@ import PrivacyNote from '../atoms/PrivacyNote'
 import TurnLine, { type LiveState } from '../atoms/TurnLine'
 import DemoFeedback from '../molecules/DemoFeedback'
 import { DetailsButton, DetailStrip, SituationCard } from '../molecules/DemoSituation'
+import PointTag from '../atoms/PointTag'
 import KioskForm from '../molecules/KioskForm'
 import KioskRating from '../molecules/KioskRating'
 import KioskSound from '../molecules/KioskSound'
@@ -92,6 +93,9 @@ const Icon = {
 }
 const Svg = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>
 
+/** How long the Form button and the made-up answer stay lit after she mentions them, if not used. */
+const KIOSK_POINT_MS = 12000
+
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** A wide screen: the form sits beside the conversation. Narrower: behind the "Form" button. */
@@ -138,6 +142,24 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   // and back to the conversation while she is talking. `pinned` is the Form button, held until the
   // visitor closes it — a deliberate look at the whole sheet.
   const [pinned, setPinned] = useState(false)
+  /*
+   * "This one": what Assisa tells the customer to tap on the kiosk's own screens lights up as she
+   * says it, with a small tag (features/assistant/pointAt.ts does the same in the conversation):
+   * Start, when the demo's welcome says "Tap Start"; on a phone, the Form button, when she says
+   * "Here is your form" (the line under it says to tap Form). Until it is used; Form settles by
+   * itself after a while. (The demo's made-up answer lights up whenever it appears: DetailStrip.)
+   */
+  const [point, setPoint] = useState<'start' | 'form' | null>(null)
+  const pointAtNow = setPoint
+  useEffect(() => {
+    if (!point || point === 'start') return
+    const t = window.setTimeout(() => setPoint((p) => (p === point ? null : p)), KIOSK_POINT_MS)
+    return () => window.clearTimeout(t)
+  }, [point])
+  const showForm = (open: boolean | ((was: boolean) => boolean)) => {
+    setPoint((p) => (p === 'form' ? null : p))
+    setPinned(open)
+  }
   const [sure, setSure] = useState(false)
   const [staffList, setStaffList] = useState<KioskStaff[]>([])
   // Assisa has said the form is here (aloud, or the sound is off), so the conversation starts.
@@ -310,6 +332,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
 
   /** One tap on the welcome: the language, and straight on (to the form when there is only one). */
   const start = (l: Language) => {
+    setPoint(null)
     setLang(l)
     setStage('thread')
     if (welcomed[l]) setGreeted(true)
@@ -459,8 +482,10 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
             // Her welcome never changes, so it plays from a recording that ships with the app
             // (features/kiosk/welcomeSaid.ts, public/voice), not from the voice service.
             say: welcomeSaid(greetLang, partOfDay()),
+            onLine: (text) => text === linesFor(greetLang).demoWelcomeSaid && pointAtNow('start'),
             onDone: (spoke) => {
               setWelcomed((w) => ({ ...w, [greetLang]: spoke }))
+              // (The Start button is lit from the moment she says "Tap Start", below.)
               // Heard in English: now the same in Pidgin. Not heard (the sound is off), or both said: done.
               if (spoke && greetLang === 'en') setGreetLang('pcm')
               else setGreeting(false)
@@ -474,7 +499,14 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       : asking
         ? { key: 'form', lang, say: [greeted ? '' : hello, T.kioskForm], choices: formChoices, after: [T.kioskFormSub, sayIt], onPick: (i) => pick(choices[i]) }
         : stage === 'thread' && form && !id
-          ? { key: `here-${form.id}-${scenario?.id ?? scenario}`, lang, say: [greeted ? '' : hello, ...situationSaid, T.kioskFormHere], onDone: (spoke) => setExplained(spoke ? 'spoke' : 'silent') }
+          ? {
+              key: `here-${form.id}-${scenario?.id ?? scenario}`,
+              lang,
+              say: [greeted ? '' : hello, ...situationSaid, T.kioskFormHere],
+              onDone: (spoke) => setExplained(spoke ? 'spoke' : 'silent'),
+              // On a phone the form is behind the Form button: it lights up as she says it is here.
+              onLine: (text) => text === T.kioskFormHere && !wide && pointAtNow('form'),
+            }
           : stage === 'staff'
             ? { key: 'staff', lang, say: [T.kioskStaff], choices: staffChoices, after: [T.kioskStaffSub, sayIt], onPick: (i) => attend(staffList[i]?.name) }
             : stage === 'finish'
@@ -620,7 +652,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       <div className="kb-peek-page" aria-hidden="true" inert>
         <KioskForm form={form} />
       </div>
-      <button type="button" className="kb-peek-go" onClick={() => setPinned(true)}>
+      <button type="button" className="kb-peek-go" onClick={() => showForm(true)}>
         <Svg>{Icon.form}</Svg>
         {T.kioskSeeForm}
       </button>
@@ -695,9 +727,10 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
             {/* Which voice, and how she understands: there for the whole visit, the form included. */}
             {stage !== 'welcome' && <KioskMenu lang={lang} sound={sound} />}
             {stage === 'thread' && form && !wide && (
-              <button type="button" className={`kb-tool kb-form-tool${pinned ? ' is-on' : ''}`} aria-pressed={pinned} onClick={() => setPinned((p) => !p)} title={T.kioskFormTip} data-tip={T.kioskFormTip}>
+              <button type="button" className={`kb-tool kb-form-tool${pinned ? ' is-on' : ''}${point === 'form' ? ' is-pointed' : ''}`} aria-pressed={pinned} onClick={() => showForm((p) => !p)} title={T.kioskFormTip} data-tip={point === 'form' ? undefined : T.kioskFormTip}>
                 <Svg>{Icon.form}</Svg>
                 <span>{T.kioskFormButton}</span>
+                {point === 'form' && <PointTag text={T.pointTapHere} className="is-below" />}
               </button>
             )}
             {stage === 'thread' && (
@@ -719,7 +752,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       )}
 
       <main className="kiosk-view kb-view">
-        {stage === 'welcome' && <Welcome onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} />}
+        {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} />}
 
         {stage === 'thread' && !away && (
           <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
@@ -915,8 +948,10 @@ function Now() {
  *  the two starts, and one quiet row under them. She says nothing here (a busy hall). The demo says it is
  *  one, and that its details are made up; there she says her hello aloud, in English and then in
  *  Pidgin (the words on screen are in the language she is speaking), and a speaker button says it again. */
-function Welcome({ onStart, demo, speaking, heard, onHear, onChoose }: {
+function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, point = false }: {
   onStart: (lang: Language) => void
+  /** She has said "Tap Start": the button lights up, with a tag. */
+  point?: boolean
   demo: boolean
   /** The language she is saying her hello in now, if she is. */
   speaking?: Language
@@ -992,7 +1027,8 @@ function Welcome({ onStart, demo, speaking, heard, onHear, onChoose }: {
           </div>
           {/* One way to start, in the language on screen. */}
           <div className="kb-starts">
-            <button key={shown} type="button" lang={shown} className="kb-start" onClick={() => onStart(shown)}>
+            <button key={shown} type="button" lang={shown} className={`kb-start${point ? ' is-pointed' : ''}`} onClick={() => onStart(shown)}>
+              {point && <PointTag text={T.pointTapHere} />}
               {T.kioskStartIn}
               <Svg>{Icon.arrow}</Svg>
             </button>

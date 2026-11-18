@@ -6518,13 +6518,47 @@
 .sk-scope .tl-you.is-pointed {
   animation: pointRing 1.4s ease-out infinite;
 }
+/* The kiosk's own screens: Start, the Form button at the top, the made-up answer in the demo. */
+.sk-scope .kb-start.is-pointed,
+.sk-scope .kb-tool.is-pointed,
+.sk-scope .kd-strip.is-pointed .kd-say {
+  position: relative;
+  animation: pointRing 1.4s ease-out infinite;
+}
+.sk-scope .kd-strip.is-pointed {
+  position: relative;
+}
+/* A button at the top of the screen: the tag hangs below it, pointing up. */
+.sk-scope .point-tag.is-below {
+  top: calc(100% + 12px);
+  bottom: auto;
+  animation-name: pointTagDrop;
+}
+.sk-scope .point-tag.is-below::after {
+  top: auto;
+  bottom: 100%;
+  border-top-color: transparent;
+  border-bottom-color: #08090a;
+}
+.sk-scope .point-tag.is-below .point-hand {
+  rotate: 0deg;
+}
+@keyframes pointTagDrop {
+  from {
+    opacity: 0;
+    translate: -50% -6px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .point-tag,
   .sk-scope .point-hand,
   .sk-scope .replies.is-pointed .reply,
   .sk-scope .chat-foot .chat-input.is-pointed,
   .sk-scope .chat-foot .chat-send.is-pointed,
-  .sk-scope .tl-you.is-pointed {
+  .sk-scope .tl-you.is-pointed,
+  .sk-scope .kb-start.is-pointed,
+  .sk-scope .kb-tool.is-pointed,
+  .sk-scope .kd-strip.is-pointed .kd-say {
     animation: none;
   }
   .sk-scope .replies.is-pointed .reply,
@@ -6997,7 +7031,6 @@
   outline-offset: 3px;
   box-shadow: var(--focus-light);
 }
-
 /* ── The sheet ─────────────────────────────────────────────────────────────────
  * On screen the form is a printed bank form lying on the desk beside the conversation, read from a
  * few feet away. What makes paper read as paper, and nothing more:
@@ -7105,7 +7138,6 @@
   color: var(--ink);
   font-size: 13.5px;
 }
-
 /* Section bars: printed solid, the heading reversed out of them, as on the bank's own forms. */
 .sk-scope .cf-live .cf-section {
   margin-top: 18px;
@@ -7124,7 +7156,6 @@
   gap: 14px 18px;
   margin-top: 12px;
 }
-
 /* A box: its label printed above it in small capitals, the box ruled, the answer written in it. */
 .sk-scope .cf-live .cf-box {
   gap: 4px;
@@ -7187,7 +7218,6 @@
   background-color: rgb(255 255 255 / 42%);
   text-decoration: none;
 }
-
 /* Tick boxes: printed squares; the tick is a pen mark, a little larger than the square and leaning. */
 .sk-scope .cf-live .cf-ticks {
   gap: 8px 22px;
@@ -7221,7 +7251,6 @@
 .sk-scope .cf-live button.cf-tick:hover i {
   background: #fff;
 }
-
 /* The declaration, the bank's box, the small print. */
 .sk-scope .cf-live .cf-declare {
   color: var(--press);
@@ -7253,7 +7282,6 @@
   color: #035f6a;
   background: rgb(2 184 204 / 14%);
 }
-
 /*
  * The box she is asking about just now. A pale box and a thin border was not enough to see on a page
  * someone is only watching, so it is a spotlight: the box lifts off the paper, the teal ring sits out
@@ -7317,7 +7345,6 @@
   background: linear-gradient(90deg, rgb(2 184 204 / 14%) 0%, rgb(255 255 255 / 50%) 45%, rgb(2 184 204 / 14%) 90%);
   background-size: 200% 100%;
 }
-
 /*
  * Fresh ink. An answer arrives in the ink of a pen just put down: a brighter, wetter blue that
  * settles over a second into the blue-black of everything else written on the sheet. The box she
@@ -7377,7 +7404,6 @@
   text-transform: none;
   animation: cfMark 500ms ease-out;
 }
-
 /* The bank's real form: its pages, with each answer written in its box in blue ink */
 .sk-scope .cf-real {
   padding: 0;
