@@ -29,4 +29,7 @@ docs/private/
 # The film: real footage and renders are large, and stay out of git (apps/film/README.md)
 apps/film/public/footage/*
 !apps/film/public/footage/README.txt
+!apps/film/public/footage/LICENCES.txt
+apps/film/public/audio/*
+!apps/film/public/audio/LICENCES.txt
 apps/film/out/

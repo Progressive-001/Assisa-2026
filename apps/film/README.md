@@ -18,9 +18,13 @@ The plan, the script and the shot list are kept privately in
 | `Teaser-9x16` | 15 s | 1080×1920 | social media, on a phone |
 
 ## Two worlds
-- **The real branch** is filmed: real hands, a real printed form, a real pen (`src/parts/Footage.tsx`).
-  Put each clip in `public/footage/` and list it in `src/footage.ts`. Until a shot's clip is there,
-  the film shows a card saying which shot goes in that place. Clips are not committed.
+- **The real branch** is real footage: real hands, real paper, a real pen (`src/parts/Footage.tsx`).
+  `src/footage.ts` says which clip each shot uses and where in it to start. Today they are free stock
+  clips of one man at his desk (Mixkit Stock Video Free License: commercial use, no credit needed;
+  each clip's page is in `public/footage/LICENCES.txt`). Clips marked "Restricted" on Mixkit are for
+  personal use only and must not be used. Emmanuel's own footage replaces them shot by shot: put the
+  clip in `public/footage/` and change the file name in `src/footage.ts`. A shot whose clip isn't
+  there shows a card saying what goes in that place. Clips are not committed (they are large).
 - **Assisa's world** is made here: the paper lifts off the counter into a dark stage and fills
   itself as she listens.
   - `src/parts/PaperSheet.tsx`: the 3D sheet (three.js), which ripples and turns.
@@ -31,6 +35,20 @@ The plan, the script and the shot list are kept privately in
   - `src/parts/Caption.tsx`: the words on screen (most people watch on mute).
 
 Every beat's timing is in one place: `src/timeline.ts`.
+
+## Sound
+- **Music** (`src/parts/Sound.tsx`): a licensed track in `public/audio/` (which one, and its licence,
+  is in `public/audio/LICENCES.txt`). It comes in softly, drops away for the turning point, lifts
+  when the paper rises, sits under her voice, and fades out. To try another track, put it in
+  `public/audio/` and change `MUSIC` in `Sound.tsx`.
+- **Assisa's voice:** her five lines, recorded once from the app's own voice service:
+
+  ```bash
+  node scripts/record-voice.mjs http://localhost:5195   # spends voice credit once: five short lines
+  ```
+
+  They are saved in `public/audio/voice-*.wav` and play at their moments. A line that isn't recorded
+  yet is silent, so the film renders either way. Audio files are not committed.
 
 ## Working on it
 From `apps/film`:

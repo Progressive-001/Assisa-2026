@@ -8,6 +8,7 @@ import Footage from './parts/Footage'
 import { ANSWERS, type FormState } from './parts/formCanvas'
 import { KioskTablet, SoundWaves } from './parts/Kiosk'
 import PaperSheet from './parts/PaperSheet'
+import Sound from './parts/Sound'
 import { BankSide, Brand, ReadBack, Seal, Ticket } from './parts/Screens'
 import { pose, poseAt, shapeOf, span, sway, toPixels, written } from './parts/stage'
 import { C } from './theme'
@@ -185,6 +186,19 @@ export default function Explainer() {
       <Sequence from={E.lift.from} durationInFrames={24}>
         <LiftOff />
       </Sequence>
+
+      {/* The music, and Assisa's own voice on her lines. */}
+      <Sound
+        lift={E.lift.from}
+        quiet={[[E.spark.from + 12, E.lift.from]]}
+        voice={[
+          { file: 'audio/voice-name.wav', at: AT.askName, frames: 56 },
+          { file: 'audio/voice-account.wav', at: AT.askAccount, frames: 78 },
+          { file: 'audio/voice-wetin.wav', at: AT.askStory, frames: 30 },
+          { file: 'audio/voice-confirm.wav', at: AT.confirmPidgin, frames: 60 },
+          { file: 'audio/voice-correct.wav', at: E.readback.from + 70, frames: 40 },
+        ]}
+      />
     </AbsoluteFill>
   )
 }

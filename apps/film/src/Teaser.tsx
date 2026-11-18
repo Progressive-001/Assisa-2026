@@ -7,6 +7,7 @@ import Footage from './parts/Footage'
 import { ANSWERS, EMPTY_FORM, type FormState } from './parts/formCanvas'
 import { KioskTablet, SoundWaves } from './parts/Kiosk'
 import PaperSheet from './parts/PaperSheet'
+import Sound from './parts/Sound'
 import { Brand, Seal } from './parts/Screens'
 import { pose, poseAt, shapeOf, span, sway, toPixels, written } from './parts/stage'
 import { C } from './theme'
@@ -98,6 +99,7 @@ export default function Teaser() {
           <Footage shot={7} />
         </Fade>
       </Sequence>
+      <Sound lift={T.lift.from} quiet={[[T.spark.from + 8, T.lift.from]]} voice={[{ file: 'audio/voice-name.wav', at: T.fill.from + 2, frames: 56 }]} />
     </AbsoluteFill>
   )
 }

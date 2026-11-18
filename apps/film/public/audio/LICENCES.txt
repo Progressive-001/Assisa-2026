@@ -1,0 +1,7 @@
+Music for the film, from Mixkit (https://mixkit.co/license/#musicFree), checked 2026-11-18.
+Mixkit Stock Music Free License: commercial and non-commercial use on the web, social media and in adverts; not on CD/DVD, in video games or TV/radio broadcast; no remixing; not to be registered with a rights service.
+
+mixkit-music-1084.mp3	Let's Play Africa · Michael Ramir C. · 1:54	https://assets.mixkit.co/music/1084/1084.mp3
+mixkit-music-466.mp3	Games Worldbeat · Bernardo R. · 1:47	https://assets.mixkit.co/music/466/466.mp3
+
+voice-*.wav: Assisa's own lines, recorded with scripts/record-voice.mjs.
