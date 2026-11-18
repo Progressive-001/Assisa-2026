@@ -6385,6 +6385,155 @@
     animation: none;
   }
 }
+/* ── Assisa points at what she talks about (features/assistant/pointAt.ts) ─────────────────
+ * Whatever she tells the customer to use lights up, the way the microphone does: a lime ring that
+ * ripples out of it, and a small tag over it with a hand that taps ("Tap one", "Type here", "Tap
+ * here"). The answers under her question light up one after another when they appear. All of it
+ * settles once used, or after a few seconds. With reduced motion: a still ring and a still tag. */
+.sk-scope .point-tag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 9px;
+  border-radius: 99px;
+  background: #08090a;
+  color: var(--cust-primary);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 16%), 0 6px 16px rgb(8 9 10 / 22%);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  translate: -50% 0;
+  pointer-events: none;
+  animation: pointTagIn 300ms ease-out;
+}
+.sk-scope .point-tag::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  border: 6px solid transparent;
+  border-top-color: #08090a;
+  translate: -50% 0;
+}
+.sk-scope .point-hand {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: currentColor;
+  rotate: 180deg;
+  animation: pointTap 1.1s ease-in-out infinite;
+}
+@keyframes pointTagIn {
+  from {
+    opacity: 0;
+    translate: -50% 6px;
+  }
+}
+@keyframes pointTap {
+  50% {
+    translate: 0 3px;
+  }
+}
+@keyframes pointRing {
+  0% {
+    box-shadow: 0 0 0 2px #08090a, 0 0 0 2px rgb(185 201 15 / 60%), 0 0 0 2px rgb(185 201 15 / 35%);
+  }
+  100% {
+    box-shadow: 0 0 0 2px #08090a, 0 0 0 10px rgb(185 201 15 / 0%), 0 0 0 20px rgb(185 201 15 / 0%);
+  }
+}
+/* The answers: the tag over the first one, and a wave of light along them. */
+.sk-scope .replies.is-pointed {
+  position: relative;
+}
+.sk-scope .replies .point-tag {
+  left: 12px;
+  translate: 0 0;
+  animation-name: pointTagRise;
+}
+.sk-scope .replies .point-tag::after {
+  left: 22px;
+}
+@keyframes pointTagRise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+.sk-scope .replies.is-pointed .reply {
+  animation: replyWave 2.4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 280ms);
+}
+@keyframes replyWave {
+  0%,
+  45%,
+  100% {
+    background: #fff;
+    box-shadow: inset 0 0 0 2px var(--cust-border);
+  }
+  18% {
+    background: color-mix(in srgb, var(--cust-primary) 35%, #fff);
+    box-shadow: inset 0 0 0 2px #08090a, 0 0 0 5px rgb(185 201 15 / 35%);
+  }
+}
+/* The typing box: the tag sits inside the row, by Send, pointing back at where to type (above the
+   row it would cover her status line, which says the same). */
+.sk-scope .chat-input > .point-tag {
+  top: 50%;
+  right: 60px;
+  bottom: auto;
+  left: auto;
+  translate: 0 -50%;
+  animation-name: pointTagSide;
+}
+.sk-scope .chat-input > .point-tag::after {
+  top: 50%;
+  right: 100%;
+  left: auto;
+  border-top-color: transparent;
+  border-right-color: #08090a;
+  translate: 0 -50%;
+}
+.sk-scope .chat-input > .point-tag .point-hand {
+  rotate: -90deg;
+}
+@keyframes pointTagSide {
+  from {
+    opacity: 0;
+    translate: 6px -50%;
+  }
+}
+/* The typing box (the whole row at the kiosk, where it is one box), Send, and the customer's picture. */
+.sk-scope .chat-foot .chat-input.is-pointed {
+  position: relative;
+  border-radius: var(--radius-cust-buttons);
+  animation: pointRing 1.4s ease-out infinite;
+}
+.sk-scope .chat-foot .chat-send.is-pointed,
+.sk-scope .tl-you.is-pointed {
+  animation: pointRing 1.4s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-scope .point-tag,
+  .sk-scope .point-hand,
+  .sk-scope .replies.is-pointed .reply,
+  .sk-scope .chat-foot .chat-input.is-pointed,
+  .sk-scope .chat-foot .chat-send.is-pointed,
+  .sk-scope .tl-you.is-pointed {
+    animation: none;
+  }
+  .sk-scope .replies.is-pointed .reply,
+  .sk-scope .chat-foot .chat-input.is-pointed,
+  .sk-scope .chat-foot .chat-send.is-pointed,
+  .sk-scope .tl-you.is-pointed {
+    box-shadow: 0 0 0 2px #08090a, 0 0 0 5px rgb(185 201 15 / 55%);
+  }
+}
 .sk-scope .chat-text {
   flex: 1;
   width: 0;

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { hearingLevel } from '../../features/voice/level'
 import { speakingLevel } from '../../features/voice/tts/player'
 import GuestAvatar from './GuestAvatar'
+import PointTag from './PointTag'
 
 /** What the spoken conversation is doing now. */
 export type LiveState = 'speaking' | 'hearing' | 'listening' | 'thinking' | 'waiting' | 'muted' | 'resting'
@@ -17,7 +18,7 @@ const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(pre
  * it is, or whether they are heard; this answers both. Tapping the customer's picture starts
  * listening (or unmutes). With reduced motion on, it changes colour only.
  */
-export default function TurnLine({ state, label, onTap, disabled }: { state: LiveState; label: string; onTap: () => void; disabled?: boolean }) {
+export default function TurnLine({ state, label, onTap, disabled, point }: { state: LiveState; label: string; onTap: () => void; disabled?: boolean; /** "Tap here", over the customer's picture, while Assisa asks them to tap it. */ point?: string }) {
   const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -64,7 +65,8 @@ export default function TurnLine({ state, label, onTap, disabled }: { state: Liv
       <span className="tl-trail" aria-hidden="true">
         {Array.from({ length: DOTS }, (_, i) => <i key={i} className="tl-dot" />)}
       </span>
-      <button type="button" className="tl-face tl-you" onClick={onTap} disabled={disabled} aria-label={label} title={label}>
+      <button type="button" className={`tl-face tl-you${point ? ' is-pointed' : ''}`} onClick={onTap} disabled={disabled} aria-label={label} title={label}>
+        {point && <PointTag text={point} className="is-above" />}
         <GuestAvatar size={34} label="You" />
         <span className="tl-ring" aria-hidden="true" />
         {state === 'muted' && (
