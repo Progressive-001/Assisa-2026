@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { formOf, isComplaint } from '../../data/forms'
 import { getVoiceSettings, setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { canListen, canSpeak, UNDERSTANDING, useVoice, type OnHeard } from '../../features/voice/useVoice'
@@ -18,6 +18,8 @@ import { turnOf, turnWords } from '../../features/voice/liveTurn'
 import { keepable } from '../../features/voice/keepable'
 import { isEcho, wordForWord } from '../../features/voice/echo'
 import { cutInOn } from '../../features/voice/cutIn'
+import { pointAt, type PointAt } from '../../features/assistant/pointAt'
+import PointTag from '../atoms/PointTag'
 import { heardAgain, noMisses, onMiss, type Miss } from '../../features/voice/missed'
 import { restDue } from '../../features/voice/rest'
 import { useStore } from '../../app/store'
@@ -28,6 +30,9 @@ import { choicesSaid } from '../../features/assistant/choicesSaid'
 import { linesFor } from '../../features/language/lines'
 
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms))
+/** How long the answers stay lit after they appear, and what she pointed at after her turn. */
+const REPLIES_LIT_MS = 6000
+const POINT_MS = 10000
 
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -195,8 +200,12 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const touchListening = () => {
     lastActivity.current = Date.now()
   }
-  // "This one": the microphone beside the typing box lights up while Assisa explains it.
-  const [pointMic, setPointMic] = useState(false)
+  // "This one": whatever Assisa tells the customer to use lights up while she says it, with a tag
+  // naming it (features/assistant/pointAt.ts): the microphone, the typing box, Send, their picture.
+  // It stays lit until they use it, or a little while after her turn.
+  const [pointed, setPointed] = useState<PointAt[]>([])
+  const pointMic = pointed.includes('mic')
+  const unpoint = (...what: PointAt[]) => setPointed((now) => (now.some((p) => what.includes(p)) ? now.filter((p) => !what.includes(p)) : now))
   // Assisa remembers this customer's voice for this conversation only, and forgets it after.
   useEffect(() => {
     focusOn(request.id)
@@ -212,6 +221,28 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const allShown = shownUpTo >= lastAssistantId
   // A guest ("Try the demo") has no staff member beside them and no paper form: speak or type.
   const replies = allShown ? quickReplies(request).filter((r) => !isGuest() || !/staff|paper/i.test(r)) : []
+  /*
+   * The answers to tap light up as they appear under her question (one after another, a "tap one of
+   * these"), and settle after a few seconds or once one is tapped. Every time new answers appear,
+   * whatever she said: they are what the customer can do next.
+   */
+  const repliesKey = waiting && replies.length ? `${lastAssistantId}:${replies.join('|')}` : ''
+  const [repliesSeen, setRepliesSeen] = useState('')
+  useEffect(() => {
+    if (!repliesKey) return
+    const t = window.setTimeout(() => setRepliesSeen(repliesKey), REPLIES_LIT_MS)
+    return () => window.clearTimeout(t)
+  }, [repliesKey])
+  const repliesLit = !!repliesKey && (repliesSeen !== repliesKey || pointed.includes('replies'))
+  // The typing box and Send are lit only once they can be used (it is the customer's turn).
+  const pointInput = waiting && pointed.includes('input')
+  const pointSend = waiting && pointed.includes('send')
+  // What she pointed at settles a while after her turn, if it wasn't used.
+  useEffect(() => {
+    if (herTurn || !pointed.length) return
+    const t = window.setTimeout(() => setPointed([]), POINT_MS)
+    return () => window.clearTimeout(t)
+  }, [herTurn, pointed])
   const typingLabel = request.notice?.choice === 'staff-assisted' ? 'Staff typing for the customer' : linesFor(request.language).typeYourAnswer
 
   // Listening missed the name twice: it goes in the typing box, ready to correct, once she has asked.
@@ -345,6 +376,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const send = (value: string) => {
     const clean = value.trim()
     if (!clean || !waiting) return
+    // They answered: nothing needs pointing at any more.
+    setPointed([])
+    setRepliesSeen(repliesKey)
     if (restingRef.current) wake()
     misses.current = heardAgain(misses.current, false)
     touchListening()
@@ -485,9 +519,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           const said = linesFor(latest.current.language)
           // A new line from Assisa starts the wait for an answer again (not her own "resting" line).
           if (next.text !== said.listeningRested) touchListening()
-          // "This one": while she explains the microphone, it lights up beside the typing box.
-          const pointing = next.text === said.choseVoice
-          if (pointing) setPointMic(true)
+          // "This one": what she tells them to use lights up while she says it.
+          const pointing = pointAt(next.text, said)
+          if (pointing.length) setPointed(pointing)
           listenAlong()
           const silent = !soundRef.current || answered.current.has(next.id)
           // Premium voice: start preparing this and the next couple of messages now, in parallel.
@@ -577,8 +611,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           } else {
             reveal(next.id)
           }
-          // The microphone settles a few seconds after she has explained it.
-          if (pointing) window.setTimeout(() => setPointMic(false), silent ? 6000 : 3000)
+          // The microphone settles a few seconds after she has explained it (the rest waits to be used).
+          if (pointing.includes('mic')) window.setTimeout(() => unpoint('mic'), silent ? 6000 : 3000)
           if (!alive.current) break
           if (!instant && !answered.current.has(next.id)) await sleep(soundRef.current ? 150 : 380)
         }
@@ -667,6 +701,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   /** Tap the circle: unmute if muted; otherwise stop Assisa talking and listen now (with the
    *  microphone down, that is one more try). */
   const tapOrb = () => {
+    unpoint('you')
     if (muted) return toggleMute()
     if (restingRef.current) wake()
     // Never during the bank's identity check, or while there's nothing to answer.
@@ -678,6 +713,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     listenNow(true)
   }
   function toggleMute() {
+    unpoint('mic')
     // The microphone couldn't be used: a tap on it is one more try, not a mute.
     if (micDownRef.current && !mutedRef.current) {
       tryMicAgain()
@@ -838,7 +874,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           and in words just under it. */}
       {live && (
         <div className={`live-stage is-${orb}`}>
-          <TurnLine state={orb} label={orbLabel} onTap={tapOrb} disabled={!orbControls || (!muted && !canTalk)} />
+          <TurnLine state={orb} label={orbLabel} onTap={tapOrb} disabled={!orbControls || (!muted && !canTalk)} point={pointed.includes('you') && orbControls ? T.pointTapHere : undefined} />
           <p className="live-status" aria-live="polite">{turnLabel}</p>
         </div>
       )}
@@ -849,13 +885,16 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
         {voice.error && !micBlocked && <p className="chat-error" role="alert">{/^Sorry, I didn’t catch that/.test(voice.error) ? T.voiceNotCaught : voice.error}</p>}
         {help}
         {waiting && replies.length > 0 && (
-          <div className="replies" role="group" aria-label="Quick answers">
-            {replies.map((r) => (
-              <button key={r} type="button" className="reply" onClick={() => send(r)}>{r}</button>
+          <div className={`replies${repliesLit ? ' is-pointed' : ''}`} role="group" aria-label="Quick answers">
+            {/* The answers light up, one after another, when they appear: "tap one of these". */}
+            {repliesLit && <PointTag text={T.pointTapOne} />}
+            {replies.map((r, i) => (
+              <button key={r} type="button" className="reply" style={{ '--i': i } as CSSProperties} onClick={() => send(r)}>{r}</button>
             ))}
           </div>
         )}
-        <form className="chat-input" onSubmit={(e: FormEvent) => { e.preventDefault(); send(text) }}>
+        <form className={`chat-input${pointInput ? ' is-pointed' : ''}`} onSubmit={(e: FormEvent) => { e.preventDefault(); send(text) }}>
+          {pointInput && <PointTag text={T.pointTypeHere} />}
           {/* Speaking: the microphone beside the box mutes and unmutes (its name shows on hover, and
               Assisa mentions it when they choose to speak). Before choosing: tap to speak. */}
           {live && (
@@ -896,16 +935,19 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
             value={text}
             disabled={!waiting}
             placeholder={waiting ? (isKiosk() && isGuest() ? T.demoTypeHint : typingLabel) : herTurn ? T.liveHerTurn : locked ? 'The demo has ended' : 'Waiting for the staff member…'}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value)
+              unpoint('input')
+            }}
           />
           {tool}
           {/* At the kiosk the typing row is one box, and "Send" is its arrow (named for a screen reader, and on hover). */}
           {isKiosk() ? (
-            <button type="submit" className="chat-send" disabled={!waiting || !text.trim()} aria-label="Send" title="Send">
+            <button type="submit" className={`chat-send${pointSend ? ' is-pointed' : ''}`} disabled={!waiting || !text.trim()} aria-label="Send" title="Send">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 4.600 5.300 11.300l1.400 1.400L11 8.400V20h2V8.400l4.300 4.300 1.400-1.400L12 4.600Z" /></svg>
             </button>
           ) : (
-            <button type="submit" className="chat-send" disabled={!waiting || !text.trim()}>Send</button>
+            <button type="submit" className={`chat-send${pointSend ? ' is-pointed' : ''}`} disabled={!waiting || !text.trim()}>Send</button>
           )}
         </form>
         {/* Which services run, and any trouble with them, is shown to staff (staff panel), never here. */}
