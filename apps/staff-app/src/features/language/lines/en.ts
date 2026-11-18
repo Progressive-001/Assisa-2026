@@ -197,6 +197,10 @@ export const EN = {
   listeningRested: 'I’ll stop listening for now, so I don’t pick up other people nearby. Tap your picture when you’re ready to talk.',
   /** Points at the microphone beside the typing box while Assisa explains it. */
   micTag: 'Mute',
+  /** Over what she points at (features/assistant/pointAt.ts): the answers to tap, the typing box, their picture. */
+  pointTapOne: 'Tap one',
+  pointTypeHere: 'Type here',
+  pointTapHere: 'Tap here',
   /** The microphone beside the typing box: its name on hover. */
   mute: 'Mute: Assisa stops listening',
   unmute: 'Unmute: Assisa listens again',
