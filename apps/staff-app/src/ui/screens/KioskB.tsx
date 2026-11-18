@@ -12,6 +12,7 @@ import { SCENARIOS, storyFor, titleFor, type Scenario } from '../../features/gue
 import { exitUrl, SITE_URL } from '../../features/guest/site'
 import { useKioskDemo } from '../../features/guest/useKioskDemo'
 import { useFinishClock } from '../../features/kiosk/finishClock'
+import { paperHoldMs, snapshotOf, writtenKeys, type Snapshot } from '../../features/kiosk/follow'
 import { branchStaff, FINISH_CLEAR_S, LANGUAGES_SOON, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
 import { howOf, RATINGS, stepOf, useVisit, type Rating } from '../../features/kiosk/measure'
 import { ANYONE_WORDS, COMPLAINT_WORDS } from '../../features/kiosk/spokenChoice'
@@ -155,23 +156,28 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
    * value arriving (or being corrected) is the moment worth seeing. Keying it on `request.pending`
    * would only fire while an AI call is in flight, which in practice mode never happens at all.
    */
-  const [showPaper, setShowPaper] = useState(false)
-  const written = useRef<Record<string, string>>({})
+  // The boxes an answer just landed in, while the screen is turned to the paper to show them: the
+  // form brings the first of them (in its own order) to the middle and marks them all. A new answer
+  // while it is up starts the count again, on the new boxes. The decisions: features/kiosk/follow.ts.
+  const [turned, setTurned] = useState<{ keys: string[]; hold: number } | null>(null)
+  const showPaper = !!turned
+  const seen = useRef<{ id?: string; values: Snapshot }>({ values: {} })
   useEffect(() => {
     if (!request || !form) return
-    const now = Object.fromEntries(Object.entries(request.values).map(([k, v]) => [k, String(v?.value ?? '')]))
-    const before = written.current
-    const changed = Object.keys(now).filter((k) => now[k] && now[k] !== before[k])
-    written.current = now
-    if (!changed.length) return
-    setShowPaper(true)
-  }, [request?.version, request, form])
-  // Left on the paper long enough to see the value in its box, then back to what she is saying.
+    const now = snapshotOf(request.values)
+    // A new conversation: what it starts with was not just written.
+    const before = seen.current.id === request.id ? seen.current.values : now
+    seen.current = { id: request.id, values: now }
+    const keys = writtenKeys(before, now, form.fields.map((f) => f.key))
+    if (!keys.length) return
+    setTurned({ keys, hold: paperHoldMs(keys.map((k) => request.values[k]?.value ?? '')) })
+  }, [request, form])
+  // Left on the paper long enough to read the answer in its box, then back to what she is saying.
   useEffect(() => {
-    if (!showPaper) return
-    const t = setTimeout(() => setShowPaper(false), 2600)
+    if (!turned) return
+    const t = setTimeout(() => setTurned(null), turned.hold)
     return () => clearTimeout(t)
-  }, [showPaper, request?.version])
+  }, [turned])
   // The sheet is what the screen shows: held open by the visitor, or turned to while writing.
   const paperUp = pinned || showPaper
   // The demo: the complaint (with its made-up situations), and the bank's own forms: the ones staff
@@ -737,14 +743,14 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
                     {request ? T.kioskYourFormLive : T.kioskYourForm}
                   </span>
                   {paperUp && (
-                    <button type="button" className="kb-tool" onClick={() => { setPinned(false); setShowPaper(false) }}>
+                    <button type="button" className="kb-tool" onClick={() => { setPinned(false); setTurned(null) }}>
                       <Svg>{Icon.close}</Svg>
                       <span>{T.kioskBackToChat}</span>
                     </button>
                   )}
                 </header>
                 <div className="kb-form-page">
-                  <KioskForm form={form} request={request} />
+                  <KioskForm form={form} request={request} written={wide ? undefined : turned?.keys} shown={wide || paperUp} />
                 </div>
               </aside>
             )}

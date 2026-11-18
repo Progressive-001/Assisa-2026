@@ -117,6 +117,7 @@ export default function RealForm({ request, form, live, hide = false, canEdit, o
                     <button
                       type="button"
                       className={`rf-box ${state}`}
+                      data-cf={def.key}
                       style={at(place.box)}
                       disabled={!canEdit}
                       title={canEdit ? `${def.label}: correct this` : def.label}
