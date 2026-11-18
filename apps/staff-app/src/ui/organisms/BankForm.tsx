@@ -86,6 +86,9 @@ export default function BankForm({ request, mode, onEdit }: Props) {
     if (!window_) return
     glideWithin(window_, window_.scrollHeight - window_.clientHeight, { ms: 1600 })
   }, [revealed, live, guarded])
+  const bank = form.institution ?? 'Sandbox Bank Plc'
+  // A blank form at the kiosk, before the conversation, has no draft yet ('—'): no number on it.
+  const serial = /\w/.test(request.id) ? request.id : ''
   const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version
   const printed = [...request.audit].reverse().find((e) => e.action === 'Printed the form' || e.action === 'Reprinted the form')
 
@@ -107,6 +110,8 @@ export default function BankForm({ request, mode, onEdit }: Props) {
     const def = field(form, k)
     if (!def) return null
     const v = request.values[k]
+    // The account number goes in ten cells, a figure to each, as the paper form prints it.
+    const comb = def.kind === 'account' && [...(canEdit ? display(def, v) || (k === asked ? 'Asking now…' : '') : shown(def, v))].length <= 10 ? ' cf-comb' : ''
     return (
       <div className={`cf-box ${wide ? 'cf-wide' : ''} ${stateOf(def)}`} data-cf={k}>
         <span className="cf-label">
@@ -126,11 +131,11 @@ export default function BankForm({ request, mode, onEdit }: Props) {
             }}
           />
         ) : canEdit ? (
-          <button key={display(def, v)} type="button" className={`cf-value${tall ? ' cf-tall' : ''}${live && v?.value ? ' cf-pop' : ''}`} onClick={() => setEditing(k)} title="Correct this">
+          <button key={display(def, v)} type="button" className={`cf-value${tall ? ' cf-tall' : ''}${comb}${live && v?.value ? ' cf-pop' : ''}`} onClick={() => setEditing(k)} title="Correct this">
             {display(def, v) || (k === asked ? 'Asking now…' : '')}
           </button>
         ) : (
-          <span key={shown(def, v)} className={`cf-value${tall ? ' cf-tall' : ''}${live && v?.value ? ' cf-pop' : ''}`}>{shown(def, v)}</span>
+          <span key={shown(def, v)} className={`cf-value${tall ? ' cf-tall' : ''}${comb}${live && v?.value ? ' cf-pop' : ''}`}>{shown(def, v)}</span>
         )}
       </div>
     )
@@ -227,15 +232,22 @@ export default function BankForm({ request, mode, onEdit }: Props) {
   return (
     <article ref={formRef} className={`cf cf-${mode}`} aria-label={complaint ? 'Customer complaint form' : `${form.name} form`}>
       <header className="cf-head">
-        <div>
-          <p className="cf-bank">{form.institution ?? 'Sandbox Bank Plc'} {synthetic && <span>(synthetic)</span>}</p>
-          <h2>{complaint ? 'Customer complaint form' : form.name}</h2>
-          <p className="cf-sub">{complaint ? 'Transaction complaint' : form.summary} · {request.branch}</p>
+        <div className="cf-brand">
+          <span className="cf-logo" aria-hidden="true">{bank.trim().charAt(0).toUpperCase()}</span>
+          <div>
+            <p className="cf-bank">{bank} {synthetic && <span>(synthetic)</span>}</p>
+            <h2>{complaint ? 'Customer complaint form' : form.name}</h2>
+            <p className="cf-sub">{complaint ? 'Transaction complaint' : form.summary} · {request.branch}</p>
+          </div>
         </div>
-        <div className="cf-ref">
-          <span>Bank reference</span>
-          <b>{request.reference ?? ''}</b>
-          <small>For bank use</small>
+        <div className="cf-head-side">
+          {/* The form's own number, where a bank's numbering machine prints it: this draft's ID. */}
+          {serial && <p className="cf-serial">Nº {serial}</p>}
+          <div className="cf-ref">
+            <span>Bank reference</span>
+            <b>{request.reference ?? ''}</b>
+            <small>For bank use</small>
+          </div>
         </div>
       </header>
 

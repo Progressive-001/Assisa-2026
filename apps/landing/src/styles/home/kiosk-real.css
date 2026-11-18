@@ -6566,8 +6566,11 @@
   color: var(--color-paper);
 }
 /* The conversation and the staff panel */
-/* ── The bank's complaint form (paper look). Live on screen, and the printout. ── */
+/* ── The bank's complaint form. Live on screen (a sheet of paper), and the printout (plain). ──
+ * The rules up to "The sheet" are the form itself: plain black on white, which is what the printout
+ * and its on-screen preview use. Everything that makes it paper is under .cf-live, further down. */
 .sk-scope .cf {
+  position: relative;
   background: #fff;
   color: #111;
   border-radius: var(--radius-cards);
@@ -6575,44 +6578,6 @@
   font-size: 13px;
   line-height: 1.4;
   font-family: var(--font-sans);
-}
-/* On screen the form is bigger and easier to read; print keeps paper sizes. */
-.sk-scope .cf-live {
-  padding: 28px 32px;
-  font-size: 14px;
-  box-shadow: var(--cust-edge-inset);
-}
-.sk-scope .cf-live .cf-head h2 {
-  font-size: 24px;
-}
-.sk-scope .cf-live .cf-bank {
-  font-size: 15px;
-}
-.sk-scope .cf-live .cf-section h3 {
-  font-size: 12px;
-  padding: 7px 10px;
-}
-.sk-scope .cf-live .cf-grid {
-  gap: 12px 20px;
-  margin-top: 12px;
-}
-.sk-scope .cf-live .cf-label {
-  font-size: 11.5px;
-}
-.sk-scope .cf-live .cf-value {
-  font-size: 16px;
-  min-height: 30px;
-  padding: 4px 2px;
-}
-.sk-scope .cf-live .cf-tick {
-  font-size: 14.5px;
-}
-.sk-scope .cf-live .cf-tick i {
-  width: 15px;
-  height: 15px;
-}
-.sk-scope .cf-live .cf-ticks {
-  gap: 6px 18px;
 }
 .sk-scope .cf-print {
   border-radius: 0;
@@ -6624,6 +6589,26 @@
   gap: 16px;
   padding-bottom: 12px;
   border-bottom: 2px solid #111;
+}
+.sk-scope .cf-brand {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+}
+/* The bank's mark, as printed at the top of its stationery: a square with its initial. */
+.sk-scope .cf-logo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-top: 2px;
+  border: 2px solid #111;
+  border-radius: 4px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
 }
 .sk-scope .cf-bank {
   font-weight: 590;
@@ -6643,6 +6628,21 @@
 .sk-scope .cf-sub {
   color: #555;
   font-size: 12.5px;
+}
+.sk-scope .cf-head-side {
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+  align-content: start;
+}
+/* The form's own number, in red, where a numbering machine prints it on a bank's forms. */
+.sk-scope .cf-serial {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #a1241f;
+  white-space: nowrap;
 }
 .sk-scope .cf-ref {
   min-width: 150px;
@@ -6682,6 +6682,7 @@
   margin-top: 8px;
 }
 .sk-scope .cf-box {
+  position: relative;
   display: grid;
   gap: 3px;
   min-width: 0;
@@ -6777,59 +6778,6 @@
 .sk-scope button.cf-tick:hover i {
   background: #eef0f3;
 }
-/*
- * The box she is asking about just now. A pale box and a thin border was not enough to see on a page
- * someone is only watching, so it is a spotlight: the box lifts off the paper, the teal ring sits out
- * clear of it, and a soft halo breathes around it. Nothing else on the form moves, so the eye goes
- * there without having to look for it.
- */
-.sk-scope .cf-box.is-asked {
-  position: relative;
-  z-index: 2;
-  background: #e6f7f9;
-  box-shadow: 0 0 0 2px #02b8cc, 0 10px 22px -10px rgb(2 184 204 / 55%);
-  scale: 1.012;
-  animation: cfSpot 2.4s ease-in-out infinite;
-}
-@keyframes cfSpot {
-  50% {
-    box-shadow: 0 0 0 3px #02b8cc, 0 0 0 9px rgb(2 184 204 / 14%), 0 12px 26px -10px rgb(2 184 204 / 60%);
-  }
-}
-/* The label says what is happening, in the form's own hand: nothing to decode. */
-.sk-scope .cf-box.is-asked .cf-label::after {
-  content: " · filling this now";
-  color: #04808f;
-  font-weight: 590;
-  letter-spacing: 0;
-  text-transform: none;
-}
-/* Reading her words into it: the box itself shimmers, not only the value inside it. */
-.sk-scope .cf-box.is-filling {
-  position: relative;
-  z-index: 2;
-  box-shadow: 0 0 0 2px #02b8cc, 0 10px 22px -10px rgb(2 184 204 / 45%);
-}
-.sk-scope .cf-box.is-check {
-  background: #fff4e2;
-  box-shadow: 0 0 0 2px #e8a13a;
-}
-/* While Assisa reads the customer's words, the box about to fill shimmers (YouTube-style) */
-.sk-scope .cf-box.is-filling .cf-value,
-.sk-scope .cf-box.is-filling .cf-ticks {
-  border-radius: 4px;
-  background: linear-gradient(90deg, #dceff2 0%, #f3fbfc 45%, #dceff2 90%);
-  background-size: 200% 100%;
-  animation: cfShimmer 1.2s linear infinite;
-}
-@keyframes cfShimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -100% 0;
-  }
-}
 .sk-scope .cf-declare {
   margin-top: 8px;
 }
@@ -6900,6 +6848,387 @@
   outline-offset: 3px;
   box-shadow: var(--focus-light);
 }
+
+/* ── The sheet ─────────────────────────────────────────────────────────────────
+ * On screen the form is a printed bank form lying on the desk beside the conversation, read from a
+ * few feet away. What makes paper read as paper, and nothing more:
+ *   · a colour of its own: a warm off-white (bond paper), never a blue-white card;
+ *   · a tooth: a fine, static grain (a tiny SVG noise, drawn once and tiled) and a faint cloudiness;
+ *   · lying on something: a tight contact shadow, a soft one under it, a little more weight at the
+ *     bottom-right corner where the sheet lifts, and a hairline fold;
+ *   · printed in one spot colour, as a bank prints its stationery: navy section bars with the
+ *     heading reversed out, labels in small capitals, ruled boxes, square tick boxes, ten cells for
+ *     the account number (NUBAN);
+ *   · written in blue-black ballpoint: every answer is ink, so what the customer said stands apart
+ *     from what the bank printed. Ink stays the same legible type as everything else (no
+ *     handwriting font: the customers include people who struggle to read).
+ * None of it moves. The only motion on the sheet is the box being asked about, and fresh ink.
+ */
+.sk-scope .cf-live {
+  --paper: #fbf9f3;
+  --press: #1b2a47;
+  --press-label: #3a4660;
+  --press-rule: #7d8696;
+  --press-tint: rgb(27 42 71 / 6%);
+  --ink: #1b2f78;
+  --ink-wet: #3159d6;
+  --ink-soft: rgb(27 47 120 / 40%);
+  padding: 30px 32px 26px;
+  font-size: 14px;
+  color: var(--press);
+  border-radius: 2px;
+  background-color: var(--paper);
+  /* Top to bottom: the fold (where the sheet was folded in three for the envelope, a third of the way
+   * down: a shade, then a highlight), the light falling across the sheet, a faint cloudiness in the
+   * pulp, the grain. All of it behind the writing. */
+  background-image: linear-gradient(180deg, transparent calc(34% - 1px), rgb(110 92 55 / 11%) calc(34% - 1px) 34%, rgb(255 255 255 / 75%) 34% calc(34% + 1.5px), transparent calc(34% + 1.5px)), linear-gradient(160deg, rgb(255 255 255 / 55%), rgb(255 255 255 / 0%) 38%, rgb(120 100 60 / 0%) 70%, rgb(120 100 60 / 5%)), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.011' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .22 .16 0 0 0 -.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .26 0 0 0 0 .18 .22 0 0 0 -.07'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  box-shadow: var(--sheet-shadow);
+  --sheet-shadow: 0 0 0 1px rgb(70 58 30 / 9%), 0 1px 1px rgb(30 24 10 / 10%), 0 3px 6px -2px rgb(30 24 10 / 12%), 0 22px 40px -26px rgb(20 16 8 / 38%), 14px 16px 18px -16px rgb(20 16 8 / 32%);
+}
+/* The kiosk's pane gives the form a shadow of its own (kiosk-b.css, .kiosk-form .cf): the sheet's
+ * shadow is the one that says paper, so it wins. The bank's own form is its pages, each a sheet. */
+.sk-scope .cf-live.cf:not(.cf-real) {
+  box-shadow: var(--sheet-shadow);
+}
+.sk-scope .cf-live.cf.cf-real {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+/* The bank's letterhead. */
+.sk-scope .cf-live .cf-head {
+  align-items: flex-start;
+  padding-bottom: 14px;
+  border-bottom: 2.5px solid var(--press);
+}
+.sk-scope .cf-live .cf-logo {
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--press);
+  color: var(--paper);
+  font-size: 24px;
+}
+.sk-scope .cf-live .cf-bank {
+  color: var(--press);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sk-scope .cf-live .cf-bank span {
+  color: var(--press-label);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.sk-scope .cf-live .cf-head h2 {
+  color: var(--press);
+  font-size: 23px;
+  line-height: 1.2;
+  text-wrap: balance;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.sk-scope .cf-live .cf-sub {
+  color: var(--press-label);
+  font-size: 13px;
+}
+.sk-scope .cf-live .cf-serial {
+  font-size: 13px;
+  color: #a1241f;
+}
+.sk-scope .cf-live .cf-ref {
+  min-width: 156px;
+  border: 1.5px solid var(--press);
+  border-radius: 1px;
+}
+.sk-scope .cf-live .cf-ref span,
+.sk-scope .cf-live .cf-ref small {
+  color: var(--press-label);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sk-scope .cf-live .cf-ref b {
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+/* Section bars: printed solid, the heading reversed out of them, as on the bank's own forms. */
+.sk-scope .cf-live .cf-section {
+  margin-top: 18px;
+}
+.sk-scope .cf-live .cf-section h3 {
+  color: var(--paper);
+  background: var(--press);
+  border-left: 0;
+  border-radius: 1px;
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  padding: 6px 10px 5px;
+}
+.sk-scope .cf-live .cf-grid {
+  gap: 14px 18px;
+  margin-top: 12px;
+}
+
+/* A box: its label printed above it in small capitals, the box ruled, the answer written in it. */
+.sk-scope .cf-live .cf-box {
+  gap: 4px;
+  padding: 5px 8px 7px;
+  margin: -5px -8px -7px;
+  border-radius: 4px;
+}
+.sk-scope .cf-live .cf-label {
+  color: var(--press-label);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+}
+.sk-scope .cf-live .cf-label em {
+  color: var(--press-label);
+  font-weight: 450;
+  letter-spacing: 0;
+}
+.sk-scope .cf-live .cf-value {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--press-rule);
+  border-radius: 1px;
+  background: rgb(255 255 255 / 42%);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline 2px transparent;
+  text-underline-offset: 5px;
+  transition: text-decoration-color 900ms ease, background-color 300ms ease;
+}
+.sk-scope .cf-live .cf-tall {
+  min-height: 74px;
+  line-height: 1.5;
+}
+.sk-scope .cf-live button.cf-value:hover {
+  background: rgb(255 255 255 / 80%);
+}
+/* The account number in ten cells, one figure to a cell (the NUBAN is ten digits). The figures are
+ * spaced to the cells; the cells are drawn under them, so the box reads the same however it is read. */
+.sk-scope .cf-live .cf-comb {
+  --gap: 0.62em;
+  --cell: calc(1ch + var(--gap));
+  box-sizing: border-box;
+  justify-self: start;
+  width: calc(var(--cell) * 10 + 1px);
+  max-width: 100%;
+  padding: 6px 0 6px calc(var(--gap) / 2 + 1px);
+  border-width: 1px 0;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  letter-spacing: var(--gap);
+  white-space: nowrap;
+  overflow: hidden;
+  background-image: repeating-linear-gradient(90deg, var(--press-rule) 0 1px, transparent 1px var(--cell));
+  background-size: calc(var(--cell) * 10 + 1px) 100%;
+  background-repeat: no-repeat;
+  background-color: rgb(255 255 255 / 42%);
+  text-decoration: none;
+}
+
+/* Tick boxes: printed squares; the tick is a pen mark, a little larger than the square and leaning. */
+.sk-scope .cf-live .cf-ticks {
+  gap: 8px 22px;
+  padding: 4px 0 2px;
+}
+.sk-scope .cf-live .cf-tick {
+  gap: 9px;
+  color: var(--press);
+  font-size: 15px;
+}
+.sk-scope .cf-live .cf-tick i {
+  position: relative;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--press);
+  border-radius: 1px;
+  background: rgb(255 255 255 / 55%);
+}
+.sk-scope .cf-live .cf-tick.is-on {
+  font-weight: 650;
+}
+.sk-scope .cf-live .cf-tick.is-on i::after {
+  position: absolute;
+  left: 1px;
+  bottom: -1px;
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--ink);
+  transform: rotate(-8deg);
+}
+.sk-scope .cf-live button.cf-tick:hover i {
+  background: #fff;
+}
+
+/* The declaration, the bank's box, the small print. */
+.sk-scope .cf-live .cf-declare {
+  color: var(--press);
+}
+.sk-scope .cf-live .cf-bankuse {
+  padding: 0 10px 12px;
+  margin-left: -10px;
+  margin-right: -10px;
+  background: rgb(27 42 71 / 4.5%);
+}
+.sk-scope .cf-live .cf-bankuse h3 {
+  margin: 0 -10px;
+  color: var(--paper);
+  background: #5b6478;
+}
+.sk-scope .cf-live .cf-hand h3 {
+  background: #5b6478;
+}
+.sk-scope .cf-live .cf-hand .cf-value {
+  border-style: dashed;
+}
+.sk-scope .cf-live .cf-foot {
+  margin-top: 20px;
+  border-top: 1px solid rgb(27 42 71 / 18%);
+  color: var(--press-label);
+  font-size: 10.5px;
+}
+.sk-scope .cf-live .cf-ai {
+  color: #035f6a;
+  background: rgb(2 184 204 / 14%);
+}
+
+/*
+ * The box she is asking about just now. A pale box and a thin border was not enough to see on a page
+ * someone is only watching, so it is a spotlight: the box lifts off the paper, the teal ring sits out
+ * clear of it, and a soft halo breathes around it. Nothing else on the form moves, so the eye goes
+ * there without having to look for it.
+ */
+.sk-scope .cf-box.is-asked {
+  z-index: 2;
+  background: #e6f7f9;
+  box-shadow: 0 0 0 2px #02b8cc, 0 10px 22px -10px rgb(2 184 204 / 55%);
+  scale: 1.012;
+  animation: cfSpot 2.4s ease-in-out infinite;
+}
+@keyframes cfSpot {
+  50% {
+    box-shadow: 0 0 0 3px #02b8cc, 0 0 0 9px rgb(2 184 204 / 14%), 0 12px 26px -10px rgb(2 184 204 / 60%);
+  }
+}
+/* The label says what is happening, in the form's own hand: nothing to decode. */
+.sk-scope .cf-box.is-asked .cf-label::after {
+  content: " · filling this now";
+  color: #036b78;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* Reading her words into it: the box itself shimmers, not only the value inside it. */
+.sk-scope .cf-box.is-filling {
+  z-index: 2;
+  box-shadow: 0 0 0 2px #02b8cc, 0 10px 22px -10px rgb(2 184 204 / 45%);
+}
+.sk-scope .cf-box.is-check {
+  background: #fff4e2;
+  box-shadow: 0 0 0 2px #e8a13a;
+}
+/* While Assisa reads the customer's words, the box about to fill shimmers (YouTube-style) */
+.sk-scope .cf-box.is-filling .cf-value,
+.sk-scope .cf-box.is-filling .cf-ticks {
+  border-radius: 4px;
+  background: linear-gradient(90deg, #dceff2 0%, #f3fbfc 45%, #dceff2 90%);
+  background-size: 200% 100%;
+  animation: cfShimmer 1.2s linear infinite;
+}
+@keyframes cfShimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+/* On the paper, the ask and the shimmer are washes of teal over the sheet, never a blue-white card. */
+.sk-scope .cf-live .cf-box.is-asked {
+  background: rgb(2 184 204 / 10%);
+}
+.sk-scope .cf-live .cf-box.is-check {
+  background: rgb(232 161 58 / 14%);
+}
+.sk-scope .cf-live .cf-box.is-filling .cf-value {
+  border-radius: 1px;
+  background: linear-gradient(90deg, rgb(2 184 204 / 14%) 0%, rgb(255 255 255 / 50%) 45%, rgb(2 184 204 / 14%) 90%);
+  background-size: 200% 100%;
+}
+
+/*
+ * Fresh ink. An answer arrives in the ink of a pen just put down: a brighter, wetter blue that
+ * settles over a second into the blue-black of everything else written on the sheet. The box she
+ * has just written (.is-written, for about three seconds) also says so in words beside its label,
+ * and the writing is underlined in pale ink, which fades away again when the moment has passed.
+ * Calm: a colour settling and a line, nothing flashing. With the ask still on the same box, the
+ * words change from "filling this now" to "written".
+ */
+@keyframes cfWet {
+  from {
+    color: var(--ink-wet);
+  }
+  to {
+    color: var(--ink);
+  }
+}
+@keyframes cfMark {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+@keyframes cfTick {
+  from {
+    color: var(--ink-wet);
+    transform: rotate(-8deg) scale(1.4);
+  }
+}
+/* A new answer anywhere on the sheet: the ink settles (in place of the old highlighter flash). */
+.sk-scope .cf.cf-live .cf-pop {
+  border-radius: 1px;
+  animation: cfWet 1.4s ease-out;
+}
+.sk-scope .cf.cf-live .cf-tick.cf-pop {
+  animation: none;
+}
+.sk-scope .cf.cf-live .cf-tick.cf-pop i::after {
+  animation: cfTick 700ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.sk-scope .cf-live .cf-box.is-written .cf-value {
+  background-color: rgb(49 89 214 / 6%);
+  text-decoration-color: var(--ink-soft);
+  animation: cfWet 1.4s ease-out;
+}
+.sk-scope .cf-live .cf-box.is-written .cf-comb {
+  background-color: rgb(49 89 214 / 7%);
+}
+.sk-scope .cf-live .cf-box.is-written .cf-tick.is-on i::after {
+  animation: cfTick 700ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.sk-scope .cf-box.is-written .cf-label::after,
+.sk-scope .cf-box.is-asked.is-written .cf-label::after {
+  content: " · written ✓";
+  color: var(--ink, #1b2f78);
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  animation: cfMark 500ms ease-out;
+}
+
 /* The bank's real form: its pages, with each answer written in its box in blue ink */
 .sk-scope .cf-real {
   padding: 0;
@@ -7011,7 +7340,7 @@
   display: flex;
   align-items: center;
   padding: 0 0.7cqw;
-  color: #1c3a8a;
+  color: #1b2f78;
   font-family: var(--font-sans);
   font-weight: 500;
   line-height: 1.15;
@@ -7032,7 +7361,7 @@
   position: absolute;
   display: grid;
   place-items: center;
-  color: #1c3a8a;
+  color: #1b2f78;
   font-weight: 700;
   line-height: 1;
   pointer-events: none;
@@ -7068,6 +7397,38 @@
     background: rgba(18, 165, 184, 0.18);
   }
 }
+/* Fresh ink on the bank's own page: the writing settles from wet blue, a pale ink ring sits round
+ * the box (the ask's teal ring stays if it is still being asked), and a small "written" tag. */
+.sk-scope .rf-box.is-written:not(.is-asked) {
+  box-shadow: 0 0 0 2px rgb(27 47 120 / 45%);
+  background: rgb(49 89 214 / 6%);
+}
+.sk-scope .rf-box.is-written::after {
+  content: "written ✓";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  margin-bottom: 3px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #fbf9f3;
+  box-shadow: 0 0 0 1px rgb(27 47 120 / 35%);
+  color: #1b2f78;
+  font-size: max(11px, 1.45cqw);
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+  animation: cfMark 500ms ease-out;
+}
+.sk-scope .rf-field:has(.rf-box.is-written) .rf-ink,
+.sk-scope .rf-field:has(.rf-box.is-written) .rf-tick {
+  animation: rfWet 1.4s ease-out;
+}
+@keyframes rfWet {
+  from {
+    color: #3159d6;
+  }
+}
 .sk-scope .rf-edit {
   position: absolute;
   z-index: 3;
@@ -7085,10 +7446,70 @@
   font-size: 12px;
   color: #555;
 }
+/* On screen, each page of the bank's own form is a sheet like the complaint form: the scan takes the
+ * paper's colour and grain (a static wash over the picture, under the writing, multiplied so the
+ * print keeps its full black), and the sheet lies on the desk with the same shadow. */
+.sk-scope .cf-live .rf-page {
+  border-radius: 2px;
+  background: #fbf9f3;
+  box-shadow: 0 0 0 1px rgb(70 58 30 / 9%), 0 1px 1px rgb(30 24 10 / 10%), 0 3px 6px -2px rgb(30 24 10 / 12%), 0 22px 40px -26px rgb(20 16 8 / 38%), 14px 16px 18px -16px rgb(20 16 8 / 32%);
+}
+.sk-scope .cf-live .rf-page::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  background-color: #fbf8f0;
+  background-image: linear-gradient(160deg, transparent 60%, rgb(120 100 60 / 6%)), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .26 0 0 0 0 .18 .22 0 0 0 -.07'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+.sk-scope .cf-live .rf-ink,
+.sk-scope .cf-live .rf-tick,
+.sk-scope .cf-live .rf-box {
+  z-index: 2;
+}
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .rf-box.is-filling {
     animation: none;
     background: rgba(18, 165, 184, 0.14);
+  }
+  .sk-scope .cf.cf-live .cf-pop,
+  .sk-scope .cf.cf-live .cf-tick.cf-pop i::after,
+  .sk-scope .cf-live .cf-box.is-written .cf-value,
+  .sk-scope .cf-live .cf-box.is-written .cf-tick.is-on i::after,
+  .sk-scope .cf-box.is-written .cf-label::after,
+  .sk-scope .rf-box.is-written::after,
+  .sk-scope .rf-field:has(.rf-box.is-written) .rf-ink,
+  .sk-scope .rf-field:has(.rf-box.is-written) .rf-tick {
+    animation: none;
+  }
+  .sk-scope .cf-live .cf-value {
+    transition: none;
+  }
+}
+/* A narrow screen (a phone): a little less margin round the sheet's edge, and the boxes one to a row
+ * (two to a row squeezed the labels and the answers onto two lines each). */
+@container kiosk (max-width: 520px) {
+  .sk-scope .cf-live {
+    padding: 22px 18px 20px;
+  }
+  .sk-scope .cf-live .cf-head {
+    flex-wrap: wrap;
+  }
+  .sk-scope .cf-live .cf-head-side {
+    justify-items: start;
+  }
+  .sk-scope .cf-live .cf-logo {
+    width: 40px;
+    height: 40px;
+    font-size: 21px;
+  }
+  .sk-scope .cf-live .cf-head h2 {
+    font-size: 21px;
+  }
+  .sk-scope .cf-live .cf-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media print {
@@ -7097,113 +7518,6 @@
     border-radius: 0;
     box-shadow: none;
   }
-}
-/* ── The sheet itself ──────────────────────────────────────────────────────────
- * The form the customer fills at the kiosk is a sheet of paper before it is anything else: it is
- * read from a few feet away, in a bank, while a conversation happens beside it. Paper is not a white
- * card: it has a colour of its own (never blue-white), a faint tooth in its surface, a printed edge
- * that is not perfectly square, a shadow that says it is lying on something, and a little weight at
- * one corner. All of it is static — none of it moves, so it reads as paper rather than as a panel
- * that happens to be cream.
- *
- * Every answer already on the sheet is written on a printed line, not in a box: the lines are the
- * printed guide the customer writes on, so the ink sits above the rule and the rule runs past the
- * end of the writing, as on a real form. Boxes the customer fills in by hand stay empty and ruled.
- */
-.sk-scope .cf {
-  --paper: #fbf8f1;
-  --paper-edge: #efe9dc;
-  --paper-ink: #1b1a17;
-  --paper-rule: #c9c3b4;
-  --paper-label: #6b6659;
-  /* The tooth of the paper: a paper-coloured grain, at a paper's own strength (very faint). */
-  background-image: radial-gradient(circle at 18% 12%, rgb(255 255 255 / 55%) 0 40%, transparent 41%), repeating-linear-gradient(0deg, rgb(102 92 70 / 2.2%) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgb(102 92 70 / 2%) 0 1px, transparent 1px 4px);
-  background-color: var(--paper);
-  color: var(--paper-ink);
-}
-/* Printed, and on a desk: a sheet has thickness, a shadow under it, and corners that are not the
- * exact same shade. The dark edge is on one side only, as a light above and to the left would cast. */
-.sk-scope .cf-live {
-  border-radius: 2px;
-  border: 1px solid var(--paper-edge);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 80%) inset, 0 26px 44px -28px rgb(38 30 12 / 30%), 0 2px 4px rgb(38 30 12 / 9%);
-}
-.sk-scope .cf-live::after {
-  /* The fold: a hairline where the sheet was folded through the post, a third of the way down. */
-  content: "";
-  position: absolute;
-  inset: 33% 0 auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgb(120 105 70 / 8%) 14%, rgb(120 105 70 / 8%) 86%, transparent);
-  pointer-events: none;
-}
-.sk-scope .cf {
-  position: relative;
-}
-.sk-scope .cf-head {
-  border-bottom-color: var(--paper-ink);
-}
-.sk-scope .cf-head h2 {
-  color: var(--paper-ink);
-  letter-spacing: -0.015em;
-}
-.sk-scope .cf-bank,
-.sk-scope .cf-sub,
-.sk-scope .cf-label,
-.sk-scope .cf-ref span,
-.sk-scope .cf-ref small {
-  color: var(--paper-label);
-}
-/* Section headings: printed bars, as on the bank's own stationery — flat, not pill-shaped. */
-.sk-scope .cf-section h3 {
-  color: var(--paper-ink);
-  background: rgb(27 26 23 / 7%);
-  border-left-color: var(--paper-ink);
-  border-radius: 1px;
-}
-/* The value of a box: writing on a printed line. */
-.sk-scope .cf-value {
-  border-bottom: 1px solid var(--paper-rule);
-  color: var(--paper-ink);
-  padding-bottom: 2px;
-}
-.sk-scope .cf-live .cf-value {
-  font-variant-numeric: tabular-nums;
-}
-/* A tick is a pen mark in a printed box, not a filled button. */
-.sk-scope .cf-tick i {
-  border: 1.4px solid #57524a;
-  border-radius: 1px;
-  background: #fffdf8;
-}
-.sk-scope .cf-tick.is-on {
-  font-weight: 590;
-}
-.sk-scope .cf-tick.is-on i {
-  background: #fffdf8;
-}
-.sk-scope .cf-tick.is-on i::after {
-  content: "✓";
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #17408b;
-  transform: rotate(-4deg);
-}
-/* Nothing on the sheet is blue-white: the ask and the shimmer sit on the paper, not over it. */
-.sk-scope .cf-box.is-asked {
-  background: rgb(2 184 204 / 9%);
-}
-.sk-scope .cf-box.is-check {
-  background: rgb(232 161 58 / 13%);
-}
-.sk-scope .cf-box.is-filling .cf-value {
-  background: linear-gradient(90deg, rgb(2 184 204 / 10%) 0%, rgb(2 184 204 / 3%) 45%, rgb(2 184 204 / 10%) 90%);
-  background-size: 200% 100%;
-}
-/* The printed footer, in small print along the bottom edge. */
-.sk-scope .cf-foot {
-  color: var(--paper-label);
-  border-top: 1px solid rgb(27 26 23 / 12%);
 }
 /* The bank complaint form, live on screen */
 /* ── Printable form (A4). Shown on screen only as a preview. ── */
