@@ -10,10 +10,10 @@ const TONES: { re: RegExp; style: string }[] = [
   { re: /\b(good news|has received your|has been logged|lovely day)\b/i, style: 'warm and reassuring, quietly pleased for them' },
   // Welcome and introductions: a smile in the voice.
   { re: /\b(welcome|pleasure to help|good (morning|afternoon|evening))\b/i, style: 'warm and welcoming, smiling' },
-  // Safety notices: calm and caring, never stern.
-  { re: /\b(never tell me|don['’]t share|keep you safe)\b/i, style: 'calm, caring and clear' },
-  // Checking and reading back: attentive and clear.
-  { re: /\b(just to be sure|is that right|is everything correct|let me read it back|which detail)\b/i, style: 'attentive, clear and unhurried' },
+  // Safety notices: calm and caring, never stern. ("no tell me": the same in Pidgin.)
+  { re: /\b(never tell me|don['’]t share|keep you safe|no tell me)\b/i, style: 'calm, caring and clear' },
+  // Checking and reading back: attentive and clear. ("make I confirm": the same in Pidgin.)
+  { re: /\b(just to be sure|is that right|is everything correct|let me read it back|which detail|make i confirm)\b/i, style: 'attentive, clear and unhurried' },
   // Thanks.
   { re: /\bthank you\b/i, style: 'warm and appreciative' },
 ]

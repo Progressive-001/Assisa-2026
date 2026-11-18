@@ -11,7 +11,8 @@
 // running it again costs nothing. Run it yourself; it is never run by tests or checks.
 //
 // Afterwards, commit public/voice. When the voice's direction changes (VOICE_VERSION in
-// src/features/voice/tts/clipId.ts), run it again: the old recordings are replaced.
+// src/features/voice/tts/clipId.ts, or one language's LANGUAGE_VOICE there), run it again: the
+// lines whose ids changed are recorded again and the old recordings are replaced.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -30,7 +31,7 @@ const base = (args.find((a) => /^https?:\/\//.test(a)) ?? 'http://localhost:5174
 const vite = await createServer({ root: APP, configFile: false, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] } })
 const load = (path) => vite.ssrLoadModule(path)
 const { everyWelcomeLine } = await load('/src/features/kiosk/welcomeSaid.ts')
-const { clipId, VOICE_VERSION } = await load('/src/features/voice/tts/clipId.ts')
+const { clipId, VOICE_VERSION, voiceVersion } = await load('/src/features/voice/tts/clipId.ts')
 const { styleFor } = await load('/src/features/voice/tone.ts')
 const { speakable } = await load('/src/features/voice/speakable.ts')
 const { pronunciationGuide } = await load('/src/features/language/nigerian.ts')
@@ -79,7 +80,7 @@ for (const l of todo) {
   try {
     res = l.pronounce
       ? await fetch(`${base}/api/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...guest }, body: JSON.stringify({ ...fields, pronounce: l.pronounce }) })
-      : await fetch(`${base}/api/tts?${new URLSearchParams({ ...fields, v: VOICE_VERSION })}`, { headers: guest })
+      : await fetch(`${base}/api/tts?${new URLSearchParams({ ...fields, v: voiceVersion(l.lang) })}`, { headers: guest })
   } catch (e) {
     console.error(`\nCouldn't reach ${base}: is the app running there? (${e instanceof Error ? e.message : e})`)
     process.exit(1)

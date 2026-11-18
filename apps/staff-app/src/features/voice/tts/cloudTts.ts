@@ -3,7 +3,7 @@ import { createStore } from '../modelStatus'
 import { playChunk, queuedSeconds, soundRunning } from './player'
 import { decoderFor, type Codec } from '../codecs'
 import { guestHeaders } from '../../guest/guest'
-import { clipId, VOICE_VERSION } from './clipId'
+import { clipId, VOICE_VERSION, voiceVersion } from './clipId'
 import { shippedClip } from './shipped'
 
 // Assisa's voice, from a cloud speech service, through the app's own /api/tts endpoint (the API keys
@@ -205,7 +205,7 @@ async function fill(clip: Clip, id: string, provider: Provider, text: string, st
     // can keep it: the next visitor gets it at once, and it costs nothing again.
     const res =
       keep && !pronounce && !/[\d@]/.test(text)
-        ? await fetch(`/api/tts?${new URLSearchParams({ provider, text, style, voice, codec, v: CACHE, ...(language ? { language } : {}) })}`, { headers: guestHeaders() })
+        ? await fetch(`/api/tts?${new URLSearchParams({ provider, text, style, voice, codec, v: voiceVersion(language), ...(language ? { language } : {}) })}`, { headers: guestHeaders() })
         : await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders() }, body: JSON.stringify({ provider, text, style, voice, pronounce, codec, ...(language ? { language } : {}) }) })
     if (!res.ok || !res.body) {
       if (res.status === 429) {
