@@ -3,6 +3,12 @@
   margin: 0;
   padding: 0;
 }
+/* An iPhone turned on its side enlarges the text by itself (Safari's own "text inflation"), so the
+   kiosk's words would grow out of their boxes. The text keeps the size it was given. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 body {
   background: var(--color-void);
   color: var(--color-mist);
