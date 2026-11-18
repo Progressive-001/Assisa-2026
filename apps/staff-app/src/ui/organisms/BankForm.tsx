@@ -1,4 +1,5 @@
 import { fillingKey } from '../../features/kiosk/filling'
+import { centreScroll, firstWritten, nearCentre } from '../../features/kiosk/follow'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { field, formOf, isComplaint } from '../../data/forms'
 import { display, needsCheck } from '../../features/request/fields'
@@ -22,6 +23,10 @@ type Props = {
   request: AssistedRequest
   mode: 'live' | 'print'
   onEdit?: (key: string, value: string) => void
+  /** The boxes an answer just landed in, while a phone shows the paper: brought to the middle, and marked. */
+  written?: readonly string[]
+  /** The paper is on screen (a phone turns between it and the conversation). */
+  paperShown?: boolean
 }
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -29,7 +34,12 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 /** A wide box for details that run long. */
 const wideFor = (def: FieldDef) => ['longtext', 'address', 'email'].includes(def.kind) || def.key === 'customerName' || def.label.length > 28
 
-export default function BankForm({ request, mode, onEdit }: Props) {
+/** A finger on the paper just now: it is the customer's to move, not ours. */
+const HANDS_OFF_MS = 1500
+
+const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+export default function BankForm({ request, mode, onEdit, written, paperShown }: Props) {
   const [editing, setEditing] = useState<string | null>(null)
   const form = formOf(request)
   const complaint = isComplaint(form)
@@ -57,19 +67,73 @@ export default function BankForm({ request, mode, onEdit }: Props) {
    * outside the panel's window — never a nudge while it is already visible.
    */
   const formRef = useRef<HTMLElement>(null)
+  /*
+   * On a phone the paper and the conversation take turns on the screen. When an answer lands, the
+   * screen turns to the paper, and this brings the box that was just written (the first, in the
+   * form's order, when one message filled several; a correction higher up the page the same) to the
+   * middle of the window, with the answer in it. It waits until the paper is on screen: a hidden
+   * window has no size, and a scroll worked out on it was lost. Opened with nothing just written (the
+   * Form button), it opens at the box she is asking about now. Never while a finger is on the paper.
+   */
+  const wasShown = useRef(true)
+  const lastWritten = useRef<readonly string[] | undefined>(undefined)
+  const handsOn = useRef({ down: false, at: 0 })
   useEffect(() => {
-    const focus = filling ?? asked
-    if (!live || !focus) return
-    const box = formRef.current?.querySelector<HTMLElement>(`[data-cf="${focus}"]`)
-    const window_ = box?.closest<HTMLElement>('.kb-form-page, .fp-paper')
-    if (!box || !window_) return
+    const window_ = live ? formRef.current?.closest<HTMLElement>('.kb-form-page, .fp-paper') : null
+    if (!window_) return
+    const down = () => (handsOn.current = { down: true, at: Date.now() })
+    const up = () => (handsOn.current = { down: false, at: Date.now() })
+    const moved = () => (handsOn.current.at = Date.now())
+    const events: [string, () => void][] = [
+      ['touchstart', down],
+      ['pointerdown', down],
+      ['touchend', up],
+      ['touchcancel', up],
+      ['pointerup', up],
+      ['touchmove', moved],
+      ['wheel', moved],
+    ]
+    for (const [name, fn] of events) window_.addEventListener(name, fn, { passive: true })
+    return () => {
+      for (const [name, fn] of events) window_.removeEventListener(name, fn)
+    }
+  }, [live])
+  useEffect(() => {
+    const root = formRef.current
+    const window_ = live ? root?.closest<HTMLElement>('.kb-form-page, .fp-paper') : null
+    if (!root || !window_) return
+    const visible = window_.clientHeight > 0
+    const opened = visible && !wasShown.current
+    wasShown.current = visible
+    if (!visible) return
+    const fresh = written !== lastWritten.current
+    lastWritten.current = written
+    const hands = handsOn.current
+    if (hands.down || Date.now() - hands.at < HANDS_OFF_MS) return
+    const order = [...root.querySelectorAll<HTMLElement>('[data-cf]')].map((e) => e.dataset.cf ?? '')
+    const focus = written?.length ? firstWritten(written, order) : (filling ?? asked)
+    if (!focus) return
+    const box = root.querySelector<HTMLElement>(`[data-cf="${focus}"]`)
+    if (!box) return
     const b = box.getBoundingClientRect()
     const w = window_.getBoundingClientRect()
+    const behavior = reduceMotion() ? 'auto' : 'smooth'
+    // Just written, or just turned to: to the middle.
+    if (opened || (written?.length && fresh)) {
+      const at = { top: b.top - w.top, height: b.height }
+      if (nearCentre(at, { height: window_.clientHeight })) return
+      window_.scrollTo({ top: centreScroll(at, { scrollTop: window_.scrollTop, height: window_.clientHeight, scrollHeight: window_.scrollHeight }), behavior })
+      return
+    }
+    // While an answer is on show, the next question waits its turn.
+    if (written?.length) return
+    // Otherwise (beside the conversation, or held open): the box she is asking about, only when it is
+    // outside the window — never a nudge while it is already visible.
     const below = b.bottom > w.bottom - 12
     const above = b.top < w.top + 12
     if (!below && !above) return
-    window_.scrollTo({ top: window_.scrollTop + (b.top - w.top) - w.height * 0.34, behavior: 'smooth' })
-  }, [filling, asked, live])
+    window_.scrollTo({ top: window_.scrollTop + (b.top - w.top) - w.height * 0.34, behavior })
+  }, [filling, asked, live, written, paperShown])
   /*
    * "Show my details" is about the whole sheet, not one box: the customer asks to see the private
    * values, and the sheet beside the card can be longer than the space it is drawn in. So when they
@@ -86,6 +150,9 @@ export default function BankForm({ request, mode, onEdit }: Props) {
     if (!window_) return
     glideWithin(window_, window_.scrollHeight - window_.clientHeight, { ms: 1600 })
   }, [revealed, live, guarded])
+  const bank = form.institution ?? 'Sandbox Bank Plc'
+  // A blank form at the kiosk, before the conversation, has no draft yet ('—'): no number on it.
+  const serial = /\w/.test(request.id) ? request.id : ''
   const confirmed = request.confirmedVersion !== null && request.confirmedVersion === request.version
   const printed = [...request.audit].reverse().find((e) => e.action === 'Printed the form' || e.action === 'Reprinted the form')
 
@@ -93,6 +160,7 @@ export default function BankForm({ request, mode, onEdit }: Props) {
     const v = request.values[def.key]
     return [
       def.key === asked ? 'is-asked' : '',
+      live && written?.includes(def.key) ? 'is-written' : '',
       def.key === filling ? 'is-filling' : '',
       needsCheck(def, v) ? 'is-check' : '',
       live && v?.source === 'ai-inferred' && !v.checked ? 'is-ai' : '',
@@ -107,6 +175,8 @@ export default function BankForm({ request, mode, onEdit }: Props) {
     const def = field(form, k)
     if (!def) return null
     const v = request.values[k]
+    // The account number goes in ten cells, a figure to each, as the paper form prints it.
+    const comb = def.kind === 'account' && [...(canEdit ? display(def, v) || (k === asked ? 'Asking now…' : '') : shown(def, v))].length <= 10 ? ' cf-comb' : ''
     return (
       <div className={`cf-box ${wide ? 'cf-wide' : ''} ${stateOf(def)}`} data-cf={k}>
         <span className="cf-label">
@@ -126,11 +196,11 @@ export default function BankForm({ request, mode, onEdit }: Props) {
             }}
           />
         ) : canEdit ? (
-          <button key={display(def, v)} type="button" className={`cf-value${tall ? ' cf-tall' : ''}${live && v?.value ? ' cf-pop' : ''}`} onClick={() => setEditing(k)} title="Correct this">
+          <button key={display(def, v)} type="button" className={`cf-value${tall ? ' cf-tall' : ''}${comb}${live && v?.value ? ' cf-pop' : ''}`} onClick={() => setEditing(k)} title="Correct this">
             {display(def, v) || (k === asked ? 'Asking now…' : '')}
           </button>
         ) : (
-          <span key={shown(def, v)} className={`cf-value${tall ? ' cf-tall' : ''}${live && v?.value ? ' cf-pop' : ''}`}>{shown(def, v)}</span>
+          <span key={shown(def, v)} className={`cf-value${tall ? ' cf-tall' : ''}${comb}${live && v?.value ? ' cf-pop' : ''}`}>{shown(def, v)}</span>
         )}
       </div>
     )
@@ -227,15 +297,22 @@ export default function BankForm({ request, mode, onEdit }: Props) {
   return (
     <article ref={formRef} className={`cf cf-${mode}`} aria-label={complaint ? 'Customer complaint form' : `${form.name} form`}>
       <header className="cf-head">
-        <div>
-          <p className="cf-bank">{form.institution ?? 'Sandbox Bank Plc'} {synthetic && <span>(synthetic)</span>}</p>
-          <h2>{complaint ? 'Customer complaint form' : form.name}</h2>
-          <p className="cf-sub">{complaint ? 'Transaction complaint' : form.summary} · {request.branch}</p>
+        <div className="cf-brand">
+          <span className="cf-logo" aria-hidden="true">{bank.trim().charAt(0).toUpperCase()}</span>
+          <div>
+            <p className="cf-bank">{bank} {synthetic && <span>(synthetic)</span>}</p>
+            <h2>{complaint ? 'Customer complaint form' : form.name}</h2>
+            <p className="cf-sub">{complaint ? 'Transaction complaint' : form.summary} · {request.branch}</p>
+          </div>
         </div>
-        <div className="cf-ref">
-          <span>Bank reference</span>
-          <b>{request.reference ?? ''}</b>
-          <small>For bank use</small>
+        <div className="cf-head-side">
+          {/* The form's own number, where a bank's numbering machine prints it: this draft's ID. */}
+          {serial && <p className="cf-serial">Nº {serial}</p>}
+          <div className="cf-ref">
+            <span>Bank reference</span>
+            <b>{request.reference ?? ''}</b>
+            <small>For bank use</small>
+          </div>
         </div>
       </header>
 
