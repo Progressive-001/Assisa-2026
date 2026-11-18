@@ -6,6 +6,14 @@
  *  lines saved or recorded earlier aren't played beside freshly made ones in a different style. */
 export const VOICE_VERSION = 'assisa-voice-v5'
 
+/** The delivery of one language other than English, when only that one changes: bump it (not
+ *  VOICE_VERSION) so only that language's saved, cached and recorded lines are made again, and the
+ *  English ones keep playing. 'pcm-2': Nigerian Pidgin's own direction (PIDGIN_DELIVERY). */
+export const LANGUAGE_VOICE: Readonly<Record<string, string>> = { pcm: 'pcm-2' }
+
+/** The version a line's audio is asked for and cached under (the CDN's copy is kept by it). */
+export const voiceVersion = (language = '') => (LANGUAGE_VOICE[language] ? `${VOICE_VERSION}.${LANGUAGE_VOICE[language]}` : VOICE_VERSION)
+
 /** A short, stable id for some text. */
 function hash(s: string) {
   let h = 0x811c9dc5
@@ -14,7 +22,9 @@ function hash(s: string) {
 }
 
 /** The id of a line's audio. `language`: 'pcm' for Nigerian Pidgin; empty for English (English lines
- *  keep the ids they always had, so audio saved earlier still plays). */
+ *  keep the ids they always had, so audio saved earlier still plays). A language's own delivery
+ *  version (LANGUAGE_VOICE) is part of its ids. */
 export function clipId(provider: string, voice: string, style: string, pronounce: string, language: string, text: string): string {
-  return hash(`${provider}|${voice}|${style}|${pronounce}|${language ? `${language}|` : ''}${text}`)
+  const lang = language ? `${language}|${LANGUAGE_VOICE[language] ? `${LANGUAGE_VOICE[language]}|` : ''}` : ''
+  return hash(`${provider}|${voice}|${style}|${pronounce}|${lang}${text}`)
 }

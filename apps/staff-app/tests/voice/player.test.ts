@@ -207,6 +207,30 @@ describe('sound the browser is holding back', () => {
     vi.useRealTimers()
   })
 
+  it('Safari on an iPhone: the end of a tap lets the sound out, and so does coming back to the page', async () => {
+    vi.resetModules()
+    FakeContext.made = []
+    vi.stubGlobal('AudioContext', FakeContext)
+    const onWindow: Record<string, () => void> = {}
+    const onDocument: Record<string, () => void> = {}
+    vi.stubGlobal('window', { addEventListener: (type: string, fn: () => void) => (onWindow[type] = fn) })
+    vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: (type: string, fn: () => void) => (onDocument[type] = fn) })
+    const player = await import('../../src/features/voice/tts/player')
+    await player.soundAllowed()
+    const ctx = FakeContext.made[0]
+    // iOS starts a page's sound only on the finger lifting (touchend, click), not on it going down.
+    expect(Object.keys(onWindow)).toEqual(expect.arrayContaining(['pointerdown', 'touchend', 'click', 'keydown']))
+    for (const event of ['touchend', 'click']) {
+      ctx.state = 'suspended'
+      onWindow[event]()
+      expect(ctx.state).toBe('running')
+    }
+    // Back from another app: Safari left it suspended.
+    ctx.state = 'suspended'
+    onDocument.visibilitychange()
+    expect(ctx.state).toBe('running')
+  })
+
   it('stops waiting when the line is no longer wanted', async () => {
     const { player, ctx } = await freshPlayer()
     await player.soundAllowed()

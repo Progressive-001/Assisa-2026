@@ -55,6 +55,23 @@
     <div id="root"><div class="boot" role="status" aria-label="Loading">
       <div class="bz"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 4 4.8 20h3l1.4-3.3h5.600L16.200 20h3L12 4Zm0 6.200 1.800 4.200h-3.600L12 10.200Z"/></svg></b><span></span></div>
     </div></div>
+    <script>
+      // A browser older than the oldest Assisa runs on (Safari and iOS before 16.4: an iPhone 7, say)
+      // can't read the app's code, and the loader above would turn for ever. Say so, plainly, instead.
+      // The test is one thing the app's code uses that those browsers lack.
+      (function () {
+        try { new RegExp('(?<=a)b'); return } catch (e) {}
+        var root = document.getElementById('root'), line = root && root.querySelector('.bz span')
+        if (!line) return
+        var p = document.createElement('p')
+        p.setAttribute('role', 'alert')
+        var d = document.documentElement, dark = d.dataset.theme === 'dark' && d.dataset.boot === 'app'
+        p.style.cssText = 'max-width:320px;margin:0 24px;text-align:center;font:17px/1.45 system-ui,-apple-system,sans-serif;color:' + (dark ? '#f6f7f9' : '#08090a')
+        p.textContent = 'Assisa needs a newer browser. Please update this iPhone or iPad to iOS 16.4 or later, or open this page in an up-to-date Safari, Chrome, Edge or Firefox.'
+        line.parentNode.replaceChild(p, line)
+        root.querySelector('.boot').setAttribute('aria-label', 'Browser too old')
+      })()
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

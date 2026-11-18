@@ -22,7 +22,7 @@ export const PCM: typeof EN = {
     `Good ${v.partOfDay}. My name na Assisa, the bank digital assistant. I dey here to help you, make everything easy for you. ${v.guest ? 'You wan talk or type?' : 'You wan talk, type, or make the staff help you?'}`,
   chooseHow: 'Please, you wan talk to me, type, or make the staff type for you?',
   chosePaper: 'No wahala. The staff go give you the paper form.',
-  choseVoice: 'Okay, just talk to me. You fit talk anytime, even when I still dey talk. If you need small time, tap the microphone wey dey beside the typing box make e off, then tap am again when you dey ready.',
+  choseVoice: 'Okay, just talk to me. You fit talk anytime, even when I still dey talk. If you need small time, tap the microphone wey dey beside the typing box, make e off. Tap am again when you dey ready.',
   choseText: 'Okay, type your answer, or tap one of the answers wey I put for down.',
   choseStaff: 'No problem. Just tell the staff, dem go type am for you.',
   demoNotice: 'This one na demo, so the bank wey I dey check na pretend bank, with accounts wey we make up. We no go keep anything wey you type.',
@@ -36,7 +36,7 @@ export const PCM: typeof EN = {
   misheardPhone: 'Sorry, that number no be like Nigerian phone number, so I leave am. Please talk am again slowly, or type am.',
   unclear: 'Sorry, I no hear you well. Please talk am again.',
   cantHear: (v) => `I no fit hear you now. Please type your answer for the box for down${v.guest ? '' : ', or the staff fit help you'}.`,
-  unclearOffer: (v) => `Noise dey here, so I fit no hear wetin you talk well. You fit type your answer for the box for down${v.guest ? '' : ', or the staff fit help you'}. Or talk am again, near the screen.`,
+  unclearOffer: (v) => `Noise plenty for here, so I fit no hear wetin you talk well. You fit type your answer for the box for down${v.guest ? '' : ', or the staff fit help you'}. Or talk am again, near the screen.`,
 
   // ── Name ────────────────────────────────────────────────────────────
   askName: 'Please, wetin be your name?',
@@ -48,20 +48,20 @@ export const PCM: typeof EN = {
   nameHeardAgain: (v) => `Thank you. So your name na ${v.name}. E correct?`,
   nameHeardBox: (v) => `Thank you. I hear ${v.name}. E correct? If e no correct, please correct am for the box for down.`,
   nameTypedCorrected: (v) => `Thank you. I don change am to ${v.name}.`,
-  spellName: 'Sorry for that one. Please spell your name for me, one letter at a time, or type am.',
+  spellName: 'Sorry for that one. Please spell your name for me, letter by letter, or type am.',
   spellOrTypeName: 'Sorry for that one. Please spell your name for me, or type am.',
-  nameInBox: 'Make we get am exactly right. I don put your name for the box for down. Please correct am there, then tap Send.',
+  nameInBox: 'Make we get am correct well well. I don put your name for the box for down. Please correct am there, then tap Send.',
 
   // ── Identity ────────────────────────────────────────────────────────
-  identityCheck: 'The staff go quickly confirm your details for the bank system.',
+  identityCheck: 'The staff go confirm your details for the bank system, quick quick.',
   identityConfirming: 'The staff dey confirm your details. E no go take long.',
   identityBearWithMe: 'Please bear with me small. The staff dey confirm your details.',
   cantContinue: (v) => `I dey really sorry${v.to}, we no fit continue here today. The staff go help you the normal way.`,
   heldDetail: (v) => `I see your ${v.label} for the bank record. I go tell the staff make dem check am with you.`,
-  heldName: 'The name wey dey the bank record no be the same. Since you don talk say e no correct, I go tell the staff make dem check am with you before we continue.',
+  heldName: 'The name wey dey the bank record no be the same. Since you don talk say e no correct, I go tell the staff, make dem check am with you before we continue.',
   heldNameAgain: 'I understand. The staff go check your name with you.',
   fromRecords: (v) => `For the bank record, I see your ${v.label}${v.said ? `, ${v.said}` : ''}. E still correct?`,
-  staffAddsRecords: (v) => `Thank you${v.to}. The staff go now add some details from the bank record.`,
+  staffAddsRecords: (v) => `Thank you${v.to}. The staff go add some details from the bank record now.`,
   staffFilledIn: 'Thank you. The staff don fill that one.',
   reviewNameFirst: 'Before you confirm, the staff need to check your name with you. Please bear with dem small.',
 
@@ -83,7 +83,7 @@ export const PCM: typeof EN = {
     'Debited twice': 'dem charge you two times for one payment.',
     'ATM debited, no cash': 'dem comot the money for your account, but the ATM no pay you the cash.',
   },
-  clarifyOutcome: 'Make I confirm say I understand: the money don comot for your account but e never reach the person, or e still dey your balance? Please pick the one wey fit am, or just tell me how e be.',
+  clarifyOutcome: 'Make I confirm say I understand: the money don comot for your account, but e never reach the person? Or e still dey your balance? Please pick the one wey fit am, or just tell me how e be.',
 
   // ── Asking ──────────────────────────────────────────────────────────
   formTitle: (v) => `${v.name} form`,
@@ -273,7 +273,7 @@ export const PCM: typeof EN = {
   haveComplaint: 'You get complaint about any transaction?',
   sayYesOrNo: 'Please talk yes or no.',
   carryOn: 'No problem. Make we continue.',
-  staffHelpsOther: (v) => `No problem${v.to}. The staff go help you with that one now. Enjoy the rest of your day!`,
+  staffHelpsOther: (v) => `No problem${v.to}. The staff go help you with that one now. Make the rest of your day go well!`,
   bearWithMeStep: 'Please bear with me small. The staff dey finish one step.',
 
   // ── Sending and goodbye ─────────────────────────────────────────────
@@ -284,7 +284,7 @@ export const PCM: typeof EN = {
   bankUnreachable: (v) => `I dey really sorry${v.to}, I no fit reach the bank system, so nothing don go. The staff go try again now.`,
   printing: (v) => `Your form dey print now${v.to}. Please check am well, then sign am.`,
   logged: (v) => `Thank you${v.to}. Dem don log your signed form, and your reference number na ${v.reference}. ${v.goodbye}`,
-  goodbye: (v) => `Thank you well well for your patience${v.to}. Enjoy the rest of your day!`,
+  goodbye: (v) => `Thank you well well for your patience${v.to}. Make the rest of your day go well!`,
 
   // ── After the form: Assisa looks into the complaint ─────────────────
   caseStart: 'Now make I check this matter for you. You fit watch wetin I dey check.',
@@ -336,7 +336,7 @@ export const PCM: typeof EN = {
     duplicate: 'Dem charge you two times, and the shop collect only one.',
   },
   caseSayRefundReady: (v) =>
-    `I don find am${v.to}. ${v.why} So I don prepare refund of ${v.amount}, and one staff dey approve am now. Your ticket number na ${v.ticket}. The money suppose come back before ${v.due}.`,
+    `I don find am${v.to}. ${v.why} So I don prepare your refund, ${v.amount}, and one staff dey approve am now. Your ticket number na ${v.ticket}. The money suppose come back before ${v.due}.`,
   caseSayReversed: (v) => `Good news${v.to}. Dem charge you two times, so I don return the extra ${v.amount}. E don enter your account already. Your ticket number na ${v.ticket}.`,
   caseSayAlreadyBack: (v) =>
     `Good news${v.to}. The transfer no go through, and the bank system don already return the ${v.amount} to your account. Your ticket number na ${v.ticket}, if you need am.`,
@@ -352,7 +352,7 @@ export const PCM: typeof EN = {
   caseSayApproved: (v) => `Good news${v.to}. ${v.amount} don enter back your account.`,
   caseSayStaffTakes: (v) => `The staff go handle am from here${v.to}, and dem go help you with am demself. Your ticket number na ${v.ticket}.`,
   caseSayAtDesk: (v) => `I don check am${v.to}. Your case go dey ready for the staff for the desk.`,
-  caseSayAtDeskNow: (v) => `I don check am${v.to}. Abeg go the desk now now: staff need to make your card safe sharp sharp.`,
+  caseSayAtDeskNow: (v) => `I don check am${v.to}. Abeg, go the desk now now. The staff need to make your card safe, sharp sharp.`,
 
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
   kioskHello: () => 'Just talk to me, I go fill your form.',
@@ -444,7 +444,7 @@ export const PCM: typeof EN = {
   demoFormExample: (v) => `Example form · ${v.questions} questions`,
   demoFormSaid: 'This na one of the bank own forms.',
   demoNoticeForm: 'This one na demo, so we no go keep anything wey you type.',
-  demoWelcomeSaid: 'This na demo of the kiosk for bank branch. Please tap Start to begin.',
+  demoWelcomeSaid: 'This na demo of the kiosk wey dey bank branch. Please tap Start, make we begin.',
   demoTypeHint: 'Type your answer. Na details wey you make up only.',
   demoHear: 'Hear Assisa greet you',
   demoHearAgain: 'Hear am again',
@@ -467,7 +467,7 @@ export const PCM: typeof EN = {
 
   complaintQuestions: {
     customerName: { question: 'Please, wetin be your name?', simpler: 'Wetin be your name?' },
-    complaintType: { question: 'Okay, which one for these one be wetin happen?', simpler: 'Wetin go wrong? For example, dem comot money for your account but e no reach where e suppose go.' },
+    complaintType: { question: 'Okay, which one for these happen to you?', simpler: 'Wetin go wrong? For example, dem comot money for your account but e no reach where e suppose go.' },
     amount: { question: 'How much money dem comot for your account?', simpler: 'How much money dem comot for your account? Talk am for naira.' },
     txnDate: { question: 'And when e happen?', simpler: 'Which day e happen? For example, yesterday, or last Monday.' },
     txnType: {

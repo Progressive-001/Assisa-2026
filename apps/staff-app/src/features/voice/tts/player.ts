@@ -7,6 +7,8 @@
 // never cuts the other off: stopping stops only your own sound, and a voice that wants to start
 // while another is still talking waits for it to finish (voiceBusy).
 
+import { setSoundUse } from '../audioSession'
+
 let ctx: AudioContext | null = null
 type Playing = { node: AudioBufferSourceNode; owner: number; ended: () => void }
 let sources: Playing[] = []
@@ -26,12 +28,18 @@ const running = (ac: AudioContext) => (ac.state as AudioContextState) === 'runni
 function context() {
   if (!ctx) {
     ctx = new AudioContext()
-    // The browser or the device paused the sound itself (a call, another app, a long idle): start
-    // it again as soon as it lets us, and at the next tap or key if it wants one.
+    // On an iPhone or iPad, her voice plays even with the silent switch on (audioSession.ts).
+    setSoundUse('speaking')
+    // The browser or the device paused the sound itself (a call, another app, a long idle; Safari
+    // calls it "interrupted"): start it again as soon as it lets us, and at the next tap or key if it
+    // wants one. Safari on an iPhone lets sound start on the END of a tap (touchend, click), not on
+    // the finger going down, so all of them are listened to.
     ctx.onstatechange = () => wakeSound()
     if (typeof window !== 'undefined') {
-      window.addEventListener('pointerdown', wakeSound, { capture: true, passive: true })
+      for (const event of ['pointerdown', 'touchend', 'click']) window.addEventListener(event, wakeSound, { capture: true, passive: true })
       window.addEventListener('keydown', wakeSound, { capture: true })
+      // Back from another app or tab: Safari leaves the sound suspended until it is asked again.
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wakeSound())
     }
   }
   wakeSound()

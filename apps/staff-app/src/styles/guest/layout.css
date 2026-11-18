@@ -135,37 +135,19 @@
 .ge-lede {
   max-width: 420px;
 }
-.ge-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  width: 100%;
-  margin: 6px 0 2px;
-}
-.ge-stats div {
-  background: var(--color-carbon);
-  border-radius: 14px;
-  padding: 12px 8px;
-  box-shadow: inset 0 0 0 1px var(--color-graphite);
-}
-.ge-stats dt {
-  font-size: 11px;
-  font-family: var(--font-mono);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+/* The numbers, in one quiet line under the ticket: "10 details · 10 messages · 4:58". */
+.ge-tally {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  font-size: 14px;
   color: var(--color-fog);
 }
-.ge-stats dd {
-  font-size: 26px;
+.ge-tally b {
+  font-family: var(--font-mono);
   font-weight: 590;
   color: var(--color-bone);
-  font-family: var(--font-mono);
-  margin-top: 2px;
-}
-.ge-ask {
-  color: var(--color-bone);
-  font-weight: 510;
-  max-width: 400px;
 }
 .ge-start {
   width: 100%;
