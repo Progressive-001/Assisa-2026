@@ -26,11 +26,13 @@ type Options = {
   /** True while the assistant is still talking: only a clear cut-in by the customer starts a turn,
    *  and the waiting time starts once the assistant has finished. */
   hold?: () => boolean
+  /** The customer tapped to speak: the voice at the screen is theirs (focus/turn.ts). */
+  sure?: boolean
 }
 
 export const canRecord = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
-export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs = 20000, waitMs = 9000, hold }: Options = {}): Recording {
+export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs = 20000, waitMs = 9000, hold, sure }: Options = {}): Recording {
   let finish: () => void = () => {}
   const done = new Promise<TurnResult | null>((resolve, reject) => {
     navigator.mediaDevices
@@ -43,7 +45,7 @@ export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs
         const source = ctx.createMediaStreamSource(stream)
         // ScriptProcessor is old but simple and works everywhere; it only reads the samples.
         const node = ctx.createScriptProcessor(FRAME, 1, 1)
-        const turn = new FocusedTurn({ session: activeSession(), silenceMs, maxMs, waitMs, hold })
+        const turn = new FocusedTurn({ session: activeSession(), silenceMs, maxMs, waitMs, hold, sure })
         let closed = false
 
         // What rate the browser actually gave us. Asking for 16 kHz is only a request: Safari (iOS

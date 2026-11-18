@@ -26,6 +26,8 @@ export const EN = {
   /** A phone number misheard by a digit looks like a BVN or NIN: it was removed, so ask again. */
   misheardPhone: 'Sorry, that number didn’t sound like a Nigerian mobile number, so I left it out. Could you say it again slowly, or type it?',
   unclear: 'Sorry, I didn’t catch that clearly. Could you say it again, please?',
+  /** No listening service will answer just now: said aloud, once, rather than left as a notice. */
+  cantHear: (v: { guest: boolean }) => `I can’t hear you just now. Please type your answer below${v.guest ? '' : ', or the staff member can help you'}.`,
   unclearOffer: (v: { guest: boolean }) =>
     `It’s a little noisy here, so I may be missing what you say. You can type your answer below${v.guest ? '' : ', or the staff member can help you'}. Or try again, speaking close to the screen.`,
 

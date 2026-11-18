@@ -719,7 +719,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
             <div className="kb-thread">
               {request ? (
-                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={demoHelp} tool={demoTool} footer={demoFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} />
+                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={demoHelp} tool={demoTool} footer={demoFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={touch} />
               ) : (
                 <>
                   <div className="kb-stream" ref={stream}>

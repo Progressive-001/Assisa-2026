@@ -4,6 +4,8 @@ import { isSelfPlaying } from '../kiosk/kiosk'
 import { speakable } from './speakable'
 import { canBrowserListen, listenWithBrowser } from './stt/browserStt'
 import { ListeningUnavailable, transcribeCloud } from './stt/cloudStt'
+import { askTwice, wordsWaitMs } from './stt/askTwice'
+import type { Miss } from './missed'
 import { listeningPause } from './refusal'
 import { canRecord, recordAnswer } from './stt/micRecorder'
 import type { Heard } from './focus/turn'
@@ -50,7 +52,35 @@ export type ListenOptions = { expect: string; patient: boolean; names: string[];
 
 /** Listening while the assistant talks: `talking` says whether it still is; `onCutIn` runs when the customer starts speaking. */
 /** Listening while Assisa talks: is she talking, she was cut in on, it heard nothing usable. */
-type Along = { talking: () => boolean; onCutIn: () => void; onNothing?: () => void }
+type Along = { talking: () => boolean; onCutIn: () => void; onNothing?: () => void; onMissed?: (kind: Miss) => void }
+
+/** How one answer is listened for. `onQuiet`: nobody spoke before listening gave up. `onMissed`:
+ *  the customer spoke and it didn't get through (missed.ts): the chat says so aloud and listens
+ *  again. `sure`: they tapped to speak, so the voice at the screen is theirs (focus/turn.ts). */
+export type ListenHow = { patient?: boolean; along?: Along; onQuiet?: () => void; onMissed?: (kind: Miss) => void; sure?: boolean }
+
+/** The words for a recording from OpenAI: asked for again, once, if the service fails or goes
+ *  quiet, so a blip on the line never costs the customer their answer. A refusal (no credit, not
+ *  set up) is final. */
+const cloudWords = (hint?: ListenOptions) => async (audio: Float32Array) => {
+  try {
+    const words = await askTwice(
+      (signal) => transcribeCloud(audio, hint, signal),
+      wordsWaitMs(audio.length),
+      (e) => e instanceof ListeningUnavailable,
+    )
+    lostInARow = 0
+    return words
+  } catch (e) {
+    // Two answers running lost on the way: the service is in trouble. Where the browser can
+    // listen, it stands in for a few minutes (as it does when the service refuses).
+    if (!(e instanceof ListeningUnavailable) && ++lostInARow >= 2 && canBrowserListen) {
+      lostInARow = 0
+      restOpenaiListening('failing')
+    }
+    throw e
+  }
+}
 
 /** What the customer said, and what listening knew about who said it (only for recorded listening). */
 export type OnHeard = (text: string, heard?: Heard) => void
@@ -70,9 +100,19 @@ const listeningPaused = (why: ListeningUnavailable['why']) => {
   return COULDNT_HEAR
 }
 
-/** When OpenAI listening last refused (no credit, not set up); the browser's listening stands in for a while. */
-let openaiListenRestingAt = 0
-const OPENAI_LISTEN_REST_MS = 5 * 60_000
+/** Until when OpenAI listening rests: it refused (the demo's hourly limit, no credit, not set up)
+ *  or kept failing. The browser's listening stands in meanwhile. Every time the rest ends, one
+ *  answer is risked to find out whether it is back, so a refusal that lasts (a limit, no credit)
+ *  rests for long, and a busy moment only briefly. */
+let openaiListenRestsUntil = 0
+const openaiListenResting = () => Date.now() < openaiListenRestsUntil
+const restOpenaiListening = (why: ListeningUnavailable['why'] | 'failing') => {
+  openaiListenRestsUntil = Date.now() + (why === 'busy' ? 2 : why === 'failing' ? 5 : 30) * 60_000
+}
+/** Answers lost on the way to OpenAI, one after another. */
+let lostInARow = 0
+/** The browser's listening that closes sooner than this, with nothing heard, isn't working. */
+const BROWSER_LISTEN_MIN_MS = 1500
 
 export function useVoice() {
   const [listening, setListening] = useState(false)
@@ -217,28 +257,62 @@ export function useVoice() {
 
   const stop = useCallback(() => stopEars.current?.(), [])
 
-  /** Listen with the browser's speech service (also the stand-in when OpenAI listening is unavailable). */
-  const listenBrowser = useCallback((onFinal: OnHeard) => {
+  /** Listen with the browser's speech service (also the stand-in when OpenAI listening is unavailable).
+   *  The browser closes it by itself after a few quiet seconds. `onQuiet`: nobody spoke before it
+   *  closed (the chat listens on; it used to stay closed until someone tapped the microphone).
+   *  `onMissed`: it can't listen either (told once, aloud, by the chat; a blocked microphone has
+   *  its own help on the screen). */
+  const listenBrowser = useCallback((onFinal: OnHeard, onMissed?: (kind: Miss) => void, onQuiet?: () => void) => {
     setListening(true)
-    stopEars.current = listenWithBrowser({
+    const from = Date.now()
+    let heardWords = false
+    let failed = false
+    let stopped = false
+    let ended = false
+    const stop = listenWithBrowser({
       onInterim: (text) => {
         setInterim(text)
         setHearing(!!text)
       },
-      onFinal,
-      onError: setError,
+      onFinal: (text) => {
+        heardWords = true
+        onFinal(text)
+      },
+      onError: (message) => {
+        failed = true
+        setError(message)
+        if (!/^Microphone access is blocked/.test(message)) onMissed?.('cannot')
+      },
       onEnd: () => {
+        ended = true
         setListening(false)
         setHearing(false)
         setInterim('')
         stopEars.current = null
+        if (heardWords || failed || stopped) return
+        // Closed the moment it opened: the browser can't listen here (opening it again would only
+        // go round in circles). Otherwise nobody spoke: the chat listens on.
+        if (Date.now() - from < BROWSER_LISTEN_MIN_MS) onMissed?.('cannot')
+        else onQuiet?.()
       },
     })
+    if (ended) return
+    stopEars.current = () => {
+      stopped = true
+      stop()
+    }
   }, [])
 
   /** Record one answer from the microphone, then turn it into text with `toText`. */
   const listenRecorded = useCallback(
-    (onFinal: OnHeard, toText: (audio: Float32Array) => Promise<string>, onUnavailable?: (why: ListeningUnavailable['why']) => void, patient = false, along?: Along, onQuiet?: () => void) => {
+    (onFinal: OnHeard, toText: (audio: Float32Array) => Promise<string>, onUnavailable?: (why: ListeningUnavailable['why']) => void, { patient = false, along, onQuiet, onMissed, sure }: ListenHow = {}) => {
+      /** The customer spoke and it didn't get through. Never silence: the chat is told, so she can
+       *  say so aloud and listen again (a written notice alone is no use to someone who can't read). */
+      const missed = (kind: Miss) => {
+        if (along) return along.onMissed ? along.onMissed(kind) : along.onNothing?.()
+        if (onMissed) return onMissed(kind)
+        setError('Sorry, I didn’t catch that. Please try again, or type.')
+      }
       // Spelled details (emails, digits) come with pauses: wait longer before deciding the customer has finished.
       const recording = recordAnswer({
         onSpeechStart: () => {
@@ -246,11 +320,16 @@ export function useVoice() {
           setInterim('Listening…')
           along?.onCutIn()
         },
-        // Someone else spoke and was left out: Assisa keeps listening for the customer.
-        onIgnored: () => setInterim(''),
+        // Someone else spoke and was left out: Assisa keeps listening for the customer. (Counted:
+        // if it keeps happening, it may be the customer speaking softly.)
+        onIgnored: () => {
+          setInterim('')
+          ;(along ? along.onMissed : onMissed)?.('left-out')
+        },
         silenceMs: patient ? 2400 : 1100,
         maxMs: patient ? 30000 : 20000,
         hold: along?.talking,
+        sure,
       })
       setListening(true)
       stopEars.current = recording.stop
@@ -261,17 +340,24 @@ export function useVoice() {
           // Nobody spoke: say so (the chat decides whether to listen on, or rest).
           if (!turn) return along?.onNothing ? along.onNothing() : onQuiet?.()
           setInterim(UNDERSTANDING)
-          const text = cleanTranscript(await toText(turn.audio))
+          let text: string
+          try {
+            text = cleanTranscript(await toText(turn.audio))
+          } catch (e) {
+            // The service says it can't listen for now (no credit, not set up): handled below.
+            if (e instanceof ListeningUnavailable) throw e
+            // Their words were lost on the way (the service failed, or went quiet). The microphone
+            // is fine: this used to be shown as "microphone blocked", and she never listened again.
+            return missed('lost')
+          }
           if (text) {
             listeningPause.set(null)
             // Understood: this is how the customer sounds (learned for this conversation only).
             turn.commit()
             onFinal(text, turn.heard)
           }
-          // Listening in the background while Assisa talks hears noise too: only a missed answer the
-          // customer meant to give (they pressed the microphone, or it was their turn) is reported.
-          else if (along) along.onNothing?.()
-          else setError('Sorry, I didn’t catch that. Please try again, or type.')
+          // A voice, but no words came of it (often only a noise).
+          else missed('no-words')
         })
         .catch((e: unknown) => {
           setHearing(false)
@@ -279,7 +365,13 @@ export function useVoice() {
           // listening any more. Without this, "listening" stayed on for good, with a "Listening…"
           // bubble left on the screen.
           if (stopEars.current === recording.stop) stopEars.current = null
-          if (e instanceof ListeningUnavailable && onUnavailable) return onUnavailable(e.why)
+          if (e instanceof ListeningUnavailable && onUnavailable) {
+            onUnavailable(e.why)
+            // The customer spoke, and the service refused their words: she says so aloud and
+            // listens again with whatever stands in (this used to be a notice on the screen, and a
+            // microphone left closed).
+            return missed('lost')
+          }
           setError('Microphone access is blocked, or the recording failed. Allow the microphone, or type instead.')
         })
         .finally(() => {
@@ -297,8 +389,7 @@ export function useVoice() {
     const settings = getVoiceSettings()
     if (!canRecord) return null
     if (settings.listen === 'openai') {
-      const resting = Date.now() - openaiListenRestingAt < OPENAI_LISTEN_REST_MS
-      return voiceState.get().configured?.openai && !resting ? (audio: Float32Array) => transcribeCloud(audio, hint) : null
+      return voiceState.get().configured?.openai && !openaiListenResting() ? cloudWords(hint) : null
     }
     if (settings.listen === 'whisper') return whisperStatus.get().state === 'ready' ? transcribe : null
     return null
@@ -320,11 +411,10 @@ export function useVoice() {
         onFinal,
         toText,
         (why) => {
-          openaiListenRestingAt = Date.now()
+          restOpenaiListening(why)
           setError(listeningPaused(why))
         },
-        hint.patient,
-        along,
+        { patient: hint.patient, along },
       )
       alongEars.current = stopEars.current
       return true
@@ -335,9 +425,11 @@ export function useVoice() {
   /** The microphone is open (listening, or waiting for the customer to cut in). */
   const earsOpen = useCallback(() => !!stopEars.current, [])
 
-  /** Listen for one answer. `onQuiet`: nobody spoke before listening gave up (recorded listening). */
+  /** Listen for one answer. `onQuiet`: nobody spoke before listening gave up (recorded listening).
+   *  `more`: what to do when the customer spoke and it didn't get through, and whether they tapped
+   *  to speak (ListenHow). */
   const listen = useCallback(
-    (onFinal: OnHeard, hint?: ListenOptions, onQuiet?: () => void) => {
+    (onFinal: OnHeard, hint?: ListenOptions, onQuiet?: () => void, more: Pick<ListenHow, 'onMissed' | 'sure'> = {}) => {
       /*
        * The kiosk's demo, playing itself on the website, never opens a microphone. A browser asks the
        * visitor for permission the moment one does, and this walkthrough is answering with the demo's
@@ -352,25 +444,22 @@ export function useVoice() {
       const settings = getVoiceSettings()
 
       if (settings.listen === 'openai') {
-        const resting = Date.now() - openaiListenRestingAt < OPENAI_LISTEN_REST_MS
-        if (voiceState.get().configured?.openai && canRecord && !resting) {
+        if (voiceState.get().configured?.openai && canRecord && !openaiListenResting()) {
           return listenRecorded(
             onFinal,
-            (audio) => transcribeCloud(audio, hint),
+            cloudWords(hint),
             (why) => {
-              openaiListenRestingAt = Date.now()
+              restOpenaiListening(why)
               setError(listeningPaused(why))
             },
-            !!hint?.patient,
-            undefined,
-            onQuiet,
+            { patient: !!hint?.patient, onQuiet, ...more },
           )
         }
-        // Not set up: the browser's listening instead.
-        if (canBrowserListen) return listenBrowser(onFinal)
+        // Not set up, or resting: the browser's listening instead.
+        if (canBrowserListen) return listenBrowser(onFinal, more.onMissed, onQuiet)
       }
 
-      if (settings.listen === 'browser' && canBrowserListen) return listenBrowser(onFinal)
+      if (settings.listen === 'browser' && canBrowserListen) return listenBrowser(onFinal, more.onMissed, onQuiet)
 
       // Private listening with Whisper.
       const status = whisperStatus.get()
@@ -381,9 +470,12 @@ export function useVoice() {
             ? `Listening is getting ready (${Math.round(status.progress * 100)}%). Please type for now.`
             : 'Listening is getting ready. Please type for now, or try the microphone again in a moment.',
         )
+        // Nothing can listen just now: said aloud, once (the notice alone is no use to someone
+        // who can't read it).
+        more.onMissed?.('cannot')
         return
       }
-      listenRecorded(onFinal, transcribe, undefined, !!hint?.patient, undefined, onQuiet)
+      listenRecorded(onFinal, transcribe, undefined, { patient: !!hint?.patient, onQuiet, ...more })
     },
     [hush, listenBrowser, listenRecorded],
   )

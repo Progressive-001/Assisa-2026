@@ -29,6 +29,13 @@ export type TurnOptions = {
   waitMs?: number
   /** True while Assisa is still talking: only a clear cut-in by the customer starts a turn. */
   hold?: () => boolean
+  /**
+   * The customer tapped to speak. Whoever speaks at the screen now is answering: a voice softer
+   * than the one she learned, or one that sounds different, is not left out as "someone else".
+   * It is passed on as "unsure" (so the words still have to answer her question), and noise,
+   * clicks and her own echo are left out as always.
+   */
+  sure?: boolean
 }
 
 export type TurnEvent = 'start' | 'ignored' | 'end' | null
@@ -76,7 +83,7 @@ export class FocusedTurn {
   private refusing = false
   private unvoiced = 0
   private done: TurnResult | null | undefined
-  private readonly o: Required<Omit<TurnOptions, 'hold'>> & Pick<TurnOptions, 'hold'>
+  private readonly o: Required<Omit<TurnOptions, 'hold' | 'sure'>> & Pick<TurnOptions, 'hold' | 'sure'>
 
   constructor(options: TurnOptions) {
     this.o = { silenceMs: 1100, maxMs: 20000, waitMs: 9000, ...options }
@@ -184,7 +191,8 @@ export class FocusedTurn {
     if (held && !Number.isNaN(s.echoPeak) && db < s.echoPeak + OVER_ECHO) return refuse('echoes')
     if (held && s.soundsLikeEcho(printOf(onset))) return refuse('echoes')
     // Someone well away from the screen (quieter than the customer usually is) doesn't start a turn.
-    if (s.ready && s.customer.db - db > FAR_DB + 4) return refuse('ignored')
+    // (Not when they tapped to speak: a soft voice at the screen is theirs.)
+    if (!this.o.sure && s.ready && s.customer.db - db > FAR_DB + 4) return refuse('ignored')
     return true
   }
 
@@ -197,7 +205,7 @@ export class FocusedTurn {
       if (loud.length >= 4) this.peakDb = Math.max(this.peakDb, loud.reduce((a, x) => a + x.db, 0) / loud.length)
     }
     if (this.recent.length < WINDOW) return true
-    if (s.ready) {
+    if (s.ready && !this.o.sure) {
       const j = s.judge(printOf(this.recent))
       if (j.who === 'unknown') return true
       return !((j.who === 'other' && j.far) || j.levelGap > FAR_DB + 8)
@@ -233,6 +241,9 @@ export class FocusedTurn {
       const c = compare(loudest.print, x.print)
       return !(c.levelGap > QUIETER_DB && c.score > OTHER)
     })
+    // They tapped to speak and everything was left out as someone else's: the loudest voice at
+    // the screen is taken as theirs, in doubt.
+    if (!keep.length && this.o.sure && loudest && !s.soundsLikeEcho(loudest.print)) keep.push(loudest)
     const ms = (n: number) => n * FRAME_MS
     const dropped = judged.filter((x) => !keep.includes(x)).reduce((a, x) => a + ms(x.end - x.start), 0)
 
@@ -256,7 +267,7 @@ export class FocusedTurn {
     const focus: Heard['focus'] = !s.ready ? 'unknown' : labels.every((w) => w === 'customer') && !overlap ? 'customer' : 'unsure'
     const print = emptyPrint()
     keep.forEach((x) => merge(print, x.print))
-    const near = !s.ready || s.customer.db - print.db <= FAR_DB
+    const near = !s.ready || !!this.o.sure || s.customer.db - print.db <= FAR_DB
     const learnAs: Who = !s.ready ? 'unknown' : focus === 'customer' && !overlap ? 'customer' : 'unsure'
 
     let committed = false
