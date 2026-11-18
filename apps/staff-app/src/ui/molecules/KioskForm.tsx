@@ -32,13 +32,18 @@ function blankRequest(form: Workflow, session: Staff): AssistedRequest {
   }
 }
 
-export default function KioskForm({ form, request }: { form: Workflow; request?: AssistedRequest }) {
+/**
+ * `written`: the boxes an answer just landed in, shown and marked while the screen is turned to the
+ * paper (a phone). `shown`: whether the paper is on screen now, so it can turn to the right place as
+ * it appears.
+ */
+export default function KioskForm({ form, request, written, shown }: { form: Workflow; request?: AssistedRequest; written?: readonly string[]; shown?: boolean }) {
   const { session } = useStore()
-  const shown = request ?? (session ? blankRequest(form, session) : undefined)
-  if (!shown) return null
+  const sheet = request ?? (session ? blankRequest(form, session) : undefined)
+  if (!sheet) return null
   return (
     <div className="kiosk-form">
-      <BankForm request={shown} mode="live" />
+      <BankForm request={sheet} mode="live" written={written} paperShown={shown} />
     </div>
   )
 }

@@ -12398,6 +12398,12 @@
 .sk-scope .kiosk-form .cf {
   box-shadow: 0 18px 40px -26px rgba(0, 0, 0, 0.45);
 }
+/* The box an answer just landed in, while a phone shows the paper: a plain ring so it is seen even
+   before the paper's own look for it (complaint-form.css) is there. */
+.sk-scope .kb-form .is-written {
+  outline: 2px solid var(--kb-teal-deep);
+  outline-offset: 3px;
+}
 /* ── The end: the reference ──────────────────────────────── */
 .sk-scope .kb-finish {
   flex: 1;
