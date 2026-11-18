@@ -70,9 +70,12 @@ describe('the kiosk’s screens, read aloud', () => {
 })
 
 describe('reading a kiosk screen aloud', () => {
-  it('gives up on a stalled voice soon after a line should have ended, so the customer is never kept waiting', async () => {
-    const { capFor } = await import('../../src/features/kiosk/useReadAloud')
-    expect(capFor('Good morning. I’m Assisa.')).toBeLessThan(6500)
-    expect(capFor('I’ll ask you each question and write your answers on it. You can watch it fill in as you go.')).toBeLessThan(12500)
+  it('waits for a slow voice: a line is only passed over if it has gone on far longer than any line takes', async () => {
+    const { stallFor } = await import('../../src/features/kiosk/useReadAloud')
+    // A voice that arrives 7, or 20, seconds late is waited for (it used to be given up on after 6).
+    expect(stallFor('Good morning. I’m Assisa.')).toBeGreaterThan(40000)
+    // Longer lines get longer, and none is held for ever.
+    expect(stallFor('I’ll ask you each question and write your answers on it. You can watch it fill in as you go.')).toBeGreaterThan(stallFor('Good morning. I’m Assisa.'))
+    expect(stallFor('x'.repeat(400))).toBeLessThan(120000)
   })
 })

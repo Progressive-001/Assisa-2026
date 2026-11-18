@@ -1,6 +1,6 @@
 import { refusalOf, type Refusal } from '../refusal'
 import { createStore } from '../modelStatus'
-import { playChunk, queuedSeconds } from './player'
+import { playChunk, queuedSeconds, soundRunning } from './player'
 import { decoderFor, type Codec } from '../codecs'
 import { guestHeaders } from '../../guest/guest'
 import { clipId, VOICE_VERSION } from './clipId'
@@ -99,8 +99,9 @@ export function probeVoice(): Promise<void> {
 
 // ── Clips: one message's audio, filling in as it streams ──
 
-/** `voiceUsed`: the voice that actually spoke (OpenAI may refuse one, and the default voice says it instead). */
-export type Clip = { chunks: Float32Array[]; done: boolean; failed: boolean; wake: Set<() => void>; voiceUsed?: string }
+/** `voiceUsed`: the voice that actually spoke (OpenAI may refuse one, and the default voice says it instead).
+ *  `played`: seconds of the line handed to the speaker so far (to pick it up there if the connection drops). */
+export type Clip = { chunks: Float32Array[]; done: boolean; failed: boolean; wake: Set<() => void>; voiceUsed?: string; played?: number }
 const clips = new Map<string, Clip>()
 
 // Lines saved on this device are kept under the voice's version (clipId.ts): when the voice's
@@ -264,7 +265,12 @@ export function prepareSpeech(provider: Provider, text: string, style: string, v
 
 // ── Playing it ──
 
-export type PlayResult = 'done' | 'stopped' | 'failed' | 'slow'
+/** 'cut': it began, then the connection dropped before the end. 'held': the browser is holding the
+ *  page's sound (nothing was played). */
+export type PlayResult = 'done' | 'stopped' | 'failed' | 'slow' | 'cut' | 'held'
+
+/** How long to wait for the browser to let sound out before giving the line to another voice. */
+const HELD_WAIT_MS = 12000
 
 /** Seconds of voice held before starting, on a good line (a breath; nobody notices). */
 const START_LEAD = 0.3
@@ -296,9 +302,14 @@ const more = (clip: Clip, ms: number) =>
  * starts, and when the line is slower than the voice, it holds enough that the rest arrives before
  * it runs out, so the voice doesn't stop and start mid-sentence. `expectSeconds`: about how long the
  * message takes to say. Gives up ('slow') if nothing arrives within `waitMs`.
+ * `owner`: who is speaking (player.ts), so only they can stop it. `from`: seconds of the line already
+ * said (it was cut by a dropped connection): this copy is played from there on.
  */
-export async function playSpeech(clip: Clip, isCurrent: () => boolean, onStart: () => void, waitMs: number, expectSeconds = 3): Promise<PlayResult> {
+export async function playSpeech(clip: Clip, isCurrent: () => boolean, onStart: () => void, waitMs: number, expectSeconds = 3, { owner = 0, from = 0 }: { owner?: number; from?: number } = {}): Promise<PlayResult> {
   const t0 = performance.now()
+  // Samples of this copy to pass over before playing (the part already said).
+  let skip = Math.round(from * RATE)
+  clip.played = from
   let next = 0
   let started = false
   let firstAt = 0
@@ -327,22 +338,34 @@ export async function playSpeech(clip: Clip, isCurrent: () => boolean, onStart: 
           continue
         }
       }
-      const samples = join(clip.chunks.slice(next))
+      let samples = join(clip.chunks.slice(next))
       next = clip.chunks.length
+      if (skip > 0) {
+        const over = Math.min(skip, samples.length)
+        skip -= over
+        samples = samples.subarray(over)
+        if (!samples.length) continue
+      }
       const first = !started
       if (first) {
+        // Never counted as said while the browser is holding the page's sound: wait for it to be
+        // let out (the customer's next tap does it), or say so.
+        if (!(await soundRunning(isCurrent, HELD_WAIT_MS))) return isCurrent() ? 'held' : 'stopped'
         started = true
         patch({ lastStartMs: Math.round(performance.now() - t0) })
         onStart()
       }
       // The first piece starts after a natural breath; later pieces join on without a gap.
-      last = playChunk(samples, RATE, first ? 0.12 : 0)
+      last = playChunk(samples, RATE, first ? 0.12 : 0, owner)
+      clip.played = (clip.played ?? 0) + samples.length / RATE
       continue
     }
     if (clip.done) {
       if (!started) return clip.failed ? 'failed' : 'done'
       await last
-      return isCurrent() ? 'done' : 'stopped'
+      if (!isCurrent()) return 'stopped'
+      // It began, and the connection dropped before the end: the caller picks it up from here.
+      return clip.failed ? 'cut' : 'done'
     }
     if (!started && performance.now() - t0 > waitMs) return 'slow'
     await more(clip, 250)

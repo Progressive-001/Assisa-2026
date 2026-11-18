@@ -141,6 +141,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const [staffList, setStaffList] = useState<KioskStaff[]>([])
   // Assisa has said the form is here (aloud, or the sound is off), so the conversation starts.
   const [explained, setExplained] = useState<'spoke' | 'silent'>()
+  // It is her turn in the conversation (she has lines still to say): no screen moves on under her.
+  const [herTurn, setHerTurn] = useState(false)
   // She says who she is once, on the first turn she reads.
   const [greeted, setGreeted] = useState(false)
   const wide = useWide()
@@ -357,17 +359,27 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   // Confirmed: Assisa thanks them, then who is attending to them, then the reference.
   // A complaint Assisa looks into: she finishes (a few seconds) before the screen moves on, so the
   // ticket is ready to show. Never more than half a minute. (The demo goes to the bank's side instead.)
+  // And never while she is still speaking: the screen moves on a few seconds after her last word
+  // (it used to move 6 seconds after "yes", whatever she was still saying). A voice that can't
+  // finish doesn't hold the kiosk for ever: after a minute and a half it moves on anyway.
   const checking = request?.caseFile?.state === 'checking'
+  const [heldLongFor, setHeldLongFor] = useState<string>()
   useEffect(() => {
-    if (demo || stage !== 'thread' || !confirmed || !id) return
+    if (!confirmed || !herTurn || !id) return
+    const t = window.setTimeout(() => setHeldLongFor(id), 90000)
+    return () => window.clearTimeout(t)
+  }, [confirmed, herTurn, id])
+  const speakingOn = herTurn && heldLongFor !== id
+  useEffect(() => {
+    if (demo || stage !== 'thread' || !confirmed || !id || speakingOn) return
     const t = window.setTimeout(() => {
       if (askStaff) return setStage('staff')
       // One staff member on duty (known only now): the form goes to them.
       if (staffList.length === 1 && !request?.assignedTo) patch(id, { assignedTo: staffList[0].name }, { actor: 'Kiosk', action: 'Sent to the staff member on duty', detail: staffList[0].name })
       setStage('finish')
-    }, checking ? 30000 : 6000)
+    }, checking ? 30000 : 4000)
     return () => window.clearTimeout(t)
-  }, [demo, stage, confirmed, id, askStaff, staffList, request?.assignedTo, patch, checking])
+  }, [demo, stage, confirmed, id, askStaff, staffList, request?.assignedTo, patch, checking, speakingOn])
   /** Who is attending to them: the form goes to that staff member's queue (or to anyone). */
   const attend = (name?: string) => {
     if (id && name) patch(id, { assignedTo: name }, { actor: 'Kiosk', action: 'Chose who is attending', detail: name })
@@ -652,7 +664,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const demoFoot = !demo || !request ? undefined : ended ? (
     <EndBar lang={lang} feedbackSent={feedbackSent} onResult={() => { setEndShown(true); setEndClosed(false) }} onFeedback={() => setFeedbackOpen(true)} />
   ) : need ? (
-    <Handoff key={`${need}-${seenUpTo}`} lang={lang} need={need} again={played} onGo={toBank} onFinish={finishNow} />
+    <Handoff key={`${need}-${seenUpTo}`} lang={lang} need={need} again={played} speaking={herTurn} onGo={toBank} onFinish={finishNow} />
   ) : confirmed ? (
     <p className="kd-wait" role="status">
       <i aria-hidden="true" />
@@ -707,7 +719,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
             <div className="kb-thread">
               {request ? (
-                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={demoHelp} tool={demoTool} footer={demoFoot} seenUpTo={seenUpTo} />
+                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={demoHelp} tool={demoTool} footer={demoFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} />
               ) : (
                 <>
                   <div className="kb-stream" ref={stream}>
@@ -822,7 +834,7 @@ function DemoClock({ msLeft, limitMs, messagesLeft, started }: { msLeft: number;
 }
 
 /** The case is ready: "Now see what the bank sees". A refund waiting for a person turns by itself. */
-function Handoff({ lang, need, again, onGo, onFinish }: { lang: Language; need: 'approve' | 'case' | 'form'; again: boolean; onGo: () => void; onFinish: () => void }) {
+function Handoff({ lang, need, again, speaking, onGo, onFinish }: { lang: Language; need: 'approve' | 'case' | 'form'; again: boolean; /** She is still telling them how it went. */ speaking: boolean; onGo: () => void; onFinish: () => void }) {
   const T = linesFor(lang)
   // A person reads that line and takes in whose turn it is now: it was 8 seconds, which a slower
   // reader barely got through before the screen changed under them. 14 gives time to read it twice.
@@ -839,7 +851,8 @@ function Handoff({ lang, need, again, onGo, onFinish }: { lang: Language; need: 
           {again ? T.demoBackToBank : T.demoToBankGo}
           <Svg>{Icon.arrow}</Svg>
         </button>
-        {auto ? <Turning lang={lang} onEnd={onGo} /> : need !== 'approve' && (
+        {/* The count to the bank's side starts when she has finished speaking, never under her. */}
+        {auto ? !speaking && <Turning lang={lang} onEnd={onGo} /> : need !== 'approve' && (
           <button type="button" className="kd-skip" onClick={onFinish}>{T.demoFinishNow}</button>
         )}
       </span>
