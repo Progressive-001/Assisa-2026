@@ -32,9 +32,6 @@
     max-height: 92vh;
     animation: geSheet 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
   }
-  .ge-stats dd {
-    font-size: 22px;
-  }
 }
 @keyframes geSheet {
   from {
