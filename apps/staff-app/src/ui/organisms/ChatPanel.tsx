@@ -18,6 +18,7 @@ import { turnOf, turnWords } from '../../features/voice/liveTurn'
 import { keepable } from '../../features/voice/keepable'
 import { isEcho, wordForWord } from '../../features/voice/echo'
 import { cutInOn } from '../../features/voice/cutIn'
+import { heardAgain, noMisses, onMiss, type Miss } from '../../features/voice/missed'
 import { restDue } from '../../features/voice/rest'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
@@ -88,7 +89,7 @@ function Speaker({ from, talking }: { from: Who; talking: boolean }) {
 /** A line to send for the customer, as if they had typed it (the demo's tap-to-try). A new `id` sends it. */
 export type Outbox = { text: string; id: number }
 
-export default function ChatPanel({ request, locked = false, outbox, lead, help, tool, footer, seenUpTo = 0, onHerTurn }: {
+export default function ChatPanel({ request, locked = false, outbox, lead, help, tool, footer, seenUpTo = 0, onHerTurn, onCustomerVoice }: {
   request: AssistedRequest
   /** No more answers (a guest's demo is over). */
   locked?: boolean
@@ -106,6 +107,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   /** Told while it is her turn (she has lines still to say), and when it ends: so a screen never
    *  moves on while she is mid-sentence. */
   onHerTurn?: (hers: boolean) => void
+  /** The customer's voice is heard, or has just stopped: someone is at the screen (so the kiosk
+   *  doesn't ask "are you still there?" of a customer in the middle of a long answer). */
+  onCustomerVoice?: () => void
 }) {
   const { converse, say } = useStore()
   const voice = useVoice()
@@ -160,6 +164,11 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const [herTurn, setHerTurn] = useState(false)
   const tellTurn = useRef(onHerTurn)
   tellTurn.current = onHerTurn
+  const tellVoice = useRef(onCustomerVoice)
+  tellVoice.current = onCustomerVoice
+  useEffect(() => {
+    tellVoice.current?.()
+  }, [voice.hearing])
   useEffect(() => {
     tellTurn.current?.(herTurn)
   }, [herTurn])
@@ -308,10 +317,36 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     say(latest.current.id, linesFor(latest.current.language).listeningRested)
   }
 
+  /** The customer spoke and it didn't get through (features/voice/missed.ts): their words were
+   *  lost on the way, no words came of the voice, or a voice was left out as someone else's. She
+   *  listens again, and says so aloud when it matters, so nobody is left talking to a microphone
+   *  that has quietly closed, with a notice they can't read. */
+  const misses = useRef(noMisses())
+  const missed = (kind: Miss) => {
+    // (A voice that was left out: the microphone is still open, and the floor still theirs.)
+    if (kind !== 'left-out') giveFloor()
+    const r = latest.current
+    if (!alive.current || lockedRef.current || mutedRef.current || restingRef.current || r.pending || !micAllowed(r.phase)) return
+    const { next, action } = onMiss(misses.current, kind)
+    misses.current = next
+    if (action === 'nothing') return
+    if (action === 'listen') {
+      if (!revealing.current && !voice.earsOpen()) listenNow()
+      return
+    }
+    // Said as one of her lines: spoken aloud, and she listens again when she has said it.
+    const said = linesFor(r.language)
+    const guest = isGuest() || r.channel === 'kiosk'
+    touchListening()
+    voice.stop()
+    say(r.id, action === 'say' ? said.unclear : action === 'offer' ? said.unclearOffer({ guest }) : said.cantHear({ guest }))
+  }
+
   const send = (value: string) => {
     const clean = value.trim()
     if (!clean || !waiting) return
     if (restingRef.current) wake()
+    misses.current = heardAgain(misses.current, false)
     touchListening()
     cutIn()
     voice.stop()
@@ -341,32 +376,43 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     const doubted = !!how && (how.focus === 'unsure' || how.overlap)
     const echoed = recent.some((line, i) => (doubted && isEcho(said, line)) || (i < recent.length - 1 && wordForWord(said, line)))
     // A word or two from a doubtful voice that answers nothing ("Thank you." heard in a quiet room):
-    // the same, rather than "Sorry, I didn't catch that" before the customer has spoken.
-    if (echoed || heardNothing(latest.current, said, { spoken: true, heard: how })) {
+    // the same, rather than "Sorry, I didn’t catch that" before the customer has spoken. Once: if
+    // it happens again straight away, it is the customer trying to answer, and she says she didn't
+    // catch it (they used to be left repeating themselves to no reply).
+    let quietly = echoed
+    if (!echoed && heardNothing(latest.current, said, { spoken: true, heard: how })) {
+      const { next, action } = onMiss(misses.current, 'no-words')
+      quietly = action === 'listen'
+      if (quietly) misses.current = next
+    }
+    if (quietly) {
       paused.current?.settle('resume')
       if (!revealing.current && !voice.earsOpen()) listenNow()
       return
     }
     // Words came through: it was the customer cutting in. The rest of what she was saying is shown as text.
+    misses.current = heardAgain(misses.current)
     touchListening()
     if (paused.current) cutIn()
     converse(latest.current.id, said, true, how)
   }
-  const listenNow = () => {
+  /** `sure`: the customer tapped to speak, so the voice at the screen is theirs. */
+  const listenNow = (sure = false) => {
     // Never on the self-playing demo: no microphone is opened anywhere in this walkthrough.
     if (selfPlaying) return
     if (mutedRef.current || restingRef.current || micDownRef.current) return
     // Nobody has spoken for a while: rest instead of listening on (rest.ts).
     if (restDue(lastActivity.current)) return rest()
     const chatThen = latest.current.chat.length
-    voice.listen(heard, listeningHint(latest.current), () => {
+    const onQuiet = () => {
       giveFloor()
       // Nobody spoke before listening gave up: listen on, until it is time to rest. Not if anything
       // happened meanwhile (they typed or tapped, Assisa spoke, or listening was stopped on purpose).
       const r = latest.current
       if (!alive.current || lockedRef.current || mutedRef.current || restingRef.current || revealing.current || r.pending || r.chat.length !== chatThen || !micAllowed(r.phase) || voice.earsOpen()) return
       listenNow()
-    })
+    }
+    voice.listen(heard, listeningHint(latest.current), onQuiet, { onMissed: missed, sure })
   }
   /** What Assisa says for a message: the message, then any choices to tap, said aloud. */
   const spokenText = (m: { id: number; text: string }) => `${m.text} ${choicesSaid(latest.current, m.id)}`.trim()
@@ -411,6 +457,12 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
             paused.current?.settle('resume')
             const now = latest.current
             if (alive.current && !lockedRef.current && !revealing.current && !now.pending && micAllowed(now.phase) && !voice.earsOpen()) listenNow()
+          },
+          // A voice that didn't get through. While she is talking she carries on (her question is
+          // still to come); once it is the customer's turn, it counts as a missed answer.
+          onMissed: (kind) => {
+            paused.current?.settle('resume')
+            if (!revealing.current) missed(kind)
           },
         })
       }
@@ -623,19 +675,19 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     cutIn()
     // They asked to speak: she says nothing more until they have.
     takeFloor()
-    listenNow()
+    listenNow(true)
   }
   function toggleMute() {
     // The microphone couldn't be used: a tap on it is one more try, not a mute.
     if (micDownRef.current && !mutedRef.current) {
       tryMicAgain()
-      if (!revealing.current && canTalk && !voice.earsOpen()) listenNow()
+      if (!revealing.current && canTalk && !voice.earsOpen()) listenNow(true)
       return
     }
     // Listening is resting (not muted): a tap on the microphone wakes it, it doesn't mute.
     if (restingRef.current && !mutedRef.current) {
       wake()
-      if (!revealing.current && canTalk && !voice.earsOpen()) listenNow()
+      if (!revealing.current && canTalk && !voice.earsOpen()) listenNow(true)
       return
     }
     const next = !mutedRef.current

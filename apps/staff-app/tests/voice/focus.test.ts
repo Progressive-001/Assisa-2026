@@ -174,6 +174,34 @@ describe('Assisa’s own voice and cutting in (Phase 1: echo, barge-in)', () => 
   })
 })
 
+describe('They tapped to speak: the voice at the screen is theirs', () => {
+  it('a customer speaking far more softly than before is left out when she listens by herself…', () => {
+    const soft = gain(clip('zira-date'), -18)
+    const { result } = listen(mix(secondsOf(soft) + 1.5, [soft, 0.3]), { session: learned(), waitMs: 3000 })
+    expect(result).toBeNull()
+  })
+
+  it('…and heard once they have tapped the microphone', () => {
+    const soft = gain(clip('zira-date'), -18)
+    const { result } = listen(mix(secondsOf(soft) + 1.5, [soft, 0.3]), { session: learned(), waitMs: 3000, sure: true })
+    expect(result).not.toBeNull()
+    // Most of what they said, not a clipped start.
+    expect(seconds(result?.audio)).toBeGreaterThan(secondsOf(clip('zira-date')) * 0.6)
+  })
+
+  it('a different, quieter voice answering after a tap is passed on in doubt, never as the customer', () => {
+    const other = far(clip('david-amount'), -10)
+    const { result } = listen(mix(secondsOf(other) + 1.5, [other, 0.3]), { session: learned(), waitMs: 3000, sure: true })
+    expect(result).not.toBeNull()
+    expect(result?.heard.focus).toBe('unsure')
+  })
+
+  it('a tap doesn’t make noise into speech: a fan and a keyboard still start nothing', () => {
+    const { result } = listen(mix(6, [fan(6 * RATE, -28), 0], [keyboard(6 * RATE, -12), 0]), { session: learned(), waitMs: 5000, sure: true })
+    expect(result).toBeNull()
+  })
+})
+
 describe('Limits', () => {
   it('a turn never runs past its maximum length', () => {
     const long = mix(26, ...Array.from({ length: 9 }, (_, i) => [clip('zira-story'), i * 2.9] as [Float32Array, number]))

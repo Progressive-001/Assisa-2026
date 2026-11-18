@@ -148,6 +148,34 @@ every line Assisa shows, at the kiosk and in the demo (`/try`) alike.
   customer first taps; a line waits for that, and the sound starts again at the next tap if the
   device paused it.
 
+**A missed answer is never silence.** When the customer speaks and it doesn't get through, she
+says so aloud and listens again; a notice on the screen is no use to someone who can't read it. The
+same at the kiosk and in the demo (`/try`). The rules are in `features/voice/missed.ts`.
+
+- **A blip on the line doesn't cost the answer.** The recording is sent again, once, if the listening
+  service fails or goes quiet (given up on after about ten seconds for a short answer; longer for a
+  long one). The customer doesn't repeat themselves (`features/voice/stt/askTwice.ts`).
+- **A failed request is not a blocked microphone.** It used to be shown as one, and she never
+  listened again in that conversation. Only the browser refusing the microphone counts as blocked.
+- **Words lost on the way: she says so at once.** "Sorry, I didn't catch that clearly. Could you say
+  it again, please?", then she listens. A second time she offers typing (or the staff member). After
+  that she doesn't repeat herself at every miss.
+- **A voice with no words** (often a noise) is listened past once; the second time in a row she says
+  she didn't catch it. The same for a word or two she doubted: dropped quietly once, never twice.
+- **The service refuses** (the demo's hourly limit of 30 listens for a visitor, no credit, not set
+  up): she says she didn't catch it, and the browser's listening stands in. It listens on after a
+  quiet spell, as the main one does (it used to close after one). A refusal that lasts rests the
+  service for half an hour, a busy moment for two minutes: each time the rest ends, one answer is
+  risked to find out whether it is back.
+- **Nothing can listen at all:** she says "I can't hear you just now. Please type your answer below,
+  or the staff member can help you", once.
+- **A tap on the microphone is trusted.** After a tap, the voice at the screen is taken as the
+  customer's even if it is much softer than the voice she learned, or sounds different (passed on
+  in doubt, so the words still have to answer her question). Noise and her own echo are still left
+  out (`focus/turn.ts`, `sure`).
+- **A customer who is speaking is at the screen:** their voice counts as activity, so the kiosk
+  doesn't ask "are you still there?" in the middle of a long answer.
+
 **Nigerian names, emails and Pidgin.** `features/language/nigerian.ts` holds the sound rules of
 Yorùbá, Igbo and Hausa (pure vowels; ẹ, ọ, ṣ; letter pairs like ch, gb, kp, nw; Hausa c = "ch";
 a syllabic n/m) and turns a name into a respelling for the voice ("Oyerinde" → "oh-yeh-reen-deh",

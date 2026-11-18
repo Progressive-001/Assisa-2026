@@ -39,8 +39,9 @@ export class ListeningUnavailable extends Error {
   }
 }
 
-/** Turn one recorded answer into text. Throws ListeningUnavailable if the service refuses (e.g. no credit). */
-export async function transcribeCloud(samples: Float32Array, hint?: { expect: string; names: string[]; topic?: string }): Promise<string> {
+/** Turn one recorded answer into text. Throws ListeningUnavailable if the service refuses (e.g. no credit).
+ *  `signal`: stops a request that was given up on (it took too long: askTwice.ts). */
+export async function transcribeCloud(samples: Float32Array, hint?: { expect: string; names: string[]; topic?: string }, signal?: AbortSignal): Promise<string> {
   // Tell the service what is coming ("an email address", "a phone number") and the customer's name.
   const q = new URLSearchParams({ expect: hint?.expect ?? 'general' })
   if (hint?.names.length) q.set('names', hint.names.join(',').slice(0, 120))
@@ -48,7 +49,7 @@ export async function transcribeCloud(samples: Float32Array, hint?: { expect: st
   // On a slow line the answer goes up as μ-law: half the size, and it sounds the same, so names are
   // heard just as well. (Never smaller: getting the customer's words right matters most.)
   const body = lineIsSlow() ? new Blob([encodeFloat(samples, 'mulaw') as Uint8Array<ArrayBuffer>], { type: 'audio/x-mulaw' }) : toWav(samples)
-  const res = await fetch(`/api/stt?${q}`, { method: 'POST', headers: { 'Content-Type': body.type, ...guestHeaders() }, body })
+  const res = await fetch(`/api/stt?${q}`, { method: 'POST', headers: { 'Content-Type': body.type, ...guestHeaders() }, body, signal })
   if (!res.ok) {
     // 429: no credit left or rate-limited; 503: not set up.
     if (res.status === 503) throw new ListeningUnavailable('not-set-up')

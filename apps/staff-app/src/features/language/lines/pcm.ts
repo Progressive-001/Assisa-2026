@@ -35,6 +35,7 @@ export const PCM: typeof EN = {
   kindOfYou: 'Thank you, you dey kind.',
   misheardPhone: 'Sorry, that number no be like Nigerian phone number, so I leave am. Please talk am again slowly, or type am.',
   unclear: 'Sorry, I no hear you well. Please talk am again.',
+  cantHear: (v) => `I no fit hear you now. Please type your answer for the box for down${v.guest ? '' : ', or the staff fit help you'}.`,
   unclearOffer: (v) => `Noise dey here, so I fit no hear wetin you talk well. You fit type your answer for the box for down${v.guest ? '' : ', or the staff fit help you'}. Or talk am again, near the screen.`,
 
   // ── Name ────────────────────────────────────────────────────────────
