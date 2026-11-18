@@ -7,6 +7,8 @@ import { C, MONO, SANS } from '../theme'
 
 export const FORM_W = 1024
 export const FORM_H = 1448
+/** The canvas holds this many pixels per form unit, so a close-up of the paper stays sharp. */
+export const FORM_SHARP = 2
 
 /** What is written on the form at this frame. Text fields hold only the part written so far. */
 export type FormState = {
@@ -21,6 +23,13 @@ export type FormState = {
   active?: 'name' | 'account' | 'amount' | 'story' | 'complaint' | 'resolution'
   /** 0 → 1: "Confirmed by the customer". */
   confirmed: number
+  /** The film's opening: a digit written in the wrong box (`shown` 0 → 1), and the scribble over it (0 → 1). */
+  stray?: { box: number; digit: string; shown: number }
+  scribble?: number
+  /** All of the customer's words, so the lines break in the same places while `story` is being written. */
+  storyFull?: string
+  /** The declaration as a tick box, its tick drawn 0 → 1 (the film's close). */
+  check?: number
 }
 
 export const EMPTY_FORM: FormState = { name: '', account: '', amount: '', story: '', transferTick: 0, refundTick: 0, confirmed: 0 }
@@ -73,6 +82,74 @@ function paperBase(): HTMLCanvasElement {
 
 /** Inter, with a plain sans behind it (a canvas falls back to a serif otherwise). */
 const font = (size: number, weight = 400, family = `${SANS}, "Segoe UI", Arial, sans-serif`) => `${weight} ${size}px ${family}`
+
+let ruler: CanvasRenderingContext2D | null = null
+/** How wide `text` is in the form's ink, in form units (for the pen that follows the writing). */
+export function inkWidth(text: string, size = 30) {
+  ruler ??= document.createElement('canvas').getContext('2d')
+  if (!ruler) return text.length * size * 0.55
+  ruler.font = font(size, 500)
+  return ruler.measureText(text).width
+}
+
+/** The account-number boxes: the middle of box `i`. */
+export const boxCentre = (i: number): [number, number] => [M + i * 56 + 25, 475]
+
+/** The scribble that crosses out box `box`: where the pen is at `p` (0 → 1), a hard zigzag. */
+export function scribblePoint(box: number, p: number): [number, number] {
+  const strokes = 7
+  const along = Math.min(1, Math.max(0, p)) * strokes
+  const i = Math.min(strokes - 1, Math.floor(along))
+  const f = along - i
+  const x0 = M + box * 56 - 12
+  const x1 = M + box * 56 + 62
+  const y = (k: number) => (k % 2 ? 500 : 450) + (k % 3) * 2
+  const x = (k: number) => x0 + ((x1 - x0) * k) / strokes
+  return [x(i) + (x(i + 1) - x(i)) * f, y(i) + (y(i + 1) - y(i)) * f]
+}
+
+/** A tick's pen stroke at `amount` (0 → 1), for a tick box whose corner is at (x, y) and whose side is `side`. */
+export function tickPoint(x: number, y: number, amount: number, side = 26): [number, number] {
+  const k = side / 26
+  const a = Math.min(1, amount * 2)
+  const b = Math.max(0, amount * 2 - 1)
+  return b > 0 ? [x + (11 + 20 * b) * k, y + (23 - 30 * b) * k] : [x + (4 + 7 * a) * k, y + (13 + 10 * a) * k]
+}
+
+/** Where things are on the form (form units), for the camera and the pen. */
+export const SPOT = {
+  name: [M + 16, 362],
+  amount: [M + 16, 776],
+  story: [M + 16, 890],
+  transfer: [M + 300, 644],
+  check: [M, 1258],
+} as const
+
+/** The customer's words, broken into the story box's lines. */
+export function storyLines(text: string, width = RIGHT - M - 32): string[] {
+  const lines: string[] = []
+  let line = ''
+  for (const w of text.split(' ')) {
+    const next = line ? `${line} ${w}` : w
+    if (inkWidth(next, 26) > width && line) {
+      lines.push(line)
+      line = w
+    } else line = next
+  }
+  if (line) lines.push(line)
+  return lines
+}
+
+/** Where the pen is after writing `count` letters of the customer's words. */
+export function storyEnd(full: string, count: number): [number, number] {
+  let left = count
+  const lines = storyLines(full)
+  for (let row = 0; row < lines.length; row++) {
+    if (left <= lines[row].length || row === lines.length - 1) return [SPOT.story[0] + inkWidth(lines[row].slice(0, left), 26), SPOT.story[1] + row * 38]
+    left -= lines[row].length + 1
+  }
+  return [SPOT.story[0], SPOT.story[1]]
+}
 
 function label(g: CanvasRenderingContext2D, text: string, x: number, y: number) {
   g.font = font(15, 600)
@@ -139,9 +216,18 @@ function tick(g: CanvasRenderingContext2D, text: string, x: number, y: number, a
 }
 
 /** Wrap the customer's own words onto the lines of the story box. */
-function story(g: CanvasRenderingContext2D, text: string, x: number, y: number, width: number) {
+function story(g: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, full?: string) {
   g.font = font(26, 500)
   g.fillStyle = C.ink
+  if (full) {
+    // The whole answer decides where the lines break; only the part written so far is drawn.
+    let left = text.length
+    storyLines(full, width).forEach((l, row) => {
+      if (left > 0) g.fillText(l.slice(0, left), x, y + row * 38)
+      left -= l.length + 1
+    })
+    return
+  }
   const words = text.split(' ')
   let line = ''
   let row = 0
@@ -158,10 +244,11 @@ function story(g: CanvasRenderingContext2D, text: string, x: number, y: number, 
 
 /** Draw the whole form for this frame. */
 export function drawForm(canvas: HTMLCanvasElement, s: FormState) {
-  canvas.width = FORM_W
-  canvas.height = FORM_H
+  canvas.width = FORM_W * FORM_SHARP
+  canvas.height = FORM_H * FORM_SHARP
   const g = canvas.getContext('2d')!
-  g.drawImage(paperBase(), 0, 0)
+  g.setTransform(FORM_SHARP, 0, 0, FORM_SHARP, 0, 0)
+  g.drawImage(paperBase(), 0, 0, FORM_W, FORM_H)
   g.textBaseline = 'alphabetic'
 
   // The bank's letterhead (made up: Sandbox Bank is the demo's pretend bank).
@@ -215,6 +302,30 @@ export function drawForm(canvas: HTMLCanvasElement, s: FormState) {
       g.textAlign = 'left'
     }
   }
+  // The film's opening: a digit in the wrong box, then scratched out, hard.
+  if (s.stray && s.stray.shown > 0) {
+    g.globalAlpha = s.stray.shown
+    g.font = font(32, 500)
+    g.fillStyle = C.ink
+    g.textAlign = 'center'
+    g.fillText(s.stray.digit, M + s.stray.box * 56 + 25, 487)
+    g.textAlign = 'left'
+    g.globalAlpha = 1
+    if (s.scribble && s.scribble > 0) {
+      g.strokeStyle = C.ink
+      g.lineWidth = 4
+      g.lineCap = 'round'
+      g.lineJoin = 'round'
+      g.beginPath()
+      const steps = Math.max(2, Math.ceil(s.scribble * 56))
+      for (let i = 0; i <= steps; i++) {
+        const [x, y] = scribblePoint(s.stray.box, (s.scribble * i) / steps)
+        if (i) g.lineTo(x, y)
+        else g.moveTo(x, y)
+      }
+      g.stroke()
+    }
+  }
   label(g, 'PHONE NUMBER', 670, 432)
   box(g, 670, 444, RIGHT - 670, 62, false)
 
@@ -233,7 +344,7 @@ export function drawForm(canvas: HTMLCanvasElement, s: FormState) {
 
   label(g, 'WHAT HAPPENED, IN THE CUSTOMER’S WORDS', M, 846)
   box(g, M, 858, RIGHT - M, 132, s.active === 'story')
-  story(g, s.story, M + 16, 898, RIGHT - M - 32)
+  story(g, s.story, M + 16, 898, RIGHT - M - 32, s.storyFull)
 
   // C. What the customer would like
   bar(g, 'C. WHAT THE CUSTOMER WOULD LIKE', 1024)
@@ -246,7 +357,26 @@ export function drawForm(canvas: HTMLCanvasElement, s: FormState) {
   g.fillStyle = '#1b1a17'
   g.fillText('I confirm that the information above is correct.', M, 1240)
   g.font = font(22, 600)
-  if (s.confirmed > 0) {
+  if (s.check !== undefined) {
+    // The film: a tick box the pen ticks, and the words turn green when it has.
+    const [cx, cy] = SPOT.check
+    g.strokeStyle = '#4c473e'
+    g.lineWidth = 2
+    g.strokeRect(cx, cy, 30, 30)
+    if (s.check > 0) {
+      g.strokeStyle = '#1a7a33'
+      g.lineWidth = 5
+      g.lineCap = 'round'
+      g.lineJoin = 'round'
+      g.beginPath()
+      g.moveTo(...tickPoint(cx, cy, 0, 30))
+      const steps = Math.max(2, Math.ceil(s.check * 20))
+      for (let i = 1; i <= steps; i++) g.lineTo(...tickPoint(cx, cy, (s.check * i) / steps, 30))
+      g.stroke()
+    }
+    g.fillStyle = s.check >= 1 ? '#1a7a33' : '#8a5a00'
+    g.fillText(s.check >= 1 ? 'Confirmed by the customer' : 'Not yet confirmed by the customer', cx + 46, cy + 23)
+  } else if (s.confirmed > 0) {
     g.globalAlpha = s.confirmed
     g.fillStyle = '#1a7a33'
     g.fillText('✓  Confirmed by the customer', M, 1282)

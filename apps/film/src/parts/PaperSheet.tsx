@@ -3,10 +3,10 @@
 // scene, lit from above-left so the ripples catch the light, with the form drawn on it (formCanvas).
 // Everything moves by frame number, so every render is the same.
 import { ThreeCanvas } from '@remotion/three'
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion'
 import * as THREE from 'three'
-import { SANS } from '../theme'
+import { lettering } from '../theme'
 import { drawForm, type FormState } from './formCanvas'
 
 /** A4, in scene units. */
@@ -38,7 +38,7 @@ function Sheet({ form, pose }: { form: FormState; pose: PaperPose }) {
   const [fonts, setFonts] = useState(0)
   const [waiting] = useState(() => delayRender('The form’s lettering (Inter) for the paper'))
   useEffect(() => {
-    void Promise.all(['400', '500', '600', '700'].map((w) => document.fonts.load(`${w} 24px ${SANS}`, 'Customer ₦'))).finally(() => {
+    void lettering().finally(() => {
       setFonts(1)
       continueRender(waiting)
     })
@@ -53,13 +53,19 @@ function Sheet({ form, pose }: { form: FormState; pose: PaperPose }) {
   }, [canvas])
   const geometry = useMemo(() => new THREE.PlaneGeometry(W, H, 48, 68), [])
   const rest = useMemo(() => Float32Array.from(geometry.attributes.position.array as Float32Array), [geometry])
+  // What is on the canvas now: the form is only drawn again when what is written on it changes.
+  const drawn = useRef('')
 
   // Before each frame is taken: the form as it is now, and the ripple.
   useLayoutEffect(() => {
-    drawForm(canvas, form)
-    // three.js objects are changed in place, by design (one texture and one sheet for the whole film).
-    // oxlint-disable-next-line react/immutability
-    texture.needsUpdate = true
+    const now = JSON.stringify(form) + fonts
+    if (drawn.current !== now) {
+      drawn.current = now
+      drawForm(canvas, form)
+      // three.js objects are changed in place, by design (one texture and one sheet for the whole film).
+      // oxlint-disable-next-line react/immutability
+      texture.needsUpdate = true
+    }
     // Two slow waves across the sheet, a little stronger towards the free right edge and the
     // corners, so it reads as paper (stiff enough to hold its shape), not cloth.
     const pos = geometry.attributes.position as THREE.BufferAttribute

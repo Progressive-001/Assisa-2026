@@ -3,7 +3,13 @@
 import { loadFont } from '@remotion/google-fonts/Inter'
 
 /** Inter, as the app uses it. Remotion waits for it before drawing a frame. */
-export const { fontFamily: SANS } = loadFont('normal', { weights: ['400', '500', '600', '700'], subsets: ['latin', 'latin-ext'] })
+const inter = loadFont('normal', { weights: ['400', '500', '600', '700'], subsets: ['latin', 'latin-ext'] })
+export const SANS = inter.fontFamily
+/**
+ * Resolves once every weight of Inter is really here. Anything that measures words, or draws them
+ * on a canvas, must wait for this (measured sooner, the widths are a stand-in font's).
+ */
+export const lettering = (): Promise<unknown> => inter.waitUntilDone()
 export const MONO = '"JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace'
 
 export const C = {

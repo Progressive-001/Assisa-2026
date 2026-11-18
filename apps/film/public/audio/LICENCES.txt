@@ -5,3 +5,14 @@ mixkit-music-1084.mp3	Let's Play Africa · Michael Ramir C. · 1:54	https://asse
 mixkit-music-466.mp3	Games Worldbeat · Bernardo R. · 1:47	https://assets.mixkit.co/music/466/466.mp3
 
 voice-*.wav: Assisa's own lines, recorded with scripts/record-voice.mjs.
+
+sfx/*.wav: made from nothing by scripts/make-sfx.mjs (no recordings, no licence needed).
+
+Recorded sound effects in sfx/, from Mixkit (https://mixkit.co/license/#sfxFree), checked 2026-11-18.
+Mixkit Sound Effects Free License: free in commercial and non-commercial projects (web, social media, adverts, films, games, broadcast); may be modified; no attribution is asked for; not to be redistributed on their own or as stock, claimed as your own, or registered with a rights service. Each was downloaded as WAV and converted to MP3 (192 kbps).
+
+sfx/mixkit-sfx-2367.mp3	Writing with a pen on paper · 1.5 s	https://mixkit.co/free-sound-effects/writing/ (https://assets.mixkit.co/active_storage/sfx/2367/2367.wav)	Mixkit Sound Effects Free License	2026-11-18
+sfx/mixkit-sfx-2369.mp3	Writing scribble on paper (a hard scribble) · 1.2 s	https://mixkit.co/free-sound-effects/writing/ (https://assets.mixkit.co/active_storage/sfx/2369/2369.wav)	Mixkit Sound Effects Free License	2026-11-18
+sfx/mixkit-sfx-1530.mp3	Paper slide (one sheet sliding) · 1.1 s	https://mixkit.co/free-sound-effects/paper/ (https://assets.mixkit.co/active_storage/sfx/1530/1530.wav)	Mixkit Sound Effects Free License	2026-11-18
+sfx/mixkit-sfx-1489.mp3	Air woosh (a soft, low whoosh) · 2.3 s	https://mixkit.co/free-sound-effects/whoosh/ (https://assets.mixkit.co/active_storage/sfx/1489/1489.wav)	Mixkit Sound Effects Free License	2026-11-18
+sfx/mixkit-sfx-2867.mp3	Confirmation tone (interface confirm) · 1.3 s	https://mixkit.co/free-sound-effects/notification/ (https://assets.mixkit.co/active_storage/sfx/2867/2867.wav)	Mixkit Sound Effects Free License	2026-11-18

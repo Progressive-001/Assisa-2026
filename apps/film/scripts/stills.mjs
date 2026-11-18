@@ -4,6 +4,7 @@
 //   node scripts/stills.mjs Explainer-16x9 ../../docs/private/film/stills 15 220 480
 //
 // Bundles once, then renders each frame as a PNG named <composition>-<frame>.png.
+// STILL_SCALE=0.5 makes half-size stills (quick, for a contact sheet).
 import { bundle } from '@remotion/bundler'
 import { renderStill, selectComposition } from '@remotion/renderer'
 import { mkdirSync } from 'node:fs'
@@ -22,6 +23,6 @@ const chromiumOptions = { gl: 'angle' }
 const composition = await selectComposition({ serveUrl, id, chromiumOptions, port: 3211 })
 for (const frame of frames.map(Number)) {
   const output = join(resolve(out), `${id}-${String(frame).padStart(4, '0')}.png`)
-  await renderStill({ composition, serveUrl, output, frame, chromiumOptions, port: 3211 })
+  await renderStill({ composition, serveUrl, output, frame, chromiumOptions, port: 3211, scale: Number(process.env.STILL_SCALE || 1) })
   console.log(output)
 }
