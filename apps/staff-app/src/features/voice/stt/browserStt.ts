@@ -2,6 +2,8 @@
 // English, and fast. Chrome and Edge send the audio to Google / Microsoft, so it is for demos with
 // made-up details only, unless the bank approves it (PRD v1.2 §9, §11).
 
+import { setSoundUse } from '../audioSession'
+
 type Recognition = {
   lang: string
   interimResults: boolean
@@ -58,12 +60,17 @@ export function listenWithBrowser(cb: ListenCallbacks): () => void {
     else if (e.error !== 'no-speech' && e.error !== 'aborted') cb.onError('I couldn’t hear that just now. Tap the microphone to try again, or type your answer.')
   }
   r.onend = () => {
+    // Listening is over: her voice plays through the silent switch again (audioSession.ts).
+    setSoundUse('speaking')
     if (finalText.trim()) cb.onFinal(finalText.trim())
     cb.onEnd()
   }
+  // The microphone is about to open: an iPhone records and plays together its own way.
+  setSoundUse('listening')
   try {
     r.start()
   } catch {
+    setSoundUse('speaking')
     cb.onEnd()
   }
   return () => r.stop()

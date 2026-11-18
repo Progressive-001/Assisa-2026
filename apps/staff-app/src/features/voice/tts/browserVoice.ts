@@ -57,6 +57,20 @@ function voices(): Promise<SpeechSynthesisVoice[]> {
   })
 }
 
+// Safari on an iPhone or iPad says nothing from the free voice until the page's first words are
+// spoken during a tap; after that it speaks whenever it is asked. Her lines are said later (after
+// the answer is understood), so the first tap or key says a silent word to open it.
+if (canBrowserSpeak) {
+  const open = () => {
+    for (const event of ['touchend', 'click', 'keydown']) window.removeEventListener(event, open, true)
+    if (speechSynthesis.speaking || speechSynthesis.pending) return
+    const u = new SpeechSynthesisUtterance(' ')
+    u.volume = 0
+    speechSynthesis.speak(u)
+  }
+  for (const event of ['touchend', 'click', 'keydown']) window.addEventListener(event, open, true)
+}
+
 let chosen: SpeechSynthesisVoice | undefined
 /** The voice the free voice speaks with (chosen once). */
 export async function freeVoice(): Promise<SpeechSynthesisVoice | undefined> {

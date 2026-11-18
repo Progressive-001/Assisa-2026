@@ -3,6 +3,7 @@ import { activeSession } from '../focus/session'
 import { FocusedTurn, type TurnResult } from '../focus/turn'
 import { noteHeard, stopHearing } from '../level'
 import { Resampler } from './resample'
+import { setSoundUse } from '../audioSession'
 
 // Records one spoken answer from the microphone, focused on the customer (see ../focus/turn.ts):
 // it starts when the customer speaks, stops when THEY pause, and leaves out other voices nearby
@@ -35,14 +36,18 @@ export const canRecord = typeof navigator !== 'undefined' && !!navigator.mediaDe
 export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs = 20000, waitMs = 9000, hold, sure }: Options = {}): Recording {
   let finish: () => void = () => {}
   const done = new Promise<TurnResult | null>((resolve, reject) => {
+    // The microphone is about to open: an iPhone records and plays together its own way (audioSession.ts).
+    setSoundUse('listening')
     navigator.mediaDevices
       // The browser's own echo cancellation and noise suppression first. Automatic gain is off: how
       // loud a voice arrives tells near (the customer) from far (others), and turn.ts levels the
       // speech itself before it is transcribed.
       .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: false } })
       .then((stream) => {
-        const ctx = new AudioContext({ sampleRate: RATE })
-        const source = ctx.createMediaStreamSource(stream)
+        const { ctx, source } = listenTo(stream)
+        // Opened after the tap, once the customer allowed the microphone: a browser may start it
+        // paused, and a paused one never hands over a sound, so she would wait for ever.
+        if ((ctx.state as AudioContextState) !== 'running') void ctx.resume().catch(() => {})
         // ScriptProcessor is old but simple and works everywhere; it only reads the samples.
         const node = ctx.createScriptProcessor(FRAME, 1, 1)
         const turn = new FocusedTurn({ session: activeSession(), silenceMs, maxMs, waitMs, hold, sure })
@@ -63,6 +68,7 @@ export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs
           stream.getTracks().forEach((t) => t.stop())
           void ctx.close()
           stopHearing()
+          setSoundUse('speaking')
           resolve(result)
         }
         finish = () => close(turn.stop())
@@ -85,7 +91,24 @@ export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs
         source.connect(node)
         node.connect(ctx.destination) // required for processing to run; it outputs silence
       })
-      .catch(reject)
+      .catch((e) => {
+        setSoundUse('speaking')
+        reject(e)
+      })
   })
   return { done, stop: () => finish() }
+}
+
+/** The microphone, through a sound context at 16 kHz where the browser allows it. Firefox refuses
+ *  to join a microphone to a context at another rate than its own, so there the context runs at the
+ *  device's rate instead, and the resampler brings it to 16 kHz like any other. */
+function listenTo(stream: MediaStream): { ctx: AudioContext; source: MediaStreamAudioSourceNode } {
+  const ctx = new AudioContext({ sampleRate: RATE })
+  try {
+    return { ctx, source: ctx.createMediaStreamSource(stream) }
+  } catch {
+    void ctx.close()
+    const own = new AudioContext()
+    return { ctx: own, source: own.createMediaStreamSource(stream) }
+  }
 }

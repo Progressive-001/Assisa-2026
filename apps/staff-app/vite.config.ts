@@ -10,6 +10,13 @@ const ISOLATION = {
   'Cross-Origin-Embedder-Policy': 'credentialless',
 }
 
+// The oldest browsers Assisa runs on. Safari and iOS 16.4 is the floor: every iPhone from the 8 on and
+// every iPad from 2017 on can have it, and the app's code needs it (it reads answers with patterns
+// Safari learnt in 16.4, and its styles mix colours and size the paper form to its box, which Safari
+// learnt in 16.2 and 16.0). Named here rather than left to Vite's default, so a new Vite can't
+// quietly raise it. An older browser is told plainly to update (index.html), never left on the loader.
+const BROWSERS = ['es2022', 'safari16.4', 'ios16.4', 'chrome111', 'edge111', 'firefox114']
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   // Voice keys are read here, on the server side only (no VITE_ prefix, so they never reach the
@@ -19,6 +26,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
     plugins: [react(), voiceProxy(keysFromEnv(env))],
+    // The code and the styles are both written out for those browsers (prefixes added where Safari needs them).
+    build: { target: BROWSERS, cssTarget: BROWSERS },
     // Private listening runs in a Web Worker that loads code on demand, which needs ES-module workers.
     worker: { format: 'es' },
     // Prebundling the model runtime breaks its WebAssembly loading in dev.
