@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { everyWelcomeLine, PARTS_OF_DAY, welcomeSaid } from '../../src/features/kiosk/welcomeSaid'
 import { linesFor } from '../../src/features/language/lines'
 import { encodeFloat } from '../../src/features/voice/codecs'
-import { clipId, VOICE_VERSION } from '../../src/features/voice/tts/clipId'
+import { clipId, LANGUAGE_VOICE, VOICE_VERSION, voiceVersion } from '../../src/features/voice/tts/clipId'
 import { forgetShipped, isShipped, shippedClip, shippedIds } from '../../src/features/voice/tts/shipped'
 import { fixedLine } from '../../server/voiceProxy.ts'
 
@@ -55,8 +55,15 @@ describe('a line’s id', () => {
       return (h >>> 0).toString(36) + s.length.toString(36)
     }
     expect(clipId('openai', 'marin', 'warm and clear', '', '', 'Need to fill a form?')).toBe(before('openai|marin|warm and clear||Need to fill a form?'))
-    // Pidgin lines carry their language, as they did.
-    expect(clipId('openai', 'marin', 'warm and clear', '', 'pcm', 'You wan fill form?')).toBe(before('openai|marin|warm and clear||pcm|You wan fill form?'))
+    // Pidgin lines carry their language, and the version of Pidgin's own delivery: when only that
+    // changes, only the Pidgin ids change (so old Pidgin audio is never played), never the English ones.
+    expect(clipId('openai', 'marin', 'warm and clear', '', 'pcm', 'You wan fill form?')).toBe(before(`openai|marin|warm and clear||pcm|${LANGUAGE_VOICE.pcm}|You wan fill form?`))
+    expect(clipId('openai', 'marin', 'warm and clear', '', 'pcm', 'You wan fill form?')).not.toBe(before('openai|marin|warm and clear||pcm|You wan fill form?'))
+  })
+
+  it('asks for a Pidgin line under its own version, so the CDN never gives back old Pidgin audio', () => {
+    expect(voiceVersion('')).toBe(VOICE_VERSION)
+    expect(voiceVersion('pcm')).toBe(`${VOICE_VERSION}.${LANGUAGE_VOICE.pcm}`)
   })
 })
 
