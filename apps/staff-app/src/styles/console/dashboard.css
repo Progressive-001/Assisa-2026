@@ -283,6 +283,11 @@
   color: var(--color-paper);
   box-shadow: inset 0 0 0 1px var(--color-smoke);
 }
+/* Above what a staff member may approve: a manager's to decide */
+.nx-for.for-manager {
+  color: var(--ink-amber-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 45%, transparent);
+}
 .nx-state {
   display: flex;
   align-items: center;

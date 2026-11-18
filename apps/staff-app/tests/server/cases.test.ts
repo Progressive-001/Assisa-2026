@@ -34,10 +34,14 @@ async function listen(handle: (req: import('node:http').IncomingMessage, res: im
   return { server, base: `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}` }
 }
 
+/** The bank in most of these tests lets a staff member approve up to this (the refunds here are
+ *  ₦250,000); the limit itself has its own tests at the end, with the product's own default. */
+const HIGH_LIMIT = 1_000_000
+
 /** A local copy of the API, on a free port. */
 async function serve(keys: Partial<VoiceKeys> = {}) {
   const store = memoryRequestStore()
-  const handle = apiHandler({ ...keysFromEnv({ VOICE_MOCK: '1' }), requestStore: store, linkSecret: LINK_SECRET, usedLinks: memoryUsedLinks(), ...keys })
+  const handle = apiHandler({ ...keysFromEnv({ VOICE_MOCK: '1' }), requestStore: store, linkSecret: LINK_SECRET, usedLinks: memoryUsedLinks(), approvalLimit: HIGH_LIMIT, ...keys })
   const api = await listen((req, res) => handle(req, res, () => {
     res.statusCode = 404
     res.end()
@@ -96,6 +100,7 @@ type Saved = { request: SavedRequest & { caseFile?: CaseFile; audit: AuditEvent[
 
 const AJ = { 'X-Assisa-Staff-Id': 'aj', 'Content-Type': 'application/json' } // A. Johnson, Ikoyi Branch
 const TB = { 'X-Assisa-Staff-Id': 'tb', 'Content-Type': 'application/json' } // T. Bello, Yaba Branch
+const FO = { 'X-Assisa-Staff-Id': 'fo', 'Content-Type': 'application/json' } // F. Okafor, a manager
 const GUEST = { 'X-Assisa-Guest': '1', 'Content-Type': 'application/json' }
 
 describe('casework with the demo sign-in', () => {
@@ -403,7 +408,7 @@ describe('when the bank doesn’t answer', () => {
       return { ...real, refund: (...args) => (down ? Promise.reject(new Error('timeout')) : real.refund(...args)) }
     }
     const usedLinks = memoryUsedLinks()
-    const deps: CaseDeps = { store, counters: memoryCounters(), accounts: false, linkKey: linkKeyFrom(LINK_SECRET), usedLinks, bank }
+    const deps: CaseDeps = { store, counters: memoryCounters(), accounts: false, staffLimit: HIGH_LIMIT, linkKey: linkKeyFrom(LINK_SECRET), usedLinks, bank }
     const access = { guest: false, allowed: true, actor: { id: 'aj', name: 'A. Johnson', branch: 'Ikoyi Branch', access: 'staff' as const } }
     const api = await listen((req, res) => void handleCases(deps, access, req, res, (req.url ?? '').split('?')[0]))
     onlyHere(api.base)
@@ -422,5 +427,97 @@ describe('when the bank doesn’t answer', () => {
       vi.unstubAllGlobals()
       api.server.close()
     }
+  })
+})
+
+describe('the bank’s limit: a staff member approves up to it, a manager above it', () => {
+  let api: Awaited<ReturnType<typeof serve>>
+  beforeAll(async () => {
+    // The product's own default: ₦100,000 for a staff member.
+    api = await serve({ approvalLimit: undefined })
+    onlyHere(api.base)
+  })
+  afterAll(() => {
+    vi.unstubAllGlobals()
+    api.server.close()
+  })
+  const post = async (path: string, body: unknown, as: Record<string, string> = AJ) =>
+    (await fetch(`${api.base}${path}`, { method: 'POST', body: JSON.stringify(body), headers: as })).json() as Promise<Decided & { url?: string }>
+  const saved = async (id: string) => ((await (await fetch(`${api.base}/api/requests/${id}`, { headers: AJ })).json()) as Saved).request
+  /** Saved and looked into: a refund of `amount` waits for approval. */
+  async function waiting(amount: number) {
+    const r = complaint()
+    r.values.amount.value = String(amount)
+    await post('/api/requests', { request: r })
+    await post('/api/cases/investigate', { request: { id: r.id }, demo: 'failed' })
+    expect((await saved(r.id)).caseFile).toMatchObject({ state: 'approval', action: { amount } })
+    return r
+  }
+
+  it('the screens are told the limit with "who am I"', async () => {
+    expect(await (await fetch(`${api.base}/api/staff/me`)).json()).toEqual({ mode: 'demo', approvalLimit: 100_000 })
+  })
+
+  it('a staff member approves a refund up to the limit', async () => {
+    const r = await waiting(100_000)
+    expect(await post(`/api/cases/${r.id}/approve`, { channel: 'console' })).toMatchObject({ ok: true, caseFile: { state: 'done', outcome: 'refunded' } })
+  })
+
+  it('above it they are refused, nothing is paid, and the case still waits', async () => {
+    const r = await waiting(100_001)
+    expect(await post(`/api/cases/${r.id}/approve`, { channel: 'console' })).toMatchObject({ ok: false, refusal: 'over-limit', caseFile: { state: 'approval' } })
+    const after = await saved(r.id)
+    expect(after.caseFile).toMatchObject({ state: 'approval' })
+    expect(after.audit.some((a) => /Approved/.test(a.action))).toBe(false)
+  })
+
+  it('a manager approves it, and the record says it was above the staff limit', async () => {
+    const r = await waiting(250_000)
+    expect(await post(`/api/cases/${r.id}/approve`, { channel: 'console' })).toMatchObject({ ok: false, refusal: 'over-limit' })
+    const decided = await post(`/api/cases/${r.id}/approve`, { channel: 'console' }, FO)
+    expect(decided).toMatchObject({ ok: true, caseFile: { state: 'done', outcome: 'refunded' } })
+    expect(decided.audit).toMatchObject({ actor: 'F. Okafor', action: 'Approved the refund' })
+    expect(decided.audit?.detail).toMatch(/^₦250,000 · RFD-SBX-\d{6} · from the console · above the staff limit of ₦100,000, approved by a manager$/)
+  })
+
+  it('a manager’s approval under the limit says nothing about it', async () => {
+    const r = await waiting(40_000)
+    const decided = await post(`/api/cases/${r.id}/approve`, { channel: 'console' }, FO)
+    expect(decided.audit?.detail).toMatch(/^₦40,000 · RFD-SBX-\d{6} · from the console$/)
+  })
+
+  it('"I’ll handle it" pays nothing, so a staff member may take any case over', async () => {
+    const r = await waiting(250_000)
+    expect(await post(`/api/cases/${r.id}/decline`, { channel: 'console' })).toMatchObject({ ok: true, caseFile: { state: 'staff', outcome: 'with-staff' } })
+  })
+
+  it('a one-tap link doesn’t get round it: the staff member is refused, the link stays good, and the manager uses it', async () => {
+    const r = await waiting(250_000)
+    const { url } = await post(`/api/cases/${r.id}/link`, {})
+    const token = url!.slice('/approve/'.length)
+    expect(await post(`/api/cases/link/${token}`, { decision: 'approve' })).toMatchObject({ ok: false, refusal: 'over-limit', caseFile: { state: 'approval' } })
+    expect(await post(`/api/cases/link/${token}`, { decision: 'approve' }, FO)).toMatchObject({ ok: true, caseFile: { state: 'done' } })
+  })
+
+  it('the bank sets its own limit (APPROVAL_LIMIT_STAFF)', async () => {
+    const own = await serve({ approvalLimit: keysFromEnv({ VOICE_MOCK: '1', APPROVAL_LIMIT_STAFF: '500,000' }).approvalLimit })
+    onlyHere(own.base)
+    try {
+      const call = async (path: string, body: unknown) => (await fetch(`${own.base}${path}`, { method: 'POST', body: JSON.stringify(body), headers: AJ })).json() as Promise<Decided>
+      const r = complaint()
+      await call('/api/requests', { request: r })
+      await call('/api/cases/investigate', { request: { id: r.id }, demo: 'failed' })
+      expect(await call(`/api/cases/${r.id}/approve`, { channel: 'console' })).toMatchObject({ ok: true, caseFile: { state: 'done' } })
+    } finally {
+      own.server.close()
+      onlyHere(api.base)
+    }
+  })
+
+  it('the demo (guests) plays both sides, so the limit isn’t theirs', async () => {
+    const r = complaint()
+    const steps = ((await post('/api/cases/investigate', { request: r, demo: 'failed' }, GUEST)) as unknown as Steps).steps
+    const waitingCase = { ...r, caseFile: steps.at(-1) }
+    expect(await post(`/api/cases/${r.id}/approve`, { request: waitingCase, channel: 'console', demo: 'failed' }, GUEST)).toMatchObject({ ok: true, caseFile: { state: 'done' } })
   })
 })

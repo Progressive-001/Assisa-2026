@@ -96,6 +96,11 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* The link for a manager: its words are never cut short */
+.db-actions .db-link {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 /* "Approve ₦250,000?" / "Handle it yourself?": the question and its two answers take the buttons' place. */
 .db-sure {
   display: contents;
@@ -233,6 +238,10 @@
   }
   .db-ask {
     flex-basis: 100%;
+  }
+  /* On a narrow bar it takes a row of its own, and the other button the row below */
+  .db-actions .db-link {
+    flex: 1 0 100%;
   }
 }
 

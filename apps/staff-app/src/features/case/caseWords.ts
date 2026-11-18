@@ -211,6 +211,7 @@ export function preparedWords(c: CaseFile, account?: string): string {
 export const REFUSAL: Record<DecisionRefusal, string> = {
   'already-decided': 'Someone already decided this one.',
   'id-not-checked': 'Check the customer’s ID at the desk first.',
+  'over-limit': 'This is above what you can approve. A manager must approve it.',
   'same-person': 'You helped this customer, so another staff member must approve it.',
   'link-not-valid': 'This link has expired or was already used. Open the case in the console.',
   'bank-down': 'The bank’s system didn’t answer. Safe to try again: it never pays twice.',

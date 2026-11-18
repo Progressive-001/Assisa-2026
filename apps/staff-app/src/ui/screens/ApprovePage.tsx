@@ -3,6 +3,7 @@ import { useStore } from '../../app/store'
 import { approveToken, loadLink, type LinkState } from '../../features/case/approvePath'
 import { decideByLink, type LinkSummary } from '../../features/case/casesApi'
 import { naira, REFUSAL, staffCheckName, whenWords } from '../../features/case/caseWords'
+import { useManagerAbove } from '../../features/case/useManagerAbove'
 import { linesFor } from '../../features/language/lines'
 import type { Staff } from '../../types'
 import DecisionBar from '../molecules/DecisionBar'
@@ -38,6 +39,8 @@ function LinkApproval({ staff, token }: { staff: Staff; token: string }) {
     setAttempt((n) => n + 1)
   }, [])
   const summary = state.kind === 'summary' ? state.summary : undefined
+  // A staff member opened a link for a refund above their limit: it is for a manager.
+  const above = useManagerAbove(staff, summary?.caseFile.action?.amount ?? summary?.caseFile.txn?.amount ?? 0)
   const run = useMemo<Decide>(() => {
     const decide = (decision: 'approve' | 'decline') => async () => {
       const result = await decideByLink(staff, token, decision)
@@ -48,11 +51,11 @@ function LinkApproval({ staff, token }: { staff: Staff; token: string }) {
     }
     return { approve: decide('approve'), decline: decide('decline') }
   }, [staff, token, summary])
-  return <ApproveView state={state} run={run} onRetry={retry} now={now} />
+  return <ApproveView state={state} run={run} onRetry={retry} now={now} managerAbove={above} />
 }
 
 /** The page itself, for each state. */
-export function ApproveView({ state, run, onRetry, now }: { state: LinkState; run: Decide; onRetry: () => void; now: number }) {
+export function ApproveView({ state, run, onRetry, now, managerAbove }: { state: LinkState; run: Decide; onRetry: () => void; now: number; managerAbove?: number }) {
   return (
     <main className="ap" id="main">
       <header className="ap-top">
@@ -84,13 +87,13 @@ export function ApproveView({ state, run, onRetry, now }: { state: LinkState; ru
           </div>
         )}
         {state.kind === 'done' && <Done state={state} />}
-        {state.kind === 'summary' && <Summary summary={state.summary} run={run} now={now} />}
+        {state.kind === 'summary' && <Summary summary={state.summary} run={run} now={now} managerAbove={managerAbove} />}
       </div>
     </main>
   )
 }
 
-function Summary({ summary: s, run, now }: { summary: LinkSummary; run: Decide; now: number }) {
+function Summary({ summary: s, run, now, managerAbove }: { summary: LinkSummary; run: Decide; now: number; managerAbove?: number }) {
   const c = s.caseFile
   const txn = c.txn
   const minutes = Math.max(1, Math.round(s.expiresIn / 60))
@@ -132,7 +135,7 @@ function Summary({ summary: s, run, now }: { summary: LinkSummary; run: Decide; 
         </ol>
       </section>
 
-      <DecisionBar caseFile={c} account={accountIn(s)} run={run} declineWords="Hand back to the branch" declineAsk={{ ask: 'Hand it back to the branch? Nothing will be paid.', yes: 'Yes, hand it back' }} />
+      <DecisionBar caseFile={c} account={accountIn(s)} run={run} declineWords="Hand back to the branch" declineAsk={{ ask: 'Hand it back to the branch? Nothing will be paid.', yes: 'Yes, hand it back' }} managerAbove={managerAbove} managerHint="Pass this link on to a manager: it still works." />
       <p className="ap-foot small muted">This link works once, for the next {minutes} min. Approving twice never pays twice.</p>
     </>
   )

@@ -6,6 +6,7 @@ import { approvalLink } from '../../features/case/casesApi'
 import { countsExamples, needState, needsYou, takeable, waitWords, type NeedRow } from '../../features/case/caseList'
 import { naira, REFUSAL } from '../../features/case/caseWords'
 import { isGuest } from '../../features/guest/guest'
+import { useApprovalLimit, useManagerAbove } from '../../features/case/useManagerAbove'
 import { firstName } from '../../features/kiosk/desk'
 import { useDecision, type Decide } from '../molecules/decisionFlow'
 
@@ -122,14 +123,33 @@ function NeedItem({ row, now, onApproved, longest }: { row: NeedRow; now: number
   const busy = flow.step === 'busy'
   const asking = flow.step === 'confirm'
   const open = () => go({ name: 'request', id })
+  // A refund above what this person may approve needs a manager: the row offers the link for one,
+  // not an Approve button the server would refuse. A manager is told why it has come to them.
+  const limit = useApprovalLimit()
+  const above = useManagerAbove(r.example ? null : session, row.amount ?? 0)
+  const forManager = row.kind === 'approve' && above !== undefined
+  const aboveStaff = row.kind === 'approve' && session?.access === 'manager' && !r.example && (row.amount ?? 0) > limit
+  const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no')
+  useEffect(() => {
+    if (copied === 'no') return
+    const t = window.setTimeout(() => setCopied('no'), 2400)
+    return () => window.clearTimeout(t)
+  }, [copied])
   const what = r.values.complaintType?.value ?? formOf(r).name
   const tag = whose(row)
   // A supervisor's one-tap link, once the server has the request.
   const linkable = row.kind === 'approve' && !!session && !isGuest() && !r.example && saving.savedIds.has(id)
+  const copyLink = async () => copyText(absoluteLink((await approvalLink(session!, id)).url))
   const more = [
     ...(row.kind === 'approve' || takeable(row) ? [{ label: 'Open', run: open }] : []),
-    ...(linkable ? [{ label: 'Copy approval link', run: async () => copyText(absoluteLink((await approvalLink(session!, id)).url)) }] : []),
+    // (When the row's own button is the link for a manager, it isn't listed twice.)
+    ...(linkable && !forManager ? [{ label: 'Copy approval link', run: copyLink }] : []),
   ]
+  const copyForManager = () =>
+    void copyLink().then(
+      () => setCopied('yes'),
+      () => setCopied('failed'),
+    )
 
   return (
     <li className={`nx-row is-${row.kind}${row.group === 'others' ? ' is-others' : ''}${asking ? ' is-asking' : ''}${longest ? ' is-longest' : ''}`}>
@@ -143,6 +163,8 @@ function NeedItem({ row, now, onApproved, longest }: { row: NeedRow; now: number
           </span>
           {session?.access === 'manager' && <span>{r.branch}</span>}
           {tag && <em className={`nx-for for-${row.group}`}>{tag}</em>}
+          {forManager && <em className="nx-for for-manager">Needs a manager</em>}
+          {aboveStaff && <em className="nx-for for-manager" title={`Above the ${naira(limit)} a staff member can approve`}>Above staff limit</em>}
         </p>
         <p className="nx-state">
           <i aria-hidden="true" />
@@ -166,6 +188,14 @@ function NeedItem({ row, now, onApproved, longest }: { row: NeedRow; now: number
               <button type="button" className="primary" disabled aria-describedby={`nx-ex-${id}`}>{`Approve ${amount}`}</button>
               <span id={`nx-ex-${id}`} className="sr-only">Example: nothing to approve</span>
             </span>
+          ) : forManager ? (
+            linkable ? (
+              <button type="button" className="secondary" onClick={copyForManager} title={`Above the ${naira(above)} you can approve`}>
+                {copied === 'yes' ? 'Link copied' : copied === 'failed' ? 'Couldn’t make the link' : 'Copy link for a manager'}
+              </button>
+            ) : (
+              <button type="button" className="secondary" onClick={open}>Open</button>
+            )
           ) : (
             <button type="button" className="primary" onClick={() => pressed('approve')} disabled={busy}>
               {busy ? 'Paying it back…' : `Approve ${amount}`}

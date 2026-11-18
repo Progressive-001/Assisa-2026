@@ -72,6 +72,8 @@ export const LOW_CONFIDENCE = 0.8
 export const STAFF: Staff[] = [
   { id: 'aj', name: 'A. Johnson', role: 'Customer service officer', branch: 'Ikoyi Branch', access: 'staff' },
   { id: 'tb', name: 'T. Bello', role: 'Customer service officer', branch: 'Yaba Branch', access: 'staff' },
+  // A manager sees every branch, and approves what is above the staff limit (features/case/approvalLimit.ts).
+  { id: 'fo', name: 'F. Okafor', role: 'Branch manager', branch: 'Ikoyi Branch', access: 'manager' },
 ]
 
 // Sample phrases for the demo, in place of live voice. All synthetic.

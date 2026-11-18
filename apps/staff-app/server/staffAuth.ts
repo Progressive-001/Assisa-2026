@@ -3,7 +3,8 @@
 //
 //   POST /api/staff/sign-in   { email, password } → { staff, idleMs } and the session cookie
 //   POST /api/staff/sign-out  → ends the session (on every copy of the server) and clears the cookie
-//   GET  /api/staff/me        → who is signed in (and restarts the idle clock), or 401
+//   GET  /api/staff/me        → who is signed in (and restarts the idle clock), or 401; and the most
+//                               a staff member may approve (approvalLimit), for the screens
 //
 // Signing in counts as being on duty today (staffDuty.ts), except on the branch kiosk's tablet.
 //
@@ -131,20 +132,21 @@ async function signIn(auth: StaffAuth, counters: Counters, req: IncomingMessage,
   return json(res, 200, { staff: publicOf(account), idleMs: IDLE_MS })
 }
 
-/** Handles /api/staff/sign-in, /sign-out and /me. False: not one of these (or demo sign-in). */
-export function handleStaffAuth(auth: StaffAuth | undefined, counters: Counters, url: string, req: IncomingMessage, res: ServerResponse, onSignIn?: OnSignIn): Promise<void> | false {
+/** Handles /api/staff/sign-in, /sign-out and /me. False: not one of these (or demo sign-in).
+ *  `approvalLimit`: the most a staff member may approve, told to the screens with "who am I". */
+export function handleStaffAuth(auth: StaffAuth | undefined, counters: Counters, url: string, req: IncomingMessage, res: ServerResponse, onSignIn?: OnSignIn, approvalLimit?: number): Promise<void> | false {
   if (url !== '/api/staff/sign-in' && url !== '/api/staff/sign-out' && url !== '/api/staff/me') return false
   return (async () => {
     noStore(res)
     if (url === '/api/staff/me') {
       if (req.method !== 'GET') return json(res, 405, { error: 'GET only' })
-      if (!auth) return json(res, 200, { mode: 'demo' })
+      if (!auth) return json(res, 200, { mode: 'demo', approvalLimit })
       const who = await staffOf(auth, counters, req)
-      if (!who) return json(res, 401, { mode: 'accounts', ready: auth.ready, signedIn: false })
+      if (!who) return json(res, 401, { mode: 'accounts', ready: auth.ready, signedIn: false, approvalLimit })
       // Activity: the idle clock starts again.
       const note = touched(who.note)
       res.setHeader('Set-Cookie', sessionCookie(req, signSession(note, auth.secrets[0]), cookieSeconds(note)))
-      return json(res, 200, { mode: 'accounts', ready: true, signedIn: true, staff: publicOf(who.account), idleMs: IDLE_MS })
+      return json(res, 200, { mode: 'accounts', ready: true, signedIn: true, staff: publicOf(who.account), idleMs: IDLE_MS, approvalLimit })
     }
     if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
     if (crossSite(req)) return json(res, 403, { error: 'Not allowed' })

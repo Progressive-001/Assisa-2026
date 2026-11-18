@@ -3,7 +3,7 @@
 // is mocked: nothing here calls a service.
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssistedRequest, CaseFile, FieldValue, Staff } from '../../src/types'
 import { StoreContext, type Store } from '../../src/app/store'
 import * as api from '../../src/features/case/casesApi'
@@ -14,6 +14,8 @@ import { approveToken, isApprovePath, loadLink } from '../../src/features/case/a
 import NeedsYou from '../../src/ui/organisms/NeedsYou'
 import ApprovePage, { ApproveView } from '../../src/ui/screens/ApprovePage'
 import RequestDetailScreen from '../../src/ui/screens/RequestDetailScreen'
+import { approvalLimit } from '../../src/features/case/useManagerAbove'
+import { STAFF_APPROVAL_LIMIT } from '../../src/features/case/approvalLimit'
 
 // Hoisted above the imports: the screens get these instead of the real calls.
 vi.mock('../../src/features/case/casesApi', () => {
@@ -29,6 +31,11 @@ vi.mock('../../src/features/case/casesApi', () => {
 // The case panel prints through a portal on <body>, which a page rendered in Node doesn't have.
 vi.mock('react-dom', async (actual) => ({ ...(await actual<typeof import('react-dom')>()), createPortal: () => null }))
 
+
+// The bank in these tests lets a staff member approve these refunds (₦250,000); the limit itself is
+// tested where it says so, with the product's own default.
+const HIGH_LIMIT = 1_000_000
+approvalLimit.set(HIGH_LIMIT)
 
 const MIN = 60_000
 const T0 = new Date(2026, 10, 11, 10, 0).getTime()
@@ -288,5 +295,92 @@ describe('the phone approval page', () => {
     expect(refused).toContain('This link has expired or was already used. Open the case in the console.')
     expect(refused).toContain('Open the console')
     expect(view({ kind: 'refused', refusal: 'already-decided' })).toContain('Someone already decided this one.')
+  })
+})
+
+describe('above what a staff member may approve', () => {
+  // The product's own default here: ₦100,000 for a staff member, any amount for a manager.
+  // (The request page prints through <body>, which a page drawn in Node doesn't have.)
+  beforeEach(() => {
+    approvalLimit.set(STAFF_APPROVAL_LIMIT)
+    vi.stubGlobal('document', { body: {} })
+  })
+  afterEach(() => {
+    approvalLimit.set(HIGH_LIMIT)
+    vi.unstubAllGlobals()
+  })
+  const OFFICER: Staff = { ...STAFF, access: 'staff' }
+  const MANAGER: Staff = { id: 'm1', name: 'F. Okafor', role: 'Branch manager', branch: 'Yaba Branch', access: 'manager' }
+  const savedWith = (r: AssistedRequest) => ({ state: 'saved', savedIds: new Set([r.id]), unsaved: 0, savedAt: 0 }) as unknown as Store['saving']
+
+  it('the dashboard row says it needs a manager and offers the link for one, never an Approve that would be refused', () => {
+    const r = request(caseFile())
+    const html = withStore({ session: OFFICER, requests: [r], saving: savedWith(r) }, createElement(NeedsYou))
+    expect(html).toContain('Needs a manager')
+    expect(html).toContain('>Copy link for a manager<')
+    expect(html).not.toContain('Approve ₦250,000')
+    // The money still shows: it is why it needs a manager.
+    expect(html).toContain('₦250,000')
+  })
+
+  it('before the request is saved there is no link yet: the row opens the case instead', () => {
+    const r = request(caseFile())
+    const html = withStore({ session: OFFICER, requests: [r] }, createElement(NeedsYou))
+    expect(html).toContain('Needs a manager')
+    expect(html).not.toContain('Copy link for a manager')
+    expect(html).toContain('>Open<')
+  })
+
+  it('at the limit, or under it, a staff member has their Approve button', () => {
+    const r = request(caseFile({ txn: { id: 't1', amount: 100000, at: T0, channel: 'transfer' }, action: { kind: 'refund', amount: 100000, byAssisa: false } }))
+    const html = withStore({ session: OFFICER, requests: [r] }, createElement(NeedsYou))
+    expect(html).toContain('Approve ₦100,000')
+    expect(html).not.toContain('Needs a manager')
+  })
+
+  it('a manager has the Approve button, and is told why it has come to them', () => {
+    const r = request(caseFile())
+    const html = withStore({ session: MANAGER, requests: [r] }, createElement(NeedsYou))
+    expect(html).toContain('Approve ₦250,000')
+    expect(html).toContain('Above staff limit')
+    expect(html).not.toContain('Needs a manager')
+  })
+
+  it('someone whose role isn’t known is not treated as a manager', () => {
+    const r = request(caseFile())
+    expect(withStore({ session: STAFF, requests: [r] }, createElement(NeedsYou))).toContain('Needs a manager')
+  })
+
+  it('the request page: the bar says so, with the link as its main button and "I’ll handle it" still there', () => {
+    const r = request(caseFile())
+    const html = withStore({ session: OFFICER, requests: [r], saving: savedWith(r) }, createElement(RequestDetailScreen, { id: r.id }))
+    expect(html).toContain('<p class="db-k">Needs a manager</p>')
+    expect(html).toContain('<p class="db-rule">Above the ₦100,000 you can approve.</p>')
+    expect(html).toContain('Send a manager the link: it opens this case on their phone.')
+    // Said once: the staff rule ("needs a staff member") would contradict it.
+    expect(html).not.toContain('Moving money back needs a staff member.')
+    expect(html).toContain('>Copy link for a manager<')
+    expect(html).toContain('I’ll handle it')
+    expect(html).not.toContain('>Approve<')
+  })
+
+  it('an example is never "above the limit": there is nothing to approve on it', () => {
+    const r = request(caseFile(), { example: true })
+    expect(withStore({ session: OFFICER, requests: [r] }, createElement(RequestDetailScreen, { id: r.id }))).not.toContain('Needs a manager')
+  })
+
+  it('the phone page, opened by a staff member: for a manager, with the link to pass on and no Approve', () => {
+    const summary = { requestId: 'AR-1', ticket: 'CMP-1001', customer: 'Kehinde', branch: 'Yaba Branch', caseFile: caseFile(), expiresIn: 900 }
+    const run = { approve: async () => undefined, decline: async () => undefined }
+    const html = renderToStaticMarkup(createElement(ApproveView, { state: { kind: 'summary', summary }, run, onRetry: () => {}, now: T0, managerAbove: 100_000 }))
+    expect(html).toContain('Needs a manager')
+    expect(html).toContain('Above the ₦100,000 you can approve.')
+    expect(html).toContain('Pass this link on to a manager: it still works.')
+    expect(html).toContain('Hand back to the branch')
+    expect(html).not.toContain('>Approve<')
+  })
+
+  it('says why, if the server refuses anyway', () => {
+    expect(REFUSAL['over-limit']).toBe('This is above what you can approve. A manager must approve it.')
   })
 })

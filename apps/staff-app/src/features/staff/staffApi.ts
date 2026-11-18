@@ -4,6 +4,7 @@
 import type { Staff } from '../../types'
 import { roleLabel, type StaffRole } from './access'
 import { isKioskPath } from '../kiosk/kiosk'
+import { noteApprovalLimit } from '../case/useManagerAbove'
 
 type Account = { email: string; name: string; branch: string; role: StaffRole }
 
@@ -26,7 +27,7 @@ try {
 
 export const staffFromAccount = (a: Account): Staff => ({ id: a.email, email: a.email, name: a.name, branch: a.branch, access: a.role, role: roleLabel(a.role) })
 
-type MeAnswer = { mode?: string; ready?: boolean; signedIn?: boolean; staff?: Account }
+type MeAnswer = { mode?: string; ready?: boolean; signedIn?: boolean; staff?: Account; approvalLimit?: number }
 
 /** A sign-out on its way to the server: asking who is signed in waits for it. */
 let ending: Promise<void> = Promise.resolve()
@@ -37,6 +38,8 @@ export async function fetchMe(): Promise<SignInMode> {
   try {
     const res = await fetch('/api/staff/me', { cache: 'no-store' })
     const data = (await res.json().catch(() => ({}))) as MeAnswer
+    // The most a staff member may approve here (the screens say "needs a manager" above it).
+    if (data.mode === 'demo' || data.mode === 'accounts') noteApprovalLimit(data.approvalLimit)
     if (data.mode === 'demo') {
       return { mode: 'demo' }
     }

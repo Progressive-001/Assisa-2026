@@ -24,6 +24,8 @@ export type DecisionRefusal =
   | 'already-decided'
   /** At the kiosk: the desk must check the customer's ID first. */
   | 'id-not-checked'
+  /** Above what a staff member may approve: a manager must (approvalLimit.ts). */
+  | 'over-limit'
   /** Maker-checker: the person who helped the customer can't approve their own case. */
   | 'same-person'
   /** The link expired, was used already, or no longer matches the case (the amount changed). */

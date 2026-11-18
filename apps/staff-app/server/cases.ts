@@ -12,7 +12,9 @@
 //
 // This is the only writer of a request's case file: a save from a screen never changes it
 // (requests.ts). A decision adds its own line to the request's audit trail here. Who decides is the
-// signed-in staff member, never what the body says. Maker-checker: the staff member who helped the
+// signed-in staff member, never what the body says. The bank's limit: a staff member approves up to
+// APPROVAL_LIMIT_STAFF naira, and above it only a manager can (src/features/case/approvalLimit.ts);
+// "I'll handle it" pays nothing, so anyone may. Maker-checker: the staff member who helped the
 // customer can't approve the refund on their own case (with real staff accounts; with the demo sign-in
 // one person demos everything, so it is allowed and noted). At the console that is who started the
 // request; for a kiosk form (the customer filled it in alone) it is who checked their ID at the desk.
@@ -29,7 +31,8 @@ import type { AssistedRequest, AuditEvent, CaseFile } from '../src/types.ts'
 import type { BankSystem } from '../src/features/bank/bankSystem.ts'
 import { approveCase, canInvestigate, declineCase, investigate, naira, type DemoAnswer } from '../src/features/resolve/investigate.ts'
 import { DEMO_APPROVER, unverifiedAtKiosk } from '../src/features/case/caseRules.ts'
-import { canSeeBranch } from '../src/features/staff/access.ts'
+import { needsManager, STAFF_APPROVAL_LIMIT } from '../src/features/case/approvalLimit.ts'
+import { canSeeBranch, type StaffRole } from '../src/features/staff/access.ts'
 import { readLink, signLink, type UsedLinks } from './caseLinks.ts'
 import type { Counters } from './counters.ts'
 import { visitorKey } from './guestLimits.ts'
@@ -42,6 +45,8 @@ export type CaseDeps = {
   counters: Counters
   /** Real staff accounts are set up (STAFF_ACCOUNTS): maker-checker is enforced. */
   accounts: boolean
+  /** The most a staff member may approve, in naira; above it, a manager (approvalLimit.ts). Unset: the default. */
+  staffLimit?: number
   /** Signs the one-tap links (linkKeyFrom in caseLinks.ts). */
   linkKey: Buffer
   usedLinks: UsedLinks
@@ -52,7 +57,7 @@ export type CaseDeps = {
   now?: () => number
 }
 
-export type DecisionRefusal = 'already-decided' | 'id-not-checked' | 'same-person' | 'link-not-valid' | 'bank-down'
+export type DecisionRefusal = 'already-decided' | 'id-not-checked' | 'over-limit' | 'same-person' | 'link-not-valid' | 'bank-down'
 export type Decision = { ok: true; caseFile: CaseFile; audit: AuditEvent } | { ok: false; refusal: DecisionRefusal; caseFile?: CaseFile }
 type Channel = 'console' | 'link' | 'bank-system'
 
@@ -114,16 +119,20 @@ type DecideHow = {
 }
 
 /** Approve or decline what Assisa prepared, as `by`, with every check first. */
-async function decide(deps: CaseDeps, r: AssistedRequest, decision: 'approve' | 'decline', by: { id: string; name: string }, channel: Channel, how: DecideHow = {}): Promise<Decision> {
+async function decide(deps: CaseDeps, r: AssistedRequest, decision: 'approve' | 'decline', by: { id: string; name: string; access?: StaffRole }, channel: Channel, how: DecideHow = {}): Promise<Decision> {
   const now = deps.now ?? Date.now
   const c = r.caseFile
   if (!c || c.state !== 'approval') return { ok: false, refusal: 'already-decided', ...(c ? { caseFile: c } : {}) }
   if (decision === 'approve' && unverifiedAtKiosk(r)) return { ok: false, refusal: 'id-not-checked', caseFile: c }
+  // The bank's limit: above it, only a manager approves (whichever screen or link it came from).
+  const limit = deps.staffLimit ?? STAFF_APPROVAL_LIMIT
+  const above = amountOf(c) > limit
+  if (decision === 'approve' && !how.guest && needsManager(by.access, amountOf(c), limit)) return { ok: false, refusal: 'over-limit', caseFile: c }
   // Maker-checker: the staff member who helped the customer doesn't approve their own refund.
-  let note = ''
+  let note = above && !how.guest ? ` · above the staff limit of ${naira(limit)}, approved by a manager` : ''
   if (decision === 'approve' && !how.guest && (await makerOf(deps.store, r)) === by.id) {
     if (deps.accounts) return { ok: false, refusal: 'same-person', caseFile: c }
-    note = ' · same person (demo sign-in)'
+    note += ' · same person (demo sign-in)'
   }
   if (busy.has(r.id)) return { ok: false, refusal: 'already-decided', caseFile: c }
   busy.add(r.id)
@@ -152,7 +161,7 @@ async function decide(deps: CaseDeps, r: AssistedRequest, decision: 'approve' | 
       const was = latest && asRequest(latest).caseFile
       if (!latest || was?.state !== 'approval') return { ok: false, refusal: 'already-decided', ...(was ? { caseFile: was } : {}) }
       const audits = Array.isArray(latest.audit) ? (latest.audit as AuditEvent[]) : []
-      await deps.store.put({ ...latest, caseFile: next, audit: [...audits, audit] }, { at: now(), requestId: r.id, branch: latest.branch, actor: by, action: 'changed', fields: ['caseFile'] })
+      await deps.store.put({ ...latest, caseFile: next, audit: [...audits, audit] }, { at: now(), requestId: r.id, branch: latest.branch, actor: { id: by.id, name: by.name }, action: 'changed', fields: ['caseFile'] })
     }
     return { ok: true, caseFile: next, audit }
   } finally {
@@ -223,6 +232,8 @@ export async function handleCases(deps: CaseDeps, access: Access, req: IncomingM
     const actor = access.actor
     if (!actor) return json(res, 401, { error: 'Sign in to the staff console first' })
     const who = { id: actor.id, name: actor.name }
+    /** Who decides, with their role: the limit on what they may approve goes by it. */
+    const decider = { ...who, access: actor.access }
     /** A request this person may see (another branch's is "not found", not "forbidden"). */
     const own = async (id: string) => {
       const r = await deps.store.get(id)
@@ -273,7 +284,7 @@ export async function handleCases(deps: CaseDeps, access: Access, req: IncomingM
       if (decision !== 'approve' && decision !== 'decline') return json(res, 400, { error: 'decision must be approve or decline' })
       if (!note || !r || !matches || (await deps.usedLinks.used(note.nonce))) return refused()
       const nonce = note.nonce
-      return json(res, 200, await decide(deps, r, decision, who, 'link', { claim: () => deps.usedLinks.claim(nonce), release: () => deps.usedLinks.release(nonce) }))
+      return json(res, 200, await decide(deps, r, decision, decider, 'link', { claim: () => deps.usedLinks.claim(nonce), release: () => deps.usedLinks.release(nonce) }))
     }
 
     const id = decodeURIComponent(rawId)
@@ -299,7 +310,7 @@ export async function handleCases(deps: CaseDeps, access: Access, req: IncomingM
     // ── Approve or decline, from the console ──
     const given = await readJson(req)
     const demo = demoOf(plain(given) ? given.demo : undefined)
-    return json(res, 200, await decide(deps, r, act as 'approve' | 'decline', who, 'console', { demo }))
+    return json(res, 200, await decide(deps, r, act as 'approve' | 'decline', decider, 'console', { demo }))
   } catch (e) {
     if (e instanceof BadInput) return json(res, e.status, { error: e.message })
     // The storage couldn't be reached: say so, so the screen can try again.

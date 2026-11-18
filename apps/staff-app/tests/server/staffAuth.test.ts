@@ -292,7 +292,7 @@ describe('without staff accounts (a laptop, the current demo deployment)', () =>
   it('the console keeps its demo sign-in, and the passcode still guards the paid services', async () => {
     const demo = await startApi({ STAFF_PASSCODE: 'branch-test' })
     try {
-      expect(await (await fetch(`${demo.base}/api/staff/me`)).json()).toEqual({ mode: 'demo' })
+      expect(await (await fetch(`${demo.base}/api/staff/me`)).json()).toEqual({ mode: 'demo', approvalLimit: 100_000 })
       expect((await fetch(`${demo.base}/api/staff/sign-in`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status).toBe(404)
       const tts = (h: Record<string, string>) => fetch(`${demo.base}/api/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body: JSON.stringify({ provider: 'openai', text: 'Hello' }) })
       expect((await tts({})).status).toBe(401)
@@ -304,7 +304,7 @@ describe('without staff accounts (a laptop, the current demo deployment)', () =>
   it('with accounts set but no secret, sign-in is closed and says so', async () => {
     const closed = await startApi({ STAFF_ACCOUNTS: JSON.stringify(accounts), ALLOWED_STAFF_DOMAINS: 'examplebank.com' })
     try {
-      expect(await (await fetch(`${closed.base}/api/staff/me`)).json()).toEqual({ mode: 'accounts', ready: false, signedIn: false })
+      expect(await (await fetch(`${closed.base}/api/staff/me`)).json()).toEqual({ mode: 'accounts', ready: false, signedIn: false, approvalLimit: 100_000 })
       const res = await fetch(`${closed.base}/api/staff/sign-in`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'a.johnson@examplebank.com', password: PASSWORD }) })
       expect(res.status).toBe(503)
       expect((await fetch(`${closed.base}/api/tts`, { method: 'POST', body: '{}' })).status).toBe(401)
