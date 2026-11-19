@@ -1,11 +1,11 @@
 // The picture layer: each shot is a photograph (or its five-second moving version) under one slow
 // camera move, and each fades in over the one before it. Things that must stay glued to the picture
-// (Assisa's screen on the tablet, the line of her voice) are drawn inside it, in the picture's own
+// (Assisa's screen on the tablet, the line of a voice) are drawn inside it, in the picture's own
 // pixels, so they move with it.
 import type { ReactNode } from 'react'
 import { Freeze, getStaticFiles, Img, OffthreadVideo, Sequence, staticFile, useCurrentFrame } from 'remotion'
-import { FPS } from './clock'
-import { SHOTS, span, STAGE, type Clip, type Shape, type Shot, type ShotId } from './shots'
+import { STAGE } from './shots'
+import { FPS, span, type Clip, type Shape, type Shot, type Story } from './story'
 
 const FADE = 0.45
 const GRADE = {
@@ -29,14 +29,12 @@ function Moving({ clip, seconds }: { clip: Clip; seconds: number }) {
   )
 }
 
-function One({ shot, shape, t, children }: { shot: Shot; shape: Shape; t: number; children?: ReactNode }) {
+function One({ shot, from, to, shape, t, children }: { shot: Shot; from: number; to: number; shape: Shape; t: number; children?: ReactNode }) {
   const files = getStaticFiles()
   const here = (name: string) => files.some((f) => f.name === `pictures/${name}`)
-  const [from, to] = span(shot.id)
   const { win } = STAGE[shape]
   const clip = shot.clip && here(shot.clip.file) ? shot.clip : undefined
   if (!clip && !here(shot.still)) return null
-  // The picture's own size: the clip's when it plays, so what is drawn on it lines up.
   const pw = clip ? clip.w : shot.w
   const ph = clip ? clip.h : shot.h
   const [a, b] = shot[shape]
@@ -68,25 +66,23 @@ function One({ shot, shape, t, children }: { shot: Shot; shape: Shape; t: number
 }
 
 /** In the tall film the picture is a band across the middle: the same picture, soft and dark, fills the rest. */
-function Behind({ shot, t }: { shot: Shot; t: number }) {
+function Behind({ shot, from, t }: { shot: Shot; from: number; t: number }) {
   const files = getStaticFiles()
   if (!files.some((f) => f.name === `pictures/${shot.still}`)) return null
-  const [from] = span(shot.id)
   const opacity = from <= 0 ? 1 : smooth(clamp((t - from) / FADE, 0, 1))
   return <Img src={staticFile(`pictures/${shot.still}`)} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', objectFit: 'cover', transform: 'scale(1.2)', filter: 'blur(36px) brightness(0.42) saturate(0.9)', opacity }} />
 }
 
 /** Every shot that is on screen now (the one playing, and the one it is fading in over). */
-export default function Pictures({ shape, t, inside }: { shape: Shape; t: number; inside?: Partial<Record<ShotId, ReactNode>> }) {
-  const live = SHOTS.filter((s) => {
-    const [from, to] = span(s.id)
-    return t >= from - 0.05 && t < to + FADE + 0.05
-  })
+export default function Pictures({ story, shape, t, inside }: { story: Story; shape: Shape; t: number; inside?: Record<string, ReactNode> }) {
+  const live = story.shots
+    .map((s) => ({ s, at: span(story, s.id) }))
+    .filter(({ at }) => t >= at[0] - 0.05 && t < at[1] + FADE + 0.05)
   return (
     <>
-      {shape === 'tall' && live.map((s) => <Behind key={`b-${s.id}`} shot={s} t={t} />)}
-      {live.map((s) => (
-        <One key={s.id} shot={s} shape={shape} t={t}>
+      {shape === 'tall' && live.map(({ s, at }) => <Behind key={`b-${s.id}`} shot={s} from={at[0]} t={t} />)}
+      {live.map(({ s, at }) => (
+        <One key={s.id} shot={s} from={at[0]} to={at[1]} shape={shape} t={t}>
           {inside?.[s.id]}
         </One>
       ))}

@@ -38,7 +38,7 @@ const LINES = [
   ['voice-n9', 'She takes her ticket, and goes on with her day.', 'en', 'relieved and easy', NARRATOR, 'cedar'],
   ['voice-n10', 'When the bank has looked into it, they reach her.', 'en', 'calm and sure', NARRATOR, 'cedar'],
   ['voice-n11', 'Assisa. Say it. Don’t write it.', 'en', 'warm and confident, each phrase its own beat', NARRATOR, 'cedar'],
-  // The second film, "Not enough hands" (the words are the same as SCRIPT in src/hands/clock.ts).
+  // The second film, "Not enough hands" (the words are the same as SCRIPT in src/hands/hands.ts).
   ['voice-h1', 'Monday, nine-twelve. Forty people in the hall. Every desk is busy.', 'en', 'calm, setting the scene', NARRATOR, 'cedar'],
   ['voice-h2', 'Mama Kehinde closed her shop to be here.', 'en', 'gentle, with sympathy', NARRATOR, 'cedar'],
   ['voice-h3', 'Baba Bello can’t read the small print.', 'en', 'gentle and respectful', NARRATOR, 'cedar'],
@@ -53,6 +53,17 @@ const LINES = [
   ['voice-h12', 'Her hands are free for the answers.', 'en', 'warm, with quiet relief', NARRATOR, 'cedar'],
   ['voice-h13', 'They go on with their day. When the bank has looked into it, it reaches them.', 'en', 'relieved and easy, then calm and sure', NARRATOR, 'cedar'],
   ['voice-h14', 'Assisa. Say it. Don’t write it.', 'en', 'warm and confident, each phrase its own beat', NARRATOR, 'cedar'],
+  // The third film, "Behind the glass" (the words are the same as SCRIPT in src/hands/glass.ts; it also uses voice-h7 and voice-h14).
+  ['voice-g1', 'This is Amaka. Customer service, Ikoyi branch.', 'en', 'warm, introducing a colleague he respects', NARRATOR, 'cedar'],
+  ['voice-g2', 'Monday, nine-twelve. Forty people. Every desk is busy.', 'en', 'calm, setting the scene', NARRATOR, 'cedar'],
+  ['voice-g3', 'Every complaint starts with a form. And most forms start with a question.', 'en', 'matter-of-fact, a little wry', NARRATOR, 'cedar'],
+  ['voice-g4', 'A name she can’t read. An account number, one digit short.', 'en', 'patient, sympathetic', NARRATOR, 'cedar'],
+  ['voice-g5', 'Ten-forty. She is not slow. She is one person.', 'en', 'tired but firm, on her side; each sentence its own beat', NARRATOR, 'cedar'],
+  ['voice-g6', 'Now Assisa listens first.', 'en', 'lighter, a fresh start', NARRATOR, 'cedar'],
+  ['voice-g7', 'Each customer says it in their own words, and confirms it.', 'en', 'warm and clear', NARRATOR, 'cedar'],
+  ['voice-g8', 'What reaches Amaka is complete. Typed. Confirmed. Ready to review.', 'en', 'clear and reassuring; a beat after each of the short sentences', NARRATOR, 'cedar'],
+  ['voice-g9', 'Her morning goes to answers, not to forms.', 'en', 'warm, with quiet relief', NARRATOR, 'cedar'],
+  ['voice-g10', 'And when she has looked into it, she reaches them.', 'en', 'calm and sure', NARRATOR, 'cedar'],
 ]
 
 /** Raw 24 kHz mono 16-bit sound → a WAV file. */
