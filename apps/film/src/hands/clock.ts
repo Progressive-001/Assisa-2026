@@ -57,6 +57,9 @@ export const WORDS = {
 } as const
 
 export type Line = { id: VoiceId; from: number; to: number }
+
+/** When the narrator starts speaking again after the `n`th pause in a line (seconds into the line), once it is recorded. */
+const after = (id: VoiceId, n: number): number | undefined => VOICE[id]?.pauses[n]?.[1]
 type Span = [number, number]
 
 function build() {
@@ -75,7 +78,7 @@ function build() {
   const h5 = say('h5', 0.4)
   // ── 10:40. Nobody is slow; there are not enough hands.
   const h6 = say('h6', 0.5)
-  const roll: Span = [h6.from - 0.1, h6.from + 1.5]
+  const roll: Span = [h6.from - 0.1, h6.from + (VOICE.h6?.pauses[0]?.[0] ?? 1.3) + 0.25]
   // ── The question.
   const h7 = say('h7', 1.0)
   const ask1 = h7.from - 0.15
@@ -103,16 +106,16 @@ function build() {
   t = confirmed + 0.7
   // ── Two more, quickly; then what reaches Amaka.
   const h10 = say('h10', 1.1)
-  const bello2 = h10.from + (h10.to - h10.from) * 0.5 + 0.2
+  const bello2 = h10.from + (after('h10', 0) ?? (h10.to - h10.from) * 0.5 + 0.2) - 0.2
   const h11 = say('h11', 0.25)
   const cards = [h11.from + 0.5, h11.from + 0.95, h11.from + 1.4]
   const h12 = say('h12', 0.5)
   // ── Later; and the close.
   const h13 = say('h13', 0.5)
-  const notify = h13.from + (h13.to - h13.from) * 0.5
+  const notify = h13.from + (after('h13', 1) ?? (h13.to - h13.from) * 0.7) - 0.1
   const h14 = say('h14', 0.2)
-  const tag1 = h14.from + (h14.to - h14.from) * 0.3
-  const tag2 = h14.from + (h14.to - h14.from) * 0.58
+  const tag1 = h14.from + (after('h14', 0) ?? (h14.to - h14.from) * 0.3) - 0.12
+  const tag2 = h14.from + (after('h14', 1) ?? (h14.to - h14.from) * 0.58) - 0.12
   const pill = h14.to + 0.2
   const end = pill + 2.3
 
