@@ -23,6 +23,7 @@ One set of scenes makes every cut. A cut is a shape and a design.
 | `Glass-16x9` | 1920×1080 | "Behind the glass", wide |
 | `Glass-9x16` | 1080×1920 | "Behind the glass" for a phone |
 | `Branch-16x9`, `Branch-9x16` | wide, tall | "In the branch too" |
+| `Teaser-9x16`, `Teaser-16x9` | tall, wide | the teaser: 15 seconds for social media, cut from the people-led films |
 | `Logo-16x9`, `Logo-1x1`, `Logo-9x16` | wide, square, tall | the logo animation (5.5 s): a voice becomes her mark (`src/Logo.tsx`) |
 
 The length follows the voices (about 45 to 50 seconds). To add a cut, add a line to `src/Root.tsx`.
@@ -124,7 +125,7 @@ In all of them, the hall is still busy at the end, the staff are never blamed, a
 | File | What it is |
 |---|---|
 | `story.ts` | What a story is made of, and the helpers every story uses (timing from the recorded lines). |
-| `hands.ts`, `glass.ts`, `branch.ts` | The stories. `stories.ts` lists them by name. |
+| `hands.ts`, `glass.ts`, `branch.ts`, `teaser.ts` | The stories. The teaser reuses lines already recorded, so it needs no new recording. `stories.ts` lists them by name. |
 | `shots.ts` | The pictures: files, sizes, usual camera moves, and the corners of the tablet in the two pictures that show it. |
 | `Picture.tsx` | The picture layer: stills and clips, crossfades, wide and tall crops. |
 | `Screen.tsx` | Assisa's own screen, fitted onto the tablet in a picture; the line of a voice. |
