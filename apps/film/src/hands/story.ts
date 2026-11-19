@@ -53,8 +53,9 @@ export type Story = {
   /** Narrator lines that are shown in large type, so they need no caption. */
   big: string[]
   shots: Shot[]
-  clock: (t: number) => ClockFace
-  clockOut: number
+  /** The clock in the corner, for a film that follows a morning. */
+  clock?: (t: number) => ClockFace
+  clockOut?: number
   facts: Fact[]
   people: Person[]
   headlines: Headline[]
@@ -64,7 +65,7 @@ export type Story = {
   /** What reaches customer care. */
   care: { shot: string; land: number; rows: number[]; complaints: Complaint[] }
   /** Later: the bank reaches the customer. */
-  phone: { shot: string; notify: number }
+  phone?: { shot: string; notify: number }
   close: { at: number; mark: number; tags: [number, number]; pill: number }
   sound: { lift: number; cues: Cue[] }
   /** Anything this film alone draws. */

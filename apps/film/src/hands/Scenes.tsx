@@ -22,7 +22,9 @@ const letters = (text: string, p: number) => text.slice(0, Math.round(text.lengt
 // ───────────────────────────────────────── The clock, and the small facts beside it
 export function Clock({ story, shape, t }: P) {
   const u = unit(shape)
-  const on = tw(t, 0.3, 0.8) * (1 - tw(t, story.clockOut - 0.1, story.clockOut + 0.3))
+  if (!story.clock) return null
+  const until = story.clockOut ?? story.end
+  const on = tw(t, 0.3, 0.8) * (1 - tw(t, until - 0.1, until + 0.3))
   if (on <= 0) return null
   const face = story.clock(t)
   const [x, y] = shape === 'wide' ? [60, 50] : [50, 118]
@@ -233,6 +235,7 @@ export function CareCard({ story, shape, t }: P) {
 
 // ───────────────────────────────────────── Later: the bank reaches her
 export function PhoneNote({ story, shape, t }: P) {
+  if (!story.phone) return null
   const [from, to] = span(story, story.phone.shot)
   if (t < from || t > to + 0.4) return null
   const u = unit(shape)

@@ -24,6 +24,8 @@ export const PICS = {
   ngoziSpeaks: { still: 'have-ngozi-speaks.png', w: 1668, h: 943, wide: [v(0.5, 0.5), v(0.5, 0.5)], tall: [v(0.6, 0.5), v(0.6, 0.5)] },
   desk: { still: 'p8-amaka-desk.png', w: 1365, h: 768, wide: [v(0.4, 0.5), v(0.36, 0.5, 1.05)], tall: [v(0.3, 0.5), v(0.3, 0.5, 1.05)] },
   shop: { still: 'p9-kehinde-shop.jpg', w: 1392, h: 752, wide: [v(0.55, 0.5), v(0.6, 0.48, 1.06)], tall: [v(0.58, 0.5), v(0.6, 0.5, 1.05)] },
+  /** A customer at home in the evening, on her phone. She is on the left; the right is soft. */
+  home: { still: 'e-home-phone.png', w: 2720, h: 1536, wide: [v(0.5, 0.5), v(0.46, 0.5, 1.05)], tall: [v(0.2, 0.5), v(0.2, 0.5, 1.05)] },
   /** The hall from behind the officer's shoulder. */
   view: { still: 'b-amaka-view.png', w: 1536, h: 1024, wide: [v(0.5, 0.48), v(0.54, 0.46, 1.06)], tall: [v(0.62, 0.46), v(0.64, 0.46, 1.05)] },
   viewStill: { still: 'b-amaka-view.png', w: 1536, h: 1024, wide: [v(0.54, 0.46, 1.12), v(0.5, 0.48, 1.0)], tall: [v(0.64, 0.46, 1.1), v(0.62, 0.46, 1.0)] },

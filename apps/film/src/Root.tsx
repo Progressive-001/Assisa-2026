@@ -17,6 +17,9 @@ const people: { id: string; width: number; height: number; props: PeopleFilmProp
   // "Behind the glass": the same Monday, from the staff's side of the counter.
   { id: 'Glass-16x9', width: 1920, height: 1080, props: { film: 'glass', shape: 'wide' } },
   { id: 'Glass-9x16', width: 1080, height: 1920, props: { film: 'glass', shape: 'tall' } },
+  // "In the branch too": the bank's app, its staff, and now Assisa. Nothing replaced.
+  { id: 'Branch-16x9', width: 1920, height: 1080, props: { film: 'branch', shape: 'wide' } },
+  { id: 'Branch-9x16', width: 1080, height: 1920, props: { film: 'branch', shape: 'tall' } },
 ]
 
 export function Root() {

@@ -64,6 +64,14 @@ const LINES = [
   ['voice-g8', 'What reaches Amaka is complete. Typed. Confirmed. Ready to review.', 'en', 'clear and reassuring; a beat after each of the short sentences', NARRATOR, 'cedar'],
   ['voice-g9', 'Her morning goes to answers, not to forms.', 'en', 'warm, with quiet relief', NARRATOR, 'cedar'],
   ['voice-g10', 'And when she has looked into it, she reaches them.', 'en', 'calm and sure', NARRATOR, 'cedar'],
+  // The fourth film, "In the branch too" (the words are the same as SCRIPT in src/hands/branch.ts; it also uses voice-h14).
+  ['voice-p1', 'Your bank already answers you on your phone.', 'en', 'easy and friendly, giving credit where it is due', NARRATOR, 'cedar'],
+  ['voice-p2', 'But some things still bring you to the branch.', 'en', 'matter-of-fact, a small shrug', NARRATOR, 'cedar'],
+  ['voice-p3', 'So now, the branch has someone who listens too.', 'en', 'lighter, good news', NARRATOR, 'cedar'],
+  ['voice-p4', 'Say it the way you say it. She takes it down in your own words.', 'en', 'warm and reassuring; a beat between the two sentences', NARRATOR, 'cedar'],
+  ['voice-p5', 'The customer is heard. The staff receive it complete.', 'en', 'clear and even; a beat between the two sentences', NARRATOR, 'cedar'],
+  ['voice-p6', 'In English and in Pidgin today. Yorùbá, Igbo and Hausa are coming.', 'en', 'plain and honest; a beat between the two sentences', NARRATOR, 'cedar'],
+  ['voice-p7', 'Nothing is replaced. Your app. Your staff. And now, Assisa.', 'en', 'warm and sure; a clear beat after each short sentence', NARRATOR, 'cedar'],
 ]
 
 /** Raw 24 kHz mono 16-bit sound → a WAV file. */
