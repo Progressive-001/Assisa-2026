@@ -14,7 +14,7 @@ export type BranchTimes = {
   /** The bank's assistant on her phone: when the scene runs, and when each message arrives. */
   chat: { from: number; until: number; at: [number, number, number] }
   /** The map: when it runs, when the country lights up, and when the three coming languages appear. */
-  map: { from: number; until: number; live: number; soon: number }
+  map: { from: number; until: number; live: number; soon: [number, number, number] }
   /** The three cards: when the scene runs, and when each card lands. */
   trio: { from: number; until: number; at: [number, number, number] }
 }
@@ -63,9 +63,9 @@ function PhoneChat({ shape, t, times }: P) {
 
 /** The cities each coming language is shown around (soft rings, not borders). */
 const COMING: { name: string; at: LonLat; side: 1 | -1 }[] = [
-  { name: 'Hausa', at: CITIES.kano, side: 1 },
   { name: 'Yorùbá', at: CITIES.ibadan, side: -1 },
   { name: 'Igbo', at: CITIES.enugu, side: 1 },
+  { name: 'Hausa', at: CITIES.kano, side: 1 },
 ]
 
 function LanguageMap({ shape, t, times }: P) {
@@ -94,8 +94,8 @@ function LanguageMap({ shape, t, times }: P) {
         })}
         {COMING.map((c, i) => {
           const [x, y] = place(c.at)
-          const p = spring(t, soon + i * 0.28, 3.2, 0.7)
-          const pulse = 1 + 0.06 * Math.sin((t - soon) * 3 + i)
+          const p = spring(t, soon[i], 3.2, 0.7)
+          const pulse = 1 + 0.06 * Math.sin((t - soon[i]) * 3)
           const r = g.w * 0.085 * p * pulse
           return (
             <g key={c.name} opacity={Math.min(1, p * 2)}>
@@ -111,9 +111,9 @@ function LanguageMap({ shape, t, times }: P) {
         {row('English', 'LIVE TODAY', live + 0.1, true)}
         {row('Pidgin', 'LIVE TODAY', live + 0.4, true)}
         <div style={{ height: 22 * u }} />
-        {row('Yorùbá', 'COMING SOON', soon + 0.28, false)}
-        {row('Igbo', 'COMING SOON', soon + 0.56, false)}
-        {row('Hausa', 'COMING SOON', soon, false)}
+        {row('Yorùbá', 'COMING SOON', soon[0], false)}
+        {row('Igbo', 'COMING SOON', soon[1], false)}
+        {row('Hausa', 'COMING SOON', soon[2], false)}
       </div>
     </div>
   )

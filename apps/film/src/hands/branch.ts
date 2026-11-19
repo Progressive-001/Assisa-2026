@@ -8,7 +8,7 @@
 import { createElement } from 'react'
 import BranchScenes, { type BranchTimes } from './BranchScenes'
 import { shot, TABLET } from './shots'
-import { cue, lineLength, pauseEnd, WORDS, type Line, type Span, type Spot, type Story } from './story'
+import { cue, lineLength, pauseEnd, VOICE, WORDS, type Line, type Span, type Spot, type Story } from './story'
 
 /** The narrator's words. The close uses the same recording as the other people-led films. */
 const SCRIPT: Record<string, string> = {
@@ -33,7 +33,8 @@ function build(): Story {
   const beat = (l: Line, n: number, share: number) => l.from + (pauseEnd(l.id, n) ?? (l.to - l.from) * share)
 
   // ── The bank's own assistant, on her phone. Then the things a phone can't settle.
-  const p1 = say('p1', 0.9)
+  // (A beat after he finishes, so the bank's answer can be read.)
+  const p1 = say('p1', 1.5)
   const p2 = say('p2', 0.6)
   // ── Assisa, in the branch.
   const lift = t
@@ -43,7 +44,10 @@ function build(): Story {
   t += 1.2
   const p4 = say('p4', 0.2)
   // The form pops out on his second sentence, and fills.
-  const formAt = beat(p4, 0, 0.45) - 0.25
+  // (He takes small breaths inside each sentence too: the break between them is his longest pause.)
+  const breaks = VOICE.p4?.pauses ?? []
+  const between = breaks.length ? breaks.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a))[1] : (p4.to - p4.from) * 0.45
+  const formAt = p4.from + between - 0.25
   const f0 = formAt + 0.4
   const fill = {
     name: [f0, f0 + 0.5] as Span,
@@ -81,7 +85,8 @@ function build(): Story {
   }
   const times: BranchTimes = {
     chat: { from: 0.2, until: at.hall, at: [p1.from + 0.2, p1.from + 1.1, p1.from + 2.0] },
-    map: { from: at.after, until: p7.from - 0.3, live: p6.from + 0.15, soon: beat(p6, 0, 0.5) - 0.1 },
+    // Each coming language appears on its own word: "Yorùbá, | Igbo | and Hausa are coming."
+    map: { from: at.after, until: p7.from - 0.3, live: p6.from + 0.15, soon: [beat(p6, 0, 0.5) - 0.1, beat(p6, 1, 0.62) - 0.1, beat(p6, 2, 0.74) - 0.1] },
     trio: { from: p7.from - 0.3, until: at.close, at: [beat(p7, 0, 0.36) - 0.1, beat(p7, 1, 0.55) - 0.1, beat(p7, 2, 0.72) - 0.1] },
   }
   const BELOW: Spot = { tag: [56, 1264], say: [56, 1404] }
@@ -133,7 +138,7 @@ function build(): Story {
         cue(beat(p5, 0, 0.5) - 0.1, 'pop.wav', 0.34),
         // The map lights up; the three coming languages; the three cards.
         cue(times.map.live, 'glimmer.wav', 0.3),
-        ...[0, 0.28, 0.56].map((d) => cue(times.map.soon + d, 'tick-low.wav', 0.3)),
+        ...times.map.soon.map((c) => cue(c, 'tick-low.wav', 0.3)),
         ...times.trio.at.map((c) => cue(c, 'pop.wav', 0.34)),
         // The close.
         cue(h14.from, 'impact-soft.wav', 0.46),
