@@ -38,6 +38,21 @@ const LINES = [
   ['voice-n9', 'She takes her ticket, and goes on with her day.', 'en', 'relieved and easy', NARRATOR, 'cedar'],
   ['voice-n10', 'When the bank has looked into it, they reach her.', 'en', 'calm and sure', NARRATOR, 'cedar'],
   ['voice-n11', 'Assisa. Say it. Don’t write it.', 'en', 'warm and confident, each phrase its own beat', NARRATOR, 'cedar'],
+  // The second film, "Not enough hands" (the words are the same as SCRIPT in src/hands/clock.ts).
+  ['voice-h1', 'Monday, nine-twelve. Forty people in the hall. Every desk is busy.', 'en', 'calm, setting the scene', NARRATOR, 'cedar'],
+  ['voice-h2', 'Mama Kehinde closed her shop to be here.', 'en', 'gentle, with sympathy', NARRATOR, 'cedar'],
+  ['voice-h3', 'Baba Bello can’t read the small print.', 'en', 'gentle and respectful', NARRATOR, 'cedar'],
+  ['voice-h4', 'Ngozi has thirty minutes.', 'en', 'matter-of-fact, a little pressed', NARRATOR, 'cedar'],
+  ['voice-h5', 'And Amaka, behind the glass, has one pair of hands.', 'en', 'warm, on her side', NARRATOR, 'cedar'],
+  ['voice-h6', 'Ten-forty. Nobody here is slow. There are just not enough hands.', 'en', 'tired but kind, slow, each sentence its own beat', NARRATOR, 'cedar'],
+  ['voice-h7', 'What if they could just say it?', 'en', 'quiet and curious, leaning in', NARRATOR, 'cedar'],
+  ['voice-h8', 'Mama Kehinde tells Assisa what happened.', 'en', 'lighter, a fresh start', NARRATOR, 'cedar'],
+  ['voice-h9', 'In her own words. The form fills itself.', 'en', 'warm and pleased', NARRATOR, 'cedar'],
+  ['voice-h10', 'Then Ngozi says it. Then Baba Bello.', 'en', 'easy, picking up pace', NARRATOR, 'cedar'],
+  ['voice-h11', 'Amaka’s team receives each one complete, and ready to review.', 'en', 'clear and reassuring', NARRATOR, 'cedar'],
+  ['voice-h12', 'Her hands are free for the answers.', 'en', 'warm, with quiet relief', NARRATOR, 'cedar'],
+  ['voice-h13', 'They go on with their day. When the bank has looked into it, it reaches them.', 'en', 'relieved and easy, then calm and sure', NARRATOR, 'cedar'],
+  ['voice-h14', 'Assisa. Say it. Don’t write it.', 'en', 'warm and confident, each phrase its own beat', NARRATOR, 'cedar'],
 ]
 
 /** Raw 24 kHz mono 16-bit sound → a WAV file. */

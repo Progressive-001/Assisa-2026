@@ -33,3 +33,5 @@ apps/film/public/footage/*
 apps/film/public/audio/*
 !apps/film/public/audio/LICENCES.txt
 apps/film/out/
+apps/film/public/pictures/*
+!apps/film/public/pictures/README.txt

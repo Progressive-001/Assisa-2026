@@ -1,8 +1,13 @@
-# Assisa: the film
+# Assisa: the films
 
-"Say it, don't write it": Assisa's film, made in code with [Remotion](https://www.remotion.dev).
-Every frame is drawn from the frame number alone, so a render is the same every time. No AI video is
-used, and rendering runs on this computer.
+"Say it, don't write it": Assisa's films, made in code with [Remotion](https://www.remotion.dev).
+Every frame is drawn from the frame number alone, so a render is the same every time, and rendering
+runs on this computer.
+
+There are two films. **"Say it"** (`src/film`) is drawn entirely in code. **"Not enough hands"**
+(`src/hands`) is told with people: photographs and short clips of a bank hall, with every word,
+name and screen drawn over them in code. Most of this page is about the first; the second has its
+own section below.
 
 The plan and the script are kept privately in `docs/private/plans/Explainer_Film_and_Hero_Plan.md`.
 
@@ -13,6 +18,8 @@ One set of scenes makes every cut. A cut is a shape and a design.
 |---|---|---|
 | `Film-16x9` | 1920×1080 | the film: the website, pitches, social media |
 | `Film-9x16` | 1080×1920 | the film for a phone: the tablet above, the paper below |
+| `Hands-16x9` | 1920×1080 | "Not enough hands", wide |
+| `Hands-9x16` | 1080×1920 | "Not enough hands" for a phone: the picture as a band, the words below it |
 
 The length follows the voices (about 45 to 50 seconds). To add a cut, add a line to `src/Root.tsx`.
 
@@ -90,6 +97,30 @@ node scripts/beat.mjs public/audio/<track>.mp3         # a track's tempo, first 
 - **Sound effects:** soft, one for each visible move (`CUES` in `clock.ts`). Most are made by
   `make-sfx.mjs`; pen and paper use real recordings when they are in `public/audio/sfx/`.
 - Audio files are not committed. A file that isn't there is left out, so the film always renders.
+
+## The second film: "Not enough hands" (`src/hands`)
+A full bank hall on a Monday: forty people, every desk busy, and nobody at fault. Three customers
+are each losing something by waiting (a closed shop, small print he can't read, a thirty-minute
+break), and the officer behind the glass has one pair of hands. Then each of them says what
+happened, to Assisa, and her team receives every complaint complete. The hall is still busy at the
+end, and the staff are never blamed.
+
+| File | What it is |
+|---|---|
+| `clock.ts` | The script and every moment, laid out from the recorded lines like the first film's. |
+| `shots.ts` | Which picture plays when, its slow camera move, its grade, and the corners of the tablet in the two pictures that show it. |
+| `Picture.tsx` | The picture layer: stills and clips, crossfades, wide and tall crops. |
+| `Screen.tsx` | Assisa's own screen, fitted onto the tablet in a picture; the line of a voice. |
+| `Scenes.tsx` | Everything drawn over the pictures: the clock, name tags, speech bubbles, the question, the form filling, the care team's card, the phone message, the close, the captions. |
+| `Mix.tsx` | Music, voices and a few soft sounds. The clips' own sound is not used. |
+
+- **Pictures:** `public/pictures` (out of git; see the README there). They are made pictures of
+  people, used as scenes: never present anyone in them as a real customer or member of staff.
+- **No words in a picture.** Every name, sign, bubble and screen is drawn in code, so it is sharp
+  and can be changed. A picture's tablet, laptop or phone screen must be blank.
+- **A clip with the tablet in it needs a still camera,** so the screen placed on it stays put.
+- **Voices:** the narrator's lines are `voice-h1` to `voice-h14` in `record-voice.mjs`; Assisa's
+  two lines are shared with the first film.
 
 ## Footage
 `src/footage.ts` says which clip each screen plays. Today they are free stock clips (Mixkit Stock
