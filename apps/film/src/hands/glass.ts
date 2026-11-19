@@ -8,7 +8,7 @@
 import { createElement } from 'react'
 import FormTroubles from './FormTroubles'
 import { shot, TABLET } from './shots'
-import { clockFace, cue, lineLength, pauseEnd, pauseStart, runOn, WORDS, type Line, type Span, type Spot, type Story } from './story'
+import { clockFace, cue, lineLength, pauseEnd, pauseStart, runOn, VOICE, WORDS, type Line, type Span, type Spot, type Story } from './story'
 
 /** The narrator's words. Two lines are the same as in the other film, and use the same recordings. */
 const SCRIPT: Record<string, string> = {
@@ -73,10 +73,13 @@ function build(): Story {
   t = confirmed + 0.7
   // ── What reaches her: each row lands on its word ("Typed." "Confirmed." "Ready to review.").
   const g8 = say('g8', 0.3)
-  const rows = [beat(g8, 0, 0.42), beat(g8, 1, 0.6), beat(g8, 2, 0.78)]
+  // (He pauses once before them too, after "What reaches Amaka": the rows take his last three pauses.)
+  const breaks = (VOICE.g8?.pauses ?? []).slice(-3)
+  const rows = [0.42, 0.6, 0.78].map((share, i) => g8.from + (breaks.length === 3 ? breaks[i][1] : (g8.to - g8.from) * share))
   const g9 = say('g9', 0.5)
   // ── Later; and the close.
-  const g10 = say('g10', 0.5)
+  // (A beat after he finishes, so the message on her phone can be read.)
+  const g10 = say('g10', 1.5)
   const notify = beat(g10, 0, 0.6) - 0.1
   const h14 = say('h14', 0.2)
   const tags: [number, number] = [beat(h14, 0, 0.3) - 0.12, beat(h14, 1, 0.58) - 0.12]

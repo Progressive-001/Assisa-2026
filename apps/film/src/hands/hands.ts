@@ -74,7 +74,8 @@ function build(): Story {
   const rows = [h11.from + 0.5, h11.from + 0.95, h11.from + 1.4]
   const h12 = say('h12', 0.5)
   // ── Later; and the close.
-  const h13 = say('h13', 0.5)
+  // (A beat after he finishes, so the message on her phone can be read.)
+  const h13 = say('h13', 1.5)
   const notify = h13.from + (pauseEnd('h13', 1) ?? (h13.to - h13.from) * 0.7) - 0.1
   const h14 = say('h14', 0.2)
   const tags: [number, number] = [h14.from + (pauseEnd('h14', 0) ?? (h14.to - h14.from) * 0.3) - 0.12, h14.from + (pauseEnd('h14', 1) ?? (h14.to - h14.from) * 0.58) - 0.12]
