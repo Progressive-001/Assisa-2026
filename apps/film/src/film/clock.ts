@@ -30,7 +30,7 @@ export type NarratorId = keyof typeof SCRIPT
 export type AssisaId = 'wetin' | 'correct'
 export type VoiceId = NarratorId | AssisaId
 
-type VoiceInfo = { seconds: number; from: number; to: number; pauses: number[][]; levels: number[] }
+type VoiceInfo = { seconds: number; from: number; to: number; pauses: number[][]; gain?: number; levels: number[] }
 /** What has been recorded and measured so far. */
 export const VOICE = voiceData as Partial<Record<VoiceId, VoiceInfo>>
 
@@ -100,7 +100,8 @@ function build() {
 
   // ── 10:40. Still waiting: the clock runs, the board barely moves.
   const n4 = say('n4')
-  const roll: Span = [n4.from - 0.1, Math.max(n4.to, n4.from + 1.7)]
+  // The clock lands on 10:40 as he finishes saying it, and stands there through "Still waiting".
+  const roll: Span = [n4.from - 0.1, n4.from + 1.6]
   t = Math.max(t, roll[1] + 0.35)
 
   // ── The question. The line lies flat, becomes a voice, and the morning winds back to 9:12.

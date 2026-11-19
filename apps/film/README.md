@@ -83,6 +83,7 @@ node scripts/beat.mjs public/audio/<track>.mp3         # a track's tempo, first 
 
 - **Voices:** `public/audio/voice-*.wav`. The narrator's words in `record-voice.mjs` must match
   `SCRIPT` in `clock.ts`. To record a line again, delete its file, record, and measure.
+  Measuring also works out a gain for each line, so every line plays at the same level.
 - **Music:** a quiet bed under the story. `MUSIC` in `clock.ts` names the track; the moment the
   whole band comes back is placed on Assisa's arrival, so the thin bars before it fall under
   "Still waiting" and the question. How loud it is against the voices is `MUSIC_LEVEL` in `Mix.tsx`.

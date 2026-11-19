@@ -3,7 +3,7 @@
 // them). A cut that leaves a moment out leaves its sound out too. A file that isn't on this
 // computer is simply left out, so the film always renders.
 import { Audio, getStaticFiles, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion'
-import { CUES, FPS, LINES, MUSIC, T } from './clock'
+import { CUES, FPS, LINES, MUSIC, T, VOICE } from './clock'
 import { tw } from './light'
 import { useFilm, useT } from './setup'
 
@@ -22,7 +22,7 @@ export default function Mix() {
 
   // The track is placed so that the bar where the band comes back lands on the moment Assisa arrives.
   const startFrom = Math.max(0, Math.round((MUSIC.liftAt - (cut.place(T.lift) ?? T.lift)) * FPS))
-  const level = interpolate(t, [0, 0.5, T.lift - 0.3, T.lift + 0.4], [0, 0.42, 0.46, 0.6], hold)
+  const level = interpolate(t, [0, 0.5, T.lift - 0.3, T.lift + 0.4], [0, 0.42, 0.46, 0.52], hold)
   // Lower still under her voice, so every word is clear.
   const duck = LINES.reduce((low, l) => Math.min(low, interpolate(t, [l.from - 0.18, l.from, l.to, l.to + 0.4], [1, 0.3, 0.3, 1], hold)), 1)
   // A breath before the two big hits: Assisa's arrival, and her mark.
@@ -39,7 +39,8 @@ export default function Mix() {
         if (at === null || cut.place(l.to) === null || !here(`audio/voice-${l.id}.wav`)) return null
         return (
           <Sequence key={l.id} from={Math.round(at * FPS)} layout="none">
-            <Audio src={staticFile(`audio/voice-${l.id}.wav`)} volume={1} />
+            {/* Each line at the same level as the others (measured by voice-levels.mjs). */}
+            <Audio src={staticFile(`audio/voice-${l.id}.wav`)} volume={VOICE[l.id]?.gain ?? 1} />
           </Sequence>
         )
       })}

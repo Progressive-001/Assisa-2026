@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const audio = join(here, '..', 'public', 'audio')
 const FPS = 30
+/** The level every line is brought to (dB, over the moments with sound). */
+const EVEN = -22
 
 /** The samples of a 16-bit PCM WAV, as one channel of numbers from -1 to 1, and its sample rate. */
 function readWav(path) {
@@ -72,9 +74,16 @@ for (const file of readdirSync(audio).filter((f) => /^voice-.+\.wav$/.test(f)).s
       quiet = -1
     }
   }
+  // How loud the line is while there is sound in it, and the gain that brings every line to the
+  // same level (so one line never jumps out against the next), kept clear of clipping.
+  const voiced = rms.filter((v) => v > 0.0056)
+  const power = voiced.reduce((sum, v) => sum + v * v, 0) / Math.max(1, voiced.length)
+  const db = 10 * Math.log10(power + 1e-12)
+  const top = samples.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-6)
+  const gain = +Math.min(1.4, Math.max(0.7, 10 ** ((EVEN - db) / 20)), 0.89 / top).toFixed(2)
   const id = file.replace(/^voice-|\.wav$/g, '')
-  result[id] = { seconds: +(samples.length / rate).toFixed(2), from: +(first / FPS).toFixed(2), to: +((last + 1) / FPS).toFixed(2), pauses, levels }
-  console.log(`${id.padEnd(8)} ${result[id].seconds} s   sound ${result[id].from}–${result[id].to} s   pauses ${JSON.stringify(pauses)}`)
+  result[id] = { seconds: +(samples.length / rate).toFixed(2), from: +(first / FPS).toFixed(2), to: +((last + 1) / FPS).toFixed(2), pauses, gain, levels }
+  console.log(`${id.padEnd(8)} ${result[id].seconds} s   sound ${result[id].from}–${result[id].to} s   ${db.toFixed(1)} dB, gain ${gain}   pauses ${JSON.stringify(pauses)}`)
 }
 if (!Object.keys(result).length) {
   console.error('No voice-*.wav in public/audio: record them first (scripts/record-voice.mjs).')
