@@ -4,8 +4,8 @@
 Every frame is drawn from the frame number alone, so a render is the same every time, and rendering
 runs on this computer.
 
-There are three films. **"Say it"** (`src/film`) is drawn entirely in code. **"Not enough hands"**
-and **"Behind the glass"** (`src/hands`) are told with people: photographs and short clips of a
+There are four films and a logo animation. **"Say it"** (`src/film`) is drawn entirely in code. **"Not enough hands"**
+**"Behind the glass"** and **"In the branch too"** (`src/hands`) are told with people: photographs and short clips of a
 bank hall, with every word, name and screen drawn over them in code. Most of this page is about the
 first; the people-led films have their own section below.
 
@@ -22,6 +22,8 @@ One set of scenes makes every cut. A cut is a shape and a design.
 | `Hands-9x16` | 1080×1920 | "Not enough hands" for a phone: the picture as a band, the words below it |
 | `Glass-16x9` | 1920×1080 | "Behind the glass", wide |
 | `Glass-9x16` | 1080×1920 | "Behind the glass" for a phone |
+| `Branch-16x9`, `Branch-9x16` | wide, tall | "In the branch too" |
+| `Logo-16x9`, `Logo-1x1`, `Logo-9x16` | wide, square, tall | the logo animation (5.5 s): a voice becomes her mark (`src/Logo.tsx`) |
 
 The length follows the voices (about 45 to 50 seconds). To add a cut, add a line to `src/Root.tsx`.
 
@@ -112,17 +114,23 @@ pictures in order, and when everything drawn over them happens. A new film is a 
   on forms, not on complaints: "She is not slow. She is one person." Then Assisa listens first, and
   what reaches her is typed, complete and confirmed. This is the one to show a bank.
 
-In both, the hall is still busy at the end, the staff are never blamed, and Assisa never replaces them.
+- **"In the branch too"** (`branch.ts`). Banks already answer customers on the phone, and the film
+  says so first. Then: some things still bring you to the branch, and there Assisa listens too.
+  "Your app. Your staff. And now, Assisa." It names no bank and no bank's assistant, and on a map of
+  Nigeria it shows only the live languages as live (English, Pidgin) and the rest as coming.
+
+In all of them, the hall is still busy at the end, the staff are never blamed, and Assisa never replaces them.
 
 | File | What it is |
 |---|---|
 | `story.ts` | What a story is made of, and the helpers every story uses (timing from the recorded lines). |
-| `hands.ts`, `glass.ts` | The two stories. `stories.ts` lists them by name. |
+| `hands.ts`, `glass.ts`, `branch.ts` | The stories. `stories.ts` lists them by name. |
 | `shots.ts` | The pictures: files, sizes, usual camera moves, and the corners of the tablet in the two pictures that show it. |
 | `Picture.tsx` | The picture layer: stills and clips, crossfades, wide and tall crops. |
 | `Screen.tsx` | Assisa's own screen, fitted onto the tablet in a picture; the line of a voice. |
 | `Scenes.tsx` | Everything drawn over the pictures: the clock, name tags, speech bubbles, headlines, the form popping out beside Assisa's screen and filling, the care team's card, the phone message, the close, the captions. |
 | `FormTroubles.tsx` | "Behind the glass" only: the unreadable name and the account number one digit short. |
+| `BranchScenes.tsx`, `nigeria.ts` | "In the branch too" only: the bank's chat on a phone, the map of Nigeria as dots (a hand-drawn border of about seventy points), and the three closing cards. |
 | `Mix.tsx` | Music, voices and a few soft sounds. The clips' own sound is not used. |
 
 - **Pictures:** `public/pictures` (out of git; see the README there). They are made pictures of
@@ -130,7 +138,7 @@ In both, the hall is still busy at the end, the staff are never blamed, and Assi
 - **No words in a picture.** Every name, sign, bubble and screen is drawn in code, so it is sharp
   and can be changed. A picture's tablet, laptop or phone screen must be blank.
 - **A clip with the tablet in it needs a still camera,** so the screen placed on it stays put.
-- **Voices:** the narrator's lines are `voice-h1` to `voice-h14` and `voice-g1` to `voice-g10` in
+- **Voices:** the narrator's lines are `voice-h1` to `voice-h14`, `voice-g1` to `voice-g10` and `voice-p1` to `voice-p7` in
   `record-voice.mjs`; Assisa's two lines are shared with the first film, and "Behind the glass"
   reuses `voice-h7` and `voice-h14`.
 
