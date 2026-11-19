@@ -1,0 +1,30 @@
+{
+  "name": "@assisa/film",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Assisa's explainer film and teaser, made in code with Remotion. See README.md.",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "still": "remotion still src/index.ts",
+    "render": "remotion render src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint"
+  },
+  "dependencies": {
+    "@react-three/fiber": "9.8.2",
+    "@remotion/cli": "4.0.545",
+    "@remotion/google-fonts": "4.0.545",
+    "@remotion/three": "4.0.545",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.545",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/three": "0.187.0",
+    "oxlint": "^1.89.0",
+    "typescript": "~7.0.2"
+  }
+}
