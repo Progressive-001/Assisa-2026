@@ -1,5 +1,5 @@
-// The close. The outline that was round the customer's ticket shrinks into the frame of Assisa's
-// mark; on the beat the mark lands solid; the light writes her name, underlines the promise, and
+// The close. The outline that was round the customer's ticket, and then her phone, shrinks into the
+// frame of Assisa's mark; on the beat the mark lands solid; the light writes her name, underlines the promise, and
 // finally spirals home into the mark.
 import { C, SANS } from '../theme'
 import { T, WORDS } from './clock'
@@ -15,7 +15,7 @@ export default function EndCard() {
   const { L } = useFilm()
   const t = useT()
   const tn = useTone()
-  if (t < T.morph[0] - 0.2) return null
+  if (t < T.phone[0] - 0.2) return null
   const e = L.end
   const l = lockup(L)
   const f = frameAt(L, t)
@@ -34,8 +34,8 @@ export default function EndCard() {
       <Burst at={T.logo + 0.08} x={l.markX} y={l.markY} size={620} />
       <Burst at={T.land} x={l.markX} y={l.markY} size={520} />
       {!landed && (
-        <svg width={L.W} height={L.H} viewBox={`0 0 ${L.W} ${L.H}`} style={{ position: 'absolute', left: 0, top: 0, opacity: tw(t, T.morph[0] - 0.2, T.morph[0]) }}>
-          <rect x={f.cx - f.w / 2} y={f.cy - f.h / 2} width={f.w} height={f.h} rx={f.r} fill="none" stroke={tn.line} strokeWidth={4 + (e.border - 4) * f.m} />
+        <svg width={L.W} height={L.H} viewBox={`0 0 ${L.W} ${L.H}`} style={{ position: 'absolute', left: 0, top: 0, opacity: tw(t, T.phone[0] - 0.2, T.phone[0]) }}>
+          <rect x={f.cx - f.w / 2} y={f.cy - f.h / 2} width={f.w} height={f.h} rx={f.r} fill="none" stroke={tn.line} strokeWidth={4 + (e.border - 4) * f.mark} />
         </svg>
       )}
       {landed && (

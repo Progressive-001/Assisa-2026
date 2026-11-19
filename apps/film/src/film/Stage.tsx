@@ -9,15 +9,13 @@ import type { Layout } from './layout'
 import { clamp, E, tw } from './light'
 import { useFilm, useT, useTone } from './setup'
 
-/** The moments the whole stage answers: a screen lands, Assisa arrives, her mark lands, the light comes home. */
+/** The moments the whole stage answers (gently: the story is told by the voices): the first screen, Assisa's arrival, the tick, her mark, the light coming home. */
 const HITS: [number, number][] = [
-  [T.screens[0], 0.7],
-  [T.screens[1], 0.35],
-  [T.screens[2], 0.35],
-  [T.lift, 1],
-  [T.checked, 0.5],
-  [T.logo, 1.2],
-  [T.land, 0.7],
+  [T.screens[0], 0.4],
+  [T.lift, 0.8],
+  [T.checked, 0.35],
+  [T.logo, 0.9],
+  [T.land, 0.5],
 ]
 const energy = (t: number) => HITS.reduce((sum, [at, size]) => (t >= at ? sum + size * Math.exp(-(t - at) / 0.55) : sum), 0)
 
@@ -46,6 +44,24 @@ const night = (L: Layout, t: number) => ({
   ).join(', '),
 })
 
+/** The film's own stage: soft graphite, a little dim and heavy through the wait, lifting as Assisa arrives. */
+const slate = (L: Layout, t: number) => {
+  const up = tw(t, T.lift - 0.4, T.lift + 0.9, E.inOut)
+  const tint = (a: number, b: number) => Math.round(a + (b - a) * up)
+  return {
+    backgroundColor: `rgb(${tint(36, 56)}, ${tint(40, 62)}, ${tint(47, 72)})`,
+    backgroundImage: [
+      `radial-gradient(${Math.round(L.H * 1.2)}px circle at 50% 40%, rgba(172,186,212,${(0.14 + 0.16 * up).toFixed(3)}), rgba(172,186,212,0) 70%)`,
+      ...lights(L, t, [
+        ['228, 242, 34', 0.09 + 0.06 * up, 0.4, 980],
+        ['120, 150, 255', 0.1, 2.3, 1150],
+        ['255, 238, 205', 0.06, 5.2, 900],
+      ]),
+      'linear-gradient(to bottom, rgba(0,0,0,0) 48%, rgba(0,0,0,0.32) 100%)',
+    ].join(', '),
+  }
+}
+
 const day = (L: Layout, t: number) => ({
   backgroundColor: '#eef1f5',
   backgroundImage: [
@@ -70,6 +86,30 @@ export function Backdrop() {
   const t = useT()
   const fill = { position: 'absolute', inset: 0 } as const
   if (look.id === 'night') return <div style={{ ...fill, ...night(L, t) }} />
+  if (look.id === 'slate') {
+    return (
+      <>
+        <div style={{ ...fill, ...slate(L, t) }} />
+        {/* The floor: faint rows of dots running away from us, so there is depth but no horizon. */}
+        <div
+          style={{
+            position: 'absolute',
+            left: '-30%',
+            width: '160%',
+            top: '56%',
+            height: '80%',
+            transformOrigin: '50% 0%',
+            transform: 'perspective(1100px) rotateX(66deg)',
+            backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.2) 2.2px, rgba(255,255,255,0) 3px)',
+            backgroundSize: '46px 46px',
+            backgroundPosition: `${(t * 9).toFixed(1)}px ${(t * 14).toFixed(1)}px`,
+            WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,0) 0%, #000 34%, #000 68%, rgba(0,0,0,0) 100%)',
+            maskImage: 'linear-gradient(to bottom, rgba(0,0,0,0) 0%, #000 34%, #000 68%, rgba(0,0,0,0) 100%)',
+          }}
+        />
+      </>
+    )
+  }
   if (look.id === 'day') {
     return (
       <>

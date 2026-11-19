@@ -2,7 +2,7 @@
 // she is saying, and whose turn it is. The tablet forms around the point of light that the voice
 // line gathered into, and (in the wide film) turns a little towards the paper.
 import { C, MONO, SANS } from '../theme'
-import { lineAt, T, voiceLevel, WORDS } from './clock'
+import { lineAt, T, voiceLevel, WORDS, type AssisaId } from './clock'
 import { markOf } from './layout'
 import { E, spring, tw } from './light'
 import { useFilm, useT, useTone } from './setup'
@@ -76,7 +76,7 @@ export default function Tablet() {
             </div>
             <span style={{ marginLeft: 'auto', fontFamily: MONO, fontSize: 18, letterSpacing: 2.5, color: C.fog }}>ASSISA</span>
           </div>
-          <p style={{ margin: '34px 0 0', minHeight: 172, fontSize: 46, fontWeight: 600, lineHeight: 1.2, letterSpacing: '-0.02em', color: C.white, opacity: shown * (speaking ? 1 : 0.62), transform: `translateY(${((1 - shown) * 18).toFixed(1)}px)` }}>{line ? WORDS.tablet[line.id] : ''}</p>
+          <p style={{ margin: '34px 0 0', minHeight: 172, fontSize: 46, fontWeight: 600, lineHeight: 1.2, letterSpacing: '-0.02em', color: C.white, opacity: shown * (speaking ? 1 : 0.62), transform: `translateY(${((1 - shown) * 18).toFixed(1)}px)` }}>{line ? WORDS.tablet[line.id as AssisaId] : ''}</p>
           {/* Whose turn it is. */}
           <div style={{ marginTop: 22, height: 64, borderRadius: 32, display: 'flex', alignItems: 'center', gap: 14, padding: '0 24px', background: 'rgba(255,255,255,0.05)', boxShadow: `inset 0 0 0 1.5px ${speaking ? 'rgba(255,255,255,0.1)' : 'rgba(228,242,34,0.5)'}`, color: speaking ? C.fog : C.lime, fontSize: 24, fontWeight: 500 }}>
             <span style={{ width: 12, height: 12, borderRadius: '50%', background: speaking ? C.fog : C.lime, opacity: speaking ? 1 : 0.55 + 0.45 * Math.abs(Math.sin(t * 4)) }} />

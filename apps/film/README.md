@@ -7,86 +7,86 @@ used, and rendering runs on this computer.
 The plan and the script are kept privately in `docs/private/plans/Explainer_Film_and_Hero_Plan.md`.
 
 ## The cuts
-One set of scenes makes every cut. A cut is a shape, a design and a length.
+One set of scenes makes every cut. A cut is a shape and a design.
 
-| Composition | Length | Size | What it is |
-|---|---|---|---|
-| `Film-16x9` | 35 s | 1920×1080 | the film (night design): the website, pitches |
-| `Film-9x16` | 35 s | 1080×1920 | the film for a phone: the tablet above, the paper below |
-| `Teaser-9x16`, `Teaser-16x9` | 15 s | | the teaser: chosen stretches of the same film |
-| `FilmDay-16x9` | 35 s | 1920×1080 | the film in the day design |
-| `FilmPop-16x9` | 35 s | 1920×1080 | the film in the pop design |
+| Composition | Size | What it is |
+|---|---|---|
+| `Film-16x9` | 1920×1080 | the film: the website, pitches, social media |
+| `Film-9x16` | 1080×1920 | the film for a phone: the tablet above, the paper below |
 
-To add a cut (say, the day design for a phone), add a line to `src/Root.tsx`.
+The length follows the voices (about 45 to 50 seconds). To add a cut, add a line to `src/Root.tsx`.
 
-## The idea: one line
-The film is one continuous take with no hard cuts, held together by one line that never stops
-moving. It is Assisa's voice, drawn as a line, and it does every job:
+## The story
+One customer's Monday morning, told twice by a narrator. The narrator's words are on screen too,
+so the film tells its story without sound.
 
-1. **A pen that hesitates.** Close on a paper form: the pen writes a digit in the wrong box and
-   scratches it out. (On the paper the line is the form's own blue-black ink.)
-2. **Real hands.** The line lifts off and draws a screen; three screens of real hands and real
-   paper swing through on the beat ("Which box?", "Abeg, borrow me your biro", "Please, help me
-   fill this one").
-3. **The turn.** The line takes the ink back off the paper, lies flat under "What if you could
-   just say it?", and becomes a voice.
-4. **Assisa.** The voice gathers into a point; the kiosk tablet forms around it. She asks in her
-   own recorded voice, the customer answers, and the line carries each answer to the paper and
-   writes it: the name, the account number box by box, the tick, the amount, the customer's words.
-5. **Read back, confirmed.** The line runs down the answers, then ticks "Confirmed by the customer".
-6. **Behind the counter.** The form reaches staff; one tap approves; the customer gets a ticket.
-7. **Home.** The ticket's outline shrinks into the frame of Assisa's mark, the mark lands on the
-   beat, the line writes her name, underlines "Don't write it", and spirals home into the mark.
+1. **9:12.** Kehinde sent money that never arrived.
+2. **The bank.** She takes a number: A047, with 23 people ahead of her and two counters open.
+3. **The form.** She isn't sure which box is which, and she has no pen. The pen writes in the wrong
+   box and scratches it out; three screens of real hands say what people say at the counter.
+4. **10:40.** Still waiting. The clock has run on; the board has barely moved.
+5. **The question.** "What if she could just say it?" The clock winds back to 9:12.
+6. **The same Monday, with Assisa.** She asks "Wetin happen?", Kehinde says it in her own words,
+   and the form fills itself. "Is this correct?" "Yes."
+7. **9:15.** Her complaint is with customer care: complete, confirmed, ready to review. She is not
+   called back to any queue. She takes her ticket and goes on with her day.
+8. **Later.** When the bank has looked into it, they reach her: a message on her phone.
+9. **The close.** Assisa's mark, and "Say it / Don't write it".
 
-## The three designs (`src/film/look.ts`)
-The story, the clock and the line's path are the same; the stage and the lighting change.
+What the film does not say: that her problem is solved on the spot. Assisa takes the queue, the
+form and the pen out of being heard, and hands the care team everything already collected.
 
-- **Night:** a near-black stage lit from outside the frame. The line is lime light.
-- **Day:** a bright, soft-white stage with a floor of dots and real shadows. The line is ink, and
-  the words that matter sit on a lime marker.
-- **Pop:** two stages, black and lime, that swap in a circle opening out from the line: black for
-  the struggle, lime for the question, black for Assisa, lime behind the counter, black for her mark.
+## One line
+One line never stops moving through the whole film, and does every job: it underlines the time,
+counts the queue, is the pen that goes wrong (ink, on the paper), draws the screens, becomes a
+voice, writes each answer, ticks the box, runs to customer care, draws the ticket, grows into the
+phone, and at the end becomes the frame of Assisa's mark and comes home into it.
+
+## The design (`src/film/look.ts`)
+**Slate:** a soft graphite stage, neither black nor white, a little dim and heavy through the wait
+and lifting as Assisa arrives; white paper; lime only as the accent. Three other designs made
+along the way (night, day, pop) are still there to try: set `look` on a cut in `src/Root.tsx`.
 
 ## How it is built
 Everything is in `src/film/`, and everything reads one clock.
 
 | File | What it is |
 |---|---|
-| `clock.ts` | **The one clock.** Every moment, in seconds, for picture and sound; the words on screen; the list of sound cues. The conversation is laid out from the real length of Assisa's recorded lines, and the cuts sit on the music's beat. |
+| `clock.ts` | **The one clock, and the script.** The narrator's words; every moment, in seconds, for picture and sound; the list of sound cues. The whole film is laid out from the real length of the recorded lines (a line not yet recorded gets a fair guess from its number of words). |
 | `layout.ts` | Where everything sits, for the wide film and the tall one. |
-| `look.ts` | The three designs. |
-| `setup.ts` | What a cut is made with (layout, design, which stretches of the clock it plays), and the teaser. |
+| `look.ts` | The designs. |
+| `setup.ts` | What a cut is made with (layout, design, which stretches of the clock it plays). |
 | `light.ts` | The line's engine: a list of jobs in time, an arc between jobs, easing and springs. |
 | `journey.ts` | The line's whole path, job by job. |
 | `LightLayer.tsx` | Draws the line: head, tail, what it leaves behind, the line that becomes a voice. |
 | `paper.ts` | The 3D paper through the film: its pose, what is written on it, and where a point of the form lands on the stage (so the line stays glued to a sheet that is turning). |
+| `Scenes.tsx` | The things the story is told with: the clock, the transfer, her number, the board, the queue, the phone. |
 | `Stage.tsx` | The stage in each design, the camera (drift, push, shake), the grain. |
 | `Glass.tsx` | The three screens of real footage. |
 | `Tablet.tsx` | The kiosk tablet; its bars follow Assisa's real voice. |
-| `Words.tsx` | Headlines that rise out of a mask; the chips holding what the customer says. |
-| `Desk.tsx`, `EndCard.tsx` | The staff member's approval and the ticket; the close. |
-| `Mix.tsx` | Music, voice and sound effects, from the same clock. |
+| `Words.tsx` | Headlines, the chips holding what the customer says, and the narrator's captions. |
+| `Desk.tsx`, `EndCard.tsx` | The care team's card and the ticket; the close. |
+| `Mix.tsx` | Music, voices and sound effects, from the same clock. |
 
 The paper itself is `src/parts/PaperSheet.tsx` (three.js) with the form drawn on it by
 `src/parts/formCanvas.ts`: the same layout, navy bars and blue-black ink as the app's paper form.
 
 ## Sound
-Assisa's voice comes first, and the picture is timed to it.
+The voices come first, and the picture is timed to them.
 
 ```bash
-node scripts/record-voice.mjs http://localhost:5195   # her five lines, once (spends a little voice credit)
-node scripts/voice-levels.mjs                          # measure them → src/film/voice.json
+node scripts/record-voice.mjs http://localhost:5195   # the narrator's eleven lines and Assisa's two, once (spends a little voice credit)
+node scripts/voice-levels.mjs                          # measure them → src/film/voice.json: the film re-times itself
 node scripts/make-sfx.mjs                              # make the sound effects → public/audio/sfx/
 node scripts/beat.mjs public/audio/<track>.mp3         # a track's tempo, first beat and where it lifts
 ```
 
-- **Voice:** `public/audio/voice-*.wav`. `voice.json` (committed) holds each line's length and how
-  loud it is 30 times a second, so the film re-times itself if a line is re-recorded.
-- **Music:** a licensed track in `public/audio/` (see `LICENCES.txt` there). `MUSIC` in `clock.ts`
-  names it, its tempo, and the moment in the track where the whole band comes back: that moment is
-  placed on Assisa's arrival, and the cuts before it count back in beats. How loud it is against
-  her voice is `MUSIC_LEVEL` in `Mix.tsx`.
-- **Sound effects:** one for every visible move (`CUES` in `clock.ts`). Most are made by
+- **Voices:** `public/audio/voice-*.wav`. The narrator's words in `record-voice.mjs` must match
+  `SCRIPT` in `clock.ts`. To record a line again, delete its file, record, and measure.
+- **Music:** a quiet bed under the story. `MUSIC` in `clock.ts` names the track; the moment the
+  whole band comes back is placed on Assisa's arrival, so the thin bars before it fall under
+  "Still waiting" and the question. How loud it is against the voices is `MUSIC_LEVEL` in `Mix.tsx`.
+- **Sound effects:** soft, one for each visible move (`CUES` in `clock.ts`). Most are made by
   `make-sfx.mjs`; pen and paper use real recordings when they are in `public/audio/sfx/`.
 - Audio files are not committed. A file that isn't there is left out, so the film always renders.
 
@@ -119,8 +119,9 @@ npm run lint
 ## Rules
 - Only claims the PRD allows: no invented customers, banks, numbers or results; no real bank's logo.
   Made-up details only (the customer is "Kehinde Ogundeyi", the bank is the demo's Sandbox Bank).
+- Never promise that a problem is solved on the spot, or how fast the bank will answer.
 - Never the word "AI" on screen: say "Assisa".
-- Headlines carry no full stop. What Assisa and the customer say is written as they say it.
+- Headlines carry no full stop. What Assisa, the customer and the narrator say is written as said.
 - Nothing flashes faster than three times a second.
 - Music, footage and recorded sounds must be licensed for commercial use; keep each licence page
   listed beside the files.

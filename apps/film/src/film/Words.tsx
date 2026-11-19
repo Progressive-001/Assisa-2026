@@ -1,7 +1,7 @@
 // The film's words: headlines that rise out of a mask and leave upwards, and the chips that hold
 // what the customer says. Few words, large, readable on a phone; headlines carry no full stop.
 import { C, SANS } from '../theme'
-import { T, WORDS, type Answer, type SaidId } from './clock'
+import { NARRATION, SCRIPT, T, WORDS, type Answer, type NarratorId, type SaidId } from './clock'
 import { chipBox, textWidth } from './journey'
 import { E, spring, tw } from './light'
 import { INK } from './look'
@@ -106,10 +106,25 @@ export function Chip({ id, a }: { id: SaidId; a: Answer }) {
 export function Chips() {
   return (
     <>
-      <Chip id="name" a={T.sayName} />
-      <Chip id="account" a={T.sayAccount} />
       <Chip id="story" a={T.sayStory} />
       <Chip id="yes" a={T.sayYes} />
     </>
+  )
+}
+
+/**
+ * The narrator's words, on screen as they are said: most people watch without sound, and the film
+ * must tell its story either way. A dark backing, so they read over the paper too.
+ */
+export function Captions() {
+  const { L } = useFilm()
+  const t = useT()
+  const line = NARRATION.find((l) => t >= l.from - 0.08 && t < l.to + 0.3)
+  if (!line) return null
+  const on = tw(t, line.from - 0.08, line.from + 0.1) * (1 - tw(t, line.to + 0.12, line.to + 0.3))
+  return (
+    <div style={{ position: 'absolute', left: 0, width: L.W, top: L.caption.y - L.caption.size * 1.5, height: L.caption.size * 3, display: 'grid', placeItems: 'center', opacity: on }}>
+      <span style={{ maxWidth: L.W - 180, padding: `${Math.round(L.caption.size * 0.3)}px ${Math.round(L.caption.size * 0.7)}px`, borderRadius: L.caption.size * 0.5, background: 'rgba(8, 9, 10, 0.66)', fontFamily: SANS, fontSize: L.caption.size, fontWeight: 500, lineHeight: 1.25, letterSpacing: '-0.01em', color: C.white, textAlign: 'center' }}>{SCRIPT[line.id as NarratorId]}</span>
+    </div>
   )
 }

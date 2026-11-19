@@ -1,6 +1,8 @@
 // The film's three designs. The story, the clock and the light's path are the same in all of them;
 // what changes is the stage and how things are lit.
 //
+// - slate: the film's design. A soft graphite stage, neither black nor white, that is a little dim
+//          and heavy through the wait and lifts when Assisa arrives; the line is lime light.
 // - night: a near-black stage lit from outside the frame; the line is lime light. (The first design.)
 // - day:   a bright, soft-white stage with real shadows; the line is ink, and key words sit on a lime
 //          marker.
@@ -10,7 +12,7 @@
 import { C } from '../theme'
 import { T } from './clock'
 
-export type LookId = 'night' | 'day' | 'pop'
+export type LookId = 'slate' | 'night' | 'day' | 'pop'
 
 /** A change of stage: from `at`, over `over` seconds, a circle opens from where the light is. */
 export type Wipe = { at: number; over: number; bright: boolean }
@@ -28,10 +30,11 @@ const WIPES: Wipe[] = [
   { at: T.flat[0] - 0.3, over: 0.5, bright: true },
   { at: T.lift - 0.34, over: 0.46, bright: false },
   { at: T.route[0] - 0.12, over: 0.5, bright: true },
-  { at: T.morph[0] + 0.22, over: 0.56, bright: false },
+  { at: T.phone[0] + 0.1, over: 0.56, bright: false },
 ]
 
 export const LOOKS: Record<LookId, Look> = {
+  slate: { id: 'slate', stage: '#2b2f36', wipes: [], bright: () => false },
   night: { id: 'night', stage: C.void, wipes: [], bright: () => false },
   day: { id: 'day', stage: '#eef1f5', wipes: [], bright: () => true },
   pop: {

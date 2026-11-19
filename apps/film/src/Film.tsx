@@ -1,11 +1,11 @@
-// "Say it": Assisa's film, made in code. One continuous take with no hard cuts, held together by one
-// line that never stops moving: a pen that hesitates and scratches out a box, the outline of three
-// screens of real hands, a voice, the pen that writes each answer as it is said, the tick, the route
-// to the counter, and at the end Assisa's own mark. Every moment is in film/clock.ts; every frame is
-// drawn from the frame number alone.
+// "Say it": Assisa's film, made in code. It tells one customer's Monday morning twice. First the
+// branch as it is: a number, a long queue, a form she isn't sure of, no pen, and at 10:40 she is
+// still waiting. Then the same morning with Assisa: she says what happened, the form fills itself,
+// and by 9:15 her complaint is with customer care; she takes her ticket and goes, and the bank
+// reaches her later. One line never stops moving through all of it. Every moment is in
+// film/clock.ts; every frame is drawn from the frame number alone.
 //
-// The same scenes make every cut: `shape` (wide or tall), `look` (night, day or pop: film/look.ts)
-// and `cut` (the whole film, or the teaser).
+// The same scenes make every cut: `shape` (wide or tall) and `look` (film/look.ts).
 import { useEffect, useMemo, useState } from 'react'
 import { AbsoluteFill, continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion'
 import Desk from './film/Desk'
@@ -20,13 +20,14 @@ import { markOf, TALL, WIDE } from './film/layout'
 import { E, tw } from './film/light'
 import { LOOKS, tone, type LookId } from './film/look'
 import { formAt, paperFor } from './film/paper'
-import { FilmContext, TEASER, WHOLE, type Setup } from './film/setup'
+import { Phone, Queue, Slip, StoryClock } from './film/Scenes'
+import { FilmContext, WHOLE, type Setup } from './film/setup'
 import { Backdrop, Burst, Camera, Finish, Halo } from './film/Stage'
-import { Ask, Chips, Labels } from './film/Words'
+import { Ask, Captions, Chips, Labels } from './film/Words'
 import PaperSheet from './parts/PaperSheet'
 import { lettering } from './theme'
 
-export type FilmProps = { shape: 'wide' | 'tall'; look: LookId; cut: 'whole' | 'teaser' }
+export type FilmProps = { shape: 'wide' | 'tall'; look: LookId }
 
 /** Inter has arrived (the light's path is measured from the real width of the words). */
 function useLettering(): boolean {
@@ -41,11 +42,11 @@ function useLettering(): boolean {
   return ready
 }
 
-export default function Film({ shape, look: lookId, cut: cutId }: FilmProps) {
+export default function Film({ shape, look: lookId }: FilmProps) {
   const { width } = useVideoConfig()
   const L = shape === 'tall' ? TALL : WIDE
   const look = LOOKS[lookId]
-  const cut = cutId === 'teaser' ? TEASER : WHOLE
+  const cut = WHOLE
   const t = cut.time(useCurrentFrame() / FPS)
   const ready = useLettering()
   const journey = useMemo(() => (ready ? buildJourney(L) : null), [ready, L])
@@ -68,15 +69,20 @@ export default function Film({ shape, look: lookId, cut: cutId }: FilmProps) {
               {/* On a bright stage the sheet throws a shadow, so white paper reads on white. */}
               <PaperSheet form={formAt(t)} pose={paperFor(L).paperAt(t)} shadow={bright ? 1 : 0} />
             </AbsoluteFill>
+            <Queue />
+            <Slip />
             <Screens />
             <Labels />
             <Ask />
             <Tablet />
             <Chips />
             <Desk />
+            <Phone />
             <EndCard />
+            <StoryClock />
             {journey && <LightLayer traces={journey.traces} />}
           </Camera>
+          <Captions />
           <Finish />
         </div>
         <Mix />

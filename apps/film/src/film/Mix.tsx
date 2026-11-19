@@ -8,10 +8,10 @@ import { tw } from './light'
 import { useFilm, useT } from './setup'
 
 const hold = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
-/** How loud the music is, against her voice at 1. (Emmanuel asked for half of the first mix.) */
-const MUSIC_LEVEL = 0.5
-/** The effects sit under the voice and the music: texture, not noise. */
-const EFFECTS = 0.55
+/** How loud the music is, against the voices at 1: a quiet bed under the story. */
+const MUSIC_LEVEL = 0.4
+/** The effects sit well under the voices: texture, not noise. */
+const EFFECTS = 0.45
 
 export default function Mix() {
   const { cut } = useFilm()
