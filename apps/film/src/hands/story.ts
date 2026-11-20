@@ -63,7 +63,7 @@ export type Story = {
   /** The customer says it and the form fills itself, beside Assisa's screen. */
   form: { shot: string; fill: Record<'name' | 'account' | 'tick' | 'amount' | 'words', Span>; ask: number; yes: number; confirmed: number; story: string; details: { name: string; account: string; amount: string } }
   /** What reaches customer care. */
-  care: { shot: string; land: number; rows: number[]; complaints: Complaint[] }
+  care?: { shot: string; land: number; rows: number[]; complaints: Complaint[] }
   /** Later: the bank reaches the customer. */
   phone?: { shot: string; notify: number }
   close: { at: number; mark: number; tags: [number, number]; pill: number }

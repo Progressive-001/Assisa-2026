@@ -202,6 +202,7 @@ export function FormScene({ story, shape, t }: P) {
 // ───────────────────────────────────────── What reaches customer care
 export function CareCard({ story, shape, t }: P) {
   const care = story.care
+  if (!care) return null
   const [from, to] = span(story, care.shot)
   if (t < from || t > to + 0.4) return null
   const u = shape === 'wide' ? 1.12 : 1.16
