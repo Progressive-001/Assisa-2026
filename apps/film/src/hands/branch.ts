@@ -19,7 +19,7 @@ const SCRIPT: Record<string, string> = {
   p5: 'The customer is heard. The staff receive it complete.',
   p6: 'In English and in Pidgin today. Yorùbá, Igbo and Hausa are coming.',
   p7: 'Nothing is replaced. Your app. Your staff. And now, Assisa.',
-  h14: 'Assisa. Say it. Don’t write it.',
+  h14: 'Assisa. You talk. We take it down.',
 }
 
 function build(): Story {

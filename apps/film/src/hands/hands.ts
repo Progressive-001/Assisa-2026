@@ -23,7 +23,7 @@ const SCRIPT: Record<string, string> = {
   h11: 'Amaka’s team receives each one complete, and ready to review.',
   h12: 'Her hands are free for the answers.',
   h13: 'They go on with their day. When the bank has looked into it, it reaches them.',
-  h14: 'Assisa. Say it. Don’t write it.',
+  h14: 'Assisa. You talk. We take it down.',
 }
 
 function build(): Story {

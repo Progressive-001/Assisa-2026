@@ -23,7 +23,7 @@ const SCRIPT: Record<string, string> = {
   g8: 'What reaches Amaka is complete. Typed. Confirmed. Ready to review.',
   g9: 'Her morning goes to answers, not to forms.',
   g10: 'And when she has looked into it, she reaches them.',
-  h14: 'Assisa. Say it. Don’t write it.',
+  h14: 'Assisa. You talk. We take it down.',
 }
 
 function build(): Story {

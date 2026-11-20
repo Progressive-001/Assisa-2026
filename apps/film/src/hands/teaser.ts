@@ -8,7 +8,7 @@ import { cue, pauseEnd, VOICE, WORDS, type Line, type Span, type Spot, type Stor
 const SCRIPT: Record<string, string> = {
   h7: 'What if they could just say it?',
   h9: 'In her own words. The form fills itself.',
-  h14: 'Assisa. Say it. Don’t write it.',
+  h14: 'Assisa. You talk. We take it down.',
 }
 
 function build(): Story {

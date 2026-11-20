@@ -106,7 +106,7 @@ export const WORDS = {
   story: 'I send ₦50,000 give my brother yesterday. The money no enter.',
   yes: 'Yes, that’s correct',
   details: { name: 'Kehinde Ogundeyi', account: '0123456789', amount: '₦50,000' },
-  tag: ['Say it', 'Don’t write it'] as [string, string],
+  tag: ['You talk', 'We take it down'] as [string, string],
 }
 /** The same track as the first film; this is where its whole band comes back. */
 export const MUSIC = { file: 'audio/mixkit-music-1084.mp3', liftAt: 45.94 }
