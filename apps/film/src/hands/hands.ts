@@ -6,7 +6,7 @@
 // scripts/voice-levels.mjs → film/voice.json); a line that isn't recorded yet is given a fair guess
 // from its number of words, so the film can be watched before recording.
 import { shot, TABLET } from './shots'
-import { clockFace, cue, lineLength, pauseEnd, pauseStart, runOn, WORDS, type Line, type Span, type Spot, type Story } from './story'
+import { clockFace, cue, formTalk, lineLength, pauseEnd, pauseStart, runOn, WORDS, type Line, type Span, type Spot, type Story } from './story'
 
 /** The narrator's words. They are also the captions, so the film works with the sound off. */
 const SCRIPT: Record<string, string> = {
@@ -49,24 +49,12 @@ function build(): Story {
   // ── The same hall, with Assisa. Mama Kehinde walks up, and says it.
   const lift = t
   const h8 = say('h8', 0.3)
-  const wetin = say('wetin', 0.45)
-  const story = t
-  t += 1.5
-  const h9 = say('h9', 0.2)
-  // The form fills while he says it: name, account, the right box, the amount, her words.
-  const f0 = h9.from + 0.5
-  const fill = {
-    name: [f0, f0 + 0.5] as Span,
-    account: [f0 + 0.55, f0 + 1.1] as Span,
-    tick: [f0 + 1.15, f0 + 1.4] as Span,
-    amount: [f0 + 1.45, f0 + 1.75] as Span,
-    words: [f0 + 1.8, Math.max(f0 + 2.6, h9.to)] as Span,
-  }
-  t = Math.max(t, fill.words[1] + 0.25)
-  const correct = say('correct', 0.25)
-  const yes = t
-  const confirmed = yes + 0.75
-  t = confirmed + 0.7
+  // Assisa goes down the form with her, box by box; the narrator speaks over her story, not over Assisa.
+  const talk = formTalk(t, lineLength('h9', SCRIPT))
+  const h9: Line = { id: 'h9', from: talk.narrateAt, to: talk.narrateAt + lineLength('h9', SCRIPT) }
+  const { fill, yes, confirmed } = talk
+  const story = talk.sayName
+  t = talk.end
   // ── Two more, quickly; then what reaches Amaka.
   const h10 = say('h10', 1.1)
   const bello2 = h10.from + (pauseEnd('h10', 0) ?? (h10.to - h10.from) * 0.5 + 0.2) - 0.2
@@ -91,8 +79,8 @@ function build(): Story {
     amaka: h5.from - 0.2,
     late: h6.from - 0.25,
     walk: lift - 0.15,
-    speak: wetin.from - 0.35,
-    form: h9.from + 0.15,
+    speak: talk.lines[0].from - 0.35,
+    form: talk.formAt,
     ngozi2: h10.from - 0.25,
     bello2,
     desk: h11.from - 0.25,
@@ -105,7 +93,7 @@ function build(): Story {
     end,
     script: SCRIPT,
     narration: [h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14],
-    assisa: [wetin, correct],
+    assisa: talk.lines,
     big: ['h7', 'h14'],
     shots: [
       shot('hall', 'hall', at.hall, 'before'),
@@ -143,7 +131,7 @@ function build(): Story {
       { shot: 'ngozi', at: h4.from, name: 'Ngozi', role: 'ON HER BREAK · A041', say: '“Na thirty minutes I get”', wide: { tag: [110, 690], say: [110, 540] }, tall: BELOW },
       { shot: 'amaka', at: h5.from, name: 'Amaka', role: 'CUSTOMER SERVICE', wide: { tag: [1340, 660] }, tall: BELOW },
       { shot: 'walk', at: h8.from, name: 'Mama Kehinde', role: 'TELLS ASSISA', wide: { tag: [110, 700] }, tall: BELOW },
-      { shot: 'speak', at: at.speak + 0.3, name: 'Mama Kehinde', role: 'SAYS IT, IN HER OWN WORDS', say: `“${WORDS.story}”`, said: true, sayAt: story, wide: { tag: [80, 620], say: [80, 790] }, tall: BELOW },
+      { shot: 'speak', at: at.speak + 0.3, name: 'Mama Kehinde', role: 'TELLS ASSISA HER NAME', say: `“${WORDS.details.name}”`, said: true, sayAt: story, wide: { tag: [80, 620], say: [80, 790] }, tall: BELOW },
       { shot: 'ngozi2', at: at.ngozi2 + 0.25, name: 'Ngozi', role: 'SAYS IT', say: '“I no know this debit. I no do am.”', said: true, sayAt: at.ngozi2 + 0.5, wide: { tag: [80, 620], say: [700, 800] }, tall: BELOW },
       { shot: 'bello2', at: at.bello2 + 0.25, name: 'Baba Bello', role: 'SAYS IT · NOTHING TO READ', say: '“Dem debit me two times”', said: true, sayAt: at.bello2 + 0.45, wide: { tag: [1250, 150], say: [1250, 300] }, tall: BELOW },
       { shot: 'desk', at: h11.from, name: 'Amaka', role: 'READS EACH ONE ONCE', wide: { tag: [90, 770] }, tall: { tag: [56, 1100] } },
@@ -151,10 +139,10 @@ function build(): Story {
     ],
     headlines: [{ lines: WORDS.ask, at: ask, until: lift }],
     screens: [
-      { shot: 'speak', quad: TABLET.speak.quad, words: WORDS.wetin, live: true, line: { from: TABLET.speak.mic, to: TABLET.speak.ear, at: story - 0.1 } },
+      { shot: 'speak', quad: TABLET.speak.quad, words: talk.asks[0].words, live: true, line: { from: TABLET.speak.mic, to: TABLET.speak.ear, at: story - 0.1 } },
       { shot: 'ngozi2', quad: TABLET.ngoziSpeaks.quad, words: WORDS.wetin, line: { from: TABLET.ngoziSpeaks.mic, to: TABLET.ngoziSpeaks.ear, at: at.ngozi2 + 0.3 } },
     ],
-    form: { shot: 'form', fill, ask: correct.from, yes, confirmed, story: WORDS.story, details: WORDS.details },
+    form: { shot: 'form', fill, asks: talk.asks, says: talk.says, yes, confirmed, story: WORDS.story, details: WORDS.details },
     care: {
       shot: 'desk',
       land: h11.from + 0.15,
@@ -179,7 +167,7 @@ function build(): Story {
         cue(lift - 1.3, 'riser.wav', 0.2),
         cue(lift, 'impact-soft.wav', 0.42),
         // She says it; the form fills itself.
-        cue(story, 'pop.wav', 0.38),
+        ...talk.says.slice(0, 3).map((x) => cue(x.at, 'pop.wav', 0.36)),
         cue(fill.name[0], 'mixkit-sfx-2367.mp3', 0.4, 0.5),
         ...Array.from({ length: 5 }, (_, i) => cue(fill.account[0] + (i + 0.5) * 0.11, i % 2 ? 'tick-low.wav' : 'tick.wav', 0.32)),
         cue(fill.tick[0], 'swish-thin.wav', 0.24),

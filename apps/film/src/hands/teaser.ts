@@ -55,7 +55,7 @@ function build(): Story {
     people: [{ shot: 'speak', at: at.speak + 0.3, name: 'Mama Kehinde', role: 'SAYS IT, IN HER OWN WORDS', say: `“${WORDS.story}”`, said: true, sayAt: story, wide: { tag: [80, 620], say: [80, 790] }, tall: BELOW }],
     headlines: [{ lines: WORDS.ask, at: ask, until: lift }],
     screens: [{ shot: 'speak', quad: TABLET.speak.quad, words: WORDS.wetin, live: true, line: { from: TABLET.speak.mic, to: TABLET.speak.ear, at: story - 0.1 } }],
-    form: { shot: 'form', fill, ask: never, yes: never, confirmed: never, story: WORDS.story, details: WORDS.details },
+    form: { shot: 'form', fill, asks: [{ at: wetin.from, words: WORDS.wetin }], says: [{ at: story, until: never, text: WORDS.story }], yes: never, confirmed: never, story: WORDS.story, details: WORDS.details },
     close: { at: at.after, mark: h14.from, tags, pill },
     sound: {
       lift,

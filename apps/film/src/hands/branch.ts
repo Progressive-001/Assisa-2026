@@ -8,7 +8,7 @@
 import { createElement } from 'react'
 import BranchScenes, { type BranchTimes } from './BranchScenes'
 import { shot, TABLET } from './shots'
-import { cue, lineLength, pauseEnd, VOICE, WORDS, type Line, type Span, type Spot, type Story } from './story'
+import { cue, formTalk, lineLength, pauseEnd, WORDS, type Line, type Spot, type Story } from './story'
 
 /** The narrator's words. The close uses the same recording as the other people-led films. */
 const SCRIPT: Record<string, string> = {
@@ -39,28 +39,12 @@ function build(): Story {
   // ── Assisa, in the branch.
   const lift = t
   const p3 = say('p3', 0.3)
-  const wetin = say('wetin', 0.45)
-  const story = t
-  t += 1.2
-  const p4 = say('p4', 0.2)
-  // The form pops out on his second sentence, and fills.
-  // (He takes small breaths inside each sentence too: the break between them is his longest pause.)
-  const breaks = VOICE.p4?.pauses ?? []
-  const between = breaks.length ? breaks.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a))[1] : (p4.to - p4.from) * 0.45
-  const formAt = p4.from + between - 0.25
-  const f0 = formAt + 0.4
-  const fill = {
-    name: [f0, f0 + 0.5] as Span,
-    account: [f0 + 0.55, f0 + 1.1] as Span,
-    tick: [f0 + 1.15, f0 + 1.4] as Span,
-    amount: [f0 + 1.45, f0 + 1.75] as Span,
-    words: [f0 + 1.8, Math.max(f0 + 2.6, p4.to)] as Span,
-  }
-  t = Math.max(t, fill.words[1] + 0.25)
-  const correct = say('correct', 0.25)
-  const yes = t
-  const confirmed = yes + 0.75
-  t = confirmed + 0.7
+  // Assisa goes down the form with her, box by box; the narrator speaks over her story, not over Assisa.
+  const talk = formTalk(t, lineLength('p4', SCRIPT))
+  const p4: Line = { id: 'p4', from: talk.narrateAt, to: talk.narrateAt + lineLength('p4', SCRIPT) }
+  const { fill, yes, confirmed } = talk
+  const story = talk.sayName
+  t = talk.end
   // ── Both sides.
   const p5 = say('p5', 0.6)
   // ── The languages, on a map of Nigeria.
@@ -77,8 +61,8 @@ function build(): Story {
     phone: 0,
     hall: p2.from - 0.25,
     walk: lift - 0.15,
-    speak: wetin.from - 0.35,
-    form: formAt,
+    speak: talk.lines[0].from - 0.35,
+    form: talk.formAt,
     desk: p5.from - 0.25,
     after: p6.from - 0.3,
     close: h14.from - 0.35,
@@ -95,7 +79,7 @@ function build(): Story {
     end,
     script: SCRIPT,
     narration: [p1, p2, p3, p4, p5, p6, p7, h14],
-    assisa: [wetin, correct],
+    assisa: talk.lines,
     big: ['h14'],
     shots: [
       shot('phone', 'home', at.phone, 'after'),
@@ -111,12 +95,12 @@ function build(): Story {
     people: [
       { shot: 'phone', at: p1.from, name: 'Ada', role: 'AT HOME · ON HER BANK’S APP', wide: { tag: [110, 800] }, tall: { tag: [56, 1100] } },
       { shot: 'walk', at: p3.from, name: 'Mama Kehinde', role: 'AT THE BRANCH', wide: { tag: [110, 700] }, tall: BELOW },
-      { shot: 'speak', at: at.speak + 0.3, name: 'Mama Kehinde', role: 'SAYS IT, IN PIDGIN', say: `“${WORDS.story}”`, said: true, sayAt: story, wide: { tag: [80, 620], say: [80, 790] }, tall: BELOW },
+      { shot: 'speak', at: at.speak + 0.3, name: 'Mama Kehinde', role: 'TELLS ASSISA HER NAME', say: `“${WORDS.details.name}”`, said: true, sayAt: story, wide: { tag: [80, 620], say: [80, 790] }, tall: BELOW },
       { shot: 'desk', at: p5.from, name: 'Amaka', role: 'CUSTOMER SERVICE', wide: { tag: [90, 770] }, tall: { tag: [56, 1100] } },
     ],
     headlines: [],
-    screens: [{ shot: 'speak', quad: TABLET.speak.quad, words: WORDS.wetin, live: true, line: { from: TABLET.speak.mic, to: TABLET.speak.ear, at: story - 0.1 } }],
-    form: { shot: 'form', fill, ask: correct.from, yes, confirmed, story: WORDS.story, details: WORDS.details },
+    screens: [{ shot: 'speak', quad: TABLET.speak.quad, words: talk.asks[0].words, live: true, line: { from: TABLET.speak.mic, to: TABLET.speak.ear, at: story - 0.1 } }],
+    form: { shot: 'form', fill, asks: talk.asks, says: talk.says, yes, confirmed, story: WORDS.story, details: WORDS.details },
     care: { shot: 'desk', land: p5.from + 0.15, rows: [beat(p5, 0, 0.5) - 0.1], complaints: [{ title: 'Transfer not received', who: 'Kehinde Ogundeyi', amount: '₦50,000' }] },
     close: { at: at.close, mark: h14.from, tags, pill },
     sound: {
@@ -127,7 +111,7 @@ function build(): Story {
         // The branch has someone who listens too.
         cue(lift - 1.3, 'riser.wav', 0.2),
         cue(lift, 'impact-soft.wav', 0.42),
-        cue(story, 'pop.wav', 0.38),
+        ...talk.says.slice(0, 3).map((x) => cue(x.at, 'pop.wav', 0.36)),
         cue(fill.name[0], 'mixkit-sfx-2367.mp3', 0.4, 0.5),
         ...Array.from({ length: 5 }, (_, i) => cue(fill.account[0] + (i + 0.5) * 0.11, i % 2 ? 'tick-low.wav' : 'tick.wav', 0.32)),
         cue(fill.tick[0], 'swish-thin.wav', 0.24),

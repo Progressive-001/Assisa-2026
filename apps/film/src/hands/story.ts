@@ -43,6 +43,10 @@ export type Cue = { at: number; file: string; gain: number; len?: number }
 /** Assisa's screen on the tablet in a picture, and the line of a voice running to it (the picture's own pixels). */
 export type OnScreen = { shot: string; quad: number[][]; words: string; live?: boolean; line: { from: [number, number]; to: [number, number]; at: number } }
 export type Complaint = { title: string; who: string; amount: string }
+/** What Assisa's screen asks, from a moment on. */
+export type Ask = { at: number; words: string; sub?: string }
+/** What the customer answers, and until when it stays on screen. `yes`: her confirmation. */
+export type Says = { at: number; until: number; text: string; yes?: boolean }
 
 export type Story = {
   id: string
@@ -61,7 +65,7 @@ export type Story = {
   headlines: Headline[]
   screens: OnScreen[]
   /** The customer says it and the form fills itself, beside Assisa's screen. */
-  form: { shot: string; fill: Record<'name' | 'account' | 'tick' | 'amount' | 'words', Span>; ask: number; yes: number; confirmed: number; story: string; details: { name: string; account: string; amount: string } }
+  form: { shot: string; fill: Record<'name' | 'account' | 'tick' | 'amount' | 'words', Span>; asks: Ask[]; says: Says[]; yes: number; confirmed: number; story: string; details: { name: string; account: string; amount: string } }
   /** What reaches customer care. */
   care?: { shot: string; land: number; rows: number[]; complaints: Complaint[] }
   /** Later: the bank reaches the customer. */
@@ -110,3 +114,64 @@ export const WORDS = {
 }
 /** The same track as the first film; this is where its whole band comes back. */
 export const MUSIC = { file: 'audio/mixkit-music-1084.mp3', liftAt: 45.94 }
+
+/**
+ * Assisa goes down the form, box by box, as the app does: she asks for the name, then the account
+ * number, then what happened (one answer fills three boxes), then asks if it is correct.
+ * Her four lines are her own recordings. `narrator`: how long the narrator speaks over
+ * the customer's story, so Assisa does not talk across him.
+ */
+export function formTalk(start: number, narrator: number) {
+  let t = start
+  const line = (id: string, guess: number, gap: number): Line => {
+    const l = { id, from: t, to: t + (VOICE[id]?.to ?? guess) }
+    t = l.to + gap
+    return l
+  }
+  // "May I know your name, please?" She answers at the tablet; then the form pops out and her name lands.
+  const name = line('name', 1.6, 0.25)
+  const sayName = t
+  const formAt = sayName + 0.9
+  const fillName: Span = [sayName + 1.15, sayName + 1.7]
+  t = fillName[1] + 0.3
+  // "Thank you, Kehinde. And your account number?"
+  const account = line('account', 2.7, 0.25)
+  const sayAccount = t
+  const fillAccount: Span = [t + 0.3, t + 0.95]
+  t = fillAccount[1] + 0.3
+  // "Wetin happen?" Her own sentence ticks the right box, gives the amount, and is written down.
+  const wetin = line('wetin', 0.8, 0.3)
+  const sayStory = t
+  const tick: Span = [t + 1.0, t + 1.3]
+  const amount: Span = [t + 1.6, t + 2.0]
+  const words: Span = [t + 2.3, t + 3.4]
+  const narrateAt = sayStory + 0.35
+  t = Math.max(words[1] + 0.5, narrateAt + narrator + 0.35)
+  // "Is this correct?"
+  const correct = line('correct', 1.0, 0.25)
+  const yes = t
+  const confirmed = yes + 0.75
+  const spoken = WORDS.details.account.replace(/(\d{4})(\d{3})(\d{3})/, '$1 $2 $3')
+  return {
+    lines: [name, account, wetin, correct],
+    fill: { name: fillName, account: fillAccount, tick, amount, words },
+    asks: [
+      { at: name.from, words: 'Your name?' },
+      { at: account.from, words: 'Account number?' },
+      { at: wetin.from, words: WORDS.wetin },
+      { at: correct.from, words: WORDS.correct, sub: 'Read it back, then say yes' },
+    ] as Ask[],
+    says: [
+      { at: sayName, until: account.from, text: WORDS.details.name },
+      { at: sayAccount, until: wetin.from, text: spoken },
+      { at: sayStory, until: correct.from, text: WORDS.story },
+      { at: yes, until: Infinity, text: WORDS.yes, yes: true },
+    ] as Says[],
+    sayName,
+    formAt,
+    narrateAt,
+    yes,
+    confirmed,
+    end: confirmed + 0.7,
+  }
+}

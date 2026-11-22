@@ -8,7 +8,7 @@
 import { createElement } from 'react'
 import FormTroubles from './FormTroubles'
 import { shot, TABLET } from './shots'
-import { clockFace, cue, lineLength, pauseEnd, pauseStart, runOn, VOICE, WORDS, type Line, type Span, type Spot, type Story } from './story'
+import { clockFace, cue, formTalk, lineLength, pauseEnd, pauseStart, runOn, VOICE, WORDS, type Line, type Span, type Spot, type Story } from './story'
 
 /** The narrator's words. Two lines are the same as in the other film, and use the same recordings. */
 const SCRIPT: Record<string, string> = {
@@ -54,23 +54,12 @@ function build(): Story {
   // ── The same morning, with Assisa in the hall.
   const lift = t
   const g6 = say('g6', 0.4)
-  const wetin = say('wetin', 0.45)
-  const story = t
-  t += 1.4
-  const g7 = say('g7', 0.2)
-  const f0 = g7.from + 0.5
-  const fill = {
-    name: [f0, f0 + 0.5] as Span,
-    account: [f0 + 0.55, f0 + 1.1] as Span,
-    tick: [f0 + 1.15, f0 + 1.4] as Span,
-    amount: [f0 + 1.45, f0 + 1.75] as Span,
-    words: [f0 + 1.8, Math.max(f0 + 2.6, g7.to)] as Span,
-  }
-  t = Math.max(t, fill.words[1] + 0.25)
-  const correct = say('correct', 0.25)
-  const yes = t
-  const confirmed = yes + 0.75
-  t = confirmed + 0.7
+  // Assisa goes down the form with her, box by box; the narrator speaks over her story, not over Assisa.
+  const talk = formTalk(t, lineLength('g7', SCRIPT))
+  const g7: Line = { id: 'g7', from: talk.narrateAt, to: talk.narrateAt + lineLength('g7', SCRIPT) }
+  const { fill, yes, confirmed } = talk
+  const story = talk.sayName
+  t = talk.end
   // ── What reaches her: each row lands on its word ("Typed." "Confirmed." "Ready to review.").
   const g8 = say('g8', 0.3)
   // (He pauses once before them too, after "What reaches Amaka": the rows take his last three pauses.)
@@ -93,8 +82,8 @@ function build(): Story {
     forms: g4.from - 0.2,
     late: g5.from - 0.25,
     walk: lift - 0.15,
-    speak: wetin.from - 0.35,
-    form: g7.from + 0.15,
+    speak: talk.lines[0].from - 0.35,
+    form: talk.formAt,
     desk: g8.from - 0.25,
     shop: g10.from - 0.25,
     close: h14.from - 0.35,
@@ -105,7 +94,7 @@ function build(): Story {
     end,
     script: SCRIPT,
     narration: [g1, g2, g3, g4, g5, h7, g6, g7, g8, g9, g10, h14],
-    assisa: [wetin, correct],
+    assisa: talk.lines,
     // "She is not slow / She is one person", the question and the close are on screen in large type.
     big: ['g5', 'h7', 'h14'],
     shots: [
@@ -136,7 +125,7 @@ function build(): Story {
       { shot: 'amaka', at: g1.from, name: 'Amaka', role: 'CUSTOMER SERVICE · IKOYI BRANCH', wide: { tag: [1240, 660] }, tall: BELOW },
       { shot: 'bello', at: g3.from + 0.4, name: 'Baba Bello', role: 'CUSTOMER · A044', say: '“Abeg, help me read this one”', wide: { tag: [1250, 150], say: [1250, 300] }, tall: BELOW },
       { shot: 'walk', at: g6.from, name: 'Mama Kehinde', role: 'CUSTOMER · A047', wide: { tag: [110, 700] }, tall: BELOW },
-      { shot: 'speak', at: at.speak + 0.3, name: 'Mama Kehinde', role: 'SAYS IT, IN HER OWN WORDS', say: `“${WORDS.story}”`, said: true, sayAt: story, wide: { tag: [80, 620], say: [80, 790] }, tall: BELOW },
+      { shot: 'speak', at: at.speak + 0.3, name: 'Mama Kehinde', role: 'TELLS ASSISA HER NAME', say: `“${WORDS.details.name}”`, said: true, sayAt: story, wide: { tag: [80, 620], say: [80, 790] }, tall: BELOW },
       { shot: 'desk', at: g8.from, name: 'Amaka', role: 'READS IT ONCE', wide: { tag: [90, 770] }, tall: { tag: [56, 1100] } },
       { shot: 'shop', at: g10.from, name: 'Mama Kehinde', role: 'AT HER SHOP · WEDNESDAY', wide: { tag: [1440, 150] }, tall: { tag: [56, 1100] } },
     ],
@@ -144,8 +133,8 @@ function build(): Story {
       { lines: ['She is not slow', 'She is one person'], at: notSlow, until: g5.to + 0.35 },
       { lines: WORDS.ask, at: ask, until: lift },
     ],
-    screens: [{ shot: 'speak', quad: TABLET.speak.quad, words: WORDS.wetin, live: true, line: { from: TABLET.speak.mic, to: TABLET.speak.ear, at: story - 0.1 } }],
-    form: { shot: 'form', fill, ask: correct.from, yes, confirmed, story: WORDS.story, details: WORDS.details },
+    screens: [{ shot: 'speak', quad: TABLET.speak.quad, words: talk.asks[0].words, live: true, line: { from: TABLET.speak.mic, to: TABLET.speak.ear, at: story - 0.1 } }],
+    form: { shot: 'form', fill, asks: talk.asks, says: talk.says, yes, confirmed, story: WORDS.story, details: WORDS.details },
     care: {
       shot: 'desk',
       land: g8.from + 0.15,
@@ -174,7 +163,7 @@ function build(): Story {
         cue(lift - 1.3, 'riser.wav', 0.2),
         cue(lift, 'impact-soft.wav', 0.42),
         // The customer says it; the form fills itself.
-        cue(story, 'pop.wav', 0.38),
+        ...talk.says.slice(0, 3).map((x) => cue(x.at, 'pop.wav', 0.36)),
         cue(fill.name[0], 'mixkit-sfx-2367.mp3', 0.4, 0.5),
         ...Array.from({ length: 5 }, (_, i) => cue(fill.account[0] + (i + 0.5) * 0.11, i % 2 ? 'tick-low.wav' : 'tick.wav', 0.32)),
         cue(fill.tick[0], 'swish-thin.wav', 0.24),
