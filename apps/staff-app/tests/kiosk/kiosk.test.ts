@@ -69,7 +69,9 @@ describe('the kiosk conversation', () => {
     r = applyTurn(r, respond(r, 'Ada Eze'))
     expect(r.phase).not.toBe('identity')
     expect(said(r)).not.toMatch(/confirm your details/)
-    expect(r.phase).toBe('story')
+    // Straight on down the form: the account number is the next box.
+    expect(r.phase).toBe('ask')
+    expect(r.asking?.key).toBe('accountNumber')
   })
 
   it('confirmed: her thanks, and the form is ready (who is attending is asked next, then the reference)', () => {

@@ -10,7 +10,7 @@ const req = (phase: AssistedRequest['phase'], values: AssistedRequest['values'],
   ({ phase, values, asking, chat: [] }) as unknown as AssistedRequest
 const ai = (o: Partial<Interpretation>): Interpretation => ({ intent: 'answer', details: [], ask_for: [], declined: [], story: null, other_service: null, reply: null, ...o })
 const valueOf = (t: ReturnType<typeof respond>, key: string) => t.values?.find((u) => u.key === key)?.value
-const name = { customerName: v('Oyerinde Emmanuel') }
+const name = { customerName: v('Oyerinde Emmanuel'), accountNumber: v('0123456789'), phone: v('0803 123 4567'), email: v('ade@example.com'), address: v('12 Allen Avenue, Ikeja') }
 const unclear = 'Okay, I tried to make transfer to a friend, which is 200,000. The transfer went through, but it is still showing my current balance.'
 
 describe('an unclear outcome is asked about, not guessed', () => {

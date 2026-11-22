@@ -36,7 +36,7 @@ function request(phase: AssistedRequest['phase'], values: AssistedRequest['value
 
 const said = (r: AssistedRequest) => r.chat.filter((m) => m.from === 'assistant').at(-1)?.text ?? ''
 const askedForEmail = () => {
-  const { address: _a, accountNumber: _n, ...rest } = ALL
+  const { address: _a, ...rest } = ALL
   return request('ask', rest, { key: 'email', mode: 'ask' })
 }
 

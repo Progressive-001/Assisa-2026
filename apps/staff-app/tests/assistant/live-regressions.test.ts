@@ -83,12 +83,12 @@ describe('2 and 3. a correction interrupts, and is never stored as the current a
 describe('4. an unclear transfer outcome triggers a clarification', () => {
   const said = 'The transfer went through, but on the app, my current balance didn’t change.'
   it('rules: no complaint type, a clarifying question', () => {
-    const t = respond(req('story', { customerName: v('Oyerinde Emmanuel') }), said)
+    const t = respond(req('story', { customerName: v('Oyerinde Emmanuel'), accountNumber: v('0123456789'), phone: v('0803 123 4567'), email: v('ade@example.com'), address: v('12 Allen Avenue, Ikeja') }), said)
     expect(valueOf(t, 'complaintType')).toBeUndefined()
     expect(t.say.at(-1)).toMatch(/Just to make sure I understand/)
   })
   it('AI: its "transfer not received" is not kept', () => {
-    const t = respond(req('story', { customerName: v('Oyerinde Emmanuel') }), said, ai({ intent: 'story', details: [{ field: 'complaintType', value: 'Transfer not received', is_correction: false }], story: said }))
+    const t = respond(req('story', { customerName: v('Oyerinde Emmanuel'), accountNumber: v('0123456789'), phone: v('0803 123 4567'), email: v('ade@example.com'), address: v('12 Allen Avenue, Ikeja') }), said, ai({ intent: 'story', details: [{ field: 'complaintType', value: 'Transfer not received', is_correction: false }], story: said }))
     expect(valueOf(t, 'complaintType')).toBeUndefined()
     expect(t.say.join(' ')).not.toMatch(/transfer not received/i)
   })

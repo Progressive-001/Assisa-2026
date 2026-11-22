@@ -45,21 +45,24 @@ describe('a whole conversation in Pidgin', () => {
     expect(r.notice?.choice).toBe('voice-or-text')
     say('Oyerinde Emmanuel')
     r = speaking('pcm', () => applyIdentity(r, 'verified', 'IDV-test'))
+    // The form's order: the customer's details first.
+    expect(r.asking?.key).toBe('accountNumber')
+    expect(say('2059394884')).toContain('Which phone number the bank fit use reach you')
+    expect(say('0902 054 5004')).toContain('wey end with 5004')
+    say('I no get email')
+    expect(r.values.email?.skipped).toBe(true)
+    say('27 Ojodu Bridge, Abeokuta, Ogun State')
     expect(r.phase).toBe('story')
 
     expect(say('I send 200,000 naira transfer give my friend for mobile app, but e no reach am')).toContain('And when e happen?')
     expect(r.values.complaintType?.value).toBe('Transfer not received')
     expect(r.values.amount?.value).toBe('200000')
     expect(say('6th of September 2025')).toContain('You get the transaction reference or session ID?')
-    expect(say('I no get am')).toContain('wetin you want make the bank do for you?')
+    expect(say('I no get am')).toContain('Last one, wetin you want make the bank do for you?')
     expect(r.values.txnRef?.skipped).toBe(true)
-    expect(say('Make dem return my money')).toContain('Which phone number the bank fit use reach you')
+    // The last box: then the read-back.
+    expect(say('Make dem return my money')).toContain('Everything correct?')
     expect(r.values.resolution?.value).toBe('Refund or reverse it')
-    expect(say('0902 054 5004')).toContain('wey end with 5004')
-    say('I no get email')
-    expect(r.values.email?.skipped).toBe(true)
-    say('27 Ojodu Bridge, Abeokuta, Ogun State')
-    expect(say('2059394884')).toContain('Everything correct?')
     expect(r.phase).toBe('readback')
 
     // A correction, then "na only that", then confirmed.

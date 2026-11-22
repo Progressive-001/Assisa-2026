@@ -10,7 +10,7 @@
 // the understanding, as before. It returns a `Turn` (what to say and what changed).
 
 import { fieldDef, LOW_CONFIDENCE, WORKFLOW } from '../../data/workflow'
-import { askOrder, field, formOf, isComplaint, notNeeded, reviewOrder } from '../../data/forms'
+import { askOrder, field, formOf, isComplaint, notNeeded, reviewOrder, storyBefore } from '../../data/forms'
 import type { AssistedRequest, Asking, FieldDef, FieldValue, IdentityState, NoticeChoice, Phase, Workflow } from '../../types'
 import { display, needsCheck, withCorrection } from '../request/fields'
 import { formatDate } from '../../lib/format'
@@ -149,10 +149,10 @@ function afterName(values: Values, form: Workflow, atKiosk = false): Pick<Turn, 
   return startForm([hello], values, form)
 }
 
-/** The complaint form starts with the customer's own account of what happened; any other form goes
- *  straight to its questions, one at a time. */
+/** Every form goes through its questions one at a time, from the top of the form down. (On the
+ *  complaint form, the customer's own account of what happened comes when the questions reach the
+ *  complaint details: see nextStep.) */
 function startForm(lead: string[], values: Values, form: Workflow): Pick<Turn, 'say' | 'phase' | 'asking' | 'readback'> {
-  if (isComplaint(form)) return { say: [...lead, L.whatHelp], phase: 'story', asking: null }
   const next = nextStep(values, form)
   return { ...next, say: [...lead, L.letsFillIn({ form: formTitle(form) }), ...next.say] }
 }
@@ -198,10 +198,7 @@ export function formTitle(form: Workflow) {
 }
 
 export function afterIdentity(state: IdentityState, values: Values, form: Workflow = WORKFLOW): Turn {
-  if (state === 'verified') {
-    if (!isComplaint(form)) return startForm([L.thankYou({ to: to(values) })], values, form)
-    return { say: [L.thankYouWhatHelp({ to: to(values) })], phase: 'story' }
-  }
+  if (state === 'verified') return startForm([L.thankYou({ to: to(values) })], values, form)
   return { say: [L.cantContinue({ to: to(values) })], phase: 'closed' }
 }
 
@@ -264,9 +261,15 @@ export function nextStep(values: Values, form: Workflow = WORKFLOW): Pick<Turn, 
   // which one is right first. Nothing is read back while they disagree.
   const clash = clashIn(values, form)
   if (clash) return { say: [clashQuestion(L, values, clash)], phase: 'ask', asking: { key: clash.key, mode: 'ask', clash: clash.with } }
-  for (const key of askOrder(form)) {
+  const gate = storyBefore(form)
+  const order = askOrder(form)
+  // Told already, or some of its details are in (a detail cleared later is asked again, not the story).
+  const told = !gate || !!values.description?.value || order.slice(order.indexOf(gate)).some((k) => values[k]?.value)
+  for (const key of order) {
     const def = field(form, key)!
     const v = values[key]
+    // The complaint details begin with the customer's own account of what happened.
+    if (key === gate && !told) return { say: [L.tellWhatHappened], phase: 'story', asking: null }
     if (def.inferred) continue // filled only from what the customer says
     if (def.route === 'staff-only') continue // from the bank's records: the staff member adds it
     if (notNeeded(def, values)) continue // only for another answer ("the account number", but no such account)
@@ -538,7 +541,6 @@ function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: 
       const after = afterName(merged, form, request.channel === 'kiosk')
       return { values: [keep(name)], say: [lead, ...after.say], phase: after.phase, asking: after.asking ?? null, readback: after.readback, nameConfirmed }
     }
-    if (asking.resume === 'story' && isComplaint(form)) return { values: [keep(name)], say: [lead, L.tellWhatHappened], phase: 'story', asking: null, nameConfirmed }
     const next = nextStep(merged, form)
     return { values: [keep(name)], say: [lead, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback, nameConfirmed }
   }

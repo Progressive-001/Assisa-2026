@@ -480,7 +480,7 @@ export const PCM: typeof EN = {
       simpler: 'You get receipt or alert wey get reference number? If yes, please read am for me. If no, just talk say no.',
       askFor: 'Okay. Please read am for me. E dey your receipt or alert, letters and numbers.',
     },
-    resolution: { question: 'And wetin you want make the bank do for you?', simpler: 'Wetin you want make the bank do? Return your money, find out wetin happen, or block your card?' },
+    resolution: { question: 'Last one, wetin you want make the bank do for you?', simpler: 'Wetin you want make the bank do? Return your money, find out wetin happen, or block your card?' },
     phone: { question: 'Which phone number the bank fit use reach you, to give you update?', simpler: 'Which phone number the bank fit call you?' },
     email: {
       question: 'You get email address wey we fit use? If you no get, no wahala.',
@@ -488,7 +488,7 @@ export const PCM: typeof EN = {
       askFor: 'Okay. Wetin be your email address?',
     },
     address: { question: 'And wetin be your house address?', simpler: 'Where you dey live? The house number, the street and the town.' },
-    accountNumber: { question: 'Last one, wetin be your account number?', simpler: 'Wetin be your account number? E get 10 digits.' },
+    accountNumber: { question: 'Wetin be your account number?', simpler: 'Wetin be your account number? E get 10 digits.' },
   },
 
   // ── Buttons the customer can tap (each is understood when tapped) ────

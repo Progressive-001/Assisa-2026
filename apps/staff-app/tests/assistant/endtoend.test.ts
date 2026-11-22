@@ -55,16 +55,42 @@ describe('the full conversation recovers from every correction without restartin
     // The check confirms the person; with no name from the bank, the name stays the customer's own.
     expect(r.identity.state).toBe('verified')
     expect(r.values.customerName?.verified).toBeUndefined()
+    // 3. The paper form's order: the customer's details first, from the account number.
+    expect(r.asking?.key).toBe('accountNumber')
+    // The customer corrects their own name (no name came from the bank's record), then answers.
+    say('My full name is Oyerinde Ayomikun Samuel')
+    expect(r.values.customerName?.value).toBe('Oyerinde Ayomikun Samuel')
+    expect(r.staffChecks ?? []).toHaveLength(0)
+    expect(lastSaid(r)).toMatch(/account number/i)
+    say('2059394884')
+
+    // 4-5. Phone, then a correction while asked for the email.
+    say('0902 054 5004')
+    expect(r.asking?.key).toBe('email')
+    say('No, not five four. It is four four.')
+    expect(r.values.phone?.value).toBe('0902 044 5004')
+    expect(r.asking?.key).toBe('email')
+
+    // 6-7. Email with numbers said as words: checked, then confirmed.
+    expect(lastSaid(r)).not.toContain('emmanueltosinthirtyseventeen')
+    say('Emmanuel Tosin thirty seventeen at gmail dot com')
+    expect(r.asking).toMatchObject({ key: 'email', mode: 'check' })
+    expect(lastSaid(r)).toContain('E, M, M, A, N, U, E, L, T, O, S, I, N, 3, 0, 1, 7, at gmail dot com')
+    say('Yes')
+    expect(r.values.email).toMatchObject({ value: 'emmanueltosin3017@gmail.com', checked: true })
+
+    // 8. Address: the customer's details are done, so the complaint begins with their story.
+    say('27, Olumorefẹdayo Estate, Ojodu Bridge, Abeokuta, Ogun State')
     expect(r.phase).toBe('story')
 
-    // 3-4. The transfer problem, with the amount.
+    // 9-10. The transfer problem, with the amount.
     say('I made a transfer of 200,000 naira to my friend and it never reached him')
     expect(r.values.complaintType?.value).toBe('Transfer not received')
     expect(r.values.amount?.value).toBe('200000')
     expect(r.values.channel).toBeUndefined() // "transfer" is not a channel
     expect(r.asking?.key).toBe('txnDate')
 
-    // 5. An unclear date, then the right one.
+    // 11. An unclear date, then the right one.
     say('Last Tuesday')
     expect(r.asking).toMatchObject({ key: 'txnDate', mode: 'check' })
     say('No')
@@ -74,37 +100,13 @@ describe('the full conversation recovers from every correction without restartin
     say('On the mobile app')
     expect(r.values.channel?.value).toBe('Mobile app')
 
-    // 6. No reference.
+    // 12. No reference.
     expect(r.asking?.key).toBe('txnRef')
     say('I don’t have one')
     expect(r.values.txnRef?.skipped).toBe(true)
+
+    // 13. What they want from the bank is the last box: then the read-back, masked.
     say('Refund or reverse it')
-
-    // 7-8. Phone, then a correction while asked for the email.
-    say('0902 054 5004')
-    expect(r.asking?.key).toBe('email')
-    say('No, not five four. It is four four.')
-    expect(r.values.phone?.value).toBe('0902 044 5004')
-    expect(r.asking?.key).toBe('email')
-
-    // 9-10. Email with numbers said as words: checked, then confirmed.
-    expect(lastSaid(r)).not.toContain('emmanueltosinthirtyseventeen')
-    say('Emmanuel Tosin thirty seventeen at gmail dot com')
-    expect(r.asking).toMatchObject({ key: 'email', mode: 'check' })
-    expect(lastSaid(r)).toContain('E, M, M, A, N, U, E, L, T, O, S, I, N, 3, 0, 1, 7, at gmail dot com')
-    say('Yes')
-    expect(r.values.email).toMatchObject({ value: 'emmanueltosin3017@gmail.com', checked: true })
-
-    // 11. Address. The customer corrects their own name (no name came from the bank's record).
-    say('27, Olumorefẹdayo Estate, Ojodu Bridge, Abeokuta, Ogun State')
-    expect(r.asking?.key).toBe('accountNumber')
-    say('My full name is Oyerinde Ayomikun Samuel')
-    expect(r.values.customerName?.value).toBe('Oyerinde Ayomikun Samuel')
-    expect(r.staffChecks ?? []).toHaveLength(0)
-    expect(lastSaid(r)).toMatch(/account number/i)
-
-    // 12-13. Account number, then the read-back, masked.
-    say('2059394884')
     expect(r.phase).toBe('readback')
     let card = readbackCard(r.values).map((row) => row.display).join(' ')
     for (const full of ['2059394884', '0902 044 5004', 'emmanueltosin3017@', 'Olumorefẹdayo Estate']) expect(card).not.toContain(full)
@@ -156,10 +158,11 @@ describe('identity and bank records', () => {
     r = applyTurn(r, respond(r, 'Oyerinde Emmanuel'))
     r = applyIdentity(r, 'verified', 'IDV-test', { phone: '0902 044 5004', accountNumber: '2059394884' })
     expect(r.values.phone).toMatchObject({ value: '0902 044 5004', source: 'system' })
-    r = applyTurn(r, respond(r, 'I made a transfer of 5,000 naira yesterday on the app and it never reached him. Please refund it.'))
-    // The first detail from the bank comes up as a confirmation, masked.
-    expect(r.asking?.mode).toBe('ask')
-    while (r.asking && r.asking.key !== 'phone') r = applyTurn(r, respond(r, r.asking.key === 'txnRef' ? 'I don’t have one' : 'no'))
+    // The account number is the first box after the name, and it came from the bank: confirmed, masked.
+    expect(r.asking).toMatchObject({ key: 'accountNumber', mode: 'check' })
+    expect(r.asking?.mode).not.toBe('ask')
+    r = applyTurn(r, respond(r, 'Yes'))
+    // Then the phone number, from the bank too.
     expect(r.asking).toMatchObject({ key: 'phone', mode: 'check' })
     expect(lastSaid(r)).toMatch(/From the bank’s records, I have your phone number, ending in 5004\. Is that still right\?$/)
   })
