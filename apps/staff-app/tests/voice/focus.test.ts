@@ -251,3 +251,60 @@ describe('What staff see (counts only)', () => {
     expect(counts.ignored ?? 0).toBeLessThan(6)
   })
 })
+
+// A phone playing an Instagram video, or a television, in the room with the customer. It used to
+// answer the first question, be learned as "the customer", and then the customer's own voice was
+// doubted or left out for the rest of the conversation — they were ignored in their own conversation.
+describe('Someone else’s video playing beside the customer (Phase 2: background media)', () => {
+  const answer = (s: FocusSession, x: Float32Array) => {
+    const { result } = listen(mix(secondsOf(x) + 1.2, [x, 0.3]), { session: s })
+    result?.commit()
+    return result
+  }
+
+  it('a video answering the first question is not learned as the customer', () => {
+    const s = new FocusSession()
+    answer(s, gain(clip('david-amount'), 0))
+    expect(s.ready).toBe(false)
+  })
+
+  it('a video first, then the customer: every word of theirs is kept and never doubted', () => {
+    const s = new FocusSession()
+    answer(s, gain(clip('david-amount'), 0))
+    for (const name of ['zira-name', 'zira-story']) {
+      const turn = answer(s, clip(name))
+      expect(turn).not.toBeNull()
+      // Not "unsure": doubted words have to answer her question exactly, or she says she didn't
+      // catch it — the customer repeating themselves at a screen that cannot hear them.
+      expect(turn?.heard.focus).not.toBe('unsure')
+    }
+    expect(s.ready).toBe(true)
+    expect(answer(s, clip('zira-amount'))?.heard.focus).toBe('customer')
+  })
+
+  it('a television across the room first does not become the customer either', () => {
+    const s = new FocusSession()
+    answer(s, far(clip('david-network'), -14))
+    for (const name of ['zira-name', 'zira-story']) expect(answer(s, clip(name))?.heard.focus).not.toBe('unsure')
+    expect(answer(s, clip('zira-amount'))?.heard.focus).toBe('customer')
+  })
+
+  it('the customer first, then a video: they keep their voiceprint and are recognised again after it', () => {
+    const s = learned()
+    const before = s.customer.n
+    const video = answer(s, gain(clip('david-amount'), 0))
+    // Not taken as them (it is not learned into their voice), and not thrown away unheard either.
+    expect(s.customer.n).toBe(before)
+    expect(video).not.toBeNull()
+    expect(answer(s, clip('zira-amount'))?.heard.focus).toBe('customer')
+  })
+
+  it('two answers from the customer settle the voice: the second is already the customer', () => {
+    const s = new FocusSession()
+    answer(s, clip('zira-name'))
+    expect(s.ready).toBe(false) // one answer is not enough: it could be a video
+    answer(s, clip('zira-story'))
+    expect(s.ready).toBe(true)
+    expect(answer(s, clip('zira-amount'))?.heard.focus).toBe('customer')
+  })
+})
