@@ -19,7 +19,7 @@ import type { Heard } from '../voice/focus/turn'
 import { complaintTypeIn, date, declines, digitWords, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
-import { freeText, hint, LOST, nameFrom, norm, OPTION_WORDS, present, toCustomer, UNSURE, parseAnswer, sayValue, spellEmail, yesNo, type Values, type ValueUpdate } from './answers'
+import { freeText, hint, isStall, LOST, nameFrom, norm, OPTION_WORDS, present, toCustomer, UNSURE, parseAnswer, sayValue, spellEmail, yesNo, type Values, type ValueUpdate } from './answers'
 import {
   changeLine,
   answerPart,
@@ -501,7 +501,10 @@ function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: 
   const merged = swapped ? swapped : said ? mergeName(current, said) : read?.values.get('customerName')
   // The message turned out to say nothing the name doesn't already say ("my name is Okafor" while
   // checking "Adaeze Okafor"): a slip, not a correction — she asks again rather than dropping a part.
-  const repeatsOnly = !swapped && !!said && !!current && !!merged && sameName(merged, current) && !sameName(text, current)
+  // Unless they spelled it: a customer typing or spelling the letters back while she checks means the
+  // name she has is right, and she must not refuse the very spelling she offered them.
+  const spelledBack = spelled && !!current && !!merged && sameName(merged, current)
+  const repeatsOnly = !swapped && !spelledBack && !!said && !!current && !!merged && sameName(merged, current) && !sameName(text, current)
   const { name, title } = cleanName(repeatsOnly ? undefined : merged, how.spoken && !spelled)
 
   const answer = read?.intent === 'yes' ? 'yes' : read?.intent === 'no' ? 'no' : yesNo(text)
@@ -517,6 +520,22 @@ function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: 
       say: [`${L.stillHave({ value: current })} ${L.tellRight({ label: def?.label.toLowerCase() ?? 'customer name' })} ${def ? hint(def) : ''}`.trim()],
       phase: 'ask',
       asking,
+    }
+  }
+
+  if (spelledBack && current) {
+    // They spelled it back the way she said it: that is the customer checking their own name, not a
+    // repeat. Confirm it and move on, instead of refusing the spelling she just offered.
+    const form = formOf(request)
+    const merged = mergeInto(request.values, [{ key: 'customerName', value: { ...request.values.customerName!, checked: true } }], form)
+    const after = afterName(merged, form, request.channel === 'kiosk')
+    return {
+      values: [{ key: 'customerName', value: { ...request.values.customerName!, checked: true } }],
+      say: [L.nameSpelledRight({ name: current }), ...after.say],
+      phase: after.phase,
+      asking: after.asking ?? null,
+      readback: after.readback,
+      nameConfirmed: { tries: misses, typed: true },
     }
   }
 
@@ -803,7 +822,43 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       // own: it always wins.
       const spelled = !!readName(text)?.spelled.length
       const { name, title } = cleanName(!spelled && fromAI && (!said || fromAI.split(/\s+/).length >= said.split(/\s+/).length) ? fromAI : said, how.spoken && !spelled)
-      if (!name) return { ...base, say: [...pre, aiReply ? replyThen(L.askName) : L.nameNotCaught], phase: 'name' }
+      if (!name) {
+        /*
+         * Not a name — but they came here for something, and they have just said it. The name is
+         * only the first question, not a gate: what they said is kept as their story (so the
+         * questions that follow already know it), and she asks for the name once more, gently.
+         * Before this, a customer who opened with "I was charged twice" was told she hadn't caught
+         * their name, and the words they said were dropped.
+         */
+        const kept = withoutStatements(text, statedDetails(text, form)).trim()
+        // Only words of their own: their voice heard back ("Sorry, would you like to …" is what
+        // Assisa just said), or a manners word, is not an account of anything.
+        const echo = /^(sorry|excuse me|pardon|please|thanks?|thank you)\b/i.test(kept)
+        // A few words of their own at this point are what they came for far more often than not
+        // ("My ATM swallowed my card" is a story the story-words list doesn't know), so anything of
+        // three words or more that isn't manners or her own voice is kept.
+        const enough = kept.split(/\s+/).filter(Boolean).length >= 3
+        const story = !isStall(text) && !echo && kept && (looksLikeStory(kept) || enough) ? kept : undefined
+        if (story) {
+          // Keep it as their account of what happened, and whatever it plainly says (what happened,
+          // how much, when), so the questions that follow know it. Without this the words were
+          // stored and never used, and the customer was asked to tell it all again.
+          const g = understand(story)
+          const guessed: ValueUpdate[] = (['complaintType', 'amount', 'txnDate', 'channel'] as const)
+            .filter((k) => g[k]?.value && field(form, k) && !request.values[k]?.value)
+            .map((k) => ({ key: k, value: { value: g[k]!.value!, source: 'ai-inferred' as const, confidence: g[k]!.confidence, heard: story.slice(0, 300) } }))
+          return {
+            ...base,
+            narrative: story,
+            values: [{ key: 'description', value: { value: story, source: 'customer', heard: text.trim().slice(0, 300) } }, ...guessed],
+            say: [...pre, L.nameButFirst({ story }), L.askName],
+            phase: 'name',
+          }
+        }
+        // Just a hesitation ("erm", "sorry", "pardon"): listening, not a failure. No scolding.
+        if (isStall(text)) return { ...base, say: [...pre, L.nameWhenever()], phase: 'name' }
+        return { ...base, say: [...pre, aiReply ? replyThen(L.askName) : L.nameNotCaught], phase: 'name' }
+      }
       const updates: ValueUpdate[] = [{ key: 'customerName', value: { value: name, source: 'customer', heard: text.trim().slice(0, 200), ...(title && { title }) } }]
       // A spoken name can be misheard, especially a Yoruba, Igbo or Hausa one: say it back first.
       if (how.spoken) {

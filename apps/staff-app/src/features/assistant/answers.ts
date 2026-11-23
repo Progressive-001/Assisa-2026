@@ -119,6 +119,17 @@ export function yesNo(text: string): 'yes' | 'no' | undefined {
 
 export const NOT_A_NAME = /^(hi|hello|hey|yes|no|ok|okay|good (morning|afternoon|evening)|thank you|thanks|speak|type)$/i
 
+/** Sounds people make while getting a name out, or instead of one. Never a name: a customer who
+ *  says "erm" on the way to "Nwaeze" must not introduce themselves as Erm. */
+const HESITATION = /^(?:er+|erm+|uh+|um+|hm+|mm+|ah+|oh+|eh+|huh|pardon|sorry|excuse me|beg pardon|abeg|i (?:no )?hear|what|wetin)$/i
+
+/** Just waiting, or asking to hear it again: not a name, and not a failure either. */
+export const isStall = (text: string): boolean => {
+  const t = text.toLowerCase().replace(/[^\p{L}\s']+/gu, ' ').split(/\s+/).filter(Boolean).join(' ')
+  return !t || HESITATION.test(t)
+}
+
+
 /** Words that describe a name rather than being one: "my name is wrong" must not become "Wrong". */
 export const NAME_TALK = /^(name|my|the|is|it|wrong|incorrect|correct|not|please|change|fix|check|spelt|spelled|misspelt|misspelled|to|be|should|actually)$/i
 
@@ -140,6 +151,13 @@ const SENTENCE_WORDS = new Set([
   'the', 'a', 'an', 'to', 'of', 'for', 'with', 'about', 'this', 'that', 'these', 'those', 'there', 'here', 'just', 'so', 'very', 'really', 'again', 'also', 'but', 'or', 'if', 'because',
   // Nigerian Pidgin
   'dey', 'wey', 'wetin', 'abeg', 'na', 'wan', 'fit', 'dem', 'sha', 'sef', 'oya', 'comot', 'wahala',
+  // The bank's things, and what they do to people: "My ATM swallowed my card" is a story, not a
+  // name — without these she introduced the customer as "Atm Swallowed Card".
+  'atm', 'card', 'cash', 'pos', 'account', 'transfer', 'debit', 'credit', 'charge', 'charged',
+  'swallow', 'swallowed', 'stuck', 'lost', 'declined', 'failed', 'reversed', 'refund',
+  'bank', 'branch', 'money', 'naira', 'app', 'phone', 'network', 'transaction', 'payment', 'balance',
+  'opening', 'open', 'apply', 'application', 'complaint', 'complain', 'problem', 'issue', 'error',
+  'wrong', 'twice', 'times', 'double', 'deducted', 'removed', 'taken', 'disappeared', 'missing',
 ])
 
 /** A sentence or a phrase, not a person's name: it has a sentence's little words, or is far too long. */
@@ -151,8 +169,9 @@ export function notAName(text: string): boolean {
 /** A person's name from an answer, or nothing if the answer only talks about the name, or is a
  *  sentence rather than a name. */
 export function nameFrom(text: string): string | undefined {
+  if (isStall(text)) return undefined
   const name = nameIn(text)
-  if (!name || NOT_A_NAME.test(name) || notAName(name)) return undefined
+  if (!name || NOT_A_NAME.test(name) || notAName(name) || isStall(name)) return undefined
   return name.split(/\s+/).every((w) => NAME_TALK.test(w)) ? undefined : name
 }
 
