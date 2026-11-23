@@ -44,6 +44,11 @@ export const field = (form: Workflow, key: string): FieldDef | undefined => form
  *  account (a long text) comes from their story instead. */
 export const askOrder = (form: Workflow): string[] => form.fields.filter((f) => !(isComplaint(form) && f.kind === 'longtext')).map((f) => f.key)
 
+/** On the complaint form the customer tells what happened when the questions reach
+ *  "B. Complaint details": after every box of "A. Customer details", as on the paper form. This is
+ *  the first detail of that part; their account often fills several of its boxes at once. */
+export const storyBefore = (form: Workflow): string | undefined => (isComplaint(form) ? 'complaintType' : undefined)
+
 /** The read-back card's order. */
 export const reviewOrder = (form: Workflow): string[] =>
   isComplaint(form) ? REVIEW_ORDER : (form.reviewOrder ?? form.fields.map((f) => f.key)).filter((k) => field(form, k))

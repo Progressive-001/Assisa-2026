@@ -59,6 +59,11 @@ describe('the whole conversation from the voice test', () => {
     say('Emmanuel')
     say('Yes')
     r = applyIdentity(r, 'verified', 'IDV-test')
+    // The form's order: the customer's details first.
+    say('0123456789')
+    say('08031234567')
+    say('No')
+    say('12 Allen Avenue, Ikeja, Lagos')
     expect(r.phase).toBe('story')
     // "Didn't go through": most likely a transfer that didn't reach the person, but did the money
     // leave? Checked, never written in as said.
@@ -83,11 +88,10 @@ describe('the whole conversation from the voice test', () => {
   function finish(c: ReturnType<typeof start>) {
     expect(c.say('Yes, I have it.')).toContain('Please read it out to me')
     c.say('FT2345678')
-    expect(c.say('Block my card.')).toContain('you’d like the bank to block your card and investigate.')
-    c.say('08031234567')
-    c.say('No')
-    c.say('12 Allen Avenue, Ikeja, Lagos')
-    return c.say('0123456789')
+    // What they want from the bank is the last box: the read-back follows.
+    const back = c.say('Block my card.')
+    expect(back).toContain('you’d like the bank to block your card and investigate.')
+    return back
   }
 
   it('the customer meant a transfer: what happened is asked again, and the read-back agrees', () => {
@@ -117,7 +121,7 @@ describe('the whole conversation from the voice test', () => {
 })
 
 describe('a contradiction is caught and settled', () => {
-  const known = { customerName: v('Emmanuel'), amount: v('50000'), txnDate: v('2026-11-08'), txnType: v('Transfer'), channel: v('Mobile app') }
+  const known = { customerName: v('Emmanuel'), accountNumber: v('0123456789'), phone: v('08031234567'), email: v('emmanuel@example.com'), address: v('12 Allen Avenue, Ikeja'), amount: v('50000'), txnDate: v('2026-11-08'), txnType: v('Transfer'), channel: v('Mobile app') }
   const asked = { key: 'complaintType', mode: 'ask' as const }
 
   it('says plainly what doesn’t fit: the transfer and where it happened', () => {
@@ -167,7 +171,7 @@ describe('a contradiction is caught and settled', () => {
   })
 
   it('an ATM withdrawal on the mobile app is caught', () => {
-    const values = { customerName: v('Emmanuel'), complaintType: v('Debited twice'), amount: v('20000'), txnDate: v('2026-11-08'), txnType: v('ATM withdrawal') }
+    const values = { customerName: v('Emmanuel'), accountNumber: v('0123456789'), phone: v('08031234567'), email: v('emmanuel@example.com'), address: v('12 Allen Avenue, Ikeja'), complaintType: v('Debited twice'), amount: v('20000'), txnDate: v('2026-11-08'), txnType: v('ATM withdrawal') }
     const t = respond(req('ask', values, { key: 'channel', mode: 'ask' }), 'Mobile app')
     expect(said(t)).toBe('You said it was on the mobile app, but “ATM withdrawal” is for taking out cash at an ATM. Which one is right?')
     // They meant the app: the type of transaction is asked again (more than one answer fits).
