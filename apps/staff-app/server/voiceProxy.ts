@@ -14,6 +14,7 @@ import { handleStaffAuth, staffAuthFromEnv, staffOf, type StaffAuth } from './st
 import { demoActorOf, FIELD_KEYS, handleRequests, isRequestsPath, type Access, type FormKeys } from './requests.ts'
 import { handleForms, isFormsPath } from './forms.ts'
 import { handleDemoForms, isDemoFormsPath } from './demoForms.ts'
+import { handleGuestForm, isDemoFormPath } from './guestForms.ts'
 import { DEFAULT_FORM_MODEL } from './formReader.ts'
 import { formStoreFromEnv, memoryFormStore, type FormStore } from './formStore.ts'
 import { formUsageFromEnv, formUsageReport, memoryFormUsage, type FormUsageStore } from './formUsage.ts'
@@ -689,6 +690,14 @@ export function apiHandler(keys: VoiceKeys) {
       return void requestsAccess(keys, counters, req)
         .then((access) => handleCases(cases, access, req, res, url))
         .catch(fail(res))
+    }
+    // A visitor's own form in "Try the demo": they upload a blank form, Assisa reads it, and they
+    // fill it in by talking (guestForms.ts). Public, paid, and capped: one read a visitor a day.
+    // Never the institution's forms, and never kept with them.
+    if (isDemoFormPath(url)) {
+      // `counters` is this handler's own store (below): the same counts the paid services use.
+      const deps = { key: keys.openai, model: keys.formModel || DEFAULT_FORM_MODEL, mock: !!keys.mock, counters, dailyLimit: keys.guestDailyLimit ?? 500 }
+      return void handleGuestForm(deps, req, res, url).catch(fail(res))
     }
     // The forms "Try the demo" offers: the published ones, or the example (demoForms.ts). Public, read-only.
     if (isDemoFormsPath(url)) {

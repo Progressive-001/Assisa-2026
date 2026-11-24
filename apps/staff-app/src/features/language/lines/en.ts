@@ -528,6 +528,14 @@ export const EN = {
   // The bank's own forms (the ones staff uploaded), beside the made-up situations.
   demoFormUploaded: (v: { questions: number }) => `The bank’s form · ${v.questions} questions`,
   demoFormExample: (v: { questions: number }) => `Example form · ${v.questions} questions`,
+  /** The demo's upload box: a visitor tries their own document. */
+  demoOwnFormTitle: 'Upload your own form',
+  demoOwnFormSub: 'Any blank form. See it filled in by talking.',
+  demoOwnFormBusy: 'Reading your form…',
+  demoOwnFormTooBig: 'Files up to 4 MB each: a PDF, a Word document, or photos of the pages.',
+  demoOwnFormDone: (v: { questions: number }) => `Your form · ${v.questions} questions`,
+  demoOwnFormSpent: 'You’ve tried your own form today. Tomorrow you can try another, or use the example form now.',
+  demoOwnFormBack: 'Use the example form instead',
   demoFormSaid: 'This is one of the bank’s own forms.',
   demoNoticeForm: 'This is a demo, so nothing you typed is kept.',
   // The demo's welcome, said aloud (a real kiosk says nothing until someone starts).

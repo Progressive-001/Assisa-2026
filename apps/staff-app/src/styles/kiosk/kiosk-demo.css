@@ -207,6 +207,111 @@ a.kb-tool {
 
 /* The bank's own forms (the ones staff uploaded), under the situations */
 
+/* "Upload your own form": a visitor brings their own document and sees it filled in by talking.
+   Full width under the tiles, dashed like "Use my own words", so it reads as another way in rather
+   than a control bolted on the side. */
+.kdo {
+  grid-column: 1 / -1;
+  padding: 14px;
+  border: 2px dashed var(--cust-border);
+  border-radius: 16px;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.kdo.is-over {
+  border-color: var(--kb-teal-deep);
+  background: color-mix(in srgb, var(--kb-teal-deep) 6%, #fff);
+}
+.kdo-open {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--kb-ink);
+  font: inherit;
+}
+.kdo-open svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  color: var(--kb-teal-deep);
+}
+.kdo-open span {
+  display: grid;
+  gap: 2px;
+}
+.kdo-open b {
+  font-weight: 590;
+  letter-spacing: -0.01em;
+}
+.kdo-open small,
+.kdo-hint {
+  color: var(--cust-text-secondary);
+  font-size: 14px;
+}
+.kdo-open:focus-visible {
+  outline: 3px solid var(--kb-teal-deep);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.kdo-hint {
+  margin: 8px 0 0;
+}
+.kdo-error {
+  margin: 10px 0 0;
+  font-weight: 590;
+  color: #8a2b00;
+}
+.kdo-back {
+  margin-top: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--cust-border);
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+/* While it is being read: the four steps, so a slow reading is plainly working, not stuck. */
+.kdo-busy {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 2px solid var(--cust-border);
+  border-radius: 16px;
+}
+.kdo-busy b {
+  font-weight: 590;
+}
+.kdo-name {
+  font-size: 14px;
+  color: var(--cust-text-secondary);
+  overflow-wrap: anywhere;
+}
+.kdo-steps {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--cust-text-secondary);
+}
+.kdo-steps li.is-now {
+  color: var(--kb-ink);
+  font-weight: 590;
+}
+.kdo-steps li.is-done {
+  color: var(--kb-teal-deep);
+}
+.kdo-steps li.is-done::before {
+  content: '✓ ';
+}
+
 /* The welcome: the speaker that says Assisa's hello (again). Its sign alone, with its name on hover. */
 .kd-hear {
   flex: none;

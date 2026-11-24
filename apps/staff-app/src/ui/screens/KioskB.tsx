@@ -10,6 +10,8 @@ import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
 import { keepSpent } from '../../features/guest/spent'
 import { bankDone, bankNeed, cameForChoices, type BankNeed, demoFacts, situationAt, situationChoices } from '../../features/guest/kioskDemo'
+import type { OwnForm } from '../../features/guest/demoForms'
+import OwnFormUpload from '../molecules/OwnFormUpload'
 import { SCENARIOS, seedIdentity, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
 import { exitUrl, SITE_URL } from '../../features/guest/site'
 import { useKioskDemo } from '../../features/guest/useKioskDemo'
@@ -210,7 +212,19 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   useEffect(() => {
     if (demo) loadDemoForms()
   }, [demo])
-  const bankForms = useMemo(() => (demo ? demoForms.forms : []), [demo, demoForms.forms])
+  // A visitor's own form, once they upload one: it joins the tiles beside the example, and the
+  // conversation runs on it exactly as on any other form.
+  const [uploadedForm, setUploadedForm] = useState<OwnForm | null>(null)
+  const bankForms = useMemo(() => {
+    const forms = demo ? demoForms.forms : []
+    return uploadedForm && !forms.some((f) => f.id === uploadedForm.form.id) ? [uploadedForm.form, ...forms] : forms
+  }, [demo, demoForms.forms, uploadedForm])
+  const tookOwnForm = (own: OwnForm) => {
+    setUploadedForm(own)
+    // Straight into it: they uploaded the form to try it, not to look at a tile.
+    setScenario(null)
+    pick(own.form)
+  }
   const choices = demo ? [WORKFLOW, ...bankForms] : [WORKFLOW, ...publishedForms(forms)]
   /** The demo, on one of the bank's own forms (not the complaint). */
   const ownForm = demo && form && form.id !== WORKFLOW.id ? form : undefined
@@ -606,9 +620,13 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
         <span className="kb-glyph"><Svg>{Icon.form}</Svg></span>
         <span className="kd-own-text">
           <b>{f.name}</b>
-          <small>{(demoForms.example ? T.demoFormExample : T.demoFormUploaded)({ questions: questionsIn(f) })}</small>
+          <small>{uploadedForm && f.id === uploadedForm.form.id
+            ? T.demoOwnFormDone({ questions: questionsIn(f) })
+            : (demoForms.example ? T.demoFormExample : T.demoFormUploaded)({ questions: questionsIn(f) })}</small>
         </span>
       </>, ' kd-bankform'))}
+      {/* Their own document: the demo's promise, tested with a form the bank has never seen. */}
+      <OwnFormUpload lang={lang} onRead={tookOwnForm} onSkip={changeSituation} />
     </div>
   )
   // Its second: the situations (the amount large, then what happened); their own words last, full width.
