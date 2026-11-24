@@ -139,7 +139,8 @@ function Sheet({ form, scale }: { form: FormState; scale: number }) {
 }
 
 /** Where each answer is on the form (form units, down the page). */
-const ROW: Partial<Record<NonNullable<FormState['active']>, number>> = { name: 357, account: 475, complaint: 640, amount: 770, story: 900 }
+const ROW_AT = { name: 357, account: 475, complaint: 640, amount: 770, story: 900, declaration: 1258 }
+const ROW: Partial<Record<NonNullable<FormState['active']>, number>> = ROW_AT
 
 export function FormScene({ story, shape, t }: P) {
   const f = story.form
@@ -150,13 +151,29 @@ export function FormScene({ story, shape, t }: P) {
   // Her screen on one side; beside it the form, close enough to read every answer as it lands.
   const g = shape === 'wide' ? { card: [64, 150, 0.9], chip: [64, 724, 720], sheet: [838, 36, 1.02, 936] } : { card: [56, 214, 0.7], chip: [56, 660, 900], sheet: [50, 846, 0.957, 1050] }
   const form = formAt(story, t)
-  const asked = t >= f.ask - 0.25
+  // What Assisa is asking now, and what the customer has just answered.
+  const asking = [...f.asks].reverse().find((a) => t >= a.at - 0.15) ?? f.asks[0]
+  const said = f.says.find((x) => t >= x.at && t < x.until)
+  const heard = said ? spring(t, said.at, 3.4, 0.7) : 0
   const sent = t >= f.confirmed + 0.1
-  const yes = spring(t, f.yes, 3.4, 0.7)
   // It pops out of her screen: small and beside it, then full size.
   const pop = spring(t, from + 0.25, 2.8, 0.6)
-  // The page starts just under the letterhead, and moves up to the declaration when she says yes.
-  const top = 64 + 400 * tw(t, f.yes - 0.2, f.confirmed - 0.3)
+  // The page travels down the form as it is filled, from the letterhead to the declaration, so the
+  // answer being written is always in view (and clear of the caption at the foot of the frame).
+  const seen = g.sheet[3] / g.sheet[2] - (shape === 'wide' ? 50 : 160)
+  const lowest = FORM_H - g.sheet[3] / g.sheet[2]
+  const stops: [number, number][] = [
+    [f.fill.account[0], ROW_AT.account],
+    [f.fill.tick[0], ROW_AT.complaint],
+    [f.fill.amount[0], ROW_AT.amount],
+    [f.fill.words[0], ROW_AT.story + 45],
+    [f.yes - 0.2, ROW_AT.declaration],
+  ]
+  let top = 64
+  for (const [at, row] of stops) {
+    const want = Math.min(lowest, Math.max(64, row - seen * 0.45))
+    if (want > top) top += (want - top) * tw(t, at - 0.3, at + 0.35, E.inOut)
+  }
   // The line of her voice, from her words to the answer being written.
   const row = (form.active && ROW[form.active]) ?? null
   const chipRight = g.chip[0] + (shape === 'wide' ? 700 : 880)
@@ -174,20 +191,17 @@ export function FormScene({ story, shape, t }: P) {
       {/* Assisa's screen. */}
       <div style={{ position: 'absolute', left: g.card[0], top: g.card[1], width: SCREEN_W * g.card[2], height: SCREEN_H * g.card[2], borderRadius: 30 * g.card[2], overflow: 'hidden', boxShadow: '0 40px 100px rgba(0, 0, 0, 0.5), 0 0 90px rgba(228, 242, 34, 0.16)' }}>
         <div style={{ width: SCREEN_W, height: SCREEN_H, transformOrigin: '0 0', transform: `scale(${g.card[2]})` }}>
-          <Screen words={asked ? WORDS.correct : WORDS.wetin} sub={asked ? 'Read it back, then say yes' : 'Say it in your own words'} status={sent ? 'Sent to customer care' : 'Listening'} level={voiceLevel(story, t)} t={t} />
+          <Screen words={asking.words} sub={asking.sub ?? 'Say it in your own words'} status={sent ? 'Sent to customer care' : 'Listening'} level={voiceLevel(story, t)} t={t} />
         </div>
       </div>
-      {/* What she says. */}
-      {!asked && (
-        <div style={{ position: 'absolute', left: g.chip[0], top: g.chip[1], maxWidth: g.chip[2], padding: `${20 * u}px ${34 * u}px`, borderRadius: 44, background: 'rgba(8, 9, 10, 0.88)', boxShadow: SHADOW, fontFamily: SANS, fontSize: 32 * u, fontWeight: 500, lineHeight: 1.3, color: C.white, opacity: 1 - tw(t, f.ask - 0.5, f.ask - 0.25) }}>“{f.story}”</div>
-      )}
-      {t >= f.yes && (
-        <div style={{ position: 'absolute', left: g.chip[0], top: g.chip[1], padding: `${20 * u}px ${34 * u}px`, borderRadius: 44, background: 'rgba(8, 9, 10, 0.88)', boxShadow: SHADOW, fontFamily: SANS, fontSize: 32 * u, fontWeight: 500, color: C.white, whiteSpace: 'nowrap', opacity: Math.min(1, yes * 2), transformOrigin: '0 50%', transform: `scale(${(0.86 + 0.14 * yes).toFixed(4)})` }}>
-          “{WORDS.yes}”{t >= f.confirmed && <span style={{ color: C.ok, marginLeft: 16 * u, fontWeight: 700 }}>✓ Confirmed</span>}
+      {/* What she says, answer by answer. */}
+      {said && (
+        <div key={said.at} style={{ position: 'absolute', left: g.chip[0], top: g.chip[1], maxWidth: g.chip[2], padding: `${20 * u}px ${34 * u}px`, borderRadius: 44, background: 'rgba(8, 9, 10, 0.88)', boxShadow: SHADOW, fontFamily: SANS, fontSize: 32 * u, fontWeight: 500, lineHeight: 1.3, color: C.white, opacity: Math.min(1, heard * 2) * (1 - tw(t, said.until - 0.3, said.until - 0.05)), transformOrigin: '0 50%', transform: `scale(${(0.86 + 0.14 * heard).toFixed(4)})` }}>
+          “{said.text}”{said.yes && t >= f.confirmed && <span style={{ color: C.ok, marginLeft: 16 * u, fontWeight: 700, whiteSpace: 'nowrap' }}>✓ Confirmed</span>}
         </div>
       )}
       {/* In the tall film the form is right under her words: the glowing box says enough. */}
-      {target && !asked && shape === 'wide' && (
+      {target && said && !said.yes && shape === 'wide' && (
         <svg viewBox={`0 0 ${W} ${H}`} style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }}>
           {(['#15171a', C.lime] as const).map((stroke, i) => (
             <path key={stroke} d={`M ${start[0]} ${start[1]} C ${(start[0] + target[0]) / 2} ${start[1]}, ${(start[0] + target[0]) / 2} ${target[1]}, ${target[0]} ${target[1]}`} fill="none" stroke={stroke} strokeWidth={i ? 5 : 9} strokeLinecap="round" opacity={i ? 1 : 0.7} />

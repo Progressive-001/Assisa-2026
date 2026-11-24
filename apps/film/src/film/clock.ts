@@ -23,7 +23,7 @@ export const SCRIPT = {
   n8: 'By nine-fifteen, it’s with customer care: complete, and ready to review.',
   n9: 'She takes her ticket, and goes on with her day.',
   n10: 'When the bank has looked into it, they reach her.',
-  n11: 'Assisa. Say it. Don’t write it.',
+  n11: 'Assisa. You talk. We take it down.',
 } as const
 
 export type NarratorId = keyof typeof SCRIPT
@@ -59,7 +59,7 @@ export const WORDS = {
     yes: 'Yes, that’s correct',
   },
   form: { name: 'Kehinde Ogundeyi', account: '0123456789', amount: '₦50,000' },
-  tag: ['Say it', 'Don’t write it'],
+  tag: ['You talk', 'We take it down'],
 } as const
 
 export type SaidId = keyof typeof WORDS.said

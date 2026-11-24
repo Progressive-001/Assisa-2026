@@ -31,7 +31,7 @@ export function Screen({ words, level, t, status = 'Listening', sub = 'Say it in
       <div style={{ position: 'absolute', left: 140, top: 68 }}>
         <Bars level={level} t={t} />
       </div>
-      <div style={{ position: 'absolute', left: 44, top: 200, fontSize: 92, fontWeight: 700, letterSpacing: '-0.03em', color: C.white, whiteSpace: 'nowrap' }}>{words}</div>
+      <div style={{ position: 'absolute', left: 44, top: 200, fontSize: words.length > 14 ? Math.floor(712 / (words.length * 0.54)) : 92, fontWeight: 700, letterSpacing: '-0.03em', color: C.white, whiteSpace: 'nowrap' }}>{words}</div>
       <div style={{ position: 'absolute', left: 44, top: 330, fontSize: 34, color: C.fog }}>{sub}</div>
       <div style={{ position: 'absolute', left: 44, right: 44, bottom: 44, height: 84, borderRadius: 42, boxShadow: 'inset 0 0 0 3px rgba(228,242,34,0.6)', display: 'flex', alignItems: 'center', gap: 16, padding: '0 34px', fontSize: 32, fontWeight: 600, color: C.lime }}>
         <span style={{ width: 16, height: 16, borderRadius: 8, background: C.lime, opacity: 0.6 + 0.4 * Math.sin(t * 5) }} />

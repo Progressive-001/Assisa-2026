@@ -37,7 +37,7 @@ const LINES = [
   ['voice-n8', 'By nine-fifteen, it’s with customer care: complete, and ready to review.', 'en', 'clear and reassuring', NARRATOR, 'cedar'],
   ['voice-n9', 'She takes her ticket, and goes on with her day.', 'en', 'relieved and easy', NARRATOR, 'cedar'],
   ['voice-n10', 'When the bank has looked into it, they reach her.', 'en', 'calm and sure', NARRATOR, 'cedar'],
-  ['voice-n11', 'Assisa. Say it. Don’t write it.', 'en', 'warm and confident, each phrase its own beat', NARRATOR, 'cedar'],
+  ['voice-n11', 'Assisa. You talk. We take it down.', 'en', 'warm and confident, each phrase its own beat', NARRATOR, 'cedar'],
   // The second film, "Not enough hands" (the words are the same as SCRIPT in src/hands/hands.ts).
   ['voice-h1', 'Monday, nine-twelve. Forty people in the hall. Every desk is busy.', 'en', 'calm, setting the scene', NARRATOR, 'cedar'],
   ['voice-h2', 'Mama Kehinde closed her shop to be here.', 'en', 'gentle, with sympathy', NARRATOR, 'cedar'],
@@ -52,7 +52,7 @@ const LINES = [
   ['voice-h11', 'Amaka’s team receives each one complete, and ready to review.', 'en', 'clear and reassuring', NARRATOR, 'cedar'],
   ['voice-h12', 'Her hands are free for the answers.', 'en', 'warm, with quiet relief', NARRATOR, 'cedar'],
   ['voice-h13', 'They go on with their day. When the bank has looked into it, it reaches them.', 'en', 'relieved and easy, then calm and sure', NARRATOR, 'cedar'],
-  ['voice-h14', 'Assisa. Say it. Don’t write it.', 'en', 'warm and confident, each phrase its own beat', NARRATOR, 'cedar'],
+  ['voice-h14', 'Assisa. You talk. We take it down.', 'en', 'warm and confident, each phrase its own beat', NARRATOR, 'cedar'],
   // The third film, "Behind the glass" (the words are the same as SCRIPT in src/hands/glass.ts; it also uses voice-h7 and voice-h14).
   ['voice-g1', 'This is Amaka. Customer service, Ikoyi branch.', 'en', 'warm, introducing a colleague he respects', NARRATOR, 'cedar'],
   ['voice-g2', 'Monday, nine-twelve. Forty people. Every desk is busy.', 'en', 'calm, setting the scene', NARRATOR, 'cedar'],

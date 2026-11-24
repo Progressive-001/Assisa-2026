@@ -1,6 +1,6 @@
 # Assisa: the films
 
-"Say it, don't write it": Assisa's films, made in code with [Remotion](https://www.remotion.dev).
+"You talk. We take it down.": Assisa's films, made in code with [Remotion](https://www.remotion.dev).
 Every frame is drawn from the frame number alone, so a render is the same every time, and rendering
 runs on this computer.
 
@@ -43,7 +43,7 @@ so the film tells its story without sound.
 7. **9:15.** Her complaint is with customer care: complete, confirmed, ready to review. She is not
    called back to any queue. She takes her ticket and goes on with her day.
 8. **Later.** When the bank has looked into it, they reach her: a message on her phone.
-9. **The close.** Assisa's mark, and "Say it / Don't write it".
+9. **The close.** Assisa's mark, and "You talk / We take it down".
 
 What the film does not say: that her problem is solved on the spot. Assisa takes the queue, the
 form and the pen out of being heard, and hands the care team everything already collected.
