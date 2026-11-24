@@ -656,7 +656,7 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
   /** Forms wiped from the kiosk: off the tablet as soon as the server has them. */
   const wiped = useRef(new Set<string>())
 
-  const startKiosk = useCallback<Store['startKiosk']>(({ formId, language, choice, staff, met, values: given }) => {
+  const startKiosk = useCallback<Store['startKiosk']>(({ formId, language, choice, staff, met }) => {
     if (!session) return undefined
     const form = formById(formId)
     if (form === MISSING_FORM) return undefined
@@ -689,10 +689,7 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
     }
     // The customer already chose the form on the kiosk's screens: Assisa greets them and asks their name.
     own.current.add(id)
-    // Any made-up details the demo already has (a chosen situation) are on the form before her
-    // opening is worked out, so she greets them by name instead of asking for it.
-    const ready = given ? Object.entries(given).reduce((r, [key, value]) => withValue(r, key, value as never, 'Demo details'), blank) : blank
-    setRequests((all) => [speaking(language, () => applyTurn(ready, kioskStart(choice, form, met, ready.values))), ...all])
+    setRequests((all) => [speaking(language, () => applyTurn(blank, kioskStart(choice, form, met))), ...all])
     return id
   }, [session])
 

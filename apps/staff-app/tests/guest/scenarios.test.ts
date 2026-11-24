@@ -45,6 +45,8 @@ describe('demo situations', () => {
     expect(titleFor(SCENARIOS[0], 'en')).toBe(SCENARIOS[0].title)
   })
   it('every situation has the details Assisa asks for', () => {
-    for (const s of SCENARIOS) expect(s.details.map((d) => d.label)).toEqual(['Name', 'Phone', 'Account', 'Address'])
+    // Email too: she asks for one, and a made-up person's address must be ready to tap like the
+    // rest, or the visitor has to invent one themselves — the one thing these exist to avoid.
+    for (const s of SCENARIOS) expect(s.details.map((d) => d.label)).toEqual(['Name', 'Email', 'Phone', 'Account', 'Address'])
   })
 })

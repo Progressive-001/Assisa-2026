@@ -20,8 +20,9 @@ export type Scenario = {
   pidginLine: string
   /** Other words for it, when the visitor says their choice instead of tapping it. */
   words: string[]
-  /** Made-up details to use when Assisa asks. */
-  details: { label: 'Name' | 'Phone' | 'Account' | 'Address'; value: string }[]
+  /** Made-up details to use when Assisa asks, one at a time, each offered as a tap. Every question
+   *  the demo can ask about the person is here, so the visitor never has to invent anything. */
+  details: { label: 'Name' | 'Phone' | 'Account' | 'Address' | 'Email'; value: string }[]
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -37,6 +38,7 @@ export const SCENARIOS: Scenario[] = [
     words: ['transfer', 'sent', 'send', 'brother', 'arrive', 'reach', 'app'],
     details: [
       { label: 'Name', value: 'Kehinde Ogundeyi' },
+      { label: 'Email', value: 'kehinde.ogundeyi@example.com' },
       { label: 'Phone', value: '0803 123 4567' },
       { label: 'Account', value: '0123456789' },
       { label: 'Address', value: '12 Allen Avenue, Ikeja, Lagos' },
@@ -54,6 +56,7 @@ export const SCENARIOS: Scenario[] = [
     words: ['twice', 'double', 'charged', 'charge', 'supermarket', 'times'],
     details: [
       { label: 'Name', value: 'Adaeze Okafor' },
+      { label: 'Email', value: 'adaeze.okafor@example.com' },
       { label: 'Phone', value: '0809 555 0142' },
       { label: 'Account', value: '2034567891' },
       { label: 'Address', value: '7 Ogui Road, Enugu' },
@@ -71,6 +74,7 @@ export const SCENARIOS: Scenario[] = [
     words: ['atm', 'cash', 'machine', 'withdraw', 'withdrawal'],
     details: [
       { label: 'Name', value: 'Musa Bello' },
+      { label: 'Email', value: 'musa.bello@example.com' },
       { label: 'Phone', value: '0706 222 9090' },
       { label: 'Account', value: '3019283746' },
       { label: 'Address', value: '15 Ahmadu Bello Way, Kaduna' },
@@ -88,6 +92,7 @@ export const SCENARIOS: Scenario[] = [
     words: ['recognise', 'recognize', 'unknown', 'comot', 'commot', 'fraud', 'stolen', 'leave'],
     details: [
       { label: 'Name', value: 'Chinedu Eze' },
+      { label: 'Email', value: 'chinedu.eze@example.com' },
       { label: 'Phone', value: '0812 345 6789' },
       { label: 'Account', value: '4021938475' },
       { label: 'Address', value: '21 Aba Road, Port Harcourt' },

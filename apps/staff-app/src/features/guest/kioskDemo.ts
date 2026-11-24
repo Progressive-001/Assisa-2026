@@ -58,9 +58,9 @@ export function noteStep(demo: string, step: DemoStep) {
 export const newDemoId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : 'demo-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)
 
-export type Detail = { label: 'Name' | 'Phone' | 'Account' | 'Address'; value: string }
+export type Detail = { label: 'Name' | 'Phone' | 'Account' | 'Address' | 'Email'; value: string }
 /** The form field each made-up detail answers. */
-const DETAIL_FIELD: Record<Detail['label'], string> = { Name: 'customerName', Phone: 'phone', Account: 'accountNumber', Address: 'address' }
+const DETAIL_FIELD: Record<Detail['label'], string> = { Name: 'customerName', Phone: 'phone', Account: 'accountNumber', Address: 'address', Email: 'email' }
 
 /** The made-up detail Assisa is asking for now, to tap as the answer (a situation's, or the made-up
  *  person's on one of the bank's forms). */

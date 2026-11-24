@@ -42,10 +42,7 @@ function masked(def: FieldDef, value: string, full: string): string {
     return `${local.slice(0, keep)}${'•'.repeat(local.length - keep)}@${domain}`
   }
   if (def.kind === 'address') {
-    // The area and town, not the house and street. This is a public screen: where someone lives is
-    // not shown, so the house number and street are the part that goes. (It reads oddly for the
-    // demo's made-up addresses — "•••, Ikeja, Lagos" — but that is the policy working, and the
-    // details there are invented anyway.)
+    // The area and town, not the house and street.
     const parts = value.split(',').map((p) => p.trim()).filter(Boolean)
     return parts.length > 1 ? `•••, ${parts.slice(-2).join(', ')}` : '•••'
   }

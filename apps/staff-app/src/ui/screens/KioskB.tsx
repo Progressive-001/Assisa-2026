@@ -12,7 +12,7 @@ import { keepSpent } from '../../features/guest/spent'
 import { bankDone, bankNeed, cameForChoicesWithUpload, type BankNeed, demoFacts, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import type { OwnForm } from '../../features/guest/demoForms'
 import OwnFormUpload from '../molecules/OwnFormUpload'
-import { SCENARIOS, seedIdentity, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
+import { SCENARIOS, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
 import { exitUrl, SITE_URL } from '../../features/guest/site'
 import { useKioskDemo } from '../../features/guest/useKioskDemo'
 import { useFinishClock } from '../../features/kiosk/finishClock'
@@ -393,13 +393,11 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const begin = useCallback(
     (f: Workflow) => {
       const only = staffList.length === 1 ? staffList[0].name : undefined
-      // The demo has already been handed the made-up person, so she never asks who they are: the
-      // details go on the form as it starts, not after, so her very first line is written knowing
-      // the name (she greets them by it instead of asking for it — which she used to do, with the
-      // name already printed on the form beside her). Only for a chosen situation; "use my own
-      // words" still asks.
-      const seeded = demo && scenario ? seedIdentity(scenario) : undefined
-      const made = startKiosk({ formId: f.id, language: lang, choice: canListen ? 'voice-or-text' : 'text-touch', staff: only, met: true, ...(seeded ? { values: seeded } : {}) })
+      // The made-up person is NOT written onto the form up front. Assisa asks for each detail in
+      // turn, and the demo offers that person's answer to tap (DetailStrip): the visitor watches
+      // the form fill in, one question and one tap at a time, which is the thing worth showing. A
+      // form that arrives already full shows nothing being filled in.
+      const made = startKiosk({ formId: f.id, language: lang, choice: canListen ? 'voice-or-text' : 'text-touch', staff: only, met: true })
       if (made) setId(made)
     },
     [staffList, startKiosk, lang, demo, scenario, setValue],

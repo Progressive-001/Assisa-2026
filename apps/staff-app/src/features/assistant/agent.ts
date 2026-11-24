@@ -135,18 +135,7 @@ function afterChoice(choice: NoticeChoice): Pick<Turn, 'say' | 'phase'> {
  * herself on the screens — the opening no longer introduces her at all.
  * Who is attending to them is asked at the end.
  */
-export function kioskStart(choice: 'voice-or-text' | 'text-touch', form?: Workflow, _met = false, values: Values = {}): Turn {
-  // The demo hands the conversation a made-up person before it starts (features/guest/scenarios.ts),
-  // so her opening must not ask for that person's name. It did: she said "May I know your name?", the
-  // form already showed "Kehinde Ogundeyi", and the visitor was asked for something she had — the
-  // first thing they saw of the demo was it not noticing. With a name already on the form she greets
-  // them by it and goes straight to the first question the form still needs.
-  if (form && values.customerName?.value) {
-    // Greeted by the name already on the form, then the safety notice (it still applies: never a
-    // PIN, password or OTP), then the first question the form actually still needs.
-    const next = nextStep(values, form)
-    return { say: [L.niceToMeet({ to: to(values) }), L.kioskSafety, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback, notice: choice }
-  }
+export function kioskStart(choice: 'voice-or-text' | 'text-touch', _form?: Workflow, _met = false): Turn {
   return { say: [L.kioskHello(), L.kioskSafety, L.askName], phase: 'name', notice: choice }
 }
 
