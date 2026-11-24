@@ -47,14 +47,15 @@ export const demoPagePath = (formId: string, n: number) => `/api/demo/forms/${en
 /** How many questions Assisa asks on a form. */
 export const questionsIn = (form: Workflow) => askOrder(form).filter((k) => form.fields.find((f) => f.key === k)?.route !== 'staff-only').length
 
-/** The demo's limits for a form: the usual 5 minutes and 15 messages, and for a longer form enough
- *  to answer every question (never more than 30 messages, or 10 minutes). */
+/** The demo's limits for a form: the usual allowance of answers, and for a longer form of the
+ *  bank's own enough to answer every question (never more than 40). The time figure is only the
+ *  forgotten-tab backstop, so it is the same generous idle window for every form. */
 export function limitsFor(form: Workflow | undefined): { messages: number; ms: number } {
-  const usual = { messages: GUEST_LIMITS.messages, ms: GUEST_LIMITS.minutes * 60_000 }
+  const usual = { messages: GUEST_LIMITS.messages, ms: GUEST_LIMITS.idleMinutes * 60_000 }
   // The complaint is told as a story, not question by question: the usual limits.
   if (!form || isComplaint(form)) return usual
-  const messages = Math.min(30, Math.max(usual.messages, questionsIn(form) + 6))
-  return messages === usual.messages ? usual : { messages, ms: Math.min(10, Math.ceil(messages / 3)) * 60_000 }
+  const messages = Math.min(40, Math.max(usual.messages, questionsIn(form) + 6))
+  return messages === usual.messages ? usual : { messages, ms: usual.ms }
 }
 
 /** A made-up person for a form's questions: the name, phone and address to tap as answers. */

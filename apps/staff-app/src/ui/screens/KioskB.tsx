@@ -6,8 +6,9 @@ import { callName, partOfDay } from '../../features/assistant/agent'
 import { outcomeLine } from '../../features/case/caseWords'
 import { publishedForms } from '../../features/forms/formsApi'
 import type { DemoFacts } from '../../features/guest/feedback'
+import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
-import { bankDone, bankNeed, cameForChoices, type BankNeed, demoFacts, mmss, situationAt, situationChoices } from '../../features/guest/kioskDemo'
+import { bankDone, bankNeed, cameForChoices, type BankNeed, demoFacts, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import { SCENARIOS, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
 import { exitUrl, SITE_URL } from '../../features/guest/site'
 import { useKioskDemo } from '../../features/guest/useKioskDemo'
@@ -30,7 +31,6 @@ import { DetailsButton, DetailStrip, SituationCard } from '../molecules/DemoSitu
 import PointTag from '../atoms/PointTag'
 import KioskForm from '../molecules/KioskForm'
 import KioskRating from '../molecules/KioskRating'
-import KioskSound from '../molecules/KioskSound'
 import KioskMenu from '../molecules/KioskMenu'
 import KioskWelcomeArt from '../molecules/KioskWelcomeArt'
 import ChatPanel, { type Outbox } from '../organisms/ChatPanel'
@@ -691,7 +691,6 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     </div>
   )
 
-  const native = LANGS.find((l) => l.id === lang)?.native
 
   // The demo, under the conversation: the details to tap; then the turn to the bank's side; then the end.
   const facts: DemoFacts = demoFacts(request, scenario, lang, run.now, ownForm ? { name: ownForm.name, limits } : undefined)
@@ -714,29 +713,36 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     <div className={`kiosk kb${demo ? ' is-demo' : ''}`} onPointerDown={touch} onKeyDown={touch}>
       {stage !== 'bank' && (
         <header className="kiosk-bar kb-bar">
-          <span className="kiosk-mark" aria-hidden="true">A</span>
-          <span className="kiosk-bank">
-            <b>{demo ? 'Sandbox Bank' : session?.branch}</b>
-            <small>Assisa</small>
+          {/* Left: whose screen this is — the bank's name, and who is speaking for it. */}
+          <span className="kb-brand">
+            <span className="kiosk-mark" aria-hidden="true">A</span>
+            <span className="kiosk-bank">
+              <b>{demo ? 'Sandbox Bank' : session?.branch}</b>
+              <small>{demo ? 'Demo · Assisa helps you fill the form' : 'Assisa'}</small>
+            </span>
           </span>
-          {demo && <DemoClock msLeft={run.msLeft} limitMs={run.limitMs} messagesLeft={run.messagesLeft} started={!!run.startedAt && !run.finished} />}
+          {/* The demo's budget sits on its own, away from the bank's name: it is the one number a
+              visitor needs to understand before they start, so it gets its own space and a word. */}
+          {demo && <DemoClock messagesLeft={run.messagesLeft} started={!!run.startedAt && !run.finished} />}
           <span className="kb-right">
             {stage === 'welcome' && <Now />}
-            {stage !== 'welcome' && native && <span className="kiosk-lang">{native}</span>}
-            {stage !== 'welcome' && <KioskSound lang={lang} />}
-            {/* Which voice, and how she understands: there for the whole visit, the form included. */}
-            {stage !== 'welcome' && <KioskMenu lang={lang} sound={sound} />}
+            {/* Everything that is not the conversation is behind the three dots: the language, the
+                sound, her voice, and starting over. The bar is then two facts a visitor can read in
+                one glance — what this is, and how many demos are left — and one place to go. */}
+            {stage !== 'welcome' && (
+              <KioskMenu
+                lang={lang}
+                sound={sound}
+                sure={sure}
+                onLang={demo ? undefined : (l) => { setLang(l); setPoint(null) }}
+                onStartOver={stage === 'thread' ? startOver : undefined}
+              />
+            )}
             {stage === 'thread' && form && !wide && (
               <button type="button" className={`kb-tool kb-form-tool${pinned ? ' is-on' : ''}${point === 'form' ? ' is-pointed' : ''}`} aria-pressed={pinned} onClick={() => showForm((p) => !p)} title={T.kioskFormTip} data-tip={point === 'form' ? undefined : T.kioskFormTip}>
                 <Svg>{Icon.form}</Svg>
                 <span>{T.kioskFormButton}</span>
                 {point === 'form' && <PointTag text={T.pointTapHere} className="is-below" />}
-              </button>
-            )}
-            {stage === 'thread' && (
-              <button type="button" className={`kb-tool${sure ? ' is-sure' : ''}`} onClick={startOver} aria-label={sure ? T.kioskStartOverSure : T.kioskStartOver} data-tip={sure ? undefined : T.kioskStartOver}>
-                <Svg>{Icon.restart}</Svg>
-                <span>{sure ? T.kioskStartOverSure : T.kioskStartOver}</span>
               </button>
             )}
             {demo ? (
@@ -853,21 +859,60 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   )
 }
 
-/** The demo's own clock, beside the branch's name: "Demo", then the time left once they start. */
-function DemoClock({ msLeft, limitMs, messagesLeft, started }: { msLeft: number; limitMs: number; messagesLeft: number; started: boolean }) {
-  const ring = 2 * Math.PI * 15
-  const low = started && msLeft < 60000
-  const tip = started ? `${mmss(msLeft)} and ${messagesLeft} message${messagesLeft === 1 ? '' : 's'} left in the demo` : 'A demo of the branch kiosk, with made-up details'
+/**
+ * The demo's budget, beside the branch's name: "2 free demos", and a bar that shortens as they are
+ * spent.
+ *
+ * It is counted in demos, not messages or minutes, because that is what a visitor can picture: a
+ * demo is one full run through the conversation, and a full one measures 12 answers — so the
+ * allowance (`GUEST_LIMITS.messages`) is exactly two of them. It used to be a five-minute clock, which
+ * turned a slow reader into a failing one; and before this it counted answers, which is honest but
+ * meaningless to someone who has never used the demo.
+ */
+export function DemoClock({ messagesLeft, started }: { messagesLeft: number; started: boolean }) {
+  const total = GUEST_LIMITS.messages
+  const left = Math.max(0, Math.min(total, messagesLeft))
+  // One demo is half the allowance. Shown to the nearest half, and never rounded up to a demo they
+  // could not finish — but never shown as 0 while they still have answers, either: 0 means the demo
+  // is over, and it is not.
+  const perDemo = total / 2
+  const exact = left / perDemo
+  const demos = left === 0 ? 0 : Math.max(0.5, Math.round(exact * 2) / 2)
+  const whole = Math.floor(demos)
+  const half = demos % 1 !== 0
+  const low = started && demos <= 0.5
+  // A half on its own reads "½", not "0½".
+  const leftText = whole > 0 ? `${whole}${half ? '½' : ''}` : half ? '½' : '0'
+  const tip = started
+    ? `${leftText} of 2 demos left — that is ${left} answer${left === 1 ? '' : 's'}, a full demo is ${FULL_DEMO_MESSAGES}`
+    : 'A demo of the branch kiosk, with made-up details. Two full demos to try.'
+  const done = started && left === 0
   return (
-    <span className={`kd-pill${low ? ' is-low' : ''}`} role="timer" aria-label={tip} data-tip={tip}>
-      {started && (
-        <svg viewBox="0 0 36 36" aria-hidden="true">
-          <circle cx="18" cy="18" r="15" className="kd-ring-track" />
-          <circle cx="18" cy="18" r="15" className="kd-ring" strokeDasharray={ring} strokeDashoffset={ring * (1 - msLeft / limitMs)} />
-        </svg>
+    <span
+      className={`kd-pill${started ? ' is-started' : ''}${low ? ' is-low' : ''}${done ? ' is-done' : ''}`}
+      aria-label={tip}
+      data-tip={tip}
+      role="status"
+      aria-live="polite"
+    >
+      <span className="kd-pill-dot" aria-hidden="true" />
+      {/* Before and after they start, the plainest sentence wins: "2 free demos", "1 of 2 left". */}
+      {started ? (
+        <>
+          <span className="kd-pill-count" aria-hidden="true">
+            <b>{leftText}</b>
+            <span className="kd-pill-of">of 2 left</span>
+          </span>
+          <span className="kd-pill-bar" aria-hidden="true">
+            <i style={{ width: `${(left / total) * 100}%` }} />
+          </span>
+        </>
+      ) : (
+        <span className="kd-pill-count" aria-hidden="true">
+          <b>2</b>
+          <span className="kd-pill-of">free demos</span>
+        </span>
       )}
-      <b>Demo</b>
-      {started && <span aria-hidden="true">{mmss(msLeft)}</span>}
     </span>
   )
 }

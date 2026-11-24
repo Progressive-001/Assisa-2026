@@ -1175,12 +1175,6 @@ button.kb-me:hover .kb-chg {
   }
 }
 
-@media (max-width: 480px) {
-  .kb-bar .kiosk-lang {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .kb *,
   .kb *::before,
@@ -1204,67 +1198,233 @@ button.kb-me:hover .kb-chg {
 .kb-menu-dots {
   padding: 0 10px;
 }
+/* The kiosk's bar keeps one control: the three dots, square, because there is nothing else left to
+   sit beside it. Everything in it is a menu, so the button should look like one. */
+.kb-bar .kb-right .kb-menu-dots {
+  width: 48px;
+  padding: 0;
+  justify-content: center;
+}
 .kb-menu-dots svg {
   /* Three dots, stacked: the circles are drawn in a 24-square, so the box must stay square-ish or
      they shrink to nothing (a 4px-wide box made them sub-pixel, and the button read as a blob). */
   width: 20px;
   height: 20px;
 }
+/* The menu, as a card rather than a list.
+   It was a stack of label/value/action rows with air between them: three sections of small caps,
+   six lines of text, and "Start over" cut off at the foot. A visitor standing at the kiosk reads two
+   things off it at most — is the sound on, whose voice is this — so it is now three setting rows
+   (icon, what it is, what it is set to) with one honest action at the door. */
 .kb-menu {
   position: absolute;
   z-index: 20;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   right: 0;
-  width: min(300px, calc(100vw - 32px));
-  padding: 10px;
-  border-radius: 14px;
+  width: min(340px, calc(100vw - 24px));
+  padding: 6px 6px 8px;
+  border-radius: 18px;
   background: #fff;
   color: var(--cust-text);
-  box-shadow: 0 0 0 1.5px var(--cust-border), 0 18px 40px -12px rgba(16, 20, 24, 0.35);
+  box-shadow: 0 0 0 1px var(--cust-border), 0 2px 6px -2px rgb(16 20 24 / 12%), 0 24px 48px -18px rgb(16 20 24 / 38%);
   text-align: left;
+  /* A short screen (a landscape tablet, a phone held sideways): the card scrolls rather than
+     running off the bottom, which is how "Start over" got cut off. */
+  max-height: min(70dvh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   animation: kbMenuIn 160ms ease both;
 }
 @keyframes kbMenuIn {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-6px) scale(0.98);
   }
 }
-.kb-menu-k {
-  margin: 8px 4px 4px;
+.kb-menu-title {
+  margin: 8px 12px 7px;
   font-family: var(--font-mono);
   font-size: 11px;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--cust-text-secondary);
 }
-.kb-menu-k:first-child {
-  margin-top: 2px;
-}
-.kb-menu-row {
+/* One setting: icon, what it is, what it is set to, and (where tapping goes somewhere) what
+   tapping does. The whole row is the target. */
+.kb-set {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  align-items: center;
+  gap: 11px;
   width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
+  min-height: 58px;
+  padding: 9px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background 120ms ease;
 }
-.kb-menu-row:hover,
-.kb-menu-row:focus-visible {
+.kb-set + .kb-set {
+  margin-top: 1px;
+}
+.kb-set:hover,
+.kb-set:focus-visible {
   background: var(--cust-canvas);
 }
-.kb-menu-row small {
+.kb-set-icon {
+  display: grid;
+  place-items: center;
   flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--kb-teal-soft);
+  color: var(--kb-teal-deep);
+}
+.kb-set-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.kb-set-body {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+/* The label is the quiet half; the value is the answer, and is what a visitor scans for. */
+.kb-set-body small {
   font-size: 12px;
+  letter-spacing: 0.01em;
   color: var(--cust-text-secondary);
+}
+.kb-set-body span {
+  font-size: 15.5px;
+  font-weight: 550;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kb-set-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 5px 6px 5px 9px;
+  border-radius: 99px;
+  background: var(--cust-surface);
+  font-size: 12.5px;
+  color: var(--cust-text-secondary);
+}
+.kb-set-go svg {
+  width: 15px;
+  height: 15px;
+  opacity: 0.65;
+}
+.kb-set:hover .kb-set-go,
+.kb-set:focus-visible .kb-set-go {
+  background: #fff;
+  color: var(--cust-text);
+  box-shadow: 0 0 0 1px var(--cust-border);
+}
+/* The sound: a switch, because it is one. */
+.kb-switch {
+  flex: none;
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--kb-ink) 16%, #fff);
+  transition: background 160ms ease;
+}
+.kb-switch i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(16 20 24 / 35%);
+  transition: translate 160ms ease;
+}
+.kb-set.is-on .kb-switch {
+  background: var(--kb-teal);
+}
+.kb-set.is-on .kb-switch i {
+  translate: 18px 0;
+}
+.kb-set.is-on .kb-set-icon {
+  background: var(--kb-teal);
+  color: #fff;
+}
+/* The language: two choices, so a segmented pair rather than two more full-width rows. */
+.kb-menu-k {
+  margin: 12px 12px 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--cust-text-secondary);
+}
+.kb-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin: 0 10px 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--cust-surface);
+}
+.kb-seg-btn {
+  min-height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--cust-text-secondary);
+  font: inherit;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+.kb-seg-btn.is-on {
+  background: #fff;
+  color: var(--cust-text);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(16 20 24 / 14%);
+}
+/* "Start over" at the door: under a rule, in the quiet colour, because it is the one thing here
+   that throws work away. */
+.kb-set.is-start {
+  margin-top: 6px;
+  border-top: 1px solid var(--cust-border);
+  border-radius: 0 0 12px 12px;
+  padding-top: 13px;
+}
+.kb-set.is-start .kb-set-icon {
+  background: var(--cust-surface);
+  color: var(--cust-text-secondary);
+}
+.kb-set.is-start .kb-set-body span {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--cust-text-secondary);
+}
+.kb-set.is-sure,
+.kb-set.is-sure:hover,
+.kb-set.is-sure:focus-visible {
+  background: #fff4d6;
+}
+.kb-set.is-sure .kb-set-icon {
+  background: #ffe7a8;
+  color: #5b3d00;
+}
+.kb-set.is-sure .kb-set-body span {
+  color: #5b3d00;
+  font-weight: 600;
 }
 /* The wrap has to be the anchor the menu hangs from. */
 .kb-right {
