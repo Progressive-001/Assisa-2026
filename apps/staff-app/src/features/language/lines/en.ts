@@ -325,6 +325,8 @@ export const EN = {
   /** At the kiosk before the ID check: no account details, only that the work is under way. */
   caseKioskCalm: 'I’m looking into this now. The staff member at the desk will have it ready for you.',
   caseKioskReady: 'Ready for the staff member at the desk.',
+  /** Done here, by Assisa: nothing is waiting for a person. */
+  caseKioskDone: 'Done — nothing is waiting for you at the desk.',
   /** Each check, while it runs, once done, and when it found something wrong. */
   caseSteps: {
     account: { checking: 'Finding your account', done: 'Found your account', problem: 'Couldn’t find this account' },
@@ -397,6 +399,10 @@ export const EN = {
   /** At the kiosk, before the ID check: nothing about the account, only that it's ready. */
   caseSayAtDesk: (v: { to: string }) => `I’ve looked into it${v.to}. Your case will be ready for the staff member at the desk.`,
   caseSayAtDeskNow: (v: { to: string }) => `I’ve looked into it${v.to}. Please go to the desk now: a staff member needs to make your card safe straight away.`,
+  /** At the kiosk before the ID check, when the work is already done: what she did, no queue, and no
+   *  details of the account — only that it is safe. The debt to the desk is the ID check, not the work. */
+  caseSaySafeNow: (v: { to: string }) =>
+    `I’ve looked into it${v.to}, and it’s done. To keep your money safe, I’ve blocked the card that was used, so nobody can spend on it again. The fraud team will look into the money, and you’ll hear from them. The desk only needs your ID to check it was you — nothing else is waiting.`,
 
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
   /** The start at the kiosk: the customer chose the form on its screens. Short on purpose: a

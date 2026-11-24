@@ -297,6 +297,7 @@ export const PCM: typeof EN = {
   caseSub: 'I dey check the bank systems, one step at a time.',
   caseKioskCalm: 'I dey check this matter now. The staff for the desk go get am ready for you.',
   caseKioskReady: 'E don ready for the staff for the desk.',
+  caseKioskDone: 'E don finish — nothing no dey wait for you for desk.',
   caseSteps: {
     account: { checking: 'I dey find your account', done: 'I don find your account', problem: 'I no see this account' },
     statement: { checking: 'I dey find the transaction for your statement', done: 'I don find the transaction', problem: 'I no see am for your statement' },
@@ -357,6 +358,8 @@ export const PCM: typeof EN = {
   caseSayAtDesk: (v) => `I don check am${v.to}. Your case go dey ready for the staff for the desk.`,
   caseSayAtDeskNow: (v) => `I don check am${v.to}. Abeg, go the desk now now. The staff need to make your card safe, sharp sharp.`,
 
+  caseSaySafeNow: (v) =>
+    `I don check am${v.to}, e don finish. So nobody go fit use am again, I don block the card wey dem use. The fraud team go look into the money, and dem go let you know. Na only your ID the desk need, to check say na you — nothing else dey wait.`,
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
   kioskHello: () => 'Just talk to me, I go fill your form.',
   kioskSafety: 'No tell me your PIN, password or OTP at all. The staff for the desk go check your ID after.',
