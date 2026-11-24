@@ -8,6 +8,7 @@ import { publishedForms } from '../../features/forms/formsApi'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
+import { keepSpent } from '../../features/guest/spent'
 import { bankDone, bankNeed, cameForChoices, type BankNeed, demoFacts, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import { SCENARIOS, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
 import { exitUrl, SITE_URL } from '../../features/guest/site'
@@ -450,8 +451,13 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   }, [sure])
   const startOver = () => {
     if (!sure) return setSure(true)
-    // The demo: a fresh visit (its own id and counts).
-    if (demo) return cleanSlate(id)
+    // The demo: the conversation starts again, but the demos they already spent stay spent. Starting
+    // over is not a second allowance — otherwise the pill's number means nothing, because the way to
+    // get it back would be two taps away.
+    if (demo) {
+      keepSpent()
+      return cleanSlate(id)
+    }
     if (id) wipe(id)
     reset()
   }
