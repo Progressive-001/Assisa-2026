@@ -432,6 +432,9 @@ export const EN = {
   kioskAnyoneTitle: 'Anyone available',
   kioskAnyoneSub: 'The first free staff member',
   kioskForm: 'What did you come for?',
+  /** Said after it, in the demo: the drop box is easy to miss, so she names it herself. */
+  demoOwnFormSaid: 'Or, if you have a form of your own, you can upload it here and I’ll fill it in with you.',
+  demoOwnFormSaidShort: 'You can also upload your own form here.',
   kioskFormSub: 'Choose one. You can ask for anything else at the desk.',
   kioskReference: 'Your reference number',
   kioskGoTo: 'Please go to',
@@ -530,6 +533,7 @@ export const EN = {
   demoFormExample: (v: { questions: number }) => `Example form · ${v.questions} questions`,
   /** The demo's upload box: a visitor tries their own document. */
   demoOwnFormTitle: 'Upload your own form',
+  demoOwnFormChoose: 'Choose a file',
   demoOwnFormSub: 'Any blank form. See it filled in by talking.',
   demoOwnFormBusy: 'Reading your form…',
   demoOwnFormTooBig: 'Files up to 4 MB each: a PDF, a Word document, or photos of the pages.',

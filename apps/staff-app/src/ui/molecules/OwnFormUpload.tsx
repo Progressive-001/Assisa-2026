@@ -18,7 +18,7 @@ import { OwnFormError, readOwnForm, type OwnForm } from '../../features/guest/de
 const STEPS = ['Opening your form', 'Finding the lines, boxes and tick squares', 'Working out each question', 'Ready']
 const MAX_BYTES = 4 * 1024 * 1024
 
-export default function OwnFormUpload({ lang, onRead, onSkip }: { lang: Language; onRead: (own: OwnForm) => void; onSkip: () => void }) {
+export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang: Language; open?: number; onRead: (own: OwnForm) => void; onSkip: () => void }) {
   const T = linesFor(lang)
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
@@ -31,6 +31,11 @@ export default function OwnFormUpload({ lang, onRead, onSkip }: { lang: Language
     warmUp()
     return () => void closeReader()
   }, [])
+
+  // Asked for by name (spoken, or tapped elsewhere): open the chooser.
+  useEffect(() => {
+    if (open > 0) input.current?.click()
+  }, [open])
 
   const upload = async (chosen: File[]) => {
     if (busy || !chosen.length) return
@@ -92,15 +97,26 @@ export default function OwnFormUpload({ lang, onRead, onSkip }: { lang: Language
       onDragLeave={() => setOver(false)}
       onDrop={dropped}
     >
-      <button type="button" className="kdo-open" onClick={() => input.current?.click()}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="currentColor" d="M12 3 7 8h3v6h4V8h3l-5-5ZM5 15v4h14v-4h2v6H3v-6h2Z" />
-        </svg>
-        <span>
+      <div className="kdo-head">
+        <span className="kdo-plate" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path fill="currentColor" d="M12 3 7 8h3v6h4V8h3l-5-5ZM5 15v4h14v-4h2v6H3v-6h2Z" />
+          </svg>
+        </span>
+        <span className="kdo-text">
           <b>{T.demoOwnFormTitle}</b>
           <small>{T.demoOwnFormSub}</small>
         </span>
-      </button>
+      </div>
+      <div className="kdo-foot">
+        <button type="button" className="kdo-open" onClick={() => input.current?.click()}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M12 3 7 8h3v6h4V8h3l-5-5ZM5 15v4h14v-4h2v6H3v-6h2Z" />
+          </svg>
+          <span>{T.demoOwnFormChoose}</span>
+        </button>
+        <p className="kdo-hint">{T.demoOwnFormTooBig}</p>
+      </div>
       <input
         ref={input}
         type="file"
@@ -113,7 +129,6 @@ export default function OwnFormUpload({ lang, onRead, onSkip }: { lang: Language
           void upload(chosen)
         }}
       />
-      <p className="kdo-hint">{T.demoOwnFormTooBig}</p>
       {error && (
         <p className="kdo-error" role="alert">
           {spent ? T.demoOwnFormSpent : error}

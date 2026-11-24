@@ -18,8 +18,18 @@ const USUAL: DemoLimits = { messages: GUEST_LIMITS.messages, ms: DEMO_LIMIT_MS }
 
 /** The demo's first question, what they came for: a money problem, or one of the bank's own forms
  *  (by its name). As the kiosk shows them, says them, and hears them. */
+/** Words for "upload my own form": what a visitor would say, so the box can be asked for by voice
+ *  as well as tapped. */
+export const OWN_FORM_WORDS = ['upload', 'own', 'document', 'paper', 'scan', 'attach']
+
 export function cameForChoices(lang: Language, forms: Workflow[] = []): Spoken[] {
   return [{ label: linesFor(lang).demoMoneyTitle, words: COMPLAINT_WORDS }, ...forms.map((f) => ({ label: f.name, words: [] }))]
+}
+
+/** The same choices, with the demo's upload box as the last one: so "upload my own form" spoken
+ *  opens it, rather than falling through to "Sorry, I didn't catch that". */
+export function cameForChoicesWithUpload(lang: Language, forms: Workflow[] = []): Spoken[] {
+  return [...cameForChoices(lang, forms), { label: linesFor(lang).demoOwnFormTitle, words: OWN_FORM_WORDS }]
 }
 
 /** Its second, for a money problem: the four situations, then "Use my own words". */

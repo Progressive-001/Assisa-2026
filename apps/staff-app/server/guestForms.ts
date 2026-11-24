@@ -133,9 +133,22 @@ export async function handleGuestForm(deps: GuestFormsDeps, req: IncomingMessage
     })
   }
 
+  // No key: the demo can't read a visitor's own form. That is a fact about the deployment, not
+  // something a visitor can act on — the staff console's own message names an env file, which must
+  // never reach someone trying the demo. They get a sentence in their own terms, and the example
+  // form is still there to try.
+  if (!deps.key && !deps.mock) {
+    console.info('[forms] demo upload needs OPENAI_API_KEY: refusing, with a visitor-facing line')
+    return json(res, 503, { error: 'Reading your own form isn’t switched on in this demo just now. The example form works, and I can still help you with a money problem.' })
+  }
+
   const id = `demo-form-${randomBytes(5).toString('hex')}`
   const read = await readForm({ key: deps.key, model: deps.model, mock: deps.mock, files: checked.files, id })
-  if (!read.ok) return json(res, read.status, { error: read.error })
+  if (!read.ok) {
+    // Anything else the reader says is a developer's line too: the visitor gets plain words.
+    const visitorFacing = /too large|Word document|couldn’t be opened/i.test(read.error)
+    return json(res, read.status, { error: visitorFacing ? read.error : 'The form couldn’t be read just now. Please try again, or try the example form.' })
+  }
   if (!read.reading.ok) return json(res, 422, { error: 'Assisa couldn’t find the form’s questions.', problems: read.reading.problems })
 
   const entry: GuestForm = {
