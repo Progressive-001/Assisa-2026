@@ -454,6 +454,7 @@ export const EN = {
   kioskMenuLanguage: 'Language',
   kioskMenuNow: 'On now',
   kioskMenuBar: 'Menu',
+  kioskMenuStartOverHint: 'Clear this and start again',
   kioskMenuBarTip: 'Language, sound, and starting over',
   kioskBackToChat: 'Back to Assisa',
   kioskYourForm: 'Your form',

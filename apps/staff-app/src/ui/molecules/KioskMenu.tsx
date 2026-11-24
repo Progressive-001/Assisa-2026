@@ -129,49 +129,74 @@ export function Panel({ lang, sound, sure, voiceName, understood, onLang, onStar
   const T = linesFor(lang)
   return (
     <div className="kb-menu" role="menu" aria-label={T.kioskMenuBar}>
-      <p className="kb-menu-k">{T.kioskMenuVoice}</p>
-      <button type="button" className="kb-menu-row" role="menuitem" onClick={onPick}>
-        <span>{voiceName}</span>
-        <small>{T.kioskMenuChange}</small>
+      {/* A card, not a list: each setting is one line of "what it is" and "what it is set to",
+          with the whole line the thing you tap. Three settings, three lines — a visitor does not
+          have to read a menu to find out that her voice is OpenAI. */}
+      <p className="kb-menu-title">{T.kioskMenuBar}</p>
+
+      <button type="button" className="kb-set" role="menuitem" onClick={onPick}>
+        <span className="kb-set-icon" aria-hidden="true">
+          {Icon.voice}
+        </span>
+        <span className="kb-set-body">
+          <small>{T.kioskMenuVoice}</small>
+          <span>{voiceName}</span>
+        </span>
+        <Chevron text={T.kioskMenuChange} />
       </button>
 
-      <p className="kb-menu-k">{T.kioskMenuUnderstand}</p>
-      <button type="button" className="kb-menu-row" role="menuitem" onClick={onPick}>
-        <span>{understood}</span>
-        <small>{T.kioskMenuChange}</small>
+      <button type="button" className="kb-set" role="menuitem" onClick={onPick}>
+        <span className="kb-set-icon" aria-hidden="true">
+          {Icon.understand}
+        </span>
+        <span className="kb-set-body">
+          <small>{T.kioskMenuUnderstand}</small>
+          <span>{understood}</span>
+        </span>
+        <Chevron text={T.kioskMenuChange} />
       </button>
 
-      <p className="kb-menu-k">{T.kioskMenuSound}</p>
+      {/* The sound is a switch, not a page: it says what it is set to, and flipping it is the
+          whole interaction. */}
       <button
         type="button"
-        className="kb-menu-row"
+        className={`kb-set is-switch${sound ? ' is-on' : ''}`}
         role="menuitemcheckbox"
         aria-checked={sound}
         onClick={() => setVoiceSettings({ sound: !sound })}
       >
-        <span>{sound ? T.kioskSoundOn : T.kioskSoundOff}</span>
-        <small>{sound ? T.kioskMenuSoundOnHint : T.kioskMenuSoundOffHint}</small>
+        <span className="kb-set-icon" aria-hidden="true">
+          {sound ? Icon.sound : Icon.mute}
+        </span>
+        <span className="kb-set-body">
+          <small>{T.kioskMenuSound}</small>
+          <span>{sound ? T.kioskSoundOn : T.kioskSoundOff}</span>
+        </span>
+        <span className="kb-switch" aria-hidden="true">
+          <i />
+        </span>
       </button>
 
       {onLang && (
         <>
           <p className="kb-menu-k">{T.kioskMenuLanguage}</p>
-          {LANGS.map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              className={`kb-menu-row${lang === l.id ? ' is-on' : ''}`}
-              role="menuitemradio"
-              aria-checked={lang === l.id}
-              onClick={() => {
-                onClose()
-                onLang(l.id)
-              }}
-            >
-              <span>{l.native}</span>
-              {lang === l.id && <small>{T.kioskMenuNow}</small>}
-            </button>
-          ))}
+          <div className="kb-seg" role="group" aria-label={T.kioskMenuLanguage}>
+            {LANGS.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                className={`kb-seg-btn${lang === l.id ? ' is-on' : ''}`}
+                role="menuitemradio"
+                aria-checked={lang === l.id}
+                onClick={() => {
+                  onClose()
+                  onLang(l.id)
+                }}
+              >
+                {l.native}
+              </button>
+            ))}
+          </div>
         </>
       )}
 
@@ -180,16 +205,63 @@ export function Panel({ lang, sound, sure, voiceName, understood, onLang, onStar
       {onStartOver && (
         <button
           type="button"
-          className={`kb-menu-row is-start${sure ? ' is-sure' : ''}`}
+          className={`kb-set is-start${sure ? ' is-sure' : ''}`}
           role="menuitem"
           onClick={() => {
             if (sure) onClose()
             onStartOver()
           }}
         >
-          <span>{sure ? T.kioskStartOverSure : T.kioskStartOver}</span>
+          <span className="kb-set-icon" aria-hidden="true">
+            {Icon.restart}
+          </span>
+          <span className="kb-set-body">
+            <span>{sure ? T.kioskStartOverSure : T.kioskStartOver}</span>
+            {!sure && <small>{T.kioskMenuStartOverHint}</small>}
+          </span>
         </button>
       )}
     </div>
+  )
+}
+
+/** The icons the card draws itself: it is a menu, not another icon set. */
+const Icon = {
+  voice: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M12 2a3.5 3.5 0 0 0-3.5 3.5v6a3.5 3.5 0 0 0 7 0v-6A3.5 3.5 0 0 0 12 2Zm5.5 9.5a5.5 5.5 0 0 1-11 0H4.5a7.5 7.5 0 0 0 6.5 7.4V22h2v-3.1a7.5 7.5 0 0 0 6.5-7.4h-2Z" />
+    </svg>
+  ),
+  understand: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M12 3a7 7 0 0 0-4 12.7V19a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-3.3A7 7 0 0 0 12 3Zm-2 8.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm4 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3ZM9.5 14.5a3.5 3.5 0 0 0 5 0l-1.3-1.4a1.6 1.6 0 0 1-2.4 0l-1.3 1.4Z" />
+    </svg>
+  ),
+  sound: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4ZM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6Z" />
+    </svg>
+  ),
+  mute: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3Zm13.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4-2.7-2.7Z" />
+    </svg>
+  ),
+  restart: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8Z" />
+    </svg>
+  ),
+}
+
+/** The "Change ›" end of a setting: a word for what tapping does, and where it goes. */
+function Chevron({ text }: { text: string }) {
+  return (
+    <span className="kb-set-go" aria-hidden="true">
+      {text}
+      <svg viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" />
+      </svg>
+    </span>
   )
 }

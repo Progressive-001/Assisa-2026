@@ -405,6 +405,7 @@ export const PCM: typeof EN = {
   kioskMenuLanguage: 'Language',
   kioskMenuNow: 'Na im dey on',
   kioskMenuBar: 'Menu',
+  kioskMenuStartOverHint: 'Clear am, start again',
   kioskMenuBarTip: 'Language, sound, and how to start again',
   kioskBackToChat: 'Go back to Assisa',
   kioskYourForm: 'Your form',

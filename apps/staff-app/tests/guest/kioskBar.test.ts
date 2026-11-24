@@ -51,12 +51,17 @@ describe('the kiosk menu', () => {
     expect(withLang).toContain('English')
     expect(withLang).toContain('Pidgin')
     expect(withLang).toContain('role="menuitemradio"')
+    // Two choices, side by side, with the one on now marked — not a third full-width row.
+    expect(withLang).toContain('kb-seg')
+    expect(withLang).toContain('is-on')
   })
 
   it('puts starting over at the foot of the menu, asking twice', () => {
     const once = panel({ onStartOver: () => {} })
     expect(once).toContain(linesFor('en').kioskStartOver)
-    expect(once).toContain('kb-menu-row is-start')
+    expect(once).toContain('kb-set is-start')
+    // …and says what it will do before it is tapped, not only after.
+    expect(once).toContain(linesFor('en').kioskMenuStartOverHint)
     expect(once).not.toContain('is-sure')
     // The second tap says what it will do, and looks like a question rather than a choice.
     expect(panel({ onStartOver: () => {}, sure: true })).toContain('is-sure')
