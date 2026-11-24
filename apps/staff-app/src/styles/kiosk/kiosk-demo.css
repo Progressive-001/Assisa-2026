@@ -77,12 +77,12 @@
   height: 8px;
   flex: none;
   border-radius: 50%;
-  background: var(--kb-teal);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kb-teal) 18%, transparent);
+  background: var(--cust-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cust-primary) 26%, transparent);
 }
 .kd-pill.is-low .kd-pill-dot {
-  background: #c98a00;
-  box-shadow: 0 0 0 3px #c98a0030;
+  background: var(--color-amber);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-amber) 20%, transparent);
 }
 .kd-pill.is-done .kd-pill-dot {
   background: var(--cust-text-secondary);
@@ -115,16 +115,17 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--kb-teal);
+  background: var(--cust-primary);
   transition: width 400ms ease;
 }
-/* Nearly spent: warm amber, never red — nothing has gone wrong, they simply have one more go. */
+/* Nearly spent: the system's amber ("needs attention"), never red — nothing has gone wrong, they
+   simply have one more go. */
 .kd-pill.is-low {
-  border-color: #e0b877;
-  background: #fffaf0;
+  border-color: color-mix(in srgb, var(--color-amber) 55%, var(--cust-border));
+  background: color-mix(in srgb, var(--color-amber) 8%, #fff);
 }
 .kd-pill.is-low .kd-pill-bar i {
-  background: #c98a00;
+  background: var(--color-amber);
 }
 .kd-pill.is-done {
   border-color: var(--cust-border);
@@ -189,7 +190,7 @@ a.kb-tool {
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.02em;
-  color: var(--kb-teal-deep);
+  color: var(--cust-text);
 }
 .kb-tile.kd-own {
   grid-column: 1 / -1;
@@ -206,6 +207,174 @@ a.kb-tool {
 }
 
 /* The bank's own forms (the ones staff uploaded), under the situations */
+
+/* "Upload your own form": a visitor brings their own document and sees it filled in by talking.
+   Full width under the tiles, and built only from the design system's own tokens, so it sits in the
+   same family as the tiles above it:
+
+   - the icon plate is the tiles' own glyph — ink square, acid-lime mark (design-system/tokens.css:
+     acid-lime is the ONLY primary-action colour, and it never appears as a large fill);
+   - the button is the lime primary action, dark text on top, as `.kb-start` is;
+   - "done" ticks are pulse-green, the system's verified colour — not the kiosk's decorative teal,
+     which is a different thing from the system's signal-teal and was never meant to carry state;
+   - everything neutral is the customer surface, border and text tokens.
+
+   (First drawn in the kiosk's own teal; corrected 24 Nov 2026 to follow the brand.) */
+.kdo {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 2px solid var(--cust-border);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--cust-surface) 60%, #fff);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--kb-ink) 6%, transparent);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+/* Dropping a file on it: plainly the place it will land. Solid ink, not a second colour. */
+.kdo.is-over {
+  border-color: var(--kb-ink);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--cust-primary) 10%, #fff);
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--kb-ink) 45%, transparent);
+  transform: translateY(-1px);
+}
+.kdo-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+/* The tile glyph, at the tile's size: ink square, lime mark. */
+.kdo-plate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--kb-ink);
+  color: var(--cust-primary);
+}
+.kdo-plate svg {
+  width: 28px;
+  height: 28px;
+}
+.kdo-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.kdo-text b {
+  font-size: 17px;
+  font-weight: 590;
+  letter-spacing: -0.01em;
+  color: var(--cust-text);
+}
+.kdo-text small {
+  font-size: 14px;
+  color: var(--cust-text-secondary);
+}
+/* The primary action: lime, dark text, exactly as `.kb-start`. The only solid colour on the screen,
+   so the eye lands on it. */
+.kdo-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cust-primary);
+  color: var(--cust-primary-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--cust-primary) 80%, #4a5200);
+  transition: filter 140ms ease, transform 140ms ease;
+}
+.kdo-open:hover {
+  filter: brightness(0.97);
+}
+.kdo-open:active {
+  transform: translateY(1px);
+}
+/* On light, the focus ring is the system's, never lime alone. */
+.kdo-open:focus-visible {
+  outline: 3px solid var(--cust-focus);
+  outline-offset: 3px;
+}
+.kdo-open svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+}
+.kdo-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.kdo-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--cust-text-secondary);
+}
+.kdo-error {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 590;
+  /* The system's error colour as text on light (themes.css --ink-red), not a made-up brown. */
+  color: var(--ink-red);
+}
+.kdo-back {
+  padding: 8px 14px;
+  border: 1px solid var(--cust-border);
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  color: var(--cust-text);
+  cursor: pointer;
+}
+/* While it is being read: the four steps, so a slow reading is plainly working, not stuck. */
+.kdo-busy {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  padding: 18px;
+  border: 2px solid var(--cust-border);
+  border-radius: 20px;
+  background: var(--cust-canvas);
+}
+.kdo-busy b {
+  font-weight: 590;
+  color: var(--cust-text);
+}
+.kdo-name {
+  font-size: 14px;
+  color: var(--cust-text-secondary);
+  overflow-wrap: anywhere;
+}
+.kdo-steps {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--cust-text-secondary);
+}
+.kdo-steps li.is-now {
+  color: var(--cust-text);
+  font-weight: 590;
+}
+/* Done: the system's verified green. */
+.kdo-steps li.is-done {
+  color: var(--color-pulse-green);
+}
+.kdo-steps li.is-done::before {
+  content: '✓ ';
+}
 
 /* The welcome: the speaker that says Assisa's hello (again). Its sign alone, with its name on hover. */
 .kd-hear {
@@ -233,7 +402,7 @@ a.kb-tool {
   border-color: var(--kb-ink);
 }
 .kd-hear:focus-visible {
-  outline: 3px solid var(--kb-teal-deep);
+  outline: 3px solid var(--cust-focus);
   outline-offset: 3px;
 }
 .kb-wvoice.is-speaking .kd-hear {
@@ -311,7 +480,7 @@ a.kb-tool {
   color: var(--cust-text-secondary);
 }
 .kd-card-k span {
-  color: var(--kb-teal-deep);
+  color: var(--cust-text-secondary);
   font-size: 13px;
   letter-spacing: 0;
 }
@@ -372,14 +541,14 @@ a.kb-tool {
   min-height: 56px;
   padding: 10px 16px;
   border-radius: 16px;
-  border: 2px solid var(--kb-teal);
-  background: var(--kb-teal-soft);
+  border: 2px solid var(--cust-border);
+  background: var(--cust-surface);
   color: var(--cust-text);
   text-align: left;
   animation: kbRise 300ms ease both;
 }
 .kd-say:hover {
-  border-color: var(--kb-teal-deep);
+  border-color: var(--kb-ink);
 }
 .kd-say-k {
   display: inline-flex;
@@ -389,7 +558,7 @@ a.kb-tool {
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--kb-teal-deep);
+  color: var(--cust-text-secondary);
 }
 .kd-say-k svg {
   width: 16px;
@@ -485,7 +654,8 @@ a.kb-tool {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--kb-teal);
+  /* Speaking and listening is a state, and the system's status teal is what carries one. */
+  background: var(--color-signal-teal);
   animation: kdPulse 1.2s ease-in-out infinite;
 }
 .kd-handoff,

@@ -9,8 +9,10 @@ import type { DemoFacts } from '../../features/guest/feedback'
 import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
 import { keepSpent } from '../../features/guest/spent'
-import { bankDone, bankNeed, cameForChoices, type BankNeed, demoFacts, situationAt, situationChoices } from '../../features/guest/kioskDemo'
-import { SCENARIOS, seedIdentity, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
+import { bankDone, bankNeed, cameForChoicesWithUpload, type BankNeed, demoFacts, situationAt, situationChoices } from '../../features/guest/kioskDemo'
+import type { OwnForm } from '../../features/guest/demoForms'
+import OwnFormUpload from '../molecules/OwnFormUpload'
+import { SCENARIOS, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
 import { exitUrl, SITE_URL } from '../../features/guest/site'
 import { useKioskDemo } from '../../features/guest/useKioskDemo'
 import { useFinishClock } from '../../features/kiosk/finishClock'
@@ -210,7 +212,23 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   useEffect(() => {
     if (demo) loadDemoForms()
   }, [demo])
-  const bankForms = useMemo(() => (demo ? demoForms.forms : []), [demo, demoForms.forms])
+  // A visitor's own form, once they upload one: it joins the tiles beside the example, and the
+  // conversation runs on it exactly as on any other form.
+  const [uploadedForm, setUploadedForm] = useState<OwnForm | null>(null)
+  // The upload box's own file picker, opened from here: when a visitor says "upload my own form"
+  // (or the box is out of reach), the box opens the chooser itself.
+  const [openOwnForm, setOpenOwnForm] = useState(0)
+  const askForOwnForm = () => setOpenOwnForm((n) => n + 1)
+  const bankForms = useMemo(() => {
+    const forms = demo ? demoForms.forms : []
+    return uploadedForm && !forms.some((f) => f.id === uploadedForm.form.id) ? [uploadedForm.form, ...forms] : forms
+  }, [demo, demoForms.forms, uploadedForm])
+  const tookOwnForm = (own: OwnForm) => {
+    setUploadedForm(own)
+    // Straight into it: they uploaded the form to try it, not to look at a tile.
+    setScenario(null)
+    pick(own.form)
+  }
   const choices = demo ? [WORKFLOW, ...bankForms] : [WORKFLOW, ...publishedForms(forms)]
   /** The demo, on one of the bank's own forms (not the complaint). */
   const ownForm = demo && form && form.id !== WORKFLOW.id ? form : undefined
@@ -375,17 +393,12 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const begin = useCallback(
     (f: Workflow) => {
       const only = staffList.length === 1 ? staffList[0].name : undefined
+      // The made-up person is NOT written onto the form up front. Assisa asks for each detail in
+      // turn, and the demo offers that person's answer to tap (DetailStrip): the visitor watches
+      // the form fill in, one question and one tap at a time, which is the thing worth showing. A
+      // form that arrives already full shows nothing being filled in.
       const made = startKiosk({ formId: f.id, language: lang, choice: canListen ? 'voice-or-text' : 'text-touch', staff: only, met: true })
-      if (made) {
-        // The demo has already been handed the made-up person: asking "may I know your name?" and
-        // then account, phone and address is five questions about who they are before the thing the
-        // demo exists to show. Only for a chosen situation — "use my own words" still asks.
-        if (demo && scenario) {
-          const seeded = seedIdentity(scenario)
-          for (const [key, value] of Object.entries(seeded)) setValue(made, key, value as never, 'Demo details')
-        }
-        setId(made)
-      }
+      if (made) setId(made)
     },
     [staffList, startKiosk, lang, demo, scenario, setValue],
   )
@@ -509,7 +522,22 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           }
         : undefined
     : asking && demo
-      ? { key: 'form', lang, say: [greeted ? '' : hello, T.kioskForm], choices: cameForChoices(lang, bankForms), after: [sayIt], onPick: (i) => (i === 0 ? pick(WORKFLOW) : bankForms[i - 1] && pickBankForm(bankForms[i - 1])) }
+      ? {
+          key: 'form',
+          lang,
+          // She names the upload box herself: it sits under the tiles, and a visitor looking for it
+          // should not have to find it on the screen.
+          say: [greeted ? '' : hello, T.kioskForm, T.demoOwnFormSaid],
+          choices: cameForChoicesWithUpload(lang, bankForms),
+          after: [sayIt],
+          onPick: (i) => {
+            if (i === 0) return pick(WORKFLOW)
+            // The last choice is the upload box: open the file picker, not a form.
+            if (i === bankForms.length + 1) return askForOwnForm()
+            const f = bankForms[i - 1]
+            if (f) pickBankForm(f)
+          },
+        }
       : picking
         ? { key: 'situation', lang, say: [greeted ? '' : hello, T.demoPick], choices: situationChoices(lang), after: [sayIt], onPick: (i) => pickSituation(situationAt(i)) }
       : asking
@@ -606,9 +634,13 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
         <span className="kb-glyph"><Svg>{Icon.form}</Svg></span>
         <span className="kd-own-text">
           <b>{f.name}</b>
-          <small>{(demoForms.example ? T.demoFormExample : T.demoFormUploaded)({ questions: questionsIn(f) })}</small>
+          <small>{uploadedForm && f.id === uploadedForm.form.id
+            ? T.demoOwnFormDone({ questions: questionsIn(f) })
+            : (demoForms.example ? T.demoFormExample : T.demoFormUploaded)({ questions: questionsIn(f) })}</small>
         </span>
       </>, ' kd-bankform'))}
+      {/* Their own document: the demo's promise, tested with a form the bank has never seen. */}
+      <OwnFormUpload lang={lang} open={openOwnForm} onRead={tookOwnForm} onSkip={changeSituation} />
     </div>
   )
   // Its second: the situations (the amount large, then what happened); their own words last, full width.

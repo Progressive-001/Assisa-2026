@@ -14,10 +14,11 @@ const s = SCENARIOS[0]
 describe('the demo’s made-up identity', () => {
   it('is the situation’s own details, from the tile they tapped', () => {
     const seeded = seedIdentity(s, 1)
-    expect(seeded.customerName.value).toBe(s.details[0].value)
-    expect(seeded.phone.value).toBe(s.details[1].value)
-    expect(seeded.accountNumber.value).toBe(s.details[2].value)
-    expect(seeded.address.value).toBe(s.details[3].value)
+    const of = (label: string) => s.details.find((d) => d.label === label)!.value
+    expect(seeded.customerName.value).toBe(of('Name'))
+    expect(seeded.phone.value).toBe(of('Phone'))
+    expect(seeded.accountNumber.value).toBe(of('Account'))
+    expect(seeded.address.value).toBe(of('Address'))
   })
 
   it('is marked as the demo’s own facts, not as something the customer said', () => {
