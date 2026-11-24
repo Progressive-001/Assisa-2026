@@ -134,15 +134,17 @@ describe('the badge on the kiosk (what the visitor sees)', () => {
 
   it('says two demos before they start, and never a clock', () => {
     const fresh = badge({ messagesLeft: GUEST_LIMITS.messages, started: false })
-    expect(fresh).toContain('2 free demos')
+    // "2 free demos", split across the number and its words.
+    expect(fresh).toContain('<b>2</b>')
+    expect(fresh).toContain('free demos')
     expect(fresh).not.toMatch(/\d:\d\d/)
+    // No bar before they start: an empty meter is discouraging, a sentence is not.
     expect(fresh).not.toContain('kd-pill-bar')
   })
 
   it('counts what is left in demos, not in answers or minutes', () => {
     // Two full demos at the start.
     const fresh = badge({ messagesLeft: GUEST_LIMITS.messages, started: true })
-    expect(fresh).toContain('Free demo')
     expect(fresh).toContain('<b>2</b>')
     expect(fresh).toContain('of 2 left')
     // Halfway: one demo's worth left.

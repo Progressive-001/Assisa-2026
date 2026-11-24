@@ -715,11 +715,16 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     <div className={`kiosk kb${demo ? ' is-demo' : ''}`} onPointerDown={touch} onKeyDown={touch}>
       {stage !== 'bank' && (
         <header className="kiosk-bar kb-bar">
-          <span className="kiosk-mark" aria-hidden="true">A</span>
-          <span className="kiosk-bank">
-            <b>{demo ? 'Sandbox Bank' : session?.branch}</b>
-            <small>Assisa</small>
+          {/* Left: whose screen this is — the bank's name, and who is speaking for it. */}
+          <span className="kb-brand">
+            <span className="kiosk-mark" aria-hidden="true">A</span>
+            <span className="kiosk-bank">
+              <b>{demo ? 'Sandbox Bank' : session?.branch}</b>
+              <small>{demo ? 'Demo · Assisa helps you fill the form' : 'Assisa'}</small>
+            </span>
           </span>
+          {/* The demo's budget sits on its own, away from the bank's name: it is the one number a
+              visitor needs to understand before they start, so it gets its own space and a word. */}
           {demo && <DemoClock messagesLeft={run.messagesLeft} started={!!run.startedAt && !run.finished} />}
           <span className="kb-right">
             {stage === 'welcome' && <Now />}
@@ -855,8 +860,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
 }
 
 /**
- * The demo's budget, beside the branch's name: "Free demo · 2 of 2 left", and a bar that shortens as
- * it is spent.
+ * The demo's budget, beside the branch's name: "2 free demos", and a bar that shortens as they are
+ * spent.
  *
  * It is counted in demos, not messages or minutes, because that is what a visitor can picture: a
  * demo is one full run through the conversation, and a full one measures 12 answers — so the
@@ -881,26 +886,32 @@ export function DemoClock({ messagesLeft, started }: { messagesLeft: number; sta
   const tip = started
     ? `${leftText} of 2 demos left — that is ${left} answer${left === 1 ? '' : 's'}, a full demo is ${FULL_DEMO_MESSAGES}`
     : 'A demo of the branch kiosk, with made-up details. Two full demos to try.'
+  const done = started && left === 0
   return (
     <span
-      className={`kd-pill${low ? ' is-low' : ''}${started ? ' is-started' : ''}`}
+      className={`kd-pill${started ? ' is-started' : ''}${low ? ' is-low' : ''}${done ? ' is-done' : ''}`}
       aria-label={tip}
       data-tip={tip}
       role="status"
       aria-live="polite"
     >
-      <span className="kd-pill-label" aria-hidden="true">
-        {started ? 'Free demo' : '2 free demos'}
-      </span>
-      {started && (
+      <span className="kd-pill-dot" aria-hidden="true" />
+      {/* Before and after they start, the plainest sentence wins: "2 free demos", "1 of 2 left". */}
+      {started ? (
         <>
           <span className="kd-pill-count" aria-hidden="true">
-            <b>{leftText}</b> of 2 left
+            <b>{leftText}</b>
+            <span className="kd-pill-of">of 2 left</span>
           </span>
           <span className="kd-pill-bar" aria-hidden="true">
             <i style={{ width: `${(left / total) * 100}%` }} />
           </span>
         </>
+      ) : (
+        <span className="kd-pill-count" aria-hidden="true">
+          <b>2</b>
+          <span className="kd-pill-of">free demos</span>
+        </span>
       )}
     </span>
   )

@@ -2,87 +2,133 @@
    light paper; the bank's side ("You're the bank's staff member now") is in the console's own theme
    tokens, dark or light, so it is plainly the other side of the counter. */
 
-/* ── Top bar: the demo's budget — "Free demo · 2 of 2 left" ──── */
-/* Counted in demos, not minutes: a visitor can picture "two goes at this". The bar shortens as the
-   budget is spent, so the amount left is legible at a glance without reading a number. */
+/* ── Top bar ─────────────────────────────────────────────────── */
+/* A visitor's first impression of the branch: it should feel like a helpful desk, not a control
+   panel. The bar is taller, edge to edge, the bank's name is given room, and the demo's budget sits
+   on its own just beside it — separated from the bank's name by air, and from the controls by a
+   hairline, so "two goes at this" reads as information and the buttons read as tools. */
+.is-demo .kb-bar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  /* A little more air than the bar at a real kiosk: this one has to explain itself. */
+  padding-top: 16px;
+  padding-bottom: 16px;
+  background: linear-gradient(180deg, #fff 0%, #fdfefe 100%);
+  border-bottom: 1px solid color-mix(in srgb, var(--cust-border) 72%, transparent);
+  /* The kiosk's own "live" tint, very faint, so the bar is warm rather than clinical. */
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--cust-primary) 26%, transparent);
+}
+.kb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.is-demo .kb-brand .kiosk-mark {
+  /* A rounded square with the same lift the welcome's mark has, so the bar belongs to the screen. */
+  border-radius: 12px;
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--kb-ink) 45%, transparent);
+}
+.is-demo .kb-brand .kiosk-bank b {
+  font-size: 16.5px;
+  letter-spacing: -0.01em;
+}
+.is-demo .kb-brand .kiosk-bank small {
+  font-size: 12.5px;
+  color: var(--cust-text-secondary);
+  /* One line, always: on a phone this is what tells them it is a demo. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The line between "what this is" and "what you can do here". */
+.is-demo .kb-right {
+  padding-left: 20px;
+  border-left: 1px solid color-mix(in srgb, var(--cust-border) 62%, transparent);
+}
+
+/* ── The demo's budget: "2 free demos", counting down ────────── */
+/* Counted in demos, not minutes: a visitor can picture "two goes at this". The dot and the bar make
+   the amount left legible at a glance, without reading a number. */
 .kd-pill {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 34px;
-  padding: 0 14px;
+  gap: 9px;
+  min-height: 36px;
+  padding: 0 15px 0 12px;
   border-radius: 99px;
-  border: 1px solid var(--kb-ink);
-  background: var(--kb-ink);
-  color: #fff;
-  font-size: 13px;
-  white-space: nowrap;
-}
-/* Before they start: a quiet invitation rather than a meter with nothing in it. */
-.kd-pill:not(.is-started) {
+  border: 1px solid var(--cust-border);
   background: #fff;
-  border-color: var(--cust-border);
   color: var(--cust-text);
-  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--kb-ink) 6%, transparent);
 }
-.kd-pill-label {
-  font-size: 13px;
-  letter-spacing: 0.01em;
+/* Before they start: the same pill, tinted with the kiosk's own lime — an invitation rather than a
+   meter with nothing in it. */
+.kd-pill:not(.is-started) {
+  border-color: color-mix(in srgb, var(--cust-primary) 55%, var(--cust-border));
+  background: color-mix(in srgb, var(--cust-primary) 16%, #fff);
 }
-.kd-pill:not(.is-started) .kd-pill-label {
-  color: var(--cust-text);
+.kd-pill-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--kb-teal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kb-teal) 18%, transparent);
 }
-.kd-pill.is-started .kd-pill-label {
-  color: color-mix(in srgb, var(--cust-primary) 88%, #fff);
-  text-transform: uppercase;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.09em;
+.kd-pill.is-low .kd-pill-dot {
+  background: #c98a00;
+  box-shadow: 0 0 0 3px #c98a0030;
+}
+.kd-pill.is-done .kd-pill-dot {
+  background: var(--cust-text-secondary);
+  box-shadow: none;
 }
 .kd-pill-count {
-  font-size: 13px;
-  color: color-mix(in srgb, #fff 72%, transparent);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
 }
 .kd-pill-count b {
-  color: #fff;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.kd-pill-of {
+  font-size: 13.5px;
+  color: var(--cust-text-secondary);
 }
 .kd-pill-bar {
-  width: 58px;
+  width: 46px;
   height: 4px;
   border-radius: 99px;
-  background: color-mix(in srgb, #fff 22%, transparent);
+  background: color-mix(in srgb, var(--kb-ink) 12%, transparent);
   overflow: hidden;
 }
 .kd-pill-bar i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--cust-primary);
+  background: var(--kb-teal);
   transition: width 400ms ease;
 }
-/* Nearly spent: the same amber the kiosk uses for "this is nearly up", never red (nothing has gone
-   wrong — they simply have one more go). */
+/* Nearly spent: warm amber, never red — nothing has gone wrong, they simply have one more go. */
 .kd-pill.is-low {
-  border-color: #c98a00;
-  background: #fff7e2;
-  color: #5b3d00;
-}
-.kd-pill.is-low .kd-pill-label,
-.kd-pill.is-low .kd-pill-count {
-  color: #5b3d00;
-}
-.kd-pill.is-low .kd-pill-count b {
-  color: #5b3d00;
-}
-.kd-pill.is-low .kd-pill-bar {
-  background: #e8cf9a;
+  border-color: #e0b877;
+  background: #fffaf0;
 }
 .kd-pill.is-low .kd-pill-bar i {
   background: #c98a00;
+}
+.kd-pill.is-done {
+  border-color: var(--cust-border);
+  background: var(--cust-surface);
 }
 .kd-pill[data-tip]::after {
   content: attr(data-tip);
@@ -962,17 +1008,15 @@ a.kb-tool {
 
 /* ── Narrower screens ────────────────────────────────────── */
 @media (max-width: 760px) {
-  /* On a phone the bank's name is hidden, so the budget is the first thing in the bar: the demos
-     left have to stay readable, and the bar can go. */
-  .kd-pill {
-    padding: 0 12px;
-    gap: 8px;
+  /* On a tablet the budget keeps its number and loses its bar: the number is the information. */
+  .is-demo .kb-bar {
+    gap: 14px;
   }
   .kd-pill-bar {
     display: none;
   }
-  .is-demo .kb-bar .kiosk-bank {
-    display: none;
+  .is-demo .kb-right {
+    padding-left: 14px;
   }
   .kd-handoff,
   .kd-endbar {
@@ -1033,6 +1077,25 @@ a.kb-tool {
     justify-content: center;
   }
 }
+@media (max-width: 560px) {
+  /* The bank's name cannot share a phone's bar with the budget and six controls. The budget is the
+     thing a visitor must understand, so it stays and the name goes — the mark keeps it theirs. */
+  .is-demo .kb-bar .kiosk-bank {
+    display: none;
+  }
+  .is-demo .kb-bar {
+    gap: 10px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .kd-pill {
+    padding: 0 12px 0 10px;
+  }
+  .kd-pill-of {
+    /* "2 of 2" is the sentence; "left" is the first word to go. */
+    font-size: 13px;
+  }
+}
 @media (max-width: 480px) {
   .is-demo .kb-bar .kiosk-mark {
     display: none;
@@ -1042,6 +1105,7 @@ a.kb-tool {
   }
   .is-demo .kb-right {
     gap: 4px;
+    padding-left: 10px;
   }
 }
 @media (max-width: 420px) {
