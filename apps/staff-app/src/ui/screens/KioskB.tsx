@@ -10,7 +10,7 @@ import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
 import { keepSpent } from '../../features/guest/spent'
 import { bankDone, bankNeed, cameForChoices, type BankNeed, demoFacts, situationAt, situationChoices } from '../../features/guest/kioskDemo'
-import { SCENARIOS, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
+import { SCENARIOS, seedIdentity, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
 import { exitUrl, SITE_URL } from '../../features/guest/site'
 import { useKioskDemo } from '../../features/guest/useKioskDemo'
 import { useFinishClock } from '../../features/kiosk/finishClock'
@@ -131,7 +131,7 @@ export type KioskDemo = { onGetStarted: (played?: string) => void }
 const TURN_S = 14
 
 export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void; onNext: (lang: Language) => void; demo?: KioskDemo }) {
-  const { session, forms, requests, startKiosk, wipe, patch, say: sayTo } = useStore()
+  const { session, forms, requests, startKiosk, wipe, patch, setValue, say: sayTo } = useStore()
   const [stage, setStage] = useState<Stage>('welcome')
   const [lang, setLang] = useState<Language>('en')
   const [form, setForm] = useState<Workflow>()
@@ -376,9 +376,18 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     (f: Workflow) => {
       const only = staffList.length === 1 ? staffList[0].name : undefined
       const made = startKiosk({ formId: f.id, language: lang, choice: canListen ? 'voice-or-text' : 'text-touch', staff: only, met: true })
-      if (made) setId(made)
+      if (made) {
+        // The demo has already been handed the made-up person: asking "may I know your name?" and
+        // then account, phone and address is five questions about who they are before the thing the
+        // demo exists to show. Only for a chosen situation — "use my own words" still asks.
+        if (demo && scenario) {
+          const seeded = seedIdentity(scenario)
+          for (const [key, value] of Object.entries(seeded)) setValue(made, key, value as never, 'Demo details')
+        }
+        setId(made)
+      }
     },
-    [staffList, startKiosk, lang],
+    [staffList, startKiosk, lang, demo, scenario, setValue],
   )
   // She says the form is here, then the conversation goes on by itself (no tap).
   useEffect(() => {

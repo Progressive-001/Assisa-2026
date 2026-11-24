@@ -88,6 +88,14 @@ export type Guess = { value: string; confidence: number; heard?: string }
 export type Understanding = Partial<Record<'complaintType' | 'txnType' | 'amount' | 'txnDate' | 'channel' | 'resolution' | 'phone' | 'accountNumber', Guess>>
 
 const TYPES: { re: RegExp; value: string; confidence: number }[] = [
+  // A scam: someone talked them into it, or into giving their details away. Before the generic
+  // "not me / didn't authorise" line, because a scam is often described that way ("I didn't mean to
+  // send it") and the two need different answers: a scam's card is compromised, a debit's is not.
+  {
+    re: /\b(scam|scammed|fraudster|con ?man|419|phish(ing|ed)?|ponzi|one ?chance)\b|\b(pretend(ed|ing)?|claim(ed|ing)?)\s+(to be|he was|she was|they were)\b|\b(called|texted|messaged|dm'?d)\s+me\b|\b(gave|sent|shared)\s+(them|him|her)?\s*(my)?\s*(pin|otp|password|code|details)\b|\btrick(ed)? me\b|\bdefraud/i,
+    value: 'Someone tricked me (scam)',
+    confidence: 0.9,
+  },
   { re: /\b(twice|two times|double(d)? debit|debited (two|2) times)\b/i, value: 'Debited twice', confidence: 0.9 },
   { re: /\batm\b.*\b(did ?n[o']?t|didn’t|never|no)\b.*\b(pay|dispense|give|bring out|cash)\b|\bno cash\b/i, value: 'ATM debited, no cash', confidence: 0.9 },
   { re: /\b(never|not|did ?n[o']?t|didn’t|hasn'?t|hasn’t|has not|yet to)\b.*\b(receive[ds]?|reach(ed)?|arrive[ds]?|get|got|gotten|come|came|enter(ed)?|land(ed)?)\b/i, value: 'Transfer not received', confidence: 0.88 },

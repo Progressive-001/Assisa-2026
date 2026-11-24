@@ -26,7 +26,11 @@ export const WORKFLOW: Workflow = {
       required: true,
       critical: true,
       question: 'Okay, which of these best describes what happened?',
-      options: ['Unrecognised debit', 'Debited twice', 'Transfer not received', 'ATM debited, no cash', 'Something else'],
+      // "Someone tricked me" is a scam: somebody talked the customer into sending the money, or got
+      // their details. It used to fall through to "Something else", which is the one complaint type
+      // Assisa does not look into — so the visitor who took the trouble to describe their own
+      // situation got the one path where the demo does nothing. A bank's form has this line too.
+      options: ['Unrecognised debit', 'Debited twice', 'Transfer not received', 'ATM debited, no cash', 'Someone tricked me (scam)', 'Something else'],
     },
     { key: 'txnDate', simpler: 'What day was it? For example, yesterday, or last Monday.', label: 'Transaction date', kind: 'date', route: 'ai', required: true, critical: true, question: 'And when did this happen?' },
     { key: 'amount', simpler: 'How much money was it, in naira?', label: 'Amount', kind: 'money', route: 'ai', required: true, critical: true, question: 'How much money was involved?' },

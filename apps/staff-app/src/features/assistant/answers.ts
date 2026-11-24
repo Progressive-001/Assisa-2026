@@ -81,6 +81,7 @@ export const OPTION_WORDS: Record<string, RegExp> = {
   'Debited twice': /twice|two times|double/,
   'Transfer not received': /transfer|not received|didn'?t (receive|arrive|get)|never (received|arrived|got)/,
   'ATM debited, no cash': /\batm\b|no cash|didn'?t (pay|dispense)/,
+  'Someone tricked me (scam)': /scam|fraudster|con ?man|419|phish|trick|pretend|one ?chance|\bcalled me\b|\btexted me\b|gave (them|him|her) (my )?(pin|otp|password|code)/,
   'Something else': /something else|\bother\b|none of (these|them)/,
   ATM: /\batm\b|cash machine/,
   'POS terminal': /\bpos\b|shop|store|terminal|card machine|supermarket/,
