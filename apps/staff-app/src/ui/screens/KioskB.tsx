@@ -31,7 +31,6 @@ import { DetailsButton, DetailStrip, SituationCard } from '../molecules/DemoSitu
 import PointTag from '../atoms/PointTag'
 import KioskForm from '../molecules/KioskForm'
 import KioskRating from '../molecules/KioskRating'
-import KioskSound from '../molecules/KioskSound'
 import KioskMenu from '../molecules/KioskMenu'
 import KioskWelcomeArt from '../molecules/KioskWelcomeArt'
 import ChatPanel, { type Outbox } from '../organisms/ChatPanel'
@@ -692,7 +691,6 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     </div>
   )
 
-  const native = LANGS.find((l) => l.id === lang)?.native
 
   // The demo, under the conversation: the details to tap; then the turn to the bank's side; then the end.
   const facts: DemoFacts = demoFacts(request, scenario, lang, run.now, ownForm ? { name: ownForm.name, limits } : undefined)
@@ -728,21 +726,23 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           {demo && <DemoClock messagesLeft={run.messagesLeft} started={!!run.startedAt && !run.finished} />}
           <span className="kb-right">
             {stage === 'welcome' && <Now />}
-            {stage !== 'welcome' && native && <span className="kiosk-lang">{native}</span>}
-            {stage !== 'welcome' && <KioskSound lang={lang} />}
-            {/* Which voice, and how she understands: there for the whole visit, the form included. */}
-            {stage !== 'welcome' && <KioskMenu lang={lang} sound={sound} />}
+            {/* Everything that is not the conversation is behind the three dots: the language, the
+                sound, her voice, and starting over. The bar is then two facts a visitor can read in
+                one glance — what this is, and how many demos are left — and one place to go. */}
+            {stage !== 'welcome' && (
+              <KioskMenu
+                lang={lang}
+                sound={sound}
+                sure={sure}
+                onLang={demo ? undefined : (l) => { setLang(l); setPoint(null) }}
+                onStartOver={stage === 'thread' ? startOver : undefined}
+              />
+            )}
             {stage === 'thread' && form && !wide && (
               <button type="button" className={`kb-tool kb-form-tool${pinned ? ' is-on' : ''}${point === 'form' ? ' is-pointed' : ''}`} aria-pressed={pinned} onClick={() => showForm((p) => !p)} title={T.kioskFormTip} data-tip={point === 'form' ? undefined : T.kioskFormTip}>
                 <Svg>{Icon.form}</Svg>
                 <span>{T.kioskFormButton}</span>
                 {point === 'form' && <PointTag text={T.pointTapHere} className="is-below" />}
-              </button>
-            )}
-            {stage === 'thread' && (
-              <button type="button" className={`kb-tool${sure ? ' is-sure' : ''}`} onClick={startOver} aria-label={sure ? T.kioskStartOverSure : T.kioskStartOver} data-tip={sure ? undefined : T.kioskStartOver}>
-                <Svg>{Icon.restart}</Svg>
-                <span>{sure ? T.kioskStartOverSure : T.kioskStartOver}</span>
               </button>
             )}
             {demo ? (

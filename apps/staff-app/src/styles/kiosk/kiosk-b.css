@@ -1175,12 +1175,6 @@ button.kb-me:hover .kb-chg {
   }
 }
 
-@media (max-width: 480px) {
-  .kb-bar .kiosk-lang {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .kb *,
   .kb *::before,
@@ -1203,6 +1197,13 @@ button.kb-me:hover .kb-chg {
 }
 .kb-menu-dots {
   padding: 0 10px;
+}
+/* The kiosk's bar keeps one control: the three dots, square, because there is nothing else left to
+   sit beside it. Everything in it is a menu, so the button should look like one. */
+.kb-bar .kb-right .kb-menu-dots {
+  width: 48px;
+  padding: 0;
+  justify-content: center;
 }
 .kb-menu-dots svg {
   /* Three dots, stacked: the circles are drawn in a 24-square, so the box must stay square-ish or
@@ -1265,6 +1266,31 @@ button.kb-me:hover .kb-chg {
   flex: none;
   font-size: 12px;
   color: var(--cust-text-secondary);
+}
+/* The row that is the current choice (the language on now): ticked, quietly. */
+.kb-menu-row.is-on span {
+  color: var(--kb-teal-deep);
+  font-weight: 600;
+}
+.kb-menu-row.is-on small {
+  color: var(--kb-teal-deep);
+}
+/* Starting over sits at the foot of the menu, under a rule, away from the pickers: it is the one
+   row here that throws work away, so it must not sit next to a choice made in passing. */
+.kb-menu-row.is-start {
+  margin-top: 8px;
+  border-top: 1px solid var(--cust-border);
+  border-radius: 0 0 10px 10px;
+  padding-top: 12px;
+  color: var(--cust-text-secondary);
+}
+.kb-menu-row.is-sure {
+  background: #fff4d6;
+  color: #5b3d00;
+}
+.kb-menu-row.is-sure:hover,
+.kb-menu-row.is-sure:focus-visible {
+  background: #ffeab0;
 }
 /* The wrap has to be the anchor the menu hangs from. */
 .kb-right {

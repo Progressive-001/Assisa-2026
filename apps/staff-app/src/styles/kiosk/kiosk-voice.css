@@ -94,60 +94,6 @@
 }
 
 /* ── The sound, in the top bar ───────────────────────────── */
-.kiosk-sound {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 14px;
-  border-radius: 14px;
-  border: 1px solid var(--cust-border);
-  background: #fff;
-  color: var(--cust-text);
-  font-size: 15px;
-  white-space: nowrap;
-}
-.kiosk-sound svg {
-  width: 20px;
-  height: 20px;
-}
-.kiosk-sound:hover {
-  border-color: var(--cust-text);
-}
-.kiosk-sound.is-off {
-  border-style: dashed;
-  color: var(--cust-text-secondary);
-}
-.kiosk-sound[data-tip]::after {
-  content: attr(data-tip);
-  position: absolute;
-  z-index: 6;
-  right: 0;
-  top: calc(100% + 8px);
-  width: max-content;
-  max-width: 260px;
-  padding: 7px 11px;
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.35;
-  white-space: normal;
-  text-align: left;
-  color: #fff;
-  background: var(--kv-ink);
-  opacity: 0;
-  translate: 0 -4px;
-  pointer-events: none;
-  transition: opacity 150ms ease, translate 150ms ease;
-}
-.kiosk-sound[data-tip]:hover::after,
-.kiosk-sound[data-tip]:focus-visible::after {
-  opacity: 1;
-  translate: 0 0;
-}
-.kiosk-sound + .kiosk-staff {
-  margin-left: 4px;
-}
 
 @keyframes kvPulse {
   50% {
@@ -158,17 +104,6 @@
 @media (max-width: 760px) {
   .kb-starts {
     width: 100%;
-  }
-  /* The icon only (its name is read out, and shows on hover). */
-  .kiosk-sound span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .kiosk-sound {
-    padding: 0 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
