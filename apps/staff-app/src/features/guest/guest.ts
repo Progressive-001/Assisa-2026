@@ -2,11 +2,24 @@
 // made-up details, without signing in. It runs the real assistant (AI understanding, voice,
 // corrections, read-back) on a sandbox bank form.
 //
-// Limits: on screen, 5 minutes or 15 messages per visit. On the server, every AI and voice request
-// from a guest carries a header, and the server caps guests per visitor and per day
-// (server/guestLimits.ts), so a visitor can't run up the OpenAI bill by going around the screen.
+// Limits: on screen, a visitor gets the paid work of two full demos (~25 messages) per visit — not a
+// clock. It used to stop at 5 minutes or 15 messages, which punished anyone who read slowly, thought
+// before speaking, or was on a phone in a loud room: a full demo measured at about 7.7 minutes, so
+// five of them stranded a normally-paced visitor halfway through. A visitor is now stopped by work
+// done, never by time spent, and only a forgotten tab is reclaimed (IDLE_MINUTES, not shown as a
+// countdown). On the server, every AI and voice request from a guest carries a header, and the server
+// caps guests per visitor and per day (server/guestLimits.ts), so a visitor can't run up the OpenAI
+// bill by going around the screen.
 
-export const GUEST_LIMITS = { minutes: 5, messages: 15 }
+/** A full demo's customer messages, measured from the dashboard's cost panel (12 understanding calls). */
+export const FULL_DEMO_MESSAGES = 12
+/**
+ * What a visitor may spend before the demo ends: two full demos, aim and corrections included.
+ * `idleMinutes` is not a countdown. It only reclaims a tab left open and forgotten, long after any
+ * real conversation would have finished — a visitor who is thinking, spelling a name, or reading the
+ * read-back is never timed out.
+ */
+export const GUEST_LIMITS = { idleMinutes: 20, messages: FULL_DEMO_MESSAGES * 2 + 1 }
 
 let guest = false
 

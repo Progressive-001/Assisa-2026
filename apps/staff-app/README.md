@@ -249,7 +249,12 @@ then steps behind the counter as the bank's staff member, so they see both sides
   it" (the guest route: nothing is saved). Back at the kiosk, Assisa tells the customer, aloud.
 - **The end:** the feedback question (step 1 of 2), then the result with the ticket, and **Get
   started with Assisa** (a short onboarding, `features/guest/onboarding.ts`).
-- **Limits:** 5 minutes or 15 messages on screen, and the server's guest caps on every paid request:
+- **Limits:** 25 answers on screen — the paid work of two full demos (a full one measures 12 customer
+  messages) — and no clock. It used to stop at 5 minutes, which ended conversations that were going
+  fine: a full demo takes about 7.7 minutes, so a slow reader, someone spelling a name, or a phone in a
+  loud room was cut off mid-form. Only a tab left untouched for 20 minutes is reclaimed. On the test
+  dashboard, `Ran out of time` now means exactly that: the tab was idle, never that a visitor was slow.
+  And the server's guest caps on every paid request:
   each visitor gets 40 understanding, 120 voice and 30 listening calls an hour, and all guests together
   `GUEST_DAILY_LIMIT` calls a day (default 500), plus daily caps on looking into cases and deciding
   them (`server/guestLimits.ts`, `server/cases.ts`). Over a cap, Assisa carries on with her own rules.

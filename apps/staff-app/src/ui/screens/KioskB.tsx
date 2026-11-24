@@ -7,7 +7,7 @@ import { outcomeLine } from '../../features/case/caseWords'
 import { publishedForms } from '../../features/forms/formsApi'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
-import { bankDone, bankNeed, cameForChoices, type BankNeed, demoFacts, mmss, situationAt, situationChoices } from '../../features/guest/kioskDemo'
+import { bankDone, bankNeed, cameForChoices, type BankNeed, demoFacts, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import { SCENARIOS, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
 import { exitUrl, SITE_URL } from '../../features/guest/site'
 import { useKioskDemo } from '../../features/guest/useKioskDemo'
@@ -719,7 +719,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
             <b>{demo ? 'Sandbox Bank' : session?.branch}</b>
             <small>Assisa</small>
           </span>
-          {demo && <DemoClock msLeft={run.msLeft} limitMs={run.limitMs} messagesLeft={run.messagesLeft} started={!!run.startedAt && !run.finished} />}
+          {demo && <DemoClock messagesLeft={run.messagesLeft} started={!!run.startedAt && !run.finished} />}
           <span className="kb-right">
             {stage === 'welcome' && <Now />}
             {stage !== 'welcome' && native && <span className="kiosk-lang">{native}</span>}
@@ -853,21 +853,20 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   )
 }
 
-/** The demo's own clock, beside the branch's name: "Demo", then the time left once they start. */
-function DemoClock({ msLeft, limitMs, messagesLeft, started }: { msLeft: number; limitMs: number; messagesLeft: number; started: boolean }) {
-  const ring = 2 * Math.PI * 15
-  const low = started && msLeft < 60000
-  const tip = started ? `${mmss(msLeft)} and ${messagesLeft} message${messagesLeft === 1 ? '' : 's'} left in the demo` : 'A demo of the branch kiosk, with made-up details'
+/**
+ * The demo's own badge, beside the branch's name: "Demo", and once they start, how many answers they
+ * have left. It used to count a five-minute clock down at them — which turned a slow reader into a
+ * failing one. Answers are what the demo spends, so answers are what it shows.
+ */
+export function DemoClock({ messagesLeft, started }: { messagesLeft: number; started: boolean }) {
+  const low = started && messagesLeft <= 3
+  const tip = started
+    ? `${messagesLeft} answer${messagesLeft === 1 ? '' : 's'} left in the demo`
+    : 'A demo of the branch kiosk, with made-up details'
   return (
-    <span className={`kd-pill${low ? ' is-low' : ''}`} role="timer" aria-label={tip} data-tip={tip}>
-      {started && (
-        <svg viewBox="0 0 36 36" aria-hidden="true">
-          <circle cx="18" cy="18" r="15" className="kd-ring-track" />
-          <circle cx="18" cy="18" r="15" className="kd-ring" strokeDasharray={ring} strokeDashoffset={ring * (1 - msLeft / limitMs)} />
-        </svg>
-      )}
+    <span className={`kd-pill${low ? ' is-low' : ''}`} aria-label={tip} data-tip={tip}>
       <b>Demo</b>
-      {started && <span aria-hidden="true">{mmss(msLeft)}</span>}
+      {started && <span aria-hidden="true">{messagesLeft}</span>}
     </span>
   )
 }

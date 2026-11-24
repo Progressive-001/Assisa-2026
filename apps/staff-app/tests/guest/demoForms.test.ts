@@ -1,3 +1,5 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 // The bank's own forms in "Try the demo": offered beside "a money problem" in the first question
 // (said or tapped; the situations come only after, one question at a time), made-up details to
 // answer with, and limits long enough for a longer form's questions.
@@ -5,7 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { SAMPLE_FORM } from '../../src/data/sampleForm'
 import { WORKFLOW } from '../../src/data/workflow'
 import { DEMO_PERSON, limitsFor, questionsIn } from '../../src/features/guest/demoForms'
-import { GUEST_LIMITS } from '../../src/features/guest/guest'
+import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../src/features/guest/guest'
+import { DemoClock } from '../../src/ui/screens/KioskB'
 import { answerFor, askedDetail, cameForChoices, demoFacts, demoLimits, situationChoices } from '../../src/features/guest/kioskDemo'
 import { pickSpoken } from '../../src/features/kiosk/spokenChoice'
 import { SCENARIOS } from '../../src/features/guest/scenarios'
@@ -40,31 +43,80 @@ describe('the bank’s own forms in the demo', () => {
     expect(askedDetail(asking('occupation'), DEMO_PERSON)).toBeUndefined()
   })
 
-  it('limits: the usual ones for the complaint and a short form; enough for every question on a longer one', () => {
-    const usual = { messages: GUEST_LIMITS.messages, ms: GUEST_LIMITS.minutes * 60_000 }
+  it('limits: enough answers for two full demos, and enough for every question on a longer form', () => {
+    const usual = { messages: GUEST_LIMITS.messages, ms: GUEST_LIMITS.idleMinutes * 60_000 }
     expect(limitsFor(undefined)).toEqual(usual)
     expect(limitsFor(WORKFLOW)).toEqual(usual)
     expect(limitsFor(short)).toEqual(usual)
+    // Two full demos: a full one was measured at 12 customer messages.
+    expect(usual.messages).toBeGreaterThanOrEqual(2 * FULL_DEMO_MESSAGES)
     const long = limitsFor(SAMPLE_FORM)
     expect(long.messages).toBeGreaterThanOrEqual(questionsIn(SAMPLE_FORM) + 6)
-    expect(long.messages).toBeLessThanOrEqual(30)
-    expect(long.ms).toBeGreaterThan(usual.ms)
-    expect(long.ms).toBeLessThanOrEqual(10 * 60_000)
-    // Never more than 30 messages, however long the form.
+    expect(long.messages).toBeLessThanOrEqual(40)
+    // The time figure is only the forgotten-tab backstop, so it never shrinks for a longer form.
+    expect(long.ms).toBe(usual.ms)
+    // Never more than 40 messages, however long the form.
     const huge: Workflow = { ...SAMPLE_FORM, fields: Array.from({ length: 60 }, (_, i) => ({ ...SAMPLE_FORM.fields[3], key: `q${i}` })) }
-    expect(limitsFor(huge)).toEqual({ messages: 30, ms: 10 * 60_000 })
+    expect(limitsFor(huge)).toEqual({ messages: 40, ms: usual.ms })
   })
 
-  it('the clock and the feedback use the form’s limits and name', () => {
+  it('the allowance and the feedback use the form’s limits and name', () => {
     const at = 1_000_000
-    const sent = Array.from({ length: 16 }, (_, i) => ({ id: i + 1, from: 'customer', text: 'x', at: at + i * 1000 }))
-    const r = request({ chat: sent as AssistedRequest['chat'] })
-    // 16 messages: over the usual 15, within a longer form's.
-    expect(demoLimits(r, at + 60_000).out).toBe(true)
-    const limits = limitsFor(SAMPLE_FORM)
-    expect(demoLimits(r, at + 60_000, limits)).toMatchObject({ out: false, messagesLeft: limits.messages - 16, limitMs: limits.ms })
+    // A long form of the bank's own gets more answers than the usual allowance (up to 40).
+    const huge: Workflow = { ...SAMPLE_FORM, fields: Array.from({ length: 60 }, (_, i) => ({ ...SAMPLE_FORM.fields[3], key: `q${i}` })) }
+    const limits = limitsFor(huge)
+    expect(limits.messages).toBeGreaterThan(GUEST_LIMITS.messages)
+    const chat = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i + 1, from: 'customer', text: 'x', at: at + i * 1000 })) as AssistedRequest['chat']
+    // One answer past what a visitor is usually given: over the usual allowance…
+    const over = request({ chat: chat(GUEST_LIMITS.messages + 1) })
+    expect(demoLimits(over, at + 60_000).out).toBe(true)
+    // …but still within what that longer form is given.
+    expect(demoLimits(over, at + 60_000, limits)).toMatchObject({ out: false, messagesLeft: limits.messages - (GUEST_LIMITS.messages + 1), limitMs: limits.ms })
+    const r = over
     expect(demoFacts(r, null, 'en', at + 60_000, { name: 'Account opening', limits })).toMatchObject({ ended: 'early', situation: 'The bank’s form: Account opening (kiosk)' })
     expect(demoFacts(r, null, 'pcm', at + 60_000).situation).toBe('Their own situation (kiosk, in Pidgin)')
+  })
+
+  // The reason this changed: the dashboard showed 25 of 31 people leaving between "explained the
+  // problem" and "reached the check". A full demo measures about 7.7 minutes, so a five-minute clock
+  // was ending conversations that were still going well, and a slow reader or a slow speaker is
+  // exactly the visitor this product exists for.
+  describe('a slow visitor is never timed out', () => {
+    const at = 1_000_000
+    const chat = (n: number, gapMs: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: i + 1, from: 'customer', text: 'x', at: at + i * gapMs })) as AssistedRequest['chat']
+
+    it('still working after ten minutes, with answers to spare, is not out', () => {
+      // Eight answers, each two minutes apart: sixteen minutes of real conversation.
+      const r = request({ chat: chat(8, 120_000) })
+      expect(demoLimits(r, at + 8 * 120_000).out).toBe(false)
+    })
+
+    it('a long pause while thinking, spelling a name or reading the read-back is not losing the demo', () => {
+      // Five minutes of silence mid-conversation, then they carry on.
+      const r = request({ chat: chat(4, 1000) })
+      const now = at + 3 * 1000 + 5 * 60_000
+      expect(demoLimits(r, now).out).toBe(false)
+    })
+
+    it('a tab left untouched for longer than the idle window is reclaimed, and says so', () => {
+      const r = request({ chat: chat(4, 1000) })
+      const idle = at + 3 * 1000 + GUEST_LIMITS.idleMinutes * 60_000 + 1
+      expect(demoLimits(r, idle)).toMatchObject({ out: true, msLeft: 0 })
+      expect(demoFacts(r, null, 'en', idle).ended).toBe('time')
+    })
+
+    it('the allowance of answers is what ends a demo that was going fine', () => {
+      const r = request({ chat: chat(GUEST_LIMITS.messages, 1000) })
+      const now = at + (GUEST_LIMITS.messages - 1) * 1000
+      expect(demoLimits(r, now)).toMatchObject({ out: true, messagesLeft: 0 })
+      expect(demoFacts(r, null, 'en', now).ended).toBe('messages')
+    })
+
+    it('a finished demo is not out, however long it took', () => {
+      const r = request({ chat: chat(4, 1000), phase: 'confirmed' })
+      expect(demoLimits(r, at + 100 * 60_000).out).toBe(false)
+    })
   })
 
   it('what Assisa says about them never says "AI", in English or Pidgin', () => {
@@ -74,5 +126,23 @@ describe('the bank’s own forms in the demo', () => {
       // Short enough to take in at once: no turn of hers here is longer than two short sentences.
       for (const line of said) expect(line.length).toBeLessThanOrEqual(120)
     }
+  })
+})
+
+describe('the badge on the kiosk (what the visitor sees)', () => {
+  it('shows answers left, not a countdown', () => {
+    const badge = (props: { messagesLeft: number; started: boolean }) =>
+      renderToStaticMarkup(createElement(DemoClock, props))
+    // Before they start: just "Demo".
+    expect(badge({ messagesLeft: 25, started: false })).not.toMatch(/>\d+</)
+    // Once they start: how many answers are left, and never a clock face.
+    const running = badge({ messagesLeft: 22, started: true })
+    expect(running).toContain('22')
+    expect(running).not.toMatch(/\d:\d\d/)
+    expect(running).not.toContain('kd-ring')
+    expect(running).toContain('22 answers left in the demo')
+    // Running low is marked, and says it in the singular at one.
+    expect(badge({ messagesLeft: 3, started: true })).toContain('is-low')
+    expect(badge({ messagesLeft: 1, started: true })).toContain('1 answer left in the demo')
   })
 })

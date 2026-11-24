@@ -11,7 +11,7 @@ import type { Workflow } from '../../types'
 import { GUEST_LIMITS } from './guest'
 import { SCENARIOS, titleFor, type Scenario } from './scenarios'
 
-export const DEMO_LIMIT_MS = GUEST_LIMITS.minutes * 60 * 1000
+export const DEMO_LIMIT_MS = GUEST_LIMITS.idleMinutes * 60 * 1000
 /** The demo's limits: the usual ones, or a longer form's (demoForms.ts). */
 export type DemoLimits = { messages: number; ms: number }
 const USUAL: DemoLimits = { messages: GUEST_LIMITS.messages, ms: DEMO_LIMIT_MS }
@@ -81,17 +81,27 @@ export function bankNeed(r: AssistedRequest): BankNeed | undefined {
 /** The staff member's part is done: the ID checked, and any refund decided. */
 export const bankDone = (r: AssistedRequest) => r.identity.state === 'verified' && r.caseFile?.state !== 'approval'
 
-/** The demo's limits on screen, counted from the visitor's first message: 5 minutes or 15 messages
- *  (a longer form of the bank's own gets enough for its questions: `limits`). */
+/**
+ * The demo's limits on screen: how many answers are left, and whether the tab has been forgotten.
+ *
+ * It used to count down from the visitor's first message (5 minutes), which ended the demo for
+ * anyone still reading, spelling a name, thinking, or on a phone in a loud room — measured, a full
+ * demo takes about 7.7 minutes, so the clock was ending more demos than the work was. Now the only
+ * thing that ends a demo early is the allowance of answers being spent (`messages`), or the tab
+ * sitting untouched for `ms` — counted from the last thing the *visitor* did, not from the start, so
+ * someone still talking is never cut off. `msLeft` is kept for the pill on screen (it shows a clock
+ * only when it is close); nothing counts down while they are working.
+ */
 export function demoLimits(r: AssistedRequest | undefined, now: number, limits: DemoLimits = USUAL) {
   const sent = r?.chat.filter((m) => m.from === 'customer') ?? []
   const startedAt = sent[0]?.at
-  const msLeft = startedAt ? Math.max(0, limits.ms - (now - startedAt)) : limits.ms
   const messagesLeft = Math.max(0, limits.messages - sent.length)
   const finished = r?.phase === 'confirmed' || r?.phase === 'closed'
+  // Since they last did anything (their last answer, or the start): a forgotten tab, never a slow reader.
+  const lastAt = sent.at(-1)?.at ?? startedAt
+  const msLeft = startedAt ? Math.max(0, limits.ms - (now - (lastAt ?? startedAt))) : limits.ms
   const out = !finished && (msLeft === 0 || messagesLeft === 0)
-  const lastAt = sent.at(-1)?.at ?? startedAt ?? now
-  const taken = startedAt ? Math.min(limits.ms, lastAt - startedAt) : 0
+  const taken = startedAt ? Math.min(limits.ms, (lastAt ?? now) - startedAt) : 0
   return { sent: sent.length, startedAt, msLeft, messagesLeft, finished, out, taken, limitMs: limits.ms }
 }
 
@@ -102,6 +112,8 @@ export const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.flo
 export function demoFacts(r: AssistedRequest | undefined, scenario: Scenario | null | undefined, lang: Language, now: number, form?: { name: string; limits: DemoLimits }): DemoFacts {
   const l = demoLimits(r, now, form?.limits)
   return {
+    // 'time' now only means the tab was left untouched long enough to be reclaimed, not that a
+    // visitor ran out of clock: kept as its own label so the two can never be read as one.
     ended: l.finished ? 'finished' : l.msLeft === 0 ? 'time' : l.messagesLeft === 0 ? 'messages' : 'early',
     details: r ? Object.entries(r.values).filter(([k, v]) => k !== 'description' && v.value).length : 0,
     messages: l.sent,
