@@ -84,6 +84,42 @@ export default function ProductScreen() {
         visual={<FlowVisual />}
       />
 
+      <PageSection
+        kicker="Capabilities"
+        title="Two jobs, two pages."
+        lede="Assisa does two things end to end. Each has a page of its own, so you can read the half you are being asked about."
+      >
+        <Features
+          columns={2}
+          items={[
+            {
+              key: 'conversation',
+              icon: 'wave',
+              label: 'Capability',
+              title: 'The conversation',
+              body: 'What someone says becomes the institution’s form, one question at a time, read back before it counts — with the source of every value kept.',
+              children: (
+                <Link className="btn btn-ghost" to="/product/conversation">
+                  How the conversation works <ArrowIcon />
+                </Link>
+              ),
+            },
+            {
+              key: 'filing',
+              icon: 'flag',
+              label: 'Capability',
+              title: 'Filing & tracking',
+              body: 'The confirmed request reaches your process through a route you approve, and the customer is told the truth about what your system did with it.',
+              children: (
+                <Link className="btn btn-ghost" to="/product/filing">
+                  How filing and status work <ArrowIcon />
+                </Link>
+              ),
+            },
+          ]}
+        />
+      </PageSection>
+
       <ModesSection tight />
 
       <StepScroller />

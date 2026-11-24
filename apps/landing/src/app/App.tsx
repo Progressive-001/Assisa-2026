@@ -3,6 +3,8 @@ import { findSolution } from '../data/solutions'
 import { usePathname } from './router'
 import useReveal from '../lib/hooks/useReveal'
 import CompanyScreen from '../ui/screens/CompanyScreen'
+import ConversationScreen from '../ui/screens/ConversationScreen'
+import FilingScreen from '../ui/screens/FilingScreen'
 import LandingScreen from '../ui/screens/LandingScreen'
 import PilotScreen from '../ui/screens/PilotScreen'
 import PrivacyScreen from '../ui/screens/PrivacyScreen'
@@ -17,6 +19,10 @@ function Page({ path }: { path: string }) {
       return <LandingScreen />
     case '/product':
       return <ProductScreen />
+    case '/product/conversation':
+      return <ConversationScreen />
+    case '/product/filing':
+      return <FilingScreen />
     case '/solutions':
       return <SolutionsIndexScreen />
     case '/security':

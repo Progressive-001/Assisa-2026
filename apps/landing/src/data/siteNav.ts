@@ -36,6 +36,8 @@ export const NAV: NavEntry[] = [
     label: 'Product',
     columns: 1,
     items: [
+      { label: 'The conversation', desc: 'How spoken words become a filled form, with provenance', to: '/product/conversation', icon: 'wave' },
+      { label: 'Filing & tracking', desc: 'Four approved routes in, and honest status out', to: '/product/filing', icon: 'flag' },
       { label: 'How it works', desc: 'From spoken words to a confirmed request', to: '/product#how', icon: 'steps' },
       { label: 'Staff console', desc: 'Review every field, with its source', to: '/product#staff', icon: 'console' },
       { label: 'Customer read-back', desc: 'Nothing is sent until the customer confirms', to: '/product#customer', icon: 'check' },
