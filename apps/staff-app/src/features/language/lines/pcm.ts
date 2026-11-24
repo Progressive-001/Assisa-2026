@@ -33,6 +33,8 @@ export const PCM: typeof EN = {
   offTopic: 'Sorry, that one no concern the form wey we dey fill. Please make we face the form.',
   offTopicStaff: 'If you need any other thing, the staff dey here to help you.',
   kindOfYou: 'Thank you, you dey kind.',
+  goodToSeeYou: 'E good to see you too.',
+  blessingBack: 'Amen, thank you.',
   misheardPhone: 'Sorry, that number no be like Nigerian phone number, so I leave am. Please talk am again slowly, or type am.',
   unclear: 'Sorry, I no hear you well. Please talk am again.',
   cantHear: (v) => `I no fit hear you now. Please type your answer for the box for down${v.guest ? '' : ', or the staff fit help you'}.`,
@@ -158,6 +160,7 @@ export const PCM: typeof EN = {
   notedResolution: (v) => `${v.opener} I go write say you want make the bank ${v.shown}.`,
   notedField: (v) => `${v.opener} I don write your ${v.label}, ${v.shown}.`,
   notedFieldOnScreen: (v) => `${v.opener} I don write your ${v.label}.`,
+  notedAddressOnScreen: (v) => `I don put am for your form. You can read am back any time under “${v.where}”.`,
   noted: (v) => `${v.opener} I don write ${v.shown}.`,
 
   // ── Examples (hints) ────────────────────────────────────────────────

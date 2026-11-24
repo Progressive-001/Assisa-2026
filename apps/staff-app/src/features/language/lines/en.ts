@@ -23,6 +23,9 @@ export const EN = {
   offTopicStaff: 'If you need anything else, the staff member is here to help.',
   /** Thanks or an ordinary kind word from the customer, answered politely. */
   kindOfYou: 'Thank you, that’s kind of you.',
+  /** A greeting from the customer, greeted back before the question is asked again. */
+  goodToSeeYou: 'Good to see you too.',
+  blessingBack: 'Amen, and thank you.',
   /** A phone number misheard by a digit looks like a BVN or NIN: it was removed, so ask again. */
   misheardPhone: 'Sorry, that number didn’t sound like a Nigerian mobile number, so I left it out. Could you say it again slowly, or type it?',
   unclear: 'Sorry, I didn’t catch that clearly. Could you say it again, please?',
@@ -162,6 +165,8 @@ export const EN = {
   notedResolution: (v: { opener: string; shown: string }) => `${v.opener} I’ll note that you’d like the bank to ${v.shown}.`,
   notedField: (v: { opener: string; label: string; shown: string }) => `${v.opener} I’ve noted your ${v.label}, ${v.shown}.`,
   notedFieldOnScreen: (v: { opener: string; label: string }) => `${v.opener} I’ve noted your ${v.label}.`,
+  /** A detail that is on the screen in full, not said aloud (an address): says where to check it. */
+  notedAddressOnScreen: (v: { where: string }) => `I’ve put it on your form. You can read it back any time under “${v.where}”.`,
   noted: (v: { opener: string; shown: string }) => `${v.opener} I’ve noted ${v.shown}.`,
 
   // ── Examples (hints) ────────────────────────────────────────────────

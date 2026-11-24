@@ -6,7 +6,7 @@ import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
 import { display } from '../request/fields'
 import { accountIn, addressIn, amountIn, date, declines, emailIn, nameIn, phoneIn, referenceIn } from './understand'
 import { lines } from '../language/lines'
-import { kindWords } from './offTopic'
+import { blessingGiven, helloThere, kindWords } from './offTopic'
 
 /** Every line Assisa says. */
 const L = lines
@@ -206,8 +206,9 @@ export function parseAnswer(def: FieldDef, text: string): string | undefined {
 /** A plain written answer ("Teacher", "My mother, Mrs Ada Eze"), for a detail with no special
  *  format. Not an answer: "no", "I don't know", "what do you mean?", or a bare yes. */
 export function freeText(text: string, max: number): string | undefined {
-  // Only thanks or a kind word is never the answer ("Thank you" is not an occupation).
-  if (kindWords(text)) return undefined
+  // Only thanks or a kind word is never the answer ("Thank you" is not an occupation); nor is a
+  // greeting on its own ("Good morning" is not a home address).
+  if (kindWords(text) || helloThere(text) || blessingGiven(text)) return undefined
   const t = text
     .replace(/[’‘]/g, "'")
     // "Thank you. Teacher.": the answer is what follows the thanks.

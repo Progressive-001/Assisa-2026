@@ -409,6 +409,9 @@ export function emailIn(text: string): string | undefined {
   return `${local}@${domain}`
 }
 
+/** What people say instead of an address: a greeting, a blessing, thanks. */
+const COURTESY = /\b(amen|praise|hallelujah|alleluia|thank(s| you)|good (morning|afternoon|evening|day)|hello|hi|hey|please|sorry|welcome|shalom|god bless|bless you)\b/i
+
 /** A home address: what the customer said, minus "my address is". */
 export function addressIn(text: string): string | undefined {
   const t = text
@@ -422,6 +425,12 @@ export function addressIn(text: string): string | undefined {
   if (/\b(mistake|mistaken|wrong|sorry|i think|actually|correct)\b/i.test(t) && !/\d/.test(t)) return undefined
   // A sentence about themselves ("I have…", "I said…"), not a place.
   if (/^(i|i'm|i’m|you|we)\b/i.test(t) && !/\d/.test(t)) return undefined
+  // A greeting, a blessing, a thank-you, or a bare word of something else entirely. A rep would
+  // never write "Praise the Lord" into a home-address box, and neither should this. (Seen at /try:
+  // "Praise the Lord" and "Good morning" were accepted as a home address and the form moved on.)
+  // "Ikeja Lagos" stays a two-word address, so only a bare word is turned away on length.
+  if (t.split(/\s+/).filter(Boolean).length < 2 && !/\d/.test(t)) return undefined
+  if (!/\d/.test(t) && COURTESY.test(t)) return undefined
   return t[0].toUpperCase() + t.slice(1)
 }
 
