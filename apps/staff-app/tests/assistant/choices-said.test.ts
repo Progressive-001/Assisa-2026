@@ -14,7 +14,7 @@ const ask = (key: string, text: string, language?: 'en' | 'pcm', mode: 'ask' | '
 describe('choices said aloud', () => {
   it('after a question with options to tap', () => {
     expect(choicesSaid(ask('complaintType', 'Okay, which of these best describes what happened?'), 7)).toBe(
-      'Is it Unrecognised debit; Debited twice; Transfer not received; ATM debited, no cash; or Something else?',
+      'Is it Unrecognised debit; Debited twice; Transfer not received; ATM debited, no cash; Someone tricked me (scam); or Something else?',
     )
   })
   it('in Pidgin', () => {

@@ -122,10 +122,24 @@ describe('a calm review', () => {
     expect(t.values ?? []).toHaveLength(0)
     expect(t.say[0]).toMatch(/^The type of transaction is Transfer\. If that’s not right, just tell me the right one/)
   })
-  it('the card follows the reviewed order, two by two', () => {
+  // The customer's own details first, then what happened — the form's own order and its own two
+  // parts. It used to run name → story → contact, which buried the home address and the account
+  // number under four complaint details: the details people most want to check were the ones they
+  // had to scroll to (the user's report, 15 Nov 2026).
+  it('the card shows the customer’s own details first, then what happened', () => {
     expect(readbackCard(full).map((row) => row.label)).toEqual([
-      'Customer name', 'What happened', 'Amount', 'Transaction date', 'Type of transaction', 'Where it happened',
-      'Transaction reference / session ID', 'What the customer wants', 'Phone number', 'Email address', 'Home address', 'Account number',
+      'Customer name', 'Account number', 'Phone number', 'Email address', 'Home address',
+      'What happened', 'Transaction date', 'Amount', 'Type of transaction', 'Where it happened',
+      'Transaction reference / session ID', 'What the customer wants',
     ])
+  })
+
+  it('and says which part is which', () => {
+    const card = readbackCard(full)
+    expect(card.filter((r) => r.part === 'customer').map((r) => r.key)).toEqual(['customerName', 'accountNumber', 'phone', 'email', 'address'])
+    expect(card.filter((r) => r.part === 'complaint').map((r) => r.key)).toEqual(['complaintType', 'txnDate', 'amount', 'txnType', 'channel', 'txnRef', 'resolution'])
+    // The four details the customer is most likely to want to check are in the first five rows.
+    const first = card.slice(0, 5).map((r) => r.key)
+    for (const key of ['customerName', 'phone', 'address', 'accountNumber']) expect(first).toContain(key)
   })
 })

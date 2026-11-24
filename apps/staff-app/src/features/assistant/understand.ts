@@ -88,6 +88,14 @@ export type Guess = { value: string; confidence: number; heard?: string }
 export type Understanding = Partial<Record<'complaintType' | 'txnType' | 'amount' | 'txnDate' | 'channel' | 'resolution' | 'phone' | 'accountNumber', Guess>>
 
 const TYPES: { re: RegExp; value: string; confidence: number }[] = [
+  // A scam: someone talked them into it, or into giving their details away. Before the generic
+  // "not me / didn't authorise" line, because a scam is often described that way ("I didn't mean to
+  // send it") and the two need different answers: a scam's card is compromised, a debit's is not.
+  {
+    re: /\b(scam|scammed|fraudster|con ?man|419|phish(ing|ed)?|ponzi|one ?chance)\b|\b(pretend(ed|ing)?|claim(ed|ing)?)\s+(to be|he was|she was|they were)\b|\b(called|texted|messaged|dm'?d)\s+me\b|\b(gave|sent|shared)\s+(them|him|her)?\s*(my)?\s*(pin|otp|password|code|details)\b|\btrick(ed)? me\b|\bdefraud/i,
+    value: 'Someone tricked me (scam)',
+    confidence: 0.9,
+  },
   { re: /\b(twice|two times|double(d)? debit|debited (two|2) times)\b/i, value: 'Debited twice', confidence: 0.9 },
   { re: /\batm\b.*\b(did ?n[o']?t|didn’t|never|no)\b.*\b(pay|dispense|give|bring out|cash)\b|\bno cash\b/i, value: 'ATM debited, no cash', confidence: 0.9 },
   { re: /\b(never|not|did ?n[o']?t|didn’t|hasn'?t|hasn’t|has not|yet to)\b.*\b(receive[ds]?|reach(ed)?|arrive[ds]?|get|got|gotten|come|came|enter(ed)?|land(ed)?)\b/i, value: 'Transfer not received', confidence: 0.88 },
@@ -401,6 +409,9 @@ export function emailIn(text: string): string | undefined {
   return `${local}@${domain}`
 }
 
+/** What people say instead of an address: a greeting, a blessing, thanks. */
+const COURTESY = /\b(amen|praise|hallelujah|alleluia|thank(s| you)|good (morning|afternoon|evening|day)|hello|hi|hey|please|sorry|welcome|shalom|god bless|bless you)\b/i
+
 /** A home address: what the customer said, minus "my address is". */
 export function addressIn(text: string): string | undefined {
   const t = text
@@ -414,6 +425,12 @@ export function addressIn(text: string): string | undefined {
   if (/\b(mistake|mistaken|wrong|sorry|i think|actually|correct)\b/i.test(t) && !/\d/.test(t)) return undefined
   // A sentence about themselves ("I have…", "I said…"), not a place.
   if (/^(i|i'm|i’m|you|we)\b/i.test(t) && !/\d/.test(t)) return undefined
+  // A greeting, a blessing, a thank-you, or a bare word of something else entirely. A rep would
+  // never write "Praise the Lord" into a home-address box, and neither should this. (Seen at /try:
+  // "Praise the Lord" and "Good morning" were accepted as a home address and the form moved on.)
+  // "Ikeja Lagos" stays a two-word address, so only a bare word is turned away on length.
+  if (t.split(/\s+/).filter(Boolean).length < 2 && !/\d/.test(t)) return undefined
+  if (!/\d/.test(t) && COURTESY.test(t)) return undefined
   return t[0].toUpperCase() + t.slice(1)
 }
 
@@ -431,10 +448,36 @@ export function referenceIn(text: string): string | undefined {
 
 /** "No", "I don't have one", "skip": for optional details. Also Pidgin: "I no get am", "e no dey",
  *  "I no get any", "make we skip am", "leave am". */
-export const declines = (text: string) =>
-  /^(no|nope|none|nil|skip|not really|not sure|no idea|i'?m not sure|i can'?t remember|i don'?t have( one| it| any)?|don'?t have( one| it| any)?|i have none|no email|no reference|not available|i don'?t know|i no (get|have|know|sabi|remember)( am| one| any| anything)?|no get|e no dey|nothing dey|i no fit remember|make we (skip|leave) (am|it|that one)|leave (am|that one)|skip am)\b/i.test(
-    text.replace(/[’]/g, "'").trim(),
-  )
+export const declines = (text: string) => {
+  let t = text.replace(/[’‘]/g, "'").toLowerCase().trim().replace(/[.!,;\s]+$/g, '')
+  if (!t) return false
+  // "Oh", "well", "sorry" said before the answer are not part of it; nor is "please" after it.
+  t = t
+    .replace(/^(?:oh|ah|er|erm|hmm|well|actually|sorry)[,\s]+/, '')
+    .replace(/[,\s]+(?:please|thank you|thanks|ma|sir|madam|oga)$/, '')
+  const says = (s: string) => DECLINE.some((re) => re.test(s))
+  // "No, I don't have it": the answer is what follows the no.
+  return says(t) || says(t.replace(/^(?:no|nope|nah)[,\s]+/, ''))
+}
+
+/** "I haven't got it", "I have no receipt", "not at all", "skip": each whole, so that a real
+ *  address ("No 4 Allen Avenue") is never read as a no. Optional details only. */
+const DECLINE: RegExp[] = [
+  /^(?:no|nope|nah|none|nil|nothing|zero)$/,
+  /^not (?:at all|really|sure)$/,
+  /^no (?:idea|receipt|reference|email|phone|number)$/,
+  /^(?:i )?(?:do ?n'?t|do not|dont) (?:have|got|get|know|remember|think so)(?: (?:it|one|any|anything|that|a receipt|the receipt|a reference|the reference|a phone|an email))?$/,
+  /^(?:i )?(?:haven'?t|have not)(?: (?:got|gotten))?(?: (?:it|one|any|anything|a receipt|the receipt|a reference|the reference))?$/,
+  /^i have (?:no|none|nothing)(?: (?:receipt|reference|email|phone|idea|it|one|any))?$/,
+  /^i (?:did ?n'?t|did not) get(?: (?:one|it|any|a receipt|the reference))?$/,
+  /^i (?:can'?t|cannot|can not) remember(?: (?:it|one|the reference))?$/,
+  /^(?:i )?no (?:get|have|know|sabi|remember)(?: (?:am|one|any|anything|email|phone|number|receipt|reference|an? (?:email|phone|number|receipt|reference)))?$/,
+  /^(?:e )?no dey$/,
+  /^nothing dey$/,
+  /^i no fit remember$/,
+  /^(?:(?:make we|make us|let'?s|let us) )?(?:skip|leave)(?: (?:am|it|that|that one|this|the (?:email|phone|number|receipt|reference)))?$/,
+  /^skip$/,
+]
 
 /** Requests that are not transaction complaints, so the assistant can hand over politely. */
 const OTHER_SERVICES: { re: RegExp; label: string }[] = [

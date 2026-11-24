@@ -767,16 +767,25 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           body: (
             <>
               <p className="card-title">{isComplaint(formOf(request)) ? T.cardCheckComplaint : T.cardCheckDetails}</p>
-              <dl>
-                {card.map((row) => (
-                  // Private details are masked (shown in full while the customer asked to see them); a
-                  // corrected critical detail is marked to check.
-                  <div key={row.key} className={row.corrected ? 'is-corrected' : undefined}>
-                    <dt>{row.label}{row.corrected && <span className="corrected-tag"> · {T.cardCorrectedTag}</span>}</dt>
-                    <dd className={revealed && row.full !== row.display ? 'is-shown' : undefined}>{revealed ? row.full : row.display}</dd>
-                  </div>
-                ))}
-              </dl>
+              {(['customer', 'complaint'] as const).map((part) => {
+                const rows = card.filter((row) => row.part === part)
+                if (rows.length === 0) return null
+                return (
+                  <section key={part} className="card-part">
+                    <h4 className="card-part-title">{part === 'customer' ? T.cardYourDetails : T.cardWhatHappened}</h4>
+                    <dl>
+                      {rows.map((row) => (
+                        // Private details are masked (shown in full while the customer asked to see
+                        // them); a corrected critical detail is marked to check.
+                        <div key={row.key} className={row.corrected ? 'is-corrected' : undefined}>
+                          <dt>{row.label}{row.corrected && <span className="corrected-tag"> · {T.cardCorrectedTag}</span>}</dt>
+                          <dd className={revealed && row.full !== row.display ? 'is-shown' : undefined}>{revealed ? row.full : row.display}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
+                )
+              })}
               {canReveal && <ShowDetails id={request.id} lang={request.language} />}
               {corrected.length > 0 && (
                 <p className="card-corrected">

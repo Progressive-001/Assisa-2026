@@ -102,3 +102,24 @@ export const lineFor = (s: Scenario, lang: Language = 'en') => (lang === 'pcm' ?
 
 /** One of the situation's made-up details. */
 export const detailOf = (s: Scenario, label: Scenario['details'][number]['label']) => s.details.find((d) => d.label === label)?.value ?? ''
+
+/** The made-up identity as form values, for a demo that should not spend five questions asking who
+ *  the visitor is. The scenario already supplies a name, phone, account and address — Assisa was asking
+ *  for details she had been handed when the visitor tapped the tile. Seeded as `system`, marked
+ *  `checked`, because they are the demo's own facts rather than anything the customer said.
+ *  Not for "use my own words": there the visitor is describing their own situation, and Assisa
+ *  should still ask for the made-up details one at a time. */
+export function seedIdentity(s: Scenario, at = Date.now()): Record<string, { value: string; source: 'system'; by: string; checked: true; at: number }> {
+  const of = (label: Scenario['details'][number]['label']) => s.details.find((d) => d.label === label)?.value
+  const seeded: Record<string, { value: string; source: 'system'; by: string; checked: true; at: number }> = {}
+  const put = (key: string, value: string | undefined) => {
+    if (value) seeded[key] = { value, source: 'system', by: 'Demo details', checked: true, at }
+  }
+  put('customerName', of('Name'))
+  put('phone', of('Phone'))
+  put('accountNumber', of('Account'))
+  put('address', of('Address'))
+  // No email: a made-up person does not need one, and "Do you have an email?" is a fair question to
+  // hear Assisa ask once.
+  return seeded
+}

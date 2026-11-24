@@ -39,7 +39,7 @@ import {
 } from './corrections'
 import { aiChanges, GUESSABLE, readAI, safeReply, STORY_FIELDS, UNCONFIRMED } from './evidence'
 import { agreeing, clashChoices, clashIn, clashQuestion, described, pickSide, settle, type Clash } from './agree'
-import { kindWords, offTopic } from './offTopic'
+import { blessingGiven, helloThere, kindWords, offTopic } from './offTopic'
 import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, sameName, spellOut, splitTitle, TITLES } from '../language/names'
 import { currentLanguage, lines, linesFor, speaking } from '../language/lines'
@@ -291,7 +291,17 @@ export function nextStep(values: Values, form: Workflow = WORKFLOW): Pick<Turn, 
  *  (`display`), and corrected critical details marked for the customer to check. `full` is the same
  *  detail unmasked, for the kiosk's "Show my details" (features/kiosk/reveal.ts): it differs from
  *  `display` only for a private detail. */
-export function readbackCard(values: Values, form: Workflow = WORKFLOW): { key: string; label: string; display: string; full: string; corrected: boolean }[] {
+export type CardRow = { key: string; label: string; display: string; full: string; corrected: boolean; part: 'customer' | 'complaint' }
+
+/** The details that belong to the customer rather than to what happened: the paper form's
+ *  "A. Customer details". */
+const CUSTOMER_DETAILS = new Set(['customerName', 'phone', 'email', 'address', 'accountNumber'])
+
+/** The details Assisa asks that are on this form, in the order they were asked (the paper form's
+ *  own order: A. Customer details, then B. Complaint details). */
+const askedOnForm = (form: Workflow): string[] => form.fields.map((f) => f.key)
+
+export function readbackCard(values: Values, form: Workflow = WORKFLOW): CardRow[] {
   return reviewOrder(form)
     .map((key) => field(form, key)!)
     // A detail only for another answer (the account number of an account they don't have): not shown.
@@ -300,8 +310,23 @@ export function readbackCard(values: Values, form: Workflow = WORKFLOW): { key: 
       const v = values[f.key]
       const full = display(f, v)
       const shown = v?.value && !v.skipped ? present(f, v.value).display : full
-      return { key: f.key, label: f.label, display: shown, full, corrected: !!(f.critical && v?.corrected) }
+      return { key: f.key, label: f.label, display: shown, full, corrected: !!(f.critical && v?.corrected), part: CUSTOMER_DETAILS.has(f.key) ? ('customer' as const) : ('complaint' as const) }
     })
+    // The customer's own details first, in the order the form asks them (name, account, phone,
+    // email, address), then what happened. The REVIEW_ORDER above runs name → story → contact, which
+    // buried the address and the account number under four complaint details: the details people
+    // most want to check were the ones they had to scroll to (seen on /try, 15 Nov 2026). The form's
+    // own order, and the form's own two parts, are what the card now follows. Forms other than the
+    // complaint form keep their own review order exactly.
+    .sort((a, b) =>
+      isComplaint(form)
+        ? a.part === b.part
+          ? askedOnForm(form).indexOf(a.key) - askedOnForm(form).indexOf(b.key)
+          : a.part === 'customer'
+            ? -1
+            : 1
+        : 0,
+    )
 }
 
 export function readback(values: Values, form: Workflow = WORKFLOW): Turn {
@@ -405,7 +430,10 @@ function echo(def: FieldDef, value: string, turnNo: number, form: Workflow) {
   // An option in the customer's own words ("Block my card…") is said from her side ("your card").
   if (def.key === 'resolution') return L.notedResolution({ opener, shown: toCustomer(shown).toLowerCase() })
   if (def.spoken === 'masked') return L.notedField({ opener, label, shown: `${sayValue(def, value)}` })
-  if (def.spoken === 'omit') return L.notedFieldOnScreen({ opener, label })
+  // Not said aloud because it is private, but not omitted for nothing: an address is on the screen in
+  // full, and saying only "I've noted your home address" sounds like it was filed and forgotten. The
+  // customer is told where to check it, and "Your details" is one tap away for them to read it back.
+  if (def.spoken === 'omit') return def.kind === 'address' ? L.notedAddressOnScreen({ where: L.yourDetails }) : L.notedFieldOnScreen({ opener, label })
   // Another form's details are named, so a short answer makes sense: "your gender, Female". A date
   // in plain words ("10 September 2026", not "Thu, 10 Sept 2026").
   const said = def.kind === 'choice' ? toCustomer(shown) : shown
@@ -1049,6 +1077,9 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           // Only thanks or a kind word ("thank you", "you're very helpful"): thanked politely, then
           // the question again (the AI's own polite reply, when there is one).
           if (kindWords(text) && !aiReply) return { ...base, say: [...pre, `${L.kindOfYou} ${worded(def).question ?? L.whatIsThe({ label: def.label.toLowerCase() })}`], phase: 'ask', asking }
+          // "Good morning": greeted back, warmly, then the question again — not written into the form.
+          if (blessingGiven(text) && !aiReply) return { ...base, say: [...pre, `${L.blessingBack} ${worded(def).question ?? L.whatIsThe({ label: def.label.toLowerCase() })}`], phase: 'ask', asking }
+          if (helloThere(text) && !aiReply) return { ...base, say: [...pre, `${L.goodToSeeYou} ${worded(def).question ?? L.whatIsThe({ label: def.label.toLowerCase() })}`], phase: 'ask', asking }
           // "Yes, I have it": they have it, so ask them to say it, like a person would.
           const saysYes = read ? read.intent === 'yes' : yesNo(text) === 'yes'
           const askFor = worded(def).askFor

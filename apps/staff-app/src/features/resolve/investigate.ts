@@ -31,7 +31,7 @@ export type InvestigateOptions = {
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
-const COMPLAINTS = ['Unrecognised debit', 'Debited twice', 'Transfer not received', 'ATM debited, no cash']
+const COMPLAINTS = ['Unrecognised debit', 'Debited twice', 'Transfer not received', 'ATM debited, no cash', 'Someone tricked me (scam)']
 
 // ── Reading the confirmed form ─────────────────────────────────────────────────────────────────────
 const valueOf = (r: AssistedRequest, key: string): string | undefined => {
@@ -236,6 +236,23 @@ export async function* investigate(r: AssistedRequest, options?: InvestigateOpti
     }
   }
 
+  // ── A scam: someone talked them into sending the money, or into giving their details away ──
+  // The card is compromised the moment the details left, so stop it first — then the fraud team looks
+  // into where the money went. Nobody at the desk can undo a transfer faster than the card can be
+  // closed, which is why this one acts at once where the bank lets her.
+  async function* scam(): AsyncGenerator<CaseFile, Ending> {
+    if (!mayAct(policy) || !policy.blockCardAlone) {
+      return toStaff(`${URGENT}block the card${cardEnd ? ` ending ${cardEnd}` : ''} now (someone has the customer’s details), then pass it to the fraud team`)
+    }
+    yield start('card')
+    await pause()
+    const { last4: card } = await bank.blockCard(accountNumber)
+    const at = now()
+    yield end('done', `Card ${masked(card)} blocked: no more payments can go through on it`, { action: { kind: 'block-card', amount: story.amount ?? 0, byAssisa: true, card, at } })
+    await pause()
+    return { outcome: 'card-blocked', state: 'done', due: at + policy.hours.fraud * HOUR }
+  }
+
   // ── ATM debited, no cash: read the ATM's journal ──
   async function* atm(t: Txn): AsyncGenerator<CaseFile, Ending> {
     yield start('atm-log')
@@ -341,6 +358,8 @@ export async function* investigate(r: AssistedRequest, options?: InvestigateOpti
         return yield* twice(t, lines)
       case 'Unrecognised debit':
         return yield* unrecognised(t)
+      case 'Someone tricked me (scam)':
+        return yield* scam()
       default:
         return toStaff('Assisa doesn’t look into this kind of complaint: a staff member takes over')
     }

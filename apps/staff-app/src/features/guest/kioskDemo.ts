@@ -92,17 +92,20 @@ export const bankDone = (r: AssistedRequest) => r.identity.state === 'verified' 
  * someone still talking is never cut off. `msLeft` is kept for the pill on screen (it shows a clock
  * only when it is close); nothing counts down while they are working.
  */
-export function demoLimits(r: AssistedRequest | undefined, now: number, limits: DemoLimits = USUAL) {
+export function demoLimits(r: AssistedRequest | undefined, now: number, limits: DemoLimits = USUAL, spent = 0) {
   const sent = r?.chat.filter((m) => m.from === 'customer') ?? []
   const startedAt = sent[0]?.at
-  const messagesLeft = Math.max(0, limits.messages - sent.length)
+  // `spent` is what earlier visits already used (features/guest/spent.ts). Without it the allowance
+  // lived only in this conversation, so a reload handed the visitor a fresh pair: a limit that only
+  // holds while the page is open is not a limit.
+  const messagesLeft = Math.max(0, limits.messages - spent - sent.length)
   const finished = r?.phase === 'confirmed' || r?.phase === 'closed'
   // Since they last did anything (their last answer, or the start): a forgotten tab, never a slow reader.
   const lastAt = sent.at(-1)?.at ?? startedAt
   const msLeft = startedAt ? Math.max(0, limits.ms - (now - (lastAt ?? startedAt))) : limits.ms
   const out = !finished && (msLeft === 0 || messagesLeft === 0)
   const taken = startedAt ? Math.min(limits.ms, (lastAt ?? now) - startedAt) : 0
-  return { sent: sent.length, startedAt, msLeft, messagesLeft, finished, out, taken, limitMs: limits.ms }
+  return { sent: sent.length, startedAt, msLeft, messagesLeft, finished, out, taken, limitMs: limits.ms, spent }
 }
 
 /** "4:05" */

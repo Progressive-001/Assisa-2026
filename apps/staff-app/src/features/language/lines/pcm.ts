@@ -33,6 +33,8 @@ export const PCM: typeof EN = {
   offTopic: 'Sorry, that one no concern the form wey we dey fill. Please make we face the form.',
   offTopicStaff: 'If you need any other thing, the staff dey here to help you.',
   kindOfYou: 'Thank you, you dey kind.',
+  goodToSeeYou: 'E good to see you too.',
+  blessingBack: 'Amen, thank you.',
   misheardPhone: 'Sorry, that number no be like Nigerian phone number, so I leave am. Please talk am again slowly, or type am.',
   unclear: 'Sorry, I no hear you well. Please talk am again.',
   cantHear: (v) => `I no fit hear you now. Please type your answer for the box for down${v.guest ? '' : ', or the staff fit help you'}.`,
@@ -158,6 +160,7 @@ export const PCM: typeof EN = {
   notedResolution: (v) => `${v.opener} I go write say you want make the bank ${v.shown}.`,
   notedField: (v) => `${v.opener} I don write your ${v.label}, ${v.shown}.`,
   notedFieldOnScreen: (v) => `${v.opener} I don write your ${v.label}.`,
+  notedAddressOnScreen: (v) => `I don put am for your form. You can read am back any time under “${v.where}”.`,
   noted: (v) => `${v.opener} I don write ${v.shown}.`,
 
   // ── Examples (hints) ────────────────────────────────────────────────
@@ -245,6 +248,8 @@ export const PCM: typeof EN = {
   correctedItem: (v) => `the ${v.label}${v.said ? `, wey now ${v.said}` : ''}`,
   youCorrected: (v) => `You don correct ${v.details}. Please check say e correct too.`,
   isEverythingCorrect: 'Everything correct?',
+  cardYourDetails: 'Your details',
+  cardWhatHappened: 'Wetin happen',
   cardCheckComplaint: 'Please check your complaint well',
   cardCheckDetails: 'Please check your details well',
   cardIsCorrect: 'E correct?',
@@ -297,6 +302,7 @@ export const PCM: typeof EN = {
   caseSub: 'I dey check the bank systems, one step at a time.',
   caseKioskCalm: 'I dey check this matter now. The staff for the desk go get am ready for you.',
   caseKioskReady: 'E don ready for the staff for the desk.',
+  caseKioskDone: 'E don finish — nothing no dey wait for you for desk.',
   caseSteps: {
     account: { checking: 'I dey find your account', done: 'I don find your account', problem: 'I no see this account' },
     statement: { checking: 'I dey find the transaction for your statement', done: 'I don find the transaction', problem: 'I no see am for your statement' },
@@ -357,6 +363,8 @@ export const PCM: typeof EN = {
   caseSayAtDesk: (v) => `I don check am${v.to}. Your case go dey ready for the staff for the desk.`,
   caseSayAtDeskNow: (v) => `I don check am${v.to}. Abeg, go the desk now now. The staff need to make your card safe, sharp sharp.`,
 
+  caseSaySafeNow: (v) =>
+    `I don check am${v.to}, e don finish. So nobody go fit use am again, I don block the card wey dem use. The fraud team go look into the money, and dem go let you know. Na only your ID the desk need, to check say na you — nothing else dey wait.`,
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
   kioskHello: () => 'Just talk to me, I go fill your form.',
   kioskSafety: 'No tell me your PIN, password or OTP at all. The staff for the desk go check your ID after.',
@@ -414,6 +422,9 @@ export const PCM: typeof EN = {
   kioskChangeTip: 'Tap am to change this answer',
   kioskYourTurn: 'Na your turn: tap one answer',
   kioskStartOver: 'Start again',
+  yourDetails: 'Your details',
+  yourDetailsSoFar: (v) => `${v.n} don dey`,
+  yourDetailsHint: 'Na this dey go your form. Tell me if anything no correct.',
   kioskStartOverSure: 'Tap am again make everything clear',
   kioskReady: 'Thank you. Your form don ready.',
   kioskHidden: 'We don hide your answers',

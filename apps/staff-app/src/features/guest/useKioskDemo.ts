@@ -5,6 +5,7 @@ import { linesFor } from '../language/lines'
 import { opaqueRef } from '../request/fields'
 import type { AssistedRequest } from '../../types'
 import { setGuestDemo } from './guest'
+import { noteSpent, spentDemos, watchSpent } from './spent'
 import { DEMO_STEPS, demoLimits, demoStepOf, newDemoId, noteStep, type DemoLimits } from './kioskDemo'
 
 // The demo's own bookkeeping beside the kiosk: its random id (sent with its paid requests, for the
@@ -56,5 +57,21 @@ export function useKioskDemo(request: AssistedRequest | undefined, on: boolean, 
     return () => window.clearTimeout(t)
   }, [on, phase, id, identity])
 
-  return { now, ...demoLimits(request, now, limits) }
+  // What earlier visits spent, and this one's spend noted as it happens, so the pill tells the truth
+  // across a reload — not just while this conversation is on screen.
+  //
+  // `base` is what was already spent when this conversation began. Without it the note below would
+  // count the same answers twice: what is on disk already includes them.
+  const [spent, setSpent] = useState(() => (on ? spentDemos().messages : 0))
+  const base = useRef(spent)
+  useEffect(() => (on ? watchSpent(() => setSpent(spentDemos().messages)) : undefined), [on])
+
+  const limitsOut = demoLimits(request, now, limits, spent)
+  const sentNow = limitsOut.sent
+  useEffect(() => {
+    if (!on || sentNow === 0) return
+    noteSpent(base.current + sentNow)
+  }, [on, sentNow])
+
+  return { now, ...limitsOut }
 }
