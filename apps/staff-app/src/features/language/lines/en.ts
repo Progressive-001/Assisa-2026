@@ -535,7 +535,7 @@ export const EN = {
   demoOwnFormTitle: 'Upload your own form',
   demoOwnFormChoose: 'Choose a file',
   demoOwnFormSlow: 'Up to a minute for a long form. You can stay here while it works.',
-  demoOwnFormSub: 'Any blank form. See it filled in by talking.',
+  demoOwnFormSub: 'Any blank form, once a day. See it filled in by talking.',
   demoOwnFormBusy: 'Reading your form…',
   demoOwnFormTooBig: 'Files up to 4 MB each: a PDF, a Word document, or photos of the pages.',
   demoOwnFormDone: (v: { questions: number }) => `Your form · ${v.questions} questions`,
