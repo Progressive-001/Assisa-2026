@@ -130,19 +130,43 @@ describe('the bank’s own forms in the demo', () => {
 })
 
 describe('the badge on the kiosk (what the visitor sees)', () => {
-  it('shows answers left, not a countdown', () => {
-    const badge = (props: { messagesLeft: number; started: boolean }) =>
-      renderToStaticMarkup(createElement(DemoClock, props))
-    // Before they start: just "Demo".
-    expect(badge({ messagesLeft: 25, started: false })).not.toMatch(/>\d+</)
-    // Once they start: how many answers are left, and never a clock face.
-    const running = badge({ messagesLeft: 22, started: true })
-    expect(running).toContain('22')
+  const badge = (props: { messagesLeft: number; started: boolean }) => renderToStaticMarkup(createElement(DemoClock, props))
+
+  it('says two demos before they start, and never a clock', () => {
+    const fresh = badge({ messagesLeft: GUEST_LIMITS.messages, started: false })
+    expect(fresh).toContain('2 free demos')
+    expect(fresh).not.toMatch(/\d:\d\d/)
+    expect(fresh).not.toContain('kd-pill-bar')
+  })
+
+  it('counts what is left in demos, not in answers or minutes', () => {
+    // Two full demos at the start.
+    const fresh = badge({ messagesLeft: GUEST_LIMITS.messages, started: true })
+    expect(fresh).toContain('Free demo')
+    expect(fresh).toContain('<b>2</b>')
+    expect(fresh).toContain('of 2 left')
+    // Halfway: one demo's worth left.
+    expect(badge({ messagesLeft: GUEST_LIMITS.messages / 2, started: true })).toContain('<b>1</b>')
+    expect(badge({ messagesLeft: GUEST_LIMITS.messages / 4, started: true })).toContain('<b>½</b>')
+    // Never a countdown, and never a ring.
+    const running = badge({ messagesLeft: 12, started: true })
     expect(running).not.toMatch(/\d:\d\d/)
     expect(running).not.toContain('kd-ring')
-    expect(running).toContain('22 answers left in the demo')
-    // Running low is marked, and says it in the singular at one.
-    expect(badge({ messagesLeft: 3, started: true })).toContain('is-low')
-    expect(badge({ messagesLeft: 1, started: true })).toContain('1 answer left in the demo')
+    // The bar shows the budget left as a width (12 of 25 answers ≈ 48%).
+    expect(running).toContain('width:48%')
+  })
+
+  it('never shows 0 demos while answers remain, and marks the last half', () => {
+    // One answer left is still a half, not nothing.
+    expect(badge({ messagesLeft: 1, started: true })).toContain('<b>½</b>')
+    expect(badge({ messagesLeft: 1, started: true })).toContain('is-low')
+    // Spent: now, and only now, nothing is left.
+    expect(badge({ messagesLeft: 0, started: true })).toContain('<b>0</b>')
+  })
+
+  it('tells a screen reader the answers behind the demos', () => {
+    expect(badge({ messagesLeft: 25, started: true })).toContain('2 of 2 demos left — that is 25 answers')
+    expect(badge({ messagesLeft: 25, started: false })).toContain('Two full demos to try')
   })
 })
+

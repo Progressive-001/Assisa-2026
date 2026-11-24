@@ -447,7 +447,7 @@ export const PCM: typeof EN = {
   demoFormExample: (v) => `Example form · ${v.questions} questions`,
   demoFormSaid: 'This na one of the bank own forms.',
   demoNoticeForm: 'This one na demo, so we no go keep anything wey you type.',
-  demoWelcomeSaid: 'This na demo of the kiosk wey dey bank branch. Please tap Start, make we begin.',
+  demoWelcomeSaid: 'This na demo of the kiosk wey dey bank branch. You get two demo. Please tap Start, make we begin.',
   demoTypeHint: 'Type your answer. Na details wey you make up only.',
   demoHear: 'Hear Assisa greet you',
   demoHearAgain: 'Hear am again',

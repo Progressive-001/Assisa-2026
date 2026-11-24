@@ -2,51 +2,87 @@
    light paper; the bank's side ("You're the bank's staff member now") is in the console's own theme
    tokens, dark or light, so it is plainly the other side of the counter. */
 
-/* ── Top bar: "Demo", with the time left ─────────────────── */
+/* ── Top bar: the demo's budget — "Free demo · 2 of 2 left" ──── */
+/* Counted in demos, not minutes: a visitor can picture "two goes at this". The bar shortens as the
+   budget is spent, so the amount left is legible at a glance without reading a number. */
 .kd-pill {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 32px;
-  padding: 0 12px 0 10px;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 14px;
   border-radius: 99px;
+  border: 1px solid var(--kb-ink);
   background: var(--kb-ink);
   color: #fff;
   font-size: 13px;
   white-space: nowrap;
 }
-.kd-pill b {
-  color: var(--cust-primary);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+/* Before they start: a quiet invitation rather than a meter with nothing in it. */
+.kd-pill:not(.is-started) {
+  background: #fff;
+  border-color: var(--cust-border);
+  color: var(--cust-text);
+  font-weight: 600;
 }
-.kd-pill span {
+.kd-pill-label {
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+.kd-pill:not(.is-started) .kd-pill-label {
+  color: var(--cust-text);
+}
+.kd-pill.is-started .kd-pill-label {
+  color: color-mix(in srgb, var(--cust-primary) 88%, #fff);
+  text-transform: uppercase;
   font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+}
+.kd-pill-count {
+  font-size: 13px;
+  color: color-mix(in srgb, #fff 72%, transparent);
+}
+.kd-pill-count b {
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.kd-pill svg {
-  width: 18px;
-  height: 18px;
-  transform: rotate(-90deg);
+.kd-pill-bar {
+  width: 58px;
+  height: 4px;
+  border-radius: 99px;
+  background: color-mix(in srgb, #fff 22%, transparent);
+  overflow: hidden;
 }
-.kd-pill circle {
-  fill: none;
-  stroke-width: 4;
+.kd-pill-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cust-primary);
+  transition: width 400ms ease;
 }
-.kd-ring-track {
-  stroke: #3a3f44;
+/* Nearly spent: the same amber the kiosk uses for "this is nearly up", never red (nothing has gone
+   wrong — they simply have one more go). */
+.kd-pill.is-low {
+  border-color: #c98a00;
+  background: #fff7e2;
+  color: #5b3d00;
 }
-.kd-ring {
-  stroke: var(--cust-primary);
-  stroke-linecap: round;
-  transition: stroke-dashoffset 1s linear;
+.kd-pill.is-low .kd-pill-label,
+.kd-pill.is-low .kd-pill-count {
+  color: #5b3d00;
 }
-.kd-pill.is-low .kd-ring {
-  stroke: #ffb347;
+.kd-pill.is-low .kd-pill-count b {
+  color: #5b3d00;
+}
+.kd-pill.is-low .kd-pill-bar {
+  background: #e8cf9a;
+}
+.kd-pill.is-low .kd-pill-bar i {
+  background: #c98a00;
 }
 .kd-pill[data-tip]::after {
   content: attr(data-tip);
@@ -926,8 +962,14 @@ a.kb-tool {
 
 /* ── Narrower screens ────────────────────────────────────── */
 @media (max-width: 760px) {
+  /* On a phone the bank's name is hidden, so the budget is the first thing in the bar: the demos
+     left have to stay readable, and the bar can go. */
   .kd-pill {
-    padding: 0 10px 0 8px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .kd-pill-bar {
+    display: none;
   }
   .is-demo .kb-bar .kiosk-bank {
     display: none;

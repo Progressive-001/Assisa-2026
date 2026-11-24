@@ -249,8 +249,9 @@ then steps behind the counter as the bank's staff member, so they see both sides
   it" (the guest route: nothing is saved). Back at the kiosk, Assisa tells the customer, aloud.
 - **The end:** the feedback question (step 1 of 2), then the result with the ticket, and **Get
   started with Assisa** (a short onboarding, `features/guest/onboarding.ts`).
-- **Limits:** 25 answers on screen — the paid work of two full demos (a full one measures 12 customer
-  messages) — and no clock. It used to stop at 5 minutes, which ended conversations that were going
+- **Limits:** two demos per visitor, announced as such on the kiosk ("2 free demos", then "Free demo ·
+  2 of 2 left" with a bar that shortens) — 25 answers, the paid work of two full runs (a full one
+  measures 12 customer messages) — and no clock. It used to stop at 5 minutes, which ended conversations that were going
   fine: a full demo takes about 7.7 minutes, so a slow reader, someone spelling a name, or a phone in a
   loud room was cut off mid-form. Only a tab left untouched for 20 minutes is reclaimed. On the test
   dashboard, `Ran out of time` now means exactly that: the tab was idle, never that a visitor was slow.

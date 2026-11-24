@@ -6,6 +6,7 @@ import { callName, partOfDay } from '../../features/assistant/agent'
 import { outcomeLine } from '../../features/case/caseWords'
 import { publishedForms } from '../../features/forms/formsApi'
 import type { DemoFacts } from '../../features/guest/feedback'
+import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
 import { bankDone, bankNeed, cameForChoices, type BankNeed, demoFacts, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import { SCENARIOS, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
@@ -854,19 +855,53 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
 }
 
 /**
- * The demo's own badge, beside the branch's name: "Demo", and once they start, how many answers they
- * have left. It used to count a five-minute clock down at them — which turned a slow reader into a
- * failing one. Answers are what the demo spends, so answers are what it shows.
+ * The demo's budget, beside the branch's name: "Free demo · 2 of 2 left", and a bar that shortens as
+ * it is spent.
+ *
+ * It is counted in demos, not messages or minutes, because that is what a visitor can picture: a
+ * demo is one full run through the conversation, and a full one measures 12 answers — so the
+ * allowance (`GUEST_LIMITS.messages`) is exactly two of them. It used to be a five-minute clock, which
+ * turned a slow reader into a failing one; and before this it counted answers, which is honest but
+ * meaningless to someone who has never used the demo.
  */
 export function DemoClock({ messagesLeft, started }: { messagesLeft: number; started: boolean }) {
-  const low = started && messagesLeft <= 3
+  const total = GUEST_LIMITS.messages
+  const left = Math.max(0, Math.min(total, messagesLeft))
+  // One demo is half the allowance. Shown to the nearest half, and never rounded up to a demo they
+  // could not finish — but never shown as 0 while they still have answers, either: 0 means the demo
+  // is over, and it is not.
+  const perDemo = total / 2
+  const exact = left / perDemo
+  const demos = left === 0 ? 0 : Math.max(0.5, Math.round(exact * 2) / 2)
+  const whole = Math.floor(demos)
+  const half = demos % 1 !== 0
+  const low = started && demos <= 0.5
+  // A half on its own reads "½", not "0½".
+  const leftText = whole > 0 ? `${whole}${half ? '½' : ''}` : half ? '½' : '0'
   const tip = started
-    ? `${messagesLeft} answer${messagesLeft === 1 ? '' : 's'} left in the demo`
-    : 'A demo of the branch kiosk, with made-up details'
+    ? `${leftText} of 2 demos left — that is ${left} answer${left === 1 ? '' : 's'}, a full demo is ${FULL_DEMO_MESSAGES}`
+    : 'A demo of the branch kiosk, with made-up details. Two full demos to try.'
   return (
-    <span className={`kd-pill${low ? ' is-low' : ''}`} aria-label={tip} data-tip={tip}>
-      <b>Demo</b>
-      {started && <span aria-hidden="true">{messagesLeft}</span>}
+    <span
+      className={`kd-pill${low ? ' is-low' : ''}${started ? ' is-started' : ''}`}
+      aria-label={tip}
+      data-tip={tip}
+      role="status"
+      aria-live="polite"
+    >
+      <span className="kd-pill-label" aria-hidden="true">
+        {started ? 'Free demo' : '2 free demos'}
+      </span>
+      {started && (
+        <>
+          <span className="kd-pill-count" aria-hidden="true">
+            <b>{leftText}</b> of 2 left
+          </span>
+          <span className="kd-pill-bar" aria-hidden="true">
+            <i style={{ width: `${(left / total) * 100}%` }} />
+          </span>
+        </>
+      )}
     </span>
   )
 }
