@@ -157,6 +157,30 @@ describe('the case in the conversation and the records', () => {
     expect(said(p).at(-1)).toBe(PCM.caseSayAtDeskNow({ to: ', Chinedu' }))
   })
 
+  it('at the kiosk, when she blocked the card herself: she says it is done, and does not send them to a queue', async () => {
+    // The promise this kiosk makes is that nobody queues. Sending a customer to the desk after she
+    // has already dealt with it contradicts what she just did — and it is false: nothing is waiting.
+    const r = await lookInto(confirmed(PIDGIN, { channel: 'kiosk', identity: { state: 'not-checked' } }), ACT)
+    expect(r.caseFile?.outcome).toBe('card-blocked')
+    expect(r.caseFile?.action?.byAssisa).toBe(true)
+    const last = said(r).at(-1)!
+    expect(last).toBe(EN.caseSaySafeNow({ to: ', Chinedu' }))
+    expect(last).not.toMatch(/go to the desk now|waiting for you|ready for the staff/i)
+    // It says what she did, so the visitor can see the work happened.
+    expect(last).toMatch(/blocked the card/)
+    // And still nothing about the account (this screen is public, before the ID check).
+    expect(said(r).join(' ')).not.toMatch(/45,000|\d{4}/)
+  })
+
+  it('at the kiosk, when the card is still at risk: she does send them to the desk, and says why', async () => {
+    // The other half: where the bank keeps blocking for staff, the card is still open, so the trip is
+    // real and she must not pretend otherwise.
+    const r = await lookInto(confirmed(PIDGIN, { channel: 'kiosk', identity: { state: 'not-checked' } }))
+    expect(r.caseFile?.action).toBeUndefined()
+    expect(said(r).at(-1)).toBe(EN.caseSayAtDeskNow({ to: ', Chinedu' }))
+    expect(said(r).at(-1)).toMatch(/needs to make your card safe/)
+  })
+
   it('at the kiosk: says it will be ready at the desk, and nothing about the account', async () => {
     const r = await lookInto(confirmed(TRANSFER, { channel: 'kiosk', identity: { state: 'not-checked' } }))
     expect(said(r)).toContain(EN.caseStartKiosk)

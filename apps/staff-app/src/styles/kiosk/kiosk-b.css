@@ -8,9 +8,9 @@
   --kb-pad: 32px;
   --kb-col: 860px;
   --kb-ink: #08090a;
-  --kb-teal: #2bb5a3;
-  --kb-teal-deep: #17806f;
-  --kb-teal-soft: #e3f5f2;
+  /* The kiosk used to keep its own teal here (#2bb5a3 / #17806f / #e3f5f2), a decorative palette the
+     design system does not have. It is gone: state uses the system's signal-teal, marks and text use
+     ink and the customer neutrals, and nothing on the kiosk carries a colour of its own. */
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
@@ -325,8 +325,8 @@
   font-weight: 700;
 }
 .kb-me-ini.is-any {
-  background: var(--kb-teal-soft);
-  color: var(--kb-teal-deep);
+  background: var(--cust-surface);
+  color: var(--cust-text-secondary);
 }
 button.kb-me:hover .kb-chg {
   text-decoration: underline;
@@ -453,8 +453,8 @@ button.kb-me:hover .kb-chg {
   font-weight: 700;
 }
 .kb-ini.is-any {
-  background: var(--kb-teal-soft);
-  color: var(--kb-teal-deep);
+  background: var(--cust-surface);
+  color: var(--cust-text-secondary);
 }
 .kb-tiles-how .kb-tile {
   justify-items: center;
@@ -525,7 +525,7 @@ button.kb-me:hover .kb-chg {
   text-align: left;
   font-size: 17px;
   font-weight: 600;
-  color: var(--kb-teal-deep);
+  color: var(--cust-text-secondary);
 }
 .kb-peek-go svg {
   width: 20px;
@@ -702,7 +702,7 @@ button.kb-me:hover .kb-chg {
 .kb-form-head > span svg {
   width: 18px;
   height: 18px;
-  color: var(--kb-teal-deep);
+  color: var(--cust-text-secondary);
 }
 .kb-form-page {
   flex: 1;
@@ -775,7 +775,7 @@ button.kb-me:hover .kb-chg {
 .kb-id svg {
   width: 24px;
   height: 24px;
-  color: var(--kb-teal-deep);
+  color: var(--cust-text-secondary);
 }
 .kb-actions {
   display: flex;
@@ -824,7 +824,7 @@ button.kb-me:hover .kb-chg {
   stroke: var(--cust-border);
 }
 .kb-dial-arc {
-  stroke: var(--kb-teal);
+  stroke: var(--color-signal-teal);
   transition: stroke-dashoffset 1s linear;
 }
 .kb-dial b {
@@ -854,7 +854,7 @@ button.kb-me:hover .kb-chg {
 .kb-hidden svg {
   width: 17px;
   height: 17px;
-  color: var(--kb-teal-deep);
+  color: var(--cust-text-secondary);
 }
 
 /* ── Walked away: hidden at once ─────────────────────────── */
@@ -956,13 +956,14 @@ button.kb-me:hover .kb-chg {
   border-color: var(--cust-text);
 }
 .kr-pick.is-easy svg {
-  color: #17806f;
+  /* The system's status colours, which is what a one-word rating is. */
+  color: var(--color-pulse-green);
 }
 .kr-pick.is-okay svg {
-  color: #8a6d00;
+  color: var(--color-amber);
 }
 .kr-pick.is-hard svg {
-  color: #a3261b;
+  color: var(--color-coral-red);
 }
 .kr-pick.is-on {
   border-color: #08090a;
@@ -1175,12 +1176,6 @@ button.kb-me:hover .kb-chg {
   }
 }
 
-@media (max-width: 480px) {
-  .kb-bar .kiosk-lang {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .kb *,
   .kb *::before,
@@ -1204,67 +1199,238 @@ button.kb-me:hover .kb-chg {
 .kb-menu-dots {
   padding: 0 10px;
 }
+/* The kiosk's bar keeps one control: the three dots, square, because there is nothing else left to
+   sit beside it. Everything in it is a menu, so the button should look like one. */
+.kb-bar .kb-right .kb-menu-dots {
+  width: 48px;
+  padding: 0;
+  justify-content: center;
+}
 .kb-menu-dots svg {
   /* Three dots, stacked: the circles are drawn in a 24-square, so the box must stay square-ish or
      they shrink to nothing (a 4px-wide box made them sub-pixel, and the button read as a blob). */
   width: 20px;
   height: 20px;
 }
+/* The menu, as a card rather than a list.
+   It was a stack of label/value/action rows with air between them: three sections of small caps,
+   six lines of text, and "Start over" cut off at the foot. A visitor standing at the kiosk reads two
+   things off it at most — is the sound on, whose voice is this — so it is now three setting rows
+   (icon, what it is, what it is set to) with one honest action at the door. */
 .kb-menu {
   position: absolute;
   z-index: 20;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   right: 0;
-  width: min(300px, calc(100vw - 32px));
-  padding: 10px;
-  border-radius: 14px;
+  width: min(340px, calc(100vw - 24px));
+  padding: 6px 6px 8px;
+  border-radius: 18px;
   background: #fff;
   color: var(--cust-text);
-  box-shadow: 0 0 0 1.5px var(--cust-border), 0 18px 40px -12px rgba(16, 20, 24, 0.35);
+  box-shadow: 0 0 0 1px var(--cust-border), 0 2px 6px -2px rgb(16 20 24 / 12%), 0 24px 48px -18px rgb(16 20 24 / 38%);
   text-align: left;
+  /* A short screen (a landscape tablet, a phone held sideways): the card scrolls rather than
+     running off the bottom, which is how "Start over" got cut off. */
+  max-height: min(70dvh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   animation: kbMenuIn 160ms ease both;
 }
 @keyframes kbMenuIn {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-6px) scale(0.98);
   }
 }
-.kb-menu-k {
-  margin: 8px 4px 4px;
+.kb-menu-title {
+  margin: 8px 12px 7px;
   font-family: var(--font-mono);
   font-size: 11px;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--cust-text-secondary);
 }
-.kb-menu-k:first-child {
-  margin-top: 2px;
-}
-.kb-menu-row {
+/* One setting: icon, what it is, what it is set to, and (where tapping goes somewhere) what
+   tapping does. The whole row is the target. */
+.kb-set {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  align-items: center;
+  gap: 11px;
   width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
+  min-height: 58px;
+  padding: 9px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background 120ms ease;
 }
-.kb-menu-row:hover,
-.kb-menu-row:focus-visible {
+.kb-set + .kb-set {
+  margin-top: 1px;
+}
+.kb-set:hover,
+.kb-set:focus-visible {
   background: var(--cust-canvas);
 }
-.kb-menu-row small {
+.kb-set-icon {
+  display: grid;
+  place-items: center;
   flex: none;
-  font-size: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  /* A quiet neutral plate: these rows are settings, not status, so they carry no colour of their
+     own (the design system's accents are for actions and states, not for decoration). */
+  background: var(--cust-surface);
   color: var(--cust-text-secondary);
+}
+.kb-set-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.kb-set-body {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+/* The label is the quiet half; the value is the answer, and is what a visitor scans for. */
+.kb-set-body small {
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  color: var(--cust-text-secondary);
+}
+.kb-set-body span {
+  font-size: 15.5px;
+  font-weight: 550;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kb-set-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 5px 6px 5px 9px;
+  border-radius: 99px;
+  background: var(--cust-surface);
+  font-size: 12.5px;
+  color: var(--cust-text-secondary);
+}
+.kb-set-go svg {
+  width: 15px;
+  height: 15px;
+  opacity: 0.65;
+}
+.kb-set:hover .kb-set-go,
+.kb-set:focus-visible .kb-set-go {
+  background: #fff;
+  color: var(--cust-text);
+  box-shadow: 0 0 0 1px var(--cust-border);
+}
+/* The sound: a switch, because it is one. */
+.kb-switch {
+  flex: none;
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--kb-ink) 16%, #fff);
+  transition: background 160ms ease;
+}
+.kb-switch i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(16 20 24 / 35%);
+  transition: translate 160ms ease;
+}
+/* On: the switch is filled with the ink. The design system gives its accents to actions and
+   states; a switch that is simply on is neither, and teal here was neither the system's signal-teal
+   nor a sanctioned use of it. */
+.kb-set.is-on .kb-switch {
+  background: var(--kb-ink);
+}
+.kb-set.is-on .kb-switch i {
+  translate: 18px 0;
+}
+.kb-set.is-on .kb-set-icon {
+  background: var(--kb-ink);
+  color: var(--cust-primary);
+}
+/* The language: two choices, so a segmented pair rather than two more full-width rows. */
+.kb-menu-k {
+  margin: 12px 12px 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--cust-text-secondary);
+}
+.kb-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin: 0 10px 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--cust-surface);
+}
+.kb-seg-btn {
+  min-height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--cust-text-secondary);
+  font: inherit;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+.kb-seg-btn.is-on {
+  background: #fff;
+  color: var(--cust-text);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(16 20 24 / 14%);
+}
+/* "Start over" at the door: under a rule, in the quiet colour, because it is the one thing here
+   that throws work away. */
+.kb-set.is-start {
+  margin-top: 6px;
+  border-top: 1px solid var(--cust-border);
+  border-radius: 0 0 12px 12px;
+  padding-top: 13px;
+}
+.kb-set.is-start .kb-set-icon {
+  background: var(--cust-surface);
+  color: var(--cust-text-secondary);
+}
+.kb-set.is-start .kb-set-body span {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--cust-text-secondary);
+}
+.kb-set.is-sure,
+.kb-set.is-sure:hover,
+.kb-set.is-sure:focus-visible {
+  background: #fff4d6;
+}
+.kb-set.is-sure .kb-set-icon {
+  background: #ffe7a8;
+  color: #5b3d00;
+}
+.kb-set.is-sure .kb-set-body span {
+  color: #5b3d00;
+  font-weight: 600;
 }
 /* The wrap has to be the anchor the menu hangs from. */
 .kb-right {
@@ -1325,4 +1491,124 @@ button.kb-me:hover .kb-chg {
   from {
     opacity: 0;
   }
+}
+
+/* ── "Your details", during the conversation ──────────────────────────────── */
+/* A fold, not a modal: it opens in the space above the typing box, and folds away again. It is a
+   question ("what have you got so far?"), and the answer is short. */
+.yd {
+  margin: 0 0 10px;
+  border: 1px solid var(--cust-border);
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+}
+.yd-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 560;
+  color: var(--cust-text);
+}
+/* The disclosure triangle is the browser's; ours is a small chevron on the end. */
+.yd-open::-webkit-details-marker {
+  display: none;
+}
+.yd-open svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--cust-text-secondary);
+}
+.yd-open small {
+  margin-left: auto;
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--cust-text-secondary);
+}
+.yd-open::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  rotate: 45deg;
+  transition: rotate 160ms ease;
+  opacity: 0.55;
+}
+.yd[open] .yd-open::after {
+  rotate: 225deg;
+}
+.yd[open] .yd-open {
+  border-bottom: 1px solid var(--cust-border);
+}
+/* Two parts, as on the paper form: the customer's own details first, then what happened. */
+.yd-part + .yd-part {
+  border-top: 1px solid var(--cust-border);
+}
+.yd-part-title {
+  margin: 0;
+  padding: 10px 14px 0;
+  font-size: 13px;
+  font-weight: 590;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--cust-text-secondary);
+}
+.yd-list {
+  margin: 0;
+  padding: 8px 14px 4px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.yd-list > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--cust-border) 55%, transparent);
+}
+.yd-list > div:last-child {
+  border-bottom: 0;
+}
+.yd-list dt {
+  flex: none;
+  max-width: 45%;
+  font-size: 13px;
+  color: var(--cust-text-secondary);
+}
+.yd-list dd {
+  margin: 0;
+  text-align: right;
+  font-size: 14.5px;
+  font-weight: 550;
+  color: var(--cust-text);
+  overflow-wrap: anywhere;
+}
+/* Revealed: plainly temporary, the same as the read-back's. */
+.yd-list dd.is-shown {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.yd .card-reveal {
+  margin: 0;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--cust-border);
+}
+.yd-hint {
+  margin: 0;
+  padding: 0 14px 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--cust-text-secondary);
 }

@@ -11,15 +11,25 @@ import type { Workflow } from '../../types'
 import { GUEST_LIMITS } from './guest'
 import { SCENARIOS, titleFor, type Scenario } from './scenarios'
 
-export const DEMO_LIMIT_MS = GUEST_LIMITS.minutes * 60 * 1000
+export const DEMO_LIMIT_MS = GUEST_LIMITS.idleMinutes * 60 * 1000
 /** The demo's limits: the usual ones, or a longer form's (demoForms.ts). */
 export type DemoLimits = { messages: number; ms: number }
 const USUAL: DemoLimits = { messages: GUEST_LIMITS.messages, ms: DEMO_LIMIT_MS }
 
 /** The demo's first question, what they came for: a money problem, or one of the bank's own forms
  *  (by its name). As the kiosk shows them, says them, and hears them. */
+/** Words for "upload my own form": what a visitor would say, so the box can be asked for by voice
+ *  as well as tapped. */
+export const OWN_FORM_WORDS = ['upload', 'own', 'document', 'paper', 'scan', 'attach']
+
 export function cameForChoices(lang: Language, forms: Workflow[] = []): Spoken[] {
   return [{ label: linesFor(lang).demoMoneyTitle, words: COMPLAINT_WORDS }, ...forms.map((f) => ({ label: f.name, words: [] }))]
+}
+
+/** The same choices, with the demo's upload box as the last one: so "upload my own form" spoken
+ *  opens it, rather than falling through to "Sorry, I didn't catch that". */
+export function cameForChoicesWithUpload(lang: Language, forms: Workflow[] = []): Spoken[] {
+  return [...cameForChoices(lang, forms), { label: linesFor(lang).demoOwnFormTitle, words: OWN_FORM_WORDS }]
 }
 
 /** Its second, for a money problem: the four situations, then "Use my own words". */
@@ -48,9 +58,9 @@ export function noteStep(demo: string, step: DemoStep) {
 export const newDemoId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : 'demo-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)
 
-export type Detail = { label: 'Name' | 'Phone' | 'Account' | 'Address'; value: string }
+export type Detail = { label: 'Name' | 'Phone' | 'Account' | 'Address' | 'Email'; value: string }
 /** The form field each made-up detail answers. */
-const DETAIL_FIELD: Record<Detail['label'], string> = { Name: 'customerName', Phone: 'phone', Account: 'accountNumber', Address: 'address' }
+const DETAIL_FIELD: Record<Detail['label'], string> = { Name: 'customerName', Phone: 'phone', Account: 'accountNumber', Address: 'address', Email: 'email' }
 
 /** The made-up detail Assisa is asking for now, to tap as the answer (a situation's, or the made-up
  *  person's on one of the bank's forms). */
@@ -81,18 +91,31 @@ export function bankNeed(r: AssistedRequest): BankNeed | undefined {
 /** The staff member's part is done: the ID checked, and any refund decided. */
 export const bankDone = (r: AssistedRequest) => r.identity.state === 'verified' && r.caseFile?.state !== 'approval'
 
-/** The demo's limits on screen, counted from the visitor's first message: 5 minutes or 15 messages
- *  (a longer form of the bank's own gets enough for its questions: `limits`). */
-export function demoLimits(r: AssistedRequest | undefined, now: number, limits: DemoLimits = USUAL) {
+/**
+ * The demo's limits on screen: how many answers are left, and whether the tab has been forgotten.
+ *
+ * It used to count down from the visitor's first message (5 minutes), which ended the demo for
+ * anyone still reading, spelling a name, thinking, or on a phone in a loud room — measured, a full
+ * demo takes about 7.7 minutes, so the clock was ending more demos than the work was. Now the only
+ * thing that ends a demo early is the allowance of answers being spent (`messages`), or the tab
+ * sitting untouched for `ms` — counted from the last thing the *visitor* did, not from the start, so
+ * someone still talking is never cut off. `msLeft` is kept for the pill on screen (it shows a clock
+ * only when it is close); nothing counts down while they are working.
+ */
+export function demoLimits(r: AssistedRequest | undefined, now: number, limits: DemoLimits = USUAL, spent = 0) {
   const sent = r?.chat.filter((m) => m.from === 'customer') ?? []
   const startedAt = sent[0]?.at
-  const msLeft = startedAt ? Math.max(0, limits.ms - (now - startedAt)) : limits.ms
-  const messagesLeft = Math.max(0, limits.messages - sent.length)
+  // `spent` is what earlier visits already used (features/guest/spent.ts). Without it the allowance
+  // lived only in this conversation, so a reload handed the visitor a fresh pair: a limit that only
+  // holds while the page is open is not a limit.
+  const messagesLeft = Math.max(0, limits.messages - spent - sent.length)
   const finished = r?.phase === 'confirmed' || r?.phase === 'closed'
+  // Since they last did anything (their last answer, or the start): a forgotten tab, never a slow reader.
+  const lastAt = sent.at(-1)?.at ?? startedAt
+  const msLeft = startedAt ? Math.max(0, limits.ms - (now - (lastAt ?? startedAt))) : limits.ms
   const out = !finished && (msLeft === 0 || messagesLeft === 0)
-  const lastAt = sent.at(-1)?.at ?? startedAt ?? now
-  const taken = startedAt ? Math.min(limits.ms, lastAt - startedAt) : 0
-  return { sent: sent.length, startedAt, msLeft, messagesLeft, finished, out, taken, limitMs: limits.ms }
+  const taken = startedAt ? Math.min(limits.ms, (lastAt ?? now) - startedAt) : 0
+  return { sent: sent.length, startedAt, msLeft, messagesLeft, finished, out, taken, limitMs: limits.ms, spent }
 }
 
 /** "4:05" */
@@ -102,6 +125,8 @@ export const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.flo
 export function demoFacts(r: AssistedRequest | undefined, scenario: Scenario | null | undefined, lang: Language, now: number, form?: { name: string; limits: DemoLimits }): DemoFacts {
   const l = demoLimits(r, now, form?.limits)
   return {
+    // 'time' now only means the tab was left untouched long enough to be reclaimed, not that a
+    // visitor ran out of clock: kept as its own label so the two can never be read as one.
     ended: l.finished ? 'finished' : l.msLeft === 0 ? 'time' : l.messagesLeft === 0 ? 'messages' : 'early',
     details: r ? Object.entries(r.values).filter(([k, v]) => k !== 'description' && v.value).length : 0,
     messages: l.sent,

@@ -118,7 +118,17 @@ export function pageUrl(staff: Staff, formId: string, n: number): Promise<string
 }
 
 /** A file ready to send: a page image comes with its size in pixels. */
-export type Prepared = { name: string; type: string; data: string; w?: number; h?: number; layout?: Layout }
+export type Prepared = {
+  name: string
+  type: string
+  data: string
+  w?: number
+  h?: number
+  layout?: Layout
+  /** The page as the browser already drew it (a small JPEG), so it can be shown at once — while it
+   *  is still being read, and for a form the server keeps no page images of (a PDF). Never sent. */
+  preview?: string
+}
 
 export async function readUploadedForm(staff: Staff, files: Prepared[]): Promise<FormRecord> {
   const got = await call<{ form: FormRecord }>(staff, '/read', { method: 'POST', body: JSON.stringify({ files }) })

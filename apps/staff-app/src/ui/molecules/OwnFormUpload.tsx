@@ -1,0 +1,164 @@
+import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { linesFor, type Language } from '../../features/language/lines'
+import { ACCEPT, prepare, warmUp, closeReader } from '../../features/forms/prepare'
+import { OwnFormError, readOwnForm, type OwnForm } from '../../features/guest/demoForms'
+
+// "Upload your own form", in "Try the demo".
+//
+// The demo's promise has always been that any form a bank has is filled in by talking. Staff could
+// test that from the console, but a visitor had to take it on trust: the only forms on offer were
+// the example, or whatever the bank had published. This is the visitor's own document, dropped
+// straight in — so someone can bring their own form and watch it fill in.
+//
+// What it will not do: add the document to the institution's forms (it never touches that list), or
+// show it to anyone else. Each form belongs to one visitor (server/guestForms.ts), is read once a
+// day because reading is paid, and is dropped when a restart or a day clears it. The rules that
+// apply to every form apply here too: PINs, passwords, card numbers, BVN and NIN are left out.
+
+const STEPS = ['Opening your form', 'Finding the lines, boxes and tick squares', 'Working out each question', 'Ready']
+const MAX_BYTES = 4 * 1024 * 1024
+
+export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang: Language; open?: number; onRead: (own: OwnForm) => void; onSkip: () => void }) {
+  const T = linesFor(lang)
+  const input = useRef<HTMLInputElement>(null)
+  const [over, setOver] = useState(false)
+  const [busy, setBusy] = useState<{ name: string; step: number; started: number } | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!busy) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [busy])
+  const [spent, setSpent] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // The PDF opener is fetched while the visitor is still choosing the file.
+  useEffect(() => {
+    warmUp()
+    return () => void closeReader()
+  }, [])
+
+  // Asked for by name (spoken, or tapped elsewhere): open the chooser.
+  useEffect(() => {
+    if (open > 0) input.current?.click()
+  }, [open])
+
+  const upload = async (chosen: File[]) => {
+    if (busy || !chosen.length) return
+    setError(null)
+    const tooBig = chosen.find((f) => f.size > MAX_BYTES)
+    if (tooBig) return setError(T.demoOwnFormTooBig)
+    setBusy({ name: chosen.length > 1 ? `${chosen.length} photos` : chosen[0].name, step: 0, started: Date.now() })
+    try {
+      const ready = await prepare(chosen)
+      if (!ready.ok) {
+        setBusy(null)
+        return setError(ready.error)
+      }
+      setBusy((b) => (b ? { ...b, step: 1 } : b))
+      void ready.layouts.catch(() => undefined)
+      setBusy((b) => (b ? { ...b, step: 2 } : b))
+      const own = await readOwnForm(ready.files)
+      setBusy((b) => (b ? { ...b, step: 3 } : b))
+      onRead(own)
+    } catch (e) {
+      setBusy(null)
+      // Out of readings for today: say so plainly, and offer the example instead of a dead end.
+      if (e instanceof OwnFormError) {
+        if (/today|tomorrow/i.test(e.message)) setSpent(true)
+        setError(e.message)
+      } else setError('The form couldn’t be read just now. Please try again.')
+    }
+  }
+
+  const dropped = (e: DragEvent) => {
+    e.preventDefault()
+    setOver(false)
+    void upload([...e.dataTransfer.files])
+  }
+
+  if (busy) {
+    const seconds = Math.max(0, Math.round((now - busy.started) / 1000))
+    return (
+      <div className="kdo-busy" role="status" aria-live="polite">
+        <div className="kdo-busy-head">
+          {/* The same spinner as the staff console's upload, so a wait looks like the same wait. */}
+          <span className="kdo-spinner" aria-hidden="true" />
+          <div>
+            <b>{T.demoOwnFormBusy}</b>
+            <p className="kdo-name">
+              {busy.name} ·{' '}
+              <span className="kdo-clock">
+                {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+              </span>
+            </p>
+          </div>
+        </div>
+        <ol className="kdo-steps">
+          {STEPS.map((label, i) => (
+            <li key={label} className={i < busy.step ? 'is-done' : i === busy.step ? 'is-now' : undefined}>
+              <i aria-hidden="true">{i < busy.step ? '✓' : i + 1}</i>
+              {label}
+            </li>
+          ))}
+        </ol>
+        <p className="kdo-note">{T.demoOwnFormSlow}</p>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className={`kdo${over ? ' is-over' : ''}`}
+      onDragOver={(e) => {
+        e.preventDefault()
+        setOver(true)
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={dropped}
+    >
+      <div className="kdo-head">
+        <span className="kdo-plate" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path fill="currentColor" d="M12 3 7 8h3v6h4V8h3l-5-5ZM5 15v4h14v-4h2v6H3v-6h2Z" />
+          </svg>
+        </span>
+        <span className="kdo-text">
+          <b>{T.demoOwnFormTitle}</b>
+          <small>{T.demoOwnFormSub}</small>
+        </span>
+      </div>
+      <div className="kdo-foot">
+        <button type="button" className="kdo-open" onClick={() => input.current?.click()}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M12 3 7 8h3v6h4V8h3l-5-5ZM5 15v4h14v-4h2v6H3v-6h2Z" />
+          </svg>
+          <span>{T.demoOwnFormChoose}</span>
+        </button>
+        <p className="kdo-hint">{T.demoOwnFormTooBig}</p>
+      </div>
+      <input
+        ref={input}
+        type="file"
+        accept={ACCEPT}
+        multiple
+        hidden
+        onChange={(e) => {
+          const chosen = [...(e.target.files ?? [])]
+          e.target.value = ''
+          void upload(chosen)
+        }}
+      />
+      {error && (
+        <p className="kdo-error" role="alert">
+          {spent ? T.demoOwnFormSpent : error}
+        </p>
+      )}
+      {spent && (
+        <button type="button" className="kdo-back" onClick={onSkip}>
+          {T.demoOwnFormBack}
+        </button>
+      )}
+    </div>
+  )
+}

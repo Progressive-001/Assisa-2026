@@ -20,8 +20,9 @@ export type Scenario = {
   pidginLine: string
   /** Other words for it, when the visitor says their choice instead of tapping it. */
   words: string[]
-  /** Made-up details to use when Assisa asks. */
-  details: { label: 'Name' | 'Phone' | 'Account' | 'Address'; value: string }[]
+  /** Made-up details to use when Assisa asks, one at a time, each offered as a tap. Every question
+   *  the demo can ask about the person is here, so the visitor never has to invent anything. */
+  details: { label: 'Name' | 'Phone' | 'Account' | 'Address' | 'Email'; value: string }[]
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -37,6 +38,7 @@ export const SCENARIOS: Scenario[] = [
     words: ['transfer', 'sent', 'send', 'brother', 'arrive', 'reach', 'app'],
     details: [
       { label: 'Name', value: 'Kehinde Ogundeyi' },
+      { label: 'Email', value: 'kehinde.ogundeyi@example.com' },
       { label: 'Phone', value: '0803 123 4567' },
       { label: 'Account', value: '0123456789' },
       { label: 'Address', value: '12 Allen Avenue, Ikeja, Lagos' },
@@ -54,6 +56,7 @@ export const SCENARIOS: Scenario[] = [
     words: ['twice', 'double', 'charged', 'charge', 'supermarket', 'times'],
     details: [
       { label: 'Name', value: 'Adaeze Okafor' },
+      { label: 'Email', value: 'adaeze.okafor@example.com' },
       { label: 'Phone', value: '0809 555 0142' },
       { label: 'Account', value: '2034567891' },
       { label: 'Address', value: '7 Ogui Road, Enugu' },
@@ -71,6 +74,7 @@ export const SCENARIOS: Scenario[] = [
     words: ['atm', 'cash', 'machine', 'withdraw', 'withdrawal'],
     details: [
       { label: 'Name', value: 'Musa Bello' },
+      { label: 'Email', value: 'musa.bello@example.com' },
       { label: 'Phone', value: '0706 222 9090' },
       { label: 'Account', value: '3019283746' },
       { label: 'Address', value: '15 Ahmadu Bello Way, Kaduna' },
@@ -88,6 +92,7 @@ export const SCENARIOS: Scenario[] = [
     words: ['recognise', 'recognize', 'unknown', 'comot', 'commot', 'fraud', 'stolen', 'leave'],
     details: [
       { label: 'Name', value: 'Chinedu Eze' },
+      { label: 'Email', value: 'chinedu.eze@example.com' },
       { label: 'Phone', value: '0812 345 6789' },
       { label: 'Account', value: '4021938475' },
       { label: 'Address', value: '21 Aba Road, Port Harcourt' },
@@ -102,3 +107,24 @@ export const lineFor = (s: Scenario, lang: Language = 'en') => (lang === 'pcm' ?
 
 /** One of the situation's made-up details. */
 export const detailOf = (s: Scenario, label: Scenario['details'][number]['label']) => s.details.find((d) => d.label === label)?.value ?? ''
+
+/** The made-up identity as form values, for a demo that should not spend five questions asking who
+ *  the visitor is. The scenario already supplies a name, phone, account and address — Assisa was asking
+ *  for details she had been handed when the visitor tapped the tile. Seeded as `system`, marked
+ *  `checked`, because they are the demo's own facts rather than anything the customer said.
+ *  Not for "use my own words": there the visitor is describing their own situation, and Assisa
+ *  should still ask for the made-up details one at a time. */
+export function seedIdentity(s: Scenario, at = Date.now()): Record<string, { value: string; source: 'system'; by: string; checked: true; at: number }> {
+  const of = (label: Scenario['details'][number]['label']) => s.details.find((d) => d.label === label)?.value
+  const seeded: Record<string, { value: string; source: 'system'; by: string; checked: true; at: number }> = {}
+  const put = (key: string, value: string | undefined) => {
+    if (value) seeded[key] = { value, source: 'system', by: 'Demo details', checked: true, at }
+  }
+  put('customerName', of('Name'))
+  put('phone', of('Phone'))
+  put('accountNumber', of('Account'))
+  put('address', of('Address'))
+  // No email: a made-up person does not need one, and "Do you have an email?" is a fair question to
+  // hear Assisa ask once.
+  return seeded
+}

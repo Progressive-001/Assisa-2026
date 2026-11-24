@@ -96,7 +96,8 @@ async function photoPage(file: File, ocr: Ocr): Promise<Drawn> {
   const { canvas, g } = canvasFor(image.width, image.height)
   g.drawImage(image, 0, 0, canvas.width, canvas.height)
   image.close()
-  return { page: await pageOf(canvas, file.name), preview: previewOf(canvas), layout: async () => ({ spots: spotsOf(canvas), words: await ocr.read(canvas) }) }
+  const preview = previewOf(canvas)
+  return { page: { ...(await pageOf(canvas, file.name)), preview }, preview, layout: async () => ({ spots: spotsOf(canvas), words: await ocr.read(canvas) }) }
 }
 
 /** Reading the printed words off a page's image, here in the browser (Tesseract): for a photo, or a
@@ -285,9 +286,10 @@ async function pdfPages(file: File, ocr: Ocr): Promise<Drawn[] | string> {
     const text = await wordsOf(page, viewport)
     const drawnWords = text.words.length < 5
     if (drawnWords) ocr.warm()
+    const preview = previewOf(canvas)
     pages.push({
-      page: await pageOf(canvas, `${file.name.replace(/\.pdf$/i, '')} page ${n}.jpg`),
-      preview: previewOf(canvas),
+      page: { ...(await pageOf(canvas, `${file.name.replace(/\.pdf$/i, '')} page ${n}.jpg`)), preview },
+      preview,
       layout: async () => {
         const pixels = pixelsOf(canvas)
         const spots = leaderSpots(text.runs, findSpots(pixels), pixels)

@@ -9,7 +9,7 @@ import { StoreProvider } from '../../src/app/store/StoreProvider'
 import { decideCase, investigateOnServer } from '../../src/features/case/casesApi'
 import { applyCase, applyDecision, startCase } from '../../src/features/case/caseOps'
 import { unverifiedAtKiosk } from '../../src/features/case/caseRules'
-import { isGuestPath, setGuest, setGuestDemo } from '../../src/features/guest/guest'
+import { GUEST_LIMITS, isGuestPath, setGuest, setGuestDemo } from '../../src/features/guest/guest'
 import { answerFor, askedDetail, bankDone, bankNeed, demoFacts, demoLimits, demoStepOf, DEMO_STEPS, oneByOne, situationAt, situationChoices } from '../../src/features/guest/kioskDemo'
 import { SCENARIOS } from '../../src/features/guest/scenarios'
 import { newVisit, sendEvent } from '../../src/features/kiosk/measure'
@@ -177,11 +177,15 @@ describe('the end', () => {
     expect(['name', 'story', 'ask', 'readback', 'confirmed'].map((p) => demoStepOf(p as AssistedRequest['phase']))).toEqual([0, 1, 1, 2, 3])
   })
 
-  it('keeps the guest limits on screen, from the first message', () => {
+  it('keeps the guest allowance on screen: answers left, and no clock running at them', () => {
     const r = atKiosk({ phase: 'story' })
     const started = r.chat[0].at
-    expect(demoLimits(r, started + 60_000)).toMatchObject({ sent: 1, messagesLeft: 14, msLeft: 4 * 60_000, out: false })
-    expect(demoLimits(r, started + 6 * 60_000)).toMatchObject({ msLeft: 0, out: true })
+    // Answers are what the demo spends, so answers are what it counts.
+    expect(demoLimits(r, started + 60_000)).toMatchObject({ sent: 1, messagesLeft: GUEST_LIMITS.messages - 1, out: false })
+    // Six minutes in — longer than the old five-minute wall — and still going.
+    expect(demoLimits(r, started + 6 * 60_000).out).toBe(false)
+    // A tab untouched for longer than the idle window is the only thing time takes away.
+    expect(demoLimits(r, started + (GUEST_LIMITS.idleMinutes + 1) * 60_000)).toMatchObject({ msLeft: 0, out: true })
     expect(demoFacts(r, SCENARIOS[0], 'pcm', started).situation).toBe('My transfer didn’t arrive (kiosk, in Pidgin)')
   })
 

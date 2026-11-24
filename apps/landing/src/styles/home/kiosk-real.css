@@ -17,6 +17,7 @@
 
    Keep the order below: later files build on, and sometimes override, earlier ones.
    Run `npm run format:css` from the repo root after editing. */
+
 /* ── Themes ─────────────────────────────────────────────────────────────
    Dark is the original console. Light remaps the design-system tokens (the same values as the public
    site) and the few surface colours below. <html data-theme> is set before the page draws
@@ -180,6 +181,7 @@
 .sk-scope .small {
   font-size: 13px;
 }
+
 /* Smooth scrolling (Lenis, lib/smoothScroll.ts): its recommended styles.
    Stopped (a pop-up is open), the page can't scroll behind it. */
 .sk-scope.lenis,
@@ -265,6 +267,7 @@
 .sk-scope .link-danger {
   color: var(--ink-red);
 }
+
 /* A finger's worth: small controls keep the size the design gives them, and still give a finger
    44 × 44 to land on. An unseen area, centred on the control and never smaller than it. */
 .sk-scope .link,
@@ -312,6 +315,7 @@
   color: var(--color-fog);
   margin-left: 4px;
 }
+
 /* Login */
 .sk-scope .login {
   min-height: var(--sk-height);
@@ -563,6 +567,7 @@
     transition: none;
   }
 }
+
 /* The theme switch: a sun in dark (to light), a moon in light (to dark) */
 .sk-scope .theme-toggle {
   flex: none;
@@ -871,6 +876,7 @@
     animation: none;
   }
 }
+
 /* The top bar: the page's name and a quiet Prototype chip; On duty and the account on the right */
 .sk-scope .main-col {
   min-width: 0;
@@ -1095,6 +1101,7 @@
   display: inline-block;
   margin-bottom: 14px;
 }
+
 /* Panels */
 .sk-scope .panel {
   background: var(--color-carbon);
@@ -1120,6 +1127,7 @@
 .sk-scope .empty {
   padding: 8px 0;
 }
+
 /* Status badges: word + colour */
 .sk-scope .badge {
   display: inline-flex;
@@ -1163,6 +1171,7 @@
   --st: var(--color-amber);
   --st-line: rgba(232, 161, 58, 0.45);
 }
+
 /* Table */
 .sk-scope .table-wrap {
   overflow-x: auto;
@@ -1197,12 +1206,14 @@
   text-decoration-color: var(--color-smoke);
   text-underline-offset: 3px;
 }
+
 .sk-scope .draft-actions {
   display: flex;
   gap: 20px;
   justify-content: flex-end;
   margin-top: 16px;
 }
+
 /* Inputs */
 .sk-scope .input {
   width: 100%;
@@ -1274,6 +1285,7 @@
   background: var(--accent-tint);
   box-shadow: inset 0 0 0 1.5px var(--accent-line);
 }
+
 /* Source chips */
 .sk-scope .src {
   font-size: 11.5px;
@@ -1306,6 +1318,7 @@
   text-transform: uppercase;
   color: var(--ink-amber);
 }
+
 /* Alerts */
 .sk-scope .alert {
   padding: 12px 14px;
@@ -1330,12 +1343,14 @@
   display: flex;
   gap: 10px;
 }
+
 .sk-scope .send-row {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
 }
+
 /* Send */
 .sk-scope .send {
   display: grid;
@@ -1413,6 +1428,7 @@
   gap: 6px;
   max-width: 560px;
 }
+
 /* Detail */
 .sk-scope .detail {
   display: grid;
@@ -1492,6 +1508,7 @@
 /* Shell, panels, badges, table, inputs, alerts, request detail */
 /* Saved requests: the save line in the sidebar, the banner when they can't be saved, loading
    shimmer, example tags and a request's history */
+
 /* Save line */
 .sk-scope .save-state {
   display: flex;
@@ -1538,6 +1555,7 @@
     opacity: 0.35;
   }
 }
+
 /* Banners: not saved yet, and signing out with changes not saved */
 .sk-scope .out-warn {
   padding: 10px 34px;
@@ -1571,6 +1589,7 @@
   color: var(--color-paper);
   font-weight: 510;
 }
+
 /* Loading shimmer (the same sweep as the live form's) */
 .sk-scope .shimmer {
   display: block;
@@ -1595,6 +1614,7 @@
 .sk-scope .table-loading td {
   padding: 15px 10px;
 }
+
 /* Example requests */
 .sk-scope .tag-example {
   display: inline-block;
@@ -1616,6 +1636,7 @@
 .sk-scope .example-note .tag-example {
   margin: 0 6px 0 0;
 }
+
 /* History */
 .sk-scope .history-note {
   margin: 0 0 12px;
@@ -1631,6 +1652,7 @@
 .sk-scope .history-more {
   margin-top: 12px;
 }
+
 @container kiosk (max-width: 820px) {
   .sk-scope .save-bar,
   .sk-scope .out-warn {
@@ -1653,6 +1675,7 @@
 /* Forms: upload a blank form and see every form; one form, checked and published.
    Inbox style: one surface with divided rows, quiet chips, amber for what waits, lime only on the
    one action. Also the new-request menu, and the real pages with their boxes. */
+
 /* "+ Help a customer here" with a choice of form */
 .sk-scope .new-req {
   position: relative;
@@ -1726,12 +1749,14 @@
   left: auto;
   right: 0;
 }
+
 /* ── Forms: the list ───────────────────────────────────────────────────── */
 .sk-scope .fo-page {
   display: grid;
   gap: 40px;
   margin-top: 8px;
 }
+
 /* Upload a blank form: one calm drop zone, everything centred */
 .sk-scope .fu-drop {
   position: relative;
@@ -1841,6 +1866,7 @@
   padding-left: 18px;
   font-size: 13.5px;
 }
+
 /* Reading, step by step: the page being scanned beside the steps, centred */
 .sk-scope .fm-reading {
   display: grid;
@@ -1997,6 +2023,7 @@
 .sk-scope .fm-steps .is-done i {
   color: var(--ink-green);
 }
+
 /* Your forms: one surface, a divided row each */
 .sk-scope .fo-head {
   display: flex;
@@ -2160,6 +2187,7 @@
   font-size: 14.5px;
   color: var(--color-fog);
 }
+
 /* ── One form ──────────────────────────────────────────────────────────── */
 /* The header stays in reach while the questions scroll: name, status, Publish */
 .sk-scope .fp-head {
@@ -2289,6 +2317,7 @@
     scale: 0.96;
   }
 }
+
 /* What Assisa found, in one line; where the form is, under it */
 .sk-scope .fp-summary {
   display: grid;
@@ -2335,6 +2364,7 @@
   font-weight: 590;
   color: var(--color-paper);
 }
+
 /* The questions, and the paper beside them on a wide screen */
 .sk-scope .fp-body {
   display: grid;
@@ -2348,6 +2378,7 @@
   gap: 32px;
   min-width: 0;
 }
+
 /* Left out, on purpose: one compact amber-edged note */
 .sk-scope .fp-left {
   padding: 14px 18px 16px 20px;
@@ -2385,6 +2416,7 @@
   font-size: 13px;
   color: var(--color-fog);
 }
+
 .sk-scope .fp-qs-head {
   display: flex;
   flex-wrap: wrap;
@@ -2420,6 +2452,7 @@
 .sk-scope .fq-pcm-status.is-failed {
   color: var(--ink-red);
 }
+
 /* A section: its title, then its questions on one surface */
 .sk-scope .fq-section + .fq-section {
   margin-top: 28px;
@@ -2445,6 +2478,7 @@
   background: var(--color-carbon);
   box-shadow: var(--shadow-card);
 }
+
 /* One question: the words Assisa says first, then small chips */
 .sk-scope .fq {
   position: relative;
@@ -2589,6 +2623,7 @@
   font-size: 13.5px;
   color: var(--ink-red);
 }
+
 /* The quiet pencil: clearer on the row under the pointer */
 .sk-scope .fq-edit-btn {
   position: relative;
@@ -2623,6 +2658,7 @@
     opacity: 1;
   }
 }
+
 /* The row as its own editor */
 .sk-scope .fq.is-editing {
   background: var(--overlay-1);
@@ -2722,6 +2758,7 @@
 .sk-scope .fq-edit-gap {
   flex: 1;
 }
+
 /* The paper: a surface of its own, sticky beside the questions on a wide screen */
 .sk-scope .fp-paper {
   min-width: 0;
@@ -2800,6 +2837,7 @@
 .sk-scope .fp-print {
   overflow-x: auto;
 }
+
 /* Tooltips: the promises, the privacy chips, the pencil and the bin */
 .sk-scope .fu-promises li::after,
 .sk-scope .fq-chip[data-tip]::after,
@@ -2863,6 +2901,7 @@
 .sk-scope .fq-chip[data-tip]:focus-visible::after {
   translate: 0 0;
 }
+
 /* Where each answer goes: the real pages, with every box outlined, to drag into place */
 .sk-scope .pe-pages {
   display: grid;
@@ -2980,6 +3019,7 @@
   align-items: center;
   gap: 10px;
 }
+
 /* Wide screens: the questions on the left, the paper sticky on the right */
 @container kiosk (min-width: 1280px) {
   .sk-scope .fp-body {
@@ -2999,6 +3039,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
 /* Narrower: the last change steps out of the list */
 @container kiosk (max-width: 1024px) {
   .sk-scope .fo-row {
@@ -3009,6 +3050,7 @@
     display: none;
   }
 }
+
 /* Phones */
 @container kiosk (max-width: 759px) {
   .sk-scope .fo-page {
@@ -3123,6 +3165,7 @@
     max-width: 220px;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .fm-spinner,
   .sk-scope .fp-remove {
@@ -3147,6 +3190,7 @@
 /* The branch kiosk's forms at the desk: a kiosk form's two steps (check the ID, then print), and
    the "On duty / On a break" switch in the top bar.
    Waiting is amber, ready is lime, stopped is red: always with the word beside the colour. */
+
 /* Status pills for a kiosk form on its way to the desk */
 .sk-scope .desk-at-kiosk {
   --st: var(--color-signal-teal);
@@ -3178,6 +3222,7 @@
   box-shadow: inset 0 0 0 1px rgba(2, 184, 204, 0.4);
   vertical-align: 1px;
 }
+
 /* A slow beat for something live */
 @keyframes idq-beat {
   0%,
@@ -3188,6 +3233,7 @@
     opacity: 0.25;
   }
 }
+
 /* A kiosk form, at the desk: what to do, in two steps */
 .sk-scope .desk {
   margin-bottom: 18px;
@@ -3356,6 +3402,7 @@
     min-height: 44px;
   }
 }
+
 /* "On duty / On a break": a switch with the word beside it, in the top bar */
 .sk-scope .duty {
   position: relative;
@@ -3443,6 +3490,7 @@
     padding-right: 10px;
   }
 }
+
 /* A kiosk complaint Assisa looked into: the refund waits for the staff member's approval */
 .sk-scope .desk-approve {
   --st: var(--accent-line);
@@ -3457,6 +3505,7 @@
 /* The dashboard, a command centre with a pulse: the greeting with who needs you, Assisa's live
    workspace (workspace.css), then Needs you and the day's log on the left, today's impact on the
    right (pulse.css). Lime is Assisa and the action that commits; amber is waiting. */
+
 .sk-scope .dash {
   /* The chart's two series: Assisa alone, and a staff member (dataviz palette check passed) */
   --viz-assisa: var(--accent-line);
@@ -3464,6 +3513,7 @@
   display: grid;
   gap: clamp(20px, 2vw, 32px);
 }
+
 /* ── The greeting ────────────────────────────────────────────────────────── */
 .sk-scope .hero {
   display: grid;
@@ -3504,6 +3554,7 @@
 .sk-scope .hero-need.is-waiting {
   color: var(--ink-amber);
 }
+
 /* ── Tooltips on the dashboard: above, from data-tip ─────────────────────── */
 .sk-scope .hero-chip::after,
 .sk-scope .run-ch::after,
@@ -3580,6 +3631,7 @@
 .sk-scope .nx-more-btn[aria-expanded="true"]::after {
   display: none;
 }
+
 /* ── Layout: one column, then two from a laptop up ───────────────────────── */
 .sk-scope .dash-grid {
   display: grid;
@@ -3622,6 +3674,7 @@
     grid-area: story;
   }
 }
+
 /* ── Needs you ───────────────────────────────────────────────────────────── */
 .sk-scope .nx {
   list-style: none;
@@ -3944,6 +3997,7 @@
     translate: 0 -4px;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .nx-wait i,
   .sk-scope .nx-said {
@@ -3960,6 +4014,7 @@
     transition: none;
   }
 }
+
 /* Phones: the action goes full width under the customer */
 @container kiosk (max-width: 759px) {
   .sk-scope .hero-need {
@@ -4025,6 +4080,7 @@
 /* The dashboard: the hero with Assisa live, Needs you, the layout */
 /* Assisa's live workspace: her runs (each case she is working on, its steps, what she is doing and
    the call she is making, with a timer) beside a map of the bank's systems she asks. */
+
 .sk-scope .ws {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -4113,6 +4169,7 @@
   color: var(--color-fog);
   background: var(--overlay-1);
 }
+
 /* The foot of the runs card: the day in three numbers */
 .sk-scope .ws-foot {
   grid-row: 4;
@@ -4138,6 +4195,7 @@
   text-transform: uppercase;
   color: var(--color-ash);
 }
+
 /* ── A run ───────────────────────────────────────────────────────────────── */
 .sk-scope .runs {
   list-style: none;
@@ -4255,6 +4313,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-mist);
 }
+
 /* The step tracker: Account → Statement → NIBSS → Ticket */
 .sk-scope .run-steps {
   list-style: none;
@@ -4338,6 +4397,7 @@
   background: var(--accent-line);
   animation: idq-beat 1.2s ease-in-out infinite;
 }
+
 /* What she is doing now: a line with a light sweeping across it */
 .sk-scope .run-line {
   min-width: 0;
@@ -4412,6 +4472,7 @@
   color: var(--ink-amber);
   background: color-mix(in srgb, var(--ink-amber) 12%, transparent);
 }
+
 /* ── The systems map ─────────────────────────────────────────────────────── */
 .sk-scope .sm-pretend {
   margin-left: 8px;
@@ -4552,6 +4613,7 @@
     display: grid;
   }
 }
+
 /* What Assisa may do alone, from the bank's rules */
 .sk-scope .trust {
   display: flex;
@@ -4592,6 +4654,7 @@
   box-shadow: inset 0 0 0 1px var(--color-smoke);
   cursor: help;
 }
+
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .ws-head h2.is-working > i::after,
   .sk-scope .run.is-running,
@@ -4648,6 +4711,7 @@
 /* The dashboard's numbers and story: today's impact (the figure, the ring, the hour chart) and what
    Assisa did today. Chart marks follow the dataviz rules: bars at most 24px with a 4px rounded top,
    a 2px gap between stacked parts, hairline grid, a legend, a tooltip per hour, a table view. */
+
 /* ── Today's impact ──────────────────────────────────────────────────────── */
 .sk-scope .impact-card {
   position: relative;
@@ -4723,6 +4787,7 @@
   height: 64px;
   border-radius: 10px;
 }
+
 /* The ring: the share solved without a person */
 .sk-scope .ring {
   position: relative;
@@ -4775,6 +4840,7 @@
   line-height: 1.3;
   color: var(--color-fog);
 }
+
 /* ── The hour chart ──────────────────────────────────────────────────────── */
 .sk-scope .hc {
   display: grid;
@@ -5058,6 +5124,7 @@
   font-weight: 590;
   color: var(--accent-ink);
 }
+
 /* How today's cases ended: thin bars, the count at the end */
 .sk-scope .ob {
   display: grid;
@@ -5108,6 +5175,7 @@
   text-align: right;
   color: var(--color-paper);
 }
+
 /* ── What Assisa did today ───────────────────────────────────────────────── */
 .sk-scope .story-list {
   position: relative;
@@ -5268,6 +5336,7 @@
   color: var(--color-fog);
   background: var(--overlay-1);
 }
+
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .ring-fill,
   .sk-scope .hc-col::before,
@@ -5385,6 +5454,7 @@
   gap: 20px;
   align-items: start;
 }
+
 .sk-scope .chat {
   position: sticky;
   top: 16px;
@@ -5650,6 +5720,7 @@
 .sk-scope .msg-live .msg-avatar {
   opacity: 1;
 }
+
 /* While someone talks: their picture glows softly and a small sound wave moves under it (in the
    gap below the message, so it never covers text). */
 .sk-scope .msg-avatar .mini-wave {
@@ -6065,6 +6136,7 @@
     box-shadow: 0 0 0 8px rgba(16, 20, 24, 0.12);
   }
 }
+
 /* The live stage, in a spoken conversation: whose turn it is, like two people talking across a
    counter. Assisa's "A" on the left, the customer's picture on the right, a line of dots between
    them. Light runs along the line toward whoever should listen, and the speaker's face rings with
@@ -6632,6 +6704,7 @@
 .sk-scope .chat-note.is-warn {
   color: #a3261b;
 }
+
 .sk-scope .staff {
   display: grid;
   gap: 12px;
@@ -7037,6 +7110,7 @@
   outline-offset: 3px;
   box-shadow: var(--focus-light);
 }
+
 /* ── The sheet ─────────────────────────────────────────────────────────────────
  * On screen the form is a printed bank form lying on the desk beside the conversation, read from a
  * few feet away. What makes paper read as paper, and nothing more:
@@ -7144,6 +7218,7 @@
   color: var(--ink);
   font-size: 13.5px;
 }
+
 /* Section bars: printed solid, the heading reversed out of them, as on the bank's own forms. */
 .sk-scope .cf-live .cf-section {
   margin-top: 18px;
@@ -7162,6 +7237,7 @@
   gap: 14px 18px;
   margin-top: 12px;
 }
+
 /* A box: its label printed above it in small capitals, the box ruled, the answer written in it. */
 .sk-scope .cf-live .cf-box {
   gap: 4px;
@@ -7224,6 +7300,7 @@
   background-color: rgb(255 255 255 / 42%);
   text-decoration: none;
 }
+
 /* Tick boxes: printed squares; the tick is a pen mark, a little larger than the square and leaning. */
 .sk-scope .cf-live .cf-ticks {
   gap: 8px 22px;
@@ -7257,6 +7334,7 @@
 .sk-scope .cf-live button.cf-tick:hover i {
   background: #fff;
 }
+
 /* The declaration, the bank's box, the small print. */
 .sk-scope .cf-live .cf-declare {
   color: var(--press);
@@ -7288,6 +7366,7 @@
   color: #035f6a;
   background: rgb(2 184 204 / 14%);
 }
+
 /*
  * The box she is asking about just now. A pale box and a thin border was not enough to see on a page
  * someone is only watching, so it is a spotlight: the box lifts off the paper, the teal ring sits out
@@ -7351,6 +7430,7 @@
   background: linear-gradient(90deg, rgb(2 184 204 / 14%) 0%, rgb(255 255 255 / 50%) 45%, rgb(2 184 204 / 14%) 90%);
   background-size: 200% 100%;
 }
+
 /*
  * Fresh ink. An answer arrives in the ink of a pen just put down: a brighter, wetter blue that
  * settles over a second into the blue-black of everything else written on the sheet. The box she
@@ -7410,6 +7490,7 @@
   text-transform: none;
   animation: cfMark 500ms ease-out;
 }
+
 /* The bank's real form: its pages, with each answer written in its box in blue ink */
 .sk-scope .cf-real {
   padding: 0;
@@ -7779,6 +7860,7 @@
    themes, like the read-back card) and the staff member's case panel (the console's own tokens).
    Calm and bank-grade: each step appears, turns gently while Assisa checks, then ticks. Good news is
    green, a wait is amber, a protected card is teal, a person taking over is ink: always with words. */
+
 /* ── The customer's case card ─────────────────────────────────────── */
 .sk-scope .msg-case {
   padding: 14px;
@@ -7810,6 +7892,7 @@
   text-transform: uppercase;
   color: var(--cust-text-secondary);
 }
+
 /* Heading: a magnifier that breathes while Assisa checks */
 .sk-scope .cc-head {
   display: flex;
@@ -7866,6 +7949,7 @@
     transform: scale(1.18);
   }
 }
+
 /* The checklist: a thin thread joins the steps */
 .sk-scope .cc-steps {
   list-style: none;
@@ -7964,6 +8048,7 @@
     transform: none;
   }
 }
+
 /* What Assisa found on the statement */
 .sk-scope .cc-txn {
   display: grid;
@@ -7995,6 +8080,7 @@
   font-size: 14px;
   color: var(--cust-text-secondary);
 }
+
 /* How it ends: centred, the focal point of the card */
 .sk-scope .cc-outcome {
   display: grid;
@@ -8127,6 +8213,7 @@
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+
 /* The ticket: large, centred, easy to copy or read out */
 .sk-scope .cc-ticket {
   display: grid;
@@ -8217,6 +8304,7 @@
   font-size: var(--cust-text-body);
   font-weight: 590;
 }
+
 /* At the kiosk, before the ID check: only that the work is under way */
 .sk-scope .cc-calm {
   display: grid;
@@ -8282,6 +8370,7 @@
     animation: none;
   }
 }
+
 /* ── The staff member's case panel: the case as a story ────────────────── */
 .sk-scope .case-panel {
   display: grid;
@@ -8350,6 +8439,7 @@
 .sk-scope .cp-state.is-staff {
   --cp-dot: var(--color-mist);
 }
+
 /* Each check, with the fact Assisa found, on one line joining them; how it ends, last */
 .sk-scope .cp-checks {
   list-style: none;
@@ -8442,6 +8532,7 @@
   font-size: 15px;
   font-weight: 590;
 }
+
 /* What Assisa did alone, or prepared, and under which rule */
 .sk-scope .cp-rule {
   display: grid;
@@ -8470,6 +8561,7 @@
   margin-top: 4px;
   color: var(--color-mist);
 }
+
 /* The ticket, and when to expect an answer */
 .sk-scope .cp-ticket {
   display: flex;
@@ -8482,6 +8574,7 @@
   font-weight: 590;
   color: var(--color-paper);
 }
+
 /* Print the form: icon buttons, each named on hover */
 .sk-scope .cp-print {
   display: flex;
@@ -8545,6 +8638,7 @@
   opacity: 1;
   translate: 0 0;
 }
+
 /* Demo only, before the case starts: what the pretend bank answers */
 .sk-scope .sp-demo-bank {
   display: grid;
@@ -8558,6 +8652,7 @@
 .sk-scope .sp-demo-bank .field-label {
   margin: 0;
 }
+
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .cp-check,
   .sk-scope .cp-check.is-checking .cp-dot,
@@ -8578,6 +8673,7 @@
 /* Approvals: the decision bar (request page, live screen, phone page), the phone approval page,
    the requests list's outcome, and folded sections. The dashboard's "Needs you" is in dashboard.css.
    Amber means "waiting for a person"; lime only on the moment of commitment. */
+
 .sk-scope .db-mark svg {
   width: 22px;
   height: 22px;
@@ -8587,6 +8683,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
 /* ── The decision bar: what Assisa prepared, and the one decision ─────────────────── */
 .sk-scope .db {
   display: grid;
@@ -8819,6 +8916,7 @@
     flex: 1 0 100%;
   }
 }
+
 /* ── The requests list: where Assisa's case is ─────────────────────────────────── */
 .sk-scope .rt-outcome {
   display: inline-flex;
@@ -8861,6 +8959,7 @@
     padding-right: 6px;
   }
 }
+
 /* ── Folded sections on a request's page: the record, after what to do ──────────── */
 .sk-scope .fold > summary {
   display: flex;
@@ -8928,6 +9027,7 @@
 .sk-scope .fold-history .history > h2 {
   display: none;
 }
+
 /* ── The phone approval page: one case, one decision, calm and centred ─────────────── */
 .sk-scope .ap {
   min-height: var(--sk-height);
@@ -9295,6 +9395,7 @@
     opacity: 0.6;
   }
 }
+
 .sk-scope .sp-check {
   color: var(--ink-amber-soft);
   font-weight: 590;
@@ -9320,6 +9421,7 @@
     transition: none;
   }
 }
+
 /* Comparing OpenAI voices (staff only): lines × voices to play, and a scorecard */
 .sk-scope .vs-actions {
   display: flex;
@@ -9516,6 +9618,7 @@
 /* Button arrows and Compare voices */
 /* The requests list, as an inbox: led by the customer, one chip each, light rows with dividers.
    The views (Needs you, Solved, With a team, All, More) and the search sit above it. */
+
 /* Top: the views, and the search at the right */
 .sk-scope .ib-top {
   display: flex;
@@ -9565,6 +9668,7 @@
 .sk-scope .ib-search input:focus-visible {
   box-shadow: none;
 }
+
 /* The views: one segmented control */
 .sk-scope .ib-views {
   display: inline-flex;
@@ -9675,6 +9779,7 @@
 .sk-scope .ib-found {
   margin-top: 14px;
 }
+
 /* The rows */
 .sk-scope .ib {
   margin-top: 22px;
@@ -9833,6 +9938,7 @@
 .sk-scope .ib-row.is-loading .ib-amount .shimmer {
   margin-left: auto;
 }
+
 /* The one chip: a word and its colour */
 .sk-scope .ib-chip {
   --tone: var(--color-fog);
@@ -9881,6 +9987,7 @@
   background: none;
   box-shadow: inset 0 0 0 1px var(--color-graphite);
 }
+
 /* Nothing here: a calm mark, centred */
 .sk-scope .ib-empty {
   display: grid;
@@ -9910,6 +10017,7 @@
   font-size: 15px;
   color: var(--color-fog);
 }
+
 /* Narrower: the staff, then the ticket, step out */
 @container kiosk (max-width: 1180px) {
   .sk-scope .ib-row {
@@ -9928,6 +10036,7 @@
     display: none;
   }
 }
+
 /* Phones: two lines a row (name and chip, then what · amount · time) */
 @container kiosk (max-width: 640px) {
   .sk-scope .ib-top {
@@ -10001,6 +10110,7 @@
 /* A request's own page: the customer's name as the title, the decision pinned at the top, the case
    as a story with its details, the checks beside it, and the record folded away. Also the decision
    bar's calmer look, the desk's two steps and the list of details. */
+
 /* Header */
 .sk-scope .rq-back {
   display: inline-flex;
@@ -10067,6 +10177,7 @@
 .sk-scope .rq-example .ib-tag {
   margin-right: 6px;
 }
+
 /* Copy the ticket: an icon, named on hover or focus */
 .sk-scope .rq-copy {
   position: relative;
@@ -10120,6 +10231,7 @@
   opacity: 1;
   translate: -50% 0;
 }
+
 /* The page: the story, and the checks beside it */
 .sk-scope .rq-body {
   display: grid;
@@ -10155,6 +10267,7 @@
   padding: 96px 16px;
   text-align: center;
 }
+
 /* Checks: a short list */
 .sk-scope .rq-checks {
   list-style: none;
@@ -10204,6 +10317,7 @@
   font-size: 11.5px;
   color: var(--color-ash);
 }
+
 /* The details: label above value, two columns where there's room */
 .sk-scope .fl {
   display: grid;
@@ -10283,6 +10397,7 @@
     grid-column: 1 / -1;
   }
 }
+
 /* The record: clean disclosure rows with counts */
 .sk-scope .rq-folds {
   box-shadow: inset 0 1px 0 var(--color-graphite);
@@ -10347,6 +10462,7 @@
 .sk-scope .rq-fold .history-note {
   margin-bottom: 12px;
 }
+
 /* The audit trail and the history: when, what, who */
 .sk-scope .rq-log {
   list-style: none;
@@ -10378,6 +10494,7 @@
   display: grid;
   gap: 7px;
 }
+
 /* The decision bar: one surface, an amber edge, the one lime button */
 .sk-scope .db {
   gap: 12px 24px;
@@ -10448,6 +10565,7 @@
   box-shadow: inset 3px 0 0 var(--ink-amber);
   background: var(--overlay-1);
 }
+
 /* At the desk: a kiosk form's two steps */
 .sk-scope .dk {
   margin-bottom: 40px;
@@ -10584,6 +10702,7 @@
   background: var(--color-signal-teal);
   animation: idq-beat 2.4s ease-in-out infinite;
 }
+
 @container kiosk (max-width: 980px) {
   .sk-scope .rq-body {
     grid-template-columns: minmax(0, 1fr);
@@ -10667,6 +10786,7 @@
     animation: none;
   }
 }
+
 /* A page opened by its address, while what it shows is on its way: a quiet mark and one line. */
 .sk-scope .rq-opening-mark {
   width: 22px;
@@ -10719,7 +10839,9 @@
   color: var(--accent-ink);
   vertical-align: middle;
 }
+
 /* Top bar: who you are, where you are, how long is left */
+
 /* Chat beside the form */
 /* The chat gets half the width (up to 760 px); the form keeps at least 420 px. */
 /* The chat fills the screen under the header. On a wide screen the situation card sits above the
@@ -10740,10 +10862,12 @@
     box-shadow: 0 0 0 0 transparent;
   }
 }
+
 .sk-scope .cf-live .cf-pop {
   animation: cfPop 1.6s ease-out;
   border-radius: 6px;
 }
+
 /* The end of the demo: a pop-up over the page, then a small bar that keeps "Get started" in reach */
 .sk-scope .ge-overlay {
   position: absolute;
@@ -10915,6 +11039,7 @@
     stroke-dashoffset: 0;
   }
 }
+
 /* The end of the demo, after Assisa looked into it: the ticket from the pretend bank */
 .sk-scope .ge-ticket {
   display: grid;
@@ -10971,12 +11096,16 @@
   }
   /* 600px of paper in the wider column */
 }
+
 /* Your demo */
+
 /* The picture: what you say becomes a line on the bank's form */
+
 /* Your form: the bank's blank complaint form, small, as if picked up at the counter */
 /* The form at its paper width, scaled down to the panel */
 /* The whole form, full size */
 /* The paper keeps its own ink, whatever the pop-up's theme */
+
 /* The question */
 .sk-scope .choices {
   width: 100%;
@@ -11047,6 +11176,7 @@
     transform: none;
   }
 }
+
 /* Plan a trial */
 .sk-scope .onboard-wrap {
   width: min(980px, 100%);
@@ -11274,6 +11404,7 @@
     transition: none;
   }
 }
+
 /* The conversation scrolls inside its own area, with our rail beside it. */
 .sk-scope .chat-scroll {
   flex: 1;
@@ -11370,11 +11501,14 @@
     transition: none;
   }
 }
+
 /* Desktop: the demo fits the screen (no page scrollbar); the conversation and the form column
    scroll inside it. Short or narrow screens keep the normal page scroll. */
 /* Phones, scroll rails, desktop fit */
 /* Beside the chat: the form, or what staff see */
+
 /* Tap-to-try: the try-saying line and the detail Assisa is asking for become buttons */
+
 /* Staff passcode (public test deployments only) */
 .sk-scope .login-pass {
   display: grid;
@@ -11638,6 +11772,7 @@
    Light and large (customer Mode B). Full screen; nothing of a customer left on screen after they
    finish. Here: its frame (the top bar, the screen under it), and the staff's cards to start and
    leave it. The customer's conversation is in kiosk-b.css. */
+
 .sk-scope .kiosk {
   min-height: var(--sk-height);
   display: flex;
@@ -11651,6 +11786,7 @@
 .sk-scope .kiosk h2 {
   color: var(--cust-text);
 }
+
 /* ── Top bar ─────────────────────────────────────────────── */
 .sk-scope .kiosk-bar {
   flex: none;
@@ -11683,13 +11819,6 @@
   font-size: 13px;
   color: var(--cust-text-secondary);
 }
-.sk-scope .kiosk-lang {
-  padding: 5px 11px;
-  border-radius: 99px;
-  border: 1px solid var(--cust-border);
-  font-size: 14px;
-  color: var(--cust-text-secondary);
-}
 /* Leaving the kiosk is for staff: small and quiet, at the edge (a quiet grey that still reads: 5:1 on the white bar). */
 .sk-scope .kiosk-staff {
   margin-left: auto;
@@ -11699,6 +11828,7 @@
   color: #69707a;
   background: none;
 }
+
 /* ── Under the bar: the customer's screen ────────────────── */
 .sk-scope .kiosk-view {
   position: relative;
@@ -11707,6 +11837,7 @@
   display: flex;
   flex-direction: column;
 }
+
 /* ── "Cleared": said over the welcome, for the next customer ── */
 .sk-scope .kiosk-toast {
   position: absolute;
@@ -11721,6 +11852,7 @@
   font-size: 15px;
   translate: -50% 0;
 }
+
 /* ── Staff: start and leave the kiosk ────────────────────── */
 .sk-scope .kiosk-setup {
   min-height: var(--sk-height);
@@ -11807,6 +11939,7 @@
    the welcome; each choice is her question with big answers under it; the customer's answers stay as
    their replies; the bank's form fills in beside the thread. A thin line on the left joins all of
    Assisa's turns. Also here: the rating on the last screen. */
+
 .sk-scope .kb {
   --kb-gut: 44px;
   --kb-pad: 32px;
@@ -11822,6 +11955,7 @@
 .sk-scope .kb-view {
   overflow: hidden;
 }
+
 /* ── Top bar ─────────────────────────────────────────────── */
 .sk-scope .kb-right {
   margin-left: auto;
@@ -11891,6 +12025,7 @@
   opacity: 1;
   translate: 0 0;
 }
+
 /* ── Welcome: Assisa's own hello, large ──────────────────── */
 .sk-scope .kb-welcome {
   flex: 1;
@@ -11974,6 +12109,7 @@
   width: 28px;
   height: 28px;
 }
+
 /* ── The thread, and the form beside it ──────────────────── */
 .sk-scope .kb-body {
   position: relative;
@@ -12020,6 +12156,7 @@
   width: 2px;
   background: linear-gradient(to bottom, transparent, var(--cust-border) 140px);
 }
+
 /* Assisa's turns: the open question large; the ones before it quieter. */
 .sk-scope .kb-say {
   position: relative;
@@ -12086,6 +12223,7 @@
   letter-spacing: 0;
   color: var(--cust-text-secondary);
 }
+
 /* The customer's replies. Tap one to answer that question again. */
 .sk-scope .kb-me {
   position: relative;
@@ -12148,6 +12286,7 @@
   width: 15px;
   height: 15px;
 }
+
 /* Answers to tap, right under her question. */
 .sk-scope .kb-tiles {
   display: grid;
@@ -12274,6 +12413,7 @@
 .sk-scope .kb-tiles-how b {
   font-size: 23px;
 }
+
 /* On a phone: the form's preview in the thread, to tap for the whole form. */
 .sk-scope .kb-peek {
   position: relative;
@@ -12334,6 +12474,7 @@
   position: absolute;
   inset: 0;
 }
+
 /* The dock: whose turn it is, under the thread. */
 .sk-scope .kb-dock {
   flex: none;
@@ -12355,6 +12496,7 @@
   text-align: center;
   color: var(--cust-text-secondary);
 }
+
 /* The conversation itself, in the same thread: what came before sits above it, quieter. */
 .sk-scope .kb-thread .chat {
   position: static;
@@ -12464,6 +12606,7 @@
 .sk-scope .kb-col.is-past .kb-me {
   animation: none;
 }
+
 /* The bank's form: beside the thread on a wide screen. */
 .sk-scope .kb-form {
   min-width: 0;
@@ -12504,6 +12647,7 @@
   overflow-y: auto;
   padding: 0 18px 24px;
 }
+
 /* ── The end: the reference ──────────────────────────────── */
 .sk-scope .kb-finish {
   flex: 1;
@@ -12649,6 +12793,7 @@
   height: 17px;
   color: var(--kb-teal-deep);
 }
+
 /* ── Walked away: hidden at once ─────────────────────────── */
 .sk-scope .kb-away {
   position: absolute;
@@ -12699,6 +12844,7 @@
 .sk-scope .kb-away .kb-small {
   font-size: 15px;
 }
+
 /* ── The last screen: "How easy was this?" ───────────────── */
 .sk-scope .kiosk-rating {
   display: grid;
@@ -12766,12 +12912,14 @@
 .sk-scope .kr-pick:disabled {
   opacity: 0.35;
 }
+
 /* "Cleared": shown over the next customer's welcome. */
 .sk-scope .kiosk-cleared {
   position: absolute;
   z-index: 30;
   animation: kbRise 300ms ease both;
 }
+
 @keyframes kbRise {
   from {
     opacity: 0;
@@ -12789,6 +12937,7 @@
     transform: translateX(24px);
   }
 }
+
 /* ── Narrower screens: the form opens over the thread, from the Form button ────── */
 @container kiosk (max-width: 959px) {
   .sk-scope .kb-body.has-form {
@@ -12840,6 +12989,7 @@
     animation-name: kbSlide;
   }
 }
+
 /* ── Phone width ─────────────────────────────────────────── */
 @container kiosk (max-width: 760px) {
   .sk-scope .kb {
@@ -12961,11 +13111,7 @@
     font-size: 17px;
   }
 }
-@container kiosk (max-width: 480px) {
-  .sk-scope .kb-bar .kiosk-lang {
-    display: none;
-  }
-}
+
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .kb *,
   .sk-scope .kb *::before,
@@ -12975,10 +13121,12 @@
     transition: none !important;
   }
 }
+
 /* Design B's last screen: a ticket is longer than a reference */
 .sk-scope .kb-ref-no.is-ticket {
   font-size: clamp(30px, 5vw, 58px);
 }
+
 /* The three-dot menu: which voice she speaks with, how she understands. Over the page, never a
    screen of its own, so someone half-way through the form picks a voice and comes straight back. */
 .sk-scope .kb-menu-wrap {
@@ -12987,72 +13135,239 @@
 .sk-scope .kb-menu-dots {
   padding: 0 10px;
 }
+/* The kiosk's bar keeps one control: the three dots, square, because there is nothing else left to
+   sit beside it. Everything in it is a menu, so the button should look like one. */
+.sk-scope .kb-bar .kb-right .kb-menu-dots {
+  width: 48px;
+  padding: 0;
+  justify-content: center;
+}
 .sk-scope .kb-menu-dots svg {
   /* Three dots, stacked: the circles are drawn in a 24-square, so the box must stay square-ish or
      they shrink to nothing (a 4px-wide box made them sub-pixel, and the button read as a blob). */
   width: 20px;
   height: 20px;
 }
+/* The menu, as a card rather than a list.
+   It was a stack of label/value/action rows with air between them: three sections of small caps,
+   six lines of text, and "Start over" cut off at the foot. A visitor standing at the kiosk reads two
+   things off it at most — is the sound on, whose voice is this — so it is now three setting rows
+   (icon, what it is, what it is set to) with one honest action at the door. */
 .sk-scope .kb-menu {
   position: absolute;
   z-index: 20;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   right: 0;
-  width: min(300px, calc(100vw - 32px));
-  padding: 10px;
-  border-radius: 14px;
+  width: min(340px, calc(100vw - 24px));
+  padding: 6px 6px 8px;
+  border-radius: 18px;
   background: #fff;
   color: var(--cust-text);
-  box-shadow: 0 0 0 1.5px var(--cust-border), 0 18px 40px -12px rgba(16, 20, 24, 0.35);
+  box-shadow: 0 0 0 1px var(--cust-border), 0 2px 6px -2px rgb(16 20 24 / 12%), 0 24px 48px -18px rgb(16 20 24 / 38%);
   text-align: left;
+  /* A short screen (a landscape tablet, a phone held sideways): the card scrolls rather than
+     running off the bottom, which is how "Start over" got cut off. */
+  max-height: min(70dvh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   animation: kbMenuIn 160ms ease both;
 }
 @keyframes kbMenuIn {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-6px) scale(0.98);
   }
 }
-.sk-scope .kb-menu-k {
-  margin: 8px 4px 4px;
+.sk-scope .kb-menu-title {
+  margin: 8px 12px 7px;
   font-family: var(--font-mono);
   font-size: 11px;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--cust-text-secondary);
 }
-.sk-scope .kb-menu-k:first-child {
-  margin-top: 2px;
-}
-.sk-scope .kb-menu-row {
+/* One setting: icon, what it is, what it is set to, and (where tapping goes somewhere) what
+   tapping does. The whole row is the target. */
+.sk-scope .kb-set {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  align-items: center;
+  gap: 11px;
   width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
+  min-height: 58px;
+  padding: 9px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background 120ms ease;
 }
-.sk-scope .kb-menu-row:hover,
-.sk-scope .kb-menu-row:focus-visible {
+.sk-scope .kb-set + .kb-set {
+  margin-top: 1px;
+}
+.sk-scope .kb-set:hover,
+.sk-scope .kb-set:focus-visible {
   background: var(--cust-canvas);
 }
-.sk-scope .kb-menu-row small {
+.sk-scope .kb-set-icon {
+  display: grid;
+  place-items: center;
   flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--kb-teal-soft);
+  color: var(--kb-teal-deep);
+}
+.sk-scope .kb-set-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.sk-scope .kb-set-body {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+/* The label is the quiet half; the value is the answer, and is what a visitor scans for. */
+.sk-scope .kb-set-body small {
   font-size: 12px;
+  letter-spacing: 0.01em;
   color: var(--cust-text-secondary);
+}
+.sk-scope .kb-set-body span {
+  font-size: 15.5px;
+  font-weight: 550;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sk-scope .kb-set-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 5px 6px 5px 9px;
+  border-radius: 99px;
+  background: var(--cust-surface);
+  font-size: 12.5px;
+  color: var(--cust-text-secondary);
+}
+.sk-scope .kb-set-go svg {
+  width: 15px;
+  height: 15px;
+  opacity: 0.65;
+}
+.sk-scope .kb-set:hover .kb-set-go,
+.sk-scope .kb-set:focus-visible .kb-set-go {
+  background: #fff;
+  color: var(--cust-text);
+  box-shadow: 0 0 0 1px var(--cust-border);
+}
+/* The sound: a switch, because it is one. */
+.sk-scope .kb-switch {
+  flex: none;
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--kb-ink) 16%, #fff);
+  transition: background 160ms ease;
+}
+.sk-scope .kb-switch i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(16 20 24 / 35%);
+  transition: translate 160ms ease;
+}
+.sk-scope .kb-set.is-on .kb-switch {
+  background: var(--kb-teal);
+}
+.sk-scope .kb-set.is-on .kb-switch i {
+  translate: 18px 0;
+}
+.sk-scope .kb-set.is-on .kb-set-icon {
+  background: var(--kb-teal);
+  color: #fff;
+}
+/* The language: two choices, so a segmented pair rather than two more full-width rows. */
+.sk-scope .kb-menu-k {
+  margin: 12px 12px 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--cust-text-secondary);
+}
+.sk-scope .kb-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin: 0 10px 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--cust-surface);
+}
+.sk-scope .kb-seg-btn {
+  min-height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--cust-text-secondary);
+  font: inherit;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+.sk-scope .kb-seg-btn.is-on {
+  background: #fff;
+  color: var(--cust-text);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(16 20 24 / 14%);
+}
+/* "Start over" at the door: under a rule, in the quiet colour, because it is the one thing here
+   that throws work away. */
+.sk-scope .kb-set.is-start {
+  margin-top: 6px;
+  border-top: 1px solid var(--cust-border);
+  border-radius: 0 0 12px 12px;
+  padding-top: 13px;
+}
+.sk-scope .kb-set.is-start .kb-set-icon {
+  background: var(--cust-surface);
+  color: var(--cust-text-secondary);
+}
+.sk-scope .kb-set.is-start .kb-set-body span {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--cust-text-secondary);
+}
+.sk-scope .kb-set.is-sure,
+.sk-scope .kb-set.is-sure:hover,
+.sk-scope .kb-set.is-sure:focus-visible {
+  background: #fff4d6;
+}
+.sk-scope .kb-set.is-sure .kb-set-icon {
+  background: #ffe7a8;
+  color: #5b3d00;
+}
+.sk-scope .kb-set.is-sure .kb-set-body span {
+  color: #5b3d00;
+  font-weight: 600;
 }
 /* The wrap has to be the anchor the menu hangs from. */
 .sk-scope .kb-right {
   position: relative;
 }
+
 /* The voice picker, opened from the kiosk bar. VoiceSettings positions itself inside the chat
    header (top: 64px, max-height taken from that ancestor); the kiosk bar is only ~76px tall, so
    there it collapsed to a clipped strip. On the kiosk it is a sheet inside the kiosk instead.
@@ -13101,21 +13416,131 @@
     }
   }
 }
+
 /* A phone turning to the paper: quick enough to catch the value landing, soft enough not to flash. */
 @keyframes kbFlip {
   from {
     opacity: 0;
   }
 }
+
+/* ── "Your details", during the conversation ──────────────────────────────── */
+/* A fold, not a modal: it opens in the space above the typing box, and folds away again. It is a
+   question ("what have you got so far?"), and the answer is short. */
+.sk-scope .yd {
+  margin: 0 0 10px;
+  border: 1px solid var(--cust-border);
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+}
+.sk-scope .yd-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 560;
+  color: var(--cust-text);
+}
+/* The disclosure triangle is the browser's; ours is a small chevron on the end. */
+.sk-scope .yd-open::-webkit-details-marker {
+  display: none;
+}
+.sk-scope .yd-open svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--kb-teal-deep);
+}
+.sk-scope .yd-open small {
+  margin-left: auto;
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--cust-text-secondary);
+}
+.sk-scope .yd-open::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  rotate: 45deg;
+  transition: rotate 160ms ease;
+  opacity: 0.55;
+}
+.sk-scope .yd[open] .yd-open::after {
+  rotate: 225deg;
+}
+.sk-scope .yd[open] .yd-open {
+  border-bottom: 1px solid var(--cust-border);
+}
+.sk-scope .yd-list {
+  margin: 0;
+  padding: 8px 14px 4px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.sk-scope .yd-list > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--cust-border) 55%, transparent);
+}
+.sk-scope .yd-list > div:last-child {
+  border-bottom: 0;
+}
+.sk-scope .yd-list dt {
+  flex: none;
+  max-width: 45%;
+  font-size: 13px;
+  color: var(--cust-text-secondary);
+}
+.sk-scope .yd-list dd {
+  margin: 0;
+  text-align: right;
+  font-size: 14.5px;
+  font-weight: 550;
+  color: var(--cust-text);
+  overflow-wrap: anywhere;
+}
+/* Revealed: plainly temporary, the same as the read-back's. */
+.sk-scope .yd-list dd.is-shown {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.sk-scope .yd .card-reveal {
+  margin: 0;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--cust-border);
+}
+.sk-scope .yd-hint {
+  margin: 0;
+  padding: 0 14px 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--cust-text-secondary);
+}
 /* The kiosk's conversation (Design B), and the rating */
 /* The kiosk: one tap to start (in English or Pidgin), and Assisa reading each screen aloud. The
    choice she is saying lights up as she says it. Also here: the sound button in the top bar. */
+
 .sk-scope .kiosk {
   --kv-ink: #08090a;
   --kv-teal: #2bb5a3;
   --kv-teal-deep: #17806f;
   --kv-teal-wash: #f1faf8;
 }
+
 /* ── The welcome: the languages still to come ────────────── */
 .sk-scope .kb-wsoon {
   margin: 0;
@@ -13135,6 +13560,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
 /* ── The welcome: her hello, then one way to start, in the language on screen ── */
 .sk-scope .kb-starts {
   display: flex;
@@ -13179,6 +13605,7 @@
   background: var(--kb-ink);
   color: var(--cust-primary);
 }
+
 /* ── The choice she is saying now ────────────────────────── */
 .sk-scope .kb-tile.is-said,
 .sk-scope .kr-pick.is-said {
@@ -13198,80 +13625,18 @@
   background: var(--kv-teal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M3 9v6h4l5 5V4L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Z'/%3E%3C/svg%3E") center / 14px no-repeat;
   animation: kvPulse 1.2s ease-in-out infinite;
 }
+
 /* ── The sound, in the top bar ───────────────────────────── */
-.sk-scope .kiosk-sound {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 14px;
-  border-radius: 14px;
-  border: 1px solid var(--cust-border);
-  background: #fff;
-  color: var(--cust-text);
-  font-size: 15px;
-  white-space: nowrap;
-}
-.sk-scope .kiosk-sound svg {
-  width: 20px;
-  height: 20px;
-}
-.sk-scope .kiosk-sound:hover {
-  border-color: var(--cust-text);
-}
-.sk-scope .kiosk-sound.is-off {
-  border-style: dashed;
-  color: var(--cust-text-secondary);
-}
-.sk-scope .kiosk-sound[data-tip]::after {
-  content: attr(data-tip);
-  position: absolute;
-  z-index: 6;
-  right: 0;
-  top: calc(100% + 8px);
-  width: max-content;
-  max-width: 260px;
-  padding: 7px 11px;
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.35;
-  white-space: normal;
-  text-align: left;
-  color: #fff;
-  background: var(--kv-ink);
-  opacity: 0;
-  translate: 0 -4px;
-  pointer-events: none;
-  transition: opacity 150ms ease, translate 150ms ease;
-}
-.sk-scope .kiosk-sound[data-tip]:hover::after,
-.sk-scope .kiosk-sound[data-tip]:focus-visible::after {
-  opacity: 1;
-  translate: 0 0;
-}
-.sk-scope .kiosk-sound + .kiosk-staff {
-  margin-left: 4px;
-}
+
 @keyframes kvPulse {
   50% {
     transform: scale(1.12);
   }
 }
+
 @container kiosk (max-width: 760px) {
   .sk-scope .kb-starts {
     width: 100%;
-  }
-  /* The icon only (its name is read out, and shows on hover). */
-  .sk-scope .kiosk-sound span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .sk-scope .kiosk-sound {
-    padding: 0 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -13289,51 +13654,134 @@
 /* "Try the demo": the branch kiosk (Design B) in demo mode. The customer's side stays the kiosk's
    light paper; the bank's side ("You're the bank's staff member now") is in the console's own theme
    tokens, dark or light, so it is plainly the other side of the counter. */
-/* ── Top bar: "Demo", with the time left ─────────────────── */
+
+/* ── Top bar ─────────────────────────────────────────────────── */
+/* A visitor's first impression of the branch: it should feel like a helpful desk, not a control
+   panel. The bar is taller, edge to edge, the bank's name is given room, and the demo's budget sits
+   on its own just beside it — separated from the bank's name by air, and from the controls by a
+   hairline, so "two goes at this" reads as information and the buttons read as tools. */
+.sk-scope .is-demo .kb-bar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  /* A little more air than the bar at a real kiosk: this one has to explain itself. */
+  padding-top: 16px;
+  padding-bottom: 16px;
+  background: linear-gradient(180deg, #fff 0%, #fdfefe 100%);
+  border-bottom: 1px solid color-mix(in srgb, var(--cust-border) 72%, transparent);
+  /* The kiosk's own "live" tint, very faint, so the bar is warm rather than clinical. */
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--cust-primary) 26%, transparent);
+}
+.sk-scope .kb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.sk-scope .is-demo .kb-brand .kiosk-mark {
+  /* A rounded square with the same lift the welcome's mark has, so the bar belongs to the screen. */
+  border-radius: 12px;
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--kb-ink) 45%, transparent);
+}
+.sk-scope .is-demo .kb-brand .kiosk-bank b {
+  font-size: 16.5px;
+  letter-spacing: -0.01em;
+}
+.sk-scope .is-demo .kb-brand .kiosk-bank small {
+  font-size: 12.5px;
+  color: var(--cust-text-secondary);
+  /* One line, always: on a phone this is what tells them it is a demo. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The line between "what this is" and "what you can do here". */
+.sk-scope .is-demo .kb-right {
+  padding-left: 20px;
+  border-left: 1px solid color-mix(in srgb, var(--cust-border) 62%, transparent);
+}
+
+/* ── The demo's budget: "2 free demos", counting down ────────── */
+/* Counted in demos, not minutes: a visitor can picture "two goes at this". The dot and the bar make
+   the amount left legible at a glance, without reading a number. */
 .sk-scope .kd-pill {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 32px;
-  padding: 0 12px 0 10px;
+  gap: 9px;
+  min-height: 36px;
+  padding: 0 15px 0 12px;
   border-radius: 99px;
-  background: var(--kb-ink);
-  color: #fff;
-  font-size: 13px;
+  border: 1px solid var(--cust-border);
+  background: #fff;
+  color: var(--cust-text);
+  font-size: 14px;
   white-space: nowrap;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--kb-ink) 6%, transparent);
 }
-.sk-scope .kd-pill b {
-  color: var(--cust-primary);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+/* Before they start: the same pill, tinted with the kiosk's own lime — an invitation rather than a
+   meter with nothing in it. */
+.sk-scope .kd-pill:not(.is-started) {
+  border-color: color-mix(in srgb, var(--cust-primary) 55%, var(--cust-border));
+  background: color-mix(in srgb, var(--cust-primary) 16%, #fff);
 }
-.sk-scope .kd-pill span {
+.sk-scope .kd-pill-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--kb-teal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kb-teal) 18%, transparent);
+}
+.sk-scope .kd-pill.is-low .kd-pill-dot {
+  background: #c98a00;
+  box-shadow: 0 0 0 3px #c98a0030;
+}
+.sk-scope .kd-pill.is-done .kd-pill-dot {
+  background: var(--cust-text-secondary);
+  box-shadow: none;
+}
+.sk-scope .kd-pill-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.sk-scope .kd-pill-count b {
   font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
-.sk-scope .kd-pill svg {
-  width: 18px;
-  height: 18px;
-  transform: rotate(-90deg);
+.sk-scope .kd-pill-of {
+  font-size: 13.5px;
+  color: var(--cust-text-secondary);
 }
-.sk-scope .kd-pill circle {
-  fill: none;
-  stroke-width: 4;
+.sk-scope .kd-pill-bar {
+  width: 46px;
+  height: 4px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--kb-ink) 12%, transparent);
+  overflow: hidden;
 }
-.sk-scope .kd-ring-track {
-  stroke: #3a3f44;
+.sk-scope .kd-pill-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--kb-teal);
+  transition: width 400ms ease;
 }
-.sk-scope .kd-ring {
-  stroke: var(--cust-primary);
-  stroke-linecap: round;
-  transition: stroke-dashoffset 1s linear;
+/* Nearly spent: warm amber, never red — nothing has gone wrong, they simply have one more go. */
+.sk-scope .kd-pill.is-low {
+  border-color: #e0b877;
+  background: #fffaf0;
 }
-.sk-scope .kd-pill.is-low .kd-ring {
-  stroke: #ffb347;
+.sk-scope .kd-pill.is-low .kd-pill-bar i {
+  background: #c98a00;
+}
+.sk-scope .kd-pill.is-done {
+  border-color: var(--cust-border);
+  background: var(--cust-surface);
 }
 .sk-scope .kd-pill[data-tip]::after {
   content: attr(data-tip);
@@ -13359,6 +13807,7 @@
 .sk-scope a.kb-tool {
   text-decoration: none;
 }
+
 /* ── The welcome: plainly a demo ─────────────────────────── */
 /* Taller than a phone: it scrolls, and starts at the top. */
 .sk-scope .is-demo .kb-welcome {
@@ -13368,6 +13817,7 @@
 .sk-scope .is-demo .kiosk-mark {
   flex: none;
 }
+
 .sk-scope .kd-privacy {
   margin: 0;
   max-width: 620px;
@@ -13378,6 +13828,7 @@
 .sk-scope .kd-privacy a {
   color: var(--cust-text);
 }
+
 /* ── The situations: the amount large, then what happened ── */
 .sk-scope .kb-tiles.kd-sits {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -13406,7 +13857,9 @@
   display: grid;
   gap: 2px;
 }
+
 /* The bank's own forms (the ones staff uploaded), under the situations */
+
 /* The welcome: the speaker that says Assisa's hello (again). Its sign alone, with its name on hover. */
 .sk-scope .kd-hear {
   flex: none;
@@ -13486,6 +13939,7 @@
     animation: none;
   }
 }
+
 /* ── The situation card, in Assisa's turn ────────────────── */
 .sk-scope .kd-card {
   margin-top: 4px;
@@ -13544,12 +13998,14 @@
   color: var(--cust-text);
   overflow-wrap: anywhere;
 }
+
 /* Under the story: her made-up details come up as she asks. */
 .sk-scope .kb-lines .kd-card-hint {
   font-size: 14.5px;
   line-height: 1.4;
   color: var(--cust-text-secondary);
 }
+
 /* ── Above the typing box: the detail she asks for, one tap ── */
 .sk-scope .kd-strip {
   display: flex;
@@ -13663,6 +14119,7 @@
   background: #fff;
   box-shadow: inset 0 0 0 1px var(--cust-border);
 }
+
 /* ── Once confirmed: waiting, then "Now see what the bank sees", then the end ── */
 .sk-scope .chat-foot.is-custom {
   display: grid;
@@ -13793,6 +14250,7 @@
 .sk-scope .kb-body.kd-returned {
   animation: kdBack 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+
 /* The end pop-ups sit inside the kiosk: they keep the console's own type and colours. */
 .sk-scope .kiosk .ge-overlay {
   font-size: 16px;
@@ -13805,6 +14263,7 @@
 .sk-scope .kiosk .ge-card {
   max-height: min(calc(var(--sk-height) - 32px), calc(100% - 32px));
 }
+
 /* ── The bank's side: the console's colours ──────────────── */
 .sk-scope .kd-bank {
   position: relative;
@@ -14150,6 +14609,7 @@
   display: block;
   color: var(--color-fog);
 }
+
 @keyframes kdPulse {
   50% {
     opacity: 0.35;
@@ -14198,13 +14658,18 @@
     transform: translateY(-12px);
   }
 }
+
 /* ── Narrower screens ────────────────────────────────────── */
 @container kiosk (max-width: 760px) {
-  .sk-scope .kd-pill {
-    padding: 0 10px 0 8px;
+  /* On a tablet the budget keeps its number and loses its bar: the number is the information. */
+  .sk-scope .is-demo .kb-bar {
+    gap: 14px;
   }
-  .sk-scope .is-demo .kb-bar .kiosk-bank {
+  .sk-scope .kd-pill-bar {
     display: none;
+  }
+  .sk-scope .is-demo .kb-right {
+    padding-left: 14px;
   }
   .sk-scope .kd-handoff,
   .sk-scope .kd-endbar {
@@ -14265,6 +14730,25 @@
     justify-content: center;
   }
 }
+@container kiosk (max-width: 560px) {
+  /* The bank's name cannot share a phone's bar with the budget and six controls. The budget is the
+     thing a visitor must understand, so it stays and the name goes — the mark keeps it theirs. */
+  .sk-scope .is-demo .kb-bar .kiosk-bank {
+    display: none;
+  }
+  .sk-scope .is-demo .kb-bar {
+    gap: 10px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .sk-scope .kd-pill {
+    padding: 0 12px 0 10px;
+  }
+  .sk-scope .kd-pill-of {
+    /* "2 of 2" is the sentence; "left" is the first word to go. */
+    font-size: 13px;
+  }
+}
 @container kiosk (max-width: 480px) {
   .sk-scope .is-demo .kb-bar .kiosk-mark {
     display: none;
@@ -14274,6 +14758,7 @@
   }
   .sk-scope .is-demo .kb-right {
     gap: 4px;
+    padding-left: 10px;
   }
 }
 @container kiosk (max-width: 420px) {
@@ -14285,6 +14770,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .sk-scope .kd-turn {
     display: none;
@@ -14301,6 +14787,7 @@
    picture of what happens here: a customer says an answer, and it is written in its box on the
    bank's paper form. One column on a phone (no picture); the picture under the hello on a tall
    tablet; side by side on a wide screen. */
+
 .sk-scope .kb-welcome {
   position: relative;
   overflow: hidden auto;
@@ -14350,6 +14837,7 @@
   color: inherit;
   border-radius: 4px;
 }
+
 /* What the kiosk promises: three short lines, each with its sign. */
 .sk-scope .kb-promise {
   margin: 0;
@@ -14389,6 +14877,7 @@
   width: 18px;
   height: 18px;
 }
+
 /* The demo's two parts, in order: the customer, then the bank's staff. */
 .sk-scope .kd-wdemo {
   margin: 0;
@@ -14428,6 +14917,7 @@
   color: var(--cust-text-secondary);
 }
 /* The short wording, for a phone. */
+
 /* ── The picture: a paper form, filling in as the customer speaks ── */
 .sk-scope .kw-art {
   display: none;
@@ -14597,6 +15087,7 @@
 .sk-scope .kw-lines i:nth-child(3) {
   width: 56%;
 }
+
 /* What the customer says: one answer at a time, at the form's top corner. */
 .sk-scope .kw-said {
   position: absolute;
@@ -14698,6 +15189,7 @@
 .sk-scope .kw-bars i:nth-child(5) {
   animation-delay: -0.2s;
 }
+
 /* One loop: each answer is said, then written; the form is ready; then a clean form again. */
 @keyframes kwSaid1 {
   0%,
@@ -14857,6 +15349,7 @@
     transform: scaleY(1);
   }
 }
+
 /* A tall tablet: the picture under the hello. */
 @container kiosk (min-width: 700px) and (max-width: 1099px) and (min-height: 1040px) {
   .sk-scope .kw-art {

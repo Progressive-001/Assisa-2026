@@ -73,9 +73,13 @@ export function applyCase(r: AssistedRequest, c: CaseFile, now = Date.now()): As
   if (c.outcome && !before?.outcome && c.state !== 'checking') {
     if (c.state === 'approval') next = addAudit(next, CASE_ACTOR, 'Prepared a refund for approval', naira(c.action?.amount ?? c.txn?.amount ?? 0))
     if (c.state === 'staff') next = addAudit(next, CASE_ACTOR, 'Handed to a staff member', c.reason ? maskNumbers(c.reason) : undefined)
-    // At the kiosk, before the ID check, she says nothing about the account; but a card someone else
-    // may be using can't wait in a queue, so she sends them to the desk now.
-    const atDesk = urgentForStaff(c) ? L.caseSayAtDeskNow : L.caseSayAtDesk
+    // At the kiosk, before the ID check, she says nothing that is on the account. But "come to the
+    // desk" is only true when the work is still waiting for a person. When she has already dealt
+    // with it — a card blocked, a double charge reversed, both done here — sending the customer to a
+    // queue contradicts what she just did, and it is the exact thing this kiosk exists to avoid: the
+    // debt to the desk is the ID check, nothing more.
+    const done = !!c.action && (c.state === 'done' || c.outcome === 'card-blocked')
+    const atDesk = done ? L.caseSaySafeNow : urgentForStaff(c) ? L.caseSayAtDeskNow : L.caseSayAtDesk
     next = addMessages(next, 'assistant', [unverifiedAtKiosk(r) ? atDesk({ to: toOf(r) }) : outcomeLine(c, toOf(r), now, L)])
   }
   return next

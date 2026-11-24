@@ -45,14 +45,16 @@ const ONSET = 3
 const ONSET_OF = 5
 /**
  * Cutting in while Assisa talks: a person interrupting says several clear syllables over her at once,
- * with no gap — about 0.4 s of unbroken voice, a little louder than her own voice from the speaker,
- * and not sounding like her echo. A single word from the room, a door or a cough never gets there:
- * the count needs almost every frame of a third of a second to be voice, end to end.
+ * with no gap — about 0.25 s of unbroken voice, a little louder than her own voice from the speaker,
+ * and not sounding like her echo. It was 0.4 s, which measured 0.77 s from the customer speaking to
+ * her stopping: long enough to feel like she couldn't be interrupted. A single word from the room, a
+ * door or a cough still never gets there: the count needs almost every frame of a quarter second to
+ * be voice, end to end, and the echo checks above still have to pass.
  */
-const CUT_IN = 12
-const CUT_IN_OF = 16
+const CUT_IN = 8
+const CUT_IN_OF = 10
 /** Assisa's first half-second: only her echo is learned (nobody interrupts that fast). */
-const ECHO_LEARN = 16
+const ECHO_LEARN = 12
 const PRE_ROLL = 20 // ~0.6 s kept before the start, so the first syllable isn't cut
 const MERGE_GAP = 10 // pauses shorter than ~0.3 s are inside one stretch of speech
 const PAD = 5 // ~0.15 s of audio kept around each stretch of speech
@@ -75,6 +77,8 @@ export class FocusedTurn {
   private lastCustomer = 0
   private pre: Slot[] = []
   private rec: Slot[] = []
+  /** Speech from before the turn began, while Assisa is still learning whose voice is whose. */
+  private early: Frame[] = []
   private recent: Frame[] = [] // the last WINDOW speech frames while speaking
   private peakDb = -Infinity // loudest ~0.25 s of voice in this turn
   private ignoredMs = 0
@@ -111,6 +115,12 @@ export class FocusedTurn {
       this.heldFrames = held ? this.heldFrames + 1 : 0
       this.pre.push(slot)
       if (this.pre.length > PRE_ROLL) this.pre.shift()
+      // Before the customer's voice is known, remember what is said at the screen while she talks
+      // (a video playing beside them is at the screen too, and must not be taken for an answer).
+      if (voiceLike(f) && !s.ready) {
+        this.early.push(f)
+        if (this.early.length > WINDOW) this.early.shift()
+      }
       const last = this.pre.slice(-(held ? CUT_IN_OF : ONSET_OF))
       // A cut-in is a person speaking, not just a loud frame: nearly every frame of the window has to
       // be voice, end to end — a knock, a door or a cough at the same level is one or two frames.
@@ -134,6 +144,7 @@ export class FocusedTurn {
         this.pre = []
         this.recent = []
         this.peakDb = -Infinity
+        if (held && !s.ready) this.recent = this.early.slice(-WINDOW)
         return 'start'
       }
       if (this.t - this.waitFrom > this.o.waitMs) return this.finish(null)
@@ -239,7 +250,11 @@ export class FocusedTurn {
       }
       if (!loudest || x === loudest) return true
       const c = compare(loudest.print, x.print)
-      return !(c.levelGap > QUIETER_DB && c.score > OTHER)
+      // A stretch in another voice and clearly quieter than the loudest one is background. (While
+      // the voice is still being learned, "another voice" has to be a clear difference: the same
+      // customer, a little quieter as they turn to the screen, was being dropped as someone else's.)
+      const other = c.score > (s.ready ? OTHER : OTHER + 0.6)
+      return !(c.levelGap > QUIETER_DB && other)
     })
     // They tapped to speak and everything was left out as someone else's: the loudest voice at
     // the screen is taken as theirs, in doubt.

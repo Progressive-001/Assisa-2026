@@ -42,6 +42,22 @@ export function kindWords(text: string): boolean {
   return /^(?:(?:ok(?:ay)?|wow|ah|oh)[,.!\s]+)?(?:th?ank(?:s| you)(?: (?:so|very) much)?|you(?:'re| are) (?:very |so |really )?(?:helpful|kind|nice|good|great|amazing|wonderful|patient|smart|doing well)|well done|good job|nice one|you (?:try|do well|dey try|too much)|god (?:go )?bless you)[\s,.!]*(?:(?:thank(?:s| you)|ma|sir|o|oh|assisa)[\s,.!]*)*$/.test(t)
 }
 
+/** A greeting on its own ("Good morning", "Hello", "Hi there"): answered warmly, then the question
+ *  asked again. It is not a home address, and it is not a thank-you either. */
+export function helloThere(text: string): boolean {
+  const t = text.toLowerCase().replace(/[’‘]/g, "'").replace(/[!.?]+$/g, '').trim()
+  if (offTopic(t)) return false
+  return /^(?:(?:good (?:morning|afternoon|evening|day)|hello|hi|hey|hiya|how (?:are you|far)|how do you do|i greet you))[\s,.]*(?:(?:ma|sir|madam|o|oga|aunty|uncle|there|everyone|all|assisa|how (?:are you|far))[\s,.]*)*$/.test(t)
+}
+
+/** A blessing said on its own ("Amen", "Praise the Lord", "God bless you"): answered warmly, then the
+ *  question asked again. Never an answer to a question about a home address. */
+export function blessingGiven(text: string): boolean {
+  const t = text.toLowerCase().replace(/[’‘]/g, "'").replace(/[!.?]+$/g, '').trim()
+  if (offTopic(t)) return false
+  return /^(?:(?:amen|praise (?:the )?(?:lord|god)|hallelujah|alleluia|god (?:go )?bless(?: you| us)?|bless (?:you|us)|shalom|to god be the glory|thank god|glory (?:be to god|to god))[\s,.]*(?:(?:o|ma|sir|madam|oga)[\s,.]*)*)*$/.test(t) && t.length > 0
+}
+
 /** A message romantic, sexual or abusive, with nothing to do with the form. */
 export function offTopic(text: string): boolean {
   const t = text.toLowerCase().replace(/[’‘]/g, "'")

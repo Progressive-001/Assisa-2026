@@ -10,7 +10,7 @@
 // the understanding, as before. It returns a `Turn` (what to say and what changed).
 
 import { fieldDef, LOW_CONFIDENCE, WORKFLOW } from '../../data/workflow'
-import { askOrder, field, formOf, isComplaint, notNeeded, reviewOrder } from '../../data/forms'
+import { askOrder, field, formOf, isComplaint, notNeeded, reviewOrder, storyBefore } from '../../data/forms'
 import type { AssistedRequest, Asking, FieldDef, FieldValue, IdentityState, NoticeChoice, Phase, Workflow } from '../../types'
 import { display, needsCheck, withCorrection } from '../request/fields'
 import { formatDate } from '../../lib/format'
@@ -19,7 +19,7 @@ import type { Heard } from '../voice/focus/turn'
 import { complaintTypeIn, date, declines, digitWords, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
-import { freeText, hint, LOST, nameFrom, norm, OPTION_WORDS, present, toCustomer, UNSURE, parseAnswer, sayValue, spellEmail, yesNo, type Values, type ValueUpdate } from './answers'
+import { freeText, hint, isStall, LOST, nameFrom, norm, OPTION_WORDS, present, toCustomer, UNSURE, parseAnswer, sayValue, spellEmail, yesNo, type Values, type ValueUpdate } from './answers'
 import {
   changeLine,
   answerPart,
@@ -39,7 +39,7 @@ import {
 } from './corrections'
 import { aiChanges, GUESSABLE, readAI, safeReply, STORY_FIELDS, UNCONFIRMED } from './evidence'
 import { agreeing, clashChoices, clashIn, clashQuestion, described, pickSide, settle, type Clash } from './agree'
-import { kindWords, offTopic } from './offTopic'
+import { blessingGiven, helloThere, kindWords, offTopic } from './offTopic'
 import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, sameName, spellOut, splitTitle, TITLES } from '../language/names'
 import { currentLanguage, lines, linesFor, speaking } from '../language/lines'
@@ -149,10 +149,10 @@ function afterName(values: Values, form: Workflow, atKiosk = false): Pick<Turn, 
   return startForm([hello], values, form)
 }
 
-/** The complaint form starts with the customer's own account of what happened; any other form goes
- *  straight to its questions, one at a time. */
+/** Every form goes through its questions one at a time, from the top of the form down. (On the
+ *  complaint form, the customer's own account of what happened comes when the questions reach the
+ *  complaint details: see nextStep.) */
 function startForm(lead: string[], values: Values, form: Workflow): Pick<Turn, 'say' | 'phase' | 'asking' | 'readback'> {
-  if (isComplaint(form)) return { say: [...lead, L.whatHelp], phase: 'story', asking: null }
   const next = nextStep(values, form)
   return { ...next, say: [...lead, L.letsFillIn({ form: formTitle(form) }), ...next.say] }
 }
@@ -198,10 +198,7 @@ export function formTitle(form: Workflow) {
 }
 
 export function afterIdentity(state: IdentityState, values: Values, form: Workflow = WORKFLOW): Turn {
-  if (state === 'verified') {
-    if (!isComplaint(form)) return startForm([L.thankYou({ to: to(values) })], values, form)
-    return { say: [L.thankYouWhatHelp({ to: to(values) })], phase: 'story' }
-  }
+  if (state === 'verified') return startForm([L.thankYou({ to: to(values) })], values, form)
   return { say: [L.cantContinue({ to: to(values) })], phase: 'closed' }
 }
 
@@ -264,9 +261,15 @@ export function nextStep(values: Values, form: Workflow = WORKFLOW): Pick<Turn, 
   // which one is right first. Nothing is read back while they disagree.
   const clash = clashIn(values, form)
   if (clash) return { say: [clashQuestion(L, values, clash)], phase: 'ask', asking: { key: clash.key, mode: 'ask', clash: clash.with } }
-  for (const key of askOrder(form)) {
+  const gate = storyBefore(form)
+  const order = askOrder(form)
+  // Told already, or some of its details are in (a detail cleared later is asked again, not the story).
+  const told = !gate || !!values.description?.value || order.slice(order.indexOf(gate)).some((k) => values[k]?.value)
+  for (const key of order) {
     const def = field(form, key)!
     const v = values[key]
+    // The complaint details begin with the customer's own account of what happened.
+    if (key === gate && !told) return { say: [L.tellWhatHappened], phase: 'story', asking: null }
     if (def.inferred) continue // filled only from what the customer says
     if (def.route === 'staff-only') continue // from the bank's records: the staff member adds it
     if (notNeeded(def, values)) continue // only for another answer ("the account number", but no such account)
@@ -288,7 +291,17 @@ export function nextStep(values: Values, form: Workflow = WORKFLOW): Pick<Turn, 
  *  (`display`), and corrected critical details marked for the customer to check. `full` is the same
  *  detail unmasked, for the kiosk's "Show my details" (features/kiosk/reveal.ts): it differs from
  *  `display` only for a private detail. */
-export function readbackCard(values: Values, form: Workflow = WORKFLOW): { key: string; label: string; display: string; full: string; corrected: boolean }[] {
+export type CardRow = { key: string; label: string; display: string; full: string; corrected: boolean; part: 'customer' | 'complaint' }
+
+/** The details that belong to the customer rather than to what happened: the paper form's
+ *  "A. Customer details". */
+const CUSTOMER_DETAILS = new Set(['customerName', 'phone', 'email', 'address', 'accountNumber'])
+
+/** The details Assisa asks that are on this form, in the order they were asked (the paper form's
+ *  own order: A. Customer details, then B. Complaint details). */
+const askedOnForm = (form: Workflow): string[] => form.fields.map((f) => f.key)
+
+export function readbackCard(values: Values, form: Workflow = WORKFLOW): CardRow[] {
   return reviewOrder(form)
     .map((key) => field(form, key)!)
     // A detail only for another answer (the account number of an account they don't have): not shown.
@@ -297,8 +310,23 @@ export function readbackCard(values: Values, form: Workflow = WORKFLOW): { key: 
       const v = values[f.key]
       const full = display(f, v)
       const shown = v?.value && !v.skipped ? present(f, v.value).display : full
-      return { key: f.key, label: f.label, display: shown, full, corrected: !!(f.critical && v?.corrected) }
+      return { key: f.key, label: f.label, display: shown, full, corrected: !!(f.critical && v?.corrected), part: CUSTOMER_DETAILS.has(f.key) ? ('customer' as const) : ('complaint' as const) }
     })
+    // The customer's own details first, in the order the form asks them (name, account, phone,
+    // email, address), then what happened. The REVIEW_ORDER above runs name → story → contact, which
+    // buried the address and the account number under four complaint details: the details people
+    // most want to check were the ones they had to scroll to (seen on /try, 15 Nov 2026). The form's
+    // own order, and the form's own two parts, are what the card now follows. Forms other than the
+    // complaint form keep their own review order exactly.
+    .sort((a, b) =>
+      isComplaint(form)
+        ? a.part === b.part
+          ? askedOnForm(form).indexOf(a.key) - askedOnForm(form).indexOf(b.key)
+          : a.part === 'customer'
+            ? -1
+            : 1
+        : 0,
+    )
 }
 
 export function readback(values: Values, form: Workflow = WORKFLOW): Turn {
@@ -402,7 +430,10 @@ function echo(def: FieldDef, value: string, turnNo: number, form: Workflow) {
   // An option in the customer's own words ("Block my card…") is said from her side ("your card").
   if (def.key === 'resolution') return L.notedResolution({ opener, shown: toCustomer(shown).toLowerCase() })
   if (def.spoken === 'masked') return L.notedField({ opener, label, shown: `${sayValue(def, value)}` })
-  if (def.spoken === 'omit') return L.notedFieldOnScreen({ opener, label })
+  // Not said aloud because it is private, but not omitted for nothing: an address is on the screen in
+  // full, and saying only "I've noted your home address" sounds like it was filed and forgotten. The
+  // customer is told where to check it, and "Your details" is one tap away for them to read it back.
+  if (def.spoken === 'omit') return def.kind === 'address' ? L.notedAddressOnScreen({ where: L.yourDetails }) : L.notedFieldOnScreen({ opener, label })
   // Another form's details are named, so a short answer makes sense: "your gender, Female". A date
   // in plain words ("10 September 2026", not "Thu, 10 Sept 2026").
   const said = def.kind === 'choice' ? toCustomer(shown) : shown
@@ -498,7 +529,10 @@ function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: 
   const merged = swapped ? swapped : said ? mergeName(current, said) : read?.values.get('customerName')
   // The message turned out to say nothing the name doesn't already say ("my name is Okafor" while
   // checking "Adaeze Okafor"): a slip, not a correction — she asks again rather than dropping a part.
-  const repeatsOnly = !swapped && !!said && !!current && !!merged && sameName(merged, current) && !sameName(text, current)
+  // Unless they spelled it: a customer typing or spelling the letters back while she checks means the
+  // name she has is right, and she must not refuse the very spelling she offered them.
+  const spelledBack = spelled && !!current && !!merged && sameName(merged, current)
+  const repeatsOnly = !swapped && !spelledBack && !!said && !!current && !!merged && sameName(merged, current) && !sameName(text, current)
   const { name, title } = cleanName(repeatsOnly ? undefined : merged, how.spoken && !spelled)
 
   const answer = read?.intent === 'yes' ? 'yes' : read?.intent === 'no' ? 'no' : yesNo(text)
@@ -514,6 +548,22 @@ function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: 
       say: [`${L.stillHave({ value: current })} ${L.tellRight({ label: def?.label.toLowerCase() ?? 'customer name' })} ${def ? hint(def) : ''}`.trim()],
       phase: 'ask',
       asking,
+    }
+  }
+
+  if (spelledBack && current) {
+    // They spelled it back the way she said it: that is the customer checking their own name, not a
+    // repeat. Confirm it and move on, instead of refusing the spelling she just offered.
+    const form = formOf(request)
+    const merged = mergeInto(request.values, [{ key: 'customerName', value: { ...request.values.customerName!, checked: true } }], form)
+    const after = afterName(merged, form, request.channel === 'kiosk')
+    return {
+      values: [{ key: 'customerName', value: { ...request.values.customerName!, checked: true } }],
+      say: [L.nameSpelledRight({ name: current }), ...after.say],
+      phase: after.phase,
+      asking: after.asking ?? null,
+      readback: after.readback,
+      nameConfirmed: { tries: misses, typed: true },
     }
   }
 
@@ -538,7 +588,6 @@ function nameTurn(request: AssistedRequest, asking: Asking, text: string, read: 
       const after = afterName(merged, form, request.channel === 'kiosk')
       return { values: [keep(name)], say: [lead, ...after.say], phase: after.phase, asking: after.asking ?? null, readback: after.readback, nameConfirmed }
     }
-    if (asking.resume === 'story' && isComplaint(form)) return { values: [keep(name)], say: [lead, L.tellWhatHappened], phase: 'story', asking: null, nameConfirmed }
     const next = nextStep(merged, form)
     return { values: [keep(name)], say: [lead, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback, nameConfirmed }
   }
@@ -801,7 +850,43 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       // own: it always wins.
       const spelled = !!readName(text)?.spelled.length
       const { name, title } = cleanName(!spelled && fromAI && (!said || fromAI.split(/\s+/).length >= said.split(/\s+/).length) ? fromAI : said, how.spoken && !spelled)
-      if (!name) return { ...base, say: [...pre, aiReply ? replyThen(L.askName) : L.nameNotCaught], phase: 'name' }
+      if (!name) {
+        /*
+         * Not a name — but they came here for something, and they have just said it. The name is
+         * only the first question, not a gate: what they said is kept as their story (so the
+         * questions that follow already know it), and she asks for the name once more, gently.
+         * Before this, a customer who opened with "I was charged twice" was told she hadn't caught
+         * their name, and the words they said were dropped.
+         */
+        const kept = withoutStatements(text, statedDetails(text, form)).trim()
+        // Only words of their own: their voice heard back ("Sorry, would you like to …" is what
+        // Assisa just said), or a manners word, is not an account of anything.
+        const echo = /^(sorry|excuse me|pardon|please|thanks?|thank you)\b/i.test(kept)
+        // A few words of their own at this point are what they came for far more often than not
+        // ("My ATM swallowed my card" is a story the story-words list doesn't know), so anything of
+        // three words or more that isn't manners or her own voice is kept.
+        const enough = kept.split(/\s+/).filter(Boolean).length >= 3
+        const story = !isStall(text) && !echo && kept && (looksLikeStory(kept) || enough) ? kept : undefined
+        if (story) {
+          // Keep it as their account of what happened, and whatever it plainly says (what happened,
+          // how much, when), so the questions that follow know it. Without this the words were
+          // stored and never used, and the customer was asked to tell it all again.
+          const g = understand(story)
+          const guessed: ValueUpdate[] = (['complaintType', 'amount', 'txnDate', 'channel'] as const)
+            .filter((k) => g[k]?.value && field(form, k) && !request.values[k]?.value)
+            .map((k) => ({ key: k, value: { value: g[k]!.value!, source: 'ai-inferred' as const, confidence: g[k]!.confidence, heard: story.slice(0, 300) } }))
+          return {
+            ...base,
+            narrative: story,
+            values: [{ key: 'description', value: { value: story, source: 'customer', heard: text.trim().slice(0, 300) } }, ...guessed],
+            say: [...pre, L.nameButFirst({ story }), L.askName],
+            phase: 'name',
+          }
+        }
+        // Just a hesitation ("erm", "sorry", "pardon"): listening, not a failure. No scolding.
+        if (isStall(text)) return { ...base, say: [...pre, L.nameWhenever()], phase: 'name' }
+        return { ...base, say: [...pre, aiReply ? replyThen(L.askName) : L.nameNotCaught], phase: 'name' }
+      }
       const updates: ValueUpdate[] = [{ key: 'customerName', value: { value: name, source: 'customer', heard: text.trim().slice(0, 200), ...(title && { title }) } }]
       // A spoken name can be misheard, especially a Yoruba, Igbo or Hausa one: say it back first.
       if (how.spoken) {
@@ -992,6 +1077,9 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           // Only thanks or a kind word ("thank you", "you're very helpful"): thanked politely, then
           // the question again (the AI's own polite reply, when there is one).
           if (kindWords(text) && !aiReply) return { ...base, say: [...pre, `${L.kindOfYou} ${worded(def).question ?? L.whatIsThe({ label: def.label.toLowerCase() })}`], phase: 'ask', asking }
+          // "Good morning": greeted back, warmly, then the question again — not written into the form.
+          if (blessingGiven(text) && !aiReply) return { ...base, say: [...pre, `${L.blessingBack} ${worded(def).question ?? L.whatIsThe({ label: def.label.toLowerCase() })}`], phase: 'ask', asking }
+          if (helloThere(text) && !aiReply) return { ...base, say: [...pre, `${L.goodToSeeYou} ${worded(def).question ?? L.whatIsThe({ label: def.label.toLowerCase() })}`], phase: 'ask', asking }
           // "Yes, I have it": they have it, so ask them to say it, like a person would.
           const saysYes = read ? read.intent === 'yes' : yesNo(text) === 'yes'
           const askFor = worded(def).askFor

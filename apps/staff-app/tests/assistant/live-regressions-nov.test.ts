@@ -79,7 +79,7 @@ describe('"something else" after the clarifying question', () => {
   })
   it('the story itself asks it once, and counts it as asked', () => {
     const story = 'I made the transfer to my friend, the transfer reached him, but on my end my balance didn’t change.'
-    const t = respond(req('story', { customerName: v('Adelakun Tolu') }), story)
+    const t = respond(req('story', { customerName: v('Adelakun Tolu'), accountNumber: v('0123456789'), phone: v('0803 123 4567'), email: v('ade@example.com'), address: v('12 Allen Avenue, Ikeja') }), story)
     expect(said(t)).toContain('Just to make sure I understand')
     expect(t.asking).toMatchObject({ key: 'complaintType', tries: 1 })
   })

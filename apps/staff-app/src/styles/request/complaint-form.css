@@ -695,6 +695,22 @@ button.cf-tick:hover i {
   position: absolute;
   inset: 0;
 }
+/* A page whose picture never arrives: said plainly, and the form still usable underneath. Only
+   after the wait runs out, so a slow page is never called a failed one too early. */
+.rf-late {
+  position: absolute;
+  inset: auto 8% 8%;
+  z-index: 2;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--cust-border);
+  border-radius: 12px;
+  background: var(--cust-surface);
+  color: var(--cust-text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
 .rf-sketch {
   position: absolute;
   inset: 0;

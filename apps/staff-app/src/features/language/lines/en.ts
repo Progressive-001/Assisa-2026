@@ -23,6 +23,9 @@ export const EN = {
   offTopicStaff: 'If you need anything else, the staff member is here to help.',
   /** Thanks or an ordinary kind word from the customer, answered politely. */
   kindOfYou: 'Thank you, that’s kind of you.',
+  /** A greeting from the customer, greeted back before the question is asked again. */
+  goodToSeeYou: 'Good to see you too.',
+  blessingBack: 'Amen, and thank you.',
   /** A phone number misheard by a digit looks like a BVN or NIN: it was removed, so ask again. */
   misheardPhone: 'Sorry, that number didn’t sound like a Nigerian mobile number, so I left it out. Could you say it again slowly, or type it?',
   unclear: 'Sorry, I didn’t catch that clearly. Could you say it again, please?',
@@ -41,6 +44,9 @@ export const EN = {
   nameWithLetters: (v: { name: string; letters: string }) => `${v.name}, spelled ${v.letters}`,
   nameCheck: (v: { name: string }) => `Thank you. Just to be sure I got your name right: ${v.name}. Is that correct? If not, please spell it for me, or type it.`,
   nameHeardAgain: (v: { name: string }) => `Thank you. So your name is ${v.name}. Is that right?`,
+  nameSpelledRight: (v: { name: string }) => `Thank you, that matches: ${v.name}.`,
+  nameButFirst: (v: { story: string }) => `Thank you, I have that: “${v.story}”. I will come back to it in a moment.`,
+  nameWhenever: () => `Whenever you are ready: what name should I put on the form?`,
   nameHeardBox: (v: { name: string }) => `Thank you. I have ${v.name}. Is that right? If not, please correct it in the box below.`,
   nameTypedCorrected: (v: { name: string }) => `Thank you. I’ve corrected it to ${v.name}.`,
   spellName: 'Sorry about that. Please spell your name for me, letter by letter, or type it.',
@@ -159,6 +165,8 @@ export const EN = {
   notedResolution: (v: { opener: string; shown: string }) => `${v.opener} I’ll note that you’d like the bank to ${v.shown}.`,
   notedField: (v: { opener: string; label: string; shown: string }) => `${v.opener} I’ve noted your ${v.label}, ${v.shown}.`,
   notedFieldOnScreen: (v: { opener: string; label: string }) => `${v.opener} I’ve noted your ${v.label}.`,
+  /** A detail that is on the screen in full, not said aloud (an address): says where to check it. */
+  notedAddressOnScreen: (v: { where: string }) => `I’ve put it on your form. You can read it back any time under “${v.where}”.`,
   noted: (v: { opener: string; shown: string }) => `${v.opener} I’ve noted ${v.shown}.`,
 
   // ── Examples (hints) ────────────────────────────────────────────────
@@ -261,6 +269,9 @@ export const EN = {
   isEverythingCorrect: 'Is everything correct?',
   // The read-back card on the screen, and the words around the typing box: in the conversation's own language.
   cardCheckComplaint: 'Please check your complaint',
+  /** The two parts of the read-back card, as on the paper form. */
+  cardYourDetails: 'Your details',
+  cardWhatHappened: 'What happened',
   cardCheckDetails: 'Please check your details',
   cardIsCorrect: 'Is this correct?',
   cardAnythingElse: 'Anything else to change?',
@@ -322,6 +333,8 @@ export const EN = {
   /** At the kiosk before the ID check: no account details, only that the work is under way. */
   caseKioskCalm: 'I’m looking into this now. The staff member at the desk will have it ready for you.',
   caseKioskReady: 'Ready for the staff member at the desk.',
+  /** Done here, by Assisa: nothing is waiting for a person. */
+  caseKioskDone: 'Done — nothing is waiting for you at the desk.',
   /** Each check, while it runs, once done, and when it found something wrong. */
   caseSteps: {
     account: { checking: 'Finding your account', done: 'Found your account', problem: 'Couldn’t find this account' },
@@ -394,6 +407,10 @@ export const EN = {
   /** At the kiosk, before the ID check: nothing about the account, only that it's ready. */
   caseSayAtDesk: (v: { to: string }) => `I’ve looked into it${v.to}. Your case will be ready for the staff member at the desk.`,
   caseSayAtDeskNow: (v: { to: string }) => `I’ve looked into it${v.to}. Please go to the desk now: a staff member needs to make your card safe straight away.`,
+  /** At the kiosk before the ID check, when the work is already done: what she did, no queue, and no
+   *  details of the account — only that it is safe. The debt to the desk is the ID check, not the work. */
+  caseSaySafeNow: (v: { to: string }) =>
+    `I’ve looked into it${v.to}, and it’s done. To keep your money safe, I’ve blocked the card that was used, so nobody can spend on it again. The fraud team will look into the money, and you’ll hear from them. The desk only needs your ID to check it was you — nothing else is waiting.`,
 
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
   /** The start at the kiosk: the customer chose the form on its screens. Short on purpose: a
@@ -415,6 +432,9 @@ export const EN = {
   kioskAnyoneTitle: 'Anyone available',
   kioskAnyoneSub: 'The first free staff member',
   kioskForm: 'What did you come for?',
+  /** Said after it, in the demo: the drop box is easy to miss, so she names it herself. */
+  demoOwnFormSaid: 'Or, if you have a form of your own, you can upload it here and I’ll fill it in with you.',
+  demoOwnFormSaidShort: 'You can also upload your own form here.',
   kioskFormSub: 'Choose one. You can ask for anything else at the desk.',
   kioskReference: 'Your reference number',
   kioskGoTo: 'Please go to',
@@ -448,6 +468,11 @@ export const EN = {
   kioskMenuRules: 'Her own rules',
   kioskMenuSoundOnHint: 'She speaks what she says',
   kioskMenuSoundOffHint: 'She only writes it',
+  kioskMenuLanguage: 'Language',
+  kioskMenuNow: 'On now',
+  kioskMenuBar: 'Menu',
+  kioskMenuStartOverHint: 'Clear this and start again',
+  kioskMenuBarTip: 'Language, sound, and starting over',
   kioskBackToChat: 'Back to Assisa',
   kioskYourForm: 'Your form',
   kioskYourFormLive: 'Your form, filling in as we talk',
@@ -455,6 +480,10 @@ export const EN = {
   kioskChangeTip: 'Tap to change this answer',
   kioskYourTurn: 'Your turn: tap an answer',
   kioskStartOver: 'Start over',
+  /** Beside the conversation: what the form has so far, at any point. */
+  yourDetails: 'Your details',
+  yourDetailsSoFar: (v: { n: number }) => `${v.n} so far`,
+  yourDetailsHint: 'This is what goes on your form. Tell me if anything is wrong.',
   kioskStartOverSure: 'Tap again to clear everything',
   kioskReady: 'Thank you. Your form is ready.',
   kioskHidden: 'Your answers are hidden now',
@@ -502,10 +531,20 @@ export const EN = {
   // The bank's own forms (the ones staff uploaded), beside the made-up situations.
   demoFormUploaded: (v: { questions: number }) => `The bank’s form · ${v.questions} questions`,
   demoFormExample: (v: { questions: number }) => `Example form · ${v.questions} questions`,
+  /** The demo's upload box: a visitor tries their own document. */
+  demoOwnFormTitle: 'Upload your own form',
+  demoOwnFormChoose: 'Choose a file',
+  demoOwnFormSlow: 'Up to a minute for a long form. You can stay here while it works.',
+  demoOwnFormSub: 'Any blank form, once a day. See it filled in by talking.',
+  demoOwnFormBusy: 'Reading your form…',
+  demoOwnFormTooBig: 'Files up to 4 MB each: a PDF, a Word document, or photos of the pages.',
+  demoOwnFormDone: (v: { questions: number }) => `Your form · ${v.questions} questions`,
+  demoOwnFormSpent: 'You’ve tried your own form today. Tomorrow you can try another, or use the example form now.',
+  demoOwnFormBack: 'Use the example form instead',
   demoFormSaid: 'This is one of the bank’s own forms.',
   demoNoticeForm: 'This is a demo, so nothing you typed is kept.',
   // The demo's welcome, said aloud (a real kiosk says nothing until someone starts).
-  demoWelcomeSaid: 'This is a demo of the kiosk in a bank branch. Tap Start to begin.',
+  demoWelcomeSaid: 'This is a demo of the kiosk in a bank branch. You get two demos. Tap Start to begin.',
   demoTypeHint: 'Type your answer. Made-up details only.',
   demoHear: 'Hear Assisa say hello',
   demoHearAgain: 'Hear it again',

@@ -16,7 +16,7 @@ import { canUse, playSpeech, prepareSpeech, probeVoice, voiceState, type Provide
 import { clipId } from './tts/clipId'
 import { isShipped } from './tts/shipped'
 import { newSpeaker, pausePlayback, resumePlayback, stopPlayback, voiceBusy } from './tts/player'
-import { canBrowserSpeak, freeVoiceBusy, freeVoiceSpeaking, pauseFreeVoice, resumeFreeVoice, speakFree, stopFreeVoice } from './tts/browserVoice'
+import { canBrowserSpeak, freeVoiceBusy, pauseFreeVoice, resumeFreeVoice, speakFree, stopFreeVoice } from './tts/browserVoice'
 import type { VoiceSettings } from './types'
 
 // One hook for the assistant's voice and ears.
@@ -404,7 +404,10 @@ export function useVoice() {
   const listenAlong = useCallback(
     (onFinal: OnHeard, hint: ListenOptions, along: Along) => {
       const toText = recordedListening(hint)
-      if (!toText || stopEars.current || freeVoiceSpeaking()) return false
+      // The free voice plays outside the page, so the microphone hears it whole; her own words coming
+      // back are dropped after transcription (wordForWord). It used to keep the microphone shut while
+      // that voice talked, which made her impossible to interrupt at all on those browsers.
+      if (!toText || stopEars.current) return false
       setError(null)
       setInterim('')
       listenRecorded(

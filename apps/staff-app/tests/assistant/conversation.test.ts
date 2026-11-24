@@ -90,8 +90,11 @@ describe('several things at once', () => {
 
 describe('the workflow decides the questions', () => {
   it('asks in the workflow’s order, skipping what is known', () => {
-    expect(nextStep(name).asking?.key).toBe('complaintType')
-    expect(nextStep({ ...name, complaintType: v('Debited twice'), amount: v('5000') }).asking?.key).toBe('txnDate')
+    // The paper form's order: the customer's details first, then what happened, then the rest.
+    expect(nextStep(name).asking?.key).toBe('accountNumber')
+    const details = { ...name, accountNumber: v('0123456789'), phone: v('0803 123 4567'), email: v('ade@example.com'), address: v('12 Allen Avenue, Ikeja') }
+    expect(nextStep(details).phase).toBe('story')
+    expect(nextStep({ ...details, complaintType: v('Debited twice'), amount: v('5000') }).asking?.key).toBe('txnDate')
   })
 })
 

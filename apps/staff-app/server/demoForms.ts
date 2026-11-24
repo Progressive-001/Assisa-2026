@@ -13,7 +13,9 @@ import { SAMPLE_FORM, SAMPLE_PAGES, SAMPLE_PIDGIN } from '../src/data/sampleForm
 import { withPidgin } from '../src/features/forms/normalise.ts'
 import type { Workflow } from '../src/types.ts'
 import type { FormStore } from './formStore.ts'
-import { json } from './http.ts'
+import { guestFormPage, wasGuestForm } from './guestForms.ts'
+import { json, visitorOf } from './http.ts'
+import { visitorKey } from './guestLimits.ts'
 
 /** How many of the bank's forms the demo offers (each is one more tile, and one more thing she says). */
 export const DEMO_FORMS_MAX = 3
@@ -61,11 +63,12 @@ export async function handleDemoForms(deps: DemoFormsDeps, req: IncomingMessage,
 
   const id = decodeURIComponent(route[1])
   const n = Number(route[2])
-  const send = (type: string, data: Buffer | string) => {
+  const send = (type: string, data: Buffer | string, cache = true) => {
     res.statusCode = 200
     res.setHeader('Content-Type', type)
-    // A published form's pages never change (publishing again makes a new form).
-    res.setHeader('Cache-Control', 'public, max-age=3600')
+    // A published form's pages never change (publishing again makes a new form), so they may be
+    // cached. A visitor's own form may not: it is their document, and it is gone after a day.
+    res.setHeader('Cache-Control', cache ? 'public, max-age=3600' : 'private, no-store')
     res.setHeader('X-Content-Type-Options', 'nosniff')
     // A page drawn as SVG (the example form) may never run anything.
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'")
@@ -75,6 +78,14 @@ export async function handleDemoForms(deps: DemoFormsDeps, req: IncomingMessage,
     const page = SAMPLE_PAGES[n - 1]
     return page ? send('image/svg+xml', page.svg) : json(res, 404, { error: 'No such page' })
   }
+  // A visitor's own form, uploaded in this same demo: it lives at the same URL shape as a published
+  // form's pages, because that is the URL the form panel asks for. Only the visitor who uploaded it
+  // is served (guestForms.ts).
+  const own = guestFormPage(visitorKey(visitorOf(req)), id, n)
+  if (own) return send(own.type, own.data, false)
+  // A form that was read for a visitor, but is not this visitor's (or has been swept): never served,
+  // and never quietly matched against a published form that happens to share its id.
+  if (wasGuestForm(id)) return json(res, 404, { error: 'No such page' })
   // Only a form the demo offers: never a draft's or a retired form's pages.
   const form = forms.find((f) => f.id === id)
   const page = form && n >= 1 && n <= (form.pages?.length ?? 0) ? await deps.store.page(id, n) : undefined
