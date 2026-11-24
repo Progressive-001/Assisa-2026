@@ -77,12 +77,12 @@
   height: 8px;
   flex: none;
   border-radius: 50%;
-  background: var(--kb-teal);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kb-teal) 18%, transparent);
+  background: var(--cust-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cust-primary) 26%, transparent);
 }
 .kd-pill.is-low .kd-pill-dot {
-  background: #c98a00;
-  box-shadow: 0 0 0 3px #c98a0030;
+  background: var(--color-amber);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-amber) 20%, transparent);
 }
 .kd-pill.is-done .kd-pill-dot {
   background: var(--cust-text-secondary);
@@ -115,16 +115,17 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--kb-teal);
+  background: var(--cust-primary);
   transition: width 400ms ease;
 }
-/* Nearly spent: warm amber, never red — nothing has gone wrong, they simply have one more go. */
+/* Nearly spent: the system's amber ("needs attention"), never red — nothing has gone wrong, they
+   simply have one more go. */
 .kd-pill.is-low {
-  border-color: #e0b877;
-  background: #fffaf0;
+  border-color: color-mix(in srgb, var(--color-amber) 55%, var(--cust-border));
+  background: color-mix(in srgb, var(--color-amber) 8%, #fff);
 }
 .kd-pill.is-low .kd-pill-bar i {
-  background: #c98a00;
+  background: var(--color-amber);
 }
 .kd-pill.is-done {
   border-color: var(--cust-border);
@@ -189,7 +190,7 @@ a.kb-tool {
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.02em;
-  color: var(--kb-teal-deep);
+  color: var(--cust-text);
 }
 .kb-tile.kd-own {
   grid-column: 1 / -1;
@@ -401,7 +402,7 @@ a.kb-tool {
   border-color: var(--kb-ink);
 }
 .kd-hear:focus-visible {
-  outline: 3px solid var(--kb-teal-deep);
+  outline: 3px solid var(--cust-focus);
   outline-offset: 3px;
 }
 .kb-wvoice.is-speaking .kd-hear {
@@ -479,7 +480,7 @@ a.kb-tool {
   color: var(--cust-text-secondary);
 }
 .kd-card-k span {
-  color: var(--kb-teal-deep);
+  color: var(--cust-text-secondary);
   font-size: 13px;
   letter-spacing: 0;
 }
@@ -540,14 +541,14 @@ a.kb-tool {
   min-height: 56px;
   padding: 10px 16px;
   border-radius: 16px;
-  border: 2px solid var(--kb-teal);
-  background: var(--kb-teal-soft);
+  border: 2px solid var(--cust-border);
+  background: var(--cust-surface);
   color: var(--cust-text);
   text-align: left;
   animation: kbRise 300ms ease both;
 }
 .kd-say:hover {
-  border-color: var(--kb-teal-deep);
+  border-color: var(--kb-ink);
 }
 .kd-say-k {
   display: inline-flex;
@@ -557,7 +558,7 @@ a.kb-tool {
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--kb-teal-deep);
+  color: var(--cust-text-secondary);
 }
 .kd-say-k svg {
   width: 16px;
@@ -653,7 +654,8 @@ a.kb-tool {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--kb-teal);
+  /* Speaking and listening is a state, and the system's status teal is what carries one. */
+  background: var(--color-signal-teal);
   animation: kdPulse 1.2s ease-in-out infinite;
 }
 .kd-handoff,

@@ -8,9 +8,9 @@
   --kb-pad: 32px;
   --kb-col: 860px;
   --kb-ink: #08090a;
-  --kb-teal: #2bb5a3;
-  --kb-teal-deep: #17806f;
-  --kb-teal-soft: #e3f5f2;
+  /* The kiosk used to keep its own teal here (#2bb5a3 / #17806f / #e3f5f2), a decorative palette the
+     design system does not have. It is gone: state uses the system's signal-teal, marks and text use
+     ink and the customer neutrals, and nothing on the kiosk carries a colour of its own. */
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
@@ -325,8 +325,8 @@
   font-weight: 700;
 }
 .kb-me-ini.is-any {
-  background: var(--kb-teal-soft);
-  color: var(--kb-teal-deep);
+  background: var(--cust-surface);
+  color: var(--cust-text-secondary);
 }
 button.kb-me:hover .kb-chg {
   text-decoration: underline;
@@ -453,8 +453,8 @@ button.kb-me:hover .kb-chg {
   font-weight: 700;
 }
 .kb-ini.is-any {
-  background: var(--kb-teal-soft);
-  color: var(--kb-teal-deep);
+  background: var(--cust-surface);
+  color: var(--cust-text-secondary);
 }
 .kb-tiles-how .kb-tile {
   justify-items: center;
@@ -525,7 +525,7 @@ button.kb-me:hover .kb-chg {
   text-align: left;
   font-size: 17px;
   font-weight: 600;
-  color: var(--kb-teal-deep);
+  color: var(--cust-text-secondary);
 }
 .kb-peek-go svg {
   width: 20px;
@@ -702,7 +702,7 @@ button.kb-me:hover .kb-chg {
 .kb-form-head > span svg {
   width: 18px;
   height: 18px;
-  color: var(--kb-teal-deep);
+  color: var(--cust-text-secondary);
 }
 .kb-form-page {
   flex: 1;
@@ -775,7 +775,7 @@ button.kb-me:hover .kb-chg {
 .kb-id svg {
   width: 24px;
   height: 24px;
-  color: var(--kb-teal-deep);
+  color: var(--cust-text-secondary);
 }
 .kb-actions {
   display: flex;
@@ -824,7 +824,7 @@ button.kb-me:hover .kb-chg {
   stroke: var(--cust-border);
 }
 .kb-dial-arc {
-  stroke: var(--kb-teal);
+  stroke: var(--color-signal-teal);
   transition: stroke-dashoffset 1s linear;
 }
 .kb-dial b {
@@ -854,7 +854,7 @@ button.kb-me:hover .kb-chg {
 .kb-hidden svg {
   width: 17px;
   height: 17px;
-  color: var(--kb-teal-deep);
+  color: var(--cust-text-secondary);
 }
 
 /* ── Walked away: hidden at once ─────────────────────────── */
@@ -956,13 +956,14 @@ button.kb-me:hover .kb-chg {
   border-color: var(--cust-text);
 }
 .kr-pick.is-easy svg {
-  color: #17806f;
+  /* The system's status colours, which is what a one-word rating is. */
+  color: var(--color-pulse-green);
 }
 .kr-pick.is-okay svg {
-  color: #8a6d00;
+  color: var(--color-amber);
 }
 .kr-pick.is-hard svg {
-  color: #a3261b;
+  color: var(--color-coral-red);
 }
 .kr-pick.is-on {
   border-color: #08090a;
@@ -1281,8 +1282,10 @@ button.kb-me:hover .kb-chg {
   width: 34px;
   height: 34px;
   border-radius: 11px;
-  background: var(--kb-teal-soft);
-  color: var(--kb-teal-deep);
+  /* A quiet neutral plate: these rows are settings, not status, so they carry no colour of their
+     own (the design system's accents are for actions and states, not for decoration). */
+  background: var(--cust-surface);
+  color: var(--cust-text-secondary);
 }
 .kb-set-icon svg {
   width: 18px;
@@ -1351,15 +1354,18 @@ button.kb-me:hover .kb-chg {
   box-shadow: 0 1px 3px rgb(16 20 24 / 35%);
   transition: translate 160ms ease;
 }
+/* On: the switch is filled with the ink. The design system gives its accents to actions and
+   states; a switch that is simply on is neither, and teal here was neither the system's signal-teal
+   nor a sanctioned use of it. */
 .kb-set.is-on .kb-switch {
-  background: var(--kb-teal);
+  background: var(--kb-ink);
 }
 .kb-set.is-on .kb-switch i {
   translate: 18px 0;
 }
 .kb-set.is-on .kb-set-icon {
-  background: var(--kb-teal);
-  color: #fff;
+  background: var(--kb-ink);
+  color: var(--cust-primary);
 }
 /* The language: two choices, so a segmented pair rather than two more full-width rows. */
 .kb-menu-k {
@@ -1517,7 +1523,7 @@ button.kb-me:hover .kb-chg {
   width: 18px;
   height: 18px;
   flex: none;
-  color: var(--kb-teal-deep);
+  color: var(--cust-text-secondary);
 }
 .yd-open small {
   margin-left: auto;
