@@ -336,7 +336,9 @@ a.kb-tool {
   color: var(--cust-text);
   cursor: pointer;
 }
-/* While it is being read: the four steps, so a slow reading is plainly working, not stuck. */
+/* While it is being read: the four steps, so a slow reading is plainly working, not stuck — the
+   same as the staff console's upload (a spinner, a running clock, numbered steps that tick off), so
+   the wait reads as the same wait. */
 .kdo-busy {
   grid-column: 1 / -1;
   display: grid;
@@ -346,9 +348,44 @@ a.kb-tool {
   border-radius: 20px;
   background: var(--cust-canvas);
 }
+.kdo-busy-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.kdo-spinner {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  border: 2.5px solid var(--cust-border);
+  border-top-color: var(--kb-ink);
+  animation: kdo-spin 900ms linear infinite;
+}
+@keyframes kdo-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+/* A reader who needs no motion still sees the wait is running: the clock keeps counting. */
+@media (prefers-reduced-motion: reduce) {
+  .kdo-spinner {
+    animation: none;
+    border-top-color: var(--color-signal-teal);
+  }
+}
+.kdo-clock {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
 .kdo-busy b {
   font-weight: 590;
   color: var(--cust-text);
+}
+.kdo-note {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--cust-text-secondary);
 }
 .kdo-name {
   font-size: 14px;
@@ -372,8 +409,23 @@ a.kb-tool {
 .kdo-steps li.is-done {
   color: var(--color-pulse-green);
 }
-.kdo-steps li.is-done::before {
-  content: '✓ ';
+.kdo-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.kdo-steps li i {
+  flex: none;
+  width: 1.1em;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--cust-text-secondary);
+}
+.kdo-steps li.is-done i {
+  color: var(--color-pulse-green);
+}
+.kdo-steps li.is-now i {
+  color: var(--cust-text);
 }
 
 /* The welcome: the speaker that says Assisa's hello (again). Its sign alone, with its name on hover. */

@@ -7,19 +7,32 @@ import type { AssistedRequest, FieldDef, Workflow } from '../../types'
 // filled in by hand in blue ink. Used wherever the form is shown or printed, for an uploaded form
 // kept as page images (BankForm decides).
 
+/** How long a page is waited for before it is said to have failed (never an endless loader). */
+const PAGE_WAIT_MS = 12_000
+
 /** One page of the real form, with whatever goes on it. */
 export function RealPage({ form, n, url, children, label }: { form: Workflow; n: number; url?: string; children?: ReactNode; label?: string }) {
   const size = form.pages![n - 1]
   // What goes on the page shows once the page itself is there, never boxes on an empty sheet.
   const [shown, setShown] = useState<string>()
+  // A page that cannot be fetched never fires `onLoad`, so the loader below used to run for ever
+  // with no way out (seen on /try, 24 Nov 2026: four pages sketching away under a conversation).
+  // After a wait, a page that has not arrived is said to have failed, and the sheet says so instead
+  // of pretending to work.
+  const [late, setLate] = useState(false)
   const image = useRef<HTMLImageElement>(null)
   useEffect(() => {
     if (url && image.current?.complete && image.current.naturalWidth) setShown(url)
   }, [url])
   const ready = !!url && shown === url
+  useEffect(() => {
+    if (ready || late) return
+    const t = window.setTimeout(() => setLate(true), PAGE_WAIT_MS)
+    return () => window.clearTimeout(t)
+  }, [ready, late, url])
   return (
     <div className="rf-page" style={{ aspectRatio: `${size.w} / ${size.h}` }} aria-label={label ?? `${form.name}, page ${n}`}>
-      {url && <img ref={image} src={url} alt="" draggable={false} onLoad={() => setShown(url)} />}
+      {url && <img ref={image} src={url} alt="" draggable={false} onLoad={() => setShown(url)} onError={() => setLate(true)} />}
       {/* Not there yet: the shape of a form, soft and out of focus, and the loader. Never a blank sheet. */}
       {!ready && (
         <div className="rf-loading" role="status" aria-label={`Loading page ${n}`}>
@@ -30,6 +43,11 @@ export function RealPage({ form, n, url, children, label }: { form: Workflow; n:
           </span>
           <span className="rf-wait" aria-hidden="true" />
         </div>
+      )}
+      {!ready && late && (
+        <p className="rf-late" role="alert">
+          This page of the form didn’t come through. The questions still work — carry on in the chat.
+        </p>
       )}
       {ready && children}
     </div>

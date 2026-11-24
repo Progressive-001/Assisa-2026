@@ -41,20 +41,21 @@ export type GuestForm = {
 
 /** In memory only, and never for longer than a visit plus a day of fiddling. */
 const KEEP_MS = 24 * 60 * 60 * 1000
-const held = new Map<string, GuestForm>()
+const HELD = new Map<string, GuestForm>()
 
 /** Drop a form once it is old; the map stays small however many visitors come. */
 function sweep(now = Date.now()) {
-  for (const [id, g] of held) if (now - g.at > KEEP_MS) held.delete(id)
+  for (const [id, g] of HELD) if (now - g.at > KEEP_MS) HELD.delete(id)
 }
 
 /** For tests: start with nothing held. */
 export function resetGuestForms() {
-  held.clear()
+  HELD.clear()
+  SEEN.clear()
 }
 
 /** How many forms this visitor is holding now (they may try again the next day). */
-const heldBy = (owner: string) => [...held.values()].filter((g) => g.owner === owner).length
+const heldBy = (owner: string) => [...HELD.values()].filter((g) => g.owner === owner).length
 
 export type GuestFormsDeps = {
   key?: string
@@ -64,6 +65,20 @@ export type GuestFormsDeps = {
   /** All guests together, a day: the same cap the paid services share (GUEST_DAILY_LIMIT). */
   dailyLimit: number
 }
+
+/** One page of a visitor's own form, for the public demo-forms route to serve. Only the visitor who
+ *  uploaded it: anyone else gets undefined, which the route turns into a plain 404. */
+export function guestFormPage(owner: string, id: string, n: number) {
+  sweep()
+  const held = HELD.get(id)
+  return held && held.owner === owner ? held.pages[n - 1] : undefined
+}
+
+/** Whether a form id was read for a visitor (it was held here, even if it has since been swept). Such
+ *  a form is a visitor's document: its pages are never cached by a proxy, unlike a published blank
+ *  form's, and it is never served from the published list. */
+const SEEN = new Set<string>()
+export const wasGuestForm = (id: string) => SEEN.has(id)
 
 export async function handleGuestForm(deps: GuestFormsDeps, req: IncomingMessage, res: ServerResponse, url: string): Promise<void> {
   const route = url.match(ROUTE)
@@ -75,7 +90,7 @@ export async function handleGuestForm(deps: GuestFormsDeps, req: IncomingMessage
   // A page of the form the visitor uploaded: only their own.
   if (route[1]) {
     if (method !== 'GET') return json(res, 405, { error: 'GET only' })
-    const g = held.get(decodeURIComponent(route[1]))
+    const g = HELD.get(decodeURIComponent(route[1]))
     // Someone else's form is a plain 404: the demo never admits it holds one.
     if (!g || g.owner !== owner) return json(res, 404, { error: 'No such page' })
     const page = g.pages[Number(route[2]) - 1]
@@ -160,7 +175,8 @@ export async function handleGuestForm(deps: GuestFormsDeps, req: IncomingMessage
     // Only what the visitor gave, and only until it is swept.
     pages: read.pages.map((p) => ({ type: p.type, data: p.data })),
   }
-  held.set(id, entry)
+  HELD.set(id, entry)
+  SEEN.add(id)
   console.info(`[forms] demo form read: ${entry.form.fields.length} details, ${entry.left.length} left out${deps.mock ? ' (practice)' : ''}`)
   // What the visitor needs to fill it in: the questions, and what was deliberately left out. Never
   // the owner code, and never another visitor's form.

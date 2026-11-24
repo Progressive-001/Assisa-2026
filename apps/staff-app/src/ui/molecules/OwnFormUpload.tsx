@@ -22,7 +22,13 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
   const T = linesFor(lang)
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
-  const [busy, setBusy] = useState<{ name: string; step: number } | null>(null)
+  const [busy, setBusy] = useState<{ name: string; step: number; started: number } | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!busy) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [busy])
   const [spent, setSpent] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -42,7 +48,7 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
     setError(null)
     const tooBig = chosen.find((f) => f.size > MAX_BYTES)
     if (tooBig) return setError(T.demoOwnFormTooBig)
-    setBusy({ name: chosen.length > 1 ? `${chosen.length} photos` : chosen[0].name, step: 0 })
+    setBusy({ name: chosen.length > 1 ? `${chosen.length} photos` : chosen[0].name, step: 0, started: Date.now() })
     try {
       const ready = await prepare(chosen)
       if (!ready.ok) {
@@ -72,17 +78,31 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
   }
 
   if (busy) {
+    const seconds = Math.max(0, Math.round((now - busy.started) / 1000))
     return (
       <div className="kdo-busy" role="status" aria-live="polite">
-        <b>{T.demoOwnFormBusy}</b>
-        <span className="kdo-name">{busy.name}</span>
+        <div className="kdo-busy-head">
+          {/* The same spinner as the staff console's upload, so a wait looks like the same wait. */}
+          <span className="kdo-spinner" aria-hidden="true" />
+          <div>
+            <b>{T.demoOwnFormBusy}</b>
+            <p className="kdo-name">
+              {busy.name} ·{' '}
+              <span className="kdo-clock">
+                {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+              </span>
+            </p>
+          </div>
+        </div>
         <ol className="kdo-steps">
           {STEPS.map((label, i) => (
             <li key={label} className={i < busy.step ? 'is-done' : i === busy.step ? 'is-now' : undefined}>
+              <i aria-hidden="true">{i < busy.step ? '✓' : i + 1}</i>
               {label}
             </li>
           ))}
         </ol>
+        <p className="kdo-note">{T.demoOwnFormSlow}</p>
       </div>
     )
   }

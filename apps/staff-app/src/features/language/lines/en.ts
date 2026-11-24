@@ -534,6 +534,7 @@ export const EN = {
   /** The demo's upload box: a visitor tries their own document. */
   demoOwnFormTitle: 'Upload your own form',
   demoOwnFormChoose: 'Choose a file',
+  demoOwnFormSlow: 'Up to a minute for a long form. You can stay here while it works.',
   demoOwnFormSub: 'Any blank form. See it filled in by talking.',
   demoOwnFormBusy: 'Reading your form…',
   demoOwnFormTooBig: 'Files up to 4 MB each: a PDF, a Word document, or photos of the pages.',
