@@ -61,7 +61,7 @@ export default function SiteFooter() {
 
         <div className="foot-bottom">
           <span className="foot-legal">
-            © 2026 Assisa
+            © 2026 Assisa Technology Limited
             <Link to="/privacy">Privacy notice</Link>
           </span>
           <p>This site describes a product preparing for its first pilot. It does not constitute legal, regulatory, or security advice or certification.</p>
