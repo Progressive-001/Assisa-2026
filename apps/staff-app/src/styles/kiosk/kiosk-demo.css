@@ -208,25 +208,34 @@ a.kb-tool {
 /* The bank's own forms (the ones staff uploaded), under the situations */
 
 /* "Upload your own form": a visitor brings their own document and sees it filled in by talking.
-   Full width under the tiles. It has to look like an invitation, not a leftover control: the same
-   white card and soft shadow as the tiles, a tinted wash, a teal icon plate, and a real button — so
-   it reads as a third way in, sitting with the two above it rather than bolted underneath. */
+   Full width under the tiles, and built only from the design system's own tokens, so it sits in the
+   same family as the tiles above it:
+
+   - the icon plate is the tiles' own glyph — ink square, acid-lime mark (design-system/tokens.css:
+     acid-lime is the ONLY primary-action colour, and it never appears as a large fill);
+   - the button is the lime primary action, dark text on top, as `.kb-start` is;
+   - "done" ticks are pulse-green, the system's verified colour — not the kiosk's decorative teal,
+     which is a different thing from the system's signal-teal and was never meant to carry state;
+   - everything neutral is the customer surface, border and text tokens.
+
+   (First drawn in the kiosk's own teal; corrected 24 Nov 2026 to follow the brand.) */
 .kdo {
   grid-column: 1 / -1;
   display: grid;
   gap: 12px;
-  padding: 18px 18px 16px;
-  border: 2px solid color-mix(in srgb, var(--kb-teal-deep) 26%, var(--cust-border));
+  padding: 18px;
+  border: 2px solid var(--cust-border);
   border-radius: 20px;
-  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--kb-teal-soft) 70%, #fff) 0%, #fff 62%);
-  box-shadow: 0 2px 10px -6px color-mix(in srgb, var(--kb-ink) 40%, transparent);
+  background: color-mix(in srgb, var(--cust-surface) 60%, #fff);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--kb-ink) 6%, transparent);
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
-/* Dropping a file on it: plainly the place it will land. */
+/* Dropping a file on it: plainly the place it will land. Solid ink, not a second colour. */
 .kdo.is-over {
-  border-color: var(--kb-teal-deep);
+  border-color: var(--kb-ink);
   border-style: dashed;
-  box-shadow: 0 6px 20px -8px color-mix(in srgb, var(--kb-teal-deep) 65%, transparent);
+  background: color-mix(in srgb, var(--cust-primary) 10%, #fff);
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--kb-ink) 45%, transparent);
   transform: translateY(-1px);
 }
 .kdo-head {
@@ -234,20 +243,20 @@ a.kb-tool {
   align-items: center;
   gap: 14px;
 }
-/* The teal plate behind the arrow: the same weight as a tile's black glyph square. */
+/* The tile glyph, at the tile's size: ink square, lime mark. */
 .kdo-plate {
   flex: none;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--kb-teal-deep) 12%, #fff);
-  color: var(--kb-teal-deep);
+  background: var(--kb-ink);
+  color: var(--cust-primary);
 }
 .kdo-plate svg {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
 }
 .kdo-text {
   display: grid;
@@ -258,38 +267,40 @@ a.kb-tool {
   font-size: 17px;
   font-weight: 590;
   letter-spacing: -0.01em;
-  color: var(--kb-ink);
+  color: var(--cust-text);
 }
 .kdo-text small {
   font-size: 14px;
   color: var(--cust-text-secondary);
 }
-/* The button itself: solid, and the only solid thing under the tiles, so the eye lands on it. */
+/* The primary action: lime, dark text, exactly as `.kb-start`. The only solid colour on the screen,
+   so the eye lands on it. */
 .kdo-open {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 9px;
-  min-height: 46px;
-  padding: 0 20px;
+  min-height: 48px;
+  padding: 0 22px;
   border: 0;
   border-radius: 999px;
-  background: var(--kb-teal-deep);
-  color: #fff;
+  background: var(--cust-primary);
+  color: var(--cust-primary-text);
   font: inherit;
-  font-weight: 590;
+  font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 2px 8px -3px color-mix(in srgb, var(--kb-teal-deep) 70%, transparent);
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--cust-primary) 80%, #4a5200);
   transition: filter 140ms ease, transform 140ms ease;
 }
 .kdo-open:hover {
-  filter: brightness(1.06);
+  filter: brightness(0.97);
 }
 .kdo-open:active {
   transform: translateY(1px);
 }
+/* On light, the focus ring is the system's, never lime alone. */
 .kdo-open:focus-visible {
-  outline: 3px solid var(--kb-ink);
+  outline: 3px solid var(--cust-focus);
   outline-offset: 3px;
 }
 .kdo-open svg {
@@ -312,7 +323,8 @@ a.kb-tool {
   margin: 0;
   font-size: 14px;
   font-weight: 590;
-  color: #8a2b00;
+  /* The system's error colour as text on light (themes.css --ink-red), not a made-up brown. */
+  color: var(--ink-red);
 }
 .kdo-back {
   padding: 8px 14px;
@@ -320,6 +332,7 @@ a.kb-tool {
   border-radius: 999px;
   background: #fff;
   font: inherit;
+  color: var(--cust-text);
   cursor: pointer;
 }
 /* While it is being read: the four steps, so a slow reading is plainly working, not stuck. */
@@ -328,13 +341,13 @@ a.kb-tool {
   display: grid;
   gap: 4px;
   padding: 18px;
-  border: 2px solid color-mix(in srgb, var(--kb-teal-deep) 26%, var(--cust-border));
+  border: 2px solid var(--cust-border);
   border-radius: 20px;
-  background: color-mix(in srgb, var(--kb-teal-soft) 45%, #fff);
+  background: var(--cust-canvas);
 }
 .kdo-busy b {
   font-weight: 590;
-  color: var(--kb-ink);
+  color: var(--cust-text);
 }
 .kdo-name {
   font-size: 14px;
@@ -351,11 +364,12 @@ a.kb-tool {
   color: var(--cust-text-secondary);
 }
 .kdo-steps li.is-now {
-  color: var(--kb-ink);
+  color: var(--cust-text);
   font-weight: 590;
 }
+/* Done: the system's verified green. */
 .kdo-steps li.is-done {
-  color: var(--kb-teal-deep);
+  color: var(--color-pulse-green);
 }
 .kdo-steps li.is-done::before {
   content: '✓ ';
