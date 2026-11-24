@@ -393,17 +393,14 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const begin = useCallback(
     (f: Workflow) => {
       const only = staffList.length === 1 ? staffList[0].name : undefined
-      const made = startKiosk({ formId: f.id, language: lang, choice: canListen ? 'voice-or-text' : 'text-touch', staff: only, met: true })
-      if (made) {
-        // The demo has already been handed the made-up person: asking "may I know your name?" and
-        // then account, phone and address is five questions about who they are before the thing the
-        // demo exists to show. Only for a chosen situation — "use my own words" still asks.
-        if (demo && scenario) {
-          const seeded = seedIdentity(scenario)
-          for (const [key, value] of Object.entries(seeded)) setValue(made, key, value as never, 'Demo details')
-        }
-        setId(made)
-      }
+      // The demo has already been handed the made-up person, so she never asks who they are: the
+      // details go on the form as it starts, not after, so her very first line is written knowing
+      // the name (she greets them by it instead of asking for it — which she used to do, with the
+      // name already printed on the form beside her). Only for a chosen situation; "use my own
+      // words" still asks.
+      const seeded = demo && scenario ? seedIdentity(scenario) : undefined
+      const made = startKiosk({ formId: f.id, language: lang, choice: canListen ? 'voice-or-text' : 'text-touch', staff: only, met: true, ...(seeded ? { values: seeded } : {}) })
+      if (made) setId(made)
     },
     [staffList, startKiosk, lang, demo, scenario, setValue],
   )
