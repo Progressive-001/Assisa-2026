@@ -248,6 +248,8 @@ export const PCM: typeof EN = {
   correctedItem: (v) => `the ${v.label}${v.said ? `, wey now ${v.said}` : ''}`,
   youCorrected: (v) => `You don correct ${v.details}. Please check say e correct too.`,
   isEverythingCorrect: 'Everything correct?',
+  cardYourDetails: 'Your details',
+  cardWhatHappened: 'Wetin happen',
   cardCheckComplaint: 'Please check your complaint well',
   cardCheckDetails: 'Please check your details well',
   cardIsCorrect: 'E correct?',

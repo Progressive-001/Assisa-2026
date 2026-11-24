@@ -291,7 +291,17 @@ export function nextStep(values: Values, form: Workflow = WORKFLOW): Pick<Turn, 
  *  (`display`), and corrected critical details marked for the customer to check. `full` is the same
  *  detail unmasked, for the kiosk's "Show my details" (features/kiosk/reveal.ts): it differs from
  *  `display` only for a private detail. */
-export function readbackCard(values: Values, form: Workflow = WORKFLOW): { key: string; label: string; display: string; full: string; corrected: boolean }[] {
+export type CardRow = { key: string; label: string; display: string; full: string; corrected: boolean; part: 'customer' | 'complaint' }
+
+/** The details that belong to the customer rather than to what happened: the paper form's
+ *  "A. Customer details". */
+const CUSTOMER_DETAILS = new Set(['customerName', 'phone', 'email', 'address', 'accountNumber'])
+
+/** The details Assisa asks that are on this form, in the order they were asked (the paper form's
+ *  own order: A. Customer details, then B. Complaint details). */
+const askedOnForm = (form: Workflow): string[] => form.fields.map((f) => f.key)
+
+export function readbackCard(values: Values, form: Workflow = WORKFLOW): CardRow[] {
   return reviewOrder(form)
     .map((key) => field(form, key)!)
     // A detail only for another answer (the account number of an account they don't have): not shown.
@@ -300,8 +310,23 @@ export function readbackCard(values: Values, form: Workflow = WORKFLOW): { key: 
       const v = values[f.key]
       const full = display(f, v)
       const shown = v?.value && !v.skipped ? present(f, v.value).display : full
-      return { key: f.key, label: f.label, display: shown, full, corrected: !!(f.critical && v?.corrected) }
+      return { key: f.key, label: f.label, display: shown, full, corrected: !!(f.critical && v?.corrected), part: CUSTOMER_DETAILS.has(f.key) ? ('customer' as const) : ('complaint' as const) }
     })
+    // The customer's own details first, in the order the form asks them (name, account, phone,
+    // email, address), then what happened. The REVIEW_ORDER above runs name → story → contact, which
+    // buried the address and the account number under four complaint details: the details people
+    // most want to check were the ones they had to scroll to (seen on /try, 15 Nov 2026). The form's
+    // own order, and the form's own two parts, are what the card now follows. Forms other than the
+    // complaint form keep their own review order exactly.
+    .sort((a, b) =>
+      isComplaint(form)
+        ? a.part === b.part
+          ? askedOnForm(form).indexOf(a.key) - askedOnForm(form).indexOf(b.key)
+          : a.part === 'customer'
+            ? -1
+            : 1
+        : 0,
+    )
 }
 
 export function readback(values: Values, form: Workflow = WORKFLOW): Turn {

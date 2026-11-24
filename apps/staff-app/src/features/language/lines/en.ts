@@ -269,6 +269,9 @@ export const EN = {
   isEverythingCorrect: 'Is everything correct?',
   // The read-back card on the screen, and the words around the typing box: in the conversation's own language.
   cardCheckComplaint: 'Please check your complaint',
+  /** The two parts of the read-back card, as on the paper form. */
+  cardYourDetails: 'Your details',
+  cardWhatHappened: 'What happened',
   cardCheckDetails: 'Please check your details',
   cardIsCorrect: 'Is this correct?',
   cardAnythingElse: 'Anything else to change?',

@@ -516,6 +516,20 @@
   font-weight: 590;
   font-size: var(--cust-text-large);
 }
+/* Two parts, as on the paper form: the customer's own details, then what happened. */
+.msg-card .card-part-title {
+  margin: 14px 0 0;
+  font-size: 13px;
+  font-weight: 590;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--cust-text-secondary);
+}
+.msg-card .card-part + .card-part {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--cust-border);
+}
 .msg-card dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

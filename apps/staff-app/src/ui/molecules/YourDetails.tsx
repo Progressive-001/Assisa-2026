@@ -35,14 +35,23 @@ export default function YourDetails({ request, lang }: { request: AssistedReques
         <small>{T.yourDetailsSoFar({ n: card.length })}</small>
       </summary>
 
-      <dl className="yd-list">
-        {card.map((row) => (
-          <div key={row.key}>
-            <dt>{row.label}</dt>
-            <dd className={revealed && row.full !== row.display ? 'is-shown' : undefined}>{revealed ? row.full : row.display}</dd>
-          </div>
-        ))}
-      </dl>
+      {(['customer', 'complaint'] as const).map((part) => {
+        const rows = card.filter((row) => row.part === part)
+        if (rows.length === 0) return null
+        return (
+          <section key={part} className="yd-part">
+            <h4 className="yd-part-title">{part === 'customer' ? T.cardYourDetails : T.cardWhatHappened}</h4>
+            <dl className="yd-list">
+              {rows.map((row) => (
+                <div key={row.key}>
+                  <dt>{row.label}</dt>
+                  <dd className={revealed && row.full !== row.display ? 'is-shown' : undefined}>{revealed ? row.full : row.display}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )
+      })}
 
       {canReveal && (
         <div className={`card-reveal${revealed ? ' is-on' : ''}`}>

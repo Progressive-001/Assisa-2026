@@ -1544,6 +1544,19 @@ button.kb-me:hover .kb-chg {
 .yd[open] .yd-open {
   border-bottom: 1px solid var(--cust-border);
 }
+/* Two parts, as on the paper form: the customer's own details first, then what happened. */
+.yd-part + .yd-part {
+  border-top: 1px solid var(--cust-border);
+}
+.yd-part-title {
+  margin: 0;
+  padding: 10px 14px 0;
+  font-size: 13px;
+  font-weight: 590;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--cust-text-secondary);
+}
 .yd-list {
   margin: 0;
   padding: 8px 14px 4px;

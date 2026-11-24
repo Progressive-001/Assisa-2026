@@ -448,10 +448,36 @@ export function referenceIn(text: string): string | undefined {
 
 /** "No", "I don't have one", "skip": for optional details. Also Pidgin: "I no get am", "e no dey",
  *  "I no get any", "make we skip am", "leave am". */
-export const declines = (text: string) =>
-  /^(no|nope|none|nil|skip|not really|not sure|no idea|i'?m not sure|i can'?t remember|i don'?t have( one| it| any)?|don'?t have( one| it| any)?|i have none|no email|no reference|not available|i don'?t know|i no (get|have|know|sabi|remember)( am| one| any| anything)?|no get|e no dey|nothing dey|i no fit remember|make we (skip|leave) (am|it|that one)|leave (am|that one)|skip am)\b/i.test(
-    text.replace(/[’]/g, "'").trim(),
-  )
+export const declines = (text: string) => {
+  let t = text.replace(/[’‘]/g, "'").toLowerCase().trim().replace(/[.!,;\s]+$/g, '')
+  if (!t) return false
+  // "Oh", "well", "sorry" said before the answer are not part of it; nor is "please" after it.
+  t = t
+    .replace(/^(?:oh|ah|er|erm|hmm|well|actually|sorry)[,\s]+/, '')
+    .replace(/[,\s]+(?:please|thank you|thanks|ma|sir|madam|oga)$/, '')
+  const says = (s: string) => DECLINE.some((re) => re.test(s))
+  // "No, I don't have it": the answer is what follows the no.
+  return says(t) || says(t.replace(/^(?:no|nope|nah)[,\s]+/, ''))
+}
+
+/** "I haven't got it", "I have no receipt", "not at all", "skip": each whole, so that a real
+ *  address ("No 4 Allen Avenue") is never read as a no. Optional details only. */
+const DECLINE: RegExp[] = [
+  /^(?:no|nope|nah|none|nil|nothing|zero)$/,
+  /^not (?:at all|really|sure)$/,
+  /^no (?:idea|receipt|reference|email|phone|number)$/,
+  /^(?:i )?(?:do ?n'?t|do not|dont) (?:have|got|get|know|remember|think so)(?: (?:it|one|any|anything|that|a receipt|the receipt|a reference|the reference|a phone|an email))?$/,
+  /^(?:i )?(?:haven'?t|have not)(?: (?:got|gotten))?(?: (?:it|one|any|anything|a receipt|the receipt|a reference|the reference))?$/,
+  /^i have (?:no|none|nothing)(?: (?:receipt|reference|email|phone|idea|it|one|any))?$/,
+  /^i (?:did ?n'?t|did not) get(?: (?:one|it|any|a receipt|the reference))?$/,
+  /^i (?:can'?t|cannot|can not) remember(?: (?:it|one|the reference))?$/,
+  /^(?:i )?no (?:get|have|know|sabi|remember)(?: (?:am|one|any|anything|email|phone|number|receipt|reference|an? (?:email|phone|number|receipt|reference)))?$/,
+  /^(?:e )?no dey$/,
+  /^nothing dey$/,
+  /^i no fit remember$/,
+  /^(?:(?:make we|make us|let'?s|let us) )?(?:skip|leave)(?: (?:am|it|that|that one|this|the (?:email|phone|number|receipt|reference)))?$/,
+  /^skip$/,
+]
 
 /** Requests that are not transaction complaints, so the assistant can hand over politely. */
 const OTHER_SERVICES: { re: RegExp; label: string }[] = [
