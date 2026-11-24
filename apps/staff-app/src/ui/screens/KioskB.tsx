@@ -29,6 +29,7 @@ import PrivacyNote from '../atoms/PrivacyNote'
 import TurnLine, { type LiveState } from '../atoms/TurnLine'
 import DemoFeedback from '../molecules/DemoFeedback'
 import { DetailsButton, DetailStrip, SituationCard } from '../molecules/DemoSituation'
+import YourDetails from '../molecules/YourDetails'
 import PointTag from '../atoms/PointTag'
 import KioskForm from '../molecules/KioskForm'
 import KioskRating from '../molecules/KioskRating'
@@ -704,6 +705,15 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const madeUp = demo && request && !ended && (scenario || ownForm)
   const demoHelp = madeUp ? <DetailStrip scenario={scenario ?? undefined} details={scenario ? scenario.details : DEMO_PERSON} request={request} lang={lang} locked={run.out} open={detailsOpen} onSay={sayForMe} /> : undefined
   const demoTool = madeUp ? <DetailsButton request={request} lang={lang} locked={run.out} open={detailsOpen} onToggle={() => setDetailsOpen((o) => !o)} /> : undefined
+  // "Your details" sits beside the typing box for the whole conversation: what the form has so far,
+  // without waiting for the read-back at the end. Not once it is confirmed — then it is the read-back.
+  const detailsTool =
+    !demo && request && !confirmed && Object.keys(request.values).length > 0 ? (
+      <button type="button" className="kb-tool kb-details-tool" onClick={() => setDetailsOpen((o) => !o)} aria-expanded={detailsOpen}>
+        <Svg>{Icon.form}</Svg>
+        <span>{T.yourDetails}</span>
+      </button>
+    ) : undefined
   const demoFoot = !demo || !request ? undefined : ended ? (
     <EndBar lang={lang} feedbackSent={feedbackSent} onResult={() => { setEndShown(true); setEndClosed(false) }} onFeedback={() => setFeedbackOpen(true)} />
   ) : need ? (
@@ -770,7 +780,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
             <div className="kb-thread">
               {request ? (
-                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={demoHelp} tool={demoTool} footer={demoFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={touch} />
+                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={touch} />
               ) : (
                 <>
                   <div className="kb-stream" ref={stream}>

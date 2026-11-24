@@ -469,6 +469,10 @@ export const EN = {
   kioskChangeTip: 'Tap to change this answer',
   kioskYourTurn: 'Your turn: tap an answer',
   kioskStartOver: 'Start over',
+  /** Beside the conversation: what the form has so far, at any point. */
+  yourDetails: 'Your details',
+  yourDetailsSoFar: (v: { n: number }) => `${v.n} so far`,
+  yourDetailsHint: 'This is what goes on your form. Tell me if anything is wrong.',
   kioskStartOverSure: 'Tap again to clear everything',
   kioskReady: 'Thank you. Your form is ready.',
   kioskHidden: 'Your answers are hidden now',
