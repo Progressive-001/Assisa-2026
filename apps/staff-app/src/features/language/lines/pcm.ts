@@ -466,7 +466,7 @@ export const PCM: typeof EN = {
   demoOwnFormTitle: 'Upload your own form',
   demoOwnFormChoose: 'Choose file',
   demoOwnFormSlow: 'E fit take up to one minute for long form. You can stay here while e dey work.',
-  demoOwnFormSub: 'Any blank form. See it filled in by talking.',
+  demoOwnFormSub: 'Any blank form, one time a day. See it dey fill as you talk.',
   demoOwnFormBusy: 'I dey read your form…',
   demoOwnFormTooBig: 'Files up to 4 MB each: a PDF, a Word document, or photos of the pages.',
   demoOwnFormDone: (v) => `Your form · ${v.questions} questions`,
