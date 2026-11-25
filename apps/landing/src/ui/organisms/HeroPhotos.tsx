@@ -32,7 +32,7 @@ const SHOTS: Shot[] = [
     name: 'In the branch too',
     seconds: 50,
     // The story's own first picture has a note like this drawn into it; the photo gets one here.
-    tag: { name: 'Ikoyi branch', note: '3 Assisa stations · beside the form counter' },
+    tag: { name: 'Assisa stations', note: 'Beside the form counter · customers choose' },
   },
   {
     key: 'film',
