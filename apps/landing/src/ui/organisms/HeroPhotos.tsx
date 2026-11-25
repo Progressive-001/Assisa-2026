@@ -2,7 +2,7 @@ import { useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { HERO_PHOTO_BASE, HERO_PHOTO_WIDTHS, HERO_PHOTOS } from '../../data/heroPhotos'
 
 /**
- * The hero photos: two views of one branch and Assisa's short film, stacked like prints. The front
+ * The hero photos: two views of one branch and a 15-second story (“One Monday”), stacked like prints. The front
  * one is the branch hall; the last one shown peeks out behind it. They swap every few seconds (the
  * progress line under each tab sets the pace, and stops while the visitor hovers or focuses), or
  * when a tab is pressed. With reduced motion they only change on a press.
@@ -14,7 +14,8 @@ import { HERO_PHOTO_BASE, HERO_PHOTO_WIDTHS, HERO_PHOTOS } from '../../data/hero
  * fetched until the button is pressed; it then plays over the photo (its first frame is the photo,
  * so nothing jumps) and fades back to the photo when it ends. The photos don't swap meanwhile.
  *
- * The third card is the 15-second film. It is the only one with sound, so it only ever plays on a
+ * The third card is the story, a short film. On the page it is called “One Monday”, never “the film”.
+ * It is the only one with sound, so it only ever plays on a
  * press: its own play button, or the "You talk" bar beside the headline (see `playFilm`).
  */
 
@@ -38,9 +39,9 @@ const SHOTS: Shot[] = [
   },
   {
     key: 'film',
-    title: 'The film',
-    line: 'One Monday morning, said instead of written. 15 seconds, with sound.',
-    alt: 'A frame from Assisa’s film: a full bank hall on a Monday morning.',
+    title: 'One Monday',
+    line: 'A full hall, and one question: what if they could just say it? 15 seconds, with sound.',
+    alt: 'A full bank hall on a Monday morning, from Assisa’s 15-second story “One Monday”.',
     film: true,
   },
 ]
@@ -117,7 +118,7 @@ export default function HeroPhotos({ ref }: { ref?: Ref<HeroPhotosHandle> }) {
   }))
 
   return (
-    <figure ref={figure} className={playing ? 'hp is-playing' : 'hp'} aria-label="Assisa in a bank branch, from both sides of the desk, and its short film">
+    <figure ref={figure} className={playing ? 'hp is-playing' : 'hp'} aria-label="Assisa in a bank branch, from both sides of the desk, and a 15-second story">
       <div className={live ? 'hp-stack is-live' : 'hp-stack'}>
         {SHOTS.map((s, i) => (
           <div
@@ -181,9 +182,9 @@ export default function HeroPhotos({ ref }: { ref?: Ref<HeroPhotosHandle> }) {
             <span className="hp-shine" aria-hidden="true" />
           </div>
         ))}
-        <span className="hp-chip"><i />{shot.film ? 'Illustrative film · 15 s · sound' : 'Illustrative scene'}</span>
+        <span className="hp-chip"><i />{shot.film ? 'Illustrative story · 15 s · sound' : 'Illustrative scene'}</span>
         {shown ? (
-          <button type="button" className="hp-stop" onClick={stop} aria-label={shot.film ? 'Stop the film' : 'Stop the video'}>
+          <button type="button" className="hp-stop" onClick={stop} aria-label={shot.film ? 'Stop the story' : 'Stop the video'}>
             <i aria-hidden="true" />Stop
           </button>
         ) : (
@@ -192,8 +193,8 @@ export default function HeroPhotos({ ref }: { ref?: Ref<HeroPhotosHandle> }) {
             className="hp-play"
             data-state={playing ? 'loading' : 'idle'}
             onClick={playing ? stop : () => start(shot.key)}
-            title={shot.film ? 'Play the film (15 seconds, with sound)' : undefined}
-            aria-label={playing ? 'Loading the video. Press to cancel' : shot.film ? 'Play the film: 15 seconds, with sound' : `Play the video: ${shot.title}`}
+            title={shot.film ? 'Play “One Monday” (15 seconds, with sound)' : undefined}
+            aria-label={playing ? 'Loading the video. Press to cancel' : shot.film ? 'Play “One Monday”: 15 seconds, with sound' : `Play the video: ${shot.title}`}
           >
             {/* Rings ripple out from the button, like a wave, to invite a press. */}
             {!playing && <span className="hp-wave" aria-hidden="true"><i /><i /><i /></span>}
