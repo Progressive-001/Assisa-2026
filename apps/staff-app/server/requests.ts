@@ -28,6 +28,14 @@
 // (KIOSK_OPEN_MS). It can't list requests, open anyone else's, or read a request's history. The
 // server marks a kiosk's form itself (`channel`, `kiosk`): a screen can't.
 //
+// Who made a request is the server's to say, never a screen's (maker-checker, cases.ts):
+//   · `makers`: everyone who started the request, recorded its ID check, or changed its details or
+//     its ID check's notes, by the account they were signed in with. Kept by the server with every
+//     write; a screen can't set, shorten or clear it;
+//   · `channel: 'kiosk'` is set only for a form started by the kiosk's own limited session. With
+//     staff accounts, a staff member's session can't mark a request as "from the kiosk";
+//   · "ID verified" comes only from POST …/identity (below).
+//
 // The record can't be rewritten from a screen:
 //   · a status only moves forward (NEXT_STATUS): nothing goes back to a draft, so nothing that was
 //     sent, printed or logged can be discarded;
@@ -68,6 +76,9 @@ export type Access = {
   needed?: string
   /** The branch kiosk's limited session (its mark, staffSession.ts): only the form it is filling in. */
   kiosk?: string
+  /** Real staff accounts are set up (STAFF_ACCOUNTS): who is signed in is known for certain. Without
+   *  them (the demo sign-in, practice mode) the screen says who it is, and where it is running. */
+  accounts?: boolean
 }
 
 /** How long after starting a form the kiosk that started it may still read and save it: a long
@@ -231,6 +242,9 @@ const FIELDS: Record<string, Check> = {
   rev: number,
   /** Started by a kiosk's limited session: which one, and when. Set by the server, never by a screen. */
   kiosk: shape({ session: text(60), at: number }, ['session', 'at']),
+  /** Who made or prepared it (their accounts): none of them may approve its refund (cases.ts). Kept
+   *  by the server, never by a screen. */
+  makers: list(200, text(200)),
 }
 const REQUIRED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'status', 'phase', 'asking', 'chat', 'notice', 'identity', 'narrative', 'quarantined', 'values', 'version', 'confirmedVersion', 'handoff', 'idempotencyKey', 'audit']
 /** Set when the request is started, never changed after. */
@@ -267,7 +281,16 @@ export function checkChange(body: unknown, details: Set<string> = FIELD_KEYS): C
 }
 
 /** Only the server writes these: a save from a screen never changes them, whatever it sends. */
-const SERVER_ONLY = new Set(['caseFile', 'rev', 'kiosk'])
+const SERVER_ONLY = new Set(['caseFile', 'rev', 'kiosk', 'makers'])
+
+/** The request's makers, with `id` among them. */
+export function withMaker<R extends Record<string, unknown>>(request: R, id: string): R {
+  const makers = Array.isArray(request.makers) ? (request.makers as unknown[]).filter((m): m is string => typeof m === 'string') : []
+  return makers.includes(id) ? request : { ...request, makers: [...makers, id] }
+}
+/** A change that makes whoever saved it one of the request's makers: the form's details, or the
+ *  notes on its ID check. */
+export const preparing = (fields: readonly string[] = []) => fields.some((f) => f === 'identity' || f.startsWith('values.'))
 /** Merged by the server, never replaced: not checked against what the screen thought it had. */
 const MERGED = new Set(['audit', 'identity'])
 
@@ -363,7 +386,7 @@ export function applyChange(request: SavedRequest, change: Record<string, unknow
 }
 
 /** Bookkeeping that changes with everything else; not worth a line in the history. */
-const QUIET = new Set(['version', 'audit', 'status', 'rev', 'kiosk'])
+const QUIET = new Set(['version', 'audit', 'status', 'rev', 'kiosk', 'makers'])
 
 /** The NAMES of what changed (never the values): `amount` as `values.amount`, the rest by name. */
 export function changedFields(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
@@ -449,10 +472,15 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         // The case file has one writer, the server (cases.ts, after its own checks at the bank): a
         // new request never arrives with one, whatever the browser sends. Without this, a request
         // could be saved with "a refund prepared" already in it, and then approved.
-        const { caseFile: _never, rev: _rev, kiosk: _kiosk, ...request } = checked.value as SavedRequest & { caseFile?: unknown }
+        const { caseFile: _never, rev: _rev, kiosk: _kiosk, makers: _makers, ...request } = checked.value as SavedRequest & { caseFile?: unknown }
         if (!sees(request.branch) || (access.kiosk && request.branch !== actor.branch)) return json(res, 403, { error: 'Requests can only be started for your own branch' })
         // Started at the kiosk: the server says so (which kiosk session, and when), whatever was sent.
+        // With staff accounts, nobody else can: a staff member's own request is never "from the kiosk"
+        // (where the customer fills it in alone), however it is marked.
         if (access.kiosk) Object.assign(request, { channel: 'kiosk', kiosk: { session: access.kiosk, at: Date.now() } })
+        else if (access.accounts) delete request.channel
+        // Whoever is signed in made it (the kiosk's tablet: the account it was started with).
+        Object.assign(request, { makers: [actor.id] })
         // Who started it is whoever is signed in; nobody's ID is checked yet (only POST …/identity
         // records that); and its first audit lines are saved under the signed-in person's name.
         Object.assign(request, { staffName: actor.name, identity: { state: 'not-checked' }, audit: addAuditLines([], Array.isArray(request.audit) ? (request.audit as AuditEvent[]) : [], writer) })
@@ -482,7 +510,8 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         const at = Date.now()
         const line: AuditEvent = { at, actor: actor.name, action: ID_CHECK_ACTION, detail: `${ID_WORDS[state]}${ref ? ` · reference ${ref}` : ''}` }
         return {
-          write: { ...latest, identity: { state, at, by: actor.name, ...(ref ? { ref } : {}) }, audit: [...(Array.isArray(latest.audit) ? (latest.audit as AuditEvent[]) : []), line] },
+          // Whoever checked the ID is one of the request's makers from now on.
+          write: withMaker({ ...latest, identity: { state, at, by: actor.name, ...(ref ? { ref } : {}) }, audit: [...(Array.isArray(latest.audit) ? (latest.audit as AuditEvent[]) : []), line] }, actor.id),
           entry: { at, requestId: id, branch: latest.branch, actor: who, action: 'id-checked', fields: ['identity'] },
           done: (saved) => ({ status: 200, body: { request: saved } }),
         }
@@ -531,7 +560,8 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         if (status && access.kiosk && !(status.to === 'submitted' && plain(latest.caseFile) && typeof latest.caseFile.ticket === 'string')) return answer(403, { error: KIOSK_ONLY })
         if (!fields.length && !status && JSON.stringify(next) === JSON.stringify(latest)) return answer(200, { request: latest })
         return {
-          write: next,
+          // Changing the form's details is preparing it: whoever did can't approve its refund.
+          write: preparing(fields) ? withMaker(next, actor.id) : next,
           entry: { at: Date.now(), requestId: id, branch: latest.branch, ...by, action: 'changed', ...(fields.length ? { fields } : {}), ...(status ? { status } : {}) },
           done: (saved) => ({ status: 200, body: { request: saved } }),
         }

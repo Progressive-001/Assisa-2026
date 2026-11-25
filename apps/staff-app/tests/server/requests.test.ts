@@ -75,10 +75,10 @@ describe('saved requests (kept in memory)', () => {
     const listed = (await (await call('')).json()) as { requests: { id: string }[]; storage: string }
     expect(listed.storage).toBe('memory')
     expect(listed.requests.map((x) => x.id)).toContain(r.id)
-    // As sent, with the revision the server gives it (1 for a new one; it goes up with every save),
-    // and each audit line saved with who was signed in and when the server received it.
+    // As sent, with what the server adds: its revision (1 for a new one; it goes up with every save),
+    // who made it (whoever is signed in), and on each audit line who saved it and when.
     const audit = r.audit.map((line) => ({ ...line, by: 'A. Johnson', saved: expect.any(Number) }))
-    expect(((await (await call(`/${r.id}`)).json()) as { request: unknown }).request).toEqual({ ...r, audit, rev: 1 })
+    expect(((await (await call(`/${r.id}`)).json()) as { request: unknown }).request).toEqual({ ...r, audit, makers: ['aj'], rev: 1 })
     expect(created.headers.get('cache-control')).toBe('no-store')
   })
 

@@ -14,10 +14,13 @@
 // (requests.ts). A decision adds its own line to the request's audit trail here. Who decides is the
 // signed-in staff member, never what the body says. The bank's limit: a staff member approves up to
 // APPROVAL_LIMIT_STAFF naira, and above it only a manager can (src/features/case/approvalLimit.ts);
-// "I'll handle it" pays nothing, so anyone may. Maker-checker: the staff member who helped the
-// customer can't approve the refund on their own case (with real staff accounts; with the demo sign-in
-// one person demos everything, so it is allowed and noted). At the console that is who started the
-// request; for a kiosk form (the customer filled it in alone) it is who checked their ID at the desk.
+// "I'll handle it" pays nothing, so anyone may. Maker-checker: nobody who made or prepared a request
+// approves its refund (with real staff accounts; with the demo sign-in one person demos everything,
+// so it is allowed and noted). The makers are whoever started it, whoever recorded its ID check, and
+// whoever changed its details: all of them, by the account they were signed in with, as the server
+// recorded it (never from what a screen says). A kiosk form is no exception: "from the kiosk" and
+// "ID verified" are only ever set by the server (requests.ts), so marking a request that way is no
+// way round the second person.
 //
 // The branch kiosk's limited session (staffAuth.ts) may have Assisa look into the form it is filling
 // in, and read that one case (to tell the customer what was decided). It can never approve, decline,
@@ -41,7 +44,7 @@ import { readLink, signLink, type UsedLinks } from './caseLinks.ts'
 import type { Counters } from './counters.ts'
 import { visitorKey } from './guestLimits.ts'
 import { json, readBody, visitorOf } from './http.ts'
-import { checkNew, KIOSK_ONLY, MAX_BODY, mayOpen, type Access } from './requests.ts'
+import { checkNew, KIOSK_ONLY, MAX_BODY, mayOpen, preparing, type Access } from './requests.ts'
 import type { RequestStore, SavedRequest } from './requestStore.ts'
 import { memoryLocks, update, type Locks } from './requestWrites.ts'
 
@@ -99,15 +102,17 @@ function firstName(r: AssistedRequest): string {
   return name ?? 'The customer'
 }
 
-/** Who helped the customer (the maker), from the request's own history on the server, never from
- *  what a screen says. At the console: who started the request (its 'created' line). A kiosk form:
- *  who last recorded the ID check at the desk (the customer filled the form in alone, so the desk
- *  officer is the one who stood with them). */
-async function makerOf(store: RequestStore, r: AssistedRequest): Promise<string | undefined> {
-  const history = await store.history(r.id)
-  if (r.channel !== 'kiosk') return history.find((e) => e.action === 'created')?.actor.id
-  // The ID check is its own entry (requests.ts); before that it was a save that changed `identity`.
-  return [...history].reverse().find((e) => e.action === 'id-checked' || (e.action === 'changed' && e.fields?.includes('identity')))?.actor.id
+/** Everyone who made or prepared the request (the makers), by account: whoever started it, whoever
+ *  recorded its ID check, and whoever changed its details. From the server's own records, never from
+ *  what a screen says: the list the server keeps in the request with every write (requests.ts), and
+ *  the request's history too (which also covers requests saved before that list was kept: there the
+ *  ID check was a save that changed `identity`). */
+export async function makersOf(store: RequestStore, r: Pick<SavedRequest, 'id'> & { makers?: unknown }): Promise<Set<string>> {
+  const makers = new Set<string>(Array.isArray(r.makers) ? r.makers.filter((m): m is string => typeof m === 'string') : [])
+  for (const e of await store.history(r.id)) {
+    if (e.action === 'created' || e.action === 'id-checked' || (e.action === 'changed' && preparing(e.fields))) makers.add(e.actor.id)
+  }
+  return makers
 }
 
 /** Look into it with no pause between steps; every step as it happened. */
@@ -140,9 +145,9 @@ async function decide(deps: CaseDeps, r: AssistedRequest, decision: 'approve' | 
   const limit = deps.staffLimit ?? STAFF_APPROVAL_LIMIT
   const above = amountOf(c) > limit
   if (decision === 'approve' && !how.guest && needsManager(by.access, amountOf(c), limit)) return { ok: false, refusal: 'over-limit', caseFile: c }
-  // Maker-checker: the staff member who helped the customer doesn't approve their own refund.
+  // Maker-checker: nobody who started the request, checked the ID or changed its details approves its refund.
   let note = above && !how.guest ? ` · above the staff limit of ${naira(limit)}, approved by a manager` : ''
-  if (decision === 'approve' && !how.guest && (await makerOf(deps.store, r)) === by.id) {
+  if (decision === 'approve' && !how.guest && (await makersOf(deps.store, r as unknown as SavedRequest)).has(by.id)) {
     if (deps.accounts) return { ok: false, refusal: 'same-person', caseFile: c }
     note += ' · same person (demo sign-in)'
   }

@@ -175,7 +175,7 @@ async function requestsAccess(keys: VoiceKeys, counters: Counters, req: Incoming
     const account = who?.account
     // The kiosk's tablet: a limited session (what it may do is decided where each route is handled).
     const kiosk = who?.note.k ? { kiosk: kioskKeyOf(who.note) } : {}
-    return { guest, allowed: !!account, needed: 'Staff sign-in needed', actor: account && { id: account.email, name: account.name, branch: account.branch, access: account.role }, ...kiosk }
+    return { guest, allowed: !!account, needed: 'Staff sign-in needed', actor: account && { id: account.email, name: account.name, branch: account.branch, access: account.role }, accounts: true, ...kiosk }
   }
   const allowed = keys.staffPasscode ? await staffAllowed(keys, counters, req) : fromThisMachine(req)
   return { guest, allowed, needed: 'Staff passcode needed', actor: demoActorOf(req) }

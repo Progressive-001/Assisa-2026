@@ -387,10 +387,11 @@ describe('maker-checker with staff accounts', () => {
     expect(decided.audit?.detail).not.toMatch(/same person/)
   })
 
-  it('a kiosk form too: the staff member who checked the customer’s ID can’t approve it; another can', async () => {
-    // The customer filled it in alone at the kiosk; A. Johnson checks their ID at the desk.
+  it('a request marked "from the kiosk" by a staff member is still theirs: they can’t approve it; another can', async () => {
+    // A staff member's own session can't start a kiosk form (only the kiosk's tablet can: see
+    // makerChecker.test.ts and kioskSession.test.ts): the mark is dropped, and they are its maker.
     const r = complaint({ channel: 'kiosk', handoff: 'print', identity: { state: 'not-checked' } })
-    await post('staff', '/api/requests', { request: r })
+    expect(((await post('staff', '/api/requests', { request: r })) as unknown as Saved).request.channel).toBeUndefined()
     await post('staff', '/api/cases/investigate', { request: { id: r.id }, demo: 'failed' })
     const checked = await fetch(`${api.base}/api/requests/${r.id}/identity`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookies.staff }, body: JSON.stringify({ state: 'verified' }) })
     expect(checked.status).toBe(200)

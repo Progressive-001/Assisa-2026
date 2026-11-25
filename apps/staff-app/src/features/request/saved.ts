@@ -114,7 +114,7 @@ export function changeBetween(before: Record<string, unknown>, after: Record<str
 const madeFrom = new WeakMap<object, Record<string, unknown>>()
 
 /** Only the server writes these (server/requests.ts): never sent as a change. */
-const SERVER_ONLY = ['caseFile', 'rev']
+const SERVER_ONLY = ['caseFile', 'rev', 'kiosk', 'makers']
 /** Merged by the server whatever it had: nothing to compare. */
 const SERVER_MERGED = new Set(['audit', 'identity'])
 
