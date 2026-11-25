@@ -4,7 +4,7 @@ export type Step = {
   tabText: string
   title: string
   body: string
-  /** What Assisa deliberately does not do at this step (taken from the body copy). */
+  /** What Assisa Agent deliberately does not do at this step (taken from the body copy). */
   never: string
 }
 
@@ -28,9 +28,9 @@ export const STEPS: Step[] = [
   {
     n: '03',
     tab: 'Extract & complete',
-    tabText: 'Assisa pulls out amount, date and issue; asks only what is missing.',
+    tabText: 'Assisa Agent pulls out amount, date and issue; asks only what is missing.',
     title: 'Extract & complete, ask only what is missing',
-    body: 'Assisa pulls out the complaint type, amount, and date, and turns “yesterday” into an exact date to check. Anything unclear is asked again or entered by staff.',
+    body: 'Assisa Agent pulls out the complaint type, amount, and date, and turns “yesterday” into an exact date to check. Anything unclear is asked again or entered by staff.',
     never: 'Guess a low-confidence critical value and present it as fact.',
   },
   {
@@ -46,7 +46,7 @@ export const STEPS: Step[] = [
     tab: 'Handoff & reference',
     tabText: 'An authorised person or approved integration submits it; the institution issues any reference.',
     title: 'The institution takes over, honest to the end',
-    body: 'Assisa prepares the confirmed request for the approved handoff. An authorised staff member or approved integration submits it through the institution’s process. Only the institution can acknowledge it or issue a reference.',
+    body: 'Assisa Agent prepares the confirmed request for the approved handoff. An authorised staff member or approved integration submits it through the institution’s process. Only the institution can acknowledge it or issue a reference.',
     never: 'Show Submitted before the institution acknowledges it, or show any reference but its own.',
   },
 ]

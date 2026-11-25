@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { STAFF_APP_URL, TRY_DEMO_URL } from '../../app/config'
-import { NAV, type NavEntry } from '../../data/siteNav'
+import { NAV, type NavEntry, type NavItem } from '../../data/siteNav'
 import Link from '../atoms/Link'
 import { usePathname } from '../../app/router'
 import ArrowIcon from '../atoms/ArrowIcon'
@@ -18,7 +18,23 @@ const TOP_LEVEL_PATHS = new Set(NAV.flatMap((entry) => ('to' in entry ? [entry.t
 function isActive(entry: NavEntry, path: string) {
   if ('to' in entry) return path === entry.to
   if (TOP_LEVEL_PATHS.has(path)) return false
-  return entry.items.some((item) => pathOf(item.to) === path)
+  return entry.groups.some((group) => [group.lead, ...group.items].some((item) => item && pathOf(item.to) === path))
+}
+
+/** One link in a menu panel. A product's own link (`lead`) stands above the parts of its page. */
+function MegaLink({ item, lead, onClick }: { item: NavItem; lead?: boolean; onClick: () => void }) {
+  return (
+    <Link to={item.to} className={`mega-item${lead ? ' mega-lead' : ''}`} onClick={onClick}>
+      <span className="mega-ic"><NavIcon name={item.icon} /></span>
+      <span className="mega-txt">
+        <b>
+          {item.label}
+          {item.badge && <em className="mega-badge">{item.badge}</em>}
+        </b>
+        <small>{item.desc}</small>
+      </span>
+    </Link>
+  )
 }
 
 export default function SiteHeader() {
@@ -145,22 +161,18 @@ export default function SiteHeader() {
                     </button>
 
                     <div id={`nav-panel-${entry.id}`} className={`mega${isOpen ? ' is-open' : ''}`} hidden={!isOpen}>
-                      <ul className={`mega-items${entry.columns === 2 ? ' cols-2' : ''}`}>
-                        {entry.items.map((item) => (
-                          <li key={item.to}>
-                            <Link to={item.to} className="mega-item" onClick={closeAll}>
-                              <span className="mega-ic"><NavIcon name={item.icon} /></span>
-                              <span className="mega-txt">
-                                <b>
-                                  {item.label}
-                                  {item.badge && <em className="mega-badge">{item.badge}</em>}
-                                </b>
-                                <small>{item.desc}</small>
-                              </span>
-                            </Link>
-                          </li>
+                      <div className="mega-groups">
+                        {entry.groups.map((group, index) => (
+                          <div className="mega-group" key={group.lead?.to ?? index}>
+                            {group.lead && <MegaLink item={group.lead} lead onClick={closeAll} />}
+                            <ul className={`mega-items${entry.columns === 2 ? ' cols-2' : ''}`} aria-label={group.lead?.label}>
+                              {group.items.map((item) => (
+                                <li key={item.to}><MegaLink item={item} onClick={closeAll} /></li>
+                              ))}
+                            </ul>
+                          </div>
                         ))}
-                      </ul>
+                      </div>
                       <Link to={entry.feature.to} className="mega-feature" onClick={closeAll}>
                         <span className="mega-feature-art" aria-hidden="true"><q>₦50,000 left my account yesterday…</q><i /><i /><i /></span>
                         <b>{entry.feature.title}</b>
@@ -200,17 +212,19 @@ export default function SiteHeader() {
               ) : (
                 <div className="mnav-group" key={entry.id}>
                   <h3>{entry.label}</h3>
-                  <ul>
-                    {entry.items.map((item) => (
-                      <li key={item.to}>
-                        <Link to={item.to} onClick={closeAll}>
-                          <NavIcon name={item.icon} />
-                          {item.label}
-                          {item.badge && <em className="mega-badge">{item.badge}</em>}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+                  {entry.groups.map((group, index) => (
+                    <ul key={group.lead?.to ?? index} className={group.lead ? 'has-lead' : undefined}>
+                      {[group.lead, ...group.items].map((item) => item && (
+                        <li key={item.to}>
+                          <Link to={item.to} onClick={closeAll}>
+                            <NavIcon name={item.icon} />
+                            {item.label}
+                            {item.badge && <em className="mega-badge">{item.badge}</em>}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ))}
                 </div>
               ),
             )}

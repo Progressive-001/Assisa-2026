@@ -47,6 +47,12 @@ export function navigate(to: string) {
   )
 }
 
+/** Swaps the address shown for the page's current one, without a new history entry (a moved page). */
+export function correctAddress(pathname: string) {
+  window.history.replaceState(window.history.state, '', pathname + window.location.search + window.location.hash)
+  listeners.forEach((listener) => listener())
+}
+
 /** Sets the browser tab title for the current page. */
 export function usePageTitle(title: string) {
   useEffect(() => {

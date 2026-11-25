@@ -2,7 +2,7 @@ import PageSection from '../molecules/PageSection'
 
 const STAFF_FEATURES = [
   { b: 'One clear queue', t: 'new, in-progress, pending, and failed submissions, honestly labelled' },
-  { b: 'Every value shows its source', t: 'customer, transcribed, understood by Assisa, or staff-entered' },
+  { b: 'Every value shows its source', t: 'customer, transcribed, understood by Assisa Agent, or staff-entered' },
   { b: 'Unclear fields flagged', t: 'for staff to check; every change is recorded in the audit trail' },
   { b: 'Submit stays locked', t: 'until the customer has confirmed the critical fields' },
 ]
@@ -35,12 +35,11 @@ function FeatureList({ items }: { items: { b: string; t: string }[] }) {
   )
 }
 
-/** Staff console and customer screens, on the Product page: two open halves, each with its own screen. */
-export default function ModesSection({ tight = false }: { tight?: boolean }) {
+/** Staff console and customer screens, on the Assisa Agent page: two open halves, each with its own screen. */
+export default function ModesSection() {
   return (
     <PageSection
       id="modes"
-      className={tight ? 'is-first' : undefined}
       kicker="Two screens, one request"
       title="One screen each: staff and customer."
       lede="A precise console for staff, and a calm read-back for the customer. Both show the same request."

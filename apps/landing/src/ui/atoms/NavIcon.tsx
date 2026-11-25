@@ -1,5 +1,7 @@
 // Line icons for the menu panels. 24px grid, drawn with the current text colour.
 const PATHS = {
+  // What was said, written down: a speech bubble holding the lines of a form.
+  agent: ['M4 4h16v12H10l-4 4v-4H4z', 'M8 8.5h8', 'M8 11.5h5'],
   console: ['M3 5h18v12H3z', 'M8 21h8', 'M12 17v4', 'M7 9h6', 'M7 12h4'],
   check: ['M5 4h14v16H5z', 'M8.5 12l2.5 2.5L16 9.5'],
   wave: ['M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z', 'M6 11a6 6 0 0 0 12 0', 'M12 17v4'],

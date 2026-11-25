@@ -1,15 +1,16 @@
 import { STAFF_APP_URL } from '../../app/config'
+import { ASSISA_AGENT, PRODUCTS } from '../../data/products'
 import Link from '../atoms/Link'
 import BrandLogo from '../molecules/BrandLogo'
 
 const COLUMNS = [
   {
-    title: 'Product',
+    title: 'Products',
     links: [
-      { label: 'Overview', to: '/product' },
-      { label: 'How it works', to: '/product#how' },
-      { label: 'Live demo', to: '/' },
-      { label: 'Integrations', to: '/product#connect' },
+      ...PRODUCTS.map((product) => ({ label: product.name, to: product.to })),
+      { label: 'How it works', to: `${ASSISA_AGENT.to}#how` },
+      { label: 'Live demo', to: '/#demo' },
+      { label: 'Integrations', to: `${ASSISA_AGENT.to}#connect` },
       { label: 'Security', to: '/security' },
     ],
   },
@@ -43,7 +44,7 @@ export default function SiteFooter() {
         <div className="foot">
           <div className="foot-brand">
             <BrandLogo to="/" />
-            <p>An accessibility layer between people and institutions. The institution defines what is required; the customer explains what they need; Assisa translates between the two.</p>
+            <p>Assisa makes forms easy. Our first product, Assisa Agent, fills a bank’s form from what the customer says.</p>
             <a className="foot-signin" href={STAFF_APP_URL}>Staff sign in</a>
           </div>
 
