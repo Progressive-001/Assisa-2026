@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import SiteLayout from '../ui/organisms/SiteLayout'
 import { ASSISA_AGENT } from '../data/products'
 import { findSolution } from '../data/solutions'
-import { correctAddress, usePathname } from './router'
+import { correctAddress, openAtAddressPart, usePathname } from './router'
 import useReveal from '../lib/hooks/useReveal'
 import AssisaAgentScreen from '../ui/screens/AssisaAgentScreen'
 import CompanyScreen from '../ui/screens/CompanyScreen'
@@ -53,6 +53,7 @@ export default function App() {
   useEffect(() => {
     if (path !== asked) correctAddress(path)
   }, [path, asked])
+  useEffect(openAtAddressPart, [])
   useReveal(path)
   return (
     <SiteLayout>
