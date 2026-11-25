@@ -4,8 +4,12 @@
 //   GET    /api/requests            → { requests, storage }  your branch's requests, newest first
 //   POST   /api/requests            { request } → 201 { request }   a new request
 //   GET    /api/requests/:id        → { request }
-//   PATCH  /api/requests/:id        { change } → { request }   only the parts that changed (never the
-//                                    case file: cases.ts is its only writer; audit lines are merged)
+//   PATCH  /api/requests/:id        { change, was? } → { request }   only the parts that changed (never
+//                                    the case file: cases.ts is its only writer; audit lines are merged).
+//                                    `was`: for each part, the mark (stamp.ts) of what the screen thought
+//                                    the server had; if that part changed on another screen meanwhile,
+//                                    409 { stale: true, fields, request } and nothing is saved: the
+//                                    screen merges with `request` and sends again (saved.ts)
 //   DELETE /api/requests/:id        → { ok }   a draft only; its history stays
 //   GET    /api/requests/:id/audit  → { entries }  who did what, when (field names, never values)
 //
@@ -15,14 +19,19 @@
 // set, from this machine only. Staff see and change their own branch's requests, managers every
 // branch's (canSeeBranch). Every change is checked against the request's shape: unknown fields are
 // refused.
+//
+// No lost updates: every write goes through requestWrites.ts (saved only if nobody else saved in
+// between, else redone on top of theirs), and each saved request carries its revision (`rev`).
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
 import { canSeeBranch, type StaffRole } from '../src/features/staff/access.ts'
 import { mergeAudit } from '../src/features/request/mergeAudit.ts'
 import type { AuditEvent } from '../src/types.ts'
+import { stampOf } from '../src/features/request/stamp.ts'
 import { json, readBody } from './http.ts'
 import type { RequestStore, SavedRequest } from './requestStore.ts'
+import { update, type Step } from './requestWrites.ts'
 
 export const MAX_BODY = 512 * 1024 // a long conversation is well under this
 const MAX_LIST = 500
@@ -176,6 +185,8 @@ const FIELDS: Record<string, Check> = {
   example: flag,
   /** After the customer confirmed a complaint: what Assisa checked and did about it. */
   caseFile,
+  /** Its revision: set by the server with every save (requestStore.ts), whatever a screen sends. */
+  rev: number,
 }
 const REQUIRED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'status', 'phase', 'asking', 'chat', 'notice', 'identity', 'narrative', 'quarantined', 'values', 'version', 'confirmedVersion', 'handoff', 'idempotencyKey', 'audit']
 /** Set when the request is started, never changed after. */
@@ -211,13 +222,21 @@ export function checkChange(body: unknown, details: Set<string> = FIELD_KEYS): C
   return { ok: true, value: body }
 }
 
+/** Only the server writes these: a save from a screen never changes them, whatever it sends. */
+const SERVER_ONLY = new Set(['caseFile', 'rev'])
+/** Merged by the server, never replaced: not checked against what the screen thought it had. */
+const MERGED = new Set(['audit'])
+
+/** What a stale save is told (shown to staff only if merging by itself didn't work). */
+export const CHANGED_ELSEWHERE = 'This request was changed on another screen. Please try again'
+
 /** Apply a checked change. The case file is never changed by a save (only cases.ts writes it), and
  *  the audit trail is merged, not replaced: a line the server added (a decision made elsewhere) stays
  *  even when the screen saving hadn't seen it yet. */
 export function applyChange(request: SavedRequest, change: Record<string, unknown>): SavedRequest {
   const next: SavedRequest = { ...request }
   for (const [key, value] of Object.entries(change)) {
-    if (key === 'caseFile') continue
+    if (SERVER_ONLY.has(key)) continue
     if (key === 'audit') next.audit = mergeAudit(value as AuditEvent[], Array.isArray(request.audit) ? (request.audit as AuditEvent[]) : [])
     else if (value === null && CLEARABLE.has(key)) delete next[key]
     else next[key] = value
@@ -226,7 +245,7 @@ export function applyChange(request: SavedRequest, change: Record<string, unknow
 }
 
 /** Bookkeeping that changes with everything else; not worth a line in the history. */
-const QUIET = new Set(['version', 'audit', 'status'])
+const QUIET = new Set(['version', 'audit', 'status', 'rev'])
 
 /** The NAMES of what changed (never the values): `amount` as `values.amount`, the rest by name. */
 export function changedFields(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
@@ -286,6 +305,8 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
     const r = await store.get(id)
     return r && sees(r.branch) ? r : undefined
   }
+  type Answer = { status: number; body: Record<string, unknown> }
+  const answer = (status: number, body: Record<string, unknown>): Step<Answer> => ({ stop: { status, body } })
 
   try {
     if (!id) {
@@ -303,12 +324,16 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         // The case file has one writer, the server (cases.ts, after its own checks at the bank): a
         // new request never arrives with one, whatever the browser sends. Without this, a request
         // could be saved with "a refund prepared" already in it, and then approved.
-        const { caseFile: _never, ...request } = checked.value as SavedRequest & { caseFile?: unknown }
+        const { caseFile: _never, rev: _rev, ...request } = checked.value as SavedRequest & { caseFile?: unknown }
         if (!sees(request.branch)) return json(res, 403, { error: 'Requests can only be started for your own branch' })
         if (request.example) return json(res, 400, { error: 'Example requests can’t be saved' })
-        if (await store.get(request.id)) return json(res, 409, { error: 'A request with this ID already exists' })
-        await store.put(request, { at: Date.now(), requestId: request.id, branch: request.branch, actor: who, action: 'created', status: { to: request.status } })
-        return json(res, 201, { request })
+        // Only if there is none with this ID (two screens saving the same new request: one is told).
+        const made = await update<Answer>(store, request.id, (latest) =>
+          latest
+            ? answer(409, { error: 'A request with this ID already exists' })
+            : { write: request, entry: { at: Date.now(), requestId: request.id, branch: request.branch, actor: who, action: 'created', status: { to: request.status } }, done: (saved) => ({ status: 201, body: { request: saved } }) },
+        )
+        return json(res, made.status, made.body)
       }
       return json(res, 405, { error: 'GET or POST only' })
     }
@@ -332,24 +357,44 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
       const keys = (await formKeys(String(request.workflowId), false)) ?? new Set<string>()
       const checked = checkChange(plain(given) ? given.change : undefined, keys)
       if (!checked.ok) return json(res, 400, { error: checked.error })
-      if (request.example) return json(res, 400, { error: 'Example requests can’t be changed' })
-      const next = applyChange(request, checked.value)
-      const fields = changedFields(request, next)
-      const status = next.status !== request.status ? { from: request.status, to: next.status } : undefined
-      if (!fields.length && !status && JSON.stringify(next) === JSON.stringify(request)) return json(res, 200, { request })
-      await store.put(next, { at: Date.now(), requestId: id, branch: request.branch, actor: who, action: 'changed', ...(fields.length ? { fields } : {}), ...(status ? { status } : {}) })
-      return json(res, 200, { request: next })
+      const change = checked.value
+      /** What the screen thought the server had, part by part (stamp.ts). */
+      const was = plain(given) && plain(given.was) ? given.was : {}
+      // Applied to the request as it is at the moment of saving (it may have changed since it was read
+      // above: an approval, another screen), and saved only if nobody else saved in between.
+      const done = await update<Answer>(store, id, (latest) => {
+        if (!latest || !sees(latest.branch)) return answer(404, { error: 'Not found' })
+        if (latest.example) return answer(400, { error: 'Example requests can’t be changed' })
+        // A part that changed on another screen since this one last had it: nothing is saved, and the
+        // screen gets the request as it is now, to merge with and send again.
+        const stale = Object.keys(change).filter((key) => !SERVER_ONLY.has(key) && !MERGED.has(key) && typeof was[key] === 'string' && was[key] !== stampOf(latest[key]))
+        if (stale.length) return answer(409, { error: CHANGED_ELSEWHERE, stale: true, fields: stale, request: latest })
+        const next = applyChange(latest, change)
+        const fields = changedFields(latest, next)
+        const status = next.status !== latest.status ? { from: latest.status, to: next.status } : undefined
+        if (!fields.length && !status && JSON.stringify(next) === JSON.stringify(latest)) return answer(200, { request: latest })
+        return {
+          write: next,
+          entry: { at: Date.now(), requestId: id, branch: latest.branch, actor: who, action: 'changed', ...(fields.length ? { fields } : {}), ...(status ? { status } : {}) },
+          done: (saved) => ({ status: 200, body: { request: saved } }),
+        }
+      })
+      return json(res, done.status, done.body)
     }
     if (method === 'DELETE') {
-      if (request.status !== 'draft') return json(res, 409, { error: 'Only a draft can be discarded' })
-      if (request.example) return json(res, 400, { error: 'Example requests can’t be discarded' })
-      await store.remove(id, { at: Date.now(), requestId: id, branch: request.branch, actor: who, action: 'discarded', status: { from: 'draft', to: 'discarded' } })
-      return json(res, 200, { ok: true })
+      const done = await update<Answer>(store, id, (latest) => {
+        if (!latest || !sees(latest.branch)) return answer(404, { error: 'Not found' })
+        if (latest.status !== 'draft') return answer(409, { error: 'Only a draft can be discarded' })
+        if (latest.example) return answer(400, { error: 'Example requests can’t be discarded' })
+        return { remove: true, entry: { at: Date.now(), requestId: id, branch: latest.branch, actor: who, action: 'discarded', status: { from: 'draft', to: 'discarded' } }, done: () => ({ status: 200, body: { ok: true } }) }
+      })
+      return json(res, done.status, done.body)
     }
     return json(res, 405, { error: 'GET, PATCH or DELETE only' })
   } catch (e) {
     if (e instanceof BadInput) return json(res, e.status, { error: e.message })
-    // The storage couldn't be reached: say so, so the console keeps the request on screen and retries.
+    // The storage couldn't be reached (or the request kept changing under this save): say so, so the
+    // console keeps the request on screen and retries.
     console.error(`[requests] storage unavailable: ${e instanceof Error ? e.message : String(e)}`)
     return json(res, 503, { error: 'Saved requests are unavailable right now' })
   }

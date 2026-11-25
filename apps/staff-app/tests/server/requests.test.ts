@@ -7,6 +7,7 @@ import { auditKey, INDEX_KEY, memoryRequestStore, requestKey, requestStoreFromEn
 import { changedFields, checkChange, checkNew } from '../../server/requests.ts'
 import { hashPassword } from '../../server/staffAccounts.ts'
 import { staffAuthFromEnv } from '../../server/staffAuth.ts'
+import { upstashStandIn } from './upstashStandIn.ts'
 
 const realFetch = globalThis.fetch
 afterEach(() => vi.unstubAllGlobals())
@@ -74,7 +75,8 @@ describe('saved requests (kept in memory)', () => {
     const listed = (await (await call('')).json()) as { requests: { id: string }[]; storage: string }
     expect(listed.storage).toBe('memory')
     expect(listed.requests.map((x) => x.id)).toContain(r.id)
-    expect(((await (await call(`/${r.id}`)).json()) as { request: unknown }).request).toEqual(r)
+    // As sent, with the revision the server gives it (1 for a new one; it goes up with every save).
+    expect(((await (await call(`/${r.id}`)).json()) as { request: unknown }).request).toEqual({ ...r, rev: 1 })
     expect(created.headers.get('cache-control')).toBe('no-store')
   })
 
@@ -307,51 +309,8 @@ describe('the example requests', () => {
   })
 })
 
-/** A stand-in for Upstash's REST API: just the commands the store uses, kept in a Map. */
-function fakeUpstash() {
-  const strings = new Map<string, string>()
-  const zsets = new Map<string, Map<string, number>>()
-  const lists = new Map<string, string[]>()
-  const calls: { path: string; commands: string[][] }[] = []
-  const run = ([cmd, key, ...args]: string[]): unknown => {
-    switch (cmd) {
-      case 'SET':
-        strings.set(key, args[0])
-        return 'OK'
-      case 'GET':
-        return strings.get(key) ?? null
-      case 'MGET':
-        return [key, ...args].map((k) => strings.get(k) ?? null)
-      case 'DEL':
-        return strings.delete(key) ? 1 : 0
-      case 'ZADD':
-        zsets.set(key, (zsets.get(key) ?? new Map()).set(args[1], Number(args[0])))
-        return 1
-      case 'ZREM':
-        return zsets.get(key)?.delete(args[0]) ? 1 : 0
-      case 'ZRANGE': {
-        const sorted = [...(zsets.get(key) ?? new Map<string, number>()).entries()].sort((a, b) => b[1] - a[1]).map(([m]) => m)
-        return sorted.slice(Number(args[0]), Number(args[1]) + 1)
-      }
-      case 'RPUSH':
-        lists.set(key, [...(lists.get(key) ?? []), ...args])
-        return lists.get(key)!.length
-      case 'LRANGE':
-        return (lists.get(key) ?? []).slice(Number(args[0]), Number(args[1]) + 1)
-      default:
-        throw new Error(`fake Upstash: no ${cmd}`)
-    }
-  }
-  vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
-    const u = String(url)
-    if (!u.startsWith('https://example.upstash.io')) return realFetch(url, init)
-    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer t')
-    const commands = JSON.parse(String(init?.body)) as string[][]
-    calls.push({ path: new URL(u).pathname, commands })
-    return new Response(JSON.stringify(commands.map((c) => ({ result: run(c) }))))
-  })
-  return { strings, zsets, lists, calls }
-}
+/** A stand-in for Upstash's REST API (upstashStandIn.ts): nothing is sent anywhere. */
+const fakeUpstash = () => upstashStandIn(realFetch)
 
 describe('saved requests in Upstash', () => {
   const store = (): RequestStore => upstashRequestStore('https://example.upstash.io/', 't')

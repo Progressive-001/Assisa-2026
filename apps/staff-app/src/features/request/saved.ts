@@ -2,11 +2,17 @@
 // discard a draft, read a request's history. Nothing about a request is kept in the browser's own
 // storage: while the server can't be reached, what staff entered stays on screen and is saved when
 // it can be.
+//
+// Two screens can have the same request open (the kiosk and the desk; two consoles). A save says what
+// this screen thought the server had for each part it changes; if another screen changed that part
+// meanwhile, the server saves nothing and answers with the request as it is now. The save is then
+// merged with it here and sent again, so neither screen's work is lost (`rebase`).
 import { fieldDef } from '../../data/workflow'
 import { STATUS } from '../../lib/format'
 import type { AssistedRequest, Staff, Status } from '../../types'
 import { guestHeaders } from '../guest/guest'
 import { mergeAudit } from './mergeAudit'
+import { sameValue, stampOf } from './stamp'
 
 /** Where the server keeps them: `shared` survives restarts; `memory` is lost when it restarts. */
 export type Storage = 'shared' | 'memory'
@@ -23,9 +29,12 @@ export type HistoryEntry = {
 
 export class SaveError extends Error {
   readonly status: number
-  constructor(status: number, message: string) {
+  /** Changed on another screen meanwhile (409): the request as the server has it now. */
+  readonly current?: Record<string, unknown>
+  constructor(status: number, message: string, current?: Record<string, unknown>) {
     super(message)
     this.status = status
+    this.current = current
   }
   /** The server or the connection is down: worth trying again by itself. A 4xx is not. */
   get retry() {
@@ -42,8 +51,8 @@ async function call<T>(staff: Staff, path: string, init: RequestInit = {}): Prom
   } catch {
     throw new SaveError(0, 'No connection')
   }
-  const body = (await res.json().catch(() => ({}))) as T & { error?: string }
-  if (!res.ok) throw new SaveError(res.status, body.error ?? `Status ${res.status}`)
+  const body = (await res.json().catch(() => ({}))) as T & { error?: string; stale?: boolean; request?: Record<string, unknown> }
+  if (!res.ok) throw new SaveError(res.status, body.error ?? `Status ${res.status}`, body.stale ? body.request : undefined)
   return body
 }
 
@@ -100,16 +109,93 @@ export function changeBetween(before: Record<string, unknown>, after: Record<str
   return change
 }
 
+/** What each change was worked out from: what this screen thought the server had (`changeRequest`
+ *  says so to the server, and merges from it if another screen saved meanwhile). */
+const madeFrom = new WeakMap<object, Record<string, unknown>>()
+
+/** Only the server writes these (server/requests.ts): never sent as a change. */
+const SERVER_ONLY = ['caseFile', 'rev']
+/** Merged by the server whatever it had: nothing to compare. */
+const SERVER_MERGED = new Set(['audit', 'identity'])
+
 /** What a save sends as a change: the parts that differ, never the case file (only the server
  *  writes it, server/cases.ts; a new request may still carry the one it started with). */
 export function changeToSave(before: Record<string, unknown>, after: Record<string, unknown>): Record<string, unknown> {
-  const { caseFile: _caseFile, ...change } = changeBetween(before, after)
+  const change = changeBetween(before, after)
+  for (const key of SERVER_ONLY) delete change[key]
+  madeFrom.set(change, before)
   return change
 }
 
+type Line = Record<string, unknown>
+const listOf = (v: unknown): Line[] => (Array.isArray(v) ? (v as Line[]) : [])
+const atOf = (v: unknown) => (v && typeof v === 'object' && typeof (v as Line).at === 'number' ? ((v as Line).at as number) : 0)
+
+/** A list both screens added to (the conversation, the staff checks): theirs, with what this screen
+ *  added since `base`, in time order. Nothing either screen added is dropped. */
+function bothLists(base: unknown, mine: unknown, theirs: unknown): Line[] {
+  const text = (l: Line) => stampOf(l)
+  const had = new Set([...listOf(base), ...listOf(theirs)].map(text))
+  const added = listOf(mine).filter((l) => !had.has(text(l)))
+  if (!added.length) return listOf(theirs)
+  return [...listOf(theirs), ...added].map((l, i) => ({ l, i })).sort((a, b) => atOf(a.l) - atOf(b.l) || a.i - b.i).map((x) => x.l)
+}
+
+/** The form's details, answer by answer: one only one screen changed is kept; one both changed goes
+ *  to whichever was entered later. */
+function bothValues(base: unknown, mine: unknown, theirs: unknown): Line {
+  const [b, m, t] = [base, mine, theirs].map((v) => (v && typeof v === 'object' ? (v as Line) : {}))
+  const out: Line = {}
+  for (const key of new Set([...Object.keys(t), ...Object.keys(m)])) {
+    const pick = sameValue(m[key], b[key]) ? t[key] : sameValue(t[key], b[key]) ? m[key] : atOf(m[key]) >= atOf(t[key]) ? m[key] : t[key]
+    if (pick !== undefined) out[key] = pick
+  }
+  return out
+}
+
+/** A change made from `before`, when the server has `theirs` instead: the same change, with the parts
+ *  another screen also changed merged rather than overwritten. Lists keep both screens' lines, the
+ *  form keeps both screens' answers, a count keeps the higher; for anything else that both changed,
+ *  this screen's (the one a person is at now) stands. */
+export function rebase(before: Record<string, unknown>, change: Record<string, unknown>, theirs: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, mine] of Object.entries(change)) {
+    const untouched = sameValue(theirs[key], before[key])
+    if (untouched || SERVER_MERGED.has(key) || mine === null) out[key] = mine
+    else if (key === 'chat' || key === 'staffChecks') out[key] = bothLists(before[key], mine, theirs[key])
+    else if (key === 'values') out[key] = bothValues(before[key], mine, theirs[key])
+    else if (key === 'version' || key === 'quarantined') out[key] = Math.max(Number(mine) || 0, Number(theirs[key]) || 0)
+    else out[key] = mine
+  }
+  return out
+}
+
+/** For each part of a change, the mark of what this screen thought the server had (stamp.ts). */
+const wasOf = (base: Record<string, unknown>, change: Record<string, unknown>) =>
+  Object.fromEntries(Object.keys(change).filter((key) => !SERVER_MERGED.has(key)).map((key) => [key, stampOf(base[key])]))
+
+/** A save is merged with another screen's and sent again at most this many times in a row. */
+const MERGE_TRIES = 3
+
 export const loadRequests = (staff: Staff) => call<{ requests: AssistedRequest[]; storage: Storage }>(staff, '')
 export const createRequest = (staff: Staff, request: Record<string, unknown>) => call(staff, '', { method: 'POST', body: JSON.stringify({ request }) })
-export const changeRequest = (staff: Staff, id: string, change: Record<string, unknown>) => call(staff, `/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ change }) })
+
+/** Save a change (from `changeToSave`). If another screen changed the same parts meanwhile, it is
+ *  merged with what the server has now and sent again. */
+export async function changeRequest(staff: Staff, id: string, change: Record<string, unknown>) {
+  const before = madeFrom.get(change)
+  let send = change
+  let base = before
+  for (let tries = 0; ; tries++) {
+    try {
+      return await call(staff, `/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ change: send, ...(base ? { was: wasOf(base, send) } : {}) }) })
+    } catch (e) {
+      if (!(e instanceof SaveError && e.status === 409 && e.current && before) || tries >= MERGE_TRIES) throw e
+      send = rebase(before, change, e.current)
+      base = e.current
+    }
+  }
+}
 export const discardRequest = (staff: Staff, id: string) => call(staff, `/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const loadHistory = async (staff: Staff, id: string) => (await call<{ entries: HistoryEntry[] }>(staff, `/${encodeURIComponent(id)}/audit`)).entries
 

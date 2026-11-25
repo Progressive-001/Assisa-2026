@@ -23,6 +23,7 @@ import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
 import { dutyStoreFromEnv, handleDuty, isDutyPath, markOnDuty, memoryDutyStore, type DutyStore, type Rostered } from './staffDuty.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
 import { handleCases, isCasesPath } from './cases.ts'
+import { locksFromEnv, memoryLocks, type Locks } from './requestWrites.ts'
 import { approvalLimitFrom, STAFF_APPROVAL_LIMIT } from '../src/features/case/approvalLimit.ts'
 import { linkKeyFrom, linkSecretFrom, memoryUsedLinks, usedLinksFromEnv, type UsedLinks } from './caseLinks.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
@@ -103,6 +104,8 @@ export type VoiceKeys = {
   approvalLimit?: number
   /** One-tap approval links already used: Upstash when connected, else memory (caseLinks.ts). */
   usedLinks?: UsedLinks
+  /** "This case is being looked into or decided": Upstash when connected, else memory (requestWrites.ts). */
+  locks?: Locks
 }
 
 /** The server's settings, from environment variables (.env.local locally, Vercel's settings when deployed). */
@@ -133,6 +136,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     linkSecret: linkSecretFrom(env),
     approvalLimit: approvalLimitFrom(env.APPROVAL_LIMIT_STAFF),
     usedLinks: usedLinksFromEnv(env),
+    locks: locksFromEnv(env),
   }
 }
 
@@ -629,6 +633,7 @@ export function apiHandler(keys: VoiceKeys) {
     staffLimit: keys.approvalLimit,
     linkKey: linkKeyFrom((keys.staff?.ready ? keys.staff.secrets[0] : undefined) || keys.linkSecret),
     usedLinks: keys.usedLinks ?? memoryUsedLinks(),
+    locks: keys.locks ?? memoryLocks(),
     guestUnlimited: !!keys.guestUnlimited,
   }
   /** The staff at a branch: its staff accounts, or the demo staff without them. */

@@ -39,6 +39,7 @@ import { visitorKey } from './guestLimits.ts'
 import { json, readBody, visitorOf } from './http.ts'
 import { checkNew, MAX_BODY, type Access } from './requests.ts'
 import type { RequestStore, SavedRequest } from './requestStore.ts'
+import { memoryLocks, update, type Locks } from './requestWrites.ts'
 
 export type CaseDeps = {
   store: RequestStore
@@ -52,6 +53,9 @@ export type CaseDeps = {
   usedLinks: UsedLinks
   /** GUEST_LIMITS=off: no daily cap for guests. */
   guestUnlimited?: boolean
+  /** "Being looked into or decided right now", so it never happens twice at once: shared by every
+   *  copy of the server when Upstash is connected, in this copy's memory otherwise (requestWrites.ts). */
+  locks?: Locks
   /** The bank's systems for this request. Unset (or undefined): the pretend bank. Never for guests. */
   bank?: (r: AssistedRequest, demo?: DemoAnswer) => BankSystem | undefined
   now?: () => number
@@ -78,8 +82,11 @@ const demoOf = (v: unknown): DemoAnswer | undefined => (typeof v === 'string' &&
 const asRequest = (r: SavedRequest) => r as unknown as AssistedRequest
 const amountOf = (c: CaseFile) => c.action?.amount ?? c.txn?.amount ?? 0
 
-/** Being looked into or decided right now, on this copy of the server: never twice at once. */
-const busy = new Set<string>()
+/** Without shared locks (a laptop, practice mode): in this copy of the server's memory. */
+const localLocks = memoryLocks()
+/** How long a case stays "busy" at most, if the server looking into it or deciding it dies midway. */
+const BUSY_SECONDS = 120
+const busyKey = (id: string) => `case:${id}`
 
 /** The customer's first name only, for a link's page. */
 function firstName(r: AssistedRequest): string {
@@ -134,8 +141,10 @@ async function decide(deps: CaseDeps, r: AssistedRequest, decision: 'approve' | 
     if (deps.accounts) return { ok: false, refusal: 'same-person', caseFile: c }
     note += ' · same person (demo sign-in)'
   }
-  if (busy.has(r.id)) return { ok: false, refusal: 'already-decided', caseFile: c }
-  busy.add(r.id)
+  // One decision at a time for a case, on every copy of the server. The guest demo stores nothing
+  // and only ever uses the pretend bank, so it needs no lock.
+  const release = how.guest ? async () => {} : await (deps.locks ?? localLocks).take(busyKey(r.id), BUSY_SECONDS)
+  if (!release) return { ok: false, refusal: 'already-decided', caseFile: c }
   try {
     if (how.claim && !(await how.claim())) return { ok: false, refusal: 'link-not-valid' }
     let next: CaseFile
@@ -156,16 +165,23 @@ async function decide(deps: CaseDeps, r: AssistedRequest, decision: 'approve' | 
         ? { at: next.action?.at ?? now(), actor: by.name, action: 'Approved the refund', detail: `${naira(amountOf(next))}${next.action?.ref ? ` · ${next.action.ref}` : ''} · ${CHANNEL_WORDS[channel]}${note}` }
         : { at: next.doneAt ?? now(), actor: by.name, action: 'Chose to handle it', detail: `The refund Assisa prepared was not paid · ${CHANNEL_WORDS[channel]}` }
     if (!how.guest) {
-      // Saved into the request as it is now (a save from a screen may have come meanwhile).
-      const latest = await deps.store.get(r.id)
-      const was = latest && asRequest(latest).caseFile
-      if (!latest || was?.state !== 'approval') return { ok: false, refusal: 'already-decided', ...(was ? { caseFile: was } : {}) }
-      const audits = Array.isArray(latest.audit) ? (latest.audit as AuditEvent[]) : []
-      await deps.store.put({ ...latest, caseFile: next, audit: [...audits, audit] }, { at: now(), requestId: r.id, branch: latest.branch, actor: { id: by.id, name: by.name }, action: 'changed', fields: ['caseFile'] })
+      // Saved into the request as it is at that moment (a save from a screen may have come meanwhile),
+      // and only if nobody saved in between: otherwise it is put on top of what they saved.
+      const refused = await update<Decision | undefined>(deps.store, r.id, (latest) => {
+        const was = latest && asRequest(latest).caseFile
+        if (!latest || was?.state !== 'approval') return { stop: { ok: false, refusal: 'already-decided', ...(was ? { caseFile: was } : {}) } }
+        const audits = Array.isArray(latest.audit) ? (latest.audit as AuditEvent[]) : []
+        return {
+          write: { ...latest, caseFile: next, audit: [...audits, audit] },
+          entry: { at: now(), requestId: r.id, branch: latest.branch, actor: { id: by.id, name: by.name }, action: 'changed', fields: ['caseFile'] },
+          done: () => undefined,
+        }
+      })
+      if (refused) return refused
     }
     return { ok: true, caseFile: next, audit }
   } finally {
-    busy.delete(r.id)
+    await release()
   }
 }
 
@@ -250,20 +266,28 @@ export async function handleCases(deps: CaseDeps, access: Access, req: IncomingM
       const r = await own(id)
       if (!r) return json(res, 404, { error: 'Not found: save the request first' })
       // Never looked into twice.
-      if (!notStarted(r) || busy.has(id)) return json(res, 409, { error: 'Assisa has looked into this one already', ...(r.caseFile ? { caseFile: r.caseFile } : {}) })
+      const looked = { error: 'Assisa has looked into this one already' }
+      if (!notStarted(r)) return json(res, 409, { ...looked, ...(r.caseFile ? { caseFile: r.caseFile } : {}) })
       const fresh = { ...r, caseFile: undefined }
       if (!canInvestigate(fresh)) return json(res, 409, { error: 'Assisa can’t look into this one' })
       const demo = demoOf(plain(given) ? given.demo : undefined)
-      busy.add(id)
+      const release = await (deps.locks ?? localLocks).take(busyKey(id), BUSY_SECONDS)
+      if (!release) return json(res, 409, looked)
       try {
         const steps = await stepsOf(fresh, demo, deps.bank?.(fresh, demo), now)
-        const latest = await deps.store.get(id)
-        if (!latest) return json(res, 404, { error: 'Not found' })
-        if (!notStarted(asRequest(latest))) return json(res, 409, { error: 'Assisa has looked into this one already', caseFile: asRequest(latest).caseFile })
-        await deps.store.put({ ...latest, caseFile: steps[steps.length - 1] }, { at: now(), requestId: id, branch: latest.branch, actor: who, action: 'changed', fields: ['caseFile'] })
-        return json(res, 200, { steps })
+        // Saved into the request as it is now (the screen may have saved meanwhile), never over it.
+        const done = await update<{ status: number; body: Record<string, unknown> }>(deps.store, id, (latest) => {
+          if (!latest) return { stop: { status: 404, body: { error: 'Not found' } } }
+          if (!notStarted(asRequest(latest))) return { stop: { status: 409, body: { ...looked, caseFile: asRequest(latest).caseFile } } }
+          return {
+            write: { ...latest, caseFile: steps[steps.length - 1] },
+            entry: { at: now(), requestId: id, branch: latest.branch, actor: who, action: 'changed', fields: ['caseFile'] },
+            done: () => ({ status: 200, body: { steps } }),
+          }
+        })
+        return json(res, done.status, done.body)
       } finally {
-        busy.delete(id)
+        await release()
       }
     }
 
