@@ -85,6 +85,7 @@ function build(): Story {
     speak: talk.lines[0].from - 0.35,
     form: talk.formAt,
     desk: g8.from - 0.25,
+    looks: g9.from + 0.15,
     shop: g10.from - 0.25,
     close: h14.from - 0.35,
   }
@@ -98,7 +99,7 @@ function build(): Story {
     // "She is not slow / She is one person", the question and the close are on screen in large type.
     big: ['g5', 'h7', 'h14'],
     shots: [
-      shot('amaka', 'amaka', at.amaka, 'before'),
+      shot('amaka', 'before', at.amaka, 'before'),
       shot('view', 'view', at.view, 'before'),
       shot('bello', 'bello', at.bello, 'before'),
       shot('forms', 'forms', at.forms, 'before'),
@@ -107,11 +108,14 @@ function build(): Story {
       shot('speak', 'speak', at.speak, 'after'),
       shot('form', 'speakStill', at.form, 'after', true),
       shot('desk', 'desk', at.desk, 'after'),
+      shot('looks', 'looksUp', at.looks, 'after'),
       shot('shop', 'shop', at.shop, 'after'),
-      shot('close', 'desk', at.close, 'after', true),
+      shot('close', 'deskStill', at.close, 'after', true),
     ],
     clock: (now) => {
       if (now >= at.shop) return { day: 'WED', text: '2:30' }
+      // Before the doors open.
+      if (now < at.view) return { day: 'MON', text: '7:50' }
       const minutes = now < lift - 0.15 ? runOn(now, roll, 552, 640) : now < at.speak ? 552 : now < at.form ? 553 : now < at.desk ? 554 : 555
       return { day: 'MON', text: clockFace(minutes), amber: minutes > 600 }
     },
@@ -122,7 +126,7 @@ function build(): Story {
       { text: ['11 served', '29 still waiting'], from: roll[1], to: ask[0] - 0.1 },
     ],
     people: [
-      { shot: 'amaka', at: g1.from, name: 'Amaka', role: 'CUSTOMER SERVICE · IKOYI BRANCH', wide: { tag: [1240, 660] }, tall: BELOW },
+      { shot: 'amaka', at: g1.from, name: 'Amaka', role: 'CUSTOMER SERVICE · IKOYI BRANCH', wide: { tag: [110, 690] }, tall: BELOW },
       { shot: 'bello', at: g3.from + 0.4, name: 'Baba Bello', role: 'CUSTOMER · A044', say: '“Abeg, help me read this one”', wide: { tag: [1250, 150], say: [1250, 300] }, tall: BELOW },
       { shot: 'walk', at: g6.from, name: 'Mama Kehinde', role: 'CUSTOMER · A047', wide: { tag: [110, 700] }, tall: BELOW },
       { shot: 'speak', at: at.speak + 0.3, name: 'Mama Kehinde', role: 'TELLS ASSISA HER NAME', say: `“${WORDS.details.name}”`, said: true, sayAt: story, wide: { tag: [80, 620], say: [80, 790] }, tall: BELOW },
