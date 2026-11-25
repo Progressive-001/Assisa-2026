@@ -177,7 +177,8 @@ export default function HeroPhotos({ ref }: { ref?: Ref<HeroPhotosHandle> }) {
             <span className="hp-shine" aria-hidden="true" />
           </div>
         ))}
-        <span className="hp-chip"><i />{shot.film || playing ? `Illustrative story · ${shot.seconds} s · sound` : 'Illustrative scene'}</span>
+        {/* The honest label sits on the pictures; it steps aside while a video plays. */}
+        {!playing && <span className="hp-chip"><i />Illustrative scene</span>}
         {shown ? (
           <button type="button" className="hp-stop" onClick={stop} aria-label={`Stop “${shot.name}”`}>
             <i aria-hidden="true" />Stop

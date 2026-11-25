@@ -22,11 +22,6 @@ export default function HeroSection() {
             <button type="button" className="hero-say" onClick={() => photos.current?.playFilm()} aria-label="Play “One Monday”: a 19-second story, with sound">
               <span className="hero-say-wave" aria-hidden="true"><i /><i /><i /><i /><i /></span>
               <span className="hero-say-words">You talk. <em>We take it down.</em></span>
-              <span className="hero-say-meta">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
-                <span className="hero-say-long">Watch · 19 seconds</span>
-                <span className="hero-say-short">19 s</span>
-              </span>
             </button>
             <div className="trust-row" aria-label="Key assurances">
               <span className="chip"><span className="dot" />Customer confirms first</span>
