@@ -2,7 +2,7 @@ import { useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { HERO_PHOTO_BASE, HERO_PHOTO_WIDTHS, HERO_PHOTOS } from '../../data/heroPhotos'
 
 /**
- * The hero photos: two views of one branch and a 15-second story (“One Monday”), stacked like prints. The front
+ * The hero photos: the branch hall and a short story (“One Monday”), stacked like prints. The front
  * one is the branch hall; the last one shown peeks out behind it. They swap every few seconds (the
  * progress line under each tab sets the pace, and stops while the visitor hovers or focuses), or
  * when a tab is pressed. With reduced motion they only change on a press.
@@ -10,13 +10,10 @@ import { HERO_PHOTO_BASE, HERO_PHOTO_WIDTHS, HERO_PHOTOS } from '../../data/hero
  * Fast first paint: a tiny blurred preview sits under each photo, the photos come as AVIF or WebP
  * sized to the screen, and index.html starts fetching the first one before the page's code runs.
  *
- * Each photo also has a short video made from it, behind a play button. Nothing of the video is
- * fetched until the button is pressed; it then plays over the photo (its first frame is the photo,
- * so nothing jumps) and fades back to the photo when it ends. The photos don't swap meanwhile.
- *
- * The third card is the story, a short film. On the page it is called “One Monday”, never “the film”.
- * It is the only one with sound, so it only ever plays on a
- * press: its own play button, or the "You talk" bar beside the headline (see `playFilm`).
+ * The second card is the story, a short film. On the page it is called “One Monday”, never “the film”.
+ * It is the only video here, and it has sound, so it only ever plays on a press: the play button on
+ * either card, or the "You talk" bar beside the headline (see `playFilm`). Nothing of it is fetched
+ * until then; it fades back to its opening picture when it ends. The cards don't swap meanwhile.
  */
 
 // Keep in step with the preload in index.html.
@@ -32,16 +29,10 @@ const SHOTS: Shot[] = [
     alt: 'A bank branch hall: a cash counter on the left, customers waiting in rows, three Assisa stations and a form-filling counter on the right, and four service desks in front.',
   },
   {
-    key: 'desk',
-    title: 'At the desk',
-    line: 'Customers read out their reference. Staff already have the details.',
-    alt: 'Four customers at service desks. Three show a reference number on their phone and one hands over a paper form, while each staff member confirms the problem.',
-  },
-  {
     key: 'film',
     title: 'One Monday',
-    line: 'A full hall, and one question: what if they could just say it? 15 seconds, with sound.',
-    alt: 'A full bank hall on a Monday morning, from Assisa’s 15-second story “One Monday”.',
+    line: 'A full hall, and one question: what if they could just say it? 19 seconds, with sound.',
+    alt: 'A full bank hall on a Monday morning, from Assisa’s short story “One Monday”.',
     film: true,
   },
 ]
@@ -107,18 +98,18 @@ export default function HeroPhotos({ ref }: { ref?: Ref<HeroPhotosHandle> }) {
   }
   const next = () => show((front + 1) % SHOTS.length)
 
-  useImperativeHandle(ref, () => ({
-    playFilm: () => {
-      figure.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-      if (playing === SHOTS[FILM].key) return
-      stop()
-      if (front !== FILM) bring(FILM)
-      start(SHOTS[FILM].key)
-    },
-  }))
+  /** Bring the story to the front and play it. */
+  const playFilm = () => {
+    figure.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    if (playing === SHOTS[FILM].key) return
+    stop()
+    if (front !== FILM) bring(FILM)
+    start(SHOTS[FILM].key)
+  }
+  useImperativeHandle(ref, () => ({ playFilm }))
 
   return (
-    <figure ref={figure} className={playing ? 'hp is-playing' : 'hp'} aria-label="Assisa in a bank branch, from both sides of the desk, and a 15-second story">
+    <figure ref={figure} className={playing ? 'hp is-playing' : 'hp'} aria-label="Assisa in a bank branch, and a short story of one Monday morning">
       <div className={live ? 'hp-stack is-live' : 'hp-stack'}>
         {SHOTS.map((s, i) => (
           <div
@@ -162,14 +153,11 @@ export default function HeroPhotos({ ref }: { ref?: Ref<HeroPhotosHandle> }) {
                 />
               </picture>
             )}
-            {/* preload="none": nothing is fetched until play is pressed. Only the film has sound. */}
+            {/* preload="none": nothing is fetched until play is pressed. */}
+            {s.film && (
             <video
-              ref={(v) => {
-                videos.current[s.key] = v
-                if (v) v.muted = !s.film
-              }}
+              ref={(v) => { videos.current[s.key] = v }}
               src={videoSrc(s.key)}
-              muted={!s.film}
               playsInline
               preload="none"
               disablePictureInPicture
@@ -179,12 +167,13 @@ export default function HeroPhotos({ ref }: { ref?: Ref<HeroPhotosHandle> }) {
               onPlaying={() => { if (playing === s.key) setShown(true) }}
               onEnded={stop}
             />
+            )}
             <span className="hp-shine" aria-hidden="true" />
           </div>
         ))}
-        <span className="hp-chip"><i />{shot.film ? 'Illustrative story · 15 s · sound' : 'Illustrative scene'}</span>
+        <span className="hp-chip"><i />{shot.film ? 'Illustrative story · 19 s · sound' : 'Illustrative scene'}</span>
         {shown ? (
-          <button type="button" className="hp-stop" onClick={stop} aria-label={shot.film ? 'Stop the story' : 'Stop the video'}>
+          <button type="button" className="hp-stop" onClick={stop} aria-label="Stop the story">
             <i aria-hidden="true" />Stop
           </button>
         ) : (
@@ -192,9 +181,9 @@ export default function HeroPhotos({ ref }: { ref?: Ref<HeroPhotosHandle> }) {
             type="button"
             className="hp-play"
             data-state={playing ? 'loading' : 'idle'}
-            onClick={playing ? stop : () => start(shot.key)}
-            title={shot.film ? 'Play “One Monday” (15 seconds, with sound)' : undefined}
-            aria-label={playing ? 'Loading the video. Press to cancel' : shot.film ? 'Play “One Monday”: 15 seconds, with sound' : `Play the video: ${shot.title}`}
+            onClick={playing ? stop : playFilm}
+            title="Play “One Monday” (19 seconds, with sound)"
+            aria-label={playing ? 'Loading the story. Press to cancel' : 'Play “One Monday”: 19 seconds, with sound'}
           >
             {/* Rings ripple out from the button, like a wave, to invite a press. */}
             {!playing && <span className="hp-wave" aria-hidden="true"><i /><i /><i /></span>}
@@ -214,8 +203,6 @@ export default function HeroPhotos({ ref }: { ref?: Ref<HeroPhotosHandle> }) {
           </button>
         ))}
       </div>
-      {/* On a phone three captions side by side are too narrow: the one in front is shown once, here. */}
-      <p className="hp-now" aria-hidden="true">{shot.line}</p>
     </figure>
   )
 }
