@@ -18,6 +18,8 @@ export const EN = {
   // ── Safety ──────────────────────────────────────────────────────────
   safety: 'Before we begin, never share your PIN, password, OTP, BVN or NIN with me. If the bank needs to confirm who you are, the staff member will do it securely.',
   sensitive: 'Please don’t share numbers like that with me. I’ve removed it to keep you safe.',
+  // A PIN, an OTP, a card's security code or a password. Said once in a conversation.
+  secretNeverNeeded: 'I’ve left that out to keep you safe. I never need your PIN, OTP, password or the security code on your card, so please keep them to yourself.',
   /** Something with nothing to do with the form (romantic, sexual, rude…): never played along with. */
   offTopic: 'I’m sorry, that isn’t related to the form we’re filling in. Let’s please focus on it.',
   offTopicStaff: 'If you need anything else, the staff member is here to help.',

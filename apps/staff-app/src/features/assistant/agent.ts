@@ -42,7 +42,7 @@ import { agreeing, clashChoices, clashIn, clashQuestion, described, pickSide, se
 import { blessingGiven, helloThere, kindWords, offTopic } from './offTopic'
 import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, sameName, spellOut, splitTitle, TITLES } from '../language/names'
-import { currentLanguage, lines, linesFor, speaking } from '../language/lines'
+import { currentLanguage, LANGUAGES, lines, linesFor, speaking } from '../language/lines'
 
 /** A complaint Assisa looks into herself once confirmed (features/resolve): anything but "Something else". */
 const looksInto = (r: AssistedRequest) => isComplaint(formOf(r)) && !!r.values.complaintType?.value && r.values.complaintType.value !== 'Something else'
@@ -481,7 +481,17 @@ function ruleEvidence(def: FieldDef, said: string, value: string): number {
   return 1
 }
 
-const SENSITIVE_REPLY = L.sensitive
+/** What `redact` calls a PIN, an OTP, a card's security code or a password. */
+const SECRET_KIND = 'PIN or code'
+
+/** That she never needs a PIN, OTP or card security code, as said in any language so far. */
+const saidNeverNeeded = (request: AssistedRequest) => {
+  const said = LANGUAGES.map((l) => linesFor(l).secretNeverNeeded)
+  return request.chat.some((m) => m.from === 'assistant' && said.includes(m.text))
+}
+
+/** Her own line about a number she removed (either one), at the start of a turn. */
+const removedLine = (line: string | undefined) => !!line && LANGUAGES.some((l) => line === linesFor(l).sensitive || line === linesFor(l).secretNeverNeeded)
 
 /** A guess from the customer's story that Assisa checks with them before it counts. */
 const UNSURE_GUESS = 0.6
@@ -668,7 +678,7 @@ function spellBack(request: AssistedRequest, turn: Turn, how: How): Turn {
   const box = misses >= EMAIL_MISSES
   const lead = request.values.email?.value ? L.emailChanged : L.thanks
   const ask = L.spellBack({ spelled: spellEmail(value), box })
-  const pre = turn.say[0] === SENSITIVE_REPLY ? [SENSITIVE_REPLY] : []
+  const pre = removedLine(turn.say[0]) ? [turn.say[0]] : []
   return {
     ...turn,
     say: [...pre, `${lead} ${ask}`],
@@ -696,7 +706,11 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
   const askedPhone = request.phase === 'ask' && !!request.asking && formOf(request).fields.find((f) => f.key === request.asking!.key)?.kind === 'phone'
   const misheardPhone = askedPhone && clean.kinds.length === 1 && clean.kinds[0] === 'possible BVN/NIN' && /(?:^|\D)0\d{10}(?:\D|$)/.test(digitWords(raw).replace(/[\s-]/g, ''))
   if (misheardPhone) return { ...base, say: [L.misheardPhone], phase: 'ask', asking: request.asking }
-  const pre = clean.removed ? [SENSITIVE_REPLY] : []
+  // A PIN, an OTP or a card's security code: taken out every time, and she says once, kindly, that
+  // she never needs it (not again each time: the customer's own message shows it was left out).
+  // A BVN, NIN or card number keeps its own line.
+  const secret = clean.kinds.includes(SECRET_KIND)
+  const pre = secret && !saidNeverNeeded(request) ? [L.secretNeverNeeded] : clean.kinds.some((k) => k !== SECRET_KIND) ? [L.sensitive] : []
   const t = norm(text)
   const turnNo = request.chat.length
   // Everything below asks, checks and reads back the details of this request's own form.
