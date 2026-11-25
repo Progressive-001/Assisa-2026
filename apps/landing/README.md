@@ -21,7 +21,7 @@ npm run dev -- --port 5175
   `src/app/config.ts`: the staff app's address + `try`; set `VITE_STAFF_APP_URL` per deployment).
   Visitors try the real assistant for a few minutes with made-up details, then can plan a trial.
 - **Plan a trial** (every page's main button) leads to the Contact page.
-- The home page ends with the key questions (FAQ), starting with "Can we try Assisa before we commit?".
+- The home page ends with the key questions (FAQ), starting with "Can we try Assisa Agent before we commit?".
 
 ## Content discipline (from PRD v1.2 — do not weaken)
 
@@ -47,8 +47,8 @@ Same layout as the staff app: what the page shows lives in `ui/`, in atomic-desi
 | `ui/atoms/` | `Link`, `ArrowIcon`, `NavIcon`, `BrandMark`, `DemoToast`. |
 | `ui/molecules/` | The inner-page system: `PageHero`, `SectionHead`, `CardGrid`, `PageEnd`; plus `ContactForm`, `StatusFlow`, `StackedDeck`, `BrandLogo`. |
 | `ui/organisms/` | `SiteLayout`, `SiteHeader` (mega-menu), `SiteFooter`, and the home-page sections. |
-| `ui/screens/` | One file per page: Landing, Product, Solution, Security, Pilot, Company, SimpleScreens (FAQ, Contact, 404). |
-| `data/` | All copy and lists: `landingContent.ts`, `siteNav.ts`, `solutions.ts`. |
+| `ui/screens/` | One file per page: Landing, AssisaAgent (the product's page, `/products/assisa-agent`; the old `/product` still leads there), Solution, Security, Pilot, Company, SimpleScreens (FAQ, Contact, 404). |
+| `data/` | All copy and lists: `landingContent.ts`, `siteNav.ts`, `solutions.ts`, `products.ts` (Assisa is the company; its products are listed here, and the menu and footer are built from them). |
 | `lib/hooks/` | `useInView`, `useSpotlight`, `usePrefersReducedMotion`. |
 | `styles/` | `index.css` imports the rest in order: `base/` (themes, basics), `home/` (home page), `site/` (navigation, inner-page system), `pages/` (inner pages). Run `npm run format:css` from the repo root after editing. |
 

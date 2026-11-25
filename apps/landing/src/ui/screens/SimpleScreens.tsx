@@ -74,7 +74,7 @@ export function FaqScreen() {
       </section>
 
       <PageEnd
-        next={{ title: 'Security', desc: 'What Assisa may do with customer data, and what it never touches.', to: '/security' }}
+        next={{ title: 'Security', desc: 'What Assisa Agent may do with customer data, and what it never touches.', to: '/security' }}
         title="Still have a question?"
         desc="Bring it to the working session. We would rather hear it early."
       />
@@ -95,7 +95,7 @@ export function ContactScreen() {
       <PageHero
         crumbs={[{ label: 'Contact' }]}
         title={<>Start with one workflow, <em>in one conversation.</em></>}
-        lede="Try Assisa on one real workflow before anything is decided. In a 45-minute working session with your sponsor, compliance and operations leads, we map that workflow and agree what the pilot must prove, before it ever meets a real customer."
+        lede="Try Assisa Agent on one real workflow before anything is decided. In a 45-minute working session with your sponsor, compliance and operations leads, we map that workflow and agree what the pilot must prove, before it ever meets a real customer."
         aside={
           <div className="contact-card" id="pilot-contact">
             <div className="pc-label">Request a pilot discussion</div>

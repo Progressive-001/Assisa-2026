@@ -7,7 +7,7 @@ import { SECTOR_ICON } from '../atoms/sectorIcons'
 
 /**
  * Sectors as a large index on the left; pointing at one (or focusing it) shows, on the right, what a
- * customer there might say and what Assisa would fill in. Each name links to its page. Synthetic examples.
+ * customer there might say and what Assisa Agent would fill in. Each name links to its page. Synthetic examples.
  */
 export default function SectorExplorer() {
   const [index, setIndex] = useState(0)
@@ -38,7 +38,7 @@ export default function SectorExplorer() {
           <span className="sx-k">{sector.blurb}</span>
           <p className="sx-said">“{sector.said}”</p>
           <div className="sx-form">
-            <span className="sx-form-k">Assisa fills</span>
+            <span className="sx-form-k">Assisa Agent fills</span>
             <dl>
               {sector.fields.map((field) => (
                 <div key={field.label}>
