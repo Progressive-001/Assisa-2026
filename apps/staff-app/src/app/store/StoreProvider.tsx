@@ -20,7 +20,8 @@ import { changeRequest, changeToSave, createRequest, discardRequest, loadRequest
 import { lines, speaking, type Language } from '../../features/language/lines'
 import type { DemoAnswer } from '../../features/resolve/investigate'
 import { applyCase, applyDecision, caseStopped, decisionToTell, sayDecision, startCase, type DecisionsSeen } from '../../features/case/caseOps'
-import { mayInvestigate } from '../../features/case/caseWords'
+import { investigatesHere } from '../../features/case/investigateHere'
+import { bankConnected } from '../../features/bank/connected'
 import { DEMO_APPROVER, unverifiedAtKiosk } from '../../features/case/caseRules'
 import { caseNow, decideCase, investigateOnServer, type DecisionResult } from '../../features/case/casesApi'
 
@@ -496,17 +497,18 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
     [guest, update, savedConfirmed],
   )
 
-  // A complaint confirmed on this screen: Assisa starts looking into it at once (at the kiosk too, so
-  // it's ready by the time the customer reaches the desk). Before the screen is drawn, so staff never
-  // see "Send to the bank" flash first.
+  // A complaint confirmed on this screen: Assisa starts looking into it at once. Before the screen is
+  // drawn, so staff never see "Send to the bank" flash first. At a real kiosk in a branch, only when
+  // a bank's own systems are connected (features/case/investigateHere.ts): with none, the form goes
+  // to the staff as it is, and nobody tells a customer their complaint was looked into.
   useLayoutEffect(() => {
     for (const r of requests) {
-      if (!own.current.has(r.id) || begun.current.has(r.id) || !mayInvestigate(r)) continue
+      if (!own.current.has(r.id) || begun.current.has(r.id) || !investigatesHere(r, { guest, bankConnected: bankConnected() })) continue
       begun.current.add(r.id)
       update(r.id, (x) => startCase(x))
       void lookInto(r)
     }
-  }, [requests, update, lookInto])
+  }, [requests, update, lookInto, guest])
 
   /** Approve or decline on the server, as whoever is signed in (the guest demo: "A staff member
    *  (demo)"); one at a time per case. The server writes the decision's audit line; it is merged here. */

@@ -430,7 +430,7 @@ export const PCM: typeof EN = {
   yourDetailsSoFar: (v) => `${v.n} don dey`,
   yourDetailsHint: 'Na this dey go your form. Tell me if anything no correct.',
   kioskStartOverSure: 'Tap am again make everything clear',
-  kioskReady: 'Thank you. Your form don ready.',
+  kioskReady: 'Thank you. The staff don get your form now, and dem go check am with you.',
   kioskHidden: 'We don hide your answers',
   kioskEasy: 'E easy for you?',
   kioskEasyYes: 'E easy',

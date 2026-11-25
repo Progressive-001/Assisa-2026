@@ -5,6 +5,7 @@ import { decoderFor, type Codec } from '../codecs'
 import { guestHeaders } from '../../guest/guest'
 import { clipId, VOICE_VERSION, voiceVersion } from './clipId'
 import { shippedClip } from './shipped'
+import { bankFromStatus, setBankConnected } from '../../bank/connected'
 
 // Assisa's voice, from a cloud speech service, through the app's own /api/tts endpoint (the API keys
 // never reach the browser). Two providers:
@@ -86,6 +87,8 @@ export function probeVoice(): Promise<void> {
     .then((r) => (r.ok ? r.json() : null) as Promise<{ mock?: boolean; openai?: { configured?: boolean }; gemini?: { configured?: boolean; available?: number } } | null>)
     .catch(() => null)
     .then((d) => {
+      // The same answer says whether a real bank's systems are connected (none is unless it says so).
+      setBankConnected(bankFromStatus(d))
       const gemini = !!d?.gemini?.configured
       patch({
         configured: { openai: !!d?.openai?.configured, gemini },

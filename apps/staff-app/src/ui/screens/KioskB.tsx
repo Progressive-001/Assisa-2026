@@ -4,6 +4,8 @@ import { useStore } from '../../app/store'
 import { WORKFLOW } from '../../data/workflow'
 import { callName, partOfDay } from '../../features/assistant/agent'
 import { outcomeLine } from '../../features/case/caseWords'
+import { bankConnected } from '../../features/bank/connected'
+import { kioskEnding } from '../../features/case/investigateHere'
 import { publishedForms } from '../../features/forms/formsApi'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
@@ -490,6 +492,9 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   // The demo's welcome, in the language she is saying it in.
   const sayIt = canListen ? T.kioskSayIt : ''
   const assigned = request?.assignedTo
+  // The last screen says she looked into it, and shows a ticket, only where that can be true: with a
+  // bank's own systems connected. Otherwise the form is with the staff, under its own reference.
+  const looked = !!request && kioskEnding(request, { guest: !!demo, bankConnected: bankConnected() }) === 'case'
   const formChoices = choices.map((f) => ({ label: f.name, words: f.id === WORKFLOW.id ? COMPLAINT_WORDS : [] }))
   const staffChoices = [...staffList.map((s) => ({ label: s.name })), { label: T.kioskAnyoneTitle, words: ANYONE_WORDS }]
   const formWhere = wide ? T.kioskFormBeside : T.kioskFormTapToSee
@@ -554,7 +559,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           : stage === 'staff'
             ? { key: 'staff', lang, say: [T.kioskStaff], choices: staffChoices, after: [T.kioskStaffSub, sayIt], onPick: (i) => attend(staffList[i]?.name) }
             : stage === 'finish'
-              ? { key: 'finish', lang, say: [request?.caseFile ? (assigned ? T.kioskCaseSaid({ staff: assigned }) : T.kioskCaseSaidDesk) : assigned ? T.kioskRefSaid({ staff: assigned }) : T.kioskRefSaidDesk, T.kioskEasy], choices: RATINGS.map((r) => ({ label: { easy: T.kioskEasyYes, okay: T.kioskEasyOkay, hard: T.kioskEasyHard }[r] })) }
+              ? { key: 'finish', lang, say: [looked ? (assigned ? T.kioskCaseSaid({ staff: assigned }) : T.kioskCaseSaidDesk) : assigned ? T.kioskRefSaid({ staff: assigned }) : T.kioskRefSaidDesk, T.kioskEasy], choices: RATINGS.map((r) => ({ label: { easy: T.kioskEasyYes, okay: T.kioskEasyOkay, hard: T.kioskEasyHard }[r] })) }
               : undefined
   const reader = useReadAloud(now ?? { lang, say: [] })
   const { sound } = useVoiceSettings()
@@ -870,7 +875,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
         )}
 
         {stage === 'finish' && request && !away && (
-          <Finish request={request} staff={assigned} lang={lang} lit={reader.lit} onDone={finished} onRate={measure.rate} />
+          <Finish request={request} looked={looked} staff={assigned} lang={lang} lit={reader.lit} onDone={finished} onRate={measure.rate} />
         )}
 
         {/* The demo: the visitor steps behind the counter. */}
@@ -1187,8 +1192,9 @@ function Dial({ left, total, big = false }: { left: number; total: number; big?:
 }
 
 /** The end: the thread is gone; only the reference, who to see, and "with your ID". Then a clean slate. */
-function Finish({ request, staff, lang, lit, onDone, onRate }: { request: AssistedRequest; staff?: string; lang: Language; lit?: number; onDone: () => void; onRate: (r: Rating) => void }) {
+function Finish({ request, looked, staff, lang, lit, onDone, onRate }: { request: AssistedRequest; /** Assisa looked into it in the bank's own systems, and it has a ticket there. */ looked: boolean; staff?: string; lang: Language; lit?: number; onDone: () => void; onRate: (r: Rating) => void }) {
   const T = linesFor(lang)
+  const ticket = looked ? request.caseFile?.ticket : undefined
   // The number stays until "Done"; only a screen left alone counts down and clears.
   const left = useFinishClock(onDone)
   return (
@@ -1197,12 +1203,12 @@ function Finish({ request, staff, lang, lit, onDone, onRate }: { request: Assist
         <div className="kb-say is-now">
           <span className="kb-who" aria-hidden="true">A</span>
           <div className="kb-lines">
-            <p>{request.caseFile?.ticket ? T.kioskCaseReady : T.kioskReady}</p>
+            <p>{ticket ? T.kioskCaseReady : T.kioskReady}</p>
           </div>
         </div>
         <div className="kb-ref">
-          <span className="kb-ref-label">{request.caseFile?.ticket ? T.kioskTicket : T.kioskReference}</span>
-          <p className={`kb-ref-no${request.caseFile?.ticket ? ' is-ticket' : ''}`}>{request.caseFile?.ticket ?? request.id}</p>
+          <span className="kb-ref-label">{ticket ? T.kioskTicket : T.kioskReference}</span>
+          <p className={`kb-ref-no${ticket ? ' is-ticket' : ''}`}>{ticket ?? request.id}</p>
           <div className="kb-goto">
             <span className={`kb-ini${staff ? '' : ' is-any'}`} aria-hidden="true">{staff ? initials(staff) : '★'}</span>
             <p>

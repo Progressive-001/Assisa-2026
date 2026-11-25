@@ -489,7 +489,8 @@ export const EN = {
   yourDetailsSoFar: (v: { n: number }) => `${v.n} so far`,
   yourDetailsHint: 'This is what goes on your form. Tell me if anything is wrong.',
   kioskStartOverSure: 'Tap again to clear everything',
-  kioskReady: 'Thank you. Your form is ready.',
+  // Said once the form has reached the staff (never before): what happens next, and nothing more.
+  kioskReady: 'Thank you. The staff now have your form, and will go through it with you.',
   kioskHidden: 'Your answers are hidden now',
   /** The conversation's start in Design B: she already said who she is at the welcome. */
   /** The last screen, both designs: one tap. */
