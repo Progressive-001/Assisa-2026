@@ -26,6 +26,12 @@
 // in, and read that one case (to tell the customer what was decided). It can never approve, decline,
 // make or use a one-tap link, or open any other case.
 //
+// No real bank system connected (`bank` unset): a signed-in staff member's request is never looked
+// into, and its refund never approved, with the pretend bank: both are refused ("no bank system is
+// connected"). The pretend bank is only for the public demo (guests, nothing stored) and for practice
+// mode (VOICE_MOCK=1: a laptop, the tests), where nothing is real. "I'll handle it" pays nothing and
+// stays open.
+//
 // "Try the demo" (guests): the whole request comes in the body, nothing is stored, only the pretend
 // bank is used, and each visitor can do it a limited number of times a day.
 
@@ -63,12 +69,20 @@ export type CaseDeps = {
   /** "Being looked into or decided right now", so it never happens twice at once: shared by every
    *  copy of the server when Upstash is connected, in this copy's memory otherwise (requestWrites.ts). */
   locks?: Locks
-  /** The bank's systems for this request. Unset (or undefined): the pretend bank. Never for guests. */
+  /** The bank's systems for this request. Unset: no real bank is connected, so signed-in staff's
+   *  requests are refused unless `practice`. Never used for guests (theirs is the pretend bank). */
   bank?: (r: AssistedRequest, demo?: DemoAnswer) => BankSystem | undefined
+  /** Practice mode (VOICE_MOCK=1): nothing is real, so the pretend bank stands in for staff too. */
+  practice?: boolean
   now?: () => number
 }
 
-export type DecisionRefusal = 'already-decided' | 'id-not-checked' | 'over-limit' | 'same-person' | 'link-not-valid' | 'bank-down'
+export type DecisionRefusal = 'already-decided' | 'id-not-checked' | 'over-limit' | 'same-person' | 'link-not-valid' | 'bank-down' | 'no-bank'
+
+/** What a signed-in screen is told when it asks Assisa to look into a request with no bank connected. */
+export const NO_BANK = 'No bank system is connected, so Assisa can’t look into this one'
+/** Signed-in staff's requests only ever go to a real bank system, or to the pretend one in practice mode. */
+const noBank = (deps: CaseDeps) => !deps.bank && !deps.practice
 export type Decision = { ok: true; caseFile: CaseFile; audit: AuditEvent } | { ok: false; refusal: DecisionRefusal; caseFile?: CaseFile }
 type Channel = 'console' | 'link' | 'bank-system'
 
@@ -140,6 +154,8 @@ async function decide(deps: CaseDeps, r: AssistedRequest, decision: 'approve' | 
   const now = deps.now ?? Date.now
   const c = r.caseFile
   if (!c || c.state !== 'approval') return { ok: false, refusal: 'already-decided', ...(c ? { caseFile: c } : {}) }
+  // No real bank connected: a staff member's approval never "pays" through the pretend bank.
+  if (decision === 'approve' && !how.guest && noBank(deps)) return { ok: false, refusal: 'no-bank', caseFile: c }
   if (decision === 'approve' && unverifiedAtKiosk(r)) return { ok: false, refusal: 'id-not-checked', caseFile: c }
   // The bank's limit: above it, only a manager approves (whichever screen or link it came from).
   const limit = deps.staffLimit ?? STAFF_APPROVAL_LIMIT
@@ -278,6 +294,8 @@ export async function handleCases(deps: CaseDeps, access: Access, req: IncomingM
       if (!id) return json(res, 400, { error: 'Which request? Send { request: { id } }' })
       const r = await own(id)
       if (!r) return json(res, 404, { error: 'Not found: save the request first' })
+      // No real bank connected: a saved request is never looked into with the pretend bank.
+      if (noBank(deps)) return json(res, 409, { error: NO_BANK, bank: 'not-connected' })
       // Never looked into twice.
       const looked = { error: 'Assisa has looked into this one already' }
       if (!notStarted(r)) return json(res, 409, { ...looked, ...(r.caseFile ? { caseFile: r.caseFile } : {}) })

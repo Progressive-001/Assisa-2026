@@ -320,7 +320,7 @@ describe('"this case is being decided": known to every copy of the server', () =
   it('when the lock can’t be reached, nothing is decided (503)', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const store = memoryRequestStore()
-    const base: CaseDeps = { store, counters: memoryCounters(), accounts: false, staffLimit: 1_000_000, linkKey: linkKeyFrom('test-only-link-secret-not-real-0123456789'), usedLinks: memoryUsedLinks() }
+    const base: CaseDeps = { store, counters: memoryCounters(), accounts: false, practice: true, staffLimit: 1_000_000, linkKey: linkKeyFrom('test-only-link-secret-not-real-0123456789'), usedLinks: memoryUsedLinks() }
     const access = { guest: false, allowed: true, actor: { id: 'aj', name: 'A. Johnson', branch: 'Ikoyi Branch', access: 'staff' as const } }
     const up = await listen((req, res) => void handleCases(base, access, req, res, (req.url ?? '').split('?')[0]))
     const down = await listen((req, res) => void handleCases({ ...base, locks: upstashLocks(UPSTASH_URL, 't') }, access, req, res, (req.url ?? '').split('?')[0]))

@@ -379,6 +379,10 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
   made from (in Upstash, one script: `assisa:requests:<id>:rev`); otherwise it is redone on top of
   what was saved meanwhile. "This case is being decided" is a lock in Upstash (`assisa:lock:…`), so
   every copy of the server sees it; in memory without Upstash.
+- **No bank system connected.** No real bank system is wired in yet. A signed-in staff member's
+  request is then never looked into, and its refund never approved, with the pretend bank: both are
+  refused, and `GET /api/voice/status` leaves out `bank: { connected: true }`. The pretend bank is
+  only for "Try the demo" (guests, nothing stored) and practice mode (`VOICE_MOCK=1`).
 - **The kiosk's tablet** signs in to a limited session: it can start a form and save, read and look
   into the form it started (for two hours at most), and nothing else. It never lists or opens the
   branch's requests, approves, declines, or changes the bank's forms.

@@ -23,7 +23,7 @@ import { checkKioskEvent, MAX_KIOSK_EVENT, noteKioskEvent } from './kioskStats.t
 import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
 import { dutyStoreFromEnv, handleDuty, isDutyPath, markOnDuty, memoryDutyStore, type DutyStore, type Rostered } from './staffDuty.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
-import { handleCases, isCasesPath } from './cases.ts'
+import { handleCases, isCasesPath, type CaseDeps } from './cases.ts'
 import { locksFromEnv, memoryLocks, type Locks } from './requestWrites.ts'
 import { approvalLimitFrom, STAFF_APPROVAL_LIMIT } from '../src/features/case/approvalLimit.ts'
 import { linkKeyFrom, linkSecretFrom, memoryUsedLinks, usedLinksFromEnv, type UsedLinks } from './caseLinks.ts'
@@ -35,7 +35,9 @@ import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/v
 // The app's voice server: speaking (OpenAI or Google Gemini) and listening (OpenAI).
 // API keys stay here, on the server side; the browser only ever calls these endpoints:
 //
-//   GET  /api/voice/status  → which providers are set up, and whether Gemini's free allowance is resting
+//   GET  /api/voice/status  → which providers are set up, and whether Gemini's free allowance is resting;
+//                           `bank: { connected: true }` only when a real bank system is connected
+//                           (without it, screens must not say Assisa checked or paid anything)
 //   POST /api/tts           { provider, text, style?, voice?, codec? } → audio stream (24 kHz, mono;
 //                           16-bit PCM, or smaller for slow connections: see codecs.ts)
 //   GET  /api/tts?…         the same for a fixed line (nothing personal), which the CDN may cache
@@ -107,6 +109,9 @@ export type VoiceKeys = {
   usedLinks?: UsedLinks
   /** "This case is being looked into or decided": Upstash when connected, else memory (requestWrites.ts). */
   locks?: Locks
+  /** The bank's own systems, for signed-in staff's casework (cases.ts). None is connected yet: no
+   *  setting turns one on. Without it, staff's requests are looked into only in practice mode. */
+  bank?: CaseDeps['bank']
 }
 
 /** The server's settings, from environment variables (.env.local locally, Vercel's settings when deployed). */
@@ -638,6 +643,8 @@ export function apiHandler(keys: VoiceKeys) {
     linkKey: linkKeyFrom((keys.staff?.ready ? keys.staff.secrets[0] : undefined) || keys.linkSecret),
     usedLinks: keys.usedLinks ?? memoryUsedLinks(),
     locks: keys.locks ?? memoryLocks(),
+    bank: keys.bank,
+    practice: !!keys.mock,
     guestUnlimited: !!keys.guestUnlimited,
   }
   /** The staff at a branch: its staff accounts, or the demo staff without them. */
@@ -661,6 +668,8 @@ export function apiHandler(keys: VoiceKeys) {
         understand: { configured: !!keys.openai || !!keys.mock, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL },
         limits: counters.kind,
         contact: { configured: !!keys.contact?.resendKey && !!keys.contact.to },
+        // Only when a real bank system is connected; left out otherwise (read as "not connected").
+        ...(keys.bank ? { bank: { connected: true } } : {}),
       })
     }
     // The contact forms (the website's and the demo's "Get started"): emailed to the team.
