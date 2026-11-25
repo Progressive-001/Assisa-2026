@@ -216,45 +216,74 @@
   animation-play-state: paused;
 }
 
-/* The tabs: a progress line on top sets the pace and pauses while the visitor hovers or focuses */
-.hp-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
+/* Under the picture: one caption, for the picture in view, and two marks that show which one it is.
+   The mark in view fills as its turn runs, and stops while the visitor hovers or focuses */
+.hp-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
 }
-.hp-tab {
+.hp-cap {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 3px;
-  padding: 0 0 2px;
+  min-height: 60px;
+  margin: 0;
+  color: var(--color-fog);
+  animation: hpCap 0.5s ease;
+}
+@keyframes hpCap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hp-cap b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-paper);
+}
+.hp-line {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.hp-tabs {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+/* A thin mark with a finger-sized area around it */
+.hp-tab {
+  display: flex;
+  align-items: center;
+  width: 44px;
+  height: 24px;
+  padding: 0;
   border: 0;
   background: none;
-  font: inherit;
-  text-align: left;
-  color: var(--color-fog);
   cursor: pointer;
-  opacity: 0.72;
-  transition: opacity 200ms ease;
-}
-.hp-tab:hover,
-.hp-tab[aria-pressed="true"] {
-  opacity: 1;
 }
 .hp-tab:focus-visible {
   outline: 2px solid var(--accent-ink);
-  outline-offset: 6px;
+  outline-offset: 2px;
   border-radius: 6px;
 }
 .hp-track {
-  order: -1;
   display: block;
   width: 100%;
   height: 2px;
-  margin-bottom: 10px;
   border-radius: 2px;
   overflow: hidden;
   background: var(--color-graphite);
+  transition: background 200ms ease;
+}
+.hp-tab:hover .hp-track {
+  background: var(--color-fog);
 }
 .hp-fill {
   display: block;
@@ -275,21 +304,6 @@
 .hp:focus-within .hp-fill {
   animation-play-state: paused;
 }
-.hp-n {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--color-fog);
-}
-.hp-tab b {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-paper);
-}
-.hp-line {
-  font-size: 13px;
-  line-height: 1.45;
-}
 
 @media (max-width: 980px) {
   .hp {
@@ -299,9 +313,6 @@
   }
 }
 @media (max-width: 640px) {
-  .hp-tabs {
-    gap: 14px;
-  }
   .hp-line {
     font-size: 12.5px;
   }
@@ -325,6 +336,9 @@
     transition: none;
   }
   .hp-fill {
+    animation: none;
+  }
+  .hp-cap {
     animation: none;
   }
   .hp-play[data-state="loading"]::after {

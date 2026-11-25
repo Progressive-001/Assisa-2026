@@ -4,7 +4,7 @@ import { HERO_PHOTO_BASE, HERO_PHOTO_WIDTHS, HERO_PHOTOS } from '../../data/hero
 /**
  * The hero pictures: the branch hall and a short story (“One Monday”), shown one at a time. The first
  * is the branch hall. They cross-fade every few seconds (the
- * progress line under each tab sets the pace, and stops while the visitor hovers or focuses), or
+ * progress mark beside the caption sets the pace, and stops while the visitor hovers or focuses), or
  * when a tab is pressed. With reduced motion they only change on a press.
  *
  * Fast first paint: a tiny blurred preview sits under each photo, the photos come as AVIF or WebP
@@ -173,16 +173,20 @@ export default function HeroPhotos() {
         )}
       </div>
 
-      <div className="hp-tabs">
-        {SHOTS.map((s, i) => (
-          <button key={s.key} type="button" className="hp-tab" aria-pressed={i === front} onClick={() => show(i)}>
-            <span className="hp-n">0{i + 1}</span>
-            <b>{s.title}</b>
-            <span className="hp-line">{s.line}</span>
-            <span className="hp-track">{i === front && <span key={front} className="hp-fill" onAnimationEnd={next} />}</span>
-          </button>
-        ))}
-      </div>
+      {/* One caption, for the picture in view; the marks beside it show which one and switch between them. */}
+      <figcaption className="hp-foot">
+        <p key={shot.key} className="hp-cap">
+          <b>{shot.title}</b>
+          <span className="hp-line">{shot.line}</span>
+        </p>
+        <div className="hp-tabs">
+          {SHOTS.map((s, i) => (
+            <button key={s.key} type="button" className="hp-tab" aria-pressed={i === front} aria-label={`Show: ${s.title}`} title={s.title} onClick={() => show(i)}>
+              <span className="hp-track">{i === front && <span key={front} className="hp-fill" onAnimationEnd={next} />}</span>
+            </button>
+          ))}
+        </div>
+      </figcaption>
     </figure>
   )
 }
