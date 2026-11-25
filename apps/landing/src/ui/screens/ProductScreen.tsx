@@ -67,14 +67,14 @@ const FACTS: Feature[] = [
 ]
 
 export default function ProductScreen() {
-  usePageTitle('Product · Assisa')
+  usePageTitle('Assisa Agent · Assisa')
 
   return (
     <>
       <PageHero
         crumbs={[{ label: 'Product' }]}
         title={<>One conversation in. <em>The right form out.</em></>}
-        lede="Assisa sits between your customers and your forms. Staff guide the request, customers explain it in their own words, and Assisa turns it into the exact information your process requires, confirmed before it is sent."
+        lede="Assisa Agent sits between your customers and your forms. Staff guide the request, customers explain it in their own words, and Assisa turns it into the exact information your process requires, confirmed before it is sent."
         actions={
           <>
             <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
