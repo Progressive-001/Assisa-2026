@@ -20,6 +20,11 @@
 // branch's (canSeeBranch). Every change is checked against the request's shape: unknown fields are
 // refused.
 //
+// The branch kiosk's tablet has a limited session (staffAuth.ts). It may start a form, and read,
+// save or discard only a form it started itself, and only for a while after starting it
+// (KIOSK_OPEN_MS). It can't list requests, open anyone else's, or read a request's history. The
+// server marks a kiosk's form itself (`channel`, `kiosk`): a screen can't.
+//
 // No lost updates: every write goes through requestWrites.ts (saved only if nobody else saved in
 // between, else redone on top of theirs), and each saved request carries its revision (`rev`).
 
@@ -48,6 +53,30 @@ export type Access = {
   actor?: Actor
   /** What is needed when not allowed ("Staff sign-in needed"). */
   needed?: string
+  /** The branch kiosk's limited session (its mark, staffSession.ts): only the form it is filling in. */
+  kiosk?: string
+}
+
+/** How long after starting a form the kiosk that started it may still read and save it: a long
+ *  conversation, and Assisa's look into the complaint, with room to spare. After that it is the
+ *  desk's alone. */
+export const KIOSK_OPEN_MS = 2 * 60 * 60_000
+
+/** What a kiosk session is told when it asks for anything else. */
+export const KIOSK_ONLY = 'The kiosk can only work on the form it is filling in'
+
+/** This kiosk session started the request, not long ago. */
+export function openToKiosk(request: Record<string, unknown>, kiosk: string, now = Date.now()): boolean {
+  const mark = request.kiosk
+  return plain(mark) && mark.session === kiosk && typeof mark.at === 'number' && now - mark.at <= KIOSK_OPEN_MS && now >= mark.at - 60_000
+}
+
+/** May this person (or this kiosk) see and change the request? Staff: their branch's (a manager:
+ *  every branch's). A kiosk: only the form it started itself. */
+export function mayOpen(access: Access, request: Record<string, unknown>, now = Date.now()): boolean {
+  const actor = access.actor
+  if (!actor || typeof request.branch !== 'string' || !canSeeBranch(actor, request.branch)) return false
+  return access.kiosk === undefined || (request.branch === actor.branch && openToKiosk(request, access.kiosk, now))
 }
 
 /** With the demo sign-in (no staff accounts): which of the demo staff the console says is signed in. */
@@ -187,6 +216,8 @@ const FIELDS: Record<string, Check> = {
   caseFile,
   /** Its revision: set by the server with every save (requestStore.ts), whatever a screen sends. */
   rev: number,
+  /** Started by a kiosk's limited session: which one, and when. Set by the server, never by a screen. */
+  kiosk: shape({ session: text(60), at: number }, ['session', 'at']),
 }
 const REQUIRED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'status', 'phase', 'asking', 'chat', 'notice', 'identity', 'narrative', 'quarantined', 'values', 'version', 'confirmedVersion', 'handoff', 'idempotencyKey', 'audit']
 /** Set when the request is started, never changed after. */
@@ -223,7 +254,7 @@ export function checkChange(body: unknown, details: Set<string> = FIELD_KEYS): C
 }
 
 /** Only the server writes these: a save from a screen never changes them, whatever it sends. */
-const SERVER_ONLY = new Set(['caseFile', 'rev'])
+const SERVER_ONLY = new Set(['caseFile', 'rev', 'kiosk'])
 /** Merged by the server, never replaced: not checked against what the screen thought it had. */
 const MERGED = new Set(['audit'])
 
@@ -245,7 +276,7 @@ export function applyChange(request: SavedRequest, change: Record<string, unknow
 }
 
 /** Bookkeeping that changes with everything else; not worth a line in the history. */
-const QUIET = new Set(['version', 'audit', 'status', 'rev'])
+const QUIET = new Set(['version', 'audit', 'status', 'rev', 'kiosk'])
 
 /** The NAMES of what changed (never the values): `amount` as `values.amount`, the rest by name. */
 export function changedFields(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
@@ -285,7 +316,11 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
   const actor = access.actor
   if (!actor) return json(res, 401, { error: 'Sign in to the staff console first' })
   const who = { id: actor.id, name: actor.name }
+  /** Who wrote it, for the history: the signed-in person; from the kiosk's tablet, marked so. */
+  const by = { actor: who, ...(access.kiosk ? { kiosk: true } : {}) }
   const sees = (branch: unknown) => typeof branch === 'string' && canSeeBranch(actor, branch)
+  /** A request this person, or this kiosk, may open. */
+  const mine = (r: SavedRequest | undefined): r is SavedRequest => !!r && mayOpen(access, r)
   const id = route[1] ? decodeURIComponent(route[1]) : undefined
   const method = req.method ?? 'GET'
 
@@ -303,7 +338,7 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
   /** A request this person may see, or nothing (another branch's is "not found", not "forbidden"). */
   const own = async (id: string) => {
     const r = await store.get(id)
-    return r && sees(r.branch) ? r : undefined
+    return mine(r) ? r : undefined
   }
   type Answer = { status: number; body: Record<string, unknown> }
   const answer = (status: number, body: Record<string, unknown>): Step<Answer> => ({ stop: { status, body } })
@@ -311,6 +346,8 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
   try {
     if (!id) {
       if (method === 'GET') {
+        // The kiosk never reads the branch's requests.
+        if (access.kiosk) return json(res, 403, { error: KIOSK_ONLY })
         const all = await store.list(MAX_LIST)
         return json(res, 200, { requests: all.filter((r) => sees(r.branch)), storage: store.kind })
       }
@@ -324,14 +361,16 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         // The case file has one writer, the server (cases.ts, after its own checks at the bank): a
         // new request never arrives with one, whatever the browser sends. Without this, a request
         // could be saved with "a refund prepared" already in it, and then approved.
-        const { caseFile: _never, rev: _rev, ...request } = checked.value as SavedRequest & { caseFile?: unknown }
-        if (!sees(request.branch)) return json(res, 403, { error: 'Requests can only be started for your own branch' })
+        const { caseFile: _never, rev: _rev, kiosk: _kiosk, ...request } = checked.value as SavedRequest & { caseFile?: unknown }
+        if (!sees(request.branch) || (access.kiosk && request.branch !== actor.branch)) return json(res, 403, { error: 'Requests can only be started for your own branch' })
+        // Started at the kiosk: the server says so (which kiosk session, and when), whatever was sent.
+        if (access.kiosk) Object.assign(request, { channel: 'kiosk', kiosk: { session: access.kiosk, at: Date.now() } })
         if (request.example) return json(res, 400, { error: 'Example requests can’t be saved' })
         // Only if there is none with this ID (two screens saving the same new request: one is told).
         const made = await update<Answer>(store, request.id, (latest) =>
           latest
             ? answer(409, { error: 'A request with this ID already exists' })
-            : { write: request, entry: { at: Date.now(), requestId: request.id, branch: request.branch, actor: who, action: 'created', status: { to: request.status } }, done: (saved) => ({ status: 201, body: { request: saved } }) },
+            : { write: request, entry: { at: Date.now(), requestId: request.id, branch: request.branch, ...by, action: 'created', status: { to: request.status } }, done: (saved) => ({ status: 201, body: { request: saved } }) },
         )
         return json(res, made.status, made.body)
       }
@@ -340,6 +379,7 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
 
     if (route[2]) {
       if (method !== 'GET') return json(res, 405, { error: 'GET only' })
+      if (access.kiosk) return json(res, 403, { error: KIOSK_ONLY })
       if (!(await own(id))) {
         // A discarded draft has no request any more, but its history stays readable by its branch.
         const entries = await store.history(id)
@@ -363,7 +403,7 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
       // Applied to the request as it is at the moment of saving (it may have changed since it was read
       // above: an approval, another screen), and saved only if nobody else saved in between.
       const done = await update<Answer>(store, id, (latest) => {
-        if (!latest || !sees(latest.branch)) return answer(404, { error: 'Not found' })
+        if (!mine(latest)) return answer(404, { error: 'Not found' })
         if (latest.example) return answer(400, { error: 'Example requests can’t be changed' })
         // A part that changed on another screen since this one last had it: nothing is saved, and the
         // screen gets the request as it is now, to merge with and send again.
@@ -375,7 +415,7 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         if (!fields.length && !status && JSON.stringify(next) === JSON.stringify(latest)) return answer(200, { request: latest })
         return {
           write: next,
-          entry: { at: Date.now(), requestId: id, branch: latest.branch, actor: who, action: 'changed', ...(fields.length ? { fields } : {}), ...(status ? { status } : {}) },
+          entry: { at: Date.now(), requestId: id, branch: latest.branch, ...by, action: 'changed', ...(fields.length ? { fields } : {}), ...(status ? { status } : {}) },
           done: (saved) => ({ status: 200, body: { request: saved } }),
         }
       })
@@ -383,10 +423,10 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
     }
     if (method === 'DELETE') {
       const done = await update<Answer>(store, id, (latest) => {
-        if (!latest || !sees(latest.branch)) return answer(404, { error: 'Not found' })
+        if (!mine(latest)) return answer(404, { error: 'Not found' })
         if (latest.status !== 'draft') return answer(409, { error: 'Only a draft can be discarded' })
         if (latest.example) return answer(400, { error: 'Example requests can’t be discarded' })
-        return { remove: true, entry: { at: Date.now(), requestId: id, branch: latest.branch, actor: who, action: 'discarded', status: { from: 'draft', to: 'discarded' } }, done: () => ({ status: 200, body: { ok: true } }) }
+        return { remove: true, entry: { at: Date.now(), requestId: id, branch: latest.branch, ...by, action: 'discarded', status: { from: 'draft', to: 'discarded' } }, done: () => ({ status: 200, body: { ok: true } }) }
       })
       return json(res, done.status, done.body)
     }

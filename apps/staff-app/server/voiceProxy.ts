@@ -11,6 +11,7 @@ import { demoStats, noteFeedback, noteStep, type Space } from './demoStats.ts'
 import { dashboardParts, feedbackCsv, loadingPage, periodStart, statsPage, viewOf } from './statsPage.ts'
 import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from './feedbackStore.ts'
 import { handleStaffAuth, staffAuthFromEnv, staffOf, type StaffAuth } from './staffAuth.ts'
+import { kioskKeyOf } from './staffSession.ts'
 import { demoActorOf, FIELD_KEYS, handleRequests, isRequestsPath, type Access, type FormKeys } from './requests.ts'
 import { handleForms, isFormsPath } from './forms.ts'
 import { handleDemoForms, isDemoFormsPath } from './demoForms.ts'
@@ -170,8 +171,11 @@ async function requestsAccess(keys: VoiceKeys, counters: Counters, req: Incoming
   const guest = req.headers['x-assisa-guest'] === '1'
   if (guest) return { guest, allowed: false }
   if (keys.staff) {
-    const account = (await staffOf(keys.staff, counters, req))?.account
-    return { guest, allowed: !!account, needed: 'Staff sign-in needed', actor: account && { id: account.email, name: account.name, branch: account.branch, access: account.role } }
+    const who = await staffOf(keys.staff, counters, req)
+    const account = who?.account
+    // The kiosk's tablet: a limited session (what it may do is decided where each route is handled).
+    const kiosk = who?.note.k ? { kiosk: kioskKeyOf(who.note) } : {}
+    return { guest, allowed: !!account, needed: 'Staff sign-in needed', actor: account && { id: account.email, name: account.name, branch: account.branch, access: account.role }, ...kiosk }
   }
   const allowed = keys.staffPasscode ? await staffAllowed(keys, counters, req) : fromThisMachine(req)
   return { guest, allowed, needed: 'Staff passcode needed', actor: demoActorOf(req) }

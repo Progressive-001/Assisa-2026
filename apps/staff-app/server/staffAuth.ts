@@ -8,6 +8,12 @@
 //
 // Signing in counts as being on duty today (staffDuty.ts), except on the branch kiosk's tablet.
 //
+// The kiosk's tablet ({ kiosk: true } at sign-in) gets a limited session: it can start a form, save
+// and look into the form it is filling in, and nothing else. It can't list or open the branch's
+// requests, approve or decline, publish forms or use any staff page; the server refuses each of
+// those for a kiosk session (requests.ts, cases.ts, forms.ts, staffDuty.ts). "Who am I" says so
+// (`kiosk: true`), and keeping the session alive never widens it.
+//
 // Settings (Vercel's Environment Variables, or .env.local on a laptop):
 //   STAFF_ACCOUNTS          the accounts (see staffAccounts.ts; `npm run staff:add` writes it)
 //   ALLOWED_STAFF_DOMAINS   the bank's email domains, e.g. examplebank.com
@@ -124,12 +130,13 @@ async function signIn(auth: StaffAuth, counters: Counters, req: IncomingMessage,
     console.info('[staff] sign-in refused')
     return json(res, 401, { error: MISMATCH })
   }
-  // Signing in on the kiosk's tablet isn't being at the desk.
-  if (input.kiosk !== true) await onSignIn?.(account).catch(() => console.warn('[staff] couldn’t note who is on duty'))
-  const note = newSession(account.email, account.password)
+  // Signing in on the kiosk's tablet isn't being at the desk, and gives a limited session.
+  const kiosk = input.kiosk === true
+  if (!kiosk) await onSignIn?.(account).catch(() => console.warn('[staff] couldn’t note who is on duty'))
+  const note = newSession(account.email, account.password, Date.now(), kiosk)
   res.setHeader('Set-Cookie', sessionCookie(req, signSession(note, auth.secrets[0]), cookieSeconds(note)))
-  console.info(`[staff] signed in (${account.role})`)
-  return json(res, 200, { staff: publicOf(account), idleMs: IDLE_MS })
+  console.info(`[staff] signed in (${kiosk ? 'kiosk' : account.role})`)
+  return json(res, 200, { staff: publicOf(account), idleMs: IDLE_MS, ...(kiosk ? { kiosk: true } : {}) })
 }
 
 /** Handles /api/staff/sign-in, /sign-out and /me. False: not one of these (or demo sign-in).
@@ -146,7 +153,7 @@ export function handleStaffAuth(auth: StaffAuth | undefined, counters: Counters,
       // Activity: the idle clock starts again.
       const note = touched(who.note)
       res.setHeader('Set-Cookie', sessionCookie(req, signSession(note, auth.secrets[0]), cookieSeconds(note)))
-      return json(res, 200, { mode: 'accounts', ready: true, signedIn: true, staff: publicOf(who.account), idleMs: IDLE_MS, approvalLimit })
+      return json(res, 200, { mode: 'accounts', ready: true, signedIn: true, staff: publicOf(who.account), idleMs: IDLE_MS, approvalLimit, ...(who.note.k ? { kiosk: true } : {}) })
     }
     if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
     if (crossSite(req)) return json(res, 403, { error: 'Not allowed' })

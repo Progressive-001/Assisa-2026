@@ -19,6 +19,10 @@
 // one person demos everything, so it is allowed and noted). At the console that is who started the
 // request; for a kiosk form (the customer filled it in alone) it is who checked their ID at the desk.
 //
+// The branch kiosk's limited session (staffAuth.ts) may have Assisa look into the form it is filling
+// in, and read that one case (to tell the customer what was decided). It can never approve, decline,
+// make or use a one-tap link, or open any other case.
+//
 // "Try the demo" (guests): the whole request comes in the body, nothing is stored, only the pretend
 // bank is used, and each visitor can do it a limited number of times a day.
 
@@ -32,12 +36,12 @@ import type { BankSystem } from '../src/features/bank/bankSystem.ts'
 import { approveCase, canInvestigate, declineCase, investigate, naira, type DemoAnswer } from '../src/features/resolve/investigate.ts'
 import { DEMO_APPROVER, unverifiedAtKiosk } from '../src/features/case/caseRules.ts'
 import { needsManager, STAFF_APPROVAL_LIMIT } from '../src/features/case/approvalLimit.ts'
-import { canSeeBranch, type StaffRole } from '../src/features/staff/access.ts'
+import type { StaffRole } from '../src/features/staff/access.ts'
 import { readLink, signLink, type UsedLinks } from './caseLinks.ts'
 import type { Counters } from './counters.ts'
 import { visitorKey } from './guestLimits.ts'
 import { json, readBody, visitorOf } from './http.ts'
-import { checkNew, MAX_BODY, type Access } from './requests.ts'
+import { checkNew, KIOSK_ONLY, MAX_BODY, mayOpen, type Access } from './requests.ts'
 import type { RequestStore, SavedRequest } from './requestStore.ts'
 import { memoryLocks, update, type Locks } from './requestWrites.ts'
 
@@ -250,12 +254,15 @@ export async function handleCases(deps: CaseDeps, access: Access, req: IncomingM
     const who = { id: actor.id, name: actor.name }
     /** Who decides, with their role: the limit on what they may approve goes by it. */
     const decider = { ...who, access: actor.access }
-    /** A request this person may see (another branch's is "not found", not "forbidden"). */
+    /** A request this person may see (another branch's is "not found", not "forbidden"); for the
+     *  kiosk's limited session, only the form it started itself. */
     const own = async (id: string) => {
       const r = await deps.store.get(id)
-      return r && canSeeBranch(actor, r.branch) ? asRequest(r) : undefined
+      return r && mayOpen(access, r, now()) ? asRequest(r) : undefined
     }
     const [, look, token, rawId, act] = route
+    // The kiosk never decides anything, and never sees an approval link.
+    if (access.kiosk && (token || act)) return json(res, 403, { error: KIOSK_ONLY })
 
     // ── Look into a saved request ──
     if (look) {
@@ -281,7 +288,7 @@ export async function handleCases(deps: CaseDeps, access: Access, req: IncomingM
           if (!notStarted(asRequest(latest))) return { stop: { status: 409, body: { ...looked, caseFile: asRequest(latest).caseFile } } }
           return {
             write: { ...latest, caseFile: steps[steps.length - 1] },
-            entry: { at: now(), requestId: id, branch: latest.branch, actor: who, action: 'changed', fields: ['caseFile'] },
+            entry: { at: now(), requestId: id, branch: latest.branch, actor: who, ...(access.kiosk ? { kiosk: true } : {}), action: 'changed', fields: ['caseFile'] },
             done: () => ({ status: 200, body: { steps } }),
           }
         })
