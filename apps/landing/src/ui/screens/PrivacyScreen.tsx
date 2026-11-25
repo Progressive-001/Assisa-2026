@@ -90,7 +90,7 @@ const PARTS: Part[] = [
           <dd>
             Assisa Agent first reads your message in your browser and removes BVN, NIN, card numbers, PINs, OTPs and passwords. To understand what you
             mean, a copy goes to OpenAI with long numbers replaced by “[number]”, and your phone, account number, email, address and reference
-            shown only as “given”. Your name and what happened are sent, so it can follow the conversation. These requests ask OpenAI not
+            shown only as “given”. Your name and what happened are sent, so Assisa Agent can follow the conversation. These requests ask OpenAI not
             to store them.
           </dd>
           <dt>What you say</dt>
