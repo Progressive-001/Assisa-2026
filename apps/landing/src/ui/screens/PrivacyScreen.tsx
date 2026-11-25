@@ -195,7 +195,7 @@ const PARTS: Part[] = [
           <li>Object to how we use them, or withdraw a choice you made.</li>
         </ul>
         <p>
-          To ask, email <a href="mailto:emmanueloyerinde881@gmail.com">emmanueloyerinde881@gmail.com</a>, reply to any email from us, or
+          To ask, email <a href="mailto:assisa.technologies@gmail.com">assisa.technologies@gmail.com</a>, reply to any email from us, or
           write to us from the <Link to="/contact">contact page</Link>, and say what you would like.
           We reply within two working days. If you are not satisfied with our answer, you can complain to the Nigeria Data Protection
           Commission.
