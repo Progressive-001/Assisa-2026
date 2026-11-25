@@ -74,7 +74,7 @@ describe('the kiosk conversation', () => {
     expect(r.asking?.key).toBe('accountNumber')
   })
 
-  it('confirmed: her thanks, and the form is ready (who is attending is asked next, then the reference)', () => {
+  it('confirmed: her thanks, and the form is on its way to the staff (never “ready” before it is saved)', () => {
     const SAMPLE: Record<string, string> = { money: '20000', date: '2026-11-08', phone: '0803 123 4567', account: '0123456789', email: 'ada@example.com', address: '12 Allen Avenue, Ikeja, Lagos' }
     const values = Object.fromEntries(
       WORKFLOW.fields.map((f) => [f.key, { value: f.options?.[0] ?? SAMPLE[f.kind] ?? 'Ada Eze', source: 'customer' as const, at: 1, checked: true }]),
@@ -82,7 +82,8 @@ describe('the kiosk conversation', () => {
     const r = { ...atKiosk(), phase: 'readback' as const, values }
     const turn = respond(r, 'Yes, that’s correct')
     expect(turn.phase).toBe('confirmed')
-    expect(turn.say.join(' ')).toMatch(/Thank you for confirming, .+\. Your form is ready\./)
+    expect(turn.say.join(' ')).toMatch(/Thank you for confirming, .+\. I’m sending your form to the staff now\./)
+    expect(turn.say.join(' ')).not.toMatch(/ready/)
     expect(turn.say.join(' ')).not.toMatch(/reference/)
   })
 })

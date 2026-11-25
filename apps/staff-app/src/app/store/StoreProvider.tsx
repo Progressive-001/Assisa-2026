@@ -16,7 +16,7 @@ import { scrollToTop } from '../../lib/smoothScroll'
 import { setGuest } from '../../features/guest/guest'
 import { visibleRequests } from '../../features/staff/access'
 import { fetchMe, signOutOnServer } from '../../features/staff/staffApi'
-import { changeRequest, changeToSave, createRequest, discardRequest, loadRequests, mergeSaved, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
+import { changeRequest, changeToSave, confirmedOn, createRequest, discardRequest, loadRequests, mergeSaved, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
 import { lines, speaking, type Language } from '../../features/language/lines'
 import type { DemoAnswer } from '../../features/resolve/investigate'
 import { applyCase, applyDecision, caseStopped, decisionToTell, sayDecision, startCase, type DecisionsSeen } from '../../features/case/caseOps'
@@ -41,7 +41,7 @@ const SAVE_AFTER_MS = 700
 const RETRY_MS = [2000, 5000, 15000, 30000, 60000]
 /** The parts of a request set when it is started, sent again if the server already has it. */
 const FIXED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'idempotencyKey'] as const
-const NOT_SAVING: SaveStatus = { state: 'off', savedIds: new Set(), unsaved: 0, savedAt: 0 }
+const NOT_SAVING: SaveStatus = { state: 'off', savedIds: new Set(), confirmedIds: new Set(), unsaved: 0, savedAt: 0 }
 /** The most requests the server lists at once (server/requests.ts). */
 const MAX_LIST = 500
 /** Between the steps of looking into a complaint, so the customer can follow each one. */
@@ -181,6 +181,7 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
         state: shut ? 'refused' : trouble ? 'waiting' : firstRefusal ? 'refused' : 'saved',
         storage: storage.current,
         savedIds: new Set(onServer.current.keys()),
+        confirmedIds: confirmedOn(onServer.current),
         unsaved: unsavedIn(latest.current),
         savedAt: trouble ? 0 : Date.now(),
         message: shut

@@ -1247,7 +1247,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       const gap = yes ? nextStep(request.values) : undefined
       if (gap && !gap.readback) return { ...base, ...gap, say: [...pre, ...gap.say] }
       if (yes) {
-        return { ...base, say: [...pre, request.channel === 'kiosk' ? L.kioskConfirmed({ to: to(request.values) }) : L.confirmed({ to: to(request.values), guest: isGuest(), looking: looksInto(request) })], phase: 'confirmed', confirm: true }
+        return { ...base, say: [...pre, request.channel === 'kiosk' ? L.kioskConfirmed({ to: to(request.values), guest: isGuest() }) : L.confirmed({ to: to(request.values), guest: isGuest(), looking: looksInto(request) })], phase: 'confirmed', confirm: true }
       }
       // Something is wrong or to be changed, but not which detail or what to: ask which one.
       if (read?.intent === 'no' || yesNo(text) === 'no' || asksChange || newValue || aiCorrects) return { ...base, say: [...pre, L.noProblemWhichToCorrect], phase: 'correct' }

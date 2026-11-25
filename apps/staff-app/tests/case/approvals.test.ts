@@ -180,7 +180,7 @@ describe('the request page', () => {
 
   it('pins the decision at the top, with the approval link once saved, and folds the record away', () => {
     const r = request(caseFile(), { chat: [{ id: 1, from: 'assistant', text: 'Hello', at: 1 }, { id: 2, from: 'customer', text: 'Hi', at: 2 }] })
-    const html = withStore({ requests: [r], saving: { state: 'saved', savedIds: new Set([r.id]), unsaved: 0, savedAt: 0 } }, createElement(RequestDetailScreen, { id: r.id }))
+    const html = withStore({ requests: [r], saving: { state: 'saved', savedIds: new Set([r.id]), confirmedIds: new Set(), unsaved: 0, savedAt: 0 } }, createElement(RequestDetailScreen, { id: r.id }))
     const bar = html.indexOf('class="db is-sticky')
     expect(bar).toBeGreaterThan(-1)
     expect(bar).toBeLessThan(html.indexOf('Assisa’s case'))

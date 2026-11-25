@@ -56,6 +56,9 @@ export const setSelfPlaying = (on: boolean) => {
 /** Nobody has touched the screen, typed or spoken for this long: the form is hidden at once and
  *  "Are you still there?" asked. */
 export const STILL_THERE_MS = 60_000
+/** Gone to fetch a staff member ("Get a staff member"): the form is hidden already, and waits this
+ *  long for them to come back before the kiosk asks whether anyone is still there. */
+export const HELP_WAIT_MS = 5 * 60_000
 /** Then, with no answer, everything is wiped after this many seconds. */
 export const WIPE_AFTER_S = 10
 /** The reference stays on the last screen until the customer taps "Done". Left alone for this long

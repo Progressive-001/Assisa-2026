@@ -425,8 +425,21 @@ export const EN = {
   kioskSafety: 'Never share your PIN, password or OTP with me. The desk will check your ID afterwards.',
   /** At the kiosk, from the third message off the form: help is at the desk, not beside them. */
   kioskOffTopicStaff: 'If you need anything else, please ask at the desk.',
-  /** Confirmed: who is attending to them is asked next, then the reference shows. */
-  kioskConfirmed: (v: { to: string }) => `Thank you for confirming${v.to}. Your form is ready.`,
+  /** Confirmed: the form is sent to the staff now, and only once they have it does the kiosk say so
+   *  (kioskReady) and show the reference. `guest`: the demo, where nothing is sent anywhere. */
+  kioskConfirmed: (v: { to: string; guest?: boolean }) => `Thank you for confirming${v.to}. ${v.guest ? 'Your form is ready.' : 'I’m sending your form to the staff now.'}`,
+  // While the confirmed form is on its way; and if it can't be sent (the tablet is offline, or it
+  // was refused): said plainly, the answers kept, "Try again" and a staff member one tap away.
+  kioskSending: 'Sending your form to the staff…',
+  kioskNotSent: 'Your form could not be sent just now. Your answers are safe on this screen.',
+  kioskNotSentSaid: 'I’m sorry, your form could not be sent just now. Your answers are safe here. You can tap Try again, or get a staff member to help.',
+  kioskTryAgain: 'Try again',
+  kioskTryingAgain: 'Trying again…',
+  kioskGetStaff: 'Get a staff member',
+  // "Get a staff member": the form is hidden while they fetch one, and kept for them.
+  kioskHelpTitle: 'A staff member can help you',
+  kioskHelpSub: 'Please ask at the customer service desk. Your answers are kept here, hidden, until you are back.',
+  kioskHelpBack: 'Back to my form',
   kioskWelcome: 'Need to fill a form?',
   kioskPromiseTalk: 'Talk or type',
   kioskPromiseCleared: 'Cleared when you finish',

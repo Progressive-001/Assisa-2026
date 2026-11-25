@@ -19,7 +19,8 @@ import { exitUrl, SITE_URL } from '../../features/guest/site'
 import { useKioskDemo } from '../../features/guest/useKioskDemo'
 import { useFinishClock } from '../../features/kiosk/finishClock'
 import { paperHoldMs, snapshotOf, writtenKeys, type Snapshot } from '../../features/kiosk/follow'
-import { branchStaff, FINISH_CLEAR_S, LANGUAGES_SOON, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
+import { branchStaff, FINISH_CLEAR_S, HELP_WAIT_MS, LANGUAGES_SOON, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
+import { SEND_PATIENCE_MS, sentState } from '../../features/kiosk/sent'
 import { howOf, RATINGS, stepOf, useVisit, type Rating } from '../../features/kiosk/measure'
 import { ANYONE_WORDS, COMPLAINT_WORDS } from '../../features/kiosk/spokenChoice'
 import { useReadAloud, type ReadScreen } from '../../features/kiosk/useReadAloud'
@@ -38,6 +39,7 @@ import PointTag from '../atoms/PointTag'
 import KioskForm from '../molecules/KioskForm'
 import KioskRating from '../molecules/KioskRating'
 import KioskMenu from '../molecules/KioskMenu'
+import { KioskHelp, KioskSending, KioskUnsent } from '../molecules/KioskSend'
 import KioskWelcomeArt from '../molecules/KioskWelcomeArt'
 import ChatPanel, { type Outbox } from '../organisms/ChatPanel'
 import { welcomeSaid } from '../../features/kiosk/welcomeSaid'
@@ -135,12 +137,14 @@ export type KioskDemo = { onGetStarted: (played?: string) => void }
 const TURN_S = 14
 
 export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void; onNext: (lang: Language) => void; demo?: KioskDemo }) {
-  const { session, forms, requests, startKiosk, wipe, patch, setValue, say: sayTo } = useStore()
+  const { session, forms, requests, startKiosk, wipe, patch, setValue, say: sayTo, saving, retrySave } = useStore()
   const [stage, setStage] = useState<Stage>('welcome')
   const [lang, setLang] = useState<Language>('en')
   const [form, setForm] = useState<Workflow>()
   const [id, setId] = useState<string>()
   const [away, setAway] = useState(false)
+  // "Get a staff member": the form is hidden while they fetch one, and kept for when they are back.
+  const [helping, setHelping] = useState(false)
   const [leaving, setLeaving] = useState(false)
   // The form is shown beside the conversation, always, on a screen wide enough for both. On a phone
   // there is room for one at a time, so the screen follows the work instead of asking a visitor to
@@ -293,6 +297,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     setForm(undefined)
     setId(undefined)
     setAway(false)
+    setHelping(false)
     setPinned(false)
     setSure(false)
     setExplained(undefined)
@@ -329,10 +334,10 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   useEffect(() => {
     if (!watching || away) return
     const timer = window.setInterval(() => {
-      if (Date.now() - lastActive.current > STILL_THERE_MS) setAway(true)
+      if (Date.now() - lastActive.current > (helping ? HELP_WAIT_MS : STILL_THERE_MS)) setAway(true)
     }, 1000)
     return () => window.clearInterval(timer)
-  }, [watching, away])
+  }, [watching, away, helping])
 
   useEffect(() => {
     if (!demo || stage !== 'welcome' || hear) return
@@ -411,7 +416,33 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     return () => window.clearTimeout(t)
   }, [stage, id, form, explained, begin])
 
-  // Confirmed: Assisa thanks them, then who is attending to them, then the reference.
+  // Confirmed: the form is sent to the staff. Only once the server has it, in the version the
+  // customer confirmed, does the kiosk move on to say so and show its reference (it used to move on
+  // a few seconds after "yes", whatever the save had done). Until then it waits calmly; and if it
+  // can't be sent it says so, keeps their answers, and offers "Try again" and a staff member.
+  const [slowFor, setSlowFor] = useState<string>()
+  const sent = demo || !confirmed || !id ? undefined : sentState(id, saving, slowFor === id ? SEND_PATIENCE_MS : 0)
+  useEffect(() => {
+    if (sent !== 'sending' || !id) return
+    const t = window.setTimeout(() => setSlowFor(id), SEND_PATIENCE_MS)
+    return () => window.clearTimeout(t)
+  }, [sent, id])
+  // It failed once: from then on "Try again" and the staff member stay in reach until it is sent
+  // (while it tries again too), and she says so aloud, once, for someone who is not reading.
+  const [unsentFor, setUnsentFor] = useState<string>()
+  if (sent === 'not-sent' && id && unsentFor !== id) setUnsentFor(id)
+  const toldUnsent = useRef<string>(undefined)
+  useEffect(() => {
+    if (!unsentFor || toldUnsent.current === unsentFor) return
+    toldUnsent.current = unsentFor
+    sayTo(unsentFor, linesFor(lang).kioskNotSentSaid)
+  }, [unsentFor, sayTo, lang])
+  const sendAgain = () => {
+    setSlowFor(undefined)
+    retrySave()
+  }
+
+  // Then: Assisa thanks them, then who is attending to them, then the reference.
   // A complaint Assisa looks into: she finishes (a few seconds) before the screen moves on, so the
   // ticket is ready to show. Never more than half a minute. (The demo goes to the bank's side instead.)
   // And never while she is still speaking: the screen moves on a few seconds after her last word
@@ -426,7 +457,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   }, [confirmed, herTurn, id])
   const speakingOn = herTurn && heldLongFor !== id
   useEffect(() => {
-    if (demo || stage !== 'thread' || !confirmed || !id || speakingOn) return
+    if (demo || stage !== 'thread' || !confirmed || !id || speakingOn || sent !== 'sent') return
     const t = window.setTimeout(() => {
       if (askStaff) return setStage('staff')
       // One staff member on duty (known only now): the form goes to them.
@@ -434,7 +465,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       setStage('finish')
     }, checking ? 30000 : 4000)
     return () => window.clearTimeout(t)
-  }, [demo, stage, confirmed, id, askStaff, staffList, request?.assignedTo, patch, checking, speakingOn])
+  }, [demo, stage, confirmed, id, askStaff, staffList, request?.assignedTo, patch, checking, speakingOn, sent])
   /** Who is attending to them: the form goes to that staff member's queue (or to anyone). */
   const attend = (name?: string) => {
     if (id && name) patch(id, { assignedTo: name }, { actor: 'Kiosk', action: 'Chose who is attending', detail: name })
@@ -770,6 +801,12 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       {T.caseTitle}
     </p>
   ) : undefined
+  // A real kiosk, once confirmed, in place of the typing box: on its way, or not sent. (Sent: the
+  // screen moves on by itself as soon as she has finished speaking.)
+  const sendFoot =
+    !sent || sent === 'sent' ? undefined
+    : unsentFor === id || sent === 'not-sent' ? <KioskUnsent lang={lang} trying={sent === 'sending'} onRetry={sendAgain} onStaff={() => setHelping(true)} />
+    : <KioskSending lang={lang} />
 
   return (
     <div className={`kiosk kb${demo ? ' is-demo' : ''}`} onPointerDown={touch} onKeyDown={touch}>
@@ -822,11 +859,11 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       <main className="kiosk-view kb-view">
         {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} />}
 
-        {stage === 'thread' && !away && (
+        {stage === 'thread' && !away && !helping && (
           <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
             <div className="kb-thread">
               {request ? (
-                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={touch} />
+                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot ?? sendFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={touch} />
               ) : (
                 <>
                   <div className="kb-stream" ref={stream}>
@@ -881,7 +918,9 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
         {/* The demo: the visitor steps behind the counter. */}
         {stage === 'bank' && request && bankFor && <DemoBankView request={request} need={bankFor} formName={ownForm?.name} onBack={fromBank} />}
 
-        {away && <Away lang={lang} onStay={() => setAway(false)} onWipe={walkedAway} />}
+        {helping && !away && <KioskHelp lang={lang} onBack={() => { touch(); setHelping(false) }} />}
+
+        {away && <Away lang={lang} onStay={() => { setAway(false); setHelping(false) }} onWipe={walkedAway} />}
       </main>
 
       {leaving && (
