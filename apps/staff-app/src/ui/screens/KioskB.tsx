@@ -132,8 +132,11 @@ function useCountdown(total: number, onEnd: () => void) {
   return left
 }
 
-/** The demo: what happens after "Get started with Assisa" (the onboarding, outside the kiosk). */
-export type KioskDemo = { onGetStarted: (played?: string) => void }
+/** The demo: what happens after "Get started with Assisa" (the onboarding, outside the kiosk).
+ *  `selfPlaying`: the website's walkthrough, which plays this screen by itself, in a loop, and makes
+ *  no paid call. It is not a visitor's demo: it spends none of their allowance and is never stopped
+ *  by it (it used to use it up, and then lock itself part-way through a later loop). */
+export type KioskDemo = { onGetStarted: (played?: string) => void; selfPlaying?: boolean }
 
 /** The demo turns to the bank's side by itself after this long, once a refund waits for a person. */
 const TURN_S = 14
@@ -271,7 +274,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const [endClosed, setEndClosed] = useState(false)
   const [feedbackSent, setFeedbackSent] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
-  const run = useKioskDemo(request, !!demo, limits)
+  const run = useKioskDemo(request, !!demo, limits, !demo?.selfPlaying)
   // The demo's welcome is said aloud, as soon as the browser lets a page make sound (at once when it
   // does; otherwise at the first tap or key anywhere). `hear`: how many times she was asked to say it.
   const [hear, setHear] = useState(0)

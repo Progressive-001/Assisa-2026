@@ -11,8 +11,10 @@ import { DEMO_STEPS, demoLimits, demoStepOf, newDemoId, noteStep, type DemoLimit
 // The demo's own bookkeeping beside the kiosk: its random id (sent with its paid requests, for the
 // cost per conversation), the step counts, the clock and message limits (`limits`: a longer form of
 // the bank's own gets enough for its questions), and Assisa's line that the bank she checks is a
-// pretend one. Off (`on` false) at a real kiosk.
-export function useKioskDemo(request: AssistedRequest | undefined, on: boolean, limits?: DemoLimits) {
+// pretend one. Off (`on` false) at a real kiosk. `spends` false: the website's walkthrough, which
+// plays the demo by itself and is no visitor's demo, so it neither spends the allowance nor is
+// stopped by what was spent.
+export function useKioskDemo(request: AssistedRequest | undefined, on: boolean, limits?: DemoLimits, spends = true) {
   const { say, identity } = useStore()
   const [demo] = useState(newDemoId)
   useEffect(() => {
@@ -69,7 +71,8 @@ export function useKioskDemo(request: AssistedRequest | undefined, on: boolean, 
   // up while the page is open the demos are back without a reload.
   const [, redraw] = useState(0)
   useEffect(() => (on ? watchSpent(() => redraw((n) => n + 1)) : undefined), [on])
-  const remembered: Spent = on ? spentDemos(now) : NOTHING_SPENT
+  const counts = on && spends
+  const remembered: Spent = counts ? spentDemos(now) : NOTHING_SPENT
   const [before, setBefore] = useState(remembered.messages)
   // Put back: what earlier visits spent no longer counts.
   if (before && !remembered.messages) setBefore(0)
@@ -77,9 +80,9 @@ export function useKioskDemo(request: AssistedRequest | undefined, on: boolean, 
   const sentHere = request?.chat.filter((m) => m.from === 'customer').length ?? 0
   const limitsOut = demoLimits(request, now, limits, spentElsewhere(before, remembered.messages, sentHere))
   useEffect(() => {
-    if (!on || sentHere === 0) return
+    if (!counts || sentHere === 0) return
     noteSpent(before + sentHere)
-  }, [on, sentHere, before])
+  }, [counts, sentHere, before])
 
   /** `backAt`: when the demos already spent are put back (0 when nothing is spent). */
   return { now, ...limitsOut, backAt: demosBackAt(remembered) }

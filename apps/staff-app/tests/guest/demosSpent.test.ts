@@ -20,7 +20,7 @@ import { EN } from '../../src/features/language/lines/en'
 import { PCM } from '../../src/features/language/lines/pcm'
 import { formatTime } from '../../src/lib/format'
 import type { AssistedRequest } from '../../src/types'
-import { DemoClock } from '../../src/ui/screens/KioskB'
+import KioskB, { DemoClock } from '../../src/ui/screens/KioskB'
 import KioskDemo from '../../src/ui/screens/KioskDemo'
 
 const HOUR = RESET_HOURS * 60 * 60 * 1000
@@ -179,5 +179,33 @@ describe('each answer is counted once', () => {
     expect(spentElsewhere(12, 15, 3)).toBe(12)
     // Remembered spend put back (the hour is up) is never less than nothing.
     expect(spentElsewhere(0, 0, 4)).toBe(0)
+  })
+})
+
+describe('the website’s walkthrough is not a visitor’s demo', () => {
+  // "Watch it fill the form" on the website is this same screen, playing itself in a loop, with no
+  // paid call behind it. It used to spend the allowance like a visitor, and lock itself part-way
+  // through a later loop; with the notice above it would have stopped at the welcome instead.
+  const walkthrough = () =>
+    renderToStaticMarkup(
+      createElement(StoreProvider, { guest: true, kiosk: true } as ComponentProps<typeof StoreProvider>, createElement(KioskB, { demo: { onGetStarted: () => {}, selfPlaying: true }, onNext: () => {}, onLeave: () => {} }) as ReactNode),
+    )
+
+  it('it starts as new however much was spent on this browser', () => {
+    noteSpent(ALL)
+    const html = walkthrough()
+    expect(html).toContain(EN.kioskStartIn)
+    expect(html).toContain('free demos')
+    expect(html).not.toContain('kd-spent')
+  })
+
+  it('the website says so when it mounts the screen', () => {
+    const site = readFileSync(new URL('../../../landing/src/ui/organisms/kiosk/KioskReal.tsx', import.meta.url), 'utf8')
+    expect(site).toMatch(/demo=\{\{[^}]*selfPlaying: true[^}]*\}\}/)
+    const hook = readFileSync(new URL('../../src/features/guest/useKioskDemo.ts', import.meta.url), 'utf8')
+    // Nothing is noted as spent, and nothing remembered is read, unless it counts.
+    expect(hook).toMatch(/const counts = on && spends/)
+    expect(hook).toMatch(/if \(!counts \|\| sentHere === 0\) return\s+noteSpent\(/)
+    expect(hook).toMatch(/counts \? spentDemos\(now\) : NOTHING_SPENT/)
   })
 })
