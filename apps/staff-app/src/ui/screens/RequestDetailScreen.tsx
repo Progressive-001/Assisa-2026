@@ -187,7 +187,11 @@ export default function RequestDetailScreen({ id }: { id: string }) {
                     <li key={i}>
                       <time>{formatDateTime(event.at)}</time>
                       <b>{event.action}</b>
-                      <span>{event.actor}{event.detail ? ` · ${event.detail}` : ''}</span>
+                      <span>
+                        {event.actor}{event.detail ? ` · ${event.detail}` : ''}
+                        {/* Who was signed in on the screen that saved it, when the line itself names someone else. */}
+                        {event.by && event.by !== event.actor ? ` · saved from ${event.by === 'Kiosk' ? 'the kiosk' : `${event.by}’s sign-in`}` : ''}
+                      </span>
                     </li>
                   ))}
                 </ol>

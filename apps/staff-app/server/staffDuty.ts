@@ -18,7 +18,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { upstashFromEnv } from './counters.ts'
 import { visitorKey } from './guestLimits.ts'
 import { json, readBody } from './http.ts'
-import type { Access } from './requests.ts'
+import { KIOSK_ONLY, type Access } from './requests.ts'
 
 export type DutyStore = {
   /** Where the switches are kept: `shared` survives restarts, `memory` doesn't. */
@@ -131,6 +131,8 @@ export async function handleDuty(store: DutyStore, roster: (branch: string) => R
   }
 
   if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
+  // The kiosk's tablet shows who is on duty; it never switches anyone on or off.
+  if (access.kiosk) return json(res, 403, { error: KIOSK_ONLY })
   if (!/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) return json(res, 415, { error: 'Send JSON' })
   let input: unknown
   try {

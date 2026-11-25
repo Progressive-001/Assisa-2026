@@ -30,6 +30,11 @@ export type SessionNote = {
   iat: number
   /** Last active at (ms). */
   seen: number
+  /** The branch kiosk's tablet: a limited session. It can only work on the form it is filling in,
+   *  never read the branch's requests, approve, or use the staff pages (staffAuth.ts, requests.ts).
+   *  Part of the signed note, so the tablet can't drop it; only a new sign-in with the password
+   *  gives a full session. */
+  k?: true
 }
 
 const b64 = (data: Buffer | string) => Buffer.from(data).toString('base64url')
@@ -38,9 +43,12 @@ const mac = (body: string, secret: string) => createHmac('sha256', secret).updat
 /** A short fingerprint of a password hash (not reversible, and not the hash). */
 export const passwordFingerprint = (hash: string) => createHash('sha256').update(hash).digest('base64url').slice(0, 12)
 
-export function newSession(email: string, passwordHash: string, now = Date.now()): SessionNote {
-  return { sid: randomBytes(16).toString('base64url'), e: email, pw: passwordFingerprint(passwordHash), iat: now, seen: now }
+export function newSession(email: string, passwordHash: string, now = Date.now(), kiosk = false): SessionNote {
+  return { sid: randomBytes(16).toString('base64url'), e: email, pw: passwordFingerprint(passwordHash), iat: now, seen: now, ...(kiosk ? { k: true as const } : {}) }
 }
+
+/** What a kiosk session's requests are marked with: its own session, without giving the session's id away. */
+export const kioskKeyOf = (note: SessionNote) => createHash('sha256').update(`kiosk:${note.sid}`).digest('base64url').slice(0, 22)
 
 /** The cookie's value: the note and its signature. */
 export function signSession(note: SessionNote, secret: string): string {
@@ -68,6 +76,7 @@ export function readSession(token: string | undefined, secrets: string[], now = 
     return { ok: false, reason: 'tampered' }
   }
   if (typeof note.e !== 'string' || typeof note.sid !== 'string' || !Number.isFinite(note.iat) || !Number.isFinite(note.seen)) return { ok: false, reason: 'tampered' }
+  if (note.k !== undefined && note.k !== true) return { ok: false, reason: 'tampered' }
   if (now - note.iat > MAX_SESSION_MS || note.iat > now + 60_000) return { ok: false, reason: 'expired' }
   if (now - note.seen > IDLE_MS) return { ok: false, reason: 'idle' }
   return { ok: true, note }

@@ -1,7 +1,7 @@
 import { useStore } from '../../app/store'
 import { formOf } from '../../data/forms'
 import { deskStage, firstName, ID_CHECKS, waitingSince } from '../../features/kiosk/desk'
-import { opaqueRef } from '../../features/request/fields'
+import { useIdCheck } from '../../features/request/useIdCheck'
 import { formatTime } from '../../lib/format'
 import SendPanel from './SendPanel'
 import CasePanel from './CasePanel'
@@ -10,7 +10,9 @@ import CasePanel from './CasePanel'
 // steps: the bank's own ID check (the same check as in the console), then printing the form for the
 // customer to sign, or Assisa's case. A different name on the bank's record waits for review.
 export default function DeskPanel({ id }: { id: string }) {
-  const { requests, session, identity, reviewName, take } = useStore()
+  const { requests, session, reviewName, take } = useStore()
+  // The ID check is recorded on the server, as the signed-in staff member.
+  const idCheck = useIdCheck(id)
   const request = requests.find((r) => r.id === id)
   if (!request) return null
   const stage = deskStage(request)
@@ -101,12 +103,14 @@ export default function DeskPanel({ id }: { id: string }) {
                       key={c.state}
                       type="button"
                       className={c.state === 'verified' ? 'primary' : 'ghost'}
-                      onClick={() => identity(request.id, c.state, c.state === 'verified' ? opaqueRef() : undefined)}
+                      disabled={idCheck.busy}
+                      onClick={() => void idCheck.check(c.state)}
                     >
                       {c.label}
                     </button>
                   ))}
                 </div>
+                {idCheck.trouble && <p className="dk-alert is-stop" role="alert">{idCheck.trouble}</p>}
               </>
             )}
           </div>

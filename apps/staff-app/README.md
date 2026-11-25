@@ -363,9 +363,29 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
 | `GET /api/requests` | The requests you may see (your branch's; a manager's: every branch's), newest first, and where they are kept (`storage`: `shared` or `memory`). |
 | `POST /api/requests` `{ request }` | Save a new request (201). The same ID twice: 409. |
 | `GET /api/requests/:id` | One request. Another branch's is "not found". |
-| `PATCH /api/requests/:id` `{ change }` | Save only the parts that changed; `null` clears an optional one. |
+| `PATCH /api/requests/:id` `{ change, was? }` | Save only the parts that changed; `null` clears an optional one. `was`: for each part, the mark of what the screen thought the server had; a part changed on another screen meanwhile answers 409 `{ stale, fields, request }` and saves nothing (the console merges and sends again). |
+| `POST /api/requests/:id/identity` `{ state }` | Record the ID check (`verified`, `not-verified` or `unavailable`) as the signed-in staff member. The server writes the result, its reference, who and when. |
 | `DELETE /api/requests/:id` | Discard a draft. Its history stays. |
-| `GET /api/requests/:id/audit` | Its history: `{ at, requestId, branch, actor: { id, name }, action, fields?, status? }`, oldest first. |
+| `GET /api/requests/:id/audit` | Its history: `{ at, requestId, branch, actor: { id, name }, action, fields?, status?, rev?, kiosk? }`, oldest first. |
+
+- **What only the server writes.** A screen can't set these, whatever it sends: the case file; the
+  revision (`rev`); who made the request (`makers`: whoever started it, recorded its ID check or
+  changed its details; none of them may approve its refund); "from the kiosk" (`channel`, `kiosk`:
+  only a form started by the kiosk's own session); the ID check's result, reference, who and when;
+  the name on each audit line (whoever is signed in), with who saved it and when. A status only moves
+  forward, so nothing that was sent or printed goes back to a draft or is discarded, and a saved
+  audit line is never changed or dropped.
+- **No lost updates.** Each save is written only if the request is still at the revision it was
+  made from (in Upstash, one script: `assisa:requests:<id>:rev`); otherwise it is redone on top of
+  what was saved meanwhile. "This case is being decided" is a lock in Upstash (`assisa:lock:…`), so
+  every copy of the server sees it; in memory without Upstash.
+- **No bank system connected.** No real bank system is wired in yet. A signed-in staff member's
+  request is then never looked into, and its refund never approved, with the pretend bank: both are
+  refused, and `GET /api/voice/status` leaves out `bank: { connected: true }`. The pretend bank is
+  only for "Try the demo" (guests, nothing stored) and practice mode (`VOICE_MOCK=1`).
+- **The kiosk's tablet** signs in to a limited session: it can start a form and save, read and look
+  into the form it started (for two hours at most), and nothing else. It never lists or opens the
+  branch's requests, approves, declines, or changes the bank's forms.
 
 - **Where they are kept.** In Upstash Redis when it is connected (the same settings as the demo's
   limits: see `.env.example` and `docs/DEPLOY_VERCEL.md`): `assisa:requests:<id>` (the request, as

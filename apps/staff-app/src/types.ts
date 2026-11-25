@@ -128,7 +128,10 @@ export type NoticeChoice = 'voice-or-text' | 'text-touch' | 'staff-assisted'
 
 export type Handoff = 'sandbox' | 'print'
 
-export type AuditEvent = { at: number; actor: string; action: string; detail?: string }
+/** One line of a request's audit trail. `by` and `saved` are written by the server when the line is
+ *  saved: who was signed in on the screen it came from ("Kiosk" for the kiosk's tablet), and when
+ *  the server received it. A screen can't set or change them. */
+export type AuditEvent = { at: number; actor: string; action: string; detail?: string; by?: string; saved?: number }
 
 /**
  * The conversation, start to finish:

@@ -6,6 +6,12 @@
 //   assisa:requests:<id>         the request, as JSON
 //   assisa:requests:index        sorted set of request ids, by when they were started
 //   assisa:requests:<id>:audit   list of history entries, oldest first; only ever appended to
+//   assisa:requests:<id>:rev     its revision: a number that goes up by one with every save
+//
+// No lost updates: every save says which revision it was made from (`expect`), and is written only if
+// the stored request is still at that revision. Two saves at once (a kiosk's save and an approval,
+// two copies of the server) can't overwrite each other: the second is told, reads again and redoes
+// its change on top (requestWrites.ts). In Upstash the check and the write are one step (a script).
 //
 // Unlike the demo's counters, a request is never quietly kept in memory when Upstash can't be
 // reached: the API answers 503, so the console knows it isn't saved and keeps it on screen to retry.
@@ -24,11 +30,21 @@ export type AuditEntry = {
   branch: string
   /** The staff member signed in on the console that made the change. */
   actor: { id: string; name: string }
-  action: 'created' | 'changed' | 'discarded'
+  action: 'created' | 'changed' | 'discarded' | 'id-checked'
   /** What changed: top-level names (`identity`, `chat`…) and form fields as `values.<key>`. */
   fields?: string[]
   status?: { from?: string; to: string }
+  /** The request's revision after this write. */
+  rev?: number
+  /** Written by the branch kiosk's own limited session (the customer, not a staff member at a desk). */
+  kiosk?: boolean
 }
+
+/** Which revision a save was made from: a number, or 'new' when there must be no such request yet. */
+export type Expect = number | 'new'
+
+/** A stored request's revision (0 for one saved before revisions were kept). */
+export const revOf = (r: Record<string, unknown> | undefined): number => (typeof r?.rev === 'number' && Number.isFinite(r.rev) ? r.rev : 0)
 
 export type RequestStore = {
   /** Where they are kept, for the console: `shared` survives restarts, `memory` doesn't. */
@@ -36,10 +52,12 @@ export type RequestStore = {
   /** The newest first, at most `limit`. */
   list(limit: number): Promise<SavedRequest[]>
   get(id: string): Promise<SavedRequest | undefined>
-  /** Save the request and add `entry` to its history, together. */
-  put(request: SavedRequest, entry: AuditEntry): Promise<void>
-  /** Remove a draft; its history stays, with `entry` added. */
-  remove(id: string, entry: AuditEntry): Promise<void>
+  /** Save the request and add `entry` to its history, together. With `expect`: only if the stored
+   *  request is still at that revision; false when someone else saved first (nothing is written).
+   *  Without it the request is saved whatever is there: for seeding and tests, never for the API. */
+  put(request: SavedRequest, entry: AuditEntry, expect?: Expect): Promise<boolean>
+  /** Remove a draft; its history stays, with `entry` added. `expect`: as for `put`. */
+  remove(id: string, entry: AuditEntry, expect?: number): Promise<boolean>
   /** Its history, oldest first. */
   history(id: string): Promise<AuditEntry[]>
 }
@@ -48,7 +66,35 @@ const PREFIX = 'assisa:requests'
 export const requestKey = (id: string) => `${PREFIX}:${id}`
 export const auditKey = (id: string) => `${PREFIX}:${id}:audit`
 export const INDEX_KEY = `${PREFIX}:index`
+export const revKey = (id: string) => `${PREFIX}:${id}:rev`
 const MAX_HISTORY = 2000 // the most history entries read back for one request
+
+// The check and the write as one step in Redis (a script runs alone: nothing else gets in between).
+// KEYS: the request, its revision, the index, its history. 1: written; 0: someone else saved first.
+/** ARGV: the revision it was made from (or 'new'), the request, its new revision, when it was started, its id, the history entry. */
+export const PUT_IF = `
+local rev = redis.call('GET', KEYS[2])
+if ARGV[1] == 'new' then
+  if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
+else
+  if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+  if (rev or '0') ~= ARGV[1] then return 0 end
+end
+redis.call('SET', KEYS[1], ARGV[2])
+redis.call('SET', KEYS[2], ARGV[3])
+redis.call('ZADD', KEYS[3], ARGV[4], ARGV[5])
+redis.call('RPUSH', KEYS[4], ARGV[6])
+return 1`
+/** ARGV: the revision it was made from, its id, the history entry. */
+export const REMOVE_IF = `
+local rev = redis.call('GET', KEYS[2])
+if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+if (rev or '0') ~= ARGV[1] then return 0 end
+redis.call('DEL', KEYS[1])
+redis.call('DEL', KEYS[2])
+redis.call('ZREM', KEYS[3], ARGV[2])
+redis.call('RPUSH', KEYS[4], ARGV[3])
+return 1`
 
 /** Kept in this server's memory (lost on restart). `examples`: synthetic requests to start with. */
 export function memoryRequestStore(examples: SavedRequest[] = []): RequestStore {
@@ -69,13 +115,20 @@ export function memoryRequestStore(examples: SavedRequest[] = []): RequestStore 
       const r = requests.get(id)
       return r && copy(r)
     },
-    async put(request, entry) {
+    // One step each (nothing is awaited between the check and the write).
+    async put(request, entry, expect) {
+      const now = requests.get(request.id)
+      if (expect !== undefined && (expect === 'new' ? !!now : !now || revOf(now) !== expect)) return false
       requests.set(request.id, copy(request))
       append(copy(entry))
+      return true
     },
-    async remove(id, entry) {
+    async remove(id, entry, expect) {
+      const now = requests.get(id)
+      if (expect !== undefined && (!now || revOf(now) !== expect)) return false
       requests.delete(id)
       append(copy(entry))
+      return true
     },
     async history(id) {
       return copy((audits.get(id) ?? []).slice(0, MAX_HISTORY))
@@ -97,7 +150,7 @@ export function upstashRequestStore(url: string, token: string): RequestStore {
       })
     // A slow connection can miss once (the first answer can take seconds): try again before giving up,
     // unless the call adds to the history (a second try could add the same line twice).
-    const repeatable = !commands.some((c) => c[0] === 'RPUSH')
+    const repeatable = !commands.some((c) => c[0] === 'RPUSH' || c[0] === 'EVAL')
     const response = await send().catch((e: unknown) => (repeatable ? send() : Promise.reject(e)))
     if (!response.ok) throw new Error(`Upstash status ${response.status}`)
     const out = (await response.json()) as { result?: unknown; error?: string }[]
@@ -125,7 +178,12 @@ export function upstashRequestStore(url: string, token: string): RequestStore {
       const [row] = await call([['GET', requestKey(id)]])
       return parse<SavedRequest>(row)
     },
-    async put(request, entry) {
+    async put(request, entry, expect) {
+      if (expect !== undefined) {
+        const keys = [requestKey(request.id), revKey(request.id), INDEX_KEY, auditKey(request.id)]
+        const [wrote] = await call([['EVAL', PUT_IF, String(keys.length), ...keys, String(expect), JSON.stringify(request), String(revOf(request)), String(request.createdAt), request.id, JSON.stringify(entry)]])
+        return Number(wrote) === 1
+      }
       await call(
         [
           ['SET', requestKey(request.id), JSON.stringify(request)],
@@ -134,8 +192,14 @@ export function upstashRequestStore(url: string, token: string): RequestStore {
         ],
         'multi-exec',
       )
+      return true
     },
-    async remove(id, entry) {
+    async remove(id, entry, expect) {
+      if (expect !== undefined) {
+        const keys = [requestKey(id), revKey(id), INDEX_KEY, auditKey(id)]
+        const [wrote] = await call([['EVAL', REMOVE_IF, String(keys.length), ...keys, String(expect), id, JSON.stringify(entry)]])
+        return Number(wrote) === 1
+      }
       await call(
         [
           ['DEL', requestKey(id)],
@@ -144,6 +208,7 @@ export function upstashRequestStore(url: string, token: string): RequestStore {
         ],
         'multi-exec',
       )
+      return true
     },
     async history(id) {
       const [rows] = await call([['LRANGE', auditKey(id), '0', String(MAX_HISTORY - 1)]])

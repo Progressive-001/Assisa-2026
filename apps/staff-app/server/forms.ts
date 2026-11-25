@@ -33,7 +33,7 @@ import type { FormRecord, FormStore } from './formStore.ts'
 import { MAX_UPLOAD, readForm, uploadsFrom } from './formReader.ts'
 import { visitorKey } from './guestLimits.ts'
 import { json, readBody } from './http.ts'
-import type { Access } from './requests.ts'
+import { KIOSK_ONLY, type Access } from './requests.ts'
 
 export const READS_PER_DAY = 20
 export const PIDGIN_PER_DAY = 60
@@ -76,6 +76,10 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
   const pageNo = Number(route[3])
   const method = req.method ?? 'GET'
   const { store } = deps
+  // The kiosk's limited session reads the published forms (to offer them) and their pages; it never
+  // uploads, edits, publishes, retires or removes a form, or sees one still being set up.
+  const kiosk = access.kiosk !== undefined
+  if (kiosk && (method !== 'GET' || (step && step !== 'pages'))) return json(res, 403, { error: KIOSK_ONLY })
 
   const body = async (limit: number): Promise<unknown> => {
     if (Number(req.headers['content-length']) > limit) throw new BadInput(413, 'The form is too large. Upload a smaller PDF, or photos of the pages.')
@@ -91,7 +95,8 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
   try {
     if (!id) {
       if (method !== 'GET') return json(res, 405, { error: 'GET only' })
-      return json(res, 200, { forms: await store.list(), storage: store.kind })
+      const forms = await store.list()
+      return json(res, 200, { forms: kiosk ? forms.filter((f) => f.status === 'published') : forms, storage: store.kind })
     }
 
     if (id === 'read' && !step) {
@@ -161,7 +166,7 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
     }
 
     const record = await store.get(id)
-    if (!record) return json(res, 404, { error: 'No such form' })
+    if (!record || (kiosk && record.status !== 'published')) return json(res, 404, { error: 'No such form' })
 
     if (step === 'pages') {
       if (method !== 'GET') return json(res, 405, { error: 'GET only' })

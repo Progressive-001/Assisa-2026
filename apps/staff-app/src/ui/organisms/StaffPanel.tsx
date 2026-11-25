@@ -1,7 +1,8 @@
 import { SAMPLES } from '../../data/workflow'
 import { formOf, isComplaint } from '../../data/forms'
 import { awaitingCustomer } from '../../features/assistant/agent'
-import { blockers, needsCheck, opaqueRef } from '../../features/request/fields'
+import { blockers, needsCheck } from '../../features/request/fields'
+import { useIdCheck } from '../../features/request/useIdCheck'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
 import BankForm from './BankForm'
@@ -17,7 +18,9 @@ import { PinnedDecision } from '../molecules/decisionFlow'
 
 // The staff side: run the identity check, watch the form fill in, correct anything, send.
 export default function StaffPanel({ request }: { request: AssistedRequest }) {
-  const { identity, reviewName, setValue, resume, readBack, converse, discard, demoAnswers, setDemoAnswer } = useStore()
+  const { reviewName, setValue, resume, readBack, converse, discard, demoAnswers, setDemoAnswer } = useStore()
+  // The ID check is recorded on the server, as the signed-in staff member.
+  const idCheck = useIdCheck(request.id)
   const form = formOf(request)
   const fields = form.fields.filter((f) => f.key !== 'description')
   const { missing, unsure } = blockers(request)
@@ -71,12 +74,14 @@ export default function StaffPanel({ request }: { request: AssistedRequest }) {
                 key={r.state}
                 type="button"
                 className={r.state === 'verified' ? 'primary' : 'ghost'}
-                onClick={() => identity(request.id, r.state, r.state === 'verified' ? opaqueRef() : undefined)}
+                disabled={idCheck.busy}
+                onClick={() => void idCheck.check(r.state)}
               >
                 {r.label}
               </button>
             ))}
           </div>
+          {idCheck.trouble && <p className="sp-line sp-check" role="alert">{idCheck.trouble}</p>}
         </section>
       ) : request.identity.state !== 'not-checked' && (
         <p className="sp-line">
