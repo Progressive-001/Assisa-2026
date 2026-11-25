@@ -825,8 +825,9 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           {demo && <DemoClock messagesLeft={run.messagesLeft} started={!!run.startedAt && !run.finished} />}
           <span className="kb-right">
             {stage === 'welcome' && <Now />}
-            {/* Everything that is not the conversation is behind the three dots: the language, the
-                sound, her voice, and starting over. The bar is then two facts a visitor can read in
+            {/* Everything that is not the conversation is behind the three dots: the sound, the
+                language, a staff member, and starting over (never how she is set up: that is the
+                staff's, in the console). The bar is then two facts a visitor can read in
                 one glance — what this is, and how many demos are left — and one place to go. */}
             {stage !== 'welcome' && (
               <KioskMenu
@@ -834,6 +835,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
                 sound={sound}
                 sure={sure}
                 onLang={demo ? undefined : (l) => { setLang(l); setPoint(null) }}
+                onHelp={!demo && (stage === 'thread' || stage === 'staff') ? () => setHelping(true) : undefined}
                 onStartOver={stage === 'thread' ? startOver : undefined}
               />
             )}
@@ -896,7 +898,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
         )}
 
         {/* Who is attending to them: the conversation is already hidden (it has their details). */}
-        {stage === 'staff' && !away && (
+        {stage === 'staff' && !away && !helping && (
           <div className="kb-body">
             <div className="kb-thread">
               <div className="kb-stream" ref={stream}>

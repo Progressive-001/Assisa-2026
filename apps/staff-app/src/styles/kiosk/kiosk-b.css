@@ -1385,28 +1385,6 @@ button.kb-me:hover .kb-chg {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.kb-set-go {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex: none;
-  padding: 5px 6px 5px 9px;
-  border-radius: 99px;
-  background: var(--cust-surface);
-  font-size: 12.5px;
-  color: var(--cust-text-secondary);
-}
-.kb-set-go svg {
-  width: 15px;
-  height: 15px;
-  opacity: 0.65;
-}
-.kb-set:hover .kb-set-go,
-.kb-set:focus-visible .kb-set-go {
-  background: #fff;
-  color: var(--cust-text);
-  box-shadow: 0 0 0 1px var(--cust-border);
-}
 /* The sound: a switch, because it is one. */
 .kb-switch {
   flex: none;
