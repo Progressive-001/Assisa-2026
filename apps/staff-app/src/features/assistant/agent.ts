@@ -16,7 +16,7 @@ import { display, needsCheck, withCorrection } from '../request/fields'
 import { formatDate } from '../../lib/format'
 import { isGuest } from '../guest/guest'
 import type { Heard } from '../voice/focus/turn'
-import { amountIn, complaintTypeIn, date, declines, digitWords, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
+import { amountIn, complaintTypeIn, date, dayWithin, declines, digitWords, emailNumberWords, impossibleDate, otherService, outcomeUnclear, redact, understand, vagueDay, type Guess, type Understanding, type VagueDay } from './understand'
 import type { Interpretation } from './interpret'
 
 import { doubts, freeText, hedged, hint, isStall, LOST, nameFrom, norm, OPTION_WORDS, plainYes, present, toCustomer, UNSURE, parseAnswer, sayValue, spellEmail, wantsChange, yesNo, type Values, type ValueUpdate } from './answers'
@@ -247,6 +247,9 @@ function checkQuestion(def: FieldDef, v: FieldValue) {
     return L.spellEmailCheck({ spelled: spellEmail(v.value) })
   }
   if (def.kind === 'date') return v.heard ? L.dateHeardCheck({ heard: v.heard, date: formatDate(v.value) }) : L.dateCheck({ date: formatDate(v.value) })
+  // An amount said in words, or in a short form that could be read two ways ("twelve five"): her
+  // reading beside their own words, "Do you mean ₦12,500?". (Digits said as digits need no echo.)
+  if (def.kind === 'money' && v.heard && v.heard.replace(/\D/g, '') !== v.value) return L.amountHeardCheck({ heard: v.heard, amount: display(def, v) })
   if (def.key === 'complaintType') return L.means[v.value] ? L.meansCheck({ means: L.means[v.value] }) : L.aboutCheck({ what: v.value.toLowerCase() })
   if (def.kind === 'choice') return L.choiceCheck({ value: v.value })
   if (def.spoken === 'masked') return L.endsInCheck({ label: def.label.toLowerCase(), digits: v.value.replace(/\D/g, '').slice(-4) })
@@ -473,12 +476,28 @@ function acknowledge(g: Understanding, values: Values) {
  *  checked with the customer before it counts. */
 function ruleEvidence(def: FieldDef, said: string, value: string): number {
   if (def.kind === 'date') return date(said)?.confidence ?? 1
+  // An amount that could be read two ways ("twelve five", "one million two") is asked about first.
+  if (def.kind === 'money') return amountIn(said, true)?.confidence ?? 1
   if (def.kind === 'email') return emailNumberWords(said) ? UNCONFIRMED : 1
   if (def.key === 'complaintType') {
     if (said.trim().replace(/[.!]+$/, '').toLowerCase() === value.toLowerCase()) return 1
     return complaintTypeIn(said)?.value === value ? 1 : UNCONFIRMED
   }
   return 1
+}
+
+/** "Which day last week was it?", in the conversation's language. */
+const whichDay = (period: VagueDay) => (period === 'last-week' ? L.dateWhichDayLastWeek : period === 'last-month' ? L.dateWhichDayLastMonth : L.dateWhichDay)
+
+/** The answer to "Which day last week was it?" (her last line, in any language): the day it names
+ *  within that week or month. Nothing if she asked something else, or the answer names its own date. */
+function dayAskedWithin(request: AssistedRequest, text: string): Guess | undefined {
+  const asked = request.chat.findLast((m) => m.from === 'assistant')?.text
+  if (!asked) return undefined
+  const period = (['last-week', 'last-month'] as const).find((p) =>
+    LANGUAGES.some((l) => asked === (p === 'last-week' ? linesFor(l).dateWhichDayLastWeek : linesFor(l).dateWhichDayLastMonth)),
+  )
+  return period && dayWithin(period, text)
 }
 
 /** What `redact` calls a PIN, an OTP, a card's security code or a password. */
@@ -695,7 +714,7 @@ function plainAmount(text: string) {
   const numberish = words.filter((w) => /^\d/.test(w) || NUMBER_WORDS.has(w)).length
   return words.length > 0 && numberish / words.length >= 0.6
 }
-const NUMBER_WORDS = new Set('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety and it is was'.split(' '))
+const NUMBER_WORDS = new Set('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety and it is was point half na'.split(' '))
 
 function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | undefined, how: How): Turn {
   const clean = redact(raw)
@@ -995,8 +1014,11 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       }
       // The answer to this question: the AI's checked value, or the rules' own reading (unless the
       // AI is sure the message is something else, like a correction or a story).
-      const fromAI = read?.values.get(def.key)
-      const whole = fromAI ?? (read && read.intent !== 'answer' && read.intent !== 'yes' && read.intent !== 'no' ? undefined : parseAnswer(def, text))
+      // She has just asked "Which day last week was it?": a bare "Tuesday" is last week's Tuesday,
+      // not the latest one (so nobody's reading of the word alone is used).
+      const within = def.kind === 'date' && asking.mode === 'ask' ? dayAskedWithin(request, text) : undefined
+      const fromAI = within ? undefined : read?.values.get(def.key)
+      const whole = within?.value ?? fromAI ?? (read && read.intent !== 'answer' && read.intent !== 'yes' && read.intent !== 'no' ? undefined : parseAnswer(def, text))
       // Corrections come first: the customer may be putting an earlier detail right, whatever was
       // asked. (If they answered this question too, details never given are noted with the answer.)
       const fix = fixFor(def.key, !whole)
@@ -1106,6 +1128,18 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
             const next = nextStep(merge(request.values, skipped))
             return { ...base, values: skipped, say: [...pre, L.staffAddsMissing, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
           }
+          if (def.kind === 'date' && tries <= 2) {
+            // A day the calendar doesn't have ("31 February"): said kindly, and asked again. It is
+            // never rolled over to the next real day (it used to become 3 March on the form).
+            const noSuchDay = impossibleDate(own)
+            if (noSuchDay) {
+              return { ...base, say: [...pre, `${L.dateNotReal({ heard: noSuchDay })} ${worded(def).simpler ?? worded(def).question ?? L.dateWhichDay}`], phase: 'ask', asking: { ...asking, tries } }
+            }
+            // "Last week", "last month", "a few days ago": a week or a month is not a day, and she
+            // does not choose one for them. She asks which day.
+            const vague = vagueDay(own)
+            if (vague) return { ...base, say: [...pre, whichDay(vague)], phase: 'ask', asking: { ...asking, tries } }
+          }
           // "Not sure" / "I don't know" for a detail the form needs: help, don't pretend it was noted.
           if (UNSURE.test(t) && !aiReply) {
             return { ...base, say: [...pre, L.thatsOkayUnsure({ question: worded(def).simpler ?? worded(def).question ?? '' }).replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
@@ -1131,10 +1165,17 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
               : def.options ? L.troubleTap : L.troubleType
           return { ...base, say: [...pre, again.replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
         }
-        const evidence = fromAI && direct === fromAI ? (read?.evidence.get(def.key) ?? UNCONFIRMED) : ruleEvidence(def, own, direct)
+        const evidence = within && direct === within.value ? within.confidence : fromAI && direct === fromAI ? (read?.evidence.get(def.key) ?? UNCONFIRMED) : ruleEvidence(def, own, direct)
         if (evidence < LOW_CONFIDENCE) {
-          // Only the AI reads it this way: ask the customer before it counts.
-          const v: FieldValue = { value: direct, source: 'ai-inferred', confidence: evidence, heard: read?.heard.get(def.key) ?? date(own)?.heard ?? own, at: 0 }
+          // Only the AI reads it this way, or the words could be read two ways: ask the customer
+          // before it counts, with their own words beside her reading of them.
+          const heard =
+            (within && direct === within.value ? within.heard : undefined) ??
+            (def.kind === 'money' ? amountIn(own, true)?.heard : undefined) ??
+            read?.heard.get(def.key) ??
+            date(own)?.heard ??
+            own
+          const v: FieldValue = { value: direct, source: 'ai-inferred', confidence: evidence, heard, at: 0 }
           return { ...base, values: [{ key: def.key, value: v }], say: [...pre, checkQuestion(def, v)], phase: 'ask', asking: { ...asking, mode: 'check', tries: 0 } }
         }
         // Written one letter to a box on the form, and too long for its boxes: ask for a shorter one

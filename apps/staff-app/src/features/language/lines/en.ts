@@ -122,6 +122,14 @@ export const EN = {
   spellEmailCheck: (v: { spelled: string }) => `Just to be sure, let me spell your email back: ${v.spelled}. Is that right?`,
   dateHeardCheck: (v: { heard: string; date: string }) => `Just to be sure, you said “${v.heard}”. Do you mean ${v.date}?`,
   dateCheck: (v: { date: string }) => `Just to be sure, was it on ${v.date}?`,
+  /** A date the calendar doesn't have ("31 February"); the question follows it. */
+  dateNotReal: (v: { heard: string }) => `Sorry, there is no ${v.heard} on the calendar.`,
+  /** "Last week", "last month", "a few days ago": a week is not a day, so she asks which one. */
+  dateWhichDayLastWeek: 'Which day last week was it?',
+  dateWhichDayLastMonth: 'What date last month was it?',
+  dateWhichDay: 'Which day was it? Your best guess is fine.',
+  /** An amount that could be read two ways ("twelve five"): asked, never guessed. */
+  amountHeardCheck: (v: { heard: string; amount: string }) => `Just to be sure, you said “${v.heard}”. Do you mean ${v.amount}?`,
   meansCheck: (v: { means: string }) => `Just to make sure I understand: ${v.means} Is that right?`,
   aboutCheck: (v: { what: string }) => `Just to be sure, is this about ${v.what}?`,
   choiceCheck: (v: { value: string }) => `Just to be sure, did you mean “${v.value}”?`,
