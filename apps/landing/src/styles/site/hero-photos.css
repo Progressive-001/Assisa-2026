@@ -51,6 +51,38 @@
 .hp-card[data-video="on"] video {
   opacity: 1;
 }
+/* A little of the scene, written on the picture before it plays: the same lettering as the notes
+   inside the stories. It sizes with the card, and the video covers it */
+.hp-card {
+  container-type: inline-size;
+}
+.hp-tag {
+  position: absolute;
+  left: 4%;
+  bottom: 6%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 80%;
+  padding: 9px 14px 10px;
+  border-radius: 8px;
+  background: rgb(14 16 18 / 0.84);
+}
+.hp-tag b {
+  font-size: clamp(14px, 1.9cqw, 17px);
+  font-weight: 700;
+  line-height: 1.15;
+  color: #fff;
+}
+.hp-tag i {
+  font-family: var(--font-mono);
+  font-size: clamp(9px, 1.08cqw, 10.5px);
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(240 255 106);
+}
 /* While the photo loads, a soft band of light sweeps across the blurred preview (YouTube-style) */
 .hp-shine {
   position: absolute;

@@ -20,7 +20,7 @@ import { HERO_PHOTO_BASE, HERO_PHOTO_WIDTHS, HERO_PHOTOS } from '../../data/hero
 export const HERO_PHOTO_SIZES = '(max-width: 980px) 92vw, (min-width: 1712px) 840px, 52vw'
 
 /** A card: its picture, and the video (file name, its title, its length) that plays over it. */
-type Shot = { key: string; title: string; line: string; alt: string; film?: boolean; video: string; name: string; seconds: number }
+type Shot = { key: string; title: string; line: string; alt: string; film?: boolean; video: string; name: string; seconds: number; tag?: { name: string; note: string } }
 
 const SHOTS: Shot[] = [
   {
@@ -31,6 +31,8 @@ const SHOTS: Shot[] = [
     video: 'branch-story',
     name: 'In the branch too',
     seconds: 50,
+    // The story's own first picture has a note like this drawn into it; the photo gets one here.
+    tag: { name: 'Ikoyi branch', note: '3 Assisa stations · beside the form counter' },
   },
   {
     key: 'film',
@@ -136,7 +138,13 @@ export default function HeroPhotos() {
                 />
               </picture>
             )}
-            {/* preload="none": nothing is fetched until play is pressed. */}
+            {s.tag && (
+              <span className="hp-tag">
+                <b>{s.tag.name}</b>
+                <i>{s.tag.note}</i>
+              </span>
+            )}
+            {/* preload="none": nothing is fetched until play is pressed. The video covers the note. */}
             <video
               ref={(v) => { videos.current[s.key] = v }}
               src={videoSrc(s.video)}
