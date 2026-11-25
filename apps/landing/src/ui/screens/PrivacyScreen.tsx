@@ -10,7 +10,7 @@ import { usePageTitle } from '../../app/router'
 // (server/understand.ts, server/voiceProxy.ts), the counts (server/demoStats.ts) and the feedback
 // (server/feedbackStore.ts). Change this page when any of those change.
 
-const UPDATED = { iso: '2026-11-07', label: '7 November 2026' }
+const UPDATED = { iso: '2026-11-25', label: '25 November 2026' }
 
 const GLANCE = [
   { key: 'forms', label: 'Forms', title: 'Used only to reply to you', body: 'Emailed to our team. Not saved in a database, and never sold.' },
@@ -30,6 +30,18 @@ const PROVIDERS = [
 type Part = { id: string; kicker: string; title: string; body: ReactNode }
 
 const PARTS: Part[] = [
+  {
+    id: 'who',
+    kicker: 'Who we are',
+    title: 'Who is responsible for your details',
+    body: (
+      <p>
+        This website and the demo are run by Assisa Technologies Limited, a company registered in Nigeria with the Corporate Affairs
+        Commission (RC 10018844). On this page, “we”, “us” and “Assisa” mean that company. It decides how the details described here are
+        used, and it is responsible for them.
+      </p>
+    ),
+  },
   {
     id: 'forms',
     kicker: 'Contact forms',
