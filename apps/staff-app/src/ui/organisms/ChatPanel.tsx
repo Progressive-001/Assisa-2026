@@ -22,6 +22,7 @@ import { pointAt, type PointAt } from '../../features/assistant/pointAt'
 import PointTag from '../atoms/PointTag'
 import { heardAgain, noMisses, onMiss, type Miss } from '../../features/voice/missed'
 import { restDue } from '../../features/voice/rest'
+import { troubleSaid } from '../../features/voice/trouble'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
 import TurnLine, { type LiveState } from '../atoms/TurnLine'
@@ -904,7 +905,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
       {footer ? <footer className="chat-foot is-custom">{footer}</footer> : (
       <footer className="chat-foot">
         {/* A blocked microphone is the small mark beside the box (below), not a red line. */}
-        {voice.error && !micBlocked && <p className="chat-error" role="alert">{/^Sorry, I didn’t catch that/.test(voice.error) ? T.voiceNotCaught : voice.error}</p>}
+        {voice.error && !micBlocked && <p className="chat-error" role="alert">{troubleSaid(voice.error, T)}</p>}
         {help}
         {waiting && replies.length > 0 && (
           <div className={`replies${repliesLit ? ' is-pointed' : ''}`} role="group" aria-label="Quick answers">
@@ -956,7 +957,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
             autoComplete="off"
             value={text}
             disabled={!waiting}
-            placeholder={waiting ? (isKiosk() && isGuest() ? T.demoTypeHint : typingLabel) : herTurn ? T.liveHerTurn : locked ? 'The demo has ended' : 'Waiting for the staff member…'}
+            placeholder={waiting ? (isKiosk() && isGuest() ? T.demoTypeHint : typingLabel) : herTurn ? T.liveHerTurn : locked ? T.demoEnded : isKiosk() ? T.liveWaiting : 'Waiting for the staff member…'}
             onChange={(e) => {
               setText(e.target.value)
               unpoint('input')

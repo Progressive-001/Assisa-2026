@@ -767,6 +767,11 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
   const pre = secret && !saidNeverNeeded(request) ? [L.secretNeverNeeded] : clean.kinds.some((k) => k !== SECRET_KIND) ? [L.sensitive] : []
   const t = norm(text)
   const turnNo = request.chat.length
+  // At the kiosk nobody is beside the customer: she never offers a staff member "to fill it in".
+  // What she can't read is left for the staff at the desk, who go through the form afterwards.
+  const kiosk = request.channel === 'kiosk'
+  const troubleTap = kiosk ? L.kioskTroubleTap : L.troubleTap
+  const staffAddsMissing = kiosk ? L.kioskStaffAddsMissing : L.staffAddsMissing
   // Everything below asks, checks and reads back the details of this request's own form.
   const form = formOf(request)
   const complaint = isComplaint(form)
@@ -870,7 +875,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
     const side = pickSide(L, request.values, form, clash, text, read?.values)
     if (!side) {
       const tries = (asking.tries ?? 0) + 1
-      const again = aiReply && tries < 3 ? replyThen(clashQuestion(L, request.values, clash)) : tries >= 2 ? L.troubleTap : L.clashAgain
+      const again = aiReply && tries < 3 ? replyThen(clashQuestion(L, request.values, clash)) : tries >= 2 ? troubleTap : L.clashAgain
       return { say: [...pre, again], phase: 'ask', asking: { ...asking, key: clash.key, clash: clash.with, tries } }
     }
     // Another answer named in full ("Transfer not received") or said plainly ("it never reached
@@ -976,7 +981,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       // another service ("update my details").
       const fix = fixFor(undefined, false)
       const other = fix ? undefined : read ? read.other : otherService(text)
-      if (other) return { ...base, ...offerOther(other, request.values, form) }
+      if (other) return { ...base, ...offerOther(other, request.values, form, kiosk) }
       // Take out "my name is …" and the like first: only what's left can be their story.
       const stated = statedDetails(text, form)
       const story = read?.story ?? withoutStatements(text, stated)
@@ -1044,7 +1049,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         if (!detail && (asking.tries ?? 0) < 1) return { ...base, say: [...pre, L.whichWriteInAgain({ label: def.label.toLowerCase() })], phase: 'ask', asking: { ...asking, tries: 1 } }
         const updates: ValueUpdate[] = detail ? [{ key: def.key, value: { value: `${asking.detail}: ${detail}`, source: 'customer', heard: text.trim().slice(0, 300) } }] : []
         const next = nextStep(merge(request.values, updates))
-        const said = detail ? L.notedWriteIn({ detail }) : L.staffWritesIn
+        const said = detail ? L.notedWriteIn({ detail }) : kiosk ? L.kioskStaffWritesIn : L.staffWritesIn
         return { ...base, values: updates, say: [...pre, said, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
       }
       // The answer to this question: the AI's checked value, or the rules' own reading (unless the
@@ -1059,7 +1064,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       const fix = fixFor(def.key, !whole)
       // Another service only when it isn't a correction.
       const other = fix ? undefined : read ? read.other : def.key === 'complaintType' ? otherService(text) : undefined
-      if (other) return { ...base, ...offerOther(other, request.values, form) }
+      if (other) return { ...base, ...offerOther(other, request.values, form, kiosk) }
       // With a correction in the message, only the part before it can answer this question:
       // "123 Main Street. Also, my phone number is wrong." → the address is "123 Main Street".
       // Only a real answer counts: talk about the mistake ("Oh, I think there's a mistake.") is not
@@ -1136,7 +1141,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         // "So I think it is something else" is a plain answer, even with the unclear part before it.
         // Asked once already: don't repeat the same question; offer the buttons and the staff member.
         if (def.key === 'complaintType' && outcomeUnclear(text) && !OPTION_WORDS['Something else'].test(t)) {
-          if (asking.tries) return { ...base, say: [...pre, L.troubleTap], phase: 'ask', asking: { ...asking, tries: asking.tries + 1 } }
+          if (asking.tries) return { ...base, say: [...pre, troubleTap], phase: 'ask', asking: { ...asking, tries: asking.tries + 1 } }
           return { ...base, say: [...pre, L.clarifyOutcome], phase: 'ask', asking: { ...asking, tries: 1 } }
         }
         if (def.key === 'complaintType' && outcomeUnclear(text)) {
@@ -1161,7 +1166,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           if (!complaint && def.required && asking.mode === 'ask' && /\b(?:don'?t|do not|dont|no)\s+(?:have|get|know)\b|\bhaven'?t got\b/.test(t)) {
             const skipped: ValueUpdate[] = [{ key: def.key, value: { value: '', source: 'customer', skipped: true, heard: text.trim().slice(0, 300) } }]
             const next = nextStep(merge(request.values, skipped))
-            return { ...base, values: skipped, say: [...pre, L.staffAddsMissing, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+            return { ...base, values: skipped, say: [...pre, staffAddsMissing, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
           }
           if (def.kind === 'date' && tries <= 2) {
             // A day the calendar doesn't have ("31 February"): said kindly, and asked again. It is
@@ -1177,7 +1182,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           }
           // "Not sure" / "I don't know" for a detail the form needs: help, don't pretend it was noted.
           if (UNSURE.test(t) && !aiReply) {
-            return { ...base, say: [...pre, L.thatsOkayUnsure({ question: worded(def).simpler ?? worded(def).question ?? '' }).replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
+            return { ...base, say: [...pre, L.thatsOkayUnsure({ question: worded(def).simpler ?? worded(def).question ?? '', kiosk }).replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
           }
           // Something off-script (a question, "why do you need that?", an aside): the AI's checked reply.
           if (aiReply && tries <= 3) return { ...base, say: [...pre, replyThen(worded(def).simpler ?? worded(def).question ?? '')], phase: 'ask', asking: { ...asking, tries } }
@@ -1192,12 +1197,14 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           if (tries > 2) {
             const skipped: ValueUpdate[] = [{ key: def.key, value: { value: '', source: 'customer', skipped: true, heard: text.trim().slice(0, 300) } }]
             const next = nextStep(merge(request.values, skipped))
-            return { ...base, values: skipped, say: [...pre, def.options ? L.troubleTap : L.staffAddsMissing, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+            // (At the kiosk the question's answers are no longer on the screen once she has moved
+            // on, so she doesn't say to tap one of them.)
+            return { ...base, values: skipped, say: [...pre, kiosk ? staffAddsMissing : def.options ? L.troubleTap : L.staffAddsMissing, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
           }
           const again =
             tries === 1 || lost
               ? `${lost ? L.putAnotherWay : L.didntGetThat} ${worded(def).simpler ?? worded(def).question ?? ''} ${worded(def).askFor ? '' : hint(def)}`
-              : def.options ? L.troubleTap : L.troubleType
+              : def.options ? troubleTap : kiosk ? L.kioskTroubleType : L.troubleType
           return { ...base, say: [...pre, again.replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
         }
         const evidence = within && direct === within.value ? within.confidence : fromAI && direct === fromAI ? (read?.evidence.get(def.key) ?? UNCONFIRMED) : ruleEvidence(def, own, direct)
@@ -1229,7 +1236,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         updates.push({ key: def.key, value: { value: direct, source: 'customer', heard: own.trim().slice(0, 300) } })
         said =
           direct === 'Not sure' ? L.markNotKnown
-          : tooLong ? L.staffShortens
+          : tooLong ? (kiosk ? L.kioskStaffShortens : L.staffShortens)
           : echo(def, direct, turnNo, form)
       }
 
@@ -1290,7 +1297,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         return { ...base, say: [...pre, L.tellInOwnWords], phase: 'story' }
       }
       if (answer === 'no' || /that'?s all|nothing/.test(t)) {
-        return { ...base, say: [...pre, L.staffHelpsOther({ to: to(request.values) })], phase: 'closed' }
+        return { ...base, say: [...pre, (kiosk ? L.kioskStaffHelpsOther : L.staffHelpsOther)({ to: to(request.values) })], phase: 'closed' }
       }
       const carryOn = complaint ? L.haveComplaint : L.carryOnForm({ form: formTitle(form) })
       return { ...base, say: [...pre, aiReply ? replyThen(carryOn) : `${carryOn} ${L.sayYesOrNo}`], phase: 'other' }
@@ -1492,11 +1499,11 @@ export const awaitingCustomer = (phase: Phase) => ['greet', 'name', 'identity', 
 export const micAllowed = (phase: Phase) => awaitingCustomer(phase) && phase !== 'identity'
 
 /** The customer wants something this form doesn't cover: say so kindly, and offer to carry on. */
-function offerOther(label: string, values: Values, form: Workflow): Pick<Turn, 'say' | 'phase' | 'otherService' | 'asking'> {
+function offerOther(label: string, values: Values, form: Workflow, kiosk = false): Pick<Turn, 'say' | 'phase' | 'otherService' | 'asking'> {
   if (!isComplaint(form)) {
     return {
       say: [
-        L.otherForm({ what: label, to: to(values), form: formTitle(form) }),
+        L.otherForm({ what: label, to: to(values), form: formTitle(form), kiosk }),
         L.carryOnForm({ form: formTitle(form) }),
       ],
       phase: 'other',
@@ -1506,7 +1513,7 @@ function offerOther(label: string, values: Values, form: Workflow): Pick<Turn, '
   }
   return {
     say: [
-      L.otherComplaint({ what: label, to: to(values) }),
+      L.otherComplaint({ what: label, to: to(values), kiosk }),
       L.alsoComplaint,
     ],
     phase: 'other',

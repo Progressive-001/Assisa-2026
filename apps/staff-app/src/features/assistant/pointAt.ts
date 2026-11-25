@@ -21,6 +21,7 @@ const POINTS: [keyof Lines, PointAt[]][] = [
   ['cantHear', ['input']],
   ['unclearOffer', ['input']],
   ['troubleType', ['input']],
+  ['kioskTroubleType', ['input']],
   ['misheardPhone', ['input']],
   ['nameCheck', ['input']],
   ['spellName', ['input']],
@@ -32,6 +33,7 @@ const POINTS: [keyof Lines, PointAt[]][] = [
   ['spellBack', ['input']],
   // The answers to tap.
   ['troubleTap', ['replies']],
+  ['kioskTroubleTap', ['replies']],
   ['clashAgain', ['replies']],
   ['whichToCorrectHow', ['replies']],
   ['clarifyOutcome', ['replies']],

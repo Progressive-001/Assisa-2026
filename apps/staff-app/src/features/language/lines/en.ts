@@ -101,7 +101,8 @@ export const EN = {
   thanks: 'Thank you.',
   okay: 'Okay.',
   thatsOkay: 'That’s okay.',
-  thatsOkayUnsure: (v: { question: string }) => `That’s okay. ${v.question} If you don’t know it, the staff member can help you find it.`,
+  /** `kiosk`: nobody is beside the customer there; the staff are at the desk, afterwards. */
+  thatsOkayUnsure: (v: { question: string; kiosk?: boolean }) => `That’s okay. ${v.question} If you don’t know it, ${v.kiosk ? 'the staff at the desk' : 'the staff member'} can help you find it.`,
   didntGetThat: 'Sorry, I didn’t quite get that.',
   putAnotherWay: 'Of course, let me put it another way.',
   troubleTap: 'I’m sorry, I’m having trouble with this one. You can tap one of the answers below, or the staff member can fill it in for you.',
@@ -295,6 +296,9 @@ export const EN = {
   bubbleUnderstanding: 'Understanding…',
   micBlockedHelp: 'The microphone is blocked on this device. Allow it in the browser, or type your answers.',
   voiceNotCaught: 'Sorry, I didn’t catch that. Please try again, or type.',
+  /** Listening can't work just now, or isn't ready yet: shown under the conversation (features/voice/trouble.ts). */
+  voiceCouldntHear: 'I couldn’t hear that just now. Tap the microphone to try again, or type your answer.',
+  voiceGettingReady: 'Listening is getting ready. Please type for now, or try the microphone again in a moment.',
   // At the kiosk, on the read-back card: private details are masked on a public screen, and the
   // customer can ask to see them for a short time (features/kiosk/reveal.ts).
   cardShowDetails: 'Show my details',
@@ -313,8 +317,10 @@ export const EN = {
   readAgainStaffChanged: 'The staff member changed a detail, so let me read it back again.',
 
   // ── Something else ──────────────────────────────────────────────────
-  otherForm: (v: { what: string; to: string; form: string }) => `I understand you’d like to ${v.what}${v.to}. I can only help with the ${v.form} here, but the staff member will help you with that.`,
-  otherComplaint: (v: { what: string; to: string }) => `I understand you’d like to ${v.what}${v.to}. I can only help with transaction complaints for now, but the staff member will help you with that.`,
+  otherForm: (v: { what: string; to: string; form: string; kiosk?: boolean }) =>
+    `I understand you’d like to ${v.what}${v.to}. I can only help with the ${v.form} here, but ${v.kiosk ? 'the staff at the desk' : 'the staff member'} will help you with that.`,
+  otherComplaint: (v: { what: string; to: string; kiosk?: boolean }) =>
+    `I understand you’d like to ${v.what}${v.to}. I can only help with transaction complaints for now, but ${v.kiosk ? 'the staff at the desk' : 'the staff member'} will help you with that.`,
   carryOnForm: (v: { form: string }) => `Would you like to carry on with your ${v.form}?`,
   alsoComplaint: 'Do you also have a complaint about a transaction?',
   haveComplaint: 'Do you have a complaint about a transaction?',
@@ -432,7 +438,15 @@ export const EN = {
   kioskHello: () => 'Just talk to me, and I’ll fill in your form.',
   /** The safety notice at the kiosk: nobody is beside the customer; their ID is checked at the desk.
    *  The one thing she must say, said in a breath. */
-  kioskSafety: 'Never share your PIN, password or OTP with me. The desk will check your ID afterwards.',
+  kioskSafety: 'Never tell me your PIN, password, OTP, BVN or NIN. The desk will check your ID.',
+  // At the kiosk nobody is beside the customer to fill anything in for them: what she can't read
+  // is left for the staff at the desk, who go through the form with them afterwards.
+  kioskTroubleTap: 'I’m sorry, I’m having trouble with this one. Please tap one of the answers below.',
+  kioskTroubleType: 'I’m sorry, I’m having trouble with this one. Please type it in the box below.',
+  kioskStaffAddsMissing: 'That’s alright. The staff at the desk will help you with it.',
+  kioskStaffShortens: 'Thank you. It’s longer than the boxes on the form, so the staff at the desk will help shorten it.',
+  kioskStaffWritesIn: 'That’s alright. The staff at the desk can write it in.',
+  kioskStaffHelpsOther: (v: { to: string }) => `No problem${v.to}. Please ask at the desk, and the staff will help you with that. Have a lovely day!`,
   /** At the kiosk, from the third message off the form: help is at the desk, not beside them. */
   kioskOffTopicStaff: 'If you need anything else, please ask at the desk.',
   /** Confirmed: the form is sent to the staff now, and only once they have it does the kiosk say so
@@ -590,6 +604,8 @@ export const EN = {
   /** Back from the bank's side, when the desk printed the form (no case). */
   demoToldPrint: (v: { to: string }) => `Your ID is checked${v.to}, so the staff member is printing your form for you to sign.`,
   demoFinished: 'Demo finished',
+  /** In the typing box once the demo's answers are spent. */
+  demoEnded: 'The demo has ended',
   demoSeeResult: 'See your result',
   demoBackToBank: 'Back to the bank’s side',
 
