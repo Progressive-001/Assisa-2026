@@ -11,6 +11,9 @@
 //                                    409 { stale: true, fields, request } and nothing is saved: the
 //                                    screen merges with `request` and sends again (saved.ts)
 //   DELETE /api/requests/:id        → { ok }   a draft only; its history stays
+//   POST   /api/requests/:id/identity  { state: 'verified' | 'not-verified' | 'unavailable' } → { request }
+//                                    the ID check, recorded by the signed-in staff member: the
+//                                    server writes its result, its reference, who and when
 //   GET    /api/requests/:id/audit  → { entries }  who did what, when (field names, never values)
 //
 // Who may use it: the staff console only (requestsAccess in voiceProxy.ts decides). Demo guests
@@ -25,13 +28,23 @@
 // (KIOSK_OPEN_MS). It can't list requests, open anyone else's, or read a request's history. The
 // server marks a kiosk's form itself (`channel`, `kiosk`): a screen can't.
 //
+// The record can't be rewritten from a screen:
+//   · a status only moves forward (NEXT_STATUS): nothing goes back to a draft, so nothing that was
+//     sent, printed or logged can be discarded;
+//   · the audit trail only grows. A line already saved is never changed or dropped; a new line is
+//     saved with the name of whoever is signed in (a name a screen sends is ignored, apart from the
+//     few labels that aren't people: "Customer", "Assisa"…), and with who saved it and when;
+//   · the ID check is recorded only by POST …/identity. A save can't mark anyone verified, change the
+//     check's reference, or say who did it; a new request always starts "not checked".
+//
 // No lost updates: every write goes through requestWrites.ts (saved only if nobody else saved in
 // between, else redone on top of theirs), and each saved request carries its revision (`rev`).
 
+import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
 import { canSeeBranch, type StaffRole } from '../src/features/staff/access.ts'
-import { mergeAudit } from '../src/features/request/mergeAudit.ts'
+import { auditKey } from '../src/features/request/mergeAudit.ts'
 import type { AuditEvent } from '../src/types.ts'
 import { stampOf } from '../src/features/request/stamp.ts'
 import { json, readBody } from './http.ts'
@@ -190,7 +203,7 @@ const FIELDS: Record<string, Check> = {
   staffChecks: list(50, shape({ key: text(40), said: text(400), at: number }, ['key', 'at'])),
   notice: orNull(shape({ choice: oneOf('voice-or-text', 'text-touch', 'staff-assisted'), at: number }, ['choice', 'at'])),
   identity: shape(
-    { state: oneOf('not-checked', 'verified', 'not-verified', 'unavailable', 'needs-review'), ref: text(120), at: number, bankName: text(200), disputedName: text(200), disputes: number },
+    { state: oneOf('not-checked', 'verified', 'not-verified', 'unavailable', 'needs-review'), ref: text(120), at: number, by: text(80), bankName: text(200), disputedName: text(200), disputes: number },
     ['state'],
   ),
   narrative: text(20000),
@@ -209,7 +222,7 @@ const FIELDS: Record<string, Check> = {
   reference: text(120),
   referenceSource: oneOf('sandbox', 'staff'),
   reason: text(1000),
-  audit: list(3000, shape({ at: number, actor: text(80), action: text(200), detail: text(1000) }, ['at', 'actor', 'action'])),
+  audit: list(3000, shape({ at: number, actor: text(80), action: text(200), detail: text(1000), by: text(80), saved: number }, ['at', 'actor', 'action'])),
   /** A synthetic example request (local use without storage). */
   example: flag,
   /** After the customer confirmed a complaint: what Assisa checked and did about it. */
@@ -256,19 +269,93 @@ export function checkChange(body: unknown, details: Set<string> = FIELD_KEYS): C
 /** Only the server writes these: a save from a screen never changes them, whatever it sends. */
 const SERVER_ONLY = new Set(['caseFile', 'rev', 'kiosk'])
 /** Merged by the server, never replaced: not checked against what the screen thought it had. */
-const MERGED = new Set(['audit'])
+const MERGED = new Set(['audit', 'identity'])
+
+// ── A status only moves forward ──
+
+/** Where a request may go from each status, in one save (a screen may have taken two steps since it
+ *  last saved: sent, then acknowledged). Nothing goes back to a draft, and a request the bank has
+ *  acknowledged or declined stays as it is. */
+export const NEXT_STATUS: Record<string, readonly string[]> = {
+  draft: ['pending', 'printed', 'submitted', 'rejected', 'failed'],
+  pending: ['submitted', 'rejected', 'failed', 'printed'],
+  failed: ['pending', 'printed', 'submitted', 'rejected'],
+  printed: ['submitted'],
+  submitted: [],
+  rejected: [],
+}
+export const mayMove = (from: string, to: string) => from === to || (NEXT_STATUS[from] ?? []).includes(to)
+const STATUS_WORDS: Record<string, string> = { draft: 'a draft', pending: 'pending', submitted: 'submitted', rejected: 'declined', failed: 'not sent', printed: 'printed' }
+const statusWords = (s: string) => STATUS_WORDS[s] ?? s
+
+// ── The audit trail only grows, and the server says who ──
+
+/** Who wrote a line when it isn't a person: the conversation's own narration. Any other name a
+ *  screen sends is replaced by the signed-in person's. */
+const NARRATORS = new Set(['Customer', 'Assisa', 'Assisa assistant', 'System', 'Kiosk', 'Bank identity check (mock)', 'Bank system', 'Complaints system (pretend bank)'])
+/** What the audit line of a recorded ID check says. */
+export const ID_CHECK_ACTION = 'Recorded the ID check'
+/** Lines only the server writes (cases.ts, and the ID check here): never taken from a screen. */
+const SERVER_ACTIONS = new Set(['Approved the refund', 'Chose to handle it', ID_CHECK_ACTION])
+
+/** Who is saving: the signed-in person, or the kiosk's tablet. */
+export type Writer = { name: string; kiosk?: boolean }
+
+/** The audit trail with a screen's new lines added. Lines already saved stay exactly as they are (a
+ *  screen can't change or drop one); each new line gets the signed-in person's name unless it is
+ *  narration, who saved it and when; a line only the server may write is left out. In time order. */
+export function addAuditLines(stored: readonly AuditEvent[], sent: readonly AuditEvent[], writer: Writer, now = Date.now()): AuditEvent[] {
+  const seen = new Set(stored.map(auditKey))
+  const by = writer.kiosk ? 'Kiosk' : writer.name
+  const added: AuditEvent[] = []
+  for (const line of sent) {
+    const key = auditKey(line)
+    if (seen.has(key) || SERVER_ACTIONS.has(line.action)) continue
+    seen.add(key)
+    added.push({ at: line.at, actor: NARRATORS.has(line.actor) ? line.actor : by, action: line.action, ...(line.detail !== undefined ? { detail: line.detail } : {}), by, saved: now })
+  }
+  if (!added.length) return stored as AuditEvent[]
+  return [...stored, ...added].map((line, i) => ({ line, i })).sort((a, b) => a.line.at - b.line.at || a.i - b.i).map((x) => x.line)
+}
+
+// ── The ID check is the server's record ──
+
+const ID_RESULTS = ['verified', 'not-verified', 'unavailable'] as const
+const ID_WORDS: Record<(typeof ID_RESULTS)[number], string> = { verified: 'Verified', 'not-verified': 'Not verified', unavailable: 'Check unavailable' }
+/** The check passed ("needs review": passed, but the customer disputes the name on the bank's record). */
+const passed = (state: unknown) => state === 'verified' || state === 'needs-review'
+/** The parts of the ID check a conversation may change: the name on the bank's record and a dispute about it. */
+const IDENTITY_NOTES = ['bankName', 'disputedName', 'disputes']
+/** The server's own reference for a recorded check (nothing of the customer's is in it). */
+const newIdRef = () => `IDV-${randomBytes(5).toString('hex').toUpperCase()}`
+
+/** The ID check after a save: its result, reference, time and who recorded it stay as the server
+ *  has them. A save may only note a dispute about the name (verified ↔ needs review, by staff, once
+ *  the check has passed), and the name on the bank's record. */
+function keepIdentity(stored: unknown, sent: unknown, writer: Writer): Record<string, unknown> {
+  const was = plain(stored) ? stored : { state: 'not-checked' }
+  const now = plain(sent) ? sent : {}
+  const next: Record<string, unknown> = { ...was }
+  if (!writer.kiosk && passed(was.state) && passed(now.state)) next.state = now.state
+  for (const key of IDENTITY_NOTES) {
+    if (key in now) next[key] = now[key]
+    else delete next[key]
+  }
+  return next
+}
 
 /** What a stale save is told (shown to staff only if merging by itself didn't work). */
 export const CHANGED_ELSEWHERE = 'This request was changed on another screen. Please try again'
 
-/** Apply a checked change. The case file is never changed by a save (only cases.ts writes it), and
- *  the audit trail is merged, not replaced: a line the server added (a decision made elsewhere) stays
- *  even when the screen saving hadn't seen it yet. */
-export function applyChange(request: SavedRequest, change: Record<string, unknown>): SavedRequest {
+/** Apply a checked change, as `writer`. The case file is never changed by a save (only cases.ts
+ *  writes it); the audit trail only grows (a line the server added, a decision made elsewhere, stays
+ *  even when the screen saving hadn't seen it yet); and the ID check stays the server's record. */
+export function applyChange(request: SavedRequest, change: Record<string, unknown>, writer: Writer, now = Date.now()): SavedRequest {
   const next: SavedRequest = { ...request }
   for (const [key, value] of Object.entries(change)) {
     if (SERVER_ONLY.has(key)) continue
-    if (key === 'audit') next.audit = mergeAudit(value as AuditEvent[], Array.isArray(request.audit) ? (request.audit as AuditEvent[]) : [])
+    if (key === 'audit') next.audit = addAuditLines(Array.isArray(request.audit) ? (request.audit as AuditEvent[]) : [], value as AuditEvent[], writer, now)
+    else if (key === 'identity') next.identity = keepIdentity(request.identity, value, writer)
     else if (value === null && CLEARABLE.has(key)) delete next[key]
     else next[key] = value
   }
@@ -295,7 +382,7 @@ export function changedFields(before: Record<string, unknown>, after: Record<str
 
 // ── The API ──
 
-const ROUTE = /^\/api\/requests(?:\/([^/]+))?(\/audit)?\/?$/
+const ROUTE = /^\/api\/requests(?:\/([^/]+))?(\/audit|\/identity)?\/?$/
 
 /** Handles /api/requests…; false when the address isn't one of its own. */
 export function isRequestsPath(url: string) {
@@ -318,6 +405,7 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
   const who = { id: actor.id, name: actor.name }
   /** Who wrote it, for the history: the signed-in person; from the kiosk's tablet, marked so. */
   const by = { actor: who, ...(access.kiosk ? { kiosk: true } : {}) }
+  const writer: Writer = { name: actor.name, kiosk: access.kiosk !== undefined }
   const sees = (branch: unknown) => typeof branch === 'string' && canSeeBranch(actor, branch)
   /** A request this person, or this kiosk, may open. */
   const mine = (r: SavedRequest | undefined): r is SavedRequest => !!r && mayOpen(access, r)
@@ -365,6 +453,9 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         if (!sees(request.branch) || (access.kiosk && request.branch !== actor.branch)) return json(res, 403, { error: 'Requests can only be started for your own branch' })
         // Started at the kiosk: the server says so (which kiosk session, and when), whatever was sent.
         if (access.kiosk) Object.assign(request, { channel: 'kiosk', kiosk: { session: access.kiosk, at: Date.now() } })
+        // Who started it is whoever is signed in; nobody's ID is checked yet (only POST …/identity
+        // records that); and its first audit lines are saved under the signed-in person's name.
+        Object.assign(request, { staffName: actor.name, identity: { state: 'not-checked' }, audit: addAuditLines([], Array.isArray(request.audit) ? (request.audit as AuditEvent[]) : [], writer) })
         if (request.example) return json(res, 400, { error: 'Example requests can’t be saved' })
         // Only if there is none with this ID (two screens saving the same new request: one is told).
         const made = await update<Answer>(store, request.id, (latest) =>
@@ -375,6 +466,28 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         return json(res, made.status, made.body)
       }
       return json(res, 405, { error: 'GET or POST only' })
+    }
+
+    // ── The ID check: recorded by the staff member who did it, never by a save ──
+    if (route[2] === '/identity') {
+      if (method !== 'POST') return json(res, 405, { error: 'POST only' })
+      if (access.kiosk) return json(res, 403, { error: KIOSK_ONLY })
+      const given = await body()
+      const state = plain(given) ? ID_RESULTS.find((s) => s === given.state) : undefined
+      if (!state) return json(res, 400, { error: `state must be one of: ${ID_RESULTS.join(', ')}` })
+      const ref = state === 'verified' ? newIdRef() : undefined
+      const done = await update<Answer>(store, id, (latest) => {
+        if (!mine(latest)) return answer(404, { error: 'Not found' })
+        if (latest.example) return answer(400, { error: 'Example requests can’t be changed' })
+        const at = Date.now()
+        const line: AuditEvent = { at, actor: actor.name, action: ID_CHECK_ACTION, detail: `${ID_WORDS[state]}${ref ? ` · reference ${ref}` : ''}` }
+        return {
+          write: { ...latest, identity: { state, at, by: actor.name, ...(ref ? { ref } : {}) }, audit: [...(Array.isArray(latest.audit) ? (latest.audit as AuditEvent[]) : []), line] },
+          entry: { at, requestId: id, branch: latest.branch, actor: who, action: 'id-checked', fields: ['identity'] },
+          done: (saved) => ({ status: 200, body: { request: saved } }),
+        }
+      })
+      return json(res, done.status, done.body)
     }
 
     if (route[2]) {
@@ -409,9 +522,13 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         // screen gets the request as it is now, to merge with and send again.
         const stale = Object.keys(change).filter((key) => !SERVER_ONLY.has(key) && !MERGED.has(key) && typeof was[key] === 'string' && was[key] !== stampOf(latest[key]))
         if (stale.length) return answer(409, { error: CHANGED_ELSEWHERE, stale: true, fields: stale, request: latest })
-        const next = applyChange(latest, change)
+        const next = applyChange(latest, change, writer)
         const fields = changedFields(latest, next)
         const status = next.status !== latest.status ? { from: latest.status, to: next.status } : undefined
+        // A status only moves forward: nothing goes back to a draft, or on from "submitted".
+        if (status && !mayMove(status.from, status.to)) return answer(409, { error: `A request that is ${statusWords(status.from)} can’t be set to ${statusWords(status.to)}` })
+        // The kiosk only ever marks its own complaint as logged, once Assisa has its ticket.
+        if (status && access.kiosk && !(status.to === 'submitted' && plain(latest.caseFile) && typeof latest.caseFile.ticket === 'string')) return answer(403, { error: KIOSK_ONLY })
         if (!fields.length && !status && JSON.stringify(next) === JSON.stringify(latest)) return answer(200, { request: latest })
         return {
           write: next,
@@ -425,6 +542,8 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
       const done = await update<Answer>(store, id, (latest) => {
         if (!mine(latest)) return answer(404, { error: 'Not found' })
         if (latest.status !== 'draft') return answer(409, { error: 'Only a draft can be discarded' })
+        // Looked into at the bank already (a ticket, perhaps a refund): it stays, even while a draft.
+        if (latest.caseFile) return answer(409, { error: 'A complaint Assisa has looked into can’t be discarded' })
         if (latest.example) return answer(400, { error: 'Example requests can’t be discarded' })
         return { remove: true, entry: { at: Date.now(), requestId: id, branch: latest.branch, ...by, action: 'discarded', status: { from: 'draft', to: 'discarded' } }, done: () => ({ status: 200, body: { ok: true } }) }
       })

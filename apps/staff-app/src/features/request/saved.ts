@@ -9,7 +9,7 @@
 // merged with it here and sent again, so neither screen's work is lost (`rebase`).
 import { fieldDef } from '../../data/workflow'
 import { STATUS } from '../../lib/format'
-import type { AssistedRequest, Staff, Status } from '../../types'
+import type { AssistedRequest, IdentityState, Staff, Status } from '../../types'
 import { guestHeaders } from '../guest/guest'
 import { mergeAudit } from './mergeAudit'
 import { sameValue, stampOf } from './stamp'
@@ -22,7 +22,7 @@ export type HistoryEntry = {
   at: number
   requestId: string
   actor: { id: string; name: string }
-  action: 'created' | 'changed' | 'discarded'
+  action: 'created' | 'changed' | 'discarded' | 'id-checked'
   fields?: string[]
   status?: { from?: string; to: string }
 }
@@ -196,6 +196,20 @@ export async function changeRequest(staff: Staff, id: string, change: Record<str
     }
   }
 }
+/** Record the bank's ID check as the signed-in staff member (`POST /api/requests/:id/identity`). The
+ *  server writes the result, its reference, who and when, and answers with them. A request the
+ *  server doesn't have yet is saved first (`saveFirst`), then the check is tried again. */
+export async function recordIdCheck(staff: Staff, id: string, state: IdentityState, saveFirst: () => void = () => {}, waitMs = 1200): Promise<AssistedRequest['identity']> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return (await call<{ request: AssistedRequest }>(staff, `/${encodeURIComponent(id)}/identity`, { method: 'POST', body: JSON.stringify({ state }) })).request.identity
+    } catch (e) {
+      if (!(e instanceof SaveError && e.status === 404) || tries >= 2) throw e
+      saveFirst()
+      await new Promise((done) => setTimeout(done, waitMs))
+    }
+  }
+}
 export const discardRequest = (staff: Staff, id: string) => call(staff, `/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const loadHistory = async (staff: Staff, id: string) => (await call<{ entries: HistoryEntry[] }>(staff, `/${encodeURIComponent(id)}/audit`)).entries
 
@@ -243,6 +257,7 @@ const statusLabel = (s: string) => (s in STATUS ? STATUS[s as Status].label : s 
 export function historyTitle(e: HistoryEntry): string {
   if (e.action === 'created') return e.status && e.status.to !== 'draft' ? `Saved as ${statusLabel(e.status.to)}` : 'Started'
   if (e.action === 'discarded') return 'Discarded the draft'
+  if (e.action === 'id-checked') return 'Recorded the ID check'
   if (e.status?.from) return `${statusLabel(e.status.from)} → ${statusLabel(e.status.to)}`
   return 'Changed'
 }

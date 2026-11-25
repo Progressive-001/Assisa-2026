@@ -5,7 +5,11 @@
 
 import type { AuditEvent } from '../../types.ts'
 
-const keyOf = (e: AuditEvent) => `${e.at}|${e.actor}|${e.action}`
+/** What makes a line itself: when, what, and its detail. Not who: the server writes the name of
+ *  whoever was signed in (server/requests.ts), so the same line can read differently on a screen
+ *  that hasn't caught up yet. */
+export const auditKey = (e: Pick<AuditEvent, 'at' | 'action' | 'detail'>) => `${e.at}|${e.action}|${e.detail ?? ''}`
+const keyOf = auditKey
 
 /** `mine`, with the lines only `theirs` has added, in time order. `mine` itself when nothing is new. */
 export function mergeAudit(mine: AuditEvent[], theirs: readonly AuditEvent[] | undefined): AuditEvent[] {

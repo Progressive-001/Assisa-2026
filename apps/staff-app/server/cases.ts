@@ -106,7 +106,8 @@ function firstName(r: AssistedRequest): string {
 async function makerOf(store: RequestStore, r: AssistedRequest): Promise<string | undefined> {
   const history = await store.history(r.id)
   if (r.channel !== 'kiosk') return history.find((e) => e.action === 'created')?.actor.id
-  return [...history].reverse().find((e) => e.action === 'changed' && e.fields?.includes('identity'))?.actor.id
+  // The ID check is its own entry (requests.ts); before that it was a save that changed `identity`.
+  return [...history].reverse().find((e) => e.action === 'id-checked' || (e.action === 'changed' && e.fields?.includes('identity')))?.actor.id
 }
 
 /** Look into it with no pause between steps; every step as it happened. */
