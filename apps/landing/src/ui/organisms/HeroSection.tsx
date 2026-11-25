@@ -1,8 +1,11 @@
+import { useRef } from 'react'
 import ArrowIcon from '../atoms/ArrowIcon'
 import { TRY_DEMO_URL } from '../../app/config'
-import HeroPhotos from './HeroPhotos'
+import HeroPhotos, { type HeroPhotosHandle } from './HeroPhotos'
 
 export default function HeroSection() {
+  const photos = useRef<HeroPhotosHandle>(null)
+
   return (
     <div className="hero" id="top">
       <div className="wrap">
@@ -15,6 +18,16 @@ export default function HeroSection() {
               <a className="btn btn-primary" href={TRY_DEMO_URL}>Try the demo <ArrowIcon /></a>
               <a className="btn btn-ghost" href="#demo">Watch it work</a>
             </div>
+            {/* A voice line and the film's last words: pressing it plays the 15-second film beside it. */}
+            <button type="button" className="hero-say" onClick={() => photos.current?.playFilm()} aria-label="Play Assisa’s film: 15 seconds, with sound">
+              <span className="hero-say-wave" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+              <span className="hero-say-words">You talk. <em>We take it down.</em></span>
+              <span className="hero-say-meta">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
+                <span className="hero-say-long">15-second film</span>
+                <span className="hero-say-short">15 s</span>
+              </span>
+            </button>
             <div className="trust-row" aria-label="Key assurances">
               <span className="chip"><span className="dot" />Customer confirms first</span>
               <span className="chip"><span className="dot" />Works with your systems</span>
@@ -23,7 +36,7 @@ export default function HeroSection() {
             <p className="hero-note">Assisa is preparing its first pilot.</p>
           </div>
 
-          <HeroPhotos />
+          <HeroPhotos ref={photos} />
         </div>
       </div>
     </div>

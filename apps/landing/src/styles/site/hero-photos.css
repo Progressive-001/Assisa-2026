@@ -102,6 +102,13 @@
   transform: var(--back-t);
   filter: var(--back-f);
 }
+/* A third card waits out of sight, where the back one sits, until its turn */
+.hp-card[data-pos="rest"] {
+  z-index: 0;
+  transform: var(--back-t);
+  opacity: 0;
+  visibility: hidden;
+}
 /* The swap: the front photo steps aside and drops behind; the other comes forward */
 .hp-stack.is-live .hp-card[data-pos="front"] {
   animation: hpToFront 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -286,10 +293,10 @@
   animation-play-state: paused;
 }
 
-/* The two tabs: a progress line on top sets the pace and pauses while the visitor hovers or focuses */
+/* The tabs: a progress line on top sets the pace and pauses while the visitor hovers or focuses */
 .hp-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 18px;
   margin-right: var(--peek);
 }
@@ -361,6 +368,14 @@
   font-size: 13px;
   line-height: 1.45;
 }
+/* The caption of the card in front, shown once under the tabs on a phone (see below) */
+.hp-now {
+  display: none;
+  margin: 0 var(--peek) 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-fog);
+}
 
 @media (max-width: 980px) {
   .hp {
@@ -373,8 +388,12 @@
   .hp-tabs {
     gap: 14px;
   }
+  /* Three captions side by side are too narrow to read: only the one in front is shown */
   .hp-line {
-    font-size: 12.5px;
+    display: none;
+  }
+  .hp-now {
+    display: block;
   }
   .hp-chip {
     left: 10px;

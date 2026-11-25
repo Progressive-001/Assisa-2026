@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react'
+import { useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { HERO_PHOTO_BASE, HERO_PHOTO_WIDTHS, HERO_PHOTOS } from '../../data/heroPhotos'
 
 /**
- * The hero photos: two views of one branch, stacked like prints. The front one is the branch hall;
- * the other peeks out behind it. They swap every few seconds (the progress line under each tab sets
- * the pace, and stops while the visitor hovers or focuses), or when a tab is pressed.
- * With reduced motion they only change on a press.
+ * The hero photos: two views of one branch and Assisa's short film, stacked like prints. The front
+ * one is the branch hall; the last one shown peeks out behind it. They swap every few seconds (the
+ * progress line under each tab sets the pace, and stops while the visitor hovers or focuses), or
+ * when a tab is pressed. With reduced motion they only change on a press.
  *
  * Fast first paint: a tiny blurred preview sits under each photo, the photos come as AVIF or WebP
  * sized to the screen, and index.html starts fetching the first one before the page's code runs.
@@ -13,12 +13,17 @@ import { HERO_PHOTO_BASE, HERO_PHOTO_WIDTHS, HERO_PHOTOS } from '../../data/hero
  * Each photo also has a short video made from it, behind a play button. Nothing of the video is
  * fetched until the button is pressed; it then plays over the photo (its first frame is the photo,
  * so nothing jumps) and fades back to the photo when it ends. The photos don't swap meanwhile.
+ *
+ * The third card is the 15-second film. It is the only one with sound, so it only ever plays on a
+ * press: its own play button, or the "You talk" bar beside the headline (see `playFilm`).
  */
 
 // Keep in step with the preload in index.html.
 export const HERO_PHOTO_SIZES = '(max-width: 980px) 92vw, (min-width: 1712px) 840px, 52vw'
 
-const SHOTS = [
+type Shot = { key: string; title: string; line: string; alt: string; film?: boolean }
+
+const SHOTS: Shot[] = [
   {
     key: 'branch',
     title: 'The branch',
@@ -31,7 +36,15 @@ const SHOTS = [
     line: 'Customers read out their reference. Staff already have the details.',
     alt: 'Four customers at service desks. Three show a reference number on their phone and one hands over a paper form, while each staff member confirms the problem.',
   },
-] as const
+  {
+    key: 'film',
+    title: 'The film',
+    line: 'One Monday morning, said instead of written. 15 seconds, with sound.',
+    alt: 'A frame from Assisa’s film: a full bank hall on a Monday morning.',
+    film: true,
+  },
+]
+const FILM = SHOTS.findIndex((s) => s.film)
 
 const srcSet = (key: string, type: 'avif' | 'webp') =>
   HERO_PHOTO_WIDTHS.map((w) => `${HERO_PHOTO_BASE}/${key}-${w}.${type} ${w}w`).join(', ')
@@ -39,8 +52,13 @@ const srcSet = (key: string, type: 'avif' | 'webp') =>
 /** The smaller video on phones (saves their data), the sharper one elsewhere. */
 const videoSrc = (key: string) => `${HERO_PHOTO_BASE}/${key}-${window.matchMedia('(max-width: 640px)').matches ? 480 : 720}.mp4`
 
-export default function HeroPhotos() {
+/** What the rest of the hero may ask of the photos. */
+export type HeroPhotosHandle = { playFilm: () => void }
+
+export default function HeroPhotos({ ref }: { ref?: Ref<HeroPhotosHandle> }) {
   const [front, setFront] = useState(0)
+  // The card that was in front before this one: it is the one that peeks out behind.
+  const [back, setBack] = useState(1)
   // The swap animation runs only after the first change, so nothing moves while the page loads.
   const [live, setLive] = useState(false)
   // Until a photo arrives, its card shows the blurred preview with a shimmer passing over it.
@@ -51,6 +69,7 @@ export default function HeroPhotos() {
   const [playing, setPlaying] = useState<string>()
   const [shown, setShown] = useState(false)
   const videos = useRef<Record<string, HTMLVideoElement | null>>({})
+  const figure = useRef<HTMLElement>(null)
   const shot = SHOTS[front]
 
   const stop = () => {
@@ -62,60 +81,94 @@ export default function HeroPhotos() {
     // Back to the start once it has faded out, ready for the next press.
     window.setTimeout(() => { video.currentTime = 0 }, 600)
   }
-  const play = () => {
-    const video = videos.current[shot.key]
+  const start = (key: string) => {
+    const video = videos.current[key]
     if (!video) return
-    setPlaying(shot.key)
+    setPlaying(key)
     setShown(false)
     video.currentTime = 0
-    video.play().catch(() => stop()) // Blocked (e.g. low-power mode): the photo stays.
+    // Blocked (e.g. low-power mode): the photo stays.
+    video.play().catch(() => {
+      setPlaying(undefined)
+      setShown(false)
+    })
   }
 
+  const bring = (i: number) => {
+    setLive(true)
+    setBack(front)
+    setFront(i)
+  }
   const show = (i: number) => {
     if (i === front) return
     stop()
-    setLive(true)
-    setFront(i)
+    bring(i)
   }
   const next = () => show((front + 1) % SHOTS.length)
 
+  useImperativeHandle(ref, () => ({
+    playFilm: () => {
+      figure.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      if (playing === SHOTS[FILM].key) return
+      stop()
+      if (front !== FILM) bring(FILM)
+      start(SHOTS[FILM].key)
+    },
+  }))
+
   return (
-    <figure className={playing ? 'hp is-playing' : 'hp'} aria-label="Assisa in a bank branch, from both sides of the desk">
+    <figure ref={figure} className={playing ? 'hp is-playing' : 'hp'} aria-label="Assisa in a bank branch, from both sides of the desk, and its short film">
       <div className={live ? 'hp-stack is-live' : 'hp-stack'}>
         {SHOTS.map((s, i) => (
           <div
             key={s.key}
             className="hp-card"
-            data-pos={i === front ? 'front' : 'back'}
+            data-pos={i === front ? 'front' : i === back ? 'back' : 'rest'}
+            data-kind={s.film ? 'film' : 'photo'}
             data-loaded={!!loaded[s.key]}
             data-video={shown && playing === s.key ? 'on' : 'off'}
             aria-hidden={i !== front}
-            style={{ backgroundImage: `url(${HERO_PHOTOS[s.key].preview})` }}
+            style={s.film ? undefined : { backgroundImage: `url(${HERO_PHOTOS[s.key as keyof typeof HERO_PHOTOS].preview})` }}
           >
-            <picture>
-              <source type="image/avif" srcSet={srcSet(s.key, 'avif')} sizes={HERO_PHOTO_SIZES} />
-              <source type="image/webp" srcSet={srcSet(s.key, 'webp')} sizes={HERO_PHOTO_SIZES} />
+            {s.film ? (
+              // The film's opening frame. It is never in front when the page loads, so it can wait.
               <img
-                src={`${HERO_PHOTO_BASE}/${s.key}-1024.webp`}
+                src={`${HERO_PHOTO_BASE}/film-poster.jpg`}
                 alt={s.alt}
-                width={1536}
-                height={1024}
-                loading="eager"
+                width={1280}
+                height={720}
+                loading="lazy"
                 decoding="async"
-                fetchPriority={i === 0 ? 'high' : 'low'}
                 ref={(img) => { if (img?.complete && img.naturalWidth) done(s.key) }}
                 onLoad={() => done(s.key)}
                 onError={() => done(s.key)}
               />
-            </picture>
-            {/* preload="none": nothing is fetched until play is pressed. */}
+            ) : (
+              <picture>
+                <source type="image/avif" srcSet={srcSet(s.key, 'avif')} sizes={HERO_PHOTO_SIZES} />
+                <source type="image/webp" srcSet={srcSet(s.key, 'webp')} sizes={HERO_PHOTO_SIZES} />
+                <img
+                  src={`${HERO_PHOTO_BASE}/${s.key}-1024.webp`}
+                  alt={s.alt}
+                  width={1536}
+                  height={1024}
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority={i === 0 ? 'high' : 'low'}
+                  ref={(img) => { if (img?.complete && img.naturalWidth) done(s.key) }}
+                  onLoad={() => done(s.key)}
+                  onError={() => done(s.key)}
+                />
+              </picture>
+            )}
+            {/* preload="none": nothing is fetched until play is pressed. Only the film has sound. */}
             <video
               ref={(v) => {
                 videos.current[s.key] = v
-                if (v) v.muted = true
+                if (v) v.muted = !s.film
               }}
               src={videoSrc(s.key)}
-              muted
+              muted={!s.film}
               playsInline
               preload="none"
               disablePictureInPicture
@@ -128,9 +181,9 @@ export default function HeroPhotos() {
             <span className="hp-shine" aria-hidden="true" />
           </div>
         ))}
-        <span className="hp-chip"><i />Illustrative scene</span>
+        <span className="hp-chip"><i />{shot.film ? 'Illustrative film · 15 s · sound' : 'Illustrative scene'}</span>
         {shown ? (
-          <button type="button" className="hp-stop" onClick={stop} aria-label="Stop the video">
+          <button type="button" className="hp-stop" onClick={stop} aria-label={shot.film ? 'Stop the film' : 'Stop the video'}>
             <i aria-hidden="true" />Stop
           </button>
         ) : (
@@ -138,8 +191,9 @@ export default function HeroPhotos() {
             type="button"
             className="hp-play"
             data-state={playing ? 'loading' : 'idle'}
-            onClick={playing ? stop : play}
-            aria-label={playing ? 'Loading the video. Press to cancel' : `Play the video: ${shot.title}`}
+            onClick={playing ? stop : () => start(shot.key)}
+            title={shot.film ? 'Play the film (15 seconds, with sound)' : undefined}
+            aria-label={playing ? 'Loading the video. Press to cancel' : shot.film ? 'Play the film: 15 seconds, with sound' : `Play the video: ${shot.title}`}
           >
             {/* Rings ripple out from the button, like a wave, to invite a press. */}
             {!playing && <span className="hp-wave" aria-hidden="true"><i /><i /><i /></span>}
@@ -159,6 +213,8 @@ export default function HeroPhotos() {
           </button>
         ))}
       </div>
+      {/* On a phone three captions side by side are too narrow: the one in front is shown once, here. */}
+      <p className="hp-now" aria-hidden="true">{shot.line}</p>
     </figure>
   )
 }
