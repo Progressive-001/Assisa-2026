@@ -10,23 +10,28 @@ import { HERO_PHOTO_BASE, HERO_PHOTO_WIDTHS, HERO_PHOTOS } from '../../data/hero
  * Fast first paint: a tiny blurred preview sits under each photo, the photos come as AVIF or WebP
  * sized to the screen, and index.html starts fetching the first one before the page's code runs.
  *
- * The second card is the story, a short film. On the page it is called “One Monday”, never “the film”.
- * It is the only video here, and it has sound, so it only ever plays on a press: the play button on
- * either card, or the "You talk" bar beside the headline (see `playFilm`). Nothing of it is fetched
- * until then; it fades back to its opening picture when it ends. The cards don't swap meanwhile.
+ * Each card has a video of its own with a narrator, so each one says something: the branch card plays
+ * “In the branch too”, and the second card is the short story “One Monday” (never called “the film”
+ * on the page). They have sound, so they only ever play on a press: a card's own play button, or for
+ * “One Monday” the "You talk" bar beside the headline (see `playFilm`). Nothing of a video is fetched
+ * until then; it fades back to the card's picture when it ends. The cards don't swap meanwhile.
  */
 
 // Keep in step with the preload in index.html.
 export const HERO_PHOTO_SIZES = '(max-width: 980px) 92vw, (min-width: 1712px) 840px, 52vw'
 
-type Shot = { key: string; title: string; line: string; alt: string; film?: boolean }
+/** A card: its picture, and the video (file name, its title, its length) that plays over it. */
+type Shot = { key: string; title: string; line: string; alt: string; film?: boolean; video: string; name: string; seconds: number }
 
 const SHOTS: Shot[] = [
   {
     key: 'branch',
     title: 'The branch',
-    line: 'Assisa stations sit beside the form counter. Customers choose.',
+    line: 'The help a bank gives on the phone, now in the branch. 50 seconds, with sound.',
     alt: 'A bank branch hall: a cash counter on the left, customers waiting in rows, three Assisa stations and a form-filling counter on the right, and four service desks in front.',
+    video: 'branch-story',
+    name: 'In the branch too',
+    seconds: 50,
   },
   {
     key: 'film',
@@ -34,6 +39,9 @@ const SHOTS: Shot[] = [
     line: 'A full hall, and one question: what if they could just say it? 19 seconds, with sound.',
     alt: 'A full bank hall on a Monday morning, from Assisa’s short story “One Monday”.',
     film: true,
+    video: 'film',
+    name: 'One Monday',
+    seconds: 19,
   },
 ]
 const FILM = SHOTS.findIndex((s) => s.film)
@@ -154,10 +162,9 @@ export default function HeroPhotos({ ref }: { ref?: Ref<HeroPhotosHandle> }) {
               </picture>
             )}
             {/* preload="none": nothing is fetched until play is pressed. */}
-            {s.film && (
             <video
               ref={(v) => { videos.current[s.key] = v }}
-              src={videoSrc(s.key)}
+              src={videoSrc(s.video)}
               playsInline
               preload="none"
               disablePictureInPicture
@@ -167,13 +174,12 @@ export default function HeroPhotos({ ref }: { ref?: Ref<HeroPhotosHandle> }) {
               onPlaying={() => { if (playing === s.key) setShown(true) }}
               onEnded={stop}
             />
-            )}
             <span className="hp-shine" aria-hidden="true" />
           </div>
         ))}
-        <span className="hp-chip"><i />{shot.film ? 'Illustrative story · 19 s · sound' : 'Illustrative scene'}</span>
+        <span className="hp-chip"><i />{shot.film || playing ? `Illustrative story · ${shot.seconds} s · sound` : 'Illustrative scene'}</span>
         {shown ? (
-          <button type="button" className="hp-stop" onClick={stop} aria-label="Stop the story">
+          <button type="button" className="hp-stop" onClick={stop} aria-label={`Stop “${shot.name}”`}>
             <i aria-hidden="true" />Stop
           </button>
         ) : (
@@ -181,9 +187,9 @@ export default function HeroPhotos({ ref }: { ref?: Ref<HeroPhotosHandle> }) {
             type="button"
             className="hp-play"
             data-state={playing ? 'loading' : 'idle'}
-            onClick={playing ? stop : playFilm}
-            title="Play “One Monday” (19 seconds, with sound)"
-            aria-label={playing ? 'Loading the story. Press to cancel' : 'Play “One Monday”: 19 seconds, with sound'}
+            onClick={playing ? stop : () => start(shot.key)}
+            title={`Play “${shot.name}” (${shot.seconds} seconds, with sound)`}
+            aria-label={playing ? 'Loading the video. Press to cancel' : `Play “${shot.name}”: ${shot.seconds} seconds, with sound`}
           >
             {/* Rings ripple out from the button, like a wave, to invite a press. */}
             {!playing && <span className="hp-wave" aria-hidden="true"><i /><i /><i /></span>}
