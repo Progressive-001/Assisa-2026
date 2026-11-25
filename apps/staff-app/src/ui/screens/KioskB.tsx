@@ -30,6 +30,7 @@ import { soundAllowed } from '../../features/voice/tts/player'
 import { useVoiceSettings } from '../../features/voice/settings'
 import { canListen } from '../../features/voice/useVoice'
 import { useDialogFocus } from '../../lib/dialogFocus'
+import { formatTime } from '../../lib/format'
 import type { AssistedRequest, Workflow } from '../../types'
 import PrivacyNote from '../atoms/PrivacyNote'
 import TurnLine, { type LiveState } from '../atoms/TurnLine'
@@ -336,8 +337,12 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     lastActive.current = Date.now()
   }, [chatLength, stage, asking, picking])
 
+  // Nothing left of the demo's allowance, before a conversation has begun: the welcome says so, with
+  // when it is back and what to do meanwhile, instead of a Start that leads to a locked box.
+  const spentOut = !!demo && !id && run.messagesLeft === 0
   useEffect(() => {
-    if (!demo || stage !== 'welcome' || hear) return
+    // (Her recorded welcome says "You get two demos. Tap Start": not said when neither is true.)
+    if (!demo || stage !== 'welcome' || hear || spentOut) return
     let live = true
     const go = () => live && sayWelcome()
     // A tap on a button is its own answer ("Start" goes on; the speaker says it).
@@ -352,7 +357,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       window.removeEventListener('pointerdown', touched)
       window.removeEventListener('keydown', touched)
     }
-  }, [demo, stage, hear, sayWelcome])
+  }, [demo, stage, hear, sayWelcome, spentOut])
 
   /** One tap on the welcome: the language, and straight on (to the form when there is only one). */
   const start = (l: Language) => {
@@ -857,7 +862,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           </span>
           {/* The demo's budget sits on its own, away from the bank's name: it is the one number a
               visitor needs to understand before they start, so it gets its own space and a word. */}
-          {demo && <DemoClock messagesLeft={run.messagesLeft} started={!!run.startedAt && !run.finished} />}
+          {demo && <DemoClock messagesLeft={run.messagesLeft} started={!!run.startedAt && !run.finished} backAt={run.backAt} />}
           <span className="kb-right">
             {stage === 'welcome' && <Now />}
             {/* Everything that is not the conversation is behind the three dots: the sound, the
@@ -894,7 +899,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       )}
 
       <main className="kiosk-view kb-view">
-        {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} />}
+        {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} spent={spentOut ? { backAt: run.backAt, onNext: () => demo?.onGetStarted() } : undefined} />}
 
         {stage === 'thread' && !away && !helping && (
           <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
@@ -1007,9 +1012,13 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
  * turned a slow reader into a failing one; and before this it counted answers, which is honest but
  * meaningless to someone who has never used the demo.
  */
-export function DemoClock({ messagesLeft, started }: { messagesLeft: number; started: boolean }) {
+export function DemoClock({ messagesLeft, started, backAt = 0 }: { messagesLeft: number; started: boolean; /** When the demos already spent are put back (0: nothing is spent). */ backAt?: number }) {
   const total = GUEST_LIMITS.messages
   const left = Math.max(0, Math.min(total, messagesLeft))
+  // "2 free demos" is said only while it is true. A visitor who comes back, or starts over, with
+  // some of them spent sees what is left from the first screen, not at the first question (it used
+  // to say two until they answered, whatever they had spent).
+  const used = started || left < total
   // One demo is half the allowance. Shown to the nearest half, and never rounded up to a demo they
   // could not finish — but never shown as 0 while they still have answers, either: 0 means the demo
   // is over, and it is not.
@@ -1018,16 +1027,18 @@ export function DemoClock({ messagesLeft, started }: { messagesLeft: number; sta
   const demos = left === 0 ? 0 : Math.max(0.5, Math.round(exact * 2) / 2)
   const whole = Math.floor(demos)
   const half = demos % 1 !== 0
-  const low = started && demos <= 0.5
+  const low = used && demos <= 0.5
   // A half on its own reads "½", not "0½".
   const leftText = whole > 0 ? `${whole}${half ? '½' : ''}` : half ? '½' : '0'
-  const tip = started
-    ? `${leftText} of 2 demos left — that is ${left} answer${left === 1 ? '' : 's'}, a full demo is ${FULL_DEMO_MESSAGES}`
-    : 'A demo of the branch kiosk, with made-up details. Two full demos to try.'
-  const done = started && left === 0
+  const done = used && left === 0
+  const tip = done
+    ? `Both demos are used for now.${backAt ? ` They are ready again at ${formatTime(backAt)}.` : ''}`
+    : used
+      ? `${leftText} of 2 demos left — that is ${left} answer${left === 1 ? '' : 's'}, a full demo is ${FULL_DEMO_MESSAGES}`
+      : 'A demo of the branch kiosk, with made-up details. Two full demos to try.'
   return (
     <span
-      className={`kd-pill${started ? ' is-started' : ''}${low ? ' is-low' : ''}${done ? ' is-done' : ''}`}
+      className={`kd-pill${used ? ' is-started' : ''}${low ? ' is-low' : ''}${done ? ' is-done' : ''}`}
       aria-label={tip}
       data-tip={tip}
       role="status"
@@ -1035,7 +1046,7 @@ export function DemoClock({ messagesLeft, started }: { messagesLeft: number; sta
     >
       <span className="kd-pill-dot" aria-hidden="true" />
       {/* Before and after they start, the plainest sentence wins: "2 free demos", "1 of 2 left". */}
-      {started ? (
+      {used ? (
         <>
           <span className="kd-pill-count" aria-hidden="true">
             <b>{leftText}</b>
@@ -1131,8 +1142,11 @@ function Now() {
  *  the two starts, and one quiet row under them. She says nothing here (a busy hall). The demo says it is
  *  one, and that its details are made up; there she says her hello aloud, in English and then in
  *  Pidgin (the words on screen are in the language she is speaking), and a speaker button says it again. */
-function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, point = false }: {
+function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, point = false, spent }: {
   onStart: (lang: Language) => void
+  /** The demo, with both demos spent: said here, kindly, with when they are back (`backAt`) and the
+   *  one thing to do meanwhile (`onNext`), in place of a Start that would lead to a locked box. */
+  spent?: { backAt: number; onNext: () => void }
   /** She has said "Tap Start": the button lights up, with a tag. */
   point?: boolean
   demo: boolean
@@ -1146,12 +1160,14 @@ function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, point = fal
   const [turn, setTurn] = useState(0)
   // The language the customer chose on the switch: the screen stays in it.
   const [chosen, setChosen] = useState<Language>()
-  // The languages take turns, but not while she speaks, and not once the customer has chosen.
+  // The languages take turns, but not while she speaks, not once the customer has chosen, and not
+  // under a notice they are reading (the demos are spent).
+  const still = !!speaking || !!chosen || !!spent
   useEffect(() => {
-    if (speaking || chosen) return
+    if (still) return
     const t = window.setInterval(() => setTurn((n) => n + 1), 4000)
     return () => window.clearInterval(t)
-  }, [speaking, chosen])
+  }, [still])
   // The screen is in one language at a time, with one way to start, in that language: the one the
   // customer chose; else the one she is speaking (English, then Pidgin); else each in turn.
   const shown: Language = chosen ?? speaking ?? LANGS[turn % LANGS.length].id
@@ -1171,7 +1187,7 @@ function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, point = fal
     <div className="kb-welcome">
       <div className="kb-wgrid">
         <div className="kb-wcol">
-          {demo && (
+          {demo && !spent && (
             <p className="kd-wdemo">
               <span>
                 <b>1</b>Be the customer
@@ -1195,27 +1211,43 @@ function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, point = fal
                 {after}
               </>
             )}
-            <br />
-            {T.kioskWelcome}
-          </h1>
-          <div className={`kb-wvoice${speaking ? ' is-speaking' : ''}`}>
-            <div className="kb-wline" aria-hidden="true">
-              <TurnLine state={speaking ? 'speaking' : 'waiting'} label={T.kioskWelcome} onTap={() => {}} disabled />
-            </div>
-            {demo && (
-              <button type="button" className={`kd-hear${heard ? ' is-heard' : ''}`} onClick={hearAgain} aria-label={heard ? T.demoHearAgain : T.demoHear} data-tip={heard ? T.demoHearAgain : T.demoHear}>
-                <Svg>{Icon.sound}</Svg>
-              </button>
+            {!spent && (
+              <>
+                <br />
+                {T.kioskWelcome}
+              </>
             )}
-          </div>
-          {/* One way to start, in the language on screen. */}
-          <div className="kb-starts">
-            <button key={shown} type="button" lang={shown} className={`kb-start${point ? ' is-pointed' : ''}`} onClick={() => onStart(shown)}>
-              {point && <PointTag text={T.pointTapHere} />}
-              {T.kioskStartIn}
-              <Svg>{Icon.arrow}</Svg>
-            </button>
-          </div>
+          </h1>
+          {spent ? (
+            <div className="kd-spent" role="status" lang={shown}>
+              <p>{T.demoSpent({ time: spent.backAt ? formatTime(spent.backAt) : '' })}</p>
+              <button type="button" className="kb-start" onClick={spent.onNext}>
+                {T.demoSpentNext}
+                <Svg>{Icon.arrow}</Svg>
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className={`kb-wvoice${speaking ? ' is-speaking' : ''}`}>
+                <div className="kb-wline" aria-hidden="true">
+                  <TurnLine state={speaking ? 'speaking' : 'waiting'} label={T.kioskWelcome} onTap={() => {}} disabled />
+                </div>
+                {demo && (
+                  <button type="button" className={`kd-hear${heard ? ' is-heard' : ''}`} onClick={hearAgain} aria-label={heard ? T.demoHearAgain : T.demoHear} data-tip={heard ? T.demoHearAgain : T.demoHear}>
+                    <Svg>{Icon.sound}</Svg>
+                  </button>
+                )}
+              </div>
+              {/* One way to start, in the language on screen. */}
+              <div className="kb-starts">
+                <button key={shown} type="button" lang={shown} className={`kb-start${point ? ' is-pointed' : ''}`} onClick={() => onStart(shown)}>
+                  {point && <PointTag text={T.pointTapHere} />}
+                  {T.kioskStartIn}
+                  <Svg>{Icon.arrow}</Svg>
+                </button>
+              </div>
+            </>
+          )}
           {/* The languages, on a row of their own that never moves: choose one without waiting for
               the screen to turn (room for more of them); then the ones still to come. */}
           <div className="kb-langrow">
@@ -1232,20 +1264,22 @@ function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, point = fal
               <span>{T.kioskSoon}</span>
             </p>
           </div>
-          <ul className="kb-promise">
-            <li>
-              <Svg>{Icon.mic}</Svg>
-              {T.kioskPromiseTalk}
-            </li>
-            {/* The demo's own line under this says what happens to what they say. */}
-            {!demo && (
+          {!spent && (
+            <ul className="kb-promise">
               <li>
-                <Svg>{Icon.lock}</Svg>
-                {T.kioskPromiseCleared}
+                <Svg>{Icon.mic}</Svg>
+                {T.kioskPromiseTalk}
               </li>
-            )}
-          </ul>
-          {demo && <PrivacyNote className="kd-privacy">Use made-up details only. We don’t save your conversation, but what you say is sent to OpenAI to be understood.</PrivacyNote>}
+              {/* The demo's own line under this says what happens to what they say. */}
+              {!demo && (
+                <li>
+                  <Svg>{Icon.lock}</Svg>
+                  {T.kioskPromiseCleared}
+                </li>
+              )}
+            </ul>
+          )}
+          {demo && !spent && <PrivacyNote className="kd-privacy">Use made-up details only. We don’t save your conversation, but what you say is sent to OpenAI to be understood.</PrivacyNote>}
         </div>
         <KioskWelcomeArt />
       </div>

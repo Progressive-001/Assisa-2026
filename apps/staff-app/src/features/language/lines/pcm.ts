@@ -486,6 +486,8 @@ export const PCM: typeof EN = {
   demoFormSaid: 'This na one of the bank own forms.',
   demoNoticeForm: 'This one na demo, so we no go keep anything wey you type.',
   demoWelcomeSaid: 'This na demo of the kiosk wey dey bank branch. You get two demo. Please tap Start, make we begin.',
+  demoSpent: (v) => `Thank you say you try Assisa. You don use the two demo for now${v.time ? `, dem go ready again by ${v.time}` : ''}.`,
+  demoSpentNext: 'Start to use Assisa',
   demoTypeHint: 'Type your answer. Na details wey you make up only.',
   demoHear: 'Hear Assisa greet you',
   demoHearAgain: 'Hear am again',

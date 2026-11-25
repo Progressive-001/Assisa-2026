@@ -5,7 +5,7 @@ import { linesFor } from '../language/lines'
 import { opaqueRef } from '../request/fields'
 import type { AssistedRequest } from '../../types'
 import { setGuestDemo } from './guest'
-import { noteSpent, spentDemos, watchSpent } from './spent'
+import { demosBackAt, noteSpent, spentDemos, spentElsewhere, watchSpent, type Spent } from './spent'
 import { DEMO_STEPS, demoLimits, demoStepOf, newDemoId, noteStep, type DemoLimits } from './kioskDemo'
 
 // The demo's own bookkeeping beside the kiosk: its random id (sent with its paid requests, for the
@@ -60,18 +60,31 @@ export function useKioskDemo(request: AssistedRequest | undefined, on: boolean, 
   // What earlier visits spent, and this one's spend noted as it happens, so the pill tells the truth
   // across a reload — not just while this conversation is on screen.
   //
-  // `base` is what was already spent when this conversation began. Without it the note below would
-  // count the same answers twice: what is on disk already includes them.
-  const [spent, setSpent] = useState(() => (on ? spentDemos().messages : 0))
-  const base = useRef(spent)
-  useEffect(() => (on ? watchSpent(() => setSpent(spentDemos().messages)) : undefined), [on])
-
-  const limitsOut = demoLimits(request, now, limits, spent)
-  const sentNow = limitsOut.sent
+  // `before` is what was already spent when this conversation began. Each answer here is counted
+  // once: from the conversation while it is on screen, and noted (as `before` + the answers so far)
+  // for the visits after it. What is remembered includes this conversation's answers as soon as they
+  // are noted, so it is never added to them again (`spentElsewhere`).
+  const [remembered, setRemembered] = useState<Spent>(() => (on ? spentDemos() : NOTHING_SPENT))
+  const before = useRef(remembered.messages)
+  useEffect(() => (on ? watchSpent(() => setRemembered(spentDemos())) : undefined), [on])
+  // The hour is up while the page is open: the demos are back, without a reload.
+  const backAt = demosBackAt(remembered)
   useEffect(() => {
-    if (!on || sentNow === 0) return
-    noteSpent(base.current + sentNow)
-  }, [on, sentNow])
+    if (!on || !backAt || now < backAt) return
+    const fresh = spentDemos(now)
+    if (!fresh.messages) before.current = 0
+    setRemembered(fresh)
+  }, [on, backAt, now])
 
-  return { now, ...limitsOut }
+  const sentHere = request?.chat.filter((m) => m.from === 'customer').length ?? 0
+  const limitsOut = demoLimits(request, now, limits, spentElsewhere(before.current, remembered.messages, sentHere))
+  useEffect(() => {
+    if (!on || sentHere === 0) return
+    noteSpent(before.current + sentHere)
+  }, [on, sentHere])
+
+  /** `backAt`: when the demos already spent are put back (0 when nothing is spent). */
+  return { now, ...limitsOut, backAt }
 }
+
+const NOTHING_SPENT: Spent = { messages: 0, at: 0 }

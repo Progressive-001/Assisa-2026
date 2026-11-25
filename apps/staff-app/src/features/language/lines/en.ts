@@ -568,6 +568,9 @@ export const EN = {
   demoNoticeForm: 'This is a demo, so nothing you typed is kept.',
   // The demo's welcome, said aloud (a real kiosk says nothing until someone starts).
   demoWelcomeSaid: 'This is a demo of the kiosk in a bank branch. You get two demos. Tap Start to begin.',
+  /** Both demos spent, on the welcome (in place of Start): when they are back, and the next step. */
+  demoSpent: (v: { time: string }) => `Thank you for trying Assisa. Both demos are used for now${v.time ? `, and they’ll be ready again at ${v.time}` : ''}.`,
+  demoSpentNext: 'Get started with Assisa',
   demoTypeHint: 'Type your answer. Made-up details only.',
   demoHear: 'Hear Assisa say hello',
   demoHearAgain: 'Hear it again',
