@@ -5,6 +5,9 @@
   width: 100%;
   max-width: 840px;
   justify-self: end;
+  /* Its own height, centred beside the headline: stretched to the headline's height, the 16:9 picture
+     grew wider than its column and ran off the edge */
+  align-self: center;
   display: grid;
   gap: 16px;
 }
