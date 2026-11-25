@@ -26,7 +26,7 @@ const SHOTS: Shot[] = [
   {
     key: 'branch',
     title: 'The branch',
-    line: 'The help a bank gives on the phone, now in the branch. 50 seconds, with sound.',
+    line: 'The help a bank gives on the phone, now in the branch.',
     alt: 'A bank branch hall: a cash counter on the left, customers waiting in rows, three Assisa stations and a form-filling counter on the right, and four service desks in front.',
     video: 'branch-story',
     name: 'In the branch too',
@@ -37,7 +37,7 @@ const SHOTS: Shot[] = [
   {
     key: 'film',
     title: 'One Monday',
-    line: 'A full hall, and one question: what if they could just say it? 19 seconds, with sound.',
+    line: 'A full hall, and one question: what if they could just say it?',
     alt: 'A full bank hall on a Monday morning, from Assisa’s short story “One Monday”.',
     film: true,
     video: 'film',
