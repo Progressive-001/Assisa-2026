@@ -204,7 +204,7 @@ export function DemoStore({ children, onChange, onReady }: {
       resume: noop,
       discard: noop,
       remaining: 0,
-      saving: { state: 'off', savedIds: new Set(), unsaved: 0, savedAt: 0 },
+      saving: { state: 'off', savedIds: new Set(), confirmedIds: new Set(), unsaved: 0, savedAt: 0 },
       retrySave: noop,
       refresh: () => Promise.resolve(false),
       take: noop,
