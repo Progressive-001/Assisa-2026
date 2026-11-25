@@ -21,7 +21,7 @@ const people: { id: string; width: number; height: number; props: PeopleFilmProp
   // "In the branch too": the bank's app, its staff, and now Assisa. Nothing replaced.
   { id: 'Branch-16x9', width: 1920, height: 1080, props: { film: 'branch', shape: 'wide' } },
   { id: 'Branch-9x16', width: 1080, height: 1920, props: { film: 'branch', shape: 'tall' } },
-  // The teaser: fifteen seconds for social media, cut from the films above.
+  // The teaser ("One Monday" on the website): under twenty seconds, cut from the films above.
   { id: 'Teaser-9x16', width: 1080, height: 1920, props: { film: 'teaser', shape: 'tall' } },
   { id: 'Teaser-16x9', width: 1920, height: 1080, props: { film: 'teaser', shape: 'wide' } },
 ]
