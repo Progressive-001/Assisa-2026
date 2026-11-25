@@ -64,27 +64,25 @@ export function useKioskDemo(request: AssistedRequest | undefined, on: boolean, 
   // once: from the conversation while it is on screen, and noted (as `before` + the answers so far)
   // for the visits after it. What is remembered includes this conversation's answers as soon as they
   // are noted, so it is never added to them again (`spentElsewhere`).
-  const [remembered, setRemembered] = useState<Spent>(() => (on ? spentDemos() : NOTHING_SPENT))
-  const before = useRef(remembered.messages)
-  useEffect(() => (on ? watchSpent(() => setRemembered(spentDemos())) : undefined), [on])
-  // The hour is up while the page is open: the demos are back, without a reload.
-  const backAt = demosBackAt(remembered)
-  useEffect(() => {
-    if (!on || !backAt || now < backAt) return
-    const fresh = spentDemos(now)
-    if (!fresh.messages) before.current = 0
-    setRemembered(fresh)
-  }, [on, backAt, now])
+  //
+  // What is remembered is read as of now (the clock above ticks every second), so when the hour is
+  // up while the page is open the demos are back without a reload.
+  const [, redraw] = useState(0)
+  useEffect(() => (on ? watchSpent(() => redraw((n) => n + 1)) : undefined), [on])
+  const remembered: Spent = on ? spentDemos(now) : NOTHING_SPENT
+  const [before, setBefore] = useState(remembered.messages)
+  // Put back: what earlier visits spent no longer counts.
+  if (before && !remembered.messages) setBefore(0)
 
   const sentHere = request?.chat.filter((m) => m.from === 'customer').length ?? 0
-  const limitsOut = demoLimits(request, now, limits, spentElsewhere(before.current, remembered.messages, sentHere))
+  const limitsOut = demoLimits(request, now, limits, spentElsewhere(before, remembered.messages, sentHere))
   useEffect(() => {
     if (!on || sentHere === 0) return
-    noteSpent(before.current + sentHere)
-  }, [on, sentHere])
+    noteSpent(before + sentHere)
+  }, [on, sentHere, before])
 
   /** `backAt`: when the demos already spent are put back (0 when nothing is spent). */
-  return { now, ...limitsOut, backAt }
+  return { now, ...limitsOut, backAt: demosBackAt(remembered) }
 }
 
 const NOTHING_SPENT: Spent = { messages: 0, at: 0 }
