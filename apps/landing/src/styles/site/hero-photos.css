@@ -102,6 +102,13 @@
   transform: var(--back-t);
   filter: var(--back-f);
 }
+/* A third card waits out of sight, where the back one sits, until its turn */
+.hp-card[data-pos="rest"] {
+  z-index: 0;
+  transform: var(--back-t);
+  opacity: 0;
+  visibility: hidden;
+}
 /* The swap: the front photo steps aside and drops behind; the other comes forward */
 .hp-stack.is-live .hp-card[data-pos="front"] {
   animation: hpToFront 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -286,7 +293,7 @@
   animation-play-state: paused;
 }
 
-/* The two tabs: a progress line on top sets the pace and pauses while the visitor hovers or focuses */
+/* The tabs: a progress line on top sets the pace and pauses while the visitor hovers or focuses */
 .hp-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;

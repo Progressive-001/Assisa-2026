@@ -46,6 +46,113 @@
   margin-top: 30px;
   flex-wrap: wrap;
 }
+/* The film's last words as a control: a voice line, the words, and what a press plays */
+.hero-say {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 16px 8px 14px;
+  border: 0.5px solid var(--color-graphite);
+  border-radius: 9999px;
+  background: rgb(var(--ov) / 0.04);
+  font: inherit;
+  color: var(--color-paper);
+  cursor: pointer;
+  transition: border-color 200ms ease, background 200ms ease;
+}
+.hero-say:hover {
+  border-color: var(--accent-ink);
+  background: rgb(var(--ov) / 0.07);
+}
+.hero-say:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+.hero-say-wave {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+}
+.hero-say-wave i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent-ink);
+  transform: scaleY(0.4);
+  animation: heroSay 1.4s ease-in-out infinite;
+}
+.hero-say-wave i:nth-child(2) {
+  animation-delay: -0.25s;
+}
+.hero-say-wave i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+.hero-say-wave i:nth-child(4) {
+  animation-delay: -0.95s;
+}
+.hero-say-wave i:nth-child(5) {
+  animation-delay: -0.4s;
+}
+@keyframes heroSay {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.hero-say-words {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hero-say-words em {
+  font-style: normal;
+  color: var(--accent-ink);
+}
+.hero-say-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 0.5px solid var(--color-graphite);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--color-fog);
+}
+.hero-say-meta svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+.hero-say-short {
+  display: none;
+}
+@media (max-width: 480px) {
+  .hero-say-long {
+    display: none;
+  }
+  .hero-say-short {
+    display: inline;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-say-wave i {
+    animation: none;
+  }
+  .hero-say-wave i:nth-child(odd) {
+    transform: scaleY(0.9);
+  }
+}
 .trust-row {
   display: flex;
   gap: 8px;
