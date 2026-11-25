@@ -292,6 +292,8 @@ export const EN = {
   correctNow: (v: { corrected: string }) => `Thank you.${v.corrected ? ` You corrected ${v.corrected}.` : ''} Is everything on the screen correct now?`,
   justToConfirm: 'Just to confirm: is everything on the screen correct?',
   sayYesIfCorrect: 'Please say yes if everything is correct, or no if something needs changing.',
+  // "I'm not sure", "wait": nothing is confirmed, and there is no hurry.
+  takeYourTimeCheck: 'That’s alright, take your time. Have a look at the details on the screen. Say yes when everything is correct, or tell me what to change.',
   /** `looking`: a complaint Assisa now looks into herself (features/resolve), so nobody "sends" it. */
   confirmed: (v: { to: string; guest: boolean; looking?: boolean }) =>
     `Thank you for confirming${v.to}.${v.guest || v.looking ? '' : ' The staff member will now send this to the bank for you.'}`,

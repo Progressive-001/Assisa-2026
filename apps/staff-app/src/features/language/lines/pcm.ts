@@ -269,6 +269,7 @@ export const PCM: typeof EN = {
   correctNow: (v) => `Thank you.${v.corrected ? ` You don correct ${v.corrected}.` : ''} Everything wey dey the screen correct now?`,
   justToConfirm: 'Make I confirm: everything wey dey the screen correct?',
   sayYesIfCorrect: 'Please talk yes if everything correct, or no if something need change.',
+  takeYourTimeCheck: 'No wahala, take your time. Look the details wey dey the screen. Talk yes when everything correct, or tell me wetin you wan change.',
   confirmed: (v) => `Thank you say you confirm am${v.to}.${v.guest || v.looking ? '' : ' The staff go now send this one to the bank for you.'}`,
   readAgainChanged: 'Dem change one detail, so make I read everything back again.',
   readAgainStaffChanged: 'The staff don change one detail, so make I read everything back again.',

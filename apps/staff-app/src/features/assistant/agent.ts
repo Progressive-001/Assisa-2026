@@ -16,10 +16,10 @@ import { display, needsCheck, withCorrection } from '../request/fields'
 import { formatDate } from '../../lib/format'
 import { isGuest } from '../guest/guest'
 import type { Heard } from '../voice/focus/turn'
-import { complaintTypeIn, date, declines, digitWords, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
+import { amountIn, complaintTypeIn, date, declines, digitWords, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
 import type { Interpretation } from './interpret'
 
-import { freeText, hint, isStall, LOST, nameFrom, norm, OPTION_WORDS, present, toCustomer, UNSURE, parseAnswer, sayValue, spellEmail, yesNo, type Values, type ValueUpdate } from './answers'
+import { doubts, freeText, hedged, hint, isStall, LOST, nameFrom, norm, OPTION_WORDS, plainYes, present, toCustomer, UNSURE, parseAnswer, sayValue, spellEmail, wantsChange, yesNo, type Values, type ValueUpdate } from './answers'
 import {
   changeLine,
   answerPart,
@@ -1207,25 +1207,39 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
     }
 
     case 'readback': {
-      const answer = read ? (read.intent === 'yes' ? 'yes' : read.intent === 'no' ? 'no' : undefined) ?? yesNo(text) : yesNo(text)
       // "That's all", "I'm done": ask plainly, never take it as the confirmation.
       if (DONE.test(t) && !/\b(yes|correct|right|confirm)\b/.test(t)) return { ...base, say: [...pre, L.justToConfirm], phase: 'readback' }
       // "What about the type of transaction?": answer about that detail, don't store it as a value.
       const about = aboutDetail()
       if (about) return about
-      if (answer === 'yes' && request.identity?.state === 'needs-review') {
+      // A correction comes before any yes: "Okay, change the amount to 5000" changes the amount and
+      // shows the review again; it never confirms the form with the old amount. The customer's own
+      // words can ask for a change the usual signs miss ("change the amount…", "make it 5000", a
+      // new number after "okay"), so those are read as a correction here too.
+      const asksChange = wantsChange(text)
+      const newValue = saysNewValue(text, request.values, form)
+      const fix = fixFor(undefined, true) ?? (asksChange || newValue ? guardVerified(correctionIn(request.values, text, undefined, { assume: true, form })) : undefined)
+      if (fix) return applyCorrection(fix, reviewAfter, { fix: true })
+      // What the AI understood is honoured: a correction, a question or a no is never the yes,
+      // whatever words are in it. Its yes still has to survive the customer's own words (no doubt,
+      // question, "not" or change in them); without it, only a plain yes counts.
+      const aiCorrects = !!read && (read.intent === 'correction' || read.intent === 'add_detail' || read.correcting.size > 0 || read.askFor.length > 0 || !!ai?.details.some((d) => d.is_correction) || !!ai?.ask_for.length)
+      const aiNotYes = aiCorrects || (!!read && ['question', 'no', 'decline', 'other_service'].includes(read.intent))
+      const yes = !aiNotYes && !newValue && (read?.intent === 'yes' ? !hedged(text) : plainYes(text))
+      if (yes && request.identity?.state === 'needs-review') {
         return { ...base, say: [...pre, L.reviewNameFirst], phase: 'readback' }
       }
       // Nothing is confirmed while a required detail is missing or unsure: ask for it first.
-      const gap = answer === 'yes' ? nextStep(request.values) : undefined
+      const gap = yes ? nextStep(request.values) : undefined
       if (gap && !gap.readback) return { ...base, ...gap, say: [...pre, ...gap.say] }
-      if (answer === 'yes') {
+      if (yes) {
         return { ...base, say: [...pre, request.channel === 'kiosk' ? L.kioskConfirmed({ to: to(request.values) }) : L.confirmed({ to: to(request.values), guest: isGuest(), looking: looksInto(request) })], phase: 'confirmed', confirm: true }
       }
-      const fix = fixFor(undefined, true)
-      if (fix) return applyCorrection(fix, reviewAfter, { fix: true })
-      if (answer === 'no') return { ...base, say: [...pre, L.noProblemWhichToCorrect], phase: 'correct' }
-      return { ...base, say: [...pre, aiReply ? replyThen(L.isEverythingCorrect) : L.sayYesIfCorrect], phase: 'readback' }
+      // Something is wrong or to be changed, but not which detail or what to: ask which one.
+      if (read?.intent === 'no' || yesNo(text) === 'no' || asksChange || newValue || aiCorrects) return { ...base, say: [...pre, L.noProblemWhichToCorrect], phase: 'correct' }
+      if (aiReply) return { ...base, say: [...pre, replyThen(L.isEverythingCorrect)], phase: 'readback' }
+      // Not sure, or wants a moment: no hurry, and what to do next.
+      return { ...base, say: [...pre, doubts(text) ? L.takeYourTimeCheck : L.sayYesIfCorrect], phase: 'readback' }
     }
 
     case 'correct': {
@@ -1255,6 +1269,41 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
     default:
       return { ...base, say: [...pre, L.bearWithMeStep], phase: request.phase, asking: request.asking }
   }
+}
+
+/**
+ * A number, an amount, a day or an email in the reply that is not on the form as it stands: "Okay,
+ * 5000", "Yes, five thousand", "Okay, it was yesterday". That is a new value, so the reply is not a
+ * plain yes. Saying a detail again as it is ("Yes, 200,000 is correct", "my number ending 5004") is not.
+ */
+function saysNewValue(text: string, values: Values, form: Workflow): boolean {
+  const onForm = new Set<string>()
+  const days = new Set<string>()
+  for (const f of form.fields) {
+    const value = values[f.key]?.value
+    if (!value || values[f.key].skipped) continue
+    if (f.kind === 'date') {
+      days.add(value.slice(0, 10))
+      for (const part of value.slice(0, 10).split('-')) onForm.add(part).add(String(Number(part)))
+      continue
+    }
+    const runs = value.match(/\d+/g) ?? []
+    for (const run of runs) onForm.add(run)
+    const all = runs.join('')
+    if (all) onForm.add(all)
+    // As she says them aloud: "ending in 5004".
+    if (['phone', 'account', 'reference'].includes(f.kind)) onForm.add(all.slice(-4))
+    if (f.kind === 'money' && Number(all) % 1000 === 0) onForm.add(String(Number(all) / 1000))
+  }
+  const flat = (s: string) => s.replace(/(\d)[,\s-]+(?=\d)/g, '$1')
+  const written = flat(text.replace(/\d+\s*(?:%|per ?cent)/gi, ' ')).match(/\d+/g) ?? []
+  if (written.some((n) => !onForm.has(n))) return true
+  const amount = amountIn(text)?.value
+  if (amount && !onForm.has(amount)) return true
+  const day = date(text)
+  if (day && day.confidence >= 0.5 && !days.has(day.value)) return true
+  const email = values.email?.value?.toLowerCase()
+  return text.includes('@') && !(email && text.toLowerCase().includes(email))
 }
 
 /** "That's all", "I'm done", "nothing else". */
