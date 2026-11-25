@@ -1,8 +1,5 @@
-/* ── Hero photos: two views of one branch, stacked like prints ─────────── */
+/* ── Hero pictures: the branch and a short story, one at a time ─────────── */
 .hp {
-  --peek: clamp(16px, 2.4vw, 30px);
-  --back-t: translate(var(--peek), calc(-1 * var(--peek))) scale(0.92);
-  --back-f: brightness(0.5) saturate(0.7);
   position: relative;
   margin: 0;
   width: 100%;
@@ -11,15 +8,11 @@
   display: grid;
   gap: 16px;
 }
-:root[data-theme="light"] .hp {
-  --back-f: brightness(0.9) saturate(0.55) contrast(0.92);
-}
 /* 16:9, the videos' shape: the photos lose a thin strip top and bottom, so a video's first frame
    sits exactly on its photo */
 .hp-stack {
   position: relative;
   aspect-ratio: 16/9;
-  margin: var(--peek) var(--peek) 0 0;
 }
 /* The blurred preview is the card's background, so the shape and colours show before the photo arrives */
 .hp-card {
@@ -27,7 +20,9 @@
   inset: 0;
   border-radius: 18px;
   overflow: hidden;
-  transform-origin: 100% 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.6s ease, visibility 0s linear 0.6s;
   background: var(--color-obsidian) center/cover no-repeat;
   box-shadow: 0 30px 70px -24px rgb(var(--shade) / calc(0.7 * var(--shade-k)));
 }
@@ -91,87 +86,15 @@
   pointer-events: none;
   box-shadow: inset 0 0 0 1px rgb(var(--ov) / 0.1);
 }
+/* Only the card in front is seen: the other fades out under it */
 .hp-card[data-pos="front"] {
-  z-index: 2;
+  z-index: 1;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.6s ease, visibility 0s;
 }
 .hp-card[data-pos="front"]::after {
   background: linear-gradient(90deg, transparent, rgba(240, 255, 106, 0.9) 50%, transparent) 50% 0/60% 1px no-repeat;
-}
-.hp-card[data-pos="back"] {
-  z-index: 1;
-  transform: var(--back-t);
-  filter: var(--back-f);
-}
-/* A third card waits out of sight, where the back one sits, until its turn */
-.hp-card[data-pos="rest"] {
-  z-index: 0;
-  transform: var(--back-t);
-  opacity: 0;
-  visibility: hidden;
-}
-/* The swap: the front photo steps aside and drops behind; the other comes forward */
-.hp-stack.is-live .hp-card[data-pos="front"] {
-  animation: hpToFront 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.hp-stack.is-live .hp-card[data-pos="back"] {
-  animation: hpToBack 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-@keyframes hpToFront {
-  from {
-    transform: var(--back-t);
-    filter: var(--back-f);
-    z-index: 2;
-  }
-  to {
-    transform: none;
-    filter: none;
-    z-index: 2;
-  }
-}
-@keyframes hpToBack {
-  from {
-    transform: none;
-    filter: none;
-    z-index: 3;
-  }
-  45% {
-    transform: translate(-4%, 5%) scale(0.95) rotate(-1.2deg);
-    z-index: 3;
-  }
-  46% {
-    z-index: 1;
-  }
-  to {
-    transform: var(--back-t);
-    filter: var(--back-f);
-    z-index: 1;
-  }
-}
-/* An honest label: the photos show how a branch could work, not a live bank */
-.hp-chip {
-  position: absolute;
-  z-index: 4;
-  left: 14px;
-  bottom: 14px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #e5e5e6;
-  background: rgb(8 9 10 / 0.6);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-.hp-chip i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #e4f222;
 }
 
 /* The play button in the middle of the photo: frosted white glass, its edge lighting up lime on
@@ -298,7 +221,6 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 18px;
-  margin-right: var(--peek);
 }
 .hp-tab {
   display: flex;
@@ -383,11 +305,6 @@
   .hp-line {
     font-size: 12.5px;
   }
-  .hp-chip {
-    left: 10px;
-    bottom: 10px;
-    font-size: 10px;
-  }
   .hp-stop {
     right: 10px;
     bottom: 10px;
@@ -404,8 +321,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hp-stack.is-live .hp-card {
-    animation: none;
+  .hp-card {
+    transition: none;
   }
   .hp-fill {
     animation: none;
