@@ -1,4 +1,4 @@
-// Product page picture: the customer's words go in, Assisa understands them, the bank's form comes out.
+// Assisa Agent page picture: the customer's words go in, Assisa Agent understands them, the bank's form comes out.
 // Synthetic example. Loops gently; with reduced motion it shows the finished state.
 
 const FIELDS = [

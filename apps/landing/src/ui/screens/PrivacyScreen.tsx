@@ -15,15 +15,15 @@ const UPDATED = { iso: '2026-11-25', label: '25 November 2026' }
 const GLANCE = [
   { key: 'forms', label: 'Forms', title: 'Used only to reply to you', body: 'Emailed to our team. Not saved in a database, and never sold.' },
   { key: 'demo', label: 'The demo', title: 'Made-up details only', body: 'We don’t keep what you say or type in the demo.' },
-  { key: 'feedback', label: 'Feedback', title: 'Kept up to 12 months', body: 'To improve Assisa, then removed automatically.' },
+  { key: 'feedback', label: 'Feedback', title: 'Kept up to 12 months', body: 'To improve Assisa Agent, then removed automatically.' },
   { key: 'rights', label: 'Your choice', title: 'Ask, and it’s done', body: 'A copy, a correction or deletion, whenever you like.' },
 ]
 
 const PROVIDERS = [
   { name: 'Vercel', does: 'Hosts this website and our server', gets: 'Everything you send passes through it' },
   { name: 'Resend', does: 'Emails the forms and feedback to our team', gets: 'What you write in a form or in feedback' },
-  { name: 'OpenAI', does: 'Understands, transcribes and speaks in the demo', gets: 'Your message with private details removed, your spoken answers, Assisa’s lines' },
-  { name: 'Google (Gemini)', does: 'A second voice for Assisa in the demo', gets: 'Assisa’s lines' },
+  { name: 'OpenAI', does: 'Understands, transcribes and speaks in the demo', gets: 'Your message with private details removed, your spoken answers, Assisa Agent’s lines' },
+  { name: 'Google (Gemini)', does: 'A second voice for Assisa Agent in the demo', gets: 'Assisa Agent’s lines' },
   { name: 'Upstash', does: 'Keeps the demo’s counts and feedback', gets: 'Counts, one-way codes, feedback' },
 ]
 
@@ -88,9 +88,9 @@ const PARTS: Part[] = [
         <dl className="pv-facts">
           <dt>What you type</dt>
           <dd>
-            Assisa first reads your message in your browser and removes BVN, NIN, card numbers, PINs, OTPs and passwords. To understand what you
+            Assisa Agent first reads your message in your browser and removes BVN, NIN, card numbers, PINs, OTPs and passwords. To understand what you
             mean, a copy goes to OpenAI with long numbers replaced by “[number]”, and your phone, account number, email, address and reference
-            shown only as “given”. Your name and what happened are sent, so Assisa can follow the conversation. These requests ask OpenAI not
+            shown only as “given”. Your name and what happened are sent, so Assisa Agent can follow the conversation. These requests ask OpenAI not
             to store them.
           </dd>
           <dt>What you say</dt>
@@ -100,9 +100,9 @@ const PARTS: Part[] = [
             don’t keep the recording. If our speech service isn’t available, your browser’s own speech recognition may be used, which is run
             by your browser’s maker.
           </dd>
-          <dt>Assisa’s voice</dt>
+          <dt>Assisa Agent’s voice</dt>
           <dd>
-            What Assisa says, which can include the name you gave, is sent to OpenAI, or to Google’s Gemini, to be spoken. Lines your browser
+            What it says, which can include the name you gave, is sent to OpenAI, or to Google’s Gemini, to be spoken. Lines your browser
             saves so they play faster next time never contain your name or details.
           </dd>
           <dt>What we keep</dt>
@@ -134,7 +134,7 @@ const PARTS: Part[] = [
           situation you played, and whether you used a phone or a computer. Never anything you said in the demo.
         </dd>
         <dt>Why</dt>
-        <dd>To learn whether Assisa works for people, and what to improve next. If you gave your email, we may ask you more.</dd>
+        <dd>To learn whether Assisa Agent works for people, and what to improve next. If you gave your email, we may ask you more.</dd>
         <dt>Where it goes</dt>
         <dd>Emailed to the Assisa team through Resend, and kept in our database (Upstash) for our team to read.</dd>
         <dt>How long we keep it</dt>
@@ -291,7 +291,7 @@ export default function PrivacyScreen() {
       </section>
 
       <PageEnd
-        next={{ title: 'Security', desc: 'What Assisa may do with customer data, and what it never touches.', to: '/security' }}
+        next={{ title: 'Security', desc: 'What Assisa Agent may do with customer data, and what it never touches.', to: '/security' }}
         title="A question about your details?"
         desc="Ask us. We would rather answer it before you need to."
         cta="Contact us"

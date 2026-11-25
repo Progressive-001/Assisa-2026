@@ -47,7 +47,8 @@ function StepPicture({ step }: { step: number }) {
   )
 }
 
-export default function StepScroller() {
+/** `first`: less space above, when it is the first section under the page's heading. */
+export default function StepScroller({ first = false }: { first?: boolean }) {
   const [active, setActive] = useState(0)
   const stepRefs = useRef<(HTMLElement | null)[]>([])
 
@@ -72,14 +73,14 @@ export default function StepScroller() {
   }
 
   return (
-    <section id="how" className="ps scr-sec">
+    <section id="how" className={`ps scr-sec${first ? ' is-first' : ''}`}>
       <div className="wrap">
         <header className="ps-head is-split rv">
           <div>
             <span className="ps-kicker">How it works</span>
             <h2>Five steps. Nothing sends itself.</h2>
           </div>
-          <p>Follow one real example: a customer reporting a debit they don’t recognise. Each step also says what Assisa will <i>never</i> do.</p>
+          <p>Follow one real example: a customer reporting a debit they don’t recognise. Each step also says what Assisa Agent will <i>never</i> do.</p>
         </header>
 
         <div className="scr" style={{ ['--p' as string]: active / (STEPS.length - 1) }}>
@@ -95,7 +96,7 @@ export default function StepScroller() {
                 <span className="scr-tab">{step.tab}</span>
                 <h3>{step.title}</h3>
                 <p>{step.body}</p>
-                <p className="scr-never"><b>Assisa never</b>{step.never}</p>
+                <p className="scr-never"><b>Never</b>{step.never}</p>
                 <div className="scr-pic-inline"><StepPicture step={index} /></div>
               </article>
             ))}

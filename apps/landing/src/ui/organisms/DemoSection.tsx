@@ -7,8 +7,8 @@ export default function DemoSection() {
     <section id="demo" className="demo-section">
       <div className="wrap">
         <SectionHead
-          title="Watch it fill the form."
-          lede="The real demo, playing itself: a made-up Pidgin complaint becomes a customer-checked bank form, and you step behind the counter to approve it."
+          title="Watch Assisa Agent fill the form."
+          lede="The real demo, playing itself: a made-up complaint becomes a customer-checked bank form, and you step behind the counter to approve it. English first, then Pidgin."
         />
         <div className="demo-stage">
           <HeroScene />

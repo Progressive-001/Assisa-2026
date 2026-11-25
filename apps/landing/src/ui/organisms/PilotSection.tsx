@@ -21,7 +21,7 @@ const PHASES: StepItem[] = [
     key: 'live',
     when: 'Weeks 3–10 · Live',
     title: 'Real customers, real branches',
-    body: 'Staff use Assisa with real customers in 2–3 branches. Every week we review together: requests completed, accuracy, and whether customers understood.',
+    body: 'Staff use Assisa Agent with real customers in 2–3 branches. Every week we review together: requests completed, accuracy, and whether customers understood.',
   },
   {
     key: 'decide',
@@ -43,7 +43,7 @@ export default function PilotSection() {
         id="measure"
         kicker="Targets, not results"
         title="What we measure."
-        lede="Measured against your current manual process. If Assisa does not beat it, we revise or stop."
+        lede="Measured against your current manual process. If Assisa Agent does not beat it, we revise or stop."
       >
         <BigStats items={METRICS} tone="target" />
       </PageSection>

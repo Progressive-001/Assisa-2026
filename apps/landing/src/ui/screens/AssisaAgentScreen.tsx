@@ -38,7 +38,7 @@ const HANDOFFS: SpectrumStop[] = [
     key: 'print',
     tag: 'Option 1 · No integration',
     title: 'Printable form',
-    body: 'Assisa fills your own form, ready to print. The customer signs it by hand and it joins your paper process. It shows as Submitted only once staff record your reference.',
+    body: 'Assisa Agent fills your own form, ready to print. The customer signs it by hand and it joins your paper process. It shows as Submitted only once staff record your reference.',
   },
   {
     key: 'staff',
@@ -66,15 +66,16 @@ const FACTS: Feature[] = [
   { key: 'secure', icon: 'shield', title: 'Secure by design', body: 'Encrypted, role-based, and separated by organisation and branch.' },
 ]
 
-export default function ProductScreen() {
+/** The Assisa Agent page: what it does step by step, its two screens, how customers take part, how it connects. */
+export default function AssisaAgentScreen() {
   usePageTitle('Assisa Agent · Assisa')
 
   return (
     <>
       <PageHero
-        crumbs={[{ label: 'Product' }]}
-        title={<>One conversation in. <em>The right form out.</em></>}
-        lede="Assisa Agent sits between your customers and your forms. Staff guide the request, customers explain it in their own words, and Assisa turns it into the exact information your process requires, confirmed before it is sent."
+        crumbs={[{ label: 'Products' }, { label: 'Assisa Agent' }]}
+        title={<>Assisa Agent: one conversation in, <em>the right form out.</em></>}
+        lede="Our first product sits between your customers and your forms. Staff guide the request, customers explain it in their own words, and Assisa Agent turns it into the exact information your process requires, confirmed before it is sent."
         actions={
           <>
             <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
@@ -84,9 +85,9 @@ export default function ProductScreen() {
         visual={<FlowVisual />}
       />
 
-      <ModesSection tight />
+      <StepScroller first />
 
-      <StepScroller />
+      <ModesSection />
 
       <PageSection id="parts" kicker="Inputs & reporting" title="Any input, full reporting." lede="Customers take part the way that suits them, and managers see what is working.">
         <Features columns={2} items={MORE_PARTS} />
@@ -112,9 +113,9 @@ export default function ProductScreen() {
       </PageSection>
 
       <PageEnd
-        next={{ title: 'Solutions', desc: 'Where Assisa fits, starting with banking.', to: '/solutions/banking' }}
+        next={{ title: 'Solutions', desc: 'Where Assisa Agent fits, starting with banking.', to: '/solutions/banking' }}
         title="Try it on your workflow."
-        desc="Bring one intake form, and we will show how Assisa would fill it."
+        desc="Bring one intake form, and we will show how Assisa Agent would fill it."
       />
     </>
   )

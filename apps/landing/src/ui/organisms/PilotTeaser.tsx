@@ -21,7 +21,7 @@ const STEPS = [
     key: 'live',
     when: 'Weeks 3–10',
     title: 'Real customers use it',
-    text: 'Staff help real customers with Assisa, on the laptops and tablets they already have. Each week we look at the numbers together.',
+    text: 'Staff help real customers with it, on the laptops and tablets they already have. Each week we look at the numbers together.',
   },
   {
     key: 'decide',
@@ -46,7 +46,7 @@ export default function PilotTeaser() {
     <section id="pilot">
       <div className="wrap">
         <SectionHead
-          title="Try Assisa in a few branches first."
+          title="Try Assisa Agent in a few branches first."
           lede="In about 11 weeks, you see whether it beats the way you work today. Then you decide."
         />
 

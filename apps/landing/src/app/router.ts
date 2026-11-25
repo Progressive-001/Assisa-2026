@@ -22,7 +22,13 @@ export function usePathname() {
 
 // Through Lenis: a glide on the same page, a jump to a new one (which also ends any glide still running).
 function scrollToHash(hash: string, immediate: boolean) {
-  const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null
+  let id = ''
+  try {
+    id = decodeURIComponent(hash.slice(1))
+  } catch {
+    // A mistyped address part: the page opens at its top.
+  }
+  const target = id ? document.getElementById(id) : null
   scrollToTarget(target ?? 0, { immediate })
 }
 
@@ -45,6 +51,27 @@ export function navigate(to: string) {
       if (!url.hash) document.getElementById('main')?.focus({ preventScroll: true })
     }),
   )
+}
+
+/**
+ * A first visit to an address that names a part of a page ("/#demo", "/company#roadmap") opens at that
+ * part, once the page is drawn and its fonts are in. The router does the same for its own links.
+ */
+export function openAtAddressPart() {
+  const hash = window.location.hash
+  if (!hash) return
+  const go = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+    // Not if the visitor has already moved on, or scrolled.
+    if (window.location.hash === hash && window.scrollY < 4) scrollToHash(hash, true)
+  }))
+  if (document.fonts?.ready) void document.fonts.ready.then(go, go)
+  else go()
+}
+
+/** Swaps the address shown for the page's current one, without a new history entry (a moved page). */
+export function correctAddress(pathname: string) {
+  window.history.replaceState(window.history.state, '', pathname + window.location.search + window.location.hash)
+  listeners.forEach((listener) => listener())
 }
 
 /** Sets the browser tab title for the current page. */

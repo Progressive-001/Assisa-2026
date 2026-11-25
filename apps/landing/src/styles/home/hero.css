@@ -35,6 +35,7 @@
 }
 .hero .lede {
   font-size: clamp(20px, 1.4vw, 22px);
+  text-wrap: pretty;
 }
 .hero h1 em {
   font-style: normal;

@@ -11,7 +11,7 @@ const [first, ...rest] = SOLUTIONS
 
 export default function SectorsStrip() {
   return (
-    <div className="sectors" aria-label="Who Assisa is for">
+    <div className="sectors" aria-label="Who Assisa Agent is for">
       <div className="wrap sectors-in">
         <p className="sectors-label">For every institution that runs on forms</p>
         <div className="sectors-row">
