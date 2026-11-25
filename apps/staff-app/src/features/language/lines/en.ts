@@ -18,6 +18,8 @@ export const EN = {
   // ── Safety ──────────────────────────────────────────────────────────
   safety: 'Before we begin, never share your PIN, password, OTP, BVN or NIN with me. If the bank needs to confirm who you are, the staff member will do it securely.',
   sensitive: 'Please don’t share numbers like that with me. I’ve removed it to keep you safe.',
+  // A PIN, an OTP, a card's security code or a password. Said once in a conversation.
+  secretNeverNeeded: 'I’ve left that out to keep you safe. I never need your PIN, OTP, password or the security code on your card, so please keep them to yourself.',
   /** Something with nothing to do with the form (romantic, sexual, rude…): never played along with. */
   offTopic: 'I’m sorry, that isn’t related to the form we’re filling in. Let’s please focus on it.',
   offTopicStaff: 'If you need anything else, the staff member is here to help.',
@@ -292,6 +294,8 @@ export const EN = {
   correctNow: (v: { corrected: string }) => `Thank you.${v.corrected ? ` You corrected ${v.corrected}.` : ''} Is everything on the screen correct now?`,
   justToConfirm: 'Just to confirm: is everything on the screen correct?',
   sayYesIfCorrect: 'Please say yes if everything is correct, or no if something needs changing.',
+  // "I'm not sure", "wait": nothing is confirmed, and there is no hurry.
+  takeYourTimeCheck: 'That’s alright, take your time. Have a look at the details on the screen. Say yes when everything is correct, or tell me what to change.',
   /** `looking`: a complaint Assisa now looks into herself (features/resolve), so nobody "sends" it. */
   confirmed: (v: { to: string; guest: boolean; looking?: boolean }) =>
     `Thank you for confirming${v.to}.${v.guest || v.looking ? '' : ' The staff member will now send this to the bank for you.'}`,
@@ -421,8 +425,21 @@ export const EN = {
   kioskSafety: 'Never share your PIN, password or OTP with me. The desk will check your ID afterwards.',
   /** At the kiosk, from the third message off the form: help is at the desk, not beside them. */
   kioskOffTopicStaff: 'If you need anything else, please ask at the desk.',
-  /** Confirmed: who is attending to them is asked next, then the reference shows. */
-  kioskConfirmed: (v: { to: string }) => `Thank you for confirming${v.to}. Your form is ready.`,
+  /** Confirmed: the form is sent to the staff now, and only once they have it does the kiosk say so
+   *  (kioskReady) and show the reference. `guest`: the demo, where nothing is sent anywhere. */
+  kioskConfirmed: (v: { to: string; guest?: boolean }) => `Thank you for confirming${v.to}. ${v.guest ? 'Your form is ready.' : 'I’m sending your form to the staff now.'}`,
+  // While the confirmed form is on its way; and if it can't be sent (the tablet is offline, or it
+  // was refused): said plainly, the answers kept, "Try again" and a staff member one tap away.
+  kioskSending: 'Sending your form to the staff…',
+  kioskNotSent: 'Your form could not be sent just now. Your answers are safe on this screen.',
+  kioskNotSentSaid: 'I’m sorry, your form could not be sent just now. Your answers are safe here. You can tap Try again, or get a staff member to help.',
+  kioskTryAgain: 'Try again',
+  kioskTryingAgain: 'Trying again…',
+  kioskGetStaff: 'Get a staff member',
+  // "Get a staff member": the form is hidden while they fetch one, and kept for them.
+  kioskHelpTitle: 'A staff member can help you',
+  kioskHelpSub: 'Please ask at the customer service desk. Your answers are kept here, hidden, until you are back.',
+  kioskHelpBack: 'Back to my form',
   kioskWelcome: 'Need to fill a form?',
   kioskPromiseTalk: 'Talk or type',
   kioskPromiseCleared: 'Cleared when you finish',
@@ -457,22 +474,17 @@ export const EN = {
   kioskSeeForm: 'See the whole form',
   kioskFormButton: 'Form',
   kioskFormTip: 'See your form fill in as we talk',
-  /** The three-dot menu: choose the voice she speaks with, and how she understands. */
-  kioskMenu: 'Voice and understanding',
-  kioskMenuTip: 'Change the voice, or how Assisa understands you',
-  kioskMenuVoice: 'Her voice',
-  kioskMenuUnderstand: 'How she understands',
+  /** The three-dot menu, the customer's own: the sound, the language, a staff member, starting over.
+   *  (Which voice service she uses and how she reads a message are the staff's, in the console.) */
   kioskMenuSound: 'Sound',
-  kioskMenuChange: 'Change',
-  kioskMenuSmart: 'Full understanding',
-  kioskMenuRules: 'Her own rules',
+  kioskMenuHelp: 'Get help',
   kioskMenuSoundOnHint: 'She speaks what she says',
   kioskMenuSoundOffHint: 'She only writes it',
   kioskMenuLanguage: 'Language',
   kioskMenuNow: 'On now',
   kioskMenuBar: 'Menu',
   kioskMenuStartOverHint: 'Clear this and start again',
-  kioskMenuBarTip: 'Language, sound, and starting over',
+  kioskMenuBarTip: 'Sound, language, help, and starting over',
   kioskBackToChat: 'Back to Assisa',
   kioskYourForm: 'Your form',
   kioskYourFormLive: 'Your form, filling in as we talk',
@@ -485,7 +497,8 @@ export const EN = {
   yourDetailsSoFar: (v: { n: number }) => `${v.n} so far`,
   yourDetailsHint: 'This is what goes on your form. Tell me if anything is wrong.',
   kioskStartOverSure: 'Tap again to clear everything',
-  kioskReady: 'Thank you. Your form is ready.',
+  // Said once the form has reached the staff (never before): what happens next, and nothing more.
+  kioskReady: 'Thank you. The staff now have your form, and will go through it with you.',
   kioskHidden: 'Your answers are hidden now',
   /** The conversation's start in Design B: she already said who she is at the welcome. */
   /** The last screen, both designs: one tap. */

@@ -33,6 +33,9 @@ export type SaveStatus = {
   storage?: Storage
   /** The requests already on the server. */
   savedIds: ReadonlySet<string>
+  /** Those the server has in the version the customer confirmed: only then does the kiosk tell a
+   *  customer the staff have their form (features/kiosk/sent.ts). */
+  confirmedIds: ReadonlySet<string>
   /** Requests with changes not saved yet. */
   unsaved: number
   /** When the last save finished, to refresh what is shown from the server. */

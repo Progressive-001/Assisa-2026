@@ -6,14 +6,48 @@ import { nameOf, readName } from '../language/names'
 
 export type Redaction = { text: string; removed: number; kinds: string[] }
 
+// ── Secret codes: a PIN, an OTP, a card's security code (CVV), a token, a password ──
+// Short numbers, so they cannot be told from an amount or a date by their shape: only by the word
+// beside them. The words between the two are a short, fixed set ("number is", "they sent me is",
+// Pidgin "na", "wey dem send me na"), so an amount that merely follows the word in a sentence ("I
+// entered my PIN and 5000 was deducted") is never touched.
+
+/** The words for a secret code. */
+const SECRET_WORD = '(?:pin|otp|cvv2?|cvc2?|token|pass ?word|pass ?code|one[\\s-]?time[\\s-]?(?:pass ?word|pass ?code|pin|code)|(?:security|verification|secret) (?:code|number))'
+
+/** "… they sent me", "… wey dem send me", "… that I received on my phone by SMS". */
+const SENT_TO_ME =
+  '\\s+(?:(?:that|which|wey)\\s+)?(?:they|dem|them|the bank|he|she|i|una|you)\\s+(?:(?:just|don|bin)\\s+)?(?:sent|send|gave|give|told|tell|texted|text|received|receive|got|get|used|use|entered|enter|typed|type|put|set|chose)(?:\\s+(?:to\\s+)?(?:me|us|am|it|him|her))?(?:\\s+(?:on|for|to|inside)\\s+my\\s+(?:phone|line|number))?(?:\\s+(?:by|via|through)\\s+(?:sms|text|message))?'
+
+/** What may stand between the word and the code: "number", "for the card", "they sent me", "is" / "na". */
+const SECRET_LEAD = `(?:\\s+(?:number|no\\.?|code|digits?))?(?:\\s+(?:for|of|on|to)\\s+(?:my|the|that)\\s+(?:(?:atm|debit|credit|bank|mobile)\\s+)?(?:card|account|app|atm|phone|transfer))?(?:${SENT_TO_ME})?\\s*(?:(?:is|was|na|be|are|:|=|-)\\s*)?`
+
+/** The code itself: 3 to 8 digits (said one by one or together), and not the start of an amount, a
+ *  longer number, a date or a time. */
+const SECRET_CODE = "\\d(?:\\s?\\d){2,7}(?!\\s?\\d|[,./:-]\\d|\\s*(?:naira|k\\b|thousand|million|hundred|%|per ?cent|times|days?|weeks?|months?|years?|a\\.?m\\b|p\\.?m\\b|o'?clock))"
+
 const SENSITIVE: { re: RegExp; label: string; kind: string }[] = [
   // Card numbers: 13–19 digits, spaces or dashes allowed.
   { re: /\b(?:\d[ -]?){12,18}\d\b/g, label: '[removed: card number]', kind: 'card number' },
   // BVN and NIN are 11 digits. Mobile numbers are also 11 digits, but are protected first (below).
   { re: /\b\d{11}\b/g, label: '[removed: possible BVN/NIN]', kind: 'possible BVN/NIN' },
   // Account numbers (10 digits) and phone numbers are ordinary details people share, so they stay.
-  // A PIN, OTP or password followed by a value that contains a digit.
-  { re: /\b(pin|otp|password|passcode|token)\b(\s*(is|:|=))?\s*(?=\S*\d)\S+/gi, label: '[removed: secret]', kind: 'PIN or code' },
+  // A PIN, OTP, password or card security code, the way people say it: "my pin number is 1234",
+  // "the otp they sent me is 456789", Pidgin "my pin na 1234", "the otp wey dem send me na 456789".
+  { re: new RegExp(`\\b${SECRET_WORD}\\b${SECRET_LEAD}${SECRET_CODE}`, 'gi'), label: '[removed: secret]', kind: 'PIN or code' },
+  // "The code they sent me is 456789": a code somebody sent is a one-time code, whatever it is called.
+  { re: new RegExp(`\\bcode\\b${SENT_TO_ME}\\s*(?:(?:is|was|na|be|:|=|-)\\s*)?${SECRET_CODE}`, 'gi'), label: '[removed: secret]', kind: 'PIN or code' },
+  // The code first: "1234 is my pin", "456789 was the otp", Pidgin "na 1234 be my pin".
+  {
+    re: new RegExp(
+      `(?<![\\d₦#*+,./:-])(?<!\\d\\s)\\d(?:\\s?\\d){2,7}\\s*,?\\s+(?:(?:that|it)(?:'|’)?s|(?:(?:that|it)\\s+)?(?:is|was)|na(?:\\s+im)?(?:\\s+be)?|be|as)\\s+(?:my|the|that|our)\\s+(?:(?:atm|card|debit|credit|bank|transfer|transaction|app|mobile|new|old|own)\\s+){0,2}${SECRET_WORD}\\b(?!\\s+(?:amount|fee|charges?|price|cost))`,
+      'gi',
+    ),
+    label: '[removed: secret]',
+    kind: 'PIN or code',
+  },
+  // Anything else with a digit in it straight after the word: "password is abc123".
+  { re: /\b(pin|otp|password|passcode|token|cvv2?|cvc2?)\b(\s*(is|:|=))?\s*(?=\S*\d)\S+/gi, label: '[removed: secret]', kind: 'PIN or code' },
 ]
 
 /** Nigerian mobile numbers: 070/080/081/090/091 + 8 digits, or +234 without the 0. */

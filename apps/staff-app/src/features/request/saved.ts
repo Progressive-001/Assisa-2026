@@ -33,12 +33,16 @@ export class SaveError extends Error {
   }
 }
 
+/** A save with no answer for this long has failed (and is tried again): without it, a connection
+ *  that hangs would leave "saving" on screen for ever. */
+const SAVE_TIMEOUT_MS = 20_000
+
 const headers = (staff: Staff) => ({ ...guestHeaders(), 'X-Assisa-Staff-Id': staff.id, 'Content-Type': 'application/json' })
 
 async function call<T>(staff: Staff, path: string, init: RequestInit = {}): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`/api/requests${path}`, { ...init, headers: headers(staff), cache: 'no-store' })
+    res = await fetch(`/api/requests${path}`, { ...init, headers: headers(staff), cache: 'no-store', signal: AbortSignal.timeout(SAVE_TIMEOUT_MS) })
   } catch {
     throw new SaveError(0, 'No connection')
   }
@@ -51,6 +55,16 @@ async function call<T>(staff: Staff, path: string, init: RequestInit = {}): Prom
 export function savedForm(r: AssistedRequest): Record<string, unknown> {
   const { pending: _pending, ...rest } = r
   return JSON.parse(JSON.stringify(rest)) as Record<string, unknown>
+}
+
+/** The requests the server has in the very version the customer confirmed (`onServer`: each as the
+ *  server last took it). The kiosk says "the staff have your form" only for one of these. */
+export function confirmedOn(onServer: ReadonlyMap<string, Record<string, unknown>>): Set<string> {
+  const confirmed = new Set<string>()
+  for (const [id, saved] of onServer) {
+    if (typeof saved.confirmedVersion === 'number' && saved.confirmedVersion === saved.version) confirmed.add(id)
+  }
+  return confirmed
 }
 
 /** The saved requests read again, merged with those on screen (`here`; `onServer`: each as the

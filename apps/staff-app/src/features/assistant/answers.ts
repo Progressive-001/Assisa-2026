@@ -114,8 +114,55 @@ export function yesNo(text: string): 'yes' | 'no' | undefined {
   const t = norm(text)
   // Also Nigerian Pidgin: "no be so", "e no correct" / "na so", "e correct", "yes o", "oya".
   if (/^(no|nope|nah)\b|\b(not (right|correct)|wrong|incorrect|that'?s not|no be so|no be am|e no (correct|right|fine|okay|ok))\b/.test(t)) return 'no'
+  // A question or a doubt is not a yes, whatever words are in it: "Is that right?", "I'm not sure".
+  if (ASKS.test(t) || DOUBTS.test(t)) return undefined
   if (/\b(yes|yeah|yep|yup|correct|right|exactly|sure|ok|okay|that'?s it|true|confirm|na so|na am|na (im|him)|e (dey )?correct|e (dey )?(fine|okay|ok)|everything (dey )?(correct|fine)|yes o|oya)\b/.test(t)) return 'yes'
   return undefined
+}
+
+// ── The final yes ─────────────────────────────────────────────────────
+// "Is everything correct?" is the customer's signature on the form, so only a plain yes counts.
+// "Okay", "right", "sure" and "correct" turn up in doubt ("I'm not sure"), in questions ("Is that
+// right?"), in a "not" ("that's not correct") and in front of a correction ("Okay, change the
+// amount to 5000"): none of those is a yes. Asking once more costs a moment; a form confirmed by
+// accident carries the wrong details to the bank.
+
+/** A question: it has a question mark, or starts the way one does (speech often comes without the
+ *  mark): "Is that right", "Are you sure", "What happens next", Pidgin "Abi e correct", "Wetin…". */
+const ASKS =
+  /\?|(?:^|[.,;!]\s*)(?:(?:is|are|was|were)\s+(?:that|it|this|these|those|everything|all|the|my|your|you|there)|(?:do|does|did|can|could|should|would|will|shall|may|have|has)\s+(?:i|you|we|it|that|this|they|the|my)|what|which|why|how|who|where|when|wetin|abi|shey|shebi)\b/
+
+/** Doubt, or asking for a moment: "I'm not sure", "I think so", "maybe", "wait", "let me check",
+ *  Pidgin "I no sure", "e be like say…". */
+const DOUBTS =
+  /\b(?:not (?:so |too |very |really |quite |that |yet )?(?:sure|certain)|unsure|uncertain|i think|i guess|i suppose|i believe|maybe|perhaps|probably|possibly|might|(?:don'?t|do not) (?:really )?know|dunno|no idea|can'?t (?:tell|remember|say)|wait|hold on|hang on|(?:one|just a) (?:moment|minute|second|sec)|let me (?:check|see|look|think|confirm|read)|make i (?:check|see|look|think|read)|not yet|i no (?:too |really |even )?(?:sure|know|sabi)|e be like|e fit be|i dey think)\b/
+
+/** Wanting something changed: "change the amount", "make it 5000", "but…", "actually…", "it should be…". */
+const CHANGES =
+  /\b(?:change|update|edit|fix|replace|remove|delete|add|correct (?:the|my|that|it|this|am)|make (?:it|that|am)|put|should (?:be|read)|supposed to be|instead|actually|except|apart from|but|however|though|rather|i meant?|i said)\b/
+
+/** A "no" that says nothing is wrong: "no problem", "no wahala", "nothing to change". */
+const HARMLESS_NO = /\b(?:no (?:problem|wahala|qualms|issues?|worries|changes?|more|other|need)|nothing (?:else|more|wrong|to (?:change|correct|add|fix))|not at all)\b/g
+
+/** Any other "no", "not", "n't", "wrong"…: "it isn't correct", "nothing is correct", "not okay". */
+const NEGATES = /\b(?:no|not|nope|nah|never|none|nothing|neither|nor|cannot|wrong|incorrect|mistaken?|error|dont|doesnt|didnt|isnt|wasnt|arent|cant|wont)\b|n't\b/
+
+/** They want something changed (whether or not they said what). */
+export const wantsChange = (text: string): boolean => CHANGES.test(norm(text))
+
+/** They doubt it, or want a moment. */
+export const doubts = (text: string): boolean => DOUBTS.test(norm(text))
+
+/** Something in the reply says it is not a plain yes: a change, a question, doubt, or a "not". */
+export function hedged(text: string): boolean {
+  const t = norm(text)
+  return CHANGES.test(t) || ASKS.test(t) || DOUBTS.test(t) || NEGATES.test(t.replace(HARMLESS_NO, ' '))
+}
+
+/** A plain yes to the read-back, English or Pidgin: "Yes", "Yes, that's correct", "Na so", "E correct".
+ *  Never doubt, a question, a "not" or a correction. */
+export function plainYes(text: string): boolean {
+  return yesNo(text) === 'yes' && !hedged(text)
 }
 
 export const NOT_A_NAME = /^(hi|hello|hey|yes|no|ok|okay|good (morning|afternoon|evening)|thank you|thanks|speak|type)$/i

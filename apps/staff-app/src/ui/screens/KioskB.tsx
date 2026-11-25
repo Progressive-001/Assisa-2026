@@ -4,6 +4,8 @@ import { useStore } from '../../app/store'
 import { WORKFLOW } from '../../data/workflow'
 import { callName, partOfDay } from '../../features/assistant/agent'
 import { outcomeLine } from '../../features/case/caseWords'
+import { bankConnected } from '../../features/bank/connected'
+import { kioskEnding } from '../../features/case/investigateHere'
 import { publishedForms } from '../../features/forms/formsApi'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
@@ -17,7 +19,9 @@ import { exitUrl, SITE_URL } from '../../features/guest/site'
 import { useKioskDemo } from '../../features/guest/useKioskDemo'
 import { useFinishClock } from '../../features/kiosk/finishClock'
 import { paperHoldMs, snapshotOf, writtenKeys, type Snapshot } from '../../features/kiosk/follow'
-import { branchStaff, FINISH_CLEAR_S, LANGUAGES_SOON, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
+import { branchStaff, FINISH_CLEAR_S, LANGUAGES_SOON, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
+import { leftAlone } from '../../features/kiosk/stillThere'
+import { SEND_PATIENCE_MS, sentState } from '../../features/kiosk/sent'
 import { howOf, RATINGS, stepOf, useVisit, type Rating } from '../../features/kiosk/measure'
 import { ANYONE_WORDS, COMPLAINT_WORDS } from '../../features/kiosk/spokenChoice'
 import { useReadAloud, type ReadScreen } from '../../features/kiosk/useReadAloud'
@@ -36,6 +40,7 @@ import PointTag from '../atoms/PointTag'
 import KioskForm from '../molecules/KioskForm'
 import KioskRating from '../molecules/KioskRating'
 import KioskMenu from '../molecules/KioskMenu'
+import { KioskHelp, KioskSending, KioskUnsent } from '../molecules/KioskSend'
 import KioskWelcomeArt from '../molecules/KioskWelcomeArt'
 import ChatPanel, { type Outbox } from '../organisms/ChatPanel'
 import { welcomeSaid } from '../../features/kiosk/welcomeSaid'
@@ -133,12 +138,14 @@ export type KioskDemo = { onGetStarted: (played?: string) => void }
 const TURN_S = 14
 
 export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void; onNext: (lang: Language) => void; demo?: KioskDemo }) {
-  const { session, forms, requests, startKiosk, wipe, patch, setValue, say: sayTo } = useStore()
+  const { session, forms, requests, startKiosk, wipe, patch, setValue, say: sayTo, saving, retrySave } = useStore()
   const [stage, setStage] = useState<Stage>('welcome')
   const [lang, setLang] = useState<Language>('en')
   const [form, setForm] = useState<Workflow>()
   const [id, setId] = useState<string>()
   const [away, setAway] = useState(false)
+  // "Get a staff member": the form is hidden while they fetch one, and kept for when they are back.
+  const [helping, setHelping] = useState(false)
   const [leaving, setLeaving] = useState(false)
   // The form is shown beside the conversation, always, on a screen wide enough for both. On a phone
   // there is room for one at a time, so the screen follows the work instead of asking a visitor to
@@ -291,6 +298,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     setForm(undefined)
     setId(undefined)
     setAway(false)
+    setHelping(false)
     setPinned(false)
     setSure(false)
     setExplained(undefined)
@@ -312,9 +320,12 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   }, [measure, cleanSlate, id])
   const finished = useCallback(() => cleanSlate(id), [cleanSlate, id])
 
-  // Walking away: no touch, typing or conversation for a while → hide everything at once and ask.
+  // Walking away: no touch, typing, voice or conversation for a while → hide everything at once and
+  // ask (the watch itself is further down, once it is known whether she is speaking).
   // Not in the demo once the form is confirmed (the visitor reads the case, and the bank's side).
   const lastActive = useRef(0)
+  // The customer's own voice is being heard in the conversation.
+  const [heard, setHeard] = useState(false)
   const touch = () => {
     lastActive.current = Date.now()
   }
@@ -324,13 +335,6 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   useEffect(() => {
     lastActive.current = Date.now()
   }, [chatLength, stage, asking, picking])
-  useEffect(() => {
-    if (!watching || away) return
-    const timer = window.setInterval(() => {
-      if (Date.now() - lastActive.current > STILL_THERE_MS) setAway(true)
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [watching, away])
 
   useEffect(() => {
     if (!demo || stage !== 'welcome' || hear) return
@@ -409,7 +413,33 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     return () => window.clearTimeout(t)
   }, [stage, id, form, explained, begin])
 
-  // Confirmed: Assisa thanks them, then who is attending to them, then the reference.
+  // Confirmed: the form is sent to the staff. Only once the server has it, in the version the
+  // customer confirmed, does the kiosk move on to say so and show its reference (it used to move on
+  // a few seconds after "yes", whatever the save had done). Until then it waits calmly; and if it
+  // can't be sent it says so, keeps their answers, and offers "Try again" and a staff member.
+  const [slowFor, setSlowFor] = useState<string>()
+  const sent = demo || !confirmed || !id ? undefined : sentState(id, saving, slowFor === id ? SEND_PATIENCE_MS : 0)
+  useEffect(() => {
+    if (sent !== 'sending' || !id) return
+    const t = window.setTimeout(() => setSlowFor(id), SEND_PATIENCE_MS)
+    return () => window.clearTimeout(t)
+  }, [sent, id])
+  // It failed once: from then on "Try again" and the staff member stay in reach until it is sent
+  // (while it tries again too), and she says so aloud, once, for someone who is not reading.
+  const [unsentFor, setUnsentFor] = useState<string>()
+  if (sent === 'not-sent' && id && unsentFor !== id) setUnsentFor(id)
+  const toldUnsent = useRef<string>(undefined)
+  useEffect(() => {
+    if (!unsentFor || toldUnsent.current === unsentFor) return
+    toldUnsent.current = unsentFor
+    sayTo(unsentFor, linesFor(lang).kioskNotSentSaid)
+  }, [unsentFor, sayTo, lang])
+  const sendAgain = () => {
+    setSlowFor(undefined)
+    retrySave()
+  }
+
+  // Then: Assisa thanks them, then who is attending to them, then the reference.
   // A complaint Assisa looks into: she finishes (a few seconds) before the screen moves on, so the
   // ticket is ready to show. Never more than half a minute. (The demo goes to the bank's side instead.)
   // And never while she is still speaking: the screen moves on a few seconds after her last word
@@ -424,7 +454,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   }, [confirmed, herTurn, id])
   const speakingOn = herTurn && heldLongFor !== id
   useEffect(() => {
-    if (demo || stage !== 'thread' || !confirmed || !id || speakingOn) return
+    if (demo || stage !== 'thread' || !confirmed || !id || speakingOn || sent !== 'sent') return
     const t = window.setTimeout(() => {
       if (askStaff) return setStage('staff')
       // One staff member on duty (known only now): the form goes to them.
@@ -432,7 +462,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       setStage('finish')
     }, checking ? 30000 : 4000)
     return () => window.clearTimeout(t)
-  }, [demo, stage, confirmed, id, askStaff, staffList, request?.assignedTo, patch, checking, speakingOn])
+  }, [demo, stage, confirmed, id, askStaff, staffList, request?.assignedTo, patch, checking, speakingOn, sent])
   /** Who is attending to them: the form goes to that staff member's queue (or to anyone). */
   const attend = (name?: string) => {
     if (id && name) patch(id, { assignedTo: name }, { actor: 'Kiosk', action: 'Chose who is attending', detail: name })
@@ -490,6 +520,9 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   // The demo's welcome, in the language she is saying it in.
   const sayIt = canListen ? T.kioskSayIt : ''
   const assigned = request?.assignedTo
+  // The last screen says she looked into it, and shows a ticket, only where that can be true: with a
+  // bank's own systems connected. Otherwise the form is with the staff, under its own reference.
+  const looked = !!request && kioskEnding(request, { guest: !!demo, bankConnected: bankConnected() }) === 'case'
   const formChoices = choices.map((f) => ({ label: f.name, words: f.id === WORKFLOW.id ? COMPLAINT_WORDS : [] }))
   const staffChoices = [...staffList.map((s) => ({ label: s.name })), { label: T.kioskAnyoneTitle, words: ANYONE_WORDS }]
   const formWhere = wide ? T.kioskFormBeside : T.kioskFormTapToSee
@@ -554,9 +587,35 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           : stage === 'staff'
             ? { key: 'staff', lang, say: [T.kioskStaff], choices: staffChoices, after: [T.kioskStaffSub, sayIt], onPick: (i) => attend(staffList[i]?.name) }
             : stage === 'finish'
-              ? { key: 'finish', lang, say: [request?.caseFile ? (assigned ? T.kioskCaseSaid({ staff: assigned }) : T.kioskCaseSaidDesk) : assigned ? T.kioskRefSaid({ staff: assigned }) : T.kioskRefSaidDesk, T.kioskEasy], choices: RATINGS.map((r) => ({ label: { easy: T.kioskEasyYes, okay: T.kioskEasyOkay, hard: T.kioskEasyHard }[r] })) }
+              ? { key: 'finish', lang, say: [looked ? (assigned ? T.kioskCaseSaid({ staff: assigned }) : T.kioskCaseSaidDesk) : assigned ? T.kioskRefSaid({ staff: assigned }) : T.kioskRefSaidDesk, T.kioskEasy], choices: RATINGS.map((r) => ({ label: { easy: T.kioskEasyYes, okay: T.kioskEasyOkay, hard: T.kioskEasyHard }[r] })) }
               : undefined
   const reader = useReadAloud(now ?? { lang, say: [] })
+
+  // The watch for a customer who has walked away (features/kiosk/stillThere.ts). Someone is there
+  // while Assisa speaks and while their own voice is heard, so "Are you still there?" never comes up
+  // over either; when she stops, the quiet is counted from her last word. With the read-back open
+  // they are reading, so it waits longer. Touches, keys and new messages count as they always did.
+  const speakingNow = herTurn || reader.speaking
+  const hearingNow = heard || reader.hearing
+  const speakingSince = useRef<number>(undefined)
+  const hearingSince = useRef<number>(undefined)
+  useEffect(() => {
+    speakingSince.current = speakingNow ? Date.now() : undefined
+    lastActive.current = Date.now()
+  }, [speakingNow])
+  useEffect(() => {
+    hearingSince.current = hearingNow ? Date.now() : undefined
+    lastActive.current = Date.now()
+  }, [hearingNow])
+  const reading = stage === 'thread' && (request?.phase === 'readback' || request?.phase === 'correct')
+  useEffect(() => {
+    if (!watching || away) return
+    const timer = window.setInterval(() => {
+      const presence = { speakingSince: speakingSince.current, hearingSince: hearingSince.current, reading, helping }
+      if (leftAlone(Date.now(), lastActive.current, presence)) setAway(true)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [watching, away, helping, reading])
   const { sound } = useVoiceSettings()
 
   /** The demo: behind the counter, as the bank's staff member. What she said so far was heard. */
@@ -765,9 +824,15 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       {T.caseTitle}
     </p>
   ) : undefined
+  // A real kiosk, once confirmed, in place of the typing box: on its way, or not sent. (Sent: the
+  // screen moves on by itself as soon as she has finished speaking.)
+  const sendFoot =
+    !sent || sent === 'sent' ? undefined
+    : unsentFor === id || sent === 'not-sent' ? <KioskUnsent lang={lang} trying={sent === 'sending'} onRetry={sendAgain} onStaff={() => setHelping(true)} />
+    : <KioskSending lang={lang} />
 
   return (
-    <div className={`kiosk kb${demo ? ' is-demo' : ''}`} onPointerDown={touch} onKeyDown={touch}>
+    <div className={`kiosk kb${demo ? ' is-demo' : ''}`} onPointerDown={touch} onKeyDown={touch} onInput={touch} onWheel={touch}>
       {stage !== 'bank' && (
         <header className="kiosk-bar kb-bar">
           {/* Left: whose screen this is — the bank's name, and who is speaking for it. */}
@@ -783,8 +848,9 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           {demo && <DemoClock messagesLeft={run.messagesLeft} started={!!run.startedAt && !run.finished} />}
           <span className="kb-right">
             {stage === 'welcome' && <Now />}
-            {/* Everything that is not the conversation is behind the three dots: the language, the
-                sound, her voice, and starting over. The bar is then two facts a visitor can read in
+            {/* Everything that is not the conversation is behind the three dots: the sound, the
+                language, a staff member, and starting over (never how she is set up: that is the
+                staff's, in the console). The bar is then two facts a visitor can read in
                 one glance — what this is, and how many demos are left — and one place to go. */}
             {stage !== 'welcome' && (
               <KioskMenu
@@ -792,6 +858,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
                 sound={sound}
                 sure={sure}
                 onLang={demo ? undefined : (l) => { setLang(l); setPoint(null) }}
+                onHelp={!demo && (stage === 'thread' || stage === 'staff') ? () => setHelping(true) : undefined}
                 onStartOver={stage === 'thread' ? startOver : undefined}
               />
             )}
@@ -817,11 +884,11 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       <main className="kiosk-view kb-view">
         {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} />}
 
-        {stage === 'thread' && !away && (
+        {stage === 'thread' && !away && !helping && (
           <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
             <div className="kb-thread">
               {request ? (
-                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={touch} />
+                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot ?? sendFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={setHeard} />
               ) : (
                 <>
                   <div className="kb-stream" ref={stream}>
@@ -854,7 +921,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
         )}
 
         {/* Who is attending to them: the conversation is already hidden (it has their details). */}
-        {stage === 'staff' && !away && (
+        {stage === 'staff' && !away && !helping && (
           <div className="kb-body">
             <div className="kb-thread">
               <div className="kb-stream" ref={stream}>
@@ -870,13 +937,15 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
         )}
 
         {stage === 'finish' && request && !away && (
-          <Finish request={request} staff={assigned} lang={lang} lit={reader.lit} onDone={finished} onRate={measure.rate} />
+          <Finish request={request} looked={looked} staff={assigned} lang={lang} lit={reader.lit} onDone={finished} onRate={measure.rate} />
         )}
 
         {/* The demo: the visitor steps behind the counter. */}
         {stage === 'bank' && request && bankFor && <DemoBankView request={request} need={bankFor} formName={ownForm?.name} onBack={fromBank} />}
 
-        {away && <Away lang={lang} onStay={() => setAway(false)} onWipe={walkedAway} />}
+        {helping && !away && <KioskHelp lang={lang} onBack={() => { touch(); setHelping(false) }} />}
+
+        {away && <Away lang={lang} onStay={() => { setAway(false); setHelping(false) }} onWipe={walkedAway} />}
       </main>
 
       {leaving && (
@@ -1187,8 +1256,9 @@ function Dial({ left, total, big = false }: { left: number; total: number; big?:
 }
 
 /** The end: the thread is gone; only the reference, who to see, and "with your ID". Then a clean slate. */
-function Finish({ request, staff, lang, lit, onDone, onRate }: { request: AssistedRequest; staff?: string; lang: Language; lit?: number; onDone: () => void; onRate: (r: Rating) => void }) {
+function Finish({ request, looked, staff, lang, lit, onDone, onRate }: { request: AssistedRequest; /** Assisa looked into it in the bank's own systems, and it has a ticket there. */ looked: boolean; staff?: string; lang: Language; lit?: number; onDone: () => void; onRate: (r: Rating) => void }) {
   const T = linesFor(lang)
+  const ticket = looked ? request.caseFile?.ticket : undefined
   // The number stays until "Done"; only a screen left alone counts down and clears.
   const left = useFinishClock(onDone)
   return (
@@ -1197,12 +1267,12 @@ function Finish({ request, staff, lang, lit, onDone, onRate }: { request: Assist
         <div className="kb-say is-now">
           <span className="kb-who" aria-hidden="true">A</span>
           <div className="kb-lines">
-            <p>{request.caseFile?.ticket ? T.kioskCaseReady : T.kioskReady}</p>
+            <p>{ticket ? T.kioskCaseReady : T.kioskReady}</p>
           </div>
         </div>
         <div className="kb-ref">
-          <span className="kb-ref-label">{request.caseFile?.ticket ? T.kioskTicket : T.kioskReference}</span>
-          <p className={`kb-ref-no${request.caseFile?.ticket ? ' is-ticket' : ''}`}>{request.caseFile?.ticket ?? request.id}</p>
+          <span className="kb-ref-label">{ticket ? T.kioskTicket : T.kioskReference}</span>
+          <p className={`kb-ref-no${ticket ? ' is-ticket' : ''}`}>{ticket ?? request.id}</p>
           <div className="kb-goto">
             <span className={`kb-ini${staff ? '' : ' is-any'}`} aria-hidden="true">{staff ? initials(staff) : '★'}</span>
             <p>
