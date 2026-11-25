@@ -19,7 +19,8 @@ import { exitUrl, SITE_URL } from '../../features/guest/site'
 import { useKioskDemo } from '../../features/guest/useKioskDemo'
 import { useFinishClock } from '../../features/kiosk/finishClock'
 import { paperHoldMs, snapshotOf, writtenKeys, type Snapshot } from '../../features/kiosk/follow'
-import { branchStaff, FINISH_CLEAR_S, HELP_WAIT_MS, LANGUAGES_SOON, STILL_THERE_MS, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
+import { branchStaff, FINISH_CLEAR_S, LANGUAGES_SOON, WIPE_AFTER_S, type KioskStaff } from '../../features/kiosk/kiosk'
+import { leftAlone } from '../../features/kiosk/stillThere'
 import { SEND_PATIENCE_MS, sentState } from '../../features/kiosk/sent'
 import { howOf, RATINGS, stepOf, useVisit, type Rating } from '../../features/kiosk/measure'
 import { ANYONE_WORDS, COMPLAINT_WORDS } from '../../features/kiosk/spokenChoice'
@@ -319,9 +320,12 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   }, [measure, cleanSlate, id])
   const finished = useCallback(() => cleanSlate(id), [cleanSlate, id])
 
-  // Walking away: no touch, typing or conversation for a while → hide everything at once and ask.
+  // Walking away: no touch, typing, voice or conversation for a while → hide everything at once and
+  // ask (the watch itself is further down, once it is known whether she is speaking).
   // Not in the demo once the form is confirmed (the visitor reads the case, and the bank's side).
   const lastActive = useRef(0)
+  // The customer's own voice is being heard in the conversation.
+  const [heard, setHeard] = useState(false)
   const touch = () => {
     lastActive.current = Date.now()
   }
@@ -331,13 +335,6 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   useEffect(() => {
     lastActive.current = Date.now()
   }, [chatLength, stage, asking, picking])
-  useEffect(() => {
-    if (!watching || away) return
-    const timer = window.setInterval(() => {
-      if (Date.now() - lastActive.current > (helping ? HELP_WAIT_MS : STILL_THERE_MS)) setAway(true)
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [watching, away, helping])
 
   useEffect(() => {
     if (!demo || stage !== 'welcome' || hear) return
@@ -593,6 +590,32 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
               ? { key: 'finish', lang, say: [looked ? (assigned ? T.kioskCaseSaid({ staff: assigned }) : T.kioskCaseSaidDesk) : assigned ? T.kioskRefSaid({ staff: assigned }) : T.kioskRefSaidDesk, T.kioskEasy], choices: RATINGS.map((r) => ({ label: { easy: T.kioskEasyYes, okay: T.kioskEasyOkay, hard: T.kioskEasyHard }[r] })) }
               : undefined
   const reader = useReadAloud(now ?? { lang, say: [] })
+
+  // The watch for a customer who has walked away (features/kiosk/stillThere.ts). Someone is there
+  // while Assisa speaks and while their own voice is heard, so "Are you still there?" never comes up
+  // over either; when she stops, the quiet is counted from her last word. With the read-back open
+  // they are reading, so it waits longer. Touches, keys and new messages count as they always did.
+  const speakingNow = herTurn || reader.speaking
+  const hearingNow = heard || reader.hearing
+  const speakingSince = useRef<number>(undefined)
+  const hearingSince = useRef<number>(undefined)
+  useEffect(() => {
+    speakingSince.current = speakingNow ? Date.now() : undefined
+    lastActive.current = Date.now()
+  }, [speakingNow])
+  useEffect(() => {
+    hearingSince.current = hearingNow ? Date.now() : undefined
+    lastActive.current = Date.now()
+  }, [hearingNow])
+  const reading = stage === 'thread' && (request?.phase === 'readback' || request?.phase === 'correct')
+  useEffect(() => {
+    if (!watching || away) return
+    const timer = window.setInterval(() => {
+      const presence = { speakingSince: speakingSince.current, hearingSince: hearingSince.current, reading, helping }
+      if (leftAlone(Date.now(), lastActive.current, presence)) setAway(true)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [watching, away, helping, reading])
   const { sound } = useVoiceSettings()
 
   /** The demo: behind the counter, as the bank's staff member. What she said so far was heard. */
@@ -809,7 +832,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     : <KioskSending lang={lang} />
 
   return (
-    <div className={`kiosk kb${demo ? ' is-demo' : ''}`} onPointerDown={touch} onKeyDown={touch}>
+    <div className={`kiosk kb${demo ? ' is-demo' : ''}`} onPointerDown={touch} onKeyDown={touch} onInput={touch} onWheel={touch}>
       {stage !== 'bank' && (
         <header className="kiosk-bar kb-bar">
           {/* Left: whose screen this is — the bank's name, and who is speaking for it. */}
@@ -865,7 +888,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
             <div className="kb-thread">
               {request ? (
-                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot ?? sendFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={touch} />
+                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot ?? sendFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={setHeard} />
               ) : (
                 <>
                   <div className="kb-stream" ref={stream}>

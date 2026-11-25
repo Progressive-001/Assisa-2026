@@ -112,9 +112,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   /** Told while it is her turn (she has lines still to say), and when it ends: so a screen never
    *  moves on while she is mid-sentence. */
   onHerTurn?: (hers: boolean) => void
-  /** The customer's voice is heard, or has just stopped: someone is at the screen (so the kiosk
-   *  doesn't ask "are you still there?" of a customer in the middle of a long answer). */
-  onCustomerVoice?: () => void
+  /** The customer's voice is heard (true), or has just stopped (false): someone is at the screen
+   *  (so the kiosk doesn't ask "are you still there?" of a customer in the middle of a long answer). */
+  onCustomerVoice?: (hearing: boolean) => void
 }) {
   const { converse, say } = useStore()
   const voice = useVoice()
@@ -172,8 +172,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const tellVoice = useRef(onCustomerVoice)
   tellVoice.current = onCustomerVoice
   useEffect(() => {
-    tellVoice.current?.()
+    tellVoice.current?.(voice.hearing)
   }, [voice.hearing])
+  useEffect(() => () => tellVoice.current?.(false), [])
   useEffect(() => {
     tellTurn.current?.(herTurn)
   }, [herTurn])

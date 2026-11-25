@@ -53,14 +53,22 @@ export const setSelfPlaying = (on: boolean) => {
   selfPlaying = on
 }
 
-/** Nobody has touched the screen, typed or spoken for this long: the form is hidden at once and
- *  "Are you still there?" asked. */
+/** Nobody has touched the screen, typed or spoken for this long, and Assisa is not speaking: the
+ *  form is hidden at once and "Are you still there?" asked (features/kiosk/stillThere.ts). */
 export const STILL_THERE_MS = 60_000
+/** With the read-back open they are reading and checking every detail, which is slow and quiet: it
+ *  waits this long instead. Not for ever: a read-back nobody is at is still somebody's details. */
+export const READING_MS = 3 * 60_000
+/** Assisa's voice, or the customer's, counts as someone being there for at most this long at a
+ *  stretch: a voice that never stops is a fault, and must not keep a form on show. */
+export const VOICE_CAP_MS = 2 * 60_000
 /** Gone to fetch a staff member ("Get a staff member"): the form is hidden already, and waits this
  *  long for them to come back before the kiosk asks whether anyone is still there. */
 export const HELP_WAIT_MS = 5 * 60_000
-/** Then, with no answer, everything is wiped after this many seconds. */
-export const WIPE_AFTER_S = 10
+/** Then, with no answer, everything is wiped after this many seconds. Half a minute: time to look
+ *  up from a bag or a phone and tap "I'm still here" (it was 10, which is no time at all). The form
+ *  is hidden for all of it, so the wait shows nobody anything. */
+export const WIPE_AFTER_S = 30
 /** The reference stays on the last screen until the customer taps "Done". Left alone for this long
  *  (nobody touches the screen), the kiosk starts counting down to clear itself for the next customer. */
 export const FINISH_STAYS_S = 90
