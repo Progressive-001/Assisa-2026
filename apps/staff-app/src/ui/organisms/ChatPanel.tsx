@@ -23,6 +23,8 @@ import PointTag from '../atoms/PointTag'
 import { heardAgain, noMisses, onMiss, type Miss } from '../../features/voice/missed'
 import { restDue } from '../../features/voice/rest'
 import { troubleSaid } from '../../features/voice/trouble'
+import { outboxDue, type Outbox } from '../../features/guest/outbox'
+import { removedKindly } from '../../features/language/removed'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
 import TurnLine, { type LiveState } from '../atoms/TurnLine'
@@ -92,8 +94,7 @@ function Speaker({ from, talking }: { from: Who; talking: boolean }) {
 // The customer's side: a conversation with the Assisa assistant (light, large: design system Mode B).
 // Assistant messages arrive one at a time, each after a short "typing" pause, like a person.
 // With sound on, a bubble appears the moment Assisa starts saying it.
-/** A line to send for the customer, as if they had typed it (the demo's tap-to-try). A new `id` sends it. */
-export type Outbox = { text: string; id: number }
+export type { Outbox } from '../../features/guest/outbox'
 
 export default function ChatPanel({ request, locked = false, outbox, lead, help, tool, footer, seenUpTo = 0, onHerTurn, onCustomerVoice }: {
   request: AssistedRequest
@@ -403,9 +404,11 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   // A line sent for the customer from outside the chat (the demo's tap-to-try), like typing it.
   // Tapped while Assisa is still talking: it waits for the customer's turn and goes then (it used to
   // be dropped, and the conversation sat waiting for an answer the customer thought they had given).
+  // Only for the question it was tapped for: an answer tapped earlier is never sent again when
+  // this conversation comes back on the screen (features/guest/outbox.ts).
   const sentOutbox = useRef(0)
   useEffect(() => {
-    if (!outbox || outbox.id === sentOutbox.current || !waiting) return
+    if (!outbox || !outboxDue(outbox, sentOutbox.current, latest.current.chat.at(-1)?.id ?? 0, waiting)) return
     sentOutbox.current = outbox.id
     send(outbox.text)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -768,8 +771,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   useEffect(() => hideDetails, [request.id])
   const privates = isKiosk() ? privateDetails(request, formOf(request)) : []
   /** The customer's own words: at the kiosk, a private detail they typed is masked like the card's,
-   *  and shown again with it. */
-  const ownWords = (words: string) => (privates.length ? saidOnScreen(words, privates, revealed) : words)
+   *  and shown again with it. Where a PIN or another secret was taken out, plain and kind words say
+   *  so in their language ("[removed for your safety]"), not the record's own marker. */
+  const ownWords = (words: string) => removedKindly(privates.length ? saidOnScreen(words, privates, revealed) : words, T)
   const lines: Line[] = visible.map((m) =>
     m.readback && m.id === lastReadback
       ? {

@@ -11,7 +11,7 @@ import type { DemoFacts } from '../../features/guest/feedback'
 import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
 import { keepSpent } from '../../features/guest/spent'
-import { bankDone, bankNeed, cameForChoicesWithUpload, type BankNeed, demoFacts, situationAt, situationChoices } from '../../features/guest/kioskDemo'
+import { bankDone, bankNeed, cameForChoicesWithUpload, type BankNeed, demoFacts, madeUpDetails, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import type { OwnForm } from '../../features/guest/demoForms'
 import OwnFormUpload from '../molecules/OwnFormUpload'
 import { SCENARIOS, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
@@ -250,7 +250,14 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const [scenario, setScenario] = useState<Scenario | null>()
   // Tap-to-answer: a detail sent as if typed.
   const [outbox, setOutbox] = useState<Outbox>()
-  const sayForMe = useCallback((text: string) => setOutbox((o) => ({ text, id: (o?.id ?? 0) + 1 })), [])
+  // It answers the question that is open when it is tapped (the last message then), and no other:
+  // an answer tapped earlier is never sent again (features/guest/outbox.ts).
+  const lastMessage = useRef(0)
+  const lastMessageNow = request?.chat.at(-1)?.id ?? 0
+  useEffect(() => {
+    lastMessage.current = lastMessageNow
+  }, [lastMessageNow])
+  const sayForMe = useCallback((text: string) => setOutbox((o) => ({ text, id: (o?.id ?? 0) + 1, at: lastMessage.current })), [])
   // All the made-up details, opened from the small button in the typing row.
   const [detailsOpen, setDetailsOpen] = useState(false)
   // Back from the bank's side: the messages up to here were already heard.
@@ -820,7 +827,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const facts: DemoFacts = demoFacts(request, scenario, lang, run.now, ownForm ? { name: ownForm.name, limits } : undefined)
   const feedback = <DemoFeedback demo={facts} sent={feedbackSent} onSent={() => setFeedbackSent(true)} />
   const madeUp = demo && request && !ended && (scenario || ownForm)
-  const demoHelp = madeUp ? <DetailStrip scenario={scenario ?? undefined} details={scenario ? scenario.details : DEMO_PERSON} request={request} lang={lang} locked={run.out} open={detailsOpen} onSay={sayForMe} /> : undefined
+  const demoHelp = madeUp ? <DetailStrip scenario={scenario ?? undefined} details={scenario ? madeUpDetails(scenario) : DEMO_PERSON} request={request} lang={lang} locked={run.out} open={detailsOpen} onSay={sayForMe} /> : undefined
   const demoTool = madeUp ? <DetailsButton request={request} lang={lang} locked={run.out} open={detailsOpen} onToggle={() => setDetailsOpen((o) => !o)} /> : undefined
   // "Your details" sits beside the typing box for the whole conversation: what the form has so far,
   // without waiting for the read-back at the end. Not once it is confirmed — then it is the read-back.

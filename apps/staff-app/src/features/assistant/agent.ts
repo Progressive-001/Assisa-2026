@@ -43,6 +43,7 @@ import { blessingGiven, helloThere, kindWords, offTopic } from './offTopic'
 import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, sameName, spellOut, splitTitle, TITLES } from '../language/names'
 import { currentLanguage, LANGUAGES, lines, linesFor, speaking } from '../language/lines'
+import { removedKindly } from '../language/removed'
 
 /** A complaint Assisa looks into herself once confirmed (features/resolve): anything but "Something else". */
 const looksInto = (r: AssistedRequest) => isComplaint(formOf(r)) && !!r.values.complaintType?.value && r.values.complaintType.value !== 'Something else'
@@ -952,7 +953,8 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
             ...base,
             narrative: story,
             values: [{ key: 'description', value: { value: story, source: 'customer', heard: text.trim().slice(0, 300) } }, ...guessed],
-            say: [...pre, L.nameButFirst({ story }), L.askName],
+            // (Said back in plain words where a secret was taken out of it, not with the record's marker.)
+            say: [...pre, L.nameButFirst({ story: removedKindly(story, L) }), L.askName],
             phase: 'name',
           }
         }

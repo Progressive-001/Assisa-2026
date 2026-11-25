@@ -32,6 +32,7 @@ export const PCM: typeof EN = {
   safety: 'Before we start, please no tell me your PIN, password, OTP, BVN or NIN at all. If the bank wan confirm who you be, the staff go do am the safe way.',
   sensitive: 'Please no tell me number like that. I don remove am, make your account dey safe.',
   secretNeverNeeded: 'I don comot that one, make your account dey safe. I no dey ever need your PIN, OTP, password or the security code wey dey your card, so abeg keep dem for yourself.',
+  removedForSafety: 'I comot am make you dey safe',
   offTopic: 'Sorry, that one no concern the form wey we dey fill. Please make we face the form.',
   offTopicStaff: 'If you need any other thing, the staff dey here to help you.',
   kindOfYou: 'Thank you, you dey kind.',
