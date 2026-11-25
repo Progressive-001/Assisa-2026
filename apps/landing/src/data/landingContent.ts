@@ -56,8 +56,8 @@ export type FaqGroup = 'pilot' | 'product' | 'data' | 'customers'
 /** Each group is one section on the FAQ page, in this order. The Pilot page shows only "pilot". */
 export const FAQ_GROUPS: { id: FaqGroup; title: string; lede: string }[] = [
   { id: 'pilot', title: 'The pilot.', lede: 'What a pilot asks of your team, and what it does not.' },
-  { id: 'product', title: 'Your systems.', lede: 'How Assisa fits beside what you already run.' },
-  { id: 'data', title: 'Assisa, data and security.', lede: 'What Assisa may do, and what it never touches.' },
+  { id: 'product', title: 'Your systems.', lede: 'How Assisa Agent fits beside what you already run.' },
+  { id: 'data', title: 'Data and security.', lede: 'What Assisa Agent may do, and what it never touches.' },
   { id: 'customers', title: 'Customers and languages.', lede: 'How every customer can take part.' },
 ]
 
@@ -65,18 +65,18 @@ export const FAQ_GROUPS: { id: FaqGroup; title: string; lede: string }[] = [
 export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'pilot',
-    q: 'Can we try Assisa before we commit?',
+    q: 'Can we try Assisa Agent before we commit?',
     a: 'Yes. Anyone can try the demo on this site, with made-up details. For your institution, we start with a trial: one type of request in 2–3 branches, about 11 weeks, using the forms and systems you already have. At the end, you decide to continue, change it or stop.',
   },
   {
     group: 'product',
-    q: 'Does Assisa replace our core or case-management system?',
-    a: 'No. Assisa is the entry layer at the front desk. Your workflow, case system and reference numbers remain yours. The pilot uses the handoff your institution approves: a printed copy of your own form, staff-mediated entry, a secure structured export, or an authorised API when your team is ready.',
+    q: 'Does Assisa Agent replace our core or case-management system?',
+    a: 'No. It is the entry layer at the front desk. Your workflow, case system and reference numbers remain yours. The pilot uses the handoff your institution approves: a printed copy of your own form, staff-mediated entry, a secure structured export, or an authorised API when your team is ready.',
   },
   {
     group: 'data',
     q: 'What about national ID numbers, PINs and passwords?',
-    a: 'Assisa never asks for PINs, passwords, OTPs, BVNs or NINs. If a customer starts to share one, it is removed from the text before Assisa reads it, and they are gently warned. Spoken audio does reach the speech-to-text provider before that check, which is why voice is switched on only once you approve that provider. Identity checks stay in your own approved process, with your staff.',
+    a: 'Assisa Agent never asks for PINs, passwords, OTPs, BVNs or NINs. If a customer starts to share one, it is removed before the text is read, and they are gently warned. Spoken audio does reach the speech-to-text provider before that check, which is why voice is switched on only once you approve that provider. Identity checks stay in your own approved process, with your staff.',
   },
   {
     group: 'pilot',
@@ -86,7 +86,7 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'product',
     q: 'What happens if the network or our system goes down?',
-    a: 'Assisa fails honestly. If the network or your system is down, the request stays unsubmitted, nothing is sent twice, and staff carry on with your existing process. “Submitted” appears only after your system acknowledges the request.',
+    a: 'Assisa Agent fails honestly. If the network or your system is down, the request stays unsubmitted, nothing is sent twice, and staff carry on with your existing process. “Submitted” appears only after your system acknowledges the request.',
   },
   {
     group: 'pilot',
@@ -95,18 +95,18 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   },
   {
     group: 'data',
-    q: 'Does Assisa decide whether a complaint is valid?',
-    a: 'No. Assisa organises the information; it never decides validity, refunds, eligibility, account changes or identity results. Staff review every request and the customer confirms it before anything is sent.',
+    q: 'Does Assisa Agent decide whether a complaint is valid?',
+    a: 'No. It organises the information; it never decides validity, refunds, eligibility, account changes or identity results. Staff review every request and the customer confirms it before anything is sent.',
   },
   {
     group: 'customers',
-    q: 'Which languages does Assisa support?',
+    q: 'Which languages does Assisa Agent support?',
     a: 'English comes first, and is validated in the pilot. Nigerian Pidgin is built and in testing: you can try it in the demo. Yorùbá, Igbo and Hausa are planned. Each language, Pidgin included, goes live only after native speakers test it for listening, names, numbers, dates and understanding. Text, touch and staff help are always available.',
   },
   {
     group: 'data',
     q: 'Is the customer’s voice recorded?',
-    a: 'Assisa does not keep recordings. In the prototype, speech is sent to OpenAI to be turned into text before the text is redacted. For a pilot, voice is switched on only after your institution approves the speech provider, the cross-border data flow and its retention terms; until then, customers use text, touch or staff help.',
+    a: 'Assisa Agent does not keep recordings. In the prototype, speech is sent to OpenAI to be turned into text before the text is redacted. For a pilot, voice is switched on only after your institution approves the speech provider, the cross-border data flow and its retention terms; until then, customers use text, touch or staff help.',
   },
   {
     group: 'data',
@@ -116,7 +116,7 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'pilot',
     q: 'Do we need new hardware?',
-    a: 'No. Assisa is a web app that runs on the laptops, desktops and tablets your branches already use. A dedicated kiosk is only considered later, if real usage shows it is needed.',
+    a: 'No. Assisa Agent is a web app that runs on the laptops, desktops and tablets your branches already use. A dedicated kiosk is only considered later, if real usage shows it is needed.',
   },
   {
     group: 'customers',

@@ -20,15 +20,15 @@ export default function TrustSection() {
         <div ref={spotRef} className="trust-grid spot" role="group" aria-label="Trust and safety principles">
           <article className="mode mode-dark trust-card" {...cardProps(0)}>
             <div className="trust-visual tv-chain" aria-hidden="true">
-              <span>Assisa extracts</span>
+              <span>Assisa Agent extracts</span>
               <i><ArrowIcon /></i>
               <span>Staff review</span>
               <i><ArrowIcon /></i>
               <span className="is-final">Customer confirms</span>
             </div>
             <div className="pc-label">Human-in-the-loop, always</div>
-            <h3>Assisa organises. People decide.</h3>
-            <p>Assisa never decides refunds or eligibility, and can’t submit on its own.</p>
+            <h3>Assisa Agent organises. People decide.</h3>
+            <p>It never decides refunds or eligibility, and can’t submit on its own.</p>
           </article>
 
           <article className="mode mode-dark trust-card" {...cardProps(1)}>
@@ -41,7 +41,7 @@ export default function TrustSection() {
             </div>
             <div className="pc-label">Secrets are never collected</div>
             <h3>No PIN, password, or OTP. Ever.</h3>
-            <p>If a customer starts to share one, Assisa removes it and warns them. <span className="trust-note">Voice goes live only once you approve the speech provider.</span></p>
+            <p>If a customer starts to share one, Assisa Agent removes it and warns them. <span className="trust-note">Voice goes live only once you approve the speech provider.</span></p>
           </article>
 
           <article className="mode mode-dark trust-card" {...cardProps(2)}>

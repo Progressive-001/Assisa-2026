@@ -94,7 +94,7 @@ export default function HeroPhotos() {
   const next = () => show((front + 1) % SHOTS.length)
 
   return (
-    <figure className={playing ? 'hp is-playing' : 'hp'} aria-label="Assisa in a bank branch, and a short story of one Monday morning">
+    <figure className={playing ? 'hp is-playing' : 'hp'} aria-label="Assisa Agent in a bank branch, and a short story of one Monday morning">
       <div className="hp-stack">
         {SHOTS.map((s, i) => (
           <div
