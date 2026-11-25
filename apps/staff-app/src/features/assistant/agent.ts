@@ -205,20 +205,55 @@ export function afterIdentity(state: IdentityState, values: Values, form: Workfl
 /** A message with nothing to do with the form: "that isn't related to the form", then the question
  *  Assisa was asking, again. From the third time, that the staff member is there to help. */
 function offTheForm(request: AssistedRequest, form: Workflow): Pick<Turn, 'say' | 'phase' | 'asking'> {
-  const times = request.chat.filter((m) => m.from === 'assistant' && m.text.startsWith(L.offTopic)).length
+  // (In any language: the customer may have changed it part-way.)
+  const times = request.chat.filter((m) => m.from === 'assistant' && LANGUAGES.some((l) => m.text.startsWith(linesFor(l).offTopic))).length
+  const help = request.channel === 'kiosk' ? L.kioskOffTopicStaff : L.offTopicStaff
+  return { say: [times >= 2 ? `${L.offTopic} ${help}` : L.offTopic, openQuestion(request, form)].filter(Boolean), phase: request.phase, asking: request.asking }
+}
+
+/** The question that is open now, as she would ask it again, in the conversation's language. Nothing
+ *  when it is not the customer's turn. */
+function openQuestion(request: AssistedRequest, form: Workflow): string {
   const asking = request.asking
   const def = asking && field(form, asking.key)
   const clash = asking?.clash && { key: asking.key, with: asking.clash }
-  const again =
+  return (
     request.phase === 'ask' && clash ? clashQuestion(L, request.values, clash)
+    : request.phase === 'ask' && def && asking.detail ? L.whichWriteIn({ label: def.label.toLowerCase() })
     : request.phase === 'ask' && def ? (asking.mode === 'check' && request.values[def.key] ? checkQuestion(def, request.values[def.key]) : (worded(def).question ?? L.whatIsThe({ label: def.label.toLowerCase() })))
     : request.phase === 'name' ? L.askName
     : request.phase === 'story' ? L.tellWhatHappened
     : request.phase === 'readback' ? L.isEverythingCorrect
     : request.phase === 'correct' ? L.whichToCorrect
     : ''
-  const help = request.channel === 'kiosk' ? L.kioskOffTopicStaff : L.offTopicStaff
-  return { say: [times >= 2 ? `${L.offTopic} ${help}` : L.offTopic, again].filter(Boolean), phase: request.phase, asking }
+  )
+}
+
+/**
+ * The customer changed the language part-way through (the kiosk's menu): from here on she speaks
+ * it. One short line saying so, then the question that is open, asked again in the language they
+ * chose — it was last asked in the one they are leaving. At the read-back she reads everything
+ * again: it is what they are about to confirm. Run inside `speaking(newLanguage, …)`.
+ * Nothing once the conversation is over (confirmed or closed): there is no question to ask again.
+ */
+export function inNewLanguage(request: AssistedRequest): Turn | undefined {
+  const form = formOf(request)
+  const keep = { phase: request.phase, asking: request.asking }
+  switch (request.phase) {
+    case 'confirmed':
+    case 'closed':
+      return undefined
+    case 'greet':
+      return { ...keep, say: [L.languageNow, L.chooseHow] }
+    case 'readback':
+      return { ...keep, say: [L.languageNow, ...readback(request.values, form).say], readback: true }
+    case 'other':
+      return { ...keep, say: [L.languageNow, isComplaint(form) ? L.haveComplaint : L.carryOnForm({ form: formTitle(form) })] }
+    case 'identity':
+      return { ...keep, say: [L.languageNow, L.identityConfirming] }
+    default:
+      return { ...keep, say: [L.languageNow, openQuestion(request, form)].filter(Boolean) }
+  }
 }
 
 /** A question as asked in the conversation's language: the complaint form's own questions have a
@@ -254,7 +289,7 @@ function checkQuestion(def: FieldDef, v: FieldValue) {
   if (def.kind === 'choice') return L.choiceCheck({ value: v.value })
   if (def.spoken === 'masked') return L.endsInCheck({ label: def.label.toLowerCase(), digits: v.value.replace(/\D/g, '').slice(-4) })
   if (def.spoken === 'omit') return L.onScreenCheck({ label: def.label.toLowerCase() })
-  return L.valueCheck({ label: def.label.toLowerCase(), value: display(def, v) })
+  return L.valueCheck({ label: def.key === 'customerName' ? L.nameLabel : def.label.toLowerCase(), value: display(def, v) })
 }
 
 /** The next thing to ask, or the read-back once everything is there. */

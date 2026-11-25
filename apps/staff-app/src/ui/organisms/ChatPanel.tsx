@@ -218,6 +218,16 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   useEffect(() => {
     if (request.phase === 'identity' || locked) stopEars()
   }, [request.phase, stopEars, locked])
+  // Another language chosen while she is talking (the kiosk's menu): she stops the line she was
+  // saying in the first one, and goes on to what she says next, in the one they chose.
+  const spokenIn = useRef(request.language ?? 'en')
+  const hushNow = voice.hush
+  useEffect(() => {
+    const now = request.language ?? 'en'
+    if (spokenIn.current === now) return
+    spokenIn.current = now
+    hushNow()
+  }, [request.language, hushNow])
   const lastAssistantId = request.chat.filter((m) => m.from === 'assistant').at(-1)?.id ?? 0
   const allShown = shownUpTo >= lastAssistantId
   // A guest ("Try the demo") has no staff member beside them and no paper form: speak or type.

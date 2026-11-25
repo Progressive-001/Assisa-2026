@@ -362,6 +362,18 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     if (welcomed[l]) setGreeted(true)
     if (choices.length === 1) setForm(choices[0])
   }
+  /**
+   * The language, changed from the menu at any point (the kiosk, and the demo of it). The words on
+   * the screen follow at once; and so does Assisa: before the conversation she reads her open
+   * question again in it (useReadAloud), and during it the conversation itself changes language,
+   * so she asks what she was asking again in the one they chose (requestOps: inLanguage). It used
+   * to change the labels only, and she went on in the first language.
+   */
+  const changeLanguage = (l: Language) => {
+    setPoint(null)
+    setLang(l)
+    if (id && request && (request.language ?? 'en') !== l) patch(id, { language: l }, { actor: 'Kiosk', action: 'Changed the language', detail: l === 'pcm' ? 'Pidgin' : 'English' })
+  }
   const pick = (f: Workflow) => {
     setGreeted(true)
     setExplained(undefined)
@@ -857,7 +869,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
                 lang={lang}
                 sound={sound}
                 sure={sure}
-                onLang={demo ? undefined : (l) => { setLang(l); setPoint(null) }}
+                onLang={changeLanguage}
                 onHelp={!demo && (stage === 'thread' || stage === 'staff') ? () => setHelping(true) : undefined}
                 onStartOver={stage === 'thread' ? startOver : undefined}
               />

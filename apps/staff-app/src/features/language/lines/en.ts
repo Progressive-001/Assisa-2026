@@ -13,6 +13,8 @@ export const EN = {
   choseVoice: 'Alright, just talk to me. You can cut in any time. If you need a moment, tap the microphone beside the typing box to mute it, and tap it again when you’re ready.',
   choseText: 'Okay, type your answers, or tap one I suggest.',
   choseStaff: 'No problem. Just tell the staff member, and they’ll type it.',
+  /** The customer changed the language part-way (the kiosk's menu): said once, then the open question again in it. */
+  languageNow: 'Alright, let’s continue in English.',
   demoNotice: 'This is a demo, so the bank I check is a pretend one, with made-up accounts. Nothing you typed is kept.',
 
   // ── Safety ──────────────────────────────────────────────────────────

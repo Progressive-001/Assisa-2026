@@ -25,6 +25,7 @@ export const PCM: typeof EN = {
   choseVoice: 'Okay, just talk to me. You fit talk anytime, even when I still dey talk. If you need small time, tap the microphone wey dey beside the typing box, make e off. Tap am again when you dey ready.',
   choseText: 'Okay, type your answer, or tap one of the answers wey I put for down.',
   choseStaff: 'No problem. Just tell the staff, dem go type am for you.',
+  languageNow: 'No wahala, make we continue for Pidgin.',
   demoNotice: 'This one na demo, so the bank wey I dey check na pretend bank, with accounts wey we make up. We no go keep anything wey you type.',
 
   // ── Safety ──────────────────────────────────────────────────────────
