@@ -52,9 +52,16 @@ export const WORD = "[\\p{L}\\d][\\p{L}\\d'’-]*"
 
 export const FILLER = /^(no|nope|sorry|wait|it|is|that|this|the|a|an|and|but|oh)$/i
 
+/** A helping verb before "not" ("has not", "did not", "could not"): plain negation. */
+const NEGATED_VERB = /\b(has|have|had|did|does|do|will|would|could|can|should|must|might)\s+not\b/gi
+
 /** "it's Oluwatosin, not Tosin", "R not Y", "not Tosin, Oluwatosin": the right and the wrong part. */
 export function swapPair(text: string): { good: string; bad: string } | undefined {
-  const t = text.replace(/[“”"]/g, '').replace(/\bthe letter\s+/gi, '')
+  // "He has not received it", "it did not arrive yet": a verb said in the negative is the customer
+  // telling what happened, not putting one word in place of another. (It used to be read as "has,
+  // not received", and a story with the word "mobile" in it was answered with "What's the correct
+  // phone number?".)
+  const t = text.replace(/[“”"]/g, '').replace(/\bthe letter\s+/gi, '').replace(NEGATED_VERB, '$1 ')
   const a = t.match(new RegExp(`(?:^|[,.;!?]\\s*|\\s)(?:an?\\s+)?(${WORD})\\s*,?\\s+(?:and\\s+)?not\\s+(?:an?\\s+)?(${WORD})`, 'iu'))
   if (a && !FILLER.test(a[1]) && !FILLER.test(a[2])) return { good: a[1], bad: a[2] }
   const b = t.match(new RegExp(`\\bnot\\s+(?:an?\\s+)?(${WORD})\\s*,?\\s+(?:but\\s+|it'?s\\s+|it is\\s+)?(?:an?\\s+)?(${WORD})`, 'iu'))

@@ -18,8 +18,14 @@ const TONES: { re: RegExp; style: string }[] = [
   { re: /\bthank you\b/i, style: 'warm and appreciative' },
 ]
 
+const DEFAULT_TONE = 'warm, friendly and natural'
+
+/** Every delivery note there is. The server checks a note against this list in Bank Privacy Mode,
+ *  so the note can't be used to carry anything else out (server/voiceProxy.ts). */
+export const STYLES: ReadonlySet<string> = new Set([DEFAULT_TONE, ...TONES.map((t) => t.style)].map((tone) => `${tone}; ${PERSONA}`))
+
 /** A delivery note for one message, e.g. "warm, gentle and sympathetic… — a kind, eloquent customer-service officer". */
 export function styleFor(text: string): string {
-  const tone = TONES.find((t) => t.re.test(text))?.style ?? 'warm, friendly and natural'
+  const tone = TONES.find((t) => t.re.test(text))?.style ?? DEFAULT_TONE
   return `${tone}; ${PERSONA}`
 }

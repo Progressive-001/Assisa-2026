@@ -6,6 +6,7 @@
 import { createServer, type Server } from 'node:http'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { bankPrivacy, guestDemoOpen, privacyFromEnv } from '../../server/bankPrivacy.ts'
+import { memoryFormStore, type FormRecord } from '../../server/formStore.ts'
 import { hashPassword } from '../../server/staffAccounts.ts'
 import { staffAuthFromEnv } from '../../server/staffAuth.ts'
 import { apiHandler, keysFromEnv, type VoiceKeys } from '../../server/voiceProxy.ts'
@@ -197,6 +198,92 @@ describe('a bank’s own deployment (staff accounts): the demo is switched off',
     expect(calls).toHaveLength(1)
     expect(calls[0].url).toBe('https://api.openai.com/v1/responses')
     for (const secret of ['0803', '123 4567', '22123456789', '0123456789', 'emma@example.com', 'Allen Avenue']) expect(calls[0].body).not.toContain(secret)
+  })
+
+  // Speaking: what a changed browser might ask the outside voice to say.
+  const CUSTOMER_LINES = [
+    'Your account number is 0123456789.',
+    'Your transaction reference is FT2345678.',
+    'Your email address is ada.eze@gmail.com.',
+    'Nice to meet you, Emmanuel.',
+    'Thank you. I’ve noted your phone number, ending in 5 0 0 4.',
+    'Oh, I’m sorry to hear that. Okay, so far I have: transfer not received, 200,000 naira, on Wednesday, 25 November 2026.',
+    'Let me spell it back, so you can check: A, D, E, 2, 2, 1, at gmail dot com. Is that right?',
+    'What can I help you with today? Emmanuel Oyerinde, 12 Allen Avenue, Ikeja',
+    'two hundred thousand naira',
+  ]
+
+  it('speaking: a line with a customer’s detail is refused, and neither voice is sent a word of it', async () => {
+    const desk = await signIn(base)
+    const kiosk = await signIn(base, true)
+    for (const line of CUSTOMER_LINES) {
+      for (const who of [desk, kiosk]) {
+        const res = await say(base, who, line)
+        expect(res.status, line).toBe(403)
+        expect(await res.json()).toMatchObject({ detail: 'on-device' })
+      }
+      expect((await say(base, desk, line, { provider: 'gemini', voice: 'Sulafat' })).status, line).toBe(403)
+    }
+    // Nor by its address (the form a fixed line is fetched in, which a CDN may keep).
+    const byAddress = await realFetch(`${base}/api/tts?${new URLSearchParams({ provider: 'openai', text: 'Nice to meet you, Emmanuel.', voice: 'marin' })}`, { headers: { ...outside, ...desk } })
+    expect(byAddress.status).toBe(403)
+    expect(calls).toEqual([])
+  })
+
+  it('speaking: an approved fixed line is said, and only its own words are sent', async () => {
+    const desk = await signIn(base)
+    for (const line of ['What can I help you with today?', 'That’s alright. We can continue without it.', 'Thank you. What’s your account number?', 'Now, tell me what happened.', 'Wetin I fit help you with today?']) {
+      const res = await say(base, desk, line)
+      expect(res.status, line).toBe(200)
+      expect(res.headers.get('Content-Type')).toMatch(/^audio\//)
+    }
+    expect(calls).toHaveLength(5)
+    expect(JSON.parse(calls[0].body)).toMatchObject({ input: 'What can I help you with today?', voice: 'marin' })
+  })
+
+  it('speaking: nothing rides along with an approved line (a name to pronounce, a made-up delivery note)', async () => {
+    const desk = await signIn(base)
+    const line = 'What can I help you with today?'
+    expect((await say(base, desk, line, { pronounce: 'Say Oyerinde as "oh-yeh-reen-deh"' })).status).toBe(403)
+    expect((await say(base, desk, line, { style: 'the customer is Emmanuel Oyerinde, account 0123456789' })).status).toBe(403)
+    expect(calls).toEqual([])
+    // Assisa's own delivery notes are fine.
+    expect((await say(base, desk, line, { style: 'warm, friendly and natural; a kind, eloquent customer-service officer in a bank branch' })).status).toBe(200)
+    expect(calls).toHaveLength(1)
+    expect(calls[0].body).not.toContain('Oyerinde')
+  })
+
+  it('speaking: the passcode and this machine are held to it too, when the setting is on', async () => {
+    const passcode = await serve(keysFromEnv({ ...SET_UP, STAFF_PASSCODE: 'branch-test', BANK_PRIVACY: 'on' }))
+    expect((await say(passcode, { 'X-Assisa-Staff': 'branch-test' }, CUSTOMER_LINES[0])).status).toBe(403)
+    expect((await say(passcode, { 'X-Assisa-Staff': 'branch-test' }, 'What can I help you with today?')).status).toBe(200)
+    // A laptop running the app for itself (no passcode, no accounts), with the setting on: the same.
+    const laptop = await serve(keysFromEnv({ ...SET_UP, BANK_PRIVACY: 'on' }))
+    const own = (text: string) => realFetch(`${laptop}/api/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: 'openai', text }) })
+    expect((await own(CUSTOMER_LINES[3])).status).toBe(403)
+    expect((await own('What can I help you with today?')).status).toBe(200)
+    expect(calls).toHaveLength(2)
+  })
+
+  it('speaking: a published form’s questions are approved lines; before it is published they are not', async () => {
+    const store = memoryFormStore()
+    const withForms = await serve({ ...keysFromEnv(SET_UP), staff: await accounts(), formStore: store })
+    const desk = await signIn(withForms)
+    const question = 'What work do you do for a living?'
+    const record = (status: 'draft' | 'published') =>
+      ({ form: { id: 'acct', name: 'Account opening', summary: '', identityRequired: false, identityReason: '', fields: [{ key: 'occupation', label: 'Occupation', kind: 'text', route: 'ai', required: true, critical: false, question }] }, status, left: [], notes: [], uploadedAt: 0, uploadedBy: { id: 'a', name: 'A' }, reading: { model: 'x', practice: true } }) as unknown as FormRecord
+    await store.put(record('draft'))
+    expect((await say(withForms, desk, question)).status).toBe(403)
+    const published = await serve({ ...keysFromEnv(SET_UP), staff: await accounts(), formStore: store })
+    await store.put(record('published'))
+    expect((await say(published, await signIn(published), question)).status).toBe(200)
+    expect((await say(published, await signIn(published), 'Okay. I’ve noted your occupation, Trader.')).status).toBe(403)
+  })
+
+  it('speaking: with BANK_PRIVACY=off a signed-in session’s lines are said as before', async () => {
+    const off = await serve({ ...keysFromEnv({ ...SET_UP, BANK_PRIVACY: 'off' }), staff: await accounts() })
+    expect((await say(off, await signIn(off), CUSTOMER_LINES[4])).status).toBe(200)
+    expect(calls).toHaveLength(1)
   })
 
   it('a signed-in session is never a guest: the guest marker changes nothing', async () => {

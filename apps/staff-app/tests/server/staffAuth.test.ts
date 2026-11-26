@@ -185,8 +185,10 @@ const signIn = (email: string, password: string, from: string, extra: Record<str
 
 const cookieFrom = (res: Response) => (res.headers.getSetCookie()[0] ?? '').split(';')[0]
 
+// One of Assisa's own fixed lines: with staff accounts the deployment is in Bank Privacy Mode, where
+// the voice says nothing else for a signed-in session (tests/server/bankPrivacy.test.ts).
 const speak = (headers: Record<string, string> = {}) =>
-  fetch(`${api.base}/api/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ provider: 'openai', text: 'Hello' }) })
+  fetch(`${api.base}/api/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ provider: 'openai', text: 'What can I help you with today?' }) })
 
 describe('signing in', () => {
   it('the right email and password: a session cookie, and who is signed in (never the hash)', async () => {

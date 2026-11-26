@@ -31,6 +31,8 @@ import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice, PIDGIN_STYLE } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
 import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/voice/codecs.ts'
+import { isApprovedLine, type FormWords } from '../src/features/privacy/approvedLines.ts'
+import { STYLES } from '../src/features/voice/tone.ts'
 import { bankPrivacy, DEMO_OFF, guestDemoOpen, ON_DEVICE, privacyFromEnv } from './bankPrivacy.ts'
 
 // The app's voice server: speaking (OpenAI or Google Gemini) and listening (OpenAI).
@@ -45,6 +47,8 @@ import { bankPrivacy, DEMO_OFF, guestDemoOpen, ON_DEVICE, privacyFromEnv } from 
 //   POST /api/tts           { provider, text, style?, voice?, codec? } → audio stream (24 kHz, mono;
 //                           16-bit PCM, or smaller for slow connections: see codecs.ts)
 //   GET  /api/tts?…         the same for a fixed line (nothing personal), which the CDN may cache
+//                           (in Bank Privacy Mode, either way: approved fixed lines only, and
+//                           nothing else is said or passed on; see approvedLines.ts)
 //   POST /api/stt           WAV audio (16 kHz mono), or μ-law audio on a slow line → { text }
 //                           (refused in Bank Privacy Mode: the recording isn't even read)
 //   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
@@ -555,7 +559,13 @@ const FIXED_CACHE = 'public, max-age=86400, s-maxage=31536000, immutable'
  *  never sent there unless GEMINI_STAFF_VOICE=on says the bank has agreed. Practice mode sends nothing. */
 export const mayUseGemini = (keys: Pick<VoiceKeys, 'geminiForStaff' | 'mock'>, guest: boolean) => guest || !!keys.geminiForStaff || !!keys.mock
 
-async function tts(keys: VoiceKeys, guest: boolean, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
+/** What the outside voice is not asked to say in Bank Privacy Mode: the browser shows it on the
+ *  screen and says it with a voice installed on the device. */
+export const NOT_APPROVED = 'Bank Privacy Mode: only approved fixed lines are said by the outside voice'
+
+/** `privateForms`: Bank Privacy Mode for this caller, with the bank's published forms (their
+ *  questions are fixed lines too); undefined outside it. */
+async function tts(keys: VoiceKeys, guest: boolean, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage, privateForms?: () => Promise<readonly FormWords[]>) {
   let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown; language?: unknown }
   const fixed = req.method === 'GET'
   if (fixed) {
@@ -579,6 +589,12 @@ async function tts(keys: VoiceKeys, guest: boolean, req: IncomingMessage, res: S
   // The conversation's language: Nigerian Pidgin gets a Pidgin accent; anything else is English.
   const language = input.language === 'pcm' ? 'pcm' : 'en'
   if (fixed && !fixedLine(text, pronounce)) return json(res, 400, { error: 'Only fixed lines can be fetched this way' })
+  // Bank Privacy Mode: only an approved fixed line goes to the outside voice, whichever voice it is.
+  // Nothing else may ride along: no names to pronounce (a customer's), and no delivery note but
+  // Assisa's own. Anything else is refused here, before a word of it is passed on.
+  if (privateForms && (pronounce || (style && !STYLES.has(style)) || !isApprovedLine(text, await privateForms()))) {
+    return json(res, 403, { error: NOT_APPROVED, status: 403, detail: ON_DEVICE })
+  }
   // Smaller audio for slow connections (see src/features/voice/codecs.ts).
   const codec: Codec = CODECS.includes(input.codec as Codec) ? (input.codec as Codec) : 'pcm'
   squeeze(res, codec, fixed)
@@ -670,6 +686,19 @@ export function apiHandler(keys: VoiceKeys) {
   const formStore = keys.formStore ?? memoryFormStore()
   const formUsage = keys.formUsage ?? memoryFormUsage()
   const dutyStore = keys.dutyStore ?? memoryDutyStore()
+  /** The bank's published forms, for the fixed lines the outside voice may say in Bank Privacy Mode
+   *  (their questions). Read again after a minute, so a newly published form's questions are known. */
+  let formsRead: { at: number; forms: Promise<readonly FormWords[]> } | undefined
+  const publishedForms = () => {
+    if (!formsRead || Date.now() - formsRead.at > 60_000) {
+      const forms = formStore
+        .list()
+        .then((records) => records.filter((r) => r.status === 'published').map((r) => r.form))
+        .catch(() => [])
+      formsRead = { at: Date.now(), forms }
+    }
+    return formsRead.forms
+  }
   const cases = {
     store: requestStore,
     counters,
@@ -902,7 +931,7 @@ export function apiHandler(keys: VoiceKeys) {
         return understandMessage(keys.openai, keys.understandModel || DEFAULT_UNDERSTAND_MODEL, !!keys.mock, req, res, noteCost)
       }
       if (req.method !== 'POST' && !(url === '/api/tts' && req.method === 'GET')) return json(res, 405, { error: 'POST only' })
-      return url === '/api/tts' ? tts(keys, guest, req, res, noteCost) : stt(keys, req, res, noteCost)
+      return url === '/api/tts' ? tts(keys, guest, req, res, noteCost, privacy ? publishedForms : undefined) : stt(keys, req, res, noteCost)
     })().catch(fail(res))
   }
   return handler

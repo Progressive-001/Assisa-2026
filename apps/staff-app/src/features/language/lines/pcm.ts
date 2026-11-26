@@ -14,7 +14,7 @@
 // - The common spellings, which the voice reads well: dey, wey, wetin, comot, dem, make, say. Shared
 //   words keep their English spelling (the, this, that, you), and no closing "o" (it can be read as a letter).
 
-import type { EN } from './en'
+import type { EN } from './en.ts'
 
 export const PCM: typeof EN = {
   // ── Greeting ────────────────────────────────────────────────────────

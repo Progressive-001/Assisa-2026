@@ -523,9 +523,21 @@ every answer: amounts, dates, channels, names, corrections, "I don't have one". 
 forgiving of off-script speech than the model was; when they can't read an answer she asks again in
 simpler words, then offers the buttons.
 
+**The outside voice says approved fixed lines only.** For a signed-in session, `/api/tts` (by `POST`
+or by address, OpenAI or Gemini) says a line only when the whole of it, from the first word to the
+last, is Assisa's own fixed wording (`features/privacy/approvedLines.ts`): the lines in the language
+files that take no detail of the customer's, the same lines with their open place left empty
+("Thank you." for "Thank you, Emmanuel."), and the questions, hints and choices of the complaint form
+and of the bank's published forms. No fixed line contains a customer's name, amount, date, number,
+address or answer, so no such line can pass; nothing has to be recognised or redacted. Nothing may
+ride along either: a request with names to pronounce, or with a delivery note that isn't one of
+Assisa's own (`STYLES` in `features/voice/tone.ts`), is refused. A refused line is not passed on to
+anyone, in whole or in part.
+
 `/api/voice/status` says which way a deployment is set: `"privacy": { "bank": true }` and
 `"demo": { "open": false }`. Tests: `tests/server/bankPrivacy.test.ts` (requests posted straight at
-the routes), `tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`.
+the routes, with a customer's details in them), `tests/privacy/approvedLines.test.ts`,
+`tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`.
 
 ## Privacy and evidence safeguards
 

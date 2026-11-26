@@ -45,8 +45,11 @@ afterAll(() => {
   vi.restoreAllMocks()
 })
 
-const speak = (base: string, headers: Record<string, string>, provider = 'gemini') =>
-  realFetch(`${base}/api/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...outside, ...headers }, body: JSON.stringify({ provider, text: LINE, voice: 'Sulafat' }) })
+const speak = (base: string, headers: Record<string, string>, provider = 'gemini', text = LINE) =>
+  realFetch(`${base}/api/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...outside, ...headers }, body: JSON.stringify({ provider, text, voice: 'Sulafat' }) })
+/** One of Assisa's own fixed lines: all the outside voice says for a signed-in session in Bank
+ *  Privacy Mode (a bank's own deployment has it on; tests/server/bankPrivacy.test.ts). */
+const FIXED = 'What can I help you with today?'
 const toGoogle = () => calls.filter((c) => c.url.startsWith(GOOGLE))
 const toOpenAI = () => calls.filter((c) => c.url.startsWith(OPENAI))
 
@@ -135,12 +138,19 @@ describe('the Gemini voice, with staff accounts (a bank’s own deployment)', ()
 
   it('a staff member’s line, and the branch kiosk’s, never goes to Gemini', async () => {
     for (const who of ['desk', 'kiosk']) {
-      const res = await speak(base, { Cookie: cookies[who] })
+      const res = await speak(base, { Cookie: cookies[who] }, 'gemini', FIXED)
       expect(res.status).toBe(200)
       expect(res.headers.get('X-TTS-Model')).not.toMatch(/gemini/)
     }
     expect(toGoogle()).toEqual([])
     expect(toOpenAI()).toHaveLength(2)
+  })
+
+  it('and a line with a customer’s detail in it goes to neither voice (Bank Privacy Mode)', async () => {
+    for (const who of ['desk', 'kiosk']) expect((await speak(base, { Cookie: cookies[who] })).status).toBe(403)
+    expect((await speak(allowed, { Cookie: cookies.desk })).status).toBe(403)
+    expect(toGoogle()).toEqual([])
+    expect(toOpenAI()).toEqual([])
   })
 
   it('signed-in staff aren’t offered the Gemini voice; a visitor to the demo still is', async () => {
@@ -152,8 +162,9 @@ describe('the Gemini voice, with staff accounts (a bank’s own deployment)', ()
 
   it('with the setting on, staff are offered it and get it', async () => {
     expect((await status(allowed, { Cookie: cookies.desk })).gemini.configured).toBe(true)
-    expect((await speak(allowed, { Cookie: cookies.desk })).headers.get('X-TTS-Model')).toMatch(/^gemini/)
+    expect((await speak(allowed, { Cookie: cookies.desk }, 'gemini', FIXED)).headers.get('X-TTS-Model')).toMatch(/^gemini/)
     expect(toGoogle()).toHaveLength(1)
+    expect(toGoogle()[0].body).toContain(FIXED)
   })
 })
 
