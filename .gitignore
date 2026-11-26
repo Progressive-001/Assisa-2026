@@ -39,3 +39,7 @@ apps/film/public/audio/*
 apps/film/out/
 apps/film/public/pictures/*
 !apps/film/public/pictures/README.txt
+
+# The voice comparison's recordings and scorecards (apps/staff-app/scripts/voice-compare.mjs): made by
+# the owner with his own key, kept on his laptop.
+apps/staff-app/voice-eval/

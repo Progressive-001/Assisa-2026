@@ -60,7 +60,7 @@ async function onOurServer(path: string, json = false): Promise<boolean> {
 /** Point the runtime at our own server only, and say which form of the model is there: the small
  *  one (always needed), and the larger one a graphics card uses (optional). Checked before anything
  *  is loaded, so a missing file is never kept in the browser's cache as if it were the model. */
-async function useOwnServer(): Promise<{ gpu: boolean }> {
+async function fromOwnServer(): Promise<{ gpu: boolean }> {
   const [config, encoder, decoder, runtime] = await Promise.all([
     onOurServer(`${OWN_MODEL}config.json`, true),
     onOurServer(`${OWN_MODEL}onnx/encoder_model_quantized.onnx`),
@@ -79,7 +79,7 @@ async function useOwnServer(): Promise<{ gpu: boolean }> {
 
 function load(own = false) {
   model ??= (async () => {
-    const ours = own ? await useOwnServer() : undefined
+    const ours = own ? await fromOwnServer() : undefined
     const device: Device = (!ours || ours.gpu) && (await probeGpu()) ? 'webgpu' : 'wasm'
     try {
       return await create(device)

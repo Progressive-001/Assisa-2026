@@ -5,10 +5,22 @@
 //   npm run voice:record                         records through http://localhost:5174 (npm run dev)
 //   npm run voice:record -- http://localhost:5195
 //   npm run voice:record -- --list               only lists the lines: nothing is asked for
+//   npm run voice:record -- --phrases            also her frequent conversational lines (the
+//                                                `natural` pools, the line asking staff to read the
+//                                                details out, and other short standing lines: about 60)
+//   npm run voice:record -- --all                every fixed line in the phrase list (about 900:
+//                                                docs/voice/phrases.csv); only if you want them all
 //
 // THIS SPENDS VOICE CREDIT, ONCE: it asks the running server (and so its OpenAI key) to say each line
 // that isn't recorded yet: ten short lines the first time. Lines already recorded are skipped, so
 // running it again costs nothing. Run it yourself; it is never run by tests or checks.
+//
+// Run it against the app on your own laptop (npm run dev), where "Try the demo" is open: on a
+// deployment with staff accounts the demo is off, and the server refuses it.
+//
+// A recording plays when the app says that exact line on its own (the welcome, the staff-read line, a
+// standing line); a line said together with the next question is one clip, kept on the tablet after
+// its first play instead.
 //
 // Afterwards, commit public/voice. When the voice's direction changes (VOICE_VERSION in
 // src/features/voice/tts/clipId.ts, or one language's LANGUAGE_VOICE there), run it again: the
@@ -31,6 +43,7 @@ const base = (args.find((a) => /^https?:\/\//.test(a)) ?? 'http://localhost:5174
 const vite = await createServer({ root: APP, configFile: false, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] } })
 const load = (path) => vite.ssrLoadModule(path)
 const { everyWelcomeLine } = await load('/src/features/kiosk/welcomeSaid.ts')
+const { phraseList } = await load('/src/features/voice/phrases.ts')
 const { clipId, VOICE_VERSION, voiceVersion } = await load('/src/features/voice/tts/clipId.ts')
 const { styleFor } = await load('/src/features/voice/instructions.ts')
 const { speakable } = await load('/src/features/voice/speakable.ts')
@@ -41,13 +54,27 @@ await vite.close()
 
 const provider = 'openai'
 const voice = DEFAULT_VOICE_SETTINGS.openaiVoice
-const lines = everyWelcomeLine().map(({ text, language }) => {
+const phrasesWanted = args.includes('--all') ? 'all' : args.includes('--phrases') ? 'frequent' : 'none'
+const phrases = phraseList().map(({ text, language, frequent }) => ({ text, language, frequent }))
+const asLine = ({ text, language }) => {
   const said = speakable(text)
   const style = styleFor(text)
   const pronounce = pronunciationGuide(text, [])
   const lang = language === 'pcm' ? 'pcm' : ''
   return { text, said, style, pronounce, lang, id: clipId(provider, voice, style, pronounce, lang, said) }
-})
+}
+// The welcome, always; her phrases when asked for. Every phrase is known, so recordings made with
+// --phrases or --all are kept when the command is run again without them.
+const welcome = everyWelcomeLine().map(asLine)
+const chosen = phrasesWanted === 'none' ? [] : phrases.filter((p) => phrasesWanted === 'all' || p.frequent)
+const seen = new Set(welcome.map((l) => l.id))
+const lines = [...welcome]
+for (const l of chosen.map(asLine)) {
+  if (seen.has(l.id)) continue
+  seen.add(l.id)
+  lines.push(l)
+}
+const known = new Set([...welcome, ...phrases.map(asLine)].map((l) => l.id))
 
 // What is recorded already, for this version of the voice.
 mkdirSync(OUT, { recursive: true })
@@ -62,7 +89,7 @@ try {
 const have = new Set(kept)
 const todo = lines.filter((l) => !have.has(l.id))
 
-console.log(`Assisa's welcome: ${lines.length} lines, voice "${voice}", ${VOICE_VERSION}.`)
+console.log(`Assisa's ${phrasesWanted === 'none' ? 'welcome' : phrasesWanted === 'all' ? 'welcome and every fixed line' : 'welcome and frequent lines'}: ${lines.length} lines, voice "${voice}", ${VOICE_VERSION}.`)
 for (const l of lines) console.log(`  ${have.has(l.id) ? 'recorded' : 'to record'}  ${l.lang || 'en'}  ${l.said}`)
 if (listOnly) process.exit(0)
 if (!todo.length) {
@@ -113,10 +140,11 @@ for (const l of todo) {
 }
 
 // The list the app reads, and no files left from an older voice.
-const wanted = lines.filter((l) => have.has(l.id)).map((l) => l.id)
+const wanted = [...have].filter((id) => known.has(id))
 writeFileSync(indexPath, JSON.stringify({ version: VOICE_VERSION, ids: wanted }, null, 2) + '\n')
 for (const file of readdirSync(OUT)) {
   if (/\.(pcm|adpcm)$/.test(file) && !wanted.includes(file.replace(/\.(pcm|adpcm)$/, ''))) rmSync(join(OUT, file))
 }
-console.log(`\n${made} recorded now, ${wanted.length} of ${lines.length} in all. Saved in public/voice: commit that folder.`)
-if (wanted.length < lines.length) process.exit(1)
+const missing = lines.filter((l) => !have.has(l.id)).length
+console.log(`\n${made} recorded now, ${wanted.length} in all. Saved in public/voice: commit that folder.`)
+if (missing) process.exit(1)

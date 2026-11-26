@@ -679,6 +679,9 @@ understanding a customer's account, answering someone upset, asking again, and m
 
 ## Recordings that ship with the app
 
+The owner's voice kit (the phrase list, recording, the A/B comparison and the scorecard) is described
+in `docs/VOICE_EVALUATION.md`.
+
 Some lines never change: the demo's welcome is the same ten short lines for everyone (a hello for the
 morning, afternoon and evening, what she is for, and that this is a demo; in English and Pidgin).
 They are recorded once, in Assisa's usual voice, saved in `public/voice`, and played from those
@@ -698,7 +701,9 @@ files. The voice service is never asked for them.
 - **Making the recordings:** `npm run voice:record` (with the app running with its key; add its
   address if it isn't `http://localhost:5174`). **This spends voice credit, once**: ten short lines
   the first time. Lines already recorded are skipped, so running it again costs nothing.
-  `npm run voice:record -- --list` only lists the lines. Then commit `public/voice`.
+  `npm run voice:record -- --list` only lists the lines. `-- --phrases` also records her frequent
+  conversational lines (about 60), `-- --all` every fixed line in `docs/voice/phrases.csv`. Then
+  commit `public/voice`.
 - **When the voice changes** (`VOICE_VERSION` in `clipId.ts`), recordings made for the older voice are
   ignored until the command is run again, so an old voice is never played beside a new one.
 - **Now (26 Nov 2026):** the voice's direction changed (`assisa-voice-v6`: listening sounds,

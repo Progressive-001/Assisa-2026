@@ -11,6 +11,8 @@
     "preview": "vite preview",
     "staff:add": "node scripts/staff-add.mjs",
     "voice:record": "node scripts/record-voice.mjs",
+    "voice:phrases": "node scripts/voice-phrases.mjs",
+    "voice:compare": "node scripts/voice-compare.mjs",
     "listen:model": "node scripts/fetch-listening-model.mjs",
     "tidy:visitor-codes": "node scripts/tidy-visitor-codes.mjs",
     "build:vercel": "tsc -b && vite build && node scripts/vercel-output.mjs"

@@ -96,6 +96,26 @@ without the staff app's packages installed, and is about 5.5 MB. The staff app i
 loads the model, once, on a device that chooses private listening. If the kiosk ever needs a new export from the Whisper client, add it to the stand-in too,
 or the site build will fail to type-check.
 
+## Before a bank pilot: Bank Privacy Mode
+
+A deployment with `STAFF_ACCOUNTS` set is in Bank Privacy Mode unless `BANK_PRIVACY=off` (see the
+staff app's README, "Bank Privacy Mode"). It works from the first deploy: customers type or tap
+until the steps below are done. Three things are yours to do first:
+
+1. **The on-device listening model.** On your laptop, in `apps/staff-app`: `npm run listen:model`
+   (downloads `Xenova/whisper-base.en` from Hugging Face into `public/models`, which git ignores, and
+   prints its real size; `-- --list` only lists the files). Its size hasn't been checked here (expect
+   tens of megabytes for the small form). Then deploy **from your laptop** so the files go with the
+   build (`vercel deploy` in `apps/staff-app`, or copy `public/models` to `/models/` on whatever serves
+   the app): a build from GitHub won't have them, because they aren't in the repository. The
+   cross-origin isolation headers the model needs are already set (`scripts/vercel-output.mjs`).
+   Check in Voice settings on the tablet: "Private listening" should say "Ready".
+2. **The recordings** in her new direction (`assisa-voice-v6`): `npm run voice:record -- --phrases`
+   against `npm run dev`, then commit `public/voice` (docs/VOICE_EVALUATION.md).
+3. **A test on the real tablet**: listening by voice in English, the tablet's own voice reading a
+   phone number back, and what happens with no microphone. Spoken Pidgin isn't followed on the
+   device: Pidgin is typed or tapped there.
+
 ## Good to know
 
 - **Plan.** Vercel's free (Hobby) plan is for personal, non-commercial projects. It's fine for testing. Move to Pro before using it with prospects or clients.
