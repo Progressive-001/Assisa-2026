@@ -12,6 +12,13 @@
 //
 // Two controls under it, both under the visitor's hand: pause (the whole walkthrough holds where it is,
 // cursor and all) and sound (the score in score.ts, made in the browser, and off until asked for).
+//
+// While it plays by itself it is a film, not a form. Nobody but the script may press its buttons, and
+// a screen reader must not be read a conversation nobody is having, over and over: so the screen is
+// inert and out of the reading order, and one sentence says what it shows. Pause is how a visitor
+// takes it over: paused, the screen is theirs, with every button reachable and every word read, as at
+// /try. A visitor who asked their device for less motion gets it paused on its first screen, and
+// starts it with the same control.
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 // The stage alone, by its own file: the kit's front door (`./stageshow/kit`) also brings every part
@@ -186,7 +193,10 @@ export type FirstFit = { room: number; width: number }
 export default function KioskStage({ first }: { first?: FirstFit }) {
   const [, setState] = useState<State>({ step: 0 })
   const kiosk = useRef<KioskHandle>(null)
-  const [paused, setPaused] = useState(false)
+  // Paused from the start for a visitor who prefers less motion: the first screen, still, and Play.
+  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  /** Playing by itself: nobody's hands are on it but the script's. */
+  const selfPlaying = !paused
   const [sound, setSound] = useState(false)
   const score = useRef<Score>(null)
   score.current ??= createScore()
@@ -634,9 +644,9 @@ export default function KioskStage({ first }: { first?: FirstFit }) {
       // On the page, the stage fits the screen the visitor has (so nothing is cut off and nothing has
       // to be scrolled to); in full screen it fits the whole screen.
       fitToHeight
-      // A visitor whose device asks for less motion still gets the walkthrough: the demo playing
-      // itself is the whole section, and a still welcome screen with a Start button nobody presses
-      // is not the quieter version of it, it is a broken one.
+      // The script may run for a visitor whose device asks for less motion, but only when they
+      // start it: it begins paused for them (see `paused`), on the still welcome screen, and Play
+      // under the stage plays it. (Without this the stage would never play for them at all.)
       playWhenReduced
       maxFitHeight={full.open ? undefined : room}
       className="ss-kiosk-stage"
@@ -658,7 +668,15 @@ export default function KioskStage({ first }: { first?: FirstFit }) {
   // parent would unmount it, and the visitor's demo would start again from the welcome.
   return (
     <div ref={shellRef} className={`kiosk-stage${full.open ? ' is-full' : ''}`} data-fullscreen={full.native ? 'native' : undefined}>
-      <div className="kiosk-stage-screen">{stage}</div>
+      {selfPlaying && (
+        <p className="sr-only">
+          This demo plays by itself: a made-up customer says they were charged twice, Assisa Agent fills in the bank’s complaint form, the customer checks it, and a staff member approves the refund; pause it to go through the screens yourself.
+        </p>
+      )}
+      {/* Playing by itself, the screen is the script's alone: not focusable, not pressable, not read out. */}
+      <div className="kiosk-stage-screen" inert={selfPlaying} aria-hidden={selfPlaying || undefined}>
+        {stage}
+      </div>
       <StageBar
         full={full.open}
         onFull={full.open ? full.close : () => void full.openFull()}
