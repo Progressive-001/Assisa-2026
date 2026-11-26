@@ -534,10 +534,27 @@ ride along either: a request with names to pronounce, or with a delivery note th
 Assisa's own (`STYLES` in `features/voice/tone.ts`), is refused. A refused line is not passed on to
 anyone, in whole or in part.
 
+**The customer still hears their details, from the tablet itself.** The browser splits each message
+before anything is asked for (`features/voice/tts/speechPlan.ts`):
+
+- a message wholly of her fixed wording is said whole in her usual voice: a recording shipped with the
+  app (`public/voice`), else the copy kept on the tablet, else the outside voice;
+- a part with the customer's name, amount, date, last digits, reference or email in it is already on
+  the screen, and is said by a voice **installed on the tablet** (`localService`), never a browser
+  voice that works over the network (Edge's "Online (Natural)" voices, Chrome's Google voices);
+- one or two words of hers right beside such a part ("Thank you.") go with it, so the voice doesn't
+  change for a word; each part starts only when the one before has finished, after a short breath,
+  so the two voices never overlap and no word is clipped;
+- a tablet with no installed English voice says, once a visit and in her own voice, "Your details are
+  on the screen. If you'd like them read out, please ask a member of staff."
+
+The installed voice is plainer than hers, and the customer can't cut in on it (it plays outside the
+page, where the microphone's echo cancelling can't take it out): listening waits until it finishes.
+
 `/api/voice/status` says which way a deployment is set: `"privacy": { "bank": true }` and
 `"demo": { "open": false }`. Tests: `tests/server/bankPrivacy.test.ts` (requests posted straight at
 the routes, with a customer's details in them), `tests/privacy/approvedLines.test.ts`,
-`tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`.
+`tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`, `tests/voice/speechPlan.test.ts`.
 
 ## Privacy and evidence safeguards
 

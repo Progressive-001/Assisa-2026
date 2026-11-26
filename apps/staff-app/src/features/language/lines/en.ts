@@ -298,6 +298,9 @@ export const EN = {
   bubbleUnderstanding: 'Understanding…',
   micBlockedHelp: 'The microphone is blocked on this device. Allow it in the browser, or type your answers.',
   voiceNotCaught: 'Sorry, I didn’t catch that. Please try again, or type.',
+  /** Bank Privacy Mode, on a tablet with no voice of its own: a customer's details are on the screen
+   *  and not said aloud, so the staff are asked to read them (said once a visit: useVoice.ts). */
+  staffReadsDetails: 'Your details are on the screen. If you’d like them read out, please ask a member of staff.',
   /** Listening can't work just now, or isn't ready yet: shown under the conversation (features/voice/trouble.ts). */
   voiceCouldntHear: 'I couldn’t hear that just now. Tap the microphone to try again, or type your answer.',
   voiceGettingReady: 'Listening is getting ready. Please type for now, or try the microphone again in a moment.',

@@ -270,6 +270,7 @@ export const PCM: typeof EN = {
   bubbleUnderstanding: 'I dey try understand…',
   micBlockedHelp: 'Microphone no dey work for this device. Allow am for the browser, or type your answers.',
   voiceNotCaught: 'Sorry, I no hear am well. Please talk am again, or type am.',
+  staffReadsDetails: 'Your details dey the screen. If you wan make person read am for you, please ask the staff.',
   voiceCouldntHear: 'I no fit hear that one just now. Tap the microphone make you try again, or type your answer.',
   voiceGettingReady: 'I still dey get ready to listen. Please type for now, or try the microphone again after small time.',
   cardShowDetails: 'Show me my details',

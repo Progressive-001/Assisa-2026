@@ -16,15 +16,22 @@ import { canUse, playSpeech, prepareSpeech, probeVoice, voiceState, type Provide
 import { clipId } from './tts/clipId'
 import { isShipped } from './tts/shipped'
 import { newSpeaker, pausePlayback, resumePlayback, stopPlayback, voiceBusy } from './tts/player'
-import { canBrowserSpeak, freeVoiceBusy, pauseFreeVoice, resumeFreeVoice, speakFree, stopFreeVoice } from './tts/browserVoice'
+import { canBrowserSpeak, freeVoiceBusy, hasInstalledVoice, pauseFreeVoice, resumeFreeVoice, speakFree, stopFreeVoice } from './tts/browserVoice'
 import type { VoiceSettings } from './types'
 import { mustStayOnDevice, privacyKnown } from '../privacy/bankMode'
+import type { FormWords } from '../privacy/approvedLines'
+import { HANDOVER_MS, planSpeech, type SpeechPart } from './tts/speechPlan'
+import { linesFor } from '../language/lines'
 import { hearsOnDevice, onDeviceWaitMs, slowOnDevice, type SlowCount } from './stt/onDevice'
 
 // One hook for the assistant's voice and ears.
 // - Speaking: the chosen cloud voice (OpenAI or Gemini); if it can't speak (not set up, offline, no
 //   credit or allowance left), the other one if it can, else the free voice (the browser's own: in
 //   Edge, Microsoft's Nigerian voices). Only with no voice at all is a message shown as text alone.
+//   In Bank Privacy Mode (tts/speechPlan.ts): her own fixed lines in her voice (a shipped recording,
+//   the copy on this device, or the outside voice); a part with the customer's details in it (on the
+//   screen already) by a voice installed on this device, never a network one. With no such voice,
+//   she asks once that the staff read the details out.
 // - Listening: OpenAI (accurate), the browser's speech service, or Whisper (private, on this laptop).
 //   In Bank Privacy Mode (features/privacy/bankMode.ts): Whisper only, on the device. Never OpenAI,
 //   and never the browser's speech service (in Chrome it sends the recording to Google). While the
@@ -51,7 +58,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(r
 /** Options for one message. `keep`: it holds no personal details, so its audio may be kept on this laptop.
  *  `names`: the customer's name, so the voice says it the Nigerian way. */
 /** `language`: the conversation's, so a Pidgin line is said with a Pidgin accent. */
-export type SpeakOptions = { keep?: boolean; names?: string[]; language?: 'en' | 'pcm' }
+/** `forms`: the form being filled in (its questions are fixed lines too, for Bank Privacy Mode). */
+export type SpeakOptions = { keep?: boolean; names?: string[]; language?: 'en' | 'pcm'; forms?: readonly FormWords[] }
 
 /** What the customer is about to say: listening waits longer for spelled details and is primed for them. */
 /** `language`: the conversation's; listening on the device hears English only (stt/onDevice.ts). */
@@ -167,6 +175,9 @@ export function useVoice() {
   const askedToListen = useRef(0)
   /** The microphone opened to let the customer cut in while Assisa talks (listenAlong). */
   const alongEars = useRef<(() => void) | null>(null)
+  /** Bank Privacy Mode, no voice installed on this device: the staff have been asked to read the
+   *  customer's details out (once a visit; after that the details are on the screen only). */
+  const staffAsked = useRef(false)
 
   const hush = useCallback(() => {
     run.current++
@@ -224,7 +235,7 @@ export function useVoice() {
       const free = async (): Promise<boolean> => {
         if (!canBrowserSpeak) return false
         if (alongEars.current && alongEars.current === stopEars.current) stopEars.current()
-        const result = await speakFree(said, () => run.current === token, begin, me)
+        const result = await speakFree(said, () => run.current === token, begin, me, privateMode)
         if (result === 'failed') return false
         if (result !== 'stopped') finished()
         return true
@@ -232,8 +243,14 @@ export function useVoice() {
 
       // The chosen voice, or the other cloud voice if only that one can speak now.
       let provider: Provider | undefined = canUse(settings.provider) ? settings.provider : (['openai', 'gemini'] as const).find(canUse)
-      const pronounce = pronunciationGuide(text, options.names ?? [])
       const language = options.language === 'pcm' ? 'pcm' : ''
+      // Bank Privacy Mode: a message with the customer's details in it is said part by part
+      // (speakParts). One wholly of her own fixed wording goes on as before, with no names to
+      // pronounce (it has none).
+      const privateMode = mustStayOnDevice()
+      const parts = privateMode ? planSpeech(said, options.forms) : []
+      if (privateMode && !(parts.length === 1 && parts[0].by === 'outside')) return speakParts.current(parts, token, begin, finished, provider, language, options.language)
+      const pronounce = privateMode ? '' : pronunciationGuide(text, options.names ?? [])
       // No cloud voice just now (not set up, out of credit, resting): a line that ships as a recording
       // (the welcome) is still said in her own voice, from its file.
       if (!provider && options.keep && (await isShipped(clipId(SHIPPED_IN, voiceFor(settings, SHIPPED_IN), styleFor(text), pronounce, language, said)))) provider = SHIPPED_IN
@@ -271,6 +288,68 @@ export function useVoice() {
     [hush, me],
   )
 
+  /**
+   * Bank Privacy Mode: one message said part by part (tts/speechPlan.ts). Her fixed lines in her own
+   * voice, the customer's details with a voice installed on this device, one after the other: each
+   * part starts only once the one before has finished, after a breath (HANDOVER_MS), so the two voices
+   * never overlap and no word is clipped. Her parts are all asked for at the start, so none keeps the
+   * customer waiting at a hand-over.
+   */
+  const speakParts = useRef(async (parts: SpeechPart[], token: number, begin: () => void, finished: () => void, provider: Provider | undefined, language: '' | 'pcm', lang?: 'en' | 'pcm') => {
+    const current = () => run.current === token
+    const settings = getVoiceSettings()
+    const clipFor = (text: string, voice: Provider) => prepareSpeech(voice, text, styleFor(text), voiceFor(settings, voice), true, '', language)
+    if (provider) for (const p of parts) if (p.by === 'outside') clipFor(p.text, provider)
+    const local = await hasInstalledVoice()
+    if (!current()) return
+    /** The installed voice. It plays outside this page, where echo cancelling can't take it out, so
+     *  the customer can't cut in on it: listening along waits until it has finished. */
+    const device = async (text: string) => {
+      if (alongEars.current && alongEars.current === stopEars.current) stopEars.current()
+      return speakFree(text, current, begin, me, true)
+    }
+    /** Her own line: her voice, else (it couldn't be had) the installed voice. False: stopped. */
+    const hers = async (text: string): Promise<boolean> => {
+      if (provider) {
+        const expect = text.length / CHARS_PER_SECOND
+        const clip = clipFor(text, provider)
+        let result = await playSpeech(clip, current, begin, START_WAIT_MS, expect, { owner: me })
+        // Cut by a dropped connection after she began: picked up where it stopped.
+        if (result === 'cut' && current()) result = await playSpeech(clipFor(text, provider), current, begin, START_WAIT_MS, expect, { owner: me, from: Math.max(0, (clip.played ?? 0) - REWIND_S) })
+        if (result === 'stopped') return false
+        if (result === 'done' || result === 'cut') return true
+      }
+      if (!local) return current()
+      return (await device(text)) !== 'stopped'
+    }
+    let last: SpeechPart['by'] | undefined
+    for (const part of parts) {
+      if (!current()) return
+      // A hand-over from one voice to the other: a breath between them.
+      if (last && last !== part.by) {
+        await sleep(HANDOVER_MS)
+        if (!current()) return
+      }
+      if (part.by === 'outside') {
+        if (!(await hers(part.text))) return
+        last = 'outside'
+        continue
+      }
+      if (local) {
+        if ((await device(part.text)) === 'stopped') return
+        last = 'device'
+        continue
+      }
+      // No voice on this device that keeps the details here: they stay on the screen, and she asks,
+      // once a visit, that the staff read them out.
+      if (staffAsked.current) continue
+      staffAsked.current = true
+      if (!(await hers(linesFor(lang).staffReadsDetails))) return
+      last = 'outside'
+    }
+    if (current()) finished()
+  })
+
   /** Hold her breath exactly where she is (a voice started, and it isn't known yet whether it was the
    *  customer): nothing of the line is lost. `resume` carries on from the same word. */
   const pause = useCallback(() => {
@@ -291,7 +370,14 @@ export function useVoice() {
     if (voiceState.get().configured === null) await probeVoice()
     const settings = getVoiceSettings()
     if (!canUse(settings.provider)) return
-    prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []), options.language === 'pcm' ? 'pcm' : '')
+    const said = speakable(text)
+    const language = options.language === 'pcm' ? 'pcm' : ''
+    // Bank Privacy Mode: only her own fixed parts are asked for; the customer's never leave the device.
+    if (mustStayOnDevice()) {
+      for (const p of planSpeech(said, options.forms)) if (p.by === 'outside') prepareSpeech(settings.provider, p.text, styleFor(p.text), voiceFor(settings, settings.provider), true, '', language)
+      return
+    }
+    prepareSpeech(settings.provider, said, styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []), language)
   }, [])
 
   const stop = useCallback(() => {

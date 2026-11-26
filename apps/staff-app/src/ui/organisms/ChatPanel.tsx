@@ -574,7 +574,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
             latest.current.chat
               .filter((m) => m.from === 'assistant' && m.id > shownRef.current)
               .slice(0, 3)
-              .forEach((m) => voice.prepare(spokenText(m), { keep: keepable(spokenText(m), latest.current), names: namesOf(latest.current), language: latest.current.language }))
+              .forEach((m) => voice.prepare(spokenText(m), { keep: keepable(spokenText(m), latest.current), names: namesOf(latest.current), language: latest.current.language, forms: [formOf(latest.current)] }))
           }
           setTyping(true)
           const instant = reduceMotion()
@@ -635,7 +635,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
                     guardMs = 10000 + words.length * 120
                     lineGuard.current?.go()
                   },
-                  { keep: keepable(words, latest.current), names: namesOf(latest.current), language: latest.current.language },
+                  { keep: keepable(words, latest.current), names: namesOf(latest.current), language: latest.current.language, forms: [formOf(latest.current)] },
                 )
               })
             sayingId.current = next.id
