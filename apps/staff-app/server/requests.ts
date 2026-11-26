@@ -1,7 +1,10 @@
 // The staff console's saved requests: a small REST API (PRD v1.2 §19: the browser talks to a
 // documented service, never to the database).
 //
-//   GET    /api/requests            → { requests, storage }  your branch's requests, newest first
+//   GET    /api/requests?limit&from → { requests, storage, next? }  your branch's requests, newest
+//                                    first, a page at a time (a manager's: every branch's). `next`:
+//                                    where the page after starts (send it back as `from`); none
+//                                    when that was the last. Every request can be reached this way
 //   POST   /api/requests            { request } → 201 { request }   a new request
 //   GET    /api/requests/:id        → { request }
 //   PATCH  /api/requests/:id        { change, was? } → { request }   only the parts that changed (never
@@ -15,6 +18,10 @@
 //                                    the ID check, recorded by the signed-in staff member: the
 //                                    server writes its result, its reference, who and when
 //   GET    /api/requests/:id/audit  → { entries }  who did what, when (field names, never values)
+//   GET    /api/requests/:id/export → a JSON document: everything held on the request (the request
+//                                    itself and its history), for a customer who asks for their data
+//   POST   /api/requests/:id/erase  → { ok }   the request is deleted, with every detail of the
+//                                    customer in it (a customer asked for their data to be deleted)
 //
 // Who may use it: the staff console only (requestsAccess in voiceProxy.ts decides). Demo guests
 // ("Try the demo") never read or write staff requests. With staff accounts (STAFF_ACCOUNTS), the
@@ -45,6 +52,16 @@
 //   · the ID check is recorded only by POST …/identity. A save can't mark anyone verified, change the
 //     check's reference, or say who did it; a new request always starts "not checked".
 //
+// A person's right to their data (export, erase): a manager only, and only for a request of the
+// manager's own branch (a manager may read every branch's requests; taking a copy away or deleting
+// one is for the branch that holds it). Never the kiosk. Each is a line in the request's history:
+// who did it and when, and nothing of what was copied or deleted. After a deletion the request is
+// gone from storage; its history stays one retention period more, as the record that it was done.
+//
+// Nothing is kept for ever: a request and its history go REQUEST_RETENTION_DAYS after the last thing
+// recorded in its history (requestStore.ts). The history holds who did what and the NAMES of what
+// changed, never a customer's details, and goes with the request.
+//
 // No lost updates: every write goes through requestWrites.ts (saved only if nobody else saved in
 // between, else redone on top of theirs), and each saved request carries its revision (`rev`).
 
@@ -56,11 +73,25 @@ import { auditKey } from '../src/features/request/mergeAudit.ts'
 import type { AuditEvent } from '../src/types.ts'
 import { stampOf } from '../src/features/request/stamp.ts'
 import { json, readBody } from './http.ts'
-import type { RequestStore, SavedRequest } from './requestStore.ts'
+import { isMark, type AuditEntry, type RequestStore, type SavedRequest } from './requestStore.ts'
 import { update, type Step } from './requestWrites.ts'
 
 export const MAX_BODY = 512 * 1024 // a long conversation is well under this
-const MAX_LIST = 500
+/** Requests in one page of the list, unless `limit` asks for another number (1 to MAX_PAGE). */
+export const PAGE = 200
+export const MAX_PAGE = 500
+
+/** When this copy of the server last asked the storage to tidy up after requests whose time came. */
+const sweptAt = new WeakMap<RequestStore, number>()
+const SWEEP_AFTER_MS = 10 * 60_000
+/** Tidy up after requests whose retention period has ended (requestStore.ts), now and then, as the
+ *  console is used. The requests themselves are gone when their time comes, whether or not this
+ *  runs; a failure here never stops the console. */
+async function tidy(store: RequestStore, now = Date.now()) {
+  if (now - (sweptAt.get(store) ?? 0) < SWEEP_AFTER_MS) return
+  sweptAt.set(store, now)
+  await store.sweep().catch((e: unknown) => console.error(`[requests] sweep failed: ${e instanceof Error ? e.message : String(e)}`))
+}
 
 /** The staff member making the call: who they are, their branch, and what they may see. */
 export type Actor = { id: string; name: string; branch: string; access?: StaffRole }
@@ -405,7 +436,26 @@ export function changedFields(before: Record<string, unknown>, after: Record<str
 
 // ── The API ──
 
-const ROUTE = /^\/api\/requests(?:\/([^/]+))?(\/audit|\/identity)?\/?$/
+const ROUTE = /^\/api\/requests(?:\/([^/]+))?(\/audit|\/identity|\/export|\/erase)?\/?$/
+
+/** What a staff member who isn't a manager is told about a copy or a deletion. */
+export const MANAGER_ONLY = 'Only a manager can do this'
+/** And a manager at another branch. */
+export const OWN_BRANCH_ONLY = 'Only a manager at this request’s branch can do this'
+const DAY_MS = 24 * 60 * 60_000
+
+/** Everything held on a request, as a document a person can read: the request as it is stored (the
+ *  form's details, the conversation, the checks, Assisa's case, its audit trail) and its history. */
+export function exportOf(request: SavedRequest, history: readonly AuditEntry[], by: { name: string }, at: number, retentionDays: number) {
+  return {
+    about: `Everything Assisa holds on request ${request.id}`,
+    exported: { at: new Date(at).toISOString(), by: by.name },
+    kept: { days: retentionDays, until: new Date(at + retentionDays * DAY_MS).toISOString(), note: 'Deleted this many days after the last thing recorded in its history' },
+    times: 'Times inside "request" and "history" are milliseconds since 1 January 1970, UTC',
+    request,
+    history,
+  }
+}
 
 /** Handles /api/requests…; false when the address isn't one of its own. */
 export function isRequestsPath(url: string) {
@@ -459,8 +509,16 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
       if (method === 'GET') {
         // The kiosk never reads the branch's requests.
         if (access.kiosk) return json(res, 403, { error: KIOSK_ONLY })
-        const all = await store.list(MAX_LIST)
-        return json(res, 200, { requests: all.filter((r) => sees(r.branch)), storage: store.kind })
+        const asked = new URL(req.url ?? '', 'http://local').searchParams
+        const from = asked.get('from') ?? undefined
+        if (from !== undefined && !isMark(from)) return json(res, 400, { error: 'from must be the next of the page before' })
+        const size = Number(asked.get('limit') ?? PAGE)
+        if (!Number.isInteger(size) || size < 1) return json(res, 400, { error: `limit must be a whole number from 1 to ${MAX_PAGE}` })
+        await tidy(store)
+        // A branch's own list (a manager's: every branch's), so one busy branch never pushes another's
+        // requests out of reach; older ones come a page at a time.
+        const page = await store.list({ ...(actor.access === 'manager' ? {} : { branch: actor.branch }), limit: Math.min(size, MAX_PAGE), ...(from ? { from } : {}) })
+        return json(res, 200, { requests: page.requests.filter((r) => sees(r.branch)), storage: store.kind, ...(page.next ? { next: page.next } : {}) })
       }
       if (method === 'POST') {
         const given = await body()
@@ -519,13 +577,49 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
       return json(res, done.status, done.body)
     }
 
+    // ── A person's right to their data: a copy of everything held, or all of it deleted ──
+    if (route[2] === '/export' || route[2] === '/erase') {
+      const erase = route[2] === '/erase'
+      if (method !== (erase ? 'POST' : 'GET')) return json(res, 405, { error: erase ? 'POST only' : 'GET only' })
+      if (access.kiosk) return json(res, 403, { error: KIOSK_ONLY })
+      /** Why this person may not, if so: a manager only, at the request's own branch. */
+      const refused = (r: SavedRequest) => (actor.access !== 'manager' ? MANAGER_ONLY : r.branch !== actor.branch ? OWN_BRANCH_ONLY : undefined)
+      if (!erase) {
+        const request = await own(id)
+        if (!request) return json(res, 404, { error: 'Not found' })
+        const no = refused(request)
+        if (no) return json(res, 403, { error: no })
+        // Recorded first: who took a copy, and when (nothing of what is in it).
+        const at = Date.now()
+        await store.note({ at, requestId: id, branch: request.branch, actor: who, action: 'exported' })
+        const document = exportOf(request, await store.history(id), who, at, store.retentionDays)
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.setHeader('Content-Disposition', `attachment; filename="assisa-request-${request.id.replace(/[^A-Za-z0-9-]/g, '')}.json"`)
+        return void res.end(JSON.stringify(document, null, 2))
+      }
+      const done = await update<Answer>(store, id, (latest) => {
+        if (!mine(latest)) return answer(404, { error: 'Not found' })
+        const no = refused(latest)
+        if (no) return answer(403, { error: no })
+        if (latest.example) return answer(400, { error: 'Example requests can’t be deleted' })
+        // A refund somebody is about to decide: decided first, so nothing is paid on a request that is gone.
+        if (plain(latest.caseFile) && latest.caseFile.state === 'approval') return answer(409, { error: 'A refund on this request is waiting for a decision. Decide it first' })
+        // Gone from storage, with everything of the customer's in it. What is left is this line:
+        // who deleted it and when, and the status it had.
+        return { remove: true, entry: { at: Date.now(), requestId: id, branch: latest.branch, actor: who, action: 'erased', status: { from: latest.status, to: 'erased' } }, done: () => ({ status: 200, body: { ok: true } }) }
+      })
+      return json(res, done.status, done.body)
+    }
+
     if (route[2]) {
       if (method !== 'GET') return json(res, 405, { error: 'GET only' })
       if (access.kiosk) return json(res, 403, { error: KIOSK_ONLY })
       if (!(await own(id))) {
-        // A discarded draft has no request any more, but its history stays readable by its branch.
+        // A discarded draft, or a request deleted for its customer, has no request any more, but its
+        // history stays readable by its branch.
         const entries = await store.history(id)
-        if (!entries.some((e) => e.action === 'discarded') || !entries.every((e) => sees(e.branch))) return json(res, 404, { error: 'Not found' })
+        if (!entries.some((e) => e.action === 'discarded' || e.action === 'erased') || !entries.every((e) => sees(e.branch))) return json(res, 404, { error: 'Not found' })
         return json(res, 200, { entries })
       }
       return json(res, 200, { entries: await store.history(id) })

@@ -22,7 +22,7 @@ export type HistoryEntry = {
   at: number
   requestId: string
   actor: { id: string; name: string }
-  action: 'created' | 'changed' | 'discarded' | 'id-checked'
+  action: 'created' | 'changed' | 'discarded' | 'id-checked' | 'exported' | 'erased'
   fields?: string[]
   status?: { from?: string; to: string }
 }
@@ -80,13 +80,16 @@ export function confirmedOn(onServer: ReadonlyMap<string, Record<string, unknown
  *  server last had it). One with changes not saved yet keeps them, but always takes the server's case
  *  file (only the server writes it) and any audit lines the server added (a decision made elsewhere);
  *  the rest are brought up to date, new ones are added, and, when the list is `complete`, those gone
- *  from the server (a draft discarded at the kiosk) are removed. `saved`: each one as the server now
+ *  from the server (a draft discarded at the kiosk) are removed. `complete` may also say it request
+ *  by request (`goneFrom`): the list comes a page at a time, and only a request the page would have
+ *  held is known to be gone. `saved`: each one as the server now
  *  has it, to save against. `discarding`: drafts discarded on this screen, not yet on the server:
  *  never brought back. `showing`: cases this screen is still showing step by step: left as they are. */
-export function mergeSaved(here: AssistedRequest[], fromServer: AssistedRequest[], onServer: ReadonlyMap<string, Record<string, unknown>>, complete: boolean, discarding: ReadonlySet<string> = new Set(), showing: ReadonlySet<string> = new Set()) {
+export function mergeSaved(here: AssistedRequest[], fromServer: AssistedRequest[], onServer: ReadonlyMap<string, Record<string, unknown>>, complete: boolean | ((r: AssistedRequest) => boolean), discarding: ReadonlySet<string> = new Set(), showing: ReadonlySet<string> = new Set()) {
   const fresh = new Map(fromServer.map((r) => [r.id, r]))
   const saved = new Map(onServer)
   const known = new Set(here.map((r) => r.id))
+  const gone = (r: AssistedRequest) => (typeof complete === 'function' ? complete(r) : complete)
   const unchanged = (r: AssistedRequest) => !r.example && onServer.has(r.id) && JSON.stringify(savedForm(r)) === JSON.stringify(onServer.get(r.id))
   const requests = here.flatMap((r) => {
     if (showing.has(r.id)) return [r]
@@ -103,8 +106,8 @@ export function mergeSaved(here: AssistedRequest[], fromServer: AssistedRequest[
     }
     const now = fresh.get(r.id)
     if (now) saved.set(r.id, savedForm(now))
-    else if (complete) saved.delete(r.id)
-    return now ? [now] : complete ? [] : [r]
+    else if (gone(r)) saved.delete(r.id)
+    return now ? [now] : gone(r) ? [] : [r]
   })
   for (const r of fromServer) {
     if (known.has(r.id) || discarding.has(r.id)) continue
@@ -191,7 +194,24 @@ const wasOf = (base: Record<string, unknown>, change: Record<string, unknown>) =
 /** A save is merged with another screen's and sent again at most this many times in a row. */
 const MERGE_TRIES = 3
 
-export const loadRequests = (staff: Staff) => call<{ requests: AssistedRequest[]; storage: Storage }>(staff, '')
+/** A page of the list: `next` is where the page after starts; none when this was the last. */
+export type Listed = { requests: AssistedRequest[]; storage: Storage; next?: string }
+
+/** The newest requests this person may see (their branch's; a manager's: every branch's), or the
+ *  page that starts at `from`. */
+export const loadRequests = (staff: Staff, page: { limit?: number; from?: string } = {}) => {
+  const query = new URLSearchParams({ ...(page.limit ? { limit: String(page.limit) } : {}), ...(page.from ? { from: page.from } : {}) }).toString()
+  return call<Listed>(staff, query ? `?${query}` : '')
+}
+
+/** The newest page, read again: which requests on screen, missing from it, are gone from the
+ *  server. All of them when the page was the whole list; otherwise only those started after the
+ *  oldest one on the page (an older one is simply further down the list, not gone). */
+export function goneFrom(page: { requests: readonly { createdAt: number }[]; next?: string }): boolean | ((r: { createdAt: number }) => boolean) {
+  if (!page.next) return true
+  const oldest = Math.min(...page.requests.map((r) => r.createdAt))
+  return (r) => r.createdAt > oldest
+}
 export const createRequest = (staff: Staff, request: Record<string, unknown>) => call(staff, '', { method: 'POST', body: JSON.stringify({ request }) })
 
 /** Save a change (from `changeToSave`). If another screen changed the same parts meanwhile, it is
@@ -225,6 +245,26 @@ export async function recordIdCheck(staff: Staff, id: string, state: IdentitySta
   }
 }
 export const discardRequest = (staff: Staff, id: string) => call(staff, `/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+/** A manager at the request's own branch (the server checks; the screen only decides what to show). */
+export const mayHandleData = (staff: Pick<Staff, 'branch' | 'access'> | null, request: Pick<AssistedRequest, 'branch' | 'example'>) =>
+  !!staff && staff.access === 'manager' && staff.branch === request.branch && !request.example
+
+/** A copy of everything held on a request (`GET /api/requests/:id/export`): the document, and the
+ *  name to save it under. For a customer who asks for their data. */
+export async function exportRequest(staff: Staff, id: string): Promise<{ name: string; blob: Blob }> {
+  let res: Response
+  try {
+    res = await fetch(`/api/requests/${encodeURIComponent(id)}/export`, { headers: headers(staff), cache: 'no-store', signal: AbortSignal.timeout(SAVE_TIMEOUT_MS) })
+  } catch {
+    throw new SaveError(0, 'No connection')
+  }
+  if (!res.ok) throw new SaveError(res.status, ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Status ${res.status}`)
+  return { name: `assisa-request-${id}.json`, blob: await res.blob() }
+}
+
+/** Delete a request, with every detail of its customer (`POST /api/requests/:id/erase`). */
+export const eraseRequest = (staff: Staff, id: string) => call(staff, `/${encodeURIComponent(id)}/erase`, { method: 'POST' })
 export const loadHistory = async (staff: Staff, id: string) => (await call<{ entries: HistoryEntry[] }>(staff, `/${encodeURIComponent(id)}/audit`)).entries
 
 /** A new draft ID: random, so two tabs or a reload never reuse one. No 0/O or 1/I. */
@@ -272,6 +312,8 @@ export function historyTitle(e: HistoryEntry): string {
   if (e.action === 'created') return e.status && e.status.to !== 'draft' ? `Saved as ${statusLabel(e.status.to)}` : 'Started'
   if (e.action === 'discarded') return 'Discarded the draft'
   if (e.action === 'id-checked') return 'Recorded the ID check'
+  if (e.action === 'exported') return 'Downloaded a copy'
+  if (e.action === 'erased') return 'Deleted the customer’s details'
   if (e.status?.from) return `${statusLabel(e.status.from)} → ${statusLabel(e.status.to)}`
   return 'Changed'
 }

@@ -20,7 +20,7 @@ const VIEW_TIP: Record<string, string> = {
 const EMPTY: Record<string, string> = { needs: 'Nothing needs you right now.', solved: 'Nothing solved yet.', team: 'Nothing with a team.' }
 
 export default function RequestsScreen() {
-  const { requests, session, saving, refresh } = useStore()
+  const { requests, session, saving, refresh, older, showOlder } = useStore()
   const loading = saving.state === 'loading' && !requests.length
   // The dashboard's tiles open the list on their own filter.
   // The view named in the address (a reload, or coming Back from a request); else the one the
@@ -111,10 +111,18 @@ export default function RequestsScreen() {
 
       {searching && (
         <p className="ib-found small muted" role="status">
-          {shown.length === 1 ? '1 match' : `${shown.length} matches`} in every request
+          {shown.length === 1 ? '1 match' : `${shown.length} matches`} {older?.more ? `in the newest ${requests.length}` : 'in every request'}
         </p>
       )}
       <RequestTable requests={shown} loading={loading} empty={searching ? 'No one matches that.' : (EMPTY[view] ?? 'No requests here yet.')} />
+      {/* The list comes a page at a time, newest first: the rest, when asked for. */}
+      {older?.more && !loading && (
+        <div className="ib-older">
+          <button type="button" className="ghost" onClick={() => void showOlder()} disabled={older.loading} aria-busy={older.loading}>
+            {older.loading ? 'Loading…' : 'Show older requests'}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

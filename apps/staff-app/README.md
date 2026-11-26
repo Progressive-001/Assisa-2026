@@ -102,8 +102,10 @@ answers, and the value must really be in what the customer said (or, for a spell
 what she had): an invented amount, name or number is refused. Assisa still writes every reply.
 If the AI is unsure, switched off, offline, out of credit or slow (8 s), her own rules (below) do
 the understanding, as before. The customer's message shows at once, with Assisa "typing" while the
-AI reads it. The text is redacted in the browser before it is sent; requests use `store: false`;
-the server logs only timings and token counts (`server/understand.ts`, `/api/understand`). Cost:
+AI reads it. Private details are removed in the browser before the text is sent, and again on the
+server before it goes to the model (below, "Privacy and evidence safeguards"); requests use
+`store: false`; the server logs only timings and token counts (`server/understand.ts`,
+`/api/understand`). Cost:
 roughly 1 to 4 US cents a conversation with `gpt-5.4-mini` (less with `gpt-5.4-nano`).
 
 ### The assistant's own rules (free, on the laptop)
@@ -202,6 +204,16 @@ the dev and preview servers; they never reach the browser. OpenAI doesn't train 
 default (it keeps it up to 30 days for abuse checks). `OPENAI_SPEECH=speech` makes Assisa speak with
 the older `gpt-4o-mini-tts` instead of the realtime model; it stops working when OpenAI shuts that
 model down on 6 January 2027.
+
+**The Gemini voice is for the demo only** (`GEMINI_STAFF_VOICE`). It runs on Google's free
+allowance, and what Google may do with the text sent on that allowance isn't confirmed. So a
+signed-in session's lines (staff, the branch kiosk, the passcode, the console on this machine) are
+never sent to Gemini: if one asks for it, OpenAI says the line instead, and with staff accounts the
+console doesn't offer the Gemini voice to whoever is signed in. "Try the demo" visitors, whose
+details are made up, get it as before, and practice mode sends nothing anywhere. Set
+`GEMINI_STAFF_VOICE=on` only once the bank has agreed to Google's terms (or the key is on a paid
+plan with a data agreement); anything else, or leaving it out, keeps it off. Tests:
+`tests/server/geminiVoice.test.ts`.
 
 **Assisa's voice (OpenAI).** One place: `server/voiceProfile.ts` holds the voices and Assisa's
 speaking profile (the realtime model and its voices are in `server/realtimeSpeech.ts`) (warm, calm Nigerian English, never exaggerated; a measured pace; names,
@@ -360,12 +372,14 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
 
 | Call | What it does |
 |---|---|
-| `GET /api/requests` | The requests you may see (your branch's; a manager's: every branch's), newest first, and where they are kept (`storage`: `shared` or `memory`). |
+| `GET /api/requests?limit&from` | The requests you may see (your branch's; a manager's: every branch's), newest first, a page at a time (200, or `limit` up to 500), and where they are kept (`storage`: `shared` or `memory`). `next`, when there is one, is where the page after starts: send it back as `from`. |
 | `POST /api/requests` `{ request }` | Save a new request (201). The same ID twice: 409. |
 | `GET /api/requests/:id` | One request. Another branch's is "not found". |
 | `PATCH /api/requests/:id` `{ change, was? }` | Save only the parts that changed; `null` clears an optional one. `was`: for each part, the mark of what the screen thought the server had; a part changed on another screen meanwhile answers 409 `{ stale, fields, request }` and saves nothing (the console merges and sends again). |
 | `POST /api/requests/:id/identity` `{ state }` | Record the ID check (`verified`, `not-verified` or `unavailable`) as the signed-in staff member. The server writes the result, its reference, who and when. |
 | `DELETE /api/requests/:id` | Discard a draft. Its history stays. |
+| `GET /api/requests/:id/export` | A manager at the request's branch: one readable JSON document with everything held on the request (the request as stored, and its history), as a file to save. |
+| `POST /api/requests/:id/erase` | A manager at the request's branch: the request is deleted, with every detail of the customer in it. Its history stays. |
 | `GET /api/requests/:id/audit` | Its history: `{ at, requestId, branch, actor: { id, name }, action, fields?, status?, rev?, kiosk? }`, oldest first. |
 
 - **What only the server writes.** A screen can't set these, whatever it sends: the case file; the
@@ -392,7 +406,44 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
   JSON), `assisa:requests:index` (a sorted set by when each was started) and `assisa:requests:<id>:audit` (the history, a list that is only ever
   appended to). A request and its history line are written in one transaction. Without Upstash
   (a laptop, tests) they are kept in the server's memory, and the console says so ("Kept until the
-  server restarts"). Nothing expires on its own yet: the retention period is for the bank to set.
+  server restarts").
+- **A branch's list is its own.** Each branch has its own index (`assisa:requests:branch:<branch>`,
+  a sorted set by when each request was started), so its staff reach every one of their requests,
+  however many newer ones other branches have (the list used to be the newest 500 of every branch,
+  filtered after). It comes a page at a time, newest first; the page after starts at a mark the
+  server gives (`next`), so a request started while someone pages through is never shown twice and
+  none is passed over. The Requests screen works on what is loaded (views, counts, search), and
+  "Show older requests" under the rows brings the next page. Requests saved before branches had
+  their own index are put into one the first time a list is read. Tests:
+  `tests/server/requestList.test.ts`, `tests/request/olderRequests.test.ts`.
+- **How long they are kept** (`REQUEST_RETENTION_DAYS`, 90 days unless set; whole days, 1 to 3650;
+  there is no "for ever"). A request, its revision and its history are deleted that many days after
+  the last thing recorded in its history (a save, an ID check, a decision), so a complaint still
+  being worked on never disappears from under staff, and a finished one doesn't linger. Every save
+  puts that time on all three keys in the same step (`PEXPIREAT`), so Upstash drops them by itself
+  when it comes, whether or not anyone opens the console; in memory the same times are kept and
+  acted on. A discarded draft's history stays one more period, as the record that it was discarded,
+  then goes too. `sweep` (run now and then as the request list is opened, once an hour at most
+  across every copy of the server) takes the IDs of requests that have gone out of the index, so no
+  list keeps a dangling entry, and on its first run puts a time on every request saved before there
+  was a period: one last changed longer ago than the period is deleted there and then. A period made
+  shorter applies to what is stored at the next sweep; one made longer applies to requests saved
+  from then on. 90 days is a starting point for the bank to change: long enough for a complaint to
+  be settled, disputed and looked at again, short enough that Assisa never becomes where customers'
+  details pile up (the bank's own complaints system keeps the record it must). Tests:
+  `tests/server/retention.test.ts`.
+- **A person's right to their data.** A customer may ask what the bank holds on them, and ask for it
+  to be deleted. On a request's page a manager at that request's branch has two small controls: a
+  copy of everything held (it downloads as `assisa-request-<id>.json`: the form's details, the
+  conversation, the checks, Assisa's case, the audit trail and the history, with how long it is
+  kept), and delete, which asks first and says what goes. Deleting removes the request from storage
+  for good (and from every list); what is left is its history, with one more line: who deleted it
+  and when, never what was in it. That history goes too, one retention period later. A copy taken
+  is a line in the history as well. Only a manager, only for their own branch's requests (a manager
+  may read another branch's, but not take a copy away or delete it), never the kiosk; a request
+  with a refund waiting for a decision is decided first. Code: `server/requests.ts`,
+  `ui/molecules/CustomerData.tsx`. Tests: `tests/server/dataRights.test.ts`,
+  `tests/request/customerData.test.ts`.
 - **The history names, never values.** Each line says when, which staff member's console saved it,
   what happened (started, changed, discarded) and the NAMES of what changed (`values.amount`,
   `chat`…), with the status before and after. Never what a detail was changed to.
@@ -422,6 +473,15 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
 - **Redaction first.** BVN/NIN, card numbers, PINs, OTPs and passwords are removed before anything
   reads the message, including when they are said as words ("two two one …"). The AI copy is
   redacted in the browser before it is sent.
+- **And again on the server, which is what counts.** A browser can be changed, or be an old copy,
+  so the server never passes on what it was sent as it came. `server/privateDetails.ts` rebuilds
+  every text bound for the understanding model with the browser's own removal rules (the same
+  functions, through `features/privacy/removal.js`): the message, Assisa's last lines, the details
+  she has and the story so far. A BVN, NIN, card number, PIN, OTP, card security code or password is
+  taken out; a long number becomes "[number]"; phone, account, email, address and reference are
+  sent only as "(given)", on any form; anything else a browser adds is left out. A careful browser's
+  message goes on unchanged. Tests: `tests/server/understandPrivacy.test.ts` (raw details posted
+  straight to the route, and what then leaves for the model), `tests/privacy/serverRemoval.test.ts`.
 - **The AI sees as little as possible.** Long numbers in the message become "[number]" (Assisa's
   rules read them on the laptop). Phone, account, email, address and reference are sent only as
   "(given)"; the name and the complaint details are sent so it can follow the conversation.
@@ -490,9 +550,16 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
   continue without it."
 - **Nothing personal is cached.** Voice lines saved on the laptop never contain any part of the
   customer's name or details (`features/voice/keepable.ts`).
+- **What is sent to be spoken.** The lines Assisa says go to the voice service as text. They carry
+  an account or phone number only as its last four digits and never the home address
+  (`tests/voice/spokenDetails.test.ts` runs a whole conversation and checks every line). They do
+  carry the customer's name, the amount and day, a transaction reference, and an email the customer
+  said aloud, spelled back once (above).
 - **Still to decide with the bank:** listening sends the raw audio to OpenAI before any redaction,
-  so a number said aloud reaches the speech service. A pilot needs a bank-approved speech service,
-  or on-device listening (private listening, Whisper), before real customers.
+  so a number said aloud reaches the speech service: sound can't be redacted. A pilot needs a
+  bank-approved speech service, or on-device listening (private listening, Whisper), before real
+  customers. The understanding model is also sent the customer's name, an email or address in the
+  message it is reading, and the customer's own account of what happened.
 
 Tests: `npm test --workspace=@assisa/staff-app` runs the conversation scenarios, including the
 full conversation from the live test end to end (`tests/assistant/endtoend.test.ts`). All tests live

@@ -183,11 +183,7 @@ describe('a save from a screen while a refund is being approved', () => {
   function withMoment(store: RequestStore) {
     let moment: (() => Promise<unknown>) | undefined
     const wrapped: RequestStore = {
-      kind: store.kind,
-      list: (limit) => store.list(limit),
-      get: (id) => store.get(id),
-      history: (id) => store.history(id),
-      remove: (id, entry, expect) => store.remove(id, entry, expect),
+      ...store,
       async put(request, entry, expect) {
         const now = moment
         moment = undefined

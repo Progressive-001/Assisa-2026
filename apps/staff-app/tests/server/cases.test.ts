@@ -177,7 +177,7 @@ describe('casework with the demo sign-in', () => {
     const decided = (await (await post(`/api/cases/${r.id}/approve`, { channel: 'console', request: checked }, GUEST)).json()) as Decided
     expect(decided).toMatchObject({ ok: true, caseFile: { state: 'done', outcome: 'refunded', action: { approvedBy: 'You, at the desk (demo)' } } })
     expect(await api.store.get(r.id)).toBeUndefined()
-    expect((await api.store.list(500)).some((x) => x.id === r.id)).toBe(false)
+    expect((await api.store.list({ limit: 500 })).requests.some((x) => x.id === r.id)).toBe(false)
   })
 
   it('approve: the money is paid back, the case file is saved, and one audit line is added', async () => {
