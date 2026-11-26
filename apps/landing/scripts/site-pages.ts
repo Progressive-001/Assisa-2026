@@ -18,6 +18,7 @@
 // In development the same <head> is written into the page as it is served, so it can be checked
 // without building.
 
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { normalizePath, type Plugin } from 'vite'
@@ -82,17 +83,51 @@ const sitemap = () =>
 
 const robots = () => ['User-agent: *', 'Allow: /', '', `Sitemap: ${SITE_ORIGIN}/sitemap.xml`, ''].join('\n')
 
+/**
+ * The Content-Security-Policy in vercel.json, checked against what was just built.
+ *
+ * The policy is a fixed line in a settings file, and two things it must name are decided elsewhere:
+ *   · the small script written into index.html (it sets the theme before the page draws) is allowed
+ *     by its fingerprint, so changing one character of that script changes the fingerprint;
+ *   · the contact form posts to the staff app, whose address is this deployment's VITE_STAFF_APP_URL.
+ * If either has drifted, the browser would silently refuse the script (the wrong theme, no hero
+ * preload) or the form (it could not send). So the build stops instead, and says what to change.
+ * Returns the problems found, in plain words.
+ */
+export function policyProblems(shell: string, vercelJson: string, staffAppUrl: string | undefined) {
+  const settings = JSON.parse(vercelJson) as { headers?: { headers: { key: string; value: string }[] }[] }
+  const policy = settings.headers?.flatMap((rule) => rule.headers).find((header) => header.key === 'Content-Security-Policy')?.value
+  if (!policy) return ['vercel.json has no Content-Security-Policy header.']
+  const part = (name: string) => policy.split(';').map((p) => p.trim()).find((p) => p.startsWith(`${name} `)) ?? ''
+  const problems: string[] = []
+  // A browser reads a script's text with plain line endings, whatever the file on disk has.
+  const inline = [...shell.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((match) => match[1].replace(/\r\n?/g, '\n'))
+  for (const code of inline) {
+    const print = `'sha256-${createHash('sha256').update(code).digest('base64')}'`
+    if (!part('script-src').includes(print)) problems.push(`The script inside index.html has changed: put ${print} in script-src in vercel.json, in place of the old 'sha256-…'.`)
+  }
+  if (staffAppUrl && /^https?:/i.test(staffAppUrl)) {
+    const origin = new URL(staffAppUrl).origin
+    if (!part('connect-src').split(' ').includes(origin)) problems.push(`The contact form posts to ${origin} (VITE_STAFF_APP_URL), which connect-src in vercel.json does not allow: add it there.`)
+  }
+  return problems
+}
+
 /** What the build knows about one of its script files. */
 type Chunk = { type: 'chunk'; fileName: string; facadeModuleId?: string | null; moduleIds?: string[]; imports: string[] }
 
 export function sitePages(): Plugin {
   let out = ''
   let base = '/'
+  let root = ''
+  let staffAppUrl: string | undefined
   return {
     name: 'assisa-site:pages',
     configResolved(config) {
+      root = config.root
       out = resolve(config.root, config.build.outDir)
       base = config.base
+      staffAppUrl = config.env.VITE_STAFF_APP_URL as string | undefined
     },
 
     // Development only: the page asked for gets its own <head>, as the built files will have.
@@ -106,6 +141,9 @@ export function sitePages(): Plugin {
     writeBundle(_options, bundle) {
       const shell = readFileSync(join(out, 'index.html'), 'utf8')
       if (!HEAD.test(shell)) this.error('index.html has lost its <!--page-head--> … <!--/page-head--> marks: every page would share one title.')
+
+      const problems = policyProblems(shell, readFileSync(join(root, 'vercel.json'), 'utf8'), staffAppUrl)
+      if (problems.length) this.error(['The security policy in vercel.json no longer fits the site.', ...problems].join('\n'))
 
       const chunks = Object.values(bundle).filter((file): file is typeof file & Chunk => file.type === 'chunk')
       const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))
