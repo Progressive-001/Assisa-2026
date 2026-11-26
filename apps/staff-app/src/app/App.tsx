@@ -16,6 +16,8 @@ import ApprovePage from '../ui/screens/ApprovePage'
 import { isApprovePath } from '../features/case/approvePath'
 import { isConsoleAddress, titleOf } from './address'
 import { useEffect } from 'react'
+import { probeVoice } from '../features/voice/tts/cloudTts'
+import { guestDemoOpen } from '../features/privacy/bankMode'
 
 function Screens() {
   const { session, view } = useStore()
@@ -42,6 +44,22 @@ function Screens() {
   )
 }
 
+/** "Try the demo". On a deployment where it is switched off (a bank's own, in Bank Privacy Mode:
+ *  server/bankPrivacy.ts) the address opens the sign-in instead: the server refuses a guest there,
+ *  so the demo could only fail. Everywhere else it opens at once, as before. */
+function DemoDoor() {
+  useEffect(() => {
+    void probeVoice().then(() => {
+      if (!guestDemoOpen()) window.location.replace(window.location.pathname.replace(/\/try\/?$/, '/') || '/')
+    })
+  }, [])
+  return (
+    <StoreProvider guest kiosk>
+      <KioskDemo />
+    </StoreProvider>
+  )
+}
+
 export default function App() {
   // A page of the staff console (/requests/…, /forms/…) is never one of the other doors, whatever its ID ends in.
   const consolePage = typeof window !== 'undefined' && isConsoleAddress(window.location.pathname)
@@ -63,11 +81,7 @@ export default function App() {
   }
   // "Try the demo" on the public site: the branch kiosk in demo mode. No sign-in, nothing saved.
   if (!consolePage && isGuestPath()) {
-    return (
-      <StoreProvider guest kiosk>
-        <KioskDemo />
-      </StoreProvider>
-    )
+    return <DemoDoor />
   }
   return (
     <StoreProvider addressed>

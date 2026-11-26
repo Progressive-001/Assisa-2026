@@ -48,6 +48,8 @@ In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026
 | `VITE_SITE_URL` | the site's address from step 1, ending in `/` | For the demo's "Exit" and "Back to the site" links. |
 | `GEMINI_API_KEY` | optional | Only if you use the Gemini voice. It is given to "Try the demo" visitors only: signed-in staff and the branch kiosk never get it. |
 | `GEMINI_STAFF_VOICE` | leave out, or `on` | Optional. `on` lets signed-in staff and the branch kiosk use the Gemini voice too. Only once the bank has agreed to Google's data terms. |
+| `BANK_PRIVACY` | leave out, `on` or `off` | Bank Privacy Mode: a signed-in session's listening, understanding and customer details never leave for an outside service (the staff app's README, "Bank Privacy Mode"). Left out: **on** once `STAFF_ACCOUNTS` is set, off without it. Set `off` only for a deployment with no real customers. |
+| `GUEST_DEMO` | leave out, `on` or `off` | "Try the demo" (`/try`). Left out: **off** wherever Bank Privacy Mode is on (so setting `STAFF_ACCOUNTS` on a deployment switches its public demo off), on otherwise. `on` opens it again; only for an address no customer uses. |
 | `REQUEST_RETENTION_DAYS` | a number of days, e.g. `90` | Optional. How long a saved request is kept after the last thing recorded in its history; then it and its history are deleted. 90 if left out. For the bank to set. |
 | `RESEND_API_KEY` | your Resend key | Emails the contact forms (the site's pilot request and the demo's "Get started") and the demo's feedback. |
 | `CONTACT_TO` | the email address that receives them | Until a domain is verified in Resend, this must be the address the Resend account was created with. |

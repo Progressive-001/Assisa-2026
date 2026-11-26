@@ -6,6 +6,7 @@ import { guestHeaders } from '../../guest/guest'
 import { clipId, VOICE_VERSION, voiceVersion } from './clipId'
 import { shippedClip } from './shipped'
 import { bankFromStatus, setBankConnected } from '../../bank/connected'
+import { privacyFromStatus, setServerPrivacy } from '../../privacy/bankMode'
 
 // Assisa's voice, from a cloud speech service, through the app's own /api/tts endpoint (the API keys
 // never reach the browser). Two providers:
@@ -89,6 +90,8 @@ export function probeVoice(): Promise<void> {
     .then((d) => {
       // The same answer says whether a real bank's systems are connected (none is unless it says so).
       setBankConnected(bankFromStatus(d))
+      // And whether this deployment is in Bank Privacy Mode (features/privacy/bankMode.ts).
+      setServerPrivacy(privacyFromStatus(d))
       const gemini = !!d?.gemini?.configured
       patch({
         configured: { openai: !!d?.openai?.configured, gemini },

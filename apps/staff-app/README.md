@@ -468,6 +468,31 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
   `features/request/saved.ts` (the console's side), `ui/organisms/RequestHistory.tsx`,
   `ui/molecules/SaveState.tsx`. Tests: `tests/server/requests.test.ts`, `tests/request/saved.test.ts`.
 
+## Bank Privacy Mode
+
+In a bank, what a customer says and gives must not leave the device and this server for an outside
+service. Bank Privacy Mode is that rule, kept by the **server** (`server/bankPrivacy.ts`), so a
+changed or out-of-date browser can't go round it. It applies to signed-in sessions: staff, the branch
+kiosk, the passcode, the console on this machine. "Try the demo" visitors, whose details are made up,
+are never in it.
+
+| Setting | Values | Left out |
+|---|---|---|
+| `BANK_PRIVACY` | `on`, `off` | **On** wherever staff accounts are set up (`STAFF_ACCOUNTS`: a bank's own deployment). Off otherwise (a laptop, the public demo site). |
+| `GUEST_DEMO` | `on`, `off` | **Off** wherever Bank Privacy Mode is on; on otherwise. "Try the demo" (`/try`) and its outside services. |
+
+**Who is a guest.** Being a guest is only something a browser says about itself (a header). So:
+
+- a request with a valid staff session, or the right passcode, is never a guest's, whatever it says;
+- where Bank Privacy Mode is on, the demo is switched off unless `GUEST_DEMO=on`: a request that calls
+  itself a guest is refused at every outside service (speaking, listening, understanding, reading a
+  visitor's form), and `/try` opens the sign-in instead. Turn it on only for an address no customer
+  uses: with it on, a changed browser on the bank's tablet could call itself a guest.
+
+`/api/voice/status` says which way a deployment is set: `"privacy": { "bank": true }` and
+`"demo": { "open": false }`. Tests: `tests/server/bankPrivacy.test.ts` (requests posted straight at
+the routes), `tests/privacy/bankMode.test.ts`.
+
 ## Privacy and evidence safeguards
 
 - **Redaction first.** BVN/NIN, card numbers, PINs, OTPs and passwords are removed before anything

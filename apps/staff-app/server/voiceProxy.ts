@@ -31,12 +31,15 @@ import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice, PIDGIN_STYLE } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
 import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/voice/codecs.ts'
+import { bankPrivacy, DEMO_OFF, guestDemoOpen, privacyFromEnv } from './bankPrivacy.ts'
 
 // The app's voice server: speaking (OpenAI or Google Gemini) and listening (OpenAI).
 // API keys stay here, on the server side; the browser only ever calls these endpoints:
 //
 //   GET  /api/voice/status  → which providers are set up, and whether Gemini's free allowance is resting
 //                           (Gemini reads as "not set up" to signed-in staff: see mayUseGemini);
+//                           `privacy: { bank }`: Bank Privacy Mode (bankPrivacy.ts), and
+//                           `demo: { open }`: whether "Try the demo" may be used here;
 //                           `bank: { connected: true }` only when a real bank system is connected
 //                           (without it, screens must not say Assisa checked or paid anything)
 //   POST /api/tts           { provider, text, style?, voice?, codec? } → audio stream (24 kHz, mono;
@@ -62,6 +65,12 @@ export type VoiceKeys = {
   /** GEMINI_STAFF_VOICE=on: signed-in staff and the branch kiosk may be given the Gemini voice too.
    *  Unset: only "Try the demo" visitors are; a signed-in session's lines never go to Gemini. */
   geminiForStaff?: boolean
+  /** BANK_PRIVACY (bankPrivacy.ts): a signed-in session's listening, understanding and customer
+   *  details never leave for an outside service. Unset: on with staff accounts, off without. */
+  bankPrivacy?: boolean
+  /** GUEST_DEMO (bankPrivacy.ts): "Try the demo" may use the outside services here. Unset: off
+   *  in Bank Privacy Mode, on otherwise. */
+  guestDemo?: boolean
   mock?: boolean
   understandModel?: string
   /** All guests together, per day ("Try the demo"). */
@@ -124,6 +133,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     openai: env.OPENAI_API_KEY || undefined,
     gemini: env.GEMINI_API_KEY || undefined,
     geminiForStaff: env.GEMINI_STAFF_VOICE === 'on',
+    ...privacyFromEnv(env),
     mock: env.VOICE_MOCK === '1',
     understandModel: env.OPENAI_UNDERSTAND_MODEL || undefined,
     guestDailyLimit: Number(env.GUEST_DAILY_LIMIT) || undefined,
@@ -172,6 +182,15 @@ async function staffAllowed(keys: VoiceKeys, counters: Counters, req: IncomingMe
   if (!keys.staffPasscode) return fromThisMachine(req)
   const given = req.headers['x-assisa-staff']
   return typeof given === 'string' && given.length > 0 && sameSecret(given, keys.staffPasscode)
+}
+
+/** The request proves it is the bank's own: a valid staff session, or the right passcode. Such a
+ *  request is never a guest's, whatever it says about itself (bankPrivacy.ts). A laptop running the
+ *  app for itself proves nothing, so "Try the demo" there stays a guest. */
+async function provenStaff(keys: VoiceKeys, counters: Counters, req: IncomingMessage) {
+  if (keys.staff) return !!(await staffOf(keys.staff, counters, req))
+  const given = req.headers['x-assisa-staff']
+  return !!keys.staffPasscode && typeof given === 'string' && given.length > 0 && sameSecret(given, keys.staffPasscode)
 }
 
 /** Who may use the saved requests (requests.ts). With staff accounts: the signed-in staff member, by
@@ -681,6 +700,9 @@ export function apiHandler(keys: VoiceKeys) {
           gemini: { configured: gemini, available: keys.mock ? GEMINI_MODELS.length : gemini ? geminiAvailable().length : 0 },
           understand: { configured: !!keys.openai || !!keys.mock, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL },
           limits: counters.kind,
+          // Bank Privacy Mode, and whether "Try the demo" may be used here (bankPrivacy.ts).
+          privacy: { bank: bankPrivacy(keys) },
+          demo: { open: guestDemoOpen(keys) },
           contact: { configured: !!keys.contact?.resendKey && !!keys.contact.to },
           // Only when a real bank system is connected; left out otherwise (read as "not connected").
           ...(keys.bank ? { bank: { connected: true } } : {}),
@@ -736,6 +758,8 @@ export function apiHandler(keys: VoiceKeys) {
     // fill it in by talking (guestForms.ts). Public, paid, and capped: one read a visitor a day.
     // Never the institution's forms, and never kept with them.
     if (isDemoFormPath(url)) {
+      // "Try the demo" is switched off here (bankPrivacy.ts): no visitor's form is read.
+      if (!guestDemoOpen(keys)) return json(res, 403, { error: DEMO_OFF, status: 403, detail: DEMO_OFF })
       // `counters` is this handler's own store (below): the same counts the paid services use.
       const deps = { key: keys.openai, model: keys.formModel || DEFAULT_FORM_MODEL, mock: !!keys.mock, counters, dailyLimit: keys.guestDailyLimit ?? 500 }
       return void handleGuestForm(deps, req, res, url).catch(fail(res))
@@ -838,25 +862,30 @@ export function apiHandler(keys: VoiceKeys) {
     const service: GuestService | undefined = url === '/api/understand' ? 'understand' : url === '/api/tts' ? 'tts' : url === '/api/stt' ? 'stt' : undefined
     if (!service) return next()
     void (async () => {
-      if (req.headers['x-assisa-guest'] !== '1' && !(await staffAllowed(keys, counters, req))) {
+      // A guest is whoever says so and can't prove otherwise: a valid staff session (or the right
+      // passcode) always wins over the guest marker, so the bank's own tablet is never treated as
+      // a demo visitor (bankPrivacy.ts).
+      const guest = req.headers['x-assisa-guest'] === '1' && !(await provenStaff(keys, counters, req))
+      if (guest && !guestDemoOpen(keys)) return json(res, 403, { error: DEMO_OFF, status: 403, detail: DEMO_OFF })
+      if (!guest && !(await staffAllowed(keys, counters, req))) {
         const why = keys.staff ? 'Staff sign-in needed' : 'Staff passcode needed'
         return json(res, 401, { error: why, status: 401, detail: why })
       }
-      if (req.headers['x-assisa-guest'] === '1' && !keys.guestUnlimited) {
+      if (guest && !keys.guestUnlimited) {
         if (!(await guestAllowed(service, visitorOf(req), keys.guestDailyLimit ?? 500))) {
           console.info(`[guest] ${service} limit reached`)
           return json(res, 429, { error: 'Guest limit reached', status: 429, detail: 'Guest limit reached' })
         }
       }
       // A guest's paid calls are added to their demo's cost (numbers only; see costs.ts).
-      const guestDemo = req.headers['x-assisa-guest'] === '1' ? req.headers['x-assisa-demo'] : undefined
+      const guestDemo = guest ? req.headers['x-assisa-demo'] : undefined
       const noteCost = costNoter(costStore, spaceOf(req), !!keys.mock, guestDemo, url === '/api/understand' ? 'understanding' : url === '/api/tts' ? 'speaking' : 'listening')
       if (url === '/api/understand') {
         if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
         return understandMessage(keys.openai, keys.understandModel || DEFAULT_UNDERSTAND_MODEL, !!keys.mock, req, res, noteCost)
       }
       if (req.method !== 'POST' && !(url === '/api/tts' && req.method === 'GET')) return json(res, 405, { error: 'POST only' })
-      return url === '/api/tts' ? tts(keys, req.headers['x-assisa-guest'] === '1', req, res, noteCost) : stt(keys, req, res, noteCost)
+      return url === '/api/tts' ? tts(keys, guest, req, res, noteCost) : stt(keys, req, res, noteCost)
     })().catch(fail(res))
   }
   return handler

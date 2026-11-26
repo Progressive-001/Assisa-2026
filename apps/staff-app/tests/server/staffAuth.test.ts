@@ -261,8 +261,19 @@ describe('the staff console’s paid services', () => {
     expect((await speak({ Cookie: cookie })).status).toBe(200)
     expect(await (await fetch(`${api.base}/api/staff/check`, { headers: { Cookie: cookie } })).json()).toEqual({ required: true, ok: true })
   })
-  it('stay open to demo guests (they have the guest caps instead)', async () => {
-    expect((await speak({ 'X-Assisa-Guest': '1', 'X-Forwarded-For': newAddress() })).status).toBe(200)
+  it('are closed to demo guests on a bank’s own deployment: being a guest is only something a browser says (bankPrivacy.ts)', async () => {
+    const res = await speak({ 'X-Assisa-Guest': '1', 'X-Forwarded-For': newAddress() })
+    expect(res.status).toBe(403)
+    expect(await res.json()).toMatchObject({ error: 'The demo is switched off on this deployment' })
+  })
+  it('GUEST_DEMO=on opens them to demo guests again (they have the guest caps instead)', async () => {
+    const open = await startApi({ STAFF_ACCOUNTS: JSON.stringify(accounts), ALLOWED_STAFF_DOMAINS: 'examplebank.com', STAFF_SESSION_SECRET: SECRET, GUEST_DEMO: 'on' })
+    try {
+      const res = await fetch(`${open.base}/api/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Assisa-Guest': '1', 'X-Forwarded-For': newAddress() }, body: JSON.stringify({ provider: 'openai', text: 'Hello' }) })
+      expect(res.status).toBe(200)
+    } finally {
+      open.server.close()
+    }
   })
   it('a session that has been idle too long is refused', async () => {
     const old = newSession('a.johnson@examplebank.com', accounts[0].password, Date.now() - IDLE_MS - 5000)
