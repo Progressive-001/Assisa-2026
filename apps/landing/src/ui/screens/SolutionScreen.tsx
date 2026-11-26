@@ -10,7 +10,6 @@ import QuoteMarquee from '../organisms/visuals/QuoteMarquee'
 import { SECTOR_ICON } from '../atoms/sectorIcons'
 import { SOLUTIONS, type Solution } from '../../data/solutions'
 import { TRY_DEMO_URL } from '../../app/config'
-import { usePageTitle } from '../../app/router'
 
 const BARS = [8, 16, 24, 14, 28, 20, 10, 18, 26, 12, 6, 16]
 
@@ -49,7 +48,6 @@ const SAFEGUARDS: Feature[] = [
 ]
 
 export function SolutionScreen({ solution }: { solution: Solution }) {
-  usePageTitle(`${solution.name} · Assisa`)
   const isPilot = solution.status === 'First pilot'
   const others = SOLUTIONS.filter((item) => item.slug !== solution.slug)
 
@@ -133,7 +131,6 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
 }
 
 export function SolutionsIndexScreen() {
-  usePageTitle('Solutions · Assisa')
   return (
     <>
       <PageHero

@@ -5,7 +5,6 @@ import PageHero from '../molecules/PageHero'
 import PageSection from '../molecules/PageSection'
 import Steps, { type StepItem } from '../molecules/Steps'
 import Manifesto, { type Principle } from '../organisms/Manifesto'
-import { usePageTitle } from '../../app/router'
 
 // Vision, principles and roadmap from PRD v1.2: §1, §6, §30, §31 and §33.
 
@@ -24,8 +23,6 @@ const ROADMAP: StepItem[] = [
 ]
 
 export default function CompanyScreen() {
-  usePageTitle('Company · Assisa')
-
   return (
     <>
       <PageHero

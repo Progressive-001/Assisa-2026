@@ -1,10 +1,11 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
+import { NOT_FOUND_PAGE, findSitePage, type ScreenName, type SitePage } from '../data/pages'
 import { ASSISA_AGENT } from '../data/products'
 import { findSolution, type Solution } from '../data/solutions'
 
-// Which screen each address shows. Every screen is fetched on its own, when its page is first asked
-// for, so a visitor to /privacy downloads the privacy page and not the home page's demo.
-// PageView.tsx draws what this file finds.
+// Which screen each address shows. The addresses are the list in data/pages.ts; this file fetches
+// each one's screen on its own, when its page is first asked for, so a visitor to /privacy downloads
+// the privacy page and not the home page's demo. PageView.tsx draws what this file finds.
 
 /** A screen fetched on demand. */
 export type Screen<P> = {
@@ -34,20 +35,25 @@ function screen<P>(load: () => Promise<ComponentType<P>>): Screen<P> {
   return { preload: once, ready: () => loaded, waiting: lazy(once) }
 }
 
-const landing = screen<object>(() => import('../ui/screens/LandingScreen').then((m) => m.default))
-const assisaAgent = screen<object>(() => import('../ui/screens/AssisaAgentScreen').then((m) => m.default))
-const security = screen<object>(() => import('../ui/screens/SecurityScreen').then((m) => m.default))
-const pilot = screen<object>(() => import('../ui/screens/PilotScreen').then((m) => m.default))
-const company = screen<object>(() => import('../ui/screens/CompanyScreen').then((m) => m.default))
-const privacy = screen<object>(() => import('../ui/screens/PrivacyScreen').then((m) => m.default))
-const faq = screen<object>(() => import('../ui/screens/SimpleScreens').then((m) => m.FaqScreen))
-const contact = screen<object>(() => import('../ui/screens/SimpleScreens').then((m) => m.ContactScreen))
-const notFound = screen<object>(() => import('../ui/screens/SimpleScreens').then((m) => m.NotFoundScreen))
-const solutionsIndex = screen<object>(() => import('../ui/screens/SolutionScreen').then((m) => m.SolutionsIndexScreen))
+// One loader for each screen named in the list of pages. (The file names are spelled out here, not
+// built from the list, so the bundler can see them and give each its own file.)
+const plain: Record<Exclude<ScreenName, 'solution'>, Screen<object>> = {
+  landing: screen(() => import('../ui/screens/LandingScreen').then((m) => m.default)),
+  assisaAgent: screen(() => import('../ui/screens/AssisaAgentScreen').then((m) => m.default)),
+  solutionsIndex: screen(() => import('../ui/screens/SolutionScreen').then((m) => m.SolutionsIndexScreen)),
+  security: screen(() => import('../ui/screens/SecurityScreen').then((m) => m.default)),
+  pilot: screen(() => import('../ui/screens/PilotScreen').then((m) => m.default)),
+  company: screen(() => import('../ui/screens/CompanyScreen').then((m) => m.default)),
+  faq: screen(() => import('../ui/screens/SimpleScreens').then((m) => m.FaqScreen)),
+  contact: screen(() => import('../ui/screens/SimpleScreens').then((m) => m.ContactScreen)),
+  privacy: screen(() => import('../ui/screens/PrivacyScreen').then((m) => m.default)),
+  notFound: screen(() => import('../ui/screens/SimpleScreens').then((m) => m.NotFoundScreen)),
+}
 const solutionPage = screen<{ solution: Solution }>(() => import('../ui/screens/SolutionScreen').then((m) => m.SolutionScreen))
 
 // Addresses that have moved. A link someone shared keeps working: the page opens straight away and the
 // address bar is corrected, keeping the part after "#" (so /product#staff still lands on the staff console).
+// vercel.json redirects the same addresses, for a visitor (or a program) arriving on one from outside.
 const MOVED: Record<string, string> = {
   '/product': ASSISA_AGENT.to,
   // Until there is a second product, "Products" is the one product's page.
@@ -60,31 +66,19 @@ export function pagePath(pathname: string) {
   return MOVED[asked] ?? asked
 }
 
-const PAGES: Record<string, Screen<object>> = {
-  '/': landing,
-  [ASSISA_AGENT.to]: assisaAgent,
-  '/solutions': solutionsIndex,
-  '/security': security,
-  '/pilot': pilot,
-  '/company': company,
-  '/faq': faq,
-  '/contact': contact,
-  '/privacy': privacy,
-}
-
 /** What to draw for a page's path (as `pagePath` gives it). An unknown path gets the "not found" screen. */
-export type Found =
+export type Found = { page: SitePage } & (
   | { kind: 'page'; screen: Screen<object> }
   | { kind: 'solution'; screen: Screen<{ solution: Solution }>; solution: Solution }
   | { kind: 'not-found'; screen: Screen<object> }
+)
 
 export function findPage(path: string): Found {
-  // Every key starts with "/", so no built-in property name can be mistaken for a page.
-  const known = PAGES[path] as Screen<object> | undefined
-  if (known) return { kind: 'page', screen: known }
-  const solution = path.startsWith('/solutions/') ? findSolution(path.slice('/solutions/'.length)) : undefined
-  if (solution) return { kind: 'solution', screen: solutionPage, solution }
-  return { kind: 'not-found', screen: notFound }
+  const page = findSitePage(path)
+  if (!page) return { kind: 'not-found', screen: plain.notFound, page: NOT_FOUND_PAGE }
+  if (page.screen !== 'solution') return { kind: 'page', screen: plain[page.screen], page }
+  const solution = findSolution(page.solution ?? '')
+  return solution ? { kind: 'solution', screen: solutionPage, solution, page } : { kind: 'not-found', screen: plain.notFound, page: NOT_FOUND_PAGE }
 }
 
 /** Starts fetching the screen for an address, e.g. when a link to it is pointed at. Never throws. */

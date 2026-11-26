@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig, normalizePath, type Plugin } from 'vite'
+import { sitePages } from './scripts/site-pages.ts'
 
 // The website mounts the staff app's kiosk for its demo, which pulls in its voice code. One part of
 // that must not ship here: the Whisper client starts a worker that imports the model runtime, and
@@ -34,7 +35,8 @@ function noWhisperInSite(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [noWhisperInSite(), react()],
+  // sitePages: one HTML file per page, each with its own <head>, plus robots.txt and sitemap.xml.
+  plugins: [noWhisperInSite(), react(), sitePages()],
   server: {
     host: '0.0.0.0',
     allowedHosts: true,

@@ -6,7 +6,6 @@ import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
 import PageSection from '../molecules/PageSection'
 import RedactVisual from '../organisms/visuals/RedactVisual'
-import { usePageTitle } from '../../app/router'
 
 // Content from PRD v1.2: §14 AI responsibilities, §16 security, §17 privacy, §18 audit.
 
@@ -119,8 +118,6 @@ const CONTROLS = [
 ]
 
 export default function SecurityScreen() {
-  usePageTitle('Security · Assisa')
-
   return (
     <>
       <PageHero

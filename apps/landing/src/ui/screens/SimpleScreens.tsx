@@ -8,10 +8,8 @@ import PageSection from '../molecules/PageSection'
 import Steps, { type StepItem } from '../molecules/Steps'
 import { FaqList } from '../organisms/FaqSection'
 import { FAQ_GROUPS, FAQS } from '../../data/landingContent'
-import { usePageTitle } from '../../app/router'
 
 export function FaqScreen() {
-  usePageTitle('FAQ · Assisa')
   const [active, setActive] = useState<string>(FAQ_GROUPS[0].id)
 
   // The topic in the middle of the screen is highlighted in the side menu.
@@ -89,7 +87,6 @@ const NEXT_STEPS: StepItem[] = [
 ]
 
 export function ContactScreen() {
-  usePageTitle('Contact · Assisa')
   return (
     <>
       <PageHero
@@ -112,7 +109,6 @@ export function ContactScreen() {
 }
 
 export function NotFoundScreen() {
-  usePageTitle('Page not found · Assisa')
   return (
     <PageHero
       crumbs={[{ label: '404' }]}

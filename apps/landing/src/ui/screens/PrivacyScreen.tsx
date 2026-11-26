@@ -3,7 +3,6 @@ import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
 import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
-import { usePageTitle } from '../../app/router'
 
 // What this website and "Try the demo" do with a visitor's details. Every statement here is what the
 // code does today: the forms (apps/staff-app/server/contact.ts), the demo's understanding and voice
@@ -217,7 +216,6 @@ const PARTS: Part[] = [
 ]
 
 export default function PrivacyScreen() {
-  usePageTitle('Privacy · Assisa')
   const [active, setActive] = useState(PARTS[0].id)
 
   // The part in the middle of the screen is highlighted in the side menu.

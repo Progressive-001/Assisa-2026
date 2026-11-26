@@ -9,7 +9,6 @@ import DemoSection from '../organisms/DemoSection'
 import SectorsStrip from '../organisms/SectorsStrip'
 import StatementBand from '../organisms/StatementBand'
 import TrustSection from '../organisms/TrustSection'
-import { usePageTitle } from '../../app/router'
 
 // The questions people ask before they click: trying first, data, systems, hardware. The rest are on /faq.
 const HOME_FAQS = [
@@ -20,8 +19,6 @@ const HOME_FAQS = [
 ]
 
 export default function LandingScreen() {
-  usePageTitle('Assisa: Assisa Agent fills bank forms by voice or text')
-
   return (
     <>
       <HeroSection />
