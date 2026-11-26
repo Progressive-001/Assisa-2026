@@ -110,7 +110,10 @@ export const SITE_PAGES: SitePage[] = [
   },
 ]
 
-/** What an address that is not a page gets: no canonical link, no share preview, and not for search results. */
+/**
+ * What an address that is not a page gets: no canonical link, no share preview, and not for search
+ * results. The build writes it as 404.html, which the server sends with the status "404".
+ */
 export const NOT_FOUND_PAGE: SitePage = {
   path: '/404',
   screen: 'notFound',

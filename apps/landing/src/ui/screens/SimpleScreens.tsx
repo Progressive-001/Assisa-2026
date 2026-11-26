@@ -108,18 +108,13 @@ export function ContactScreen() {
   )
 }
 
+/** An address that is not a page: one line, and the way home. (The server answers it "404"; see vercel.json.) */
 export function NotFoundScreen() {
   return (
     <PageHero
       crumbs={[{ label: '404' }]}
       title="This page doesn’t exist."
-      lede="It may have moved, or the link may be wrong."
-      actions={
-        <>
-          <Link className="btn btn-primary btn-lg" to="/">Go to the home page <ArrowIcon /></Link>
-          <Link className="btn btn-ghost btn-lg" to="/contact">Contact us</Link>
-        </>
-      }
+      actions={<Link className="btn btn-primary btn-lg" to="/">Go to the home page <ArrowIcon /></Link>}
     />
   )
 }

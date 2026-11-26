@@ -11,7 +11,8 @@
 // Each copy also asks the browser to start fetching its page's own code at once (modulepreload),
 // instead of waiting for the app to start and ask for it.
 //
-// It also writes robots.txt and sitemap.xml, from the same list and the one address in
+// It also writes 404.html, which the server sends (with the status "404") for any address that is
+// not a page, and robots.txt and sitemap.xml, from the same list and the one address in
 // src/data/site.ts.
 //
 // In development the same <head> is written into the page as it is served, so it can be checked
@@ -132,6 +133,9 @@ export function sitePages(): Plugin {
         writeFileSync(file, html)
       }
       SITE_PAGES.forEach(write)
+      // Any other address: Vercel answers with this file and the status "404 Not Found". It is the
+      // same app, which draws its "not found" screen for an address it does not know.
+      write(NOT_FOUND_PAGE)
 
       writeFileSync(join(out, 'sitemap.xml'), sitemap())
       writeFileSync(join(out, 'robots.txt'), robots())
