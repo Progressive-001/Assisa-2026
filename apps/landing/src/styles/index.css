@@ -29,7 +29,6 @@
 @import "./home/hero-backdrop.css"; /* The grid and glow behind the hero */
 @import "./home/steps-and-voice.css"; /* How-it-works cards and the listening wave */
 @import "./home/bands-and-spotlight.css"; /* Deck progress, statement band, arrows, spotlight rows */
-@import "./home/hero-demo.css"; /* The live demo in the hero */
 @import "./home/kiosk-stage.css"; /* The stage the real demo is drawn in */
 @import "./home/anchor-offsets.css"; /* Where in-page links land, below the sticky header */
 

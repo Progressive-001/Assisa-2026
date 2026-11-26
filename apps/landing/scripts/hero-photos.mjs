@@ -1,9 +1,11 @@
-// Makes the hero photos small enough to load fast.
+// Makes the hero photo small enough to load fast.
 //
-//   node apps/landing/scripts/hero-photos.mjs <branch.png> <desk.png>
+//   node apps/landing/scripts/hero-photos.mjs <branch.png>
 //
-// For each photo it writes AVIF and WebP at three widths to public/hero/<VERSION>/, and a tiny blurred
-// preview (a few hundred bytes) into src/data/heroPhotos.ts, so the page shows something at once.
+// The hero shows one photo, the branch hall (its second card is the short story's own poster,
+// public/hero/v1/film-poster.jpg, which this script does not make). For each photo it writes AVIF
+// and WebP at three widths to public/hero/<VERSION>/, and a tiny blurred preview (a few hundred
+// bytes) into src/data/heroPhotos.ts, so the page shows something at once.
 // Files under /hero/<VERSION>/ are cached for a year: when the photos change, bump VERSION.
 // Uses sharp, which comes with the staff app's dependencies.
 import { mkdirSync, writeFileSync, statSync } from 'node:fs'
@@ -13,7 +15,7 @@ import sharp from 'sharp'
 
 const VERSION = 'v1'
 const WIDTHS = [640, 1024, 1536]
-const NAMES = ['branch', 'desk']
+const NAMES = ['branch']
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const out = join(root, 'public', 'hero', VERSION)
