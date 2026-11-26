@@ -6,6 +6,10 @@
    pages/  the inner pages: Product, Solutions, Security, Pilot, Company, FAQ, Contact, Privacy
 
    Keep the order below: later files build on, and sometimes override, earlier ones.
+
+   Not here: home/kiosk-real.css, the demo's own stylesheet (the staff app's, scoped). It is by far the
+   largest file and only the demo needs it, so it is imported by the demo's code
+   (ui/organisms/kiosk/KioskReal.tsx) and arrives with it, when the visitor scrolls near the demo.
    Run `npm run format:css` from the repo root after editing. */
 
 /* ── Base and home page ── */
@@ -26,7 +30,6 @@
 @import "./home/steps-and-voice.css"; /* How-it-works cards and the listening wave */
 @import "./home/bands-and-spotlight.css"; /* Deck progress, statement band, arrows, spotlight rows */
 @import "./home/hero-demo.css"; /* The live demo in the hero */
-@import "./home/kiosk-real.css"; /* The real /try demo's own stylesheet, scoped (generated) */
 @import "./home/kiosk-stage.css"; /* The stage the real demo is drawn in */
 @import "./home/anchor-offsets.css"; /* Where in-page links land, below the sticky header */
 

@@ -1,65 +1,89 @@
-import { useEffect } from 'react'
+import { Component, Suspense, useEffect, type ReactNode } from 'react'
 import SiteLayout from '../ui/organisms/SiteLayout'
-import { ASSISA_AGENT } from '../data/products'
-import { findSolution } from '../data/solutions'
+import PageView from './PageView'
+import { pagePath } from './pages'
 import { correctAddress, openAtAddressPart, usePathname } from './router'
 import useReveal from '../lib/hooks/useReveal'
-import AssisaAgentScreen from '../ui/screens/AssisaAgentScreen'
-import CompanyScreen from '../ui/screens/CompanyScreen'
-import LandingScreen from '../ui/screens/LandingScreen'
-import PilotScreen from '../ui/screens/PilotScreen'
-import PrivacyScreen from '../ui/screens/PrivacyScreen'
-import SecurityScreen from '../ui/screens/SecurityScreen'
-import { ContactScreen, FaqScreen, NotFoundScreen } from '../ui/screens/SimpleScreens'
-import { SolutionScreen, SolutionsIndexScreen } from '../ui/screens/SolutionScreen'
 
-// Addresses that have moved. A link someone shared keeps working: the page opens straight away and the
-// address bar is corrected, keeping the part after "#" (so /product#staff still lands on the staff console).
-const MOVED: Record<string, string> = {
-  '/product': ASSISA_AGENT.to,
-  // Until there is a second product, "Products" is the one product's page.
-  '/products': ASSISA_AGENT.to,
+/**
+ * Shown for the moment a page's code is still arriving (going back to a page not yet opened in this
+ * visit; links wait for the code before they change the page). It is the first-load skeleton's own
+ * hero, whose styles index.html carries, so a waiting page looks the same whenever it is seen.
+ */
+function PageWait() {
+  return (
+    <div className="boot" role="status" aria-label="Loading">
+      <div className="boot-hero">
+        <div className="boot-text"><i className="k" /><i className="h" /><i className="h" /><i className="h s" /><i className="p" /><i className="p" /><i className="p s" /><i className="c" /></div>
+        <i className="boot-photo" />
+      </div>
+    </div>
+  )
 }
 
-function Page({ path }: { path: string }) {
-  switch (path) {
-    case '/':
-      return <LandingScreen />
-    case ASSISA_AGENT.to:
-      return <AssisaAgentScreen />
-    case '/solutions':
-      return <SolutionsIndexScreen />
-    case '/security':
-      return <SecurityScreen />
-    case '/pilot':
-      return <PilotScreen />
-    case '/company':
-      return <CompanyScreen />
-    case '/faq':
-      return <FaqScreen />
-    case '/contact':
-      return <ContactScreen />
-    case '/privacy':
-      return <PrivacyScreen />
+const RELOADED = 'assisa.reloaded'
+
+/**
+ * A page whose code would not download (the connection dropped, or the site was updated while this
+ * tab was open and the old files are gone). The address is loaded afresh, once: the server sends the
+ * page's own HTML and current files. If that fails too, the waiting skeleton stays rather than a
+ * blank page.
+ */
+class PageGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
   }
-  const solution = path.startsWith('/solutions/') ? findSolution(path.slice('/solutions/'.length)) : undefined
-  return solution ? <SolutionScreen key={solution.slug} solution={solution} /> : <NotFoundScreen />
+  componentDidCatch() {
+    try {
+      const at = location.pathname
+      if (sessionStorage.getItem(RELOADED) === at) return
+      sessionStorage.setItem(RELOADED, at)
+    } catch {
+      // No session storage (private mode): do not risk reloading in a loop.
+      return
+    }
+    location.reload()
+  }
+  render() {
+    return this.state.failed ? <PageWait /> : this.props.children
+  }
+}
+
+/**
+ * Runs once the page itself is on screen (it sits after the page, inside the same wait): its parts
+ * fade in as they are scrolled to, and a later failed download may reload again.
+ */
+function PageDrawn({ path }: { path: string }) {
+  useReveal(path)
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(RELOADED)
+    } catch {
+      // Nothing to clear.
+    }
+  }, [])
+  return null
 }
 
 export default function App() {
-  // Treat "/company/" like "/company".
   const asked = usePathname().replace(/\/+$/, '') || '/'
-  const path = MOVED[asked] ?? asked
+  // A moved address is its new one.
+  const path = pagePath(asked)
   useEffect(() => {
     if (path !== asked) correctAddress(path)
   }, [path, asked])
   useEffect(openAtAddressPart, [])
-  useReveal(path)
   return (
     <SiteLayout>
       {/* Keyed by path so each page fades in when you arrive on it. */}
       <div className="page-anim" key={path}>
-        <Page path={path} />
+        <PageGuard>
+          <Suspense fallback={<PageWait />}>
+            <PageView path={path} />
+            <PageDrawn path={path} />
+          </Suspense>
+        </PageGuard>
       </div>
     </SiteLayout>
   )
