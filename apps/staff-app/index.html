@@ -12,7 +12,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Assisa" />
-    <title>Assisa Staff (prototype)</title>
+    <!-- The tab's name. A customer's page ("Try the demo", the branch kiosk) is never named for the
+         staff: the script below names each page for who is looking at it, before it draws. -->
+    <title>Assisa</title>
     <script>
       // Before the page draws: the theme (the visitor's choice, else the device's), and whether the
       // page loading is the kiosk or "Try the demo", which are always light, like the kiosk itself.
@@ -24,6 +26,7 @@
         d.dataset.theme = t
         d.dataset.boot = b
         d.style.colorScheme = b === 'try' || b === 'kiosk' ? 'light' : t
+        document.title = b === 'try' ? 'Try Assisa: fill a bank form by talking' : b === 'kiosk' ? 'Assisa' : 'Assisa Staff (prototype)'
       })()
     </script>
     <style>

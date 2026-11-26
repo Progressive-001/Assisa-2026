@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AssistedRequest, FieldValue } from '../../src/types'
 import { nextStep, respond, safeReply } from '../../src/features/assistant/agent'
-import { interpret, type Interpretation } from '../../src/features/assistant/interpret'
+import { interpret, understandingBack, type Interpretation } from '../../src/features/assistant/interpret'
 
 const v = (value: string): FieldValue => ({ value, source: 'customer', at: 1 })
 const req = (phase: AssistedRequest['phase'], values: AssistedRequest['values'], asking: AssistedRequest['asking'] = null) =>
@@ -99,7 +99,11 @@ describe('the workflow decides the questions', () => {
 })
 
 describe('when the network or the AI fails', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  // (A failure rests the service for a while: each test starts with nothing having failed.)
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    understandingBack()
+  })
   it('interpret() gives nothing, and Assisa carries on with her rules', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     const request = req('ask', name, asking('amount'))
