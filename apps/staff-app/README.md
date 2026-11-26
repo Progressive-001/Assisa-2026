@@ -205,6 +205,16 @@ default (it keeps it up to 30 days for abuse checks). `OPENAI_SPEECH=speech` mak
 the older `gpt-4o-mini-tts` instead of the realtime model; it stops working when OpenAI shuts that
 model down on 6 January 2027.
 
+**The Gemini voice is for the demo only** (`GEMINI_STAFF_VOICE`). It runs on Google's free
+allowance, and what Google may do with the text sent on that allowance isn't confirmed. So a
+signed-in session's lines (staff, the branch kiosk, the passcode, the console on this machine) are
+never sent to Gemini: if one asks for it, OpenAI says the line instead, and with staff accounts the
+console doesn't offer the Gemini voice to whoever is signed in. "Try the demo" visitors, whose
+details are made up, get it as before, and practice mode sends nothing anywhere. Set
+`GEMINI_STAFF_VOICE=on` only once the bank has agreed to Google's terms (or the key is on a paid
+plan with a data agreement); anything else, or leaving it out, keeps it off. Tests:
+`tests/server/geminiVoice.test.ts`.
+
 **Assisa's voice (OpenAI).** One place: `server/voiceProfile.ts` holds the voices and Assisa's
 speaking profile (the realtime model and its voices are in `server/realtimeSpeech.ts`) (warm, calm Nigerian English, never exaggerated; a measured pace; names,
 amounts and numbers said slowly and exactly as written). It shapes delivery only: what Assisa says

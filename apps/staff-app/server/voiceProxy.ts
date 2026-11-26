@@ -35,7 +35,8 @@ import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/v
 // The app's voice server: speaking (OpenAI or Google Gemini) and listening (OpenAI).
 // API keys stay here, on the server side; the browser only ever calls these endpoints:
 //
-//   GET  /api/voice/status  → which providers are set up, and whether Gemini's free allowance is resting;
+//   GET  /api/voice/status  → which providers are set up, and whether Gemini's free allowance is resting
+//                           (Gemini reads as "not set up" to signed-in staff: see mayUseGemini);
 //                           `bank: { connected: true }` only when a real bank system is connected
 //                           (without it, screens must not say Assisa checked or paid anything)
 //   POST /api/tts           { provider, text, style?, voice?, codec? } → audio stream (24 kHz, mono;
@@ -58,6 +59,9 @@ import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/v
 export type VoiceKeys = {
   openai?: string
   gemini?: string
+  /** GEMINI_STAFF_VOICE=on: signed-in staff and the branch kiosk may be given the Gemini voice too.
+   *  Unset: only "Try the demo" visitors are; a signed-in session's lines never go to Gemini. */
+  geminiForStaff?: boolean
   mock?: boolean
   understandModel?: string
   /** All guests together, per day ("Try the demo"). */
@@ -119,6 +123,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
   return {
     openai: env.OPENAI_API_KEY || undefined,
     gemini: env.GEMINI_API_KEY || undefined,
+    geminiForStaff: env.GEMINI_STAFF_VOICE === 'on',
     mock: env.VOICE_MOCK === '1',
     understandModel: env.OPENAI_UNDERSTAND_MODEL || undefined,
     guestDailyLimit: Number(env.GUEST_DAILY_LIMIT) || undefined,
@@ -523,7 +528,13 @@ export const fixedLine = (text: string, pronounce: string) => !pronounce && !/[\
  *  audio, so the CDN keeps them for a year (the app's voice version is in the address). */
 const FIXED_CACHE = 'public, max-age=86400, s-maxage=31536000, immutable'
 
-async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
+/** May this caller's lines go to the Gemini voice? It runs on a free allowance, whose terms for what
+ *  Google may do with the text aren't confirmed: fine for "Try the demo" (made-up details), not for a
+ *  bank's customers. So a signed-in session (staff, the branch kiosk, the passcode, this machine) is
+ *  never sent there unless GEMINI_STAFF_VOICE=on says the bank has agreed. Practice mode sends nothing. */
+export const mayUseGemini = (keys: Pick<VoiceKeys, 'geminiForStaff' | 'mock'>, guest: boolean) => guest || !!keys.geminiForStaff || !!keys.mock
+
+async function tts(keys: VoiceKeys, guest: boolean, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
   let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown; language?: unknown }
   const fixed = req.method === 'GET'
   if (fixed) {
@@ -539,7 +550,10 @@ async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, o
   if (!text) return json(res, 400, { error: 'No text' })
   const style = typeof input.style === 'string' ? input.style.slice(0, 300) : ''
   const voice = typeof input.voice === 'string' ? input.voice : ''
-  const provider = input.provider === 'gemini' ? 'gemini' : 'openai'
+  // A signed-in session that asks for the Gemini voice gets the line in the OpenAI voice instead
+  // (Assisa never goes silent over it), unless the setting allows Gemini for staff.
+  const provider = input.provider === 'gemini' && mayUseGemini(keys, guest) ? 'gemini' : 'openai'
+  if (provider !== input.provider && input.provider === 'gemini') console.info('[voice] the Gemini voice is not used for signed-in sessions: said with OpenAI')
   const pronounce = typeof input.pronounce === 'string' ? input.pronounce.slice(0, 400) : ''
   // The conversation's language: Nigerian Pidgin gets a Pidgin accent; anything else is English.
   const language = input.language === 'pcm' ? 'pcm' : 'en'
@@ -660,17 +674,26 @@ export function apiHandler(keys: VoiceKeys) {
   const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const url = (req.url ?? '').split('?')[0]
     if (url === '/api/voice/status') {
-      const ready = geminiAvailable().length
-      return json(res, 200, {
-        mock: !!keys.mock,
-        openai: { configured: !!keys.openai || !!keys.mock },
-        gemini: { configured: !!keys.gemini || !!keys.mock, available: keys.mock ? GEMINI_MODELS.length : ready },
-        understand: { configured: !!keys.openai || !!keys.mock, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL },
-        limits: counters.kind,
-        contact: { configured: !!keys.contact?.resendKey && !!keys.contact.to },
-        // Only when a real bank system is connected; left out otherwise (read as "not connected").
-        ...(keys.bank ? { bank: { connected: true } } : {}),
-      })
+      const status = (gemini: boolean) =>
+        json(res, 200, {
+          mock: !!keys.mock,
+          openai: { configured: !!keys.openai || !!keys.mock },
+          gemini: { configured: gemini, available: keys.mock ? GEMINI_MODELS.length : gemini ? geminiAvailable().length : 0 },
+          understand: { configured: !!keys.openai || !!keys.mock, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL },
+          limits: counters.kind,
+          contact: { configured: !!keys.contact?.resendKey && !!keys.contact.to },
+          // Only when a real bank system is connected; left out otherwise (read as "not connected").
+          ...(keys.bank ? { bank: { connected: true } } : {}),
+        })
+      const set = !!keys.gemini || !!keys.mock
+      // A signed-in staff member isn't offered a voice their lines would never be sent to.
+      if (set && keys.staff && !mayUseGemini(keys, false)) {
+        res.setHeader('Cache-Control', 'no-store')
+        return void staffOf(keys.staff, counters, req)
+          .then((who) => status(!who))
+          .catch(fail(res))
+      }
+      return status(set)
     }
     // The contact forms (the website's and the demo's "Get started"): emailed to the team.
     if (url === '/api/contact') return void handleContact(keys.contact, counters, !!keys.mock, req, res).catch(fail(res))
@@ -833,7 +856,7 @@ export function apiHandler(keys: VoiceKeys) {
         return understandMessage(keys.openai, keys.understandModel || DEFAULT_UNDERSTAND_MODEL, !!keys.mock, req, res, noteCost)
       }
       if (req.method !== 'POST' && !(url === '/api/tts' && req.method === 'GET')) return json(res, 405, { error: 'POST only' })
-      return url === '/api/tts' ? tts(keys, req, res, noteCost) : stt(keys, req, res, noteCost)
+      return url === '/api/tts' ? tts(keys, req.headers['x-assisa-guest'] === '1', req, res, noteCost) : stt(keys, req, res, noteCost)
     })().catch(fail(res))
   }
   return handler
