@@ -6,7 +6,7 @@ import { VOICE_VERSION } from './clipId'
 // service, so they cost nothing, on any device, however often they are heard, and they still play
 // when the voice service is out of credit or not set up.
 //
-//   /voice/index.json   { "version": "assisa-voice-v5", "ids": ["…"] }   which lines are recorded
+//   /voice/index.json   { "version": "assisa-voice-v6", "ids": ["…"] }   which lines are recorded
 //   /voice/<id>.pcm     the line (24 kHz, mono, 16-bit)
 //   /voice/<id>.adpcm   the same, a quarter of the size, for the slowest connections
 //

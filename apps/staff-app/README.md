@@ -122,7 +122,7 @@ Set in **Voice settings** (chat header), remembered on the laptop.
 
 | | Default | Alternatives |
 |---|---|---|
-| **Speaking** | **OpenAI voice** (`gpt-realtime-2.1-mini`, through OpenAI's Realtime API; `server/realtimeSpeech.ts`): told that every message is a line to read aloud word for word, not a conversation to join. If it can't start, the older `gpt-4o-mini-tts` says the line instead, until OpenAI shuts it down on 6 January 2027. Each message gets a delivery note from its content (`features/voice/tone.ts`: sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks), plus a standing direction: an experienced customer-care officer talking face to face across the counter, relaxed and kind, with a smile in the voice, natural breaths and pauses, slowing a little for amounts, dates and numbers, in warm Nigerian English. Assisa's lines are written to be spoken: short, with contractions and natural acknowledgements ("Okay", "Alright", "Sorry about that"). Voice "marin" by default (OpenAI's recommended best quality). Paid per use, roughly a few US cents a conversation. | **Google Gemini voice**: warm and expressive, but its free tier allows only a few messages a day; the server works through four Gemini models as allowances run out. |
+| **Speaking** | **OpenAI voice** (`gpt-realtime-2.1-mini`, through OpenAI's Realtime API; `server/realtimeSpeech.ts`): told that every message is a line to read aloud word for word, not a conversation to join. If it can't start, the older `gpt-4o-mini-tts` says the line instead, until OpenAI shuts it down on 6 January 2027. Every speaking instruction is in one file, `features/voice/instructions.ts` (bump `VOICE_VERSION` in `tts/clipId.ts` when it changes). Each message gets a delivery note from its content (sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks), plus a standing direction: an experienced customer-care officer talking face to face across the counter, relaxed and kind, with a smile in the voice, natural breaths and pauses, slowing a little for amounts, dates and numbers, in warm Nigerian English. Assisa's lines are written to be spoken: short, with contractions and natural acknowledgements ("Okay", "Alright", "Sorry about that"). Voice "marin" by default (OpenAI's recommended best quality). Paid per use, roughly a few US cents a conversation. | **Google Gemini voice**: warm and expressive, but its free tier allows only a few messages a day; the server works through four Gemini models as allowances run out. |
 | **Listening** | **OpenAI listening** (`gpt-transcribe`): records one answer (stops when the customer pauses), sends it as a short WAV with hints for local words (naira, POS, BVN, Ikoyi…). About half a US cent a minute. | **Browser listening** (free; audio goes to Google or Microsoft), **private listening** with Whisper (on the laptop, slower). |
 
 **Every line is said.** Reading aloud is the product: a customer who can't read the screen hears
@@ -531,7 +531,7 @@ files that take no detail of the customer's, the same lines with their open plac
 and of the bank's published forms. No fixed line contains a customer's name, amount, date, number,
 address or answer, so no such line can pass; nothing has to be recognised or redacted. Nothing may
 ride along either: a request with names to pronounce, or with a delivery note that isn't one of
-Assisa's own (`STYLES` in `features/voice/tone.ts`), is refused. A refused line is not passed on to
+Assisa's own (`STYLES` in `features/voice/instructions.ts`), is refused. A refused line is not passed on to
 anyone, in whole or in part.
 
 **The customer still hears their details, from the tablet itself.** The browser splits each message
@@ -701,6 +701,10 @@ files. The voice service is never asked for them.
   `npm run voice:record -- --list` only lists the lines. Then commit `public/voice`.
 - **When the voice changes** (`VOICE_VERSION` in `clipId.ts`), recordings made for the older voice are
   ignored until the command is run again, so an old voice is never played beside a new one.
+- **Now (26 Nov 2026):** the voice's direction changed (`assisa-voice-v6`: listening sounds,
+  contractions, feeling by moment, in `src/features/voice/instructions.ts`). The ten recordings in
+  `public/voice` are from v5, so they are ignored and the welcome is asked of the voice service until
+  the command is run again.
 - Until the recordings are made, the list is empty and the welcome is said by the voice service, as
   it was. Tests and checks never run the command.
 
@@ -772,7 +776,7 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 | `features/assistant/agent.ts` | The assistant: greeting, questions, checks, read-back, corrections, other services. Returns a `Turn`, so a real AI service can replace it without touching the screens. |
 | `features/assistant/interpret.ts`, `server/understand.ts` | Full understanding: asks an OpenAI model what a message means (practice mode and failures fall back to the rules). |
 | `features/assistant/understand.ts` | Reads amounts, dates, phone and account numbers, emails and addresses from words. `redact()` runs first. |
-| `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `tone.ts` (delivery notes), `speakable.ts`, `tts/cloudTts.ts` (OpenAI and Gemini voices, streaming, caching), `tts/player.ts`, `stt/` (OpenAI listening, browser listening, microphone recorder, Whisper worker). |
+| `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `instructions.ts` (every speaking instruction, for both voices), `speakable.ts`, `tts/cloudTts.ts` (OpenAI and Gemini voices, streaming, caching), `tts/player.ts`, `stt/` (OpenAI listening, browser listening, microphone recorder, Whisper worker). |
 | `features/staff/`, `server/staffAuth.ts`, `staffAccounts.ts`, `staffSession.ts` | Staff sign-in: roles and branch scoping, accounts and password hashes, the signed session cookie, and the sign-in endpoints. `scripts/staff-add.mjs` adds accounts. |
 | `server/voiceProxy.ts` | The voice endpoints: hold the API keys, stream speech from OpenAI or Gemini, transcribe answers with OpenAI, and practice mode for tests. |
 | `features/language/nigerian.ts` | Yorùbá, Igbo and Hausa sound rules: respells Nigerian names for the voice. |

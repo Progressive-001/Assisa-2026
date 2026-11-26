@@ -28,11 +28,11 @@ import { locksFromEnv, memoryLocks, type Locks } from './requestWrites.ts'
 import { approvalLimitFrom, STAFF_APPROVAL_LIMIT } from '../src/features/case/approvalLimit.ts'
 import { linkKeyFrom, linkSecretFrom, memoryUsedLinks, usedLinksFromEnv, type UsedLinks } from './caseLinks.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
-import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice, PIDGIN_STYLE } from './voiceProfile.ts'
+import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiVoice } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
 import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/voice/codecs.ts'
 import { isApprovedLine, type FormWords } from '../src/features/privacy/approvedLines.ts'
-import { STYLES } from '../src/features/voice/tone.ts'
+import { openaiInstructions, PIDGIN_STYLE, STYLES } from '../src/features/voice/instructions.ts'
 import { bankPrivacy, DEMO_OFF, guestDemoOpen, ON_DEVICE, privacyFromEnv } from './bankPrivacy.ts'
 
 // The app's voice server: speaking (OpenAI or Google Gemini) and listening (OpenAI).
@@ -223,7 +223,7 @@ const MAX_AUDIO = 10 * 1024 * 1024 // 10 MB of WAV is minutes of speech; answers
 
 const OPENAI_TTS = 'https://api.openai.com/v1/audio/speech'
 const OPENAI_STT = 'https://api.openai.com/v1/audio/transcriptions'
-// The speaking model, voices and Assisa's delivery are in voiceProfile.ts.
+// The speaking model and voices are in voiceProfile.ts; how Assisa speaks, in src/features/voice/instructions.ts.
 const OPENAI_STT_MODEL = 'gpt-transcribe'
 
 const GEMINI_API = 'https://generativelanguage.googleapis.com/v1beta/interactions'

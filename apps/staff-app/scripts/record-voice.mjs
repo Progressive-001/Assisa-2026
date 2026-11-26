@@ -32,7 +32,7 @@ const vite = await createServer({ root: APP, configFile: false, appType: 'custom
 const load = (path) => vite.ssrLoadModule(path)
 const { everyWelcomeLine } = await load('/src/features/kiosk/welcomeSaid.ts')
 const { clipId, VOICE_VERSION, voiceVersion } = await load('/src/features/voice/tts/clipId.ts')
-const { styleFor } = await load('/src/features/voice/tone.ts')
+const { styleFor } = await load('/src/features/voice/instructions.ts')
 const { speakable } = await load('/src/features/voice/speakable.ts')
 const { pronunciationGuide } = await load('/src/features/language/nigerian.ts')
 const { DEFAULT_VOICE_SETTINGS } = await load('/src/features/voice/settings.ts')
