@@ -123,6 +123,85 @@
   translate: -50% 0;
 }
 
+/* The top line: back to the list, and (for a manager) the customer's data: copy it, delete it */
+.rq-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-bottom: 20px;
+}
+.rq-top .rq-back {
+  margin-bottom: 0;
+}
+.rq-data {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+.rq-tool {
+  width: 32px;
+  height: 32px;
+}
+.rq-tool svg {
+  width: 17px;
+  height: 17px;
+}
+.rq-tool:disabled {
+  opacity: 0.5;
+}
+.rq-tool.is-danger:hover {
+  color: var(--ink-red);
+}
+/* At the page's right edge: the name opens leftwards, inside the page */
+.rq-tool::after {
+  left: auto;
+  right: 0;
+  translate: 0 -4px;
+}
+.rq-tool:hover::after,
+.rq-tool:focus-visible::after {
+  translate: 0 0;
+}
+.rq-data-sure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 10px;
+  padding: 10px 12px 10px 14px;
+  border-radius: 12px;
+  background: var(--overlay-1);
+  box-shadow: inset 3px 0 0 var(--ink-red);
+}
+.rq-data-ask {
+  display: grid;
+  gap: 2px;
+  margin-right: 6px;
+  font-size: 13.5px;
+  color: var(--color-mist);
+}
+.rq-data-ask b {
+  font-size: 15px;
+  font-weight: 590;
+  color: var(--color-paper);
+}
+.rq-data-yes {
+  color: var(--ink-red);
+}
+.rq-data-trouble {
+  flex-basis: 100%;
+  text-align: right;
+  color: var(--ink-amber);
+}
+.rq-data-trouble:empty {
+  display: none;
+}
+
 /* The page: the story, and the checks beside it */
 .rq-body {
   display: grid;
@@ -606,6 +685,18 @@
 @media (max-width: 640px) {
   .rq-back {
     margin-bottom: 14px;
+  }
+  .rq-top {
+    margin-bottom: 14px;
+  }
+  .rq-data.is-asking {
+    flex-basis: 100%;
+  }
+  .rq-data-sure {
+    justify-content: flex-start;
+  }
+  .rq-data-ask {
+    flex-basis: 100%;
   }
   .rq-head {
     align-items: start;

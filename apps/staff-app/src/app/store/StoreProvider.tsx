@@ -16,7 +16,7 @@ import { scrollToTop } from '../../lib/smoothScroll'
 import { setGuest } from '../../features/guest/guest'
 import { visibleRequests } from '../../features/staff/access'
 import { fetchMe, signOutOnServer } from '../../features/staff/staffApi'
-import { changeRequest, changeToSave, confirmedOn, createRequest, discardRequest, loadRequests, mergeSaved, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
+import { changeRequest, changeToSave, confirmedOn, createRequest, discardRequest, eraseRequest, loadRequests, mergeSaved, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
 import { lines, speaking, type Language } from '../../features/language/lines'
 import type { DemoAnswer } from '../../features/resolve/investigate'
 import { applyCase, applyDecision, caseStopped, decisionToTell, sayDecision, startCase, type DecisionsSeen } from '../../features/case/caseOps'
@@ -797,14 +797,34 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
     [flush, show],
   )
 
+  const erase = useCallback<Store['erase']>(
+    async (id) => {
+      const staff = staffRef.current
+      if (!staff) return 'Sign in first'
+      try {
+        await eraseRequest(staff, id)
+      } catch (e) {
+        return e instanceof SaveError && e.status ? e.message : 'No connection. Nothing was deleted.'
+      }
+      // Gone from the server: gone from this screen too, and nothing of it is sent back.
+      window.speechSynthesis?.cancel()
+      onServer.current.delete(id)
+      refused.current.delete(id)
+      setRequests((all) => all.filter((r) => r.id !== id))
+      show({ name: 'requests' }, 'replace') // its page is not one to go back to
+      return undefined
+    },
+    [show],
+  )
+
   // Staff only see their own branch; managers see every branch (PRD v1.2 §11, organisation/branch scoping).
   const scoped = useMemo(() => visibleRequests(requests, session), [requests, session])
   // The institution's forms: a change re-draws every screen, so a request on a form loaded late shows it.
   const forms = useForms().records
 
   const value = useMemo<Store>(
-    () => ({ session, signIn, signOut, notice, requests: scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave, refresh, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer }),
-    [session, signIn, signOut, notice, scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave, refresh, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer],
+    () => ({ session, signIn, signOut, notice, requests: scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, erase, remaining, saving, retrySave, refresh, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer }),
+    [session, signIn, signOut, notice, scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, erase, remaining, saving, retrySave, refresh, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer],
   )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

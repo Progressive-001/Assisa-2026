@@ -79,6 +79,10 @@ export type Store = {
   /** Staff filled in what the assistant was asking; carry on. */
   resume: (id: string) => void
   discard: (id: string) => void
+  /** A manager deletes a request for good, with every detail of its customer (a customer asked for
+   *  their data to be deleted). On the server first; then it leaves this screen. Nothing when done;
+   *  otherwise why not, in words. */
+  erase: (id: string) => Promise<string | undefined>
   remaining: number
   saving: SaveStatus
   /** Try saving again now (and again what the server refused). */

@@ -41,7 +41,9 @@ export type AuditEntry = {
   branch: string
   /** The staff member signed in on the console that made the change. */
   actor: { id: string; name: string }
-  action: 'created' | 'changed' | 'discarded' | 'id-checked'
+  /** `exported`: a manager took a copy of everything held on the request. `erased`: a manager
+   *  deleted the request, with every detail of the customer in it; this line is what is left. */
+  action: 'created' | 'changed' | 'discarded' | 'id-checked' | 'exported' | 'erased'
   /** What changed: top-level names (`identity`, `chat`…) and form fields as `values.<key>`. */
   fields?: string[]
   status?: { from?: string; to: string }
@@ -67,8 +69,11 @@ export type RequestStore = {
    *  request is still at that revision; false when someone else saved first (nothing is written).
    *  Without it the request is saved whatever is there: for seeding and tests, never for the API. */
   put(request: SavedRequest, entry: AuditEntry, expect?: Expect): Promise<boolean>
-  /** Remove a draft; its history stays, with `entry` added. `expect`: as for `put`. */
+  /** Remove a request (a discarded draft; a customer's details deleted on request); its history
+   *  stays, with `entry` added. `expect`: as for `put`. */
   remove(id: string, entry: AuditEntry, expect?: number): Promise<boolean>
+  /** Add a line to a request's history without changing the request (a copy was exported). */
+  note(entry: AuditEntry): Promise<void>
   /** Its history, oldest first. */
   history(id: string): Promise<AuditEntry[]>
   /** Days a request is kept after the last thing recorded in its history. */
@@ -211,6 +216,10 @@ export function memoryRequestStore(examples: SavedRequest[] = [], options: Store
       append(copy(entry))
       return true
     },
+    async note(entry) {
+      expire()
+      append(copy(entry))
+    },
     async history(id) {
       expire()
       return copy((audits.get(id) ?? []).slice(0, MAX_HISTORY))
@@ -300,6 +309,11 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
         'multi-exec',
       )
       return true
+    },
+    async note(entry) {
+      const id = entry.requestId
+      // The line, and the time to go counted again from it (as for every history line).
+      await call([['RPUSH', auditKey(id), JSON.stringify(entry)], ...[requestKey(id), revKey(id), auditKey(id)].map((key) => ['PEXPIREAT', key, goes()])], 'multi-exec')
     },
     async history(id) {
       const [rows] = await call([['LRANGE', auditKey(id), '0', String(MAX_HISTORY - 1)]])

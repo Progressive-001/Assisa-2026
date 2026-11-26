@@ -22,7 +22,7 @@ export type HistoryEntry = {
   at: number
   requestId: string
   actor: { id: string; name: string }
-  action: 'created' | 'changed' | 'discarded' | 'id-checked'
+  action: 'created' | 'changed' | 'discarded' | 'id-checked' | 'exported' | 'erased'
   fields?: string[]
   status?: { from?: string; to: string }
 }
@@ -225,6 +225,26 @@ export async function recordIdCheck(staff: Staff, id: string, state: IdentitySta
   }
 }
 export const discardRequest = (staff: Staff, id: string) => call(staff, `/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+/** A manager at the request's own branch (the server checks; the screen only decides what to show). */
+export const mayHandleData = (staff: Pick<Staff, 'branch' | 'access'> | null, request: Pick<AssistedRequest, 'branch' | 'example'>) =>
+  !!staff && staff.access === 'manager' && staff.branch === request.branch && !request.example
+
+/** A copy of everything held on a request (`GET /api/requests/:id/export`): the document, and the
+ *  name to save it under. For a customer who asks for their data. */
+export async function exportRequest(staff: Staff, id: string): Promise<{ name: string; blob: Blob }> {
+  let res: Response
+  try {
+    res = await fetch(`/api/requests/${encodeURIComponent(id)}/export`, { headers: headers(staff), cache: 'no-store', signal: AbortSignal.timeout(SAVE_TIMEOUT_MS) })
+  } catch {
+    throw new SaveError(0, 'No connection')
+  }
+  if (!res.ok) throw new SaveError(res.status, ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Status ${res.status}`)
+  return { name: `assisa-request-${id}.json`, blob: await res.blob() }
+}
+
+/** Delete a request, with every detail of its customer (`POST /api/requests/:id/erase`). */
+export const eraseRequest = (staff: Staff, id: string) => call(staff, `/${encodeURIComponent(id)}/erase`, { method: 'POST' })
 export const loadHistory = async (staff: Staff, id: string) => (await call<{ entries: HistoryEntry[] }>(staff, `/${encodeURIComponent(id)}/audit`)).entries
 
 /** A new draft ID: random, so two tabs or a reload never reuse one. No 0/O or 1/I. */
@@ -272,6 +292,8 @@ export function historyTitle(e: HistoryEntry): string {
   if (e.action === 'created') return e.status && e.status.to !== 'draft' ? `Saved as ${statusLabel(e.status.to)}` : 'Started'
   if (e.action === 'discarded') return 'Discarded the draft'
   if (e.action === 'id-checked') return 'Recorded the ID check'
+  if (e.action === 'exported') return 'Downloaded a copy'
+  if (e.action === 'erased') return 'Deleted the customer’s details'
   if (e.status?.from) return `${statusLabel(e.status.from)} → ${statusLabel(e.status.to)}`
   return 'Changed'
 }

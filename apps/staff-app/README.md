@@ -378,6 +378,8 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
 | `PATCH /api/requests/:id` `{ change, was? }` | Save only the parts that changed; `null` clears an optional one. `was`: for each part, the mark of what the screen thought the server had; a part changed on another screen meanwhile answers 409 `{ stale, fields, request }` and saves nothing (the console merges and sends again). |
 | `POST /api/requests/:id/identity` `{ state }` | Record the ID check (`verified`, `not-verified` or `unavailable`) as the signed-in staff member. The server writes the result, its reference, who and when. |
 | `DELETE /api/requests/:id` | Discard a draft. Its history stays. |
+| `GET /api/requests/:id/export` | A manager at the request's branch: one readable JSON document with everything held on the request (the request as stored, and its history), as a file to save. |
+| `POST /api/requests/:id/erase` | A manager at the request's branch: the request is deleted, with every detail of the customer in it. Its history stays. |
 | `GET /api/requests/:id/audit` | Its history: `{ at, requestId, branch, actor: { id, name }, action, fields?, status?, rev?, kiosk? }`, oldest first. |
 
 - **What only the server writes.** A screen can't set these, whatever it sends: the case file; the
@@ -421,6 +423,18 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
   be settled, disputed and looked at again, short enough that Assisa never becomes where customers'
   details pile up (the bank's own complaints system keeps the record it must). Tests:
   `tests/server/retention.test.ts`.
+- **A person's right to their data.** A customer may ask what the bank holds on them, and ask for it
+  to be deleted. On a request's page a manager at that request's branch has two small controls: a
+  copy of everything held (it downloads as `assisa-request-<id>.json`: the form's details, the
+  conversation, the checks, Assisa's case, the audit trail and the history, with how long it is
+  kept), and delete, which asks first and says what goes. Deleting removes the request from storage
+  for good (and from every list); what is left is its history, with one more line: who deleted it
+  and when, never what was in it. That history goes too, one retention period later. A copy taken
+  is a line in the history as well. Only a manager, only for their own branch's requests (a manager
+  may read another branch's, but not take a copy away or delete it), never the kiosk; a request
+  with a refund waiting for a decision is decided first. Code: `server/requests.ts`,
+  `ui/molecules/CustomerData.tsx`. Tests: `tests/server/dataRights.test.ts`,
+  `tests/request/customerData.test.ts`.
 - **The history names, never values.** Each line says when, which staff member's console saved it,
   what happened (started, changed, discarded) and the NAMES of what changed (`values.amount`,
   `chat`…), with the status before and after. Never what a detail was changed to.
