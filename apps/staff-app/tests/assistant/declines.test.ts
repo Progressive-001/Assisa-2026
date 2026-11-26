@@ -13,6 +13,8 @@ describe('declines()', () => {
     "I haven't got it", 'I have not got it', "I haven't got one",
     'I have no receipt', 'I have no reference', "I didn't get one", 'I did not get any',
     "I can't remember", "I don't have the reference",
+    // Scenario D of the owner's brief, and the thing named in full.
+    'I don’t have the reference number.', "I haven't got the session ID", 'I didn’t get a receipt', 'I do not have the transaction reference',
     'No, I don’t have it', 'Oh, I haven’t got one.', 'Skip that one, please',
     'I no get am', 'I no get email', 'e no dey', 'nothing dey', 'make we skip am', 'leave am',
   ]

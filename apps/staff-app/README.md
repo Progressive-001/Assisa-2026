@@ -554,7 +554,7 @@ page, where the microphone's echo cancelling can't take it out): listening waits
 `/api/voice/status` says which way a deployment is set: `"privacy": { "bank": true }` and
 `"demo": { "open": false }`. Tests: `tests/server/bankPrivacy.test.ts` (requests posted straight at
 the routes, with a customer's details in them), `tests/privacy/approvedLines.test.ts`,
-`tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`, `tests/voice/speechPlan.test.ts`.
+`tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`, `tests/voice/speechPlan.test.ts`, `tests/server/privacyRawDetails.test.ts` (every kind of private detail posted at every route). The owner's six banking scenarios run with the mode on in `tests/assistant/scenarios.test.ts`.
 
 ## Privacy and evidence safeguards
 
