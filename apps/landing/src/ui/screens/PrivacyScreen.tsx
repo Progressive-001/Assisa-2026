@@ -3,6 +3,7 @@ import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
 import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
+import { CONTACT_EMAIL } from '../../data/site'
 
 // What this website and "Try the demo" do with a visitor's details. Every statement here is what the
 // code does today: the forms (apps/staff-app/server/contact.ts), the demo's understanding and voice
@@ -194,7 +195,7 @@ const PARTS: Part[] = [
           <li>Object to how we use them, or withdraw a choice you made.</li>
         </ul>
         <p>
-          To ask, email <a href="mailto:emmanueloyerinde881@gmail.com">emmanueloyerinde881@gmail.com</a>, reply to any email from us, or
+          To ask, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>, reply to any email from us, or
           write to us from the <Link to="/contact">contact page</Link>, and say what you would like.
           We reply within two working days. If you are not satisfied with our answer, you can complain to the Nigeria Data Protection
           Commission.

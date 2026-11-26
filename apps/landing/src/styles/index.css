@@ -23,7 +23,7 @@
 @import "./home/trust.css"; /* Trust cards and the status strip */
 @import "./home/accessibility.css"; /* Accessibility tiles */
 @import "./home/sectors-and-faq.css"; /* Sectors strip and FAQ */
-@import "./home/closing-and-footer.css"; /* Closing call to action, contact form, footer, toast */
+@import "./home/closing-and-footer.css"; /* Closing call to action, contact form, footer */
 @import "./home/responsive.css"; /* Tablet and phone sizes */
 @import "./home/layout-and-icons.css"; /* Simpler layouts and the animated input icons */
 @import "./home/hero-backdrop.css"; /* The grid and glow behind the hero */

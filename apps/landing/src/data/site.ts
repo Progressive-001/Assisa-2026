@@ -27,3 +27,9 @@ export const SHARE_IMAGE = {
   type: 'image/jpeg',
   alt: 'A bank branch hall: a cash counter on the left, customers waiting in rows, three Assisa stations and a form-filling counter on the right, and four service desks in front.',
 }
+
+/**
+ * Where to write to the company. The privacy notice gives it for questions about a visitor's details,
+ * and the contact form gives it when a request could not be sent. One address, changed here.
+ */
+export const CONTACT_EMAIL = 'emmanueloyerinde881@gmail.com'

@@ -62,6 +62,37 @@
   color: var(--color-bone);
   text-decoration-color: currentColor;
 }
+/* What happened to the request, said in the form itself, under the button. It is always in the page
+   (so a screen reader announces it when it fills). Empty, it is lifted out of the form's rows, so it
+   takes no room and adds no gap: the form looks exactly as it did until there is something to say. */
+.contact-result:empty {
+  position: absolute;
+}
+.contact-result p {
+  padding: 12px 16px;
+  border: 1px solid rgb(var(--ov) / 0.1);
+  border-left: 2px solid var(--accent-ink);
+  border-radius: 8px;
+  background: rgb(var(--ov) / 0.03);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--color-mist);
+  text-wrap: pretty;
+}
+.contact-result[data-state="failed"] p {
+  border-left-color: var(--ink-red);
+}
+.contact-result a {
+  color: var(--color-bone);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--ov) / 0.28);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+.contact-result a:hover {
+  text-decoration-color: currentColor;
+}
 .contact-form input {
   width: 100%;
   background: rgb(var(--ov) / 0.03);
@@ -146,18 +177,4 @@ footer {
 .foot-bottom p {
   max-width: 620px;
   text-align: right;
-}
-.toast {
-  position: fixed;
-  bottom: 20px;
-  left: 50%;
-  transform: translate(-50%, 0);
-  background: #fff;
-  color: var(--color-acid-lime-text);
-  font-size: 13.5px;
-  font-weight: 510;
-  padding: 11px 18px;
-  border-radius: 9999px;
-  z-index: 100;
-  box-shadow: 0 10px 30px rgb(var(--shade) / calc(0.35 * var(--shade-k)));
 }
