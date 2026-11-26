@@ -32,4 +32,4 @@ export const SHARE_IMAGE = {
  * Where to write to the company. The privacy notice gives it for questions about a visitor's details,
  * and the contact form gives it when a request could not be sent. One address, changed here.
  */
-export const CONTACT_EMAIL = 'emmanueloyerinde881@gmail.com'
+export const CONTACT_EMAIL = 'assisa.technologies@gmail.com'
