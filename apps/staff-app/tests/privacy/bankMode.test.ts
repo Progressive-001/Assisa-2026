@@ -1,6 +1,8 @@
 // Bank Privacy Mode as the browser knows it (features/privacy/bankMode.ts): only what the server
 // says, only for a signed-in session, and never on a guess.
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { interpret, wantsAI } from '../../src/features/assistant/interpret'
+import type { AssistedRequest } from '../../src/types'
 import { setGuest } from '../../src/features/guest/guest'
 import { bankPrivacyMode, guestDemoOpen, mustStayOnDevice, privacyFromStatus, privacyKnown, setServerPrivacy } from '../../src/features/privacy/bankMode'
 
@@ -42,6 +44,23 @@ describe('Bank Privacy Mode, in the browser', () => {
     expect(privacyKnown()).toBe(true)
     expect(bankPrivacyMode()).toBe(true)
     expect(guestDemoOpen()).toBe(false)
+  })
+
+  it('the understanding model is never asked in it: her own rules read the message', async () => {
+    const request = { phase: 'story' } as AssistedRequest
+    const sent = vi.fn()
+    vi.stubGlobal('fetch', sent)
+    try {
+      setServerPrivacy({ bank: false, demoOpen: true })
+      expect(wantsAI(request)).toBe(true)
+      setServerPrivacy({ bank: true, demoOpen: false })
+      expect(wantsAI(request)).toBe(false)
+      // Even asked directly, nothing is sent.
+      expect(await interpret(request, 'I sent 200,000 naira yesterday and it did not arrive')).toBeUndefined()
+      expect(sent).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('is for signed-in sessions: a "Try the demo" visitor is never in it', () => {

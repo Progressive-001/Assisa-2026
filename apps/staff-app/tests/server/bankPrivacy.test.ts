@@ -166,6 +166,39 @@ describe('a bank’s own deployment (staff accounts): the demo is switched off',
     expect(calls.map((c) => c.url)).toEqual(['https://api.openai.com/v1/audio/transcriptions'])
   })
 
+  // What a changed browser might post: the customer's sentence as they said it, with everything in it.
+  const RAW = {
+    context: {
+      phase: 'ask',
+      asking: { key: 'phone', mode: 'ask' },
+      assistant: ['What’s the best phone number to reach you on?'],
+      known: { customerName: 'Oyerinde Emmanuel', accountNumber: '0123456789', email: 'emma@example.com', address: '12 Allen Avenue, Ikeja' },
+      story: 'I sent 200,000 naira to my brother yesterday and it did not arrive.',
+      fields: [{ key: 'phone', label: 'Phone number', kind: 'phone', required: true }],
+    },
+    text: 'My name is Oyerinde Emmanuel, my number is 0803 123 4567, my BVN is 22123456789 and the reference is FT2345678.',
+  }
+  const understand = (at: string, headers: Record<string, string>) =>
+    realFetch(`${at}/api/understand`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...outside, ...headers }, body: JSON.stringify(RAW) })
+
+  it('understanding: a sentence posted by a signed-in session is refused, and no model is sent a word of it', async () => {
+    for (const who of [await signIn(base), await signIn(base, true)]) {
+      const res = await understand(base, who)
+      expect(res.status).toBe(403)
+      expect(await res.json()).toMatchObject({ detail: 'on-device' })
+    }
+    expect((await understand(open, { ...GUEST, ...(await signIn(open)) })).status).toBe(403)
+    expect(calls).toEqual([])
+  })
+
+  it('understanding: with BANK_PRIVACY=off the model is asked as before, with the private details taken out on the server', async () => {
+    const off = await serve({ ...keysFromEnv({ ...SET_UP, BANK_PRIVACY: 'off' }), staff: await accounts() })
+    expect((await understand(off, await signIn(off))).status).toBe(200)
+    expect(calls).toHaveLength(1)
+    expect(calls[0].url).toBe('https://api.openai.com/v1/responses')
+    for (const secret of ['0803', '123 4567', '22123456789', '0123456789', 'emma@example.com', 'Allen Avenue']) expect(calls[0].body).not.toContain(secret)
+  })
+
   it('a signed-in session is never a guest: the guest marker changes nothing', async () => {
     const cookie = await signIn(open)
     // With the demo open, a guest would be given the Gemini voice. This is the bank's own session.

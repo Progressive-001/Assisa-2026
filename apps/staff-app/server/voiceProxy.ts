@@ -48,6 +48,7 @@ import { bankPrivacy, DEMO_OFF, guestDemoOpen, ON_DEVICE, privacyFromEnv } from 
 //   POST /api/stt           WAV audio (16 kHz mono), or μ-law audio on a slow line → { text }
 //                           (refused in Bank Privacy Mode: the recording isn't even read)
 //   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
+//                           (refused in Bank Privacy Mode: no sentence is passed on to a model)
 //   /api/requests…          the staff console's saved requests and their history (see requests.ts)
 //   /api/cases…             Assisa looks into a complaint, and staff approve or decline (see cases.ts)
 //   POST /api/kiosk/event   the branch kiosk's visit counts (no content; see kioskStats.ts)
@@ -892,6 +893,12 @@ export function apiHandler(keys: VoiceKeys) {
       const noteCost = costNoter(costStore, spaceOf(req), !!keys.mock, guestDemo, url === '/api/understand' ? 'understanding' : url === '/api/tts' ? 'speaking' : 'listening')
       if (url === '/api/understand') {
         if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
+        // Bank Privacy Mode: the understanding model is off. What the customer said is not read
+        // here and not passed on, redacted or not; Assisa's own rules read it, on the device.
+        if (privacy) {
+          req.resume()
+          return json(res, 403, { error: 'Bank Privacy Mode: Assisa’s own rules understand, on the device', status: 403, detail: ON_DEVICE })
+        }
         return understandMessage(keys.openai, keys.understandModel || DEFAULT_UNDERSTAND_MODEL, !!keys.mock, req, res, noteCost)
       }
       if (req.method !== 'POST' && !(url === '/api/tts' && req.method === 'GET')) return json(res, 405, { error: 'POST only' })

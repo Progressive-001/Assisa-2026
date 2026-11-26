@@ -516,6 +516,13 @@ mode is on, a signed-in browser sends nothing on a guess.
   kiosk starts the conversation by typing and tapping, and no microphone is offered. Assisa still
   speaks Pidgin and understands typed Pidgin.
 
+**Understanding stays on the device.** The understanding model is off in this mode: `/api/understand`
+refuses a signed-in session without reading what was sent, so no sentence reaches a model, redacted
+or not, and the browser doesn't ask (`wantsAI`). Assisa's own rules (`features/assistant/`) read
+every answer: amounts, dates, channels, names, corrections, "I don't have one". They are less
+forgiving of off-script speech than the model was; when they can't read an answer she asks again in
+simpler words, then offers the buttons.
+
 `/api/voice/status` says which way a deployment is set: `"privacy": { "bank": true }` and
 `"demo": { "open": false }`. Tests: `tests/server/bankPrivacy.test.ts` (requests posted straight at
 the routes), `tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`.
