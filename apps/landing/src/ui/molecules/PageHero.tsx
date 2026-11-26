@@ -9,7 +9,8 @@ type PageHeroProps = {
   /** Optional status shown beside the breadcrumb. */
   status?: 'First pilot' | 'Planned'
   title: ReactNode
-  lede: ReactNode
+  /** The page's opening words. Only the "not found" page has none. */
+  lede?: ReactNode
   /** Primary button first, then one ghost button. */
   actions?: ReactNode
   /** A short notice under the buttons (e.g. a planned sector). */
@@ -47,7 +48,7 @@ export default function PageHero({ crumbs: pageCrumbs, status, title, lede, acti
               {status && <span className={`status-badge${status === 'Planned' ? ' is-planned' : ''}`}>{status}</span>}
             </div>
             <h1>{title}</h1>
-            <p className="lede">{lede}</p>
+            {lede && <p className="lede">{lede}</p>}
             {actions && <div className="hero-actions">{actions}</div>}
             {note && <p className="page-note">{note}</p>}
           </div>

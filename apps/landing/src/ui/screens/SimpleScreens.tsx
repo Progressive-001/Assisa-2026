@@ -8,10 +8,8 @@ import PageSection from '../molecules/PageSection'
 import Steps, { type StepItem } from '../molecules/Steps'
 import { FaqList } from '../organisms/FaqSection'
 import { FAQ_GROUPS, FAQS } from '../../data/landingContent'
-import { usePageTitle } from '../../app/router'
 
 export function FaqScreen() {
-  usePageTitle('FAQ · Assisa')
   const [active, setActive] = useState<string>(FAQ_GROUPS[0].id)
 
   // The topic in the middle of the screen is highlighted in the side menu.
@@ -89,7 +87,6 @@ const NEXT_STEPS: StepItem[] = [
 ]
 
 export function ContactScreen() {
-  usePageTitle('Contact · Assisa')
   return (
     <>
       <PageHero
@@ -111,19 +108,13 @@ export function ContactScreen() {
   )
 }
 
+/** An address that is not a page: one line, and the way home. (The server answers it "404"; see vercel.json.) */
 export function NotFoundScreen() {
-  usePageTitle('Page not found · Assisa')
   return (
     <PageHero
       crumbs={[{ label: '404' }]}
       title="This page doesn’t exist."
-      lede="It may have moved, or the link may be wrong."
-      actions={
-        <>
-          <Link className="btn btn-primary btn-lg" to="/">Go to the home page <ArrowIcon /></Link>
-          <Link className="btn btn-ghost btn-lg" to="/contact">Contact us</Link>
-        </>
-      }
+      actions={<Link className="btn btn-primary btn-lg" to="/">Go to the home page <ArrowIcon /></Link>}
     />
   )
 }

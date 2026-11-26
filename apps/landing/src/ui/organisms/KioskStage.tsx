@@ -12,17 +12,23 @@
 //
 // Two controls under it, both under the visitor's hand: pause (the whole walkthrough holds where it is,
 // cursor and all) and sound (the score in score.ts, made in the browser, and off until asked for).
+//
+// While it plays by itself it is a film, not a form. Nobody but the script may press its buttons, and
+// a screen reader must not be read a conversation nobody is having, over and over: so the screen is
+// inert and out of the reading order, and one sentence says what it shows. Pause is how a visitor
+// takes it over: paused, the screen is theirs, with every button reachable and every word read, as at
+// /try. A visitor who asked their device for less motion gets it paused on its first screen, and
+// starts it with the same control.
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { Stage, type Act } from './stageshow/kit'
+// The stage alone, by its own file: the kit's front door (`./stageshow/kit`) also brings every part
+// the kit has, and this section uses none of them.
+import { Stage } from './stageshow/kit/stage'
+import type { Act } from './stageshow/kit/act'
 import KioskReal, { type KioskHandle } from './kiosk/KioskReal'
 import { createScore, type Cue, type Score } from './kiosk/score'
-
-/** The stage is designed at the kiosk's own tablet size, so its layout is the kiosk's layout. */
-const WIDTH = 1180
-const HEIGHT = 872
-
-
+import StageBar from './kiosk/StageBar'
+import { COMPACT, HEIGHT, WIDTH, designWidth, useScreenRoom } from './kiosk/stageFit'
 
 type State = { step: number }
 
@@ -103,42 +109,6 @@ function reader(root: () => HTMLElement | null) {
   }
 }
 
-/** The two controls under the stage, drawn in the site's own line weight (not the demo's). */
-const icon = { viewBox: '0 0 24 24', width: 15, height: 15, 'aria-hidden': true } as const
-const PauseIcon = () => (
-  <svg {...icon} fill="currentColor">
-    <rect x="7" y="5" width="3.4" height="14" rx="1.1" />
-    <rect x="13.6" y="5" width="3.4" height="14" rx="1.1" />
-  </svg>
-)
-const PlayIcon = () => (
-  <svg {...icon} fill="currentColor">
-    <path d="M8.4 5.6a1 1 0 0 1 1.53-.85l8.1 5.4a1 1 0 0 1 0 1.7l-8.1 5.4a1 1 0 0 1-1.53-.85Z" />
-  </svg>
-)
-const SoundOnIcon = () => (
-  <svg {...icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M11 5.5 6.8 9H4.5v6h2.3L11 18.5Z" fill="currentColor" stroke="none" />
-    <path d="M15 9.2a3.6 3.6 0 0 1 0 5.6M17.6 6.6a7.2 7.2 0 0 1 0 10.8" />
-  </svg>
-)
-const ExpandIcon = () => (
-  <svg {...icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M9.5 4.5H4.5v5M14.5 19.5h5v-5M4.9 4.9l4.6 4.6M19.1 19.1l-4.6-4.6" />
-  </svg>
-)
-const CollapseIcon = () => (
-  <svg {...icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M10 4.5v5.5H4.5M14 19.5V14h5.5M4.9 4.9 9.5 9.5M19.1 19.1 14.5 14.5" />
-  </svg>
-)
-const SoundOffIcon = () => (
-  <svg {...icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M11 5.5 6.8 9H4.5v6h2.3L11 18.5Z" fill="currentColor" stroke="none" />
-    <path d="m15.2 9.6 4.6 4.8M19.8 9.6l-4.6 4.8" />
-  </svg>
-)
-
 /**
  * Full screen: the demo on a screen of its own.
  *
@@ -217,98 +187,16 @@ function useFullScreen(ref: RefObject<HTMLDivElement | null>, onEnter: () => voi
   return { open, native, openFull, close }
 }
 
-/**
- * How much room the visitor's screen leaves for the demo, so the stage can be drawn to fit it.
- *
- * The section is a tablet's shape at its design size — 1180 × 872 — and at the page's full column
- * width the stage is scaled *up*, so on a laptop the demo ran past the bottom of the screen: the
- * visitor had to scroll to see the end of the conversation and the foot of the form, and then scroll
- * back. Nobody watching a walkthrough should have to follow it with the mouse. So the stage is sized
- * to the screen it is on: as big as the column allows, never taller than what the window has left
- * once the section's own heading and the controls under the stage are accounted for. The demo reads a
- * little smaller and everything is in one view, which is the point of a section that plays itself.
- */
-function useScreenRoom(shell: RefObject<HTMLDivElement | null>, on: boolean) {
-  const [room, setRoom] = useState(0)
-  useEffect(() => {
-    const measure = () => {
-      const el = shell.current
-      if (!el) return
-      const bar = el.querySelector('.kiosk-stage-bar')
-      const hint = el.querySelector('.kiosk-stage-hint')
-      // How much of the window the demo does not get: everything from the section's own top to the
-      // stage's top (the section's padding, its heading and lede, the gap above the stage), plus the
-      // strip under the stage. Both tops move with the page as it scrolls, so their difference is the
-      // same wherever the visitor is.
-      const below = (bar?.getBoundingClientRect().height ?? 0) + (hint?.getBoundingClientRect().height ?? 0) + 18
-      // The site's header is sticky: scrolled to this section, it covers the top of the window, so the
-      // room is what is left under it once the strip below the stage has been taken off. The heading
-      // above the stage is deliberately not taken off: it scrolls away as the visitor comes down to
-      // the demo, and counting it would cost the demo a third of the screen it could have had. Sized
-      // this way, the whole walkthrough is on screen at once — all of the conversation, all of the form
-      // — and the visitor never scrolls while it plays.
-      const header = document.querySelector<HTMLElement>('header')?.offsetHeight ?? 0
-      setRoom(Math.max(360, window.innerHeight - header - below - 12))
-    }
-    measure()
-    // Again once the fonts are in: a heading set in the real face is taller than its fallback, and the
-    // stage would be a few pixels too tall for the screen that was measured before it.
-    void document.fonts?.ready.then(measure)
-    const ro = new ResizeObserver(measure)
-    const head = shell.current?.closest('section')?.firstElementChild
-    if (head) ro.observe(head)
-    window.addEventListener('resize', measure)
-    window.addEventListener('orientationchange', measure)
-    return () => {
-      ro.disconnect()
-      window.removeEventListener('resize', measure)
-      window.removeEventListener('orientationchange', measure)
-    }
-  }, [shell, on])
-  return room
-}
+/** What the placeholder measured while it held the demo's place, so the stage's first drawing is its size. */
+export type FirstFit = { room: number; width: number }
 
-/** The frame's own bar: what this is, pause, sound, and the way back to the page. */
-function StageBar({
-  full,
-  onFull,
-  paused,
-  onPause,
-  sound,
-  onSound,
-}: {
-  full: boolean
-  onFull: () => void
-  paused: boolean
-  onPause: () => void
-  sound: boolean
-  onSound: () => void
-}) {
-  return (
-    <div className="kiosk-stage-bar">
-      <p className="kiosk-stage-note">Assisa Agent · the demo itself, with made-up details</p>
-      <div className="kiosk-stage-controls">
-        <button type="button" className="kiosk-ctl" onClick={onSound} aria-pressed={sound} title={sound ? 'Turn the sound off' : 'Turn the sound on'}>
-          {sound ? <SoundOnIcon /> : <SoundOffIcon />}
-          <span>{sound ? 'Sound on' : 'Sound off'}</span>
-        </button>
-        <button type="button" className="kiosk-ctl" onClick={onPause} aria-pressed={paused}>
-          {paused ? <PlayIcon /> : <PauseIcon />}
-          <span>{paused ? 'Play' : 'Pause'}</span>
-        </button>
-        <button type="button" className="kiosk-ctl kiosk-ctl-full" onClick={onFull} aria-pressed={full} title={full ? 'Back to the page (Esc)' : 'Watch it full screen'}>
-          {full ? <CollapseIcon /> : <ExpandIcon />}
-          <span>{full ? 'Close' : 'Full screen'}</span>
-        </button>
-      </div>
-    </div>
-  )
-}
-
-export default function KioskStage() {
+export default function KioskStage({ first }: { first?: FirstFit }) {
   const [, setState] = useState<State>({ step: 0 })
   const kiosk = useRef<KioskHandle>(null)
-  const [paused, setPaused] = useState(false)
+  // Paused from the start for a visitor who prefers less motion: the first screen, still, and Play.
+  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  /** Playing by itself: nobody's hands are on it but the script's. */
+  const selfPlaying = !paused
   const [sound, setSound] = useState(false)
   const score = useRef<Score>(null)
   score.current ??= createScore()
@@ -695,7 +583,7 @@ export default function KioskStage() {
 
   const full = useFullScreen(shellRef, bump)
   // The room the visitor's screen leaves for the demo: the stage is drawn to it.
-  const room = useScreenRoom(shellRef, full.open)
+  const room = useScreenRoom(shellRef, full.open, first?.room)
 
   /**
    * The kiosk's design width, in full screen only. The tablet's own width is 1180, and a screen is
@@ -717,19 +605,18 @@ export default function KioskStage() {
    * written for), and the kiosk's own container queries lay it out for that box. Same components,
    * same words — more room for the conversation and the form, and the demo at the screen's size.
    */
-  const [designW, setDesignW] = useState(WIDTH)
+  const [designW, setDesignW] = useState(() => (first ? designWidth(first.width, first.room) : WIDTH))
   useEffect(() => {
     const measure = () => {
       // How much room the column gives, and how much it is tall: the shape the demo should take.
       const column = shellRef.current?.querySelector<HTMLElement>('.ss-kiosk-stage')?.parentElement
       const width = column?.clientWidth || window.innerWidth
       const height = full.open ? window.innerHeight : room
-      const shape = height > 0 ? (width / height) * HEIGHT : WIDTH
       // The design box takes the shape of the column, so the demo's width is the column's width: the
       // conversation gets its share and the form gets its share of everything the page has. Its
       // *height* is untouched — the stage is still drawn to the room the window leaves (see
       // `useScreenRoom`), so it stays exactly as tall as it was; only the scene inside is wider.
-      setDesignW(Math.round(Math.max(WIDTH, shape)))
+      setDesignW(designWidth(width, height))
     }
     measure()
     window.addEventListener('resize', measure)
@@ -741,7 +628,7 @@ export default function KioskStage() {
       width={designW}
       height={HEIGHT}
       // A phone: the kiosk's own narrow layout (its own breakpoints), not this one shrunk.
-      compact={{ below: 700, width: 400, height: 760 }}
+      compact={COMPACT}
       initial={{ step: 0 }}
       script={script}
       paused={paused}
@@ -757,9 +644,9 @@ export default function KioskStage() {
       // On the page, the stage fits the screen the visitor has (so nothing is cut off and nothing has
       // to be scrolled to); in full screen it fits the whole screen.
       fitToHeight
-      // A visitor whose device asks for less motion still gets the walkthrough: the demo playing
-      // itself is the whole section, and a still welcome screen with a Start button nobody presses
-      // is not the quieter version of it, it is a broken one.
+      // The script may run for a visitor whose device asks for less motion, but only when they
+      // start it: it begins paused for them (see `paused`), on the still welcome screen, and Play
+      // under the stage plays it. (Without this the stage would never play for them at all.)
       playWhenReduced
       maxFitHeight={full.open ? undefined : room}
       className="ss-kiosk-stage"
@@ -781,7 +668,15 @@ export default function KioskStage() {
   // parent would unmount it, and the visitor's demo would start again from the welcome.
   return (
     <div ref={shellRef} className={`kiosk-stage${full.open ? ' is-full' : ''}`} data-fullscreen={full.native ? 'native' : undefined}>
-      <div className="kiosk-stage-screen">{stage}</div>
+      {selfPlaying && (
+        <p className="sr-only">
+          This demo plays by itself: a made-up customer says they were charged twice, Assisa Agent fills in the bank’s complaint form, the customer checks it, and a staff member approves the refund; pause it to go through the screens yourself.
+        </p>
+      )}
+      {/* Playing by itself, the screen is the script's alone: not focusable, not pressable, not read out. */}
+      <div className="kiosk-stage-screen" inert={selfPlaying} aria-hidden={selfPlaying || undefined}>
+        {stage}
+      </div>
       <StageBar
         full={full.open}
         onFull={full.open ? full.close : () => void full.openFull()}

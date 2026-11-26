@@ -10,7 +10,6 @@ import ModesSection from '../organisms/ModesSection'
 import StepScroller from '../organisms/StepScroller'
 import FlowVisual from '../organisms/visuals/FlowVisual'
 import { TRY_DEMO_URL } from '../../app/config'
-import { usePageTitle } from '../../app/router'
 
 const MORE_PARTS: Feature[] = [
   {
@@ -68,8 +67,6 @@ const FACTS: Feature[] = [
 
 /** The Assisa Agent page: what it does step by step, its two screens, how customers take part, how it connects. */
 export default function AssisaAgentScreen() {
-  usePageTitle('Assisa Agent · Assisa')
-
   return (
     <>
       <PageHero

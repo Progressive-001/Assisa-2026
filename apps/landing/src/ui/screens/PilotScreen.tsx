@@ -8,7 +8,6 @@ import { FaqList } from '../organisms/FaqSection'
 import PilotSection from '../organisms/PilotSection'
 import TimelineVisual from '../organisms/visuals/TimelineVisual'
 import { FAQS } from '../../data/landingContent'
-import { usePageTitle } from '../../app/router'
 
 const GIVE: CompareSide = {
   label: 'From your side',
@@ -35,8 +34,6 @@ const GET: CompareSide = {
 }
 
 export default function PilotScreen() {
-  usePageTitle('Pilot programme · Assisa')
-
   return (
     <>
       <PageHero

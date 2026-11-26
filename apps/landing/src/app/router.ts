@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { scrollToTarget } from '../lib/smoothScroll'
+import { preloadPage } from './pages'
 
 // A deliberately small client-side router: the site has a handful of static pages,
 // so pathname matching plus pushState covers it without a dependency.
@@ -32,9 +33,17 @@ function scrollToHash(hash: string, immediate: boolean) {
   scrollToTarget(target ?? 0, { immediate })
 }
 
+// A link pressed while an earlier one is still fetching its page: only the latest one is followed,
+// and the back button ends any that is still waiting.
+let turn = 0
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => void turn++)
+/** How long a link waits for its page's code before changing the page anyway (the skeleton shows). */
+const PAGE_WAIT_MS = 2500
+
 export function navigate(to: string) {
   const url = new URL(to, window.location.href)
   const samePage = url.pathname === window.location.pathname
+  const mine = ++turn
 
   if (samePage) {
     if (url.hash !== window.location.hash) window.history.pushState(null, '', url)
@@ -42,15 +51,33 @@ export function navigate(to: string) {
     return
   }
 
-  window.history.pushState(null, '', url)
-  listeners.forEach((listener) => listener())
-  // Wait for the new page to render, then jump (no glide across a page change).
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      scrollToHash(url.hash, true)
-      if (!url.hash) document.getElementById('main')?.focus({ preventScroll: true })
-    }),
-  )
+  const go = () => {
+    if (mine !== turn) return
+    window.history.pushState(null, '', url)
+    listeners.forEach((listener) => listener())
+    // Wait for the new page to render, then jump (no glide across a page change).
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        scrollToHash(url.hash, true)
+        if (!url.hash) document.getElementById('main')?.focus({ preventScroll: true })
+      }),
+    )
+  }
+
+  // The page's own code first, so the page changes in one step with nothing to wait for on screen.
+  // If the code cannot be fetched (the connection dropped, or the site was updated under this tab),
+  // the address is loaded in full instead: the server sends that page's own HTML and current files.
+  let waited = false
+  const tooLong = window.setTimeout(() => {
+    waited = true
+    go()
+  }, PAGE_WAIT_MS)
+  void preloadPage(url.pathname).then((ok) => {
+    window.clearTimeout(tooLong)
+    if (waited || mine !== turn) return
+    if (ok) go()
+    else window.location.assign(url)
+  })
 }
 
 /**

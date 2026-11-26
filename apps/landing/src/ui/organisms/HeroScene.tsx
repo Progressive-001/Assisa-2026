@@ -6,10 +6,12 @@
 // drives it with a real cursor, so what plays here is exactly what /try plays: the same screens, the
 // same words, the same components, in both languages.
 //
-// Nothing about the demo lives here. This file is the section's mount, and nothing else.
+// Nothing about the demo lives here. This file is the section's mount, and nothing else. It is also
+// where the demo's code is cut off from the rest of the page: DemoSection fetches this file (and with
+// it the whole kiosk and its stylesheet) only when the visitor scrolls near the section.
 
-import KioskStage from './KioskStage'
+import KioskStage, { type FirstFit } from './KioskStage'
 
-export default function HeroScene() {
-  return <KioskStage />
+export default function HeroScene({ first }: { first?: FirstFit }) {
+  return <KioskStage first={first} />
 }
