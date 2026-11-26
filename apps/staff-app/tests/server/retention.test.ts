@@ -92,12 +92,12 @@ describe.each(KINDS)('a request kept %s', (_kind, make) => {
 
     clock.at = T0 + 99 * DAY
     expect((await store.get(r.id))?.narrative).toBe('More of the story')
-    expect((await store.list(10)).map((x) => x.id)).toEqual([r.id])
+    expect((await store.list({ limit: 10 })).requests.map((x) => x.id)).toEqual([r.id])
     expect(await store.history(r.id)).toHaveLength(2)
 
     clock.at = T0 + 100 * DAY + 1
     expect(await store.get(r.id)).toBeUndefined()
-    expect(await store.list(10)).toEqual([])
+    expect((await store.list({ limit: 10 })).requests).toEqual([])
     expect(await store.history(r.id)).toEqual([])
     if (fake) {
       // Really gone from storage: the request, its revision and its history.
@@ -116,7 +116,7 @@ describe.each(KINDS)('a request kept %s', (_kind, make) => {
     await store.put(recent, line(recent, clock.at, 'created'))
     clock.at = T0 + 91 * DAY
     expect(await store.sweep(true)).toBe(1)
-    expect((await store.list(10)).map((x) => x.id)).toEqual([recent.id])
+    expect((await store.list({ limit: 10 })).requests.map((x) => x.id)).toEqual([recent.id])
     if (fake) expect([...(fake.zsets.get(INDEX_KEY)?.keys() ?? [])]).toEqual([recent.id])
     // Nothing more to take out.
     expect(await store.sweep(true)).toBe(0)

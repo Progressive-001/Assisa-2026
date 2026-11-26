@@ -372,7 +372,7 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
 
 | Call | What it does |
 |---|---|
-| `GET /api/requests` | The requests you may see (your branch's; a manager's: every branch's), newest first, and where they are kept (`storage`: `shared` or `memory`). |
+| `GET /api/requests?limit&from` | The requests you may see (your branch's; a manager's: every branch's), newest first, a page at a time (200, or `limit` up to 500), and where they are kept (`storage`: `shared` or `memory`). `next`, when there is one, is where the page after starts: send it back as `from`. |
 | `POST /api/requests` `{ request }` | Save a new request (201). The same ID twice: 409. |
 | `GET /api/requests/:id` | One request. Another branch's is "not found". |
 | `PATCH /api/requests/:id` `{ change, was? }` | Save only the parts that changed; `null` clears an optional one. `was`: for each part, the mark of what the screen thought the server had; a part changed on another screen meanwhile answers 409 `{ stale, fields, request }` and saves nothing (the console merges and sends again). |
@@ -407,6 +407,15 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
   appended to). A request and its history line are written in one transaction. Without Upstash
   (a laptop, tests) they are kept in the server's memory, and the console says so ("Kept until the
   server restarts").
+- **A branch's list is its own.** Each branch has its own index (`assisa:requests:branch:<branch>`,
+  a sorted set by when each request was started), so its staff reach every one of their requests,
+  however many newer ones other branches have (the list used to be the newest 500 of every branch,
+  filtered after). It comes a page at a time, newest first; the page after starts at a mark the
+  server gives (`next`), so a request started while someone pages through is never shown twice and
+  none is passed over. The Requests screen works on what is loaded (views, counts, search), and
+  "Show older requests" under the rows brings the next page. Requests saved before branches had
+  their own index are put into one the first time a list is read. Tests:
+  `tests/server/requestList.test.ts`, `tests/request/olderRequests.test.ts`.
 - **How long they are kept** (`REQUEST_RETENTION_DAYS`, 90 days unless set; whole days, 1 to 3650;
   there is no "for ever"). A request, its revision and its history are deleted that many days after
   the last thing recorded in its history (a save, an ID check, a decision), so a complaint still

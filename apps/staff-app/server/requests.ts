@@ -1,7 +1,10 @@
 // The staff console's saved requests: a small REST API (PRD v1.2 §19: the browser talks to a
 // documented service, never to the database).
 //
-//   GET    /api/requests            → { requests, storage }  your branch's requests, newest first
+//   GET    /api/requests?limit&from → { requests, storage, next? }  your branch's requests, newest
+//                                    first, a page at a time (a manager's: every branch's). `next`:
+//                                    where the page after starts (send it back as `from`); none
+//                                    when that was the last. Every request can be reached this way
 //   POST   /api/requests            { request } → 201 { request }   a new request
 //   GET    /api/requests/:id        → { request }
 //   PATCH  /api/requests/:id        { change, was? } → { request }   only the parts that changed (never
@@ -70,11 +73,13 @@ import { auditKey } from '../src/features/request/mergeAudit.ts'
 import type { AuditEvent } from '../src/types.ts'
 import { stampOf } from '../src/features/request/stamp.ts'
 import { json, readBody } from './http.ts'
-import type { AuditEntry, RequestStore, SavedRequest } from './requestStore.ts'
+import { isMark, type AuditEntry, type RequestStore, type SavedRequest } from './requestStore.ts'
 import { update, type Step } from './requestWrites.ts'
 
 export const MAX_BODY = 512 * 1024 // a long conversation is well under this
-const MAX_LIST = 500
+/** Requests in one page of the list, unless `limit` asks for another number (1 to MAX_PAGE). */
+export const PAGE = 200
+export const MAX_PAGE = 500
 
 /** When this copy of the server last asked the storage to tidy up after requests whose time came. */
 const sweptAt = new WeakMap<RequestStore, number>()
@@ -504,9 +509,16 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
       if (method === 'GET') {
         // The kiosk never reads the branch's requests.
         if (access.kiosk) return json(res, 403, { error: KIOSK_ONLY })
+        const asked = new URL(req.url ?? '', 'http://local').searchParams
+        const from = asked.get('from') ?? undefined
+        if (from !== undefined && !isMark(from)) return json(res, 400, { error: 'from must be the next of the page before' })
+        const size = Number(asked.get('limit') ?? PAGE)
+        if (!Number.isInteger(size) || size < 1) return json(res, 400, { error: `limit must be a whole number from 1 to ${MAX_PAGE}` })
         await tidy(store)
-        const all = await store.list(MAX_LIST)
-        return json(res, 200, { requests: all.filter((r) => sees(r.branch)), storage: store.kind })
+        // A branch's own list (a manager's: every branch's), so one busy branch never pushes another's
+        // requests out of reach; older ones come a page at a time.
+        const page = await store.list({ ...(actor.access === 'manager' ? {} : { branch: actor.branch }), limit: Math.min(size, MAX_PAGE), ...(from ? { from } : {}) })
+        return json(res, 200, { requests: page.requests.filter((r) => sees(r.branch)), storage: store.kind, ...(page.next ? { next: page.next } : {}) })
       }
       if (method === 'POST') {
         const given = await body()

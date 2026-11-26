@@ -4,7 +4,10 @@
 // In Upstash Redis when it is connected (the same settings as counters.ts), otherwise in this
 // server's memory (lost on restart). Keys:
 //   assisa:requests:<id>         the request, as JSON
-//   assisa:requests:index        sorted set of request ids, by when they were started
+//   assisa:requests:index        sorted set of request ids, by when they were started (every branch's)
+//   assisa:requests:branch:<b>   the same for one branch's requests: what that branch's list reads
+//   assisa:requests:branches     the branches that have one
+//   assisa:requests:branched     set once every request saved before branches had their own is in one
 //   assisa:requests:<id>:audit   list of history entries, oldest first; only ever appended to
 //   assisa:requests:<id>:rev     its revision: a number that goes up by one with every save
 //   assisa:requests:clocked      set once every older request has a time to go (below)
@@ -53,6 +56,23 @@ export type AuditEntry = {
   kiosk?: boolean
 }
 
+export type ListQuery = { branch?: string; limit: number; from?: string }
+/** `next`: where the page after this one starts; none when this is the last. */
+export type Page = { requests: SavedRequest[]; next?: string }
+
+/** Where a page starts: requests started at `at` or before, leaving out the first `skip` of those
+ *  started exactly at `at` (already on the page before). So a request started while someone pages
+ *  through is never shown twice, and none is passed over. */
+type Mark = { at: number; skip: number }
+const MARK = /^(\d{1,16}(?:\.\d{1,6})?)-(\d{1,6})$/
+export const isMark = (from: string) => MARK.test(from)
+const readMark = (from: string | undefined): Mark | undefined => {
+  const m = from?.match(MARK)
+  return m ? { at: Number(m[1]), skip: Number(m[2]) } : undefined
+}
+/** The mark after a page that ended with `last`: `same` of the page's requests started when it did. */
+const markAfter = (before: Mark | undefined, last: number, same: number): string => `${last}-${(before?.at === last ? before.skip : 0) + same}`
+
 /** Which revision a save was made from: a number, or 'new' when there must be no such request yet. */
 export type Expect = number | 'new'
 
@@ -62,8 +82,9 @@ export const revOf = (r: Record<string, unknown> | undefined): number => (typeof
 export type RequestStore = {
   /** Where they are kept, for the console: `shared` survives restarts, `memory` doesn't. */
   readonly kind: 'shared' | 'memory'
-  /** The newest first, at most `limit`. */
-  list(limit: number): Promise<SavedRequest[]>
+  /** A page of requests, the newest first: one branch's, or (no `branch`) every branch's. `from`:
+   *  where the page starts (the `next` of the page before); without it, from the newest. */
+  list(query: ListQuery): Promise<Page>
   get(id: string): Promise<SavedRequest | undefined>
   /** Save the request and add `entry` to its history, together. With `expect`: only if the stored
    *  request is still at that revision; false when someone else saved first (nothing is written).
@@ -88,6 +109,10 @@ const PREFIX = 'assisa:requests'
 export const requestKey = (id: string) => `${PREFIX}:${id}`
 export const auditKey = (id: string) => `${PREFIX}:${id}:audit`
 export const INDEX_KEY = `${PREFIX}:index`
+/** One branch's requests, by when they were started. */
+export const branchKey = (branch: string) => `${PREFIX}:branch:${encodeURIComponent(branch)}`
+export const BRANCHES_KEY = `${PREFIX}:branches`
+export const BRANCHED_KEY = `${PREFIX}:branched`
 export const revKey = (id: string) => `${PREFIX}:${id}:rev`
 const MAX_HISTORY = 2000 // the most history entries read back for one request
 
@@ -123,9 +148,10 @@ const SWEEP_BATCH = 200
 const SWEEP_MOST = 20_000 // the most index entries looked at in one sweep
 
 // The check and the write as one step in Redis (a script runs alone: nothing else gets in between).
-// KEYS: the request, its revision, the index, its history. 1: written; 0: someone else saved first.
+// KEYS: the request, its revision, the index, its history, its branch's index, the list of branches.
+// 1: written; 0: someone else saved first.
 /** ARGV: the revision it was made from (or 'new'), the request, its new revision, when it was started, its id, the history entry,
- *  when all of it goes (ms). */
+ *  when all of it goes (ms), its branch. */
 export const PUT_IF = `
 local rev = redis.call('GET', KEYS[2])
 if ARGV[1] == 'new' then
@@ -137,6 +163,8 @@ end
 redis.call('SET', KEYS[1], ARGV[2])
 redis.call('SET', KEYS[2], ARGV[3])
 redis.call('ZADD', KEYS[3], ARGV[4], ARGV[5])
+redis.call('ZADD', KEYS[5], ARGV[4], ARGV[5])
+redis.call('SADD', KEYS[6], ARGV[8])
 redis.call('RPUSH', KEYS[4], ARGV[6])
 redis.call('PEXPIREAT', KEYS[1], ARGV[7])
 redis.call('PEXPIREAT', KEYS[2], ARGV[7])
@@ -150,6 +178,7 @@ if (rev or '0') ~= ARGV[1] then return 0 end
 redis.call('DEL', KEYS[1])
 redis.call('DEL', KEYS[2])
 redis.call('ZREM', KEYS[3], ARGV[2])
+redis.call('ZREM', KEYS[5], ARGV[2])
 redis.call('RPUSH', KEYS[4], ARGV[3])
 redis.call('PEXPIREAT', KEYS[4], ARGV[4])
 return 1`
@@ -190,9 +219,16 @@ export function memoryRequestStore(examples: SavedRequest[] = [], options: Store
     async sweep() {
       return expire()
     },
-    async list(limit) {
+    async list({ branch, limit, from }) {
       expire()
-      return [...requests.values()].sort((a, b) => b.createdAt - a.createdAt).slice(0, limit).map(copy)
+      const mark = readMark(from)
+      // The newest first; started at the same moment, in the order Redis keeps them (by ID, backwards).
+      const all = [...requests.values()].filter((r) => branch === undefined || r.branch === branch).sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+      const rest = mark ? all.filter((r) => r.createdAt <= mark.at).filter((r, i) => r.createdAt < mark.at || i >= mark.skip) : all
+      const page = rest.slice(0, limit)
+      const last = page.at(-1)?.createdAt
+      const next = rest.length > page.length && last !== undefined ? markAfter(mark, last, page.filter((r) => r.createdAt === last).length) : undefined
+      return { requests: page.map(copy), ...(next ? { next } : {}) }
     },
     async get(id) {
       expire()
@@ -262,14 +298,68 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
       return undefined
     }
   }
+  /** A sorted set's answer WITHSCORES, as pairs. */
+  const pairs = (found: unknown) => {
+    const flat = Array.isArray(found) ? found : []
+    return Array.from({ length: Math.floor(flat.length / 2) }, (_, i) => ({ id: String(flat[2 * i]), at: Number(flat[2 * i + 1]) }))
+  }
+  /** Requests saved before each branch had its own index are put into one, once (then a mark is
+   *  left, so no copy of the server does it again). Until then a branch's list would miss them. */
+  let isBranched = false
+  const branched = async () => {
+    if (isBranched) return
+    if ((await call([['GET', BRANCHED_KEY]]))[0]) return void (isBranched = true)
+    for (let offset = 0; ; offset += SWEEP_BATCH) {
+      const [found] = await call([['ZRANGE', INDEX_KEY, String(offset), String(offset + SWEEP_BATCH - 1), 'WITHSCORES']])
+      const rows = pairs(found)
+      if (!rows.length) break
+      const [saved] = await call([['MGET', ...rows.map((r) => requestKey(r.id))]])
+      const commands: string[][] = []
+      rows.forEach((row, i) => {
+        const r = parse<SavedRequest>(Array.isArray(saved) ? saved[i] : undefined)
+        if (!r || typeof r.branch !== 'string') return
+        commands.push(['ZADD', branchKey(r.branch), String(row.at), row.id], ['SADD', BRANCHES_KEY, r.branch])
+      })
+      if (commands.length) await call(commands)
+      if (rows.length < SWEEP_BATCH) break
+    }
+    await call([['SET', BRANCHED_KEY, '1']])
+    isBranched = true
+  }
   return {
     kind: 'shared',
     retentionDays,
-    async list(limit) {
-      const [ids] = await call([['ZRANGE', INDEX_KEY, '0', String(limit - 1), 'REV']])
-      if (!Array.isArray(ids) || !ids.length) return []
-      const [rows] = await call([['MGET', ...ids.map((id) => requestKey(String(id)))]])
-      return (Array.isArray(rows) ? rows : []).map((row) => parse<SavedRequest>(row)).filter((r): r is SavedRequest => !!r && typeof r.id === 'string')
+    async list({ branch, limit, from }) {
+      await branched()
+      const key = branch === undefined ? INDEX_KEY : branchKey(branch)
+      const requests: SavedRequest[] = []
+      let mark = readMark(from)
+      let next: string | undefined
+      // An ID whose request has gone (its time came) may still be in the index until the next sweep:
+      // the page is filled from further on, a few times at most.
+      for (let round = 0; round < 6 && requests.length < limit; round++) {
+        const want = limit - requests.length
+        const [found] = await call([['ZRANGE', key, mark ? String(mark.at) : '+inf', '-inf', 'BYSCORE', 'REV', 'LIMIT', String(mark?.skip ?? 0), String(want + 1), 'WITHSCORES']])
+        const rows = pairs(found)
+        const page = rows.slice(0, want)
+        if (!page.length) {
+          next = undefined
+          break
+        }
+        const [saved] = await call([['MGET', ...page.map((r) => requestKey(r.id))]])
+        for (const row of Array.isArray(saved) ? saved : []) {
+          const r = parse<SavedRequest>(row)
+          if (r && typeof r.id === 'string' && (branch === undefined || r.branch === branch)) requests.push(r)
+        }
+        const last = page[page.length - 1].at
+        next = markAfter(mark, last, page.filter((r) => r.at === last).length)
+        mark = readMark(next)
+        if (rows.length <= want) {
+          next = undefined
+          break
+        }
+      }
+      return { requests, ...(next ? { next } : {}) }
     },
     async get(id) {
       const [row] = await call([['GET', requestKey(id)]])
@@ -277,14 +367,16 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
     },
     async put(request, entry, expect) {
       if (expect !== undefined) {
-        const keys = [requestKey(request.id), revKey(request.id), INDEX_KEY, auditKey(request.id)]
-        const [wrote] = await call([['EVAL', PUT_IF, String(keys.length), ...keys, String(expect), JSON.stringify(request), String(revOf(request)), String(request.createdAt), request.id, JSON.stringify(entry), goes()]])
+        const keys = [requestKey(request.id), revKey(request.id), INDEX_KEY, auditKey(request.id), branchKey(request.branch), BRANCHES_KEY]
+        const [wrote] = await call([['EVAL', PUT_IF, String(keys.length), ...keys, String(expect), JSON.stringify(request), String(revOf(request)), String(request.createdAt), request.id, JSON.stringify(entry), goes(), request.branch]])
         return Number(wrote) === 1
       }
       await call(
         [
           ['SET', requestKey(request.id), JSON.stringify(request)],
           ['ZADD', INDEX_KEY, String(request.createdAt), request.id],
+          ['ZADD', branchKey(request.branch), String(request.createdAt), request.id],
+          ['SADD', BRANCHES_KEY, request.branch],
           ['RPUSH', auditKey(request.id), JSON.stringify(entry)],
           ['PEXPIREAT', requestKey(request.id), goes()],
           ['PEXPIREAT', auditKey(request.id), goes()],
@@ -295,7 +387,7 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
     },
     async remove(id, entry, expect) {
       if (expect !== undefined) {
-        const keys = [requestKey(id), revKey(id), INDEX_KEY, auditKey(id)]
+        const keys = [requestKey(id), revKey(id), INDEX_KEY, auditKey(id), branchKey(entry.branch)]
         const [wrote] = await call([['EVAL', REMOVE_IF, String(keys.length), ...keys, String(expect), id, JSON.stringify(entry), goes()]])
         return Number(wrote) === 1
       }
@@ -303,6 +395,7 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
         [
           ['DEL', requestKey(id)],
           ['ZREM', INDEX_KEY, id],
+          ['ZREM', branchKey(entry.branch), id],
           ['RPUSH', auditKey(id), JSON.stringify(entry)],
           ['PEXPIREAT', auditKey(id), goes()],
         ],
@@ -326,15 +419,15 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
       // Until every request saved before there was a period has its time, the whole index is gone
       // through once; after that, only the requests started longer ago than the period (one that has
       // gone was started at least that long ago).
-      const [clocked] = await call([['GET', CLOCKED_KEY]])
+      await branched()
+      const [clocked, branches] = await call([['GET', CLOCKED_KEY], ['SMEMBERS', BRANCHES_KEY]])
       const upTo = clocked ? String(at - keep) : '+inf'
       let gone = 0
       let seen = 0
       let all = false
       for (let offset = 0; seen < SWEEP_MOST; ) {
         const [found] = await call([['ZRANGE', INDEX_KEY, '-inf', upTo, 'BYSCORE', 'LIMIT', String(offset), String(SWEEP_BATCH), 'WITHSCORES']])
-        const flat = Array.isArray(found) ? found : []
-        const rows = Array.from({ length: Math.floor(flat.length / 2) }, (_, i) => ({ id: String(flat[2 * i]), started: Number(flat[2 * i + 1]) }))
+        const rows = pairs(found).map((r) => ({ id: r.id, started: r.at }))
         all = rows.length < SWEEP_BATCH
         if (!rows.length) break
         seen += rows.length
@@ -362,6 +455,20 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
         // Those taken out no longer count in the range.
         offset += rows.length - out.length
         if (all) break
+      }
+      // Then each branch's own index: an ID whose request has gone is taken out of it too.
+      for (const branch of Array.isArray(branches) ? branches.map(String) : []) {
+        for (let offset = 0, seen = 0; seen < SWEEP_MOST; ) {
+          const [ids] = await call([['ZRANGE', branchKey(branch), '-inf', upTo, 'BYSCORE', 'LIMIT', String(offset), String(SWEEP_BATCH)]])
+          const found = Array.isArray(ids) ? ids.map(String) : []
+          if (!found.length) break
+          seen += found.length
+          const left = (await call(found.map((id) => ['PTTL', requestKey(id)]))).map(Number)
+          const out = found.filter((_, i) => left[i] === -2)
+          if (out.length) await call([['ZREM', branchKey(branch), ...out]])
+          offset += found.length - out.length
+          if (found.length < SWEEP_BATCH) break
+        }
       }
       if (all && !clocked) await call([['SET', CLOCKED_KEY, '1']])
       return gone

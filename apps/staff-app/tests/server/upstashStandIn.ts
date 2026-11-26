@@ -106,13 +106,14 @@ export function upstashStandIn(realFetch: typeof fetch = globalThis.fetch, now: 
         const keys = args.slice(1, 1 + count)
         const argv = args.slice(1 + count)
         if (script === PUT_IF) {
-          const [request, rev, index, history, branch] = keys
-          const [expected, body, nextRev, startedAt, id, entry, goes] = argv
+          const [request, rev, index, history, branch, branches] = keys
+          const [expected, body, nextRev, startedAt, id, entry, goes, branchName] = argv
           if (expected === 'new' ? strings.has(request) : !strings.has(request) || (strings.get(rev) ?? '0') !== expected) return 0
           run(['SET', request, body])
           run(['SET', rev, nextRev])
           run(['ZADD', index, startedAt, id])
           if (branch) run(['ZADD', branch, startedAt, id])
+          if (branches) run(['SADD', branches, branchName])
           run(['RPUSH', history, entry])
           for (const k of [request, rev, history]) run(['PEXPIREAT', k, goes])
           return 1

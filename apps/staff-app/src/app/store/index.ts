@@ -90,6 +90,11 @@ export type Store = {
   /** Read the saved requests again, for what others saved meanwhile (the kiosk's forms). Changes
    *  not saved yet on this screen are kept. True when the server answered. */
   refresh: () => Promise<boolean>
+  /** Older requests than the ones loaded: whether the server has more, and whether they are on
+   *  their way. The list comes a page at a time, newest first. */
+  older: { more: boolean; loading: boolean }
+  /** Load the next page of older requests, and keep it on screen with the rest. */
+  showOlder: () => Promise<void>
   /** "Take this one": a kiosk form for "Anyone available" becomes the signed-in staff member's. */
   take: (id: string) => void
   /** "On duty" (true) or "On a break" (false): whether the kiosk offers this staff member to its

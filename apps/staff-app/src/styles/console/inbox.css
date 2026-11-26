@@ -161,6 +161,12 @@
 .ib-found {
   margin-top: 14px;
 }
+/* Under the rows: the page of older requests, when there is one */
+.ib-older {
+  display: flex;
+  justify-content: center;
+  margin-top: 22px;
+}
 
 /* The rows */
 .ib {
