@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { practiceUnderstanding, usageFromResponses, type Usage } from './costs.ts'
+import { forModel } from './privateDetails.ts'
 
 // Understanding: an OpenAI text model reads the customer's message, in the context of the
 // conversation, and says what it means: an answer, a correction, their story, something else.
@@ -9,7 +10,10 @@ import { practiceUnderstanding, usageFromResponses, type Usage } from './costs.t
 // It only interprets. It copies values as the customer said them and never writes Assisa's replies:
 // the on-device engine checks every value it returns and decides what to say. If this endpoint fails
 // (no key, offline, no credit, a slow answer), the engine works on its own rules, as before.
-// The text has already been redacted in the browser (no BVN, NIN, card numbers, PINs or OTPs).
+// Private details are removed HERE, on the server, before anything is sent (privateDetails.ts): no
+// BVN, NIN, card number, PIN, OTP or card security code, long numbers hidden, and private details
+// Assisa already has sent only as "(given)". The browser does the same first, but it is not relied
+// on: a changed or out-of-date browser sends nothing more than a careful one.
 // Requests are sent with store: false, and only timings are logged, never what was said.
 
 export const OPENAI_RESPONSES = 'https://api.openai.com/v1/responses'
@@ -18,21 +22,6 @@ export const DEFAULT_UNDERSTAND_MODEL = 'gpt-5.4-mini'
 const MAX_BODY = 32 * 1024
 // The first request with this answer format can take a few seconds longer while OpenAI prepares it.
 const TIMEOUT_MS = 10000
-
-type FieldInfo = { key: string; label: string; kind: string; options?: string[]; required?: boolean }
-type Context = {
-  phase: string
-  asking?: { key: string; mode: string } | null
-  /** Assisa's last few messages, oldest first. */
-  assistant: string[]
-  /** What Assisa has so far: key → value ("(not provided)" for skipped details). */
-  known: Record<string, string>
-  story: string
-  fields: FieldInfo[]
-  /** The form's name, for any form other than the transaction complaint. */
-  form?: string
-  language?: string
-}
 
 const INSTRUCTIONS = `You help Assisa, a digital assistant in a Nigerian bank branch, understand a customer who is filling in a transaction complaint form by talking or typing. Customers speak Nigerian English or Nigerian Pidgin, and speech-to-text can garble words, so read for meaning.
 
@@ -156,15 +145,16 @@ export function outputText(data: unknown): string | undefined {
  *  conversation (costs.ts); in practice mode, made-up usage of a plausible size. */
 export async function understandMessage(key: string | undefined, model: string, mock: boolean, req: IncomingMessage, res: ServerResponse, onUsage?: (usage: Usage | undefined) => void) {
   const started = Date.now()
-  let body: { context?: Context; text?: string }
+  let body: unknown
   try {
-    body = (await readJson(req)) as typeof body
+    body = await readJson(req)
   } catch {
     return reply(res, 400, { error: 'Bad request' })
   }
-  const text = String(body.text ?? '').slice(0, 1500).trim()
-  const context = body.context
-  if (!text || !context?.fields?.length) return reply(res, 400, { error: 'Nothing to understand' })
+  // Only what the model may see, rebuilt from what was sent: never the body as it came.
+  const safe = forModel(body)
+  if (!safe) return reply(res, 400, { error: 'Nothing to understand' })
+  const { context, text } = safe
   const input = JSON.stringify({ context, message: text })
   const instructions = instructionsFor(context.form, context.language)
   // Practice mode: spend nothing; the engine uses its own rules.

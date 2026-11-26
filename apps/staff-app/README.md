@@ -102,8 +102,10 @@ answers, and the value must really be in what the customer said (or, for a spell
 what she had): an invented amount, name or number is refused. Assisa still writes every reply.
 If the AI is unsure, switched off, offline, out of credit or slow (8 s), her own rules (below) do
 the understanding, as before. The customer's message shows at once, with Assisa "typing" while the
-AI reads it. The text is redacted in the browser before it is sent; requests use `store: false`;
-the server logs only timings and token counts (`server/understand.ts`, `/api/understand`). Cost:
+AI reads it. Private details are removed in the browser before the text is sent, and again on the
+server before it goes to the model (below, "Privacy and evidence safeguards"); requests use
+`store: false`; the server logs only timings and token counts (`server/understand.ts`,
+`/api/understand`). Cost:
 roughly 1 to 4 US cents a conversation with `gpt-5.4-mini` (less with `gpt-5.4-nano`).
 
 ### The assistant's own rules (free, on the laptop)
@@ -422,6 +424,15 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
 - **Redaction first.** BVN/NIN, card numbers, PINs, OTPs and passwords are removed before anything
   reads the message, including when they are said as words ("two two one …"). The AI copy is
   redacted in the browser before it is sent.
+- **And again on the server, which is what counts.** A browser can be changed, or be an old copy,
+  so the server never passes on what it was sent as it came. `server/privateDetails.ts` rebuilds
+  every text bound for the understanding model with the browser's own removal rules (the same
+  functions, through `features/privacy/removal.js`): the message, Assisa's last lines, the details
+  she has and the story so far. A BVN, NIN, card number, PIN, OTP, card security code or password is
+  taken out; a long number becomes "[number]"; phone, account, email, address and reference are
+  sent only as "(given)", on any form; anything else a browser adds is left out. A careful browser's
+  message goes on unchanged. Tests: `tests/server/understandPrivacy.test.ts` (raw details posted
+  straight to the route, and what then leaves for the model), `tests/privacy/serverRemoval.test.ts`.
 - **The AI sees as little as possible.** Long numbers in the message become "[number]" (Assisa's
   rules read them on the laptop). Phone, account, email, address and reference are sent only as
   "(given)"; the name and the complaint details are sent so it can follow the conversation.
@@ -490,9 +501,16 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
   continue without it."
 - **Nothing personal is cached.** Voice lines saved on the laptop never contain any part of the
   customer's name or details (`features/voice/keepable.ts`).
+- **What is sent to be spoken.** The lines Assisa says go to the voice service as text. They carry
+  an account or phone number only as its last four digits and never the home address
+  (`tests/voice/spokenDetails.test.ts` runs a whole conversation and checks every line). They do
+  carry the customer's name, the amount and day, a transaction reference, and an email the customer
+  said aloud, spelled back once (above).
 - **Still to decide with the bank:** listening sends the raw audio to OpenAI before any redaction,
-  so a number said aloud reaches the speech service. A pilot needs a bank-approved speech service,
-  or on-device listening (private listening, Whisper), before real customers.
+  so a number said aloud reaches the speech service: sound can't be redacted. A pilot needs a
+  bank-approved speech service, or on-device listening (private listening, Whisper), before real
+  customers. The understanding model is also sent the customer's name, an email or address in the
+  message it is reading, and the customer's own account of what happened.
 
 Tests: `npm test --workspace=@assisa/staff-app` runs the conversation scenarios, including the
 full conversation from the live test end to end (`tests/assistant/endtoend.test.ts`). All tests live
