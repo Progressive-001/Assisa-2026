@@ -31,7 +31,7 @@ import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice, PIDGIN_STYLE } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
 import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/voice/codecs.ts'
-import { bankPrivacy, DEMO_OFF, guestDemoOpen, privacyFromEnv } from './bankPrivacy.ts'
+import { bankPrivacy, DEMO_OFF, guestDemoOpen, ON_DEVICE, privacyFromEnv } from './bankPrivacy.ts'
 
 // The app's voice server: speaking (OpenAI or Google Gemini) and listening (OpenAI).
 // API keys stay here, on the server side; the browser only ever calls these endpoints:
@@ -46,6 +46,7 @@ import { bankPrivacy, DEMO_OFF, guestDemoOpen, privacyFromEnv } from './bankPriv
 //                           16-bit PCM, or smaller for slow connections: see codecs.ts)
 //   GET  /api/tts?…         the same for a fixed line (nothing personal), which the CDN may cache
 //   POST /api/stt           WAV audio (16 kHz mono), or μ-law audio on a slow line → { text }
+//                           (refused in Bank Privacy Mode: the recording isn't even read)
 //   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
 //   /api/requests…          the staff console's saved requests and their history (see requests.ts)
 //   /api/cases…             Assisa looks into a complaint, and staff approve or decline (see cases.ts)
@@ -876,6 +877,15 @@ export function apiHandler(keys: VoiceKeys) {
           console.info(`[guest] ${service} limit reached`)
           return json(res, 429, { error: 'Guest limit reached', status: 429, detail: 'Guest limit reached' })
         }
+      }
+      // Bank Privacy Mode (bankPrivacy.ts): this is the bank's own session, on a deployment where a
+      // customer's words and details stay on the device and this server.
+      const privacy = bankPrivacy(keys) && !guest
+      // Listening happens on the device. A recording sent here all the same is not read, and not
+      // passed on to anyone.
+      if (privacy && url === '/api/stt') {
+        req.resume()
+        return json(res, 403, { error: 'Bank Privacy Mode: listening happens on the device', status: 403, detail: ON_DEVICE })
       }
       // A guest's paid calls are added to their demo's cost (numbers only; see costs.ts).
       const guestDemo = guest ? req.headers['x-assisa-demo'] : undefined

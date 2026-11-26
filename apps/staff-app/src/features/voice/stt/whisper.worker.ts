@@ -1,13 +1,27 @@
 // Private listening: Whisper runs in a background thread on this laptop, so the audio never
 // leaves it. With a usable graphics card it is several times faster; otherwise it runs on the
 // processor. The English "base" model downloads once and is then cached.
-import { pipeline } from '@huggingface/transformers'
+//
+// Where the model comes from:
+//  · chosen by staff on a laptop ("Private listening"): downloaded once from Hugging Face, and the
+//    WebAssembly it runs on from a public CDN, as before;
+//  · in Bank Privacy Mode (`own`): only from this app's own server, under /models/. Nothing is asked
+//    of any other server. The files are put there once by the owner (`npm run listen:model`; see the
+//    README, "Bank Privacy Mode"). Until they are, this says so and listening stays off: the
+//    customer types or taps.
+import { env, pipeline } from '@huggingface/transformers'
 import { probeGpu } from '../gpu'
 
 const MODEL = 'Xenova/whisper-base.en'
+/** Where our own server keeps the model, and the WebAssembly it runs on (public/models). */
+const OWN = '/models/'
+const OWN_MODEL = `${OWN}${MODEL}/`
+const OWN_RUNTIME = `${OWN}ort/`
+/** What the page is told when the files aren't on our own server yet. */
+const NOT_INSTALLED = 'the listening model is not on this server yet'
 
 type Device = 'webgpu' | 'wasm'
-type In = { type: 'load' } | { type: 'transcribe'; id: number; audio: Float32Array }
+type In = { type: 'load'; own?: boolean } | { type: 'transcribe'; id: number; audio: Float32Array }
 type Transcriber = (audio: Float32Array, options?: Record<string, unknown>) => Promise<{ text: string } | { text: string }[]>
 
 const post = (msg: unknown) => (self as unknown as Worker).postMessage(msg)
@@ -31,9 +45,42 @@ const progress_callback = (p: { status: string; file?: string; loaded?: number; 
 const create = (device: Device) =>
   pipeline('automatic-speech-recognition', MODEL, { dtype: device === 'webgpu' ? 'fp32' : 'q8', device, progress_callback }) as unknown as Promise<Transcriber>
 
-function load() {
+/** Is this file really on our own server? A missing file can come back as the app's own page. */
+async function onOurServer(path: string, json = false): Promise<boolean> {
+  try {
+    const res = await fetch(path, { method: json ? 'GET' : 'HEAD', cache: 'no-store' })
+    if (!res.ok || (res.headers.get('Content-Type') ?? '').includes('text/html')) return false
+    if (json) JSON.parse(await res.text())
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Point the runtime at our own server only, and say which form of the model is there: the small
+ *  one (always needed), and the larger one a graphics card uses (optional). Checked before anything
+ *  is loaded, so a missing file is never kept in the browser's cache as if it were the model. */
+async function useOwnServer(): Promise<{ gpu: boolean }> {
+  const [config, encoder, decoder, runtime] = await Promise.all([
+    onOurServer(`${OWN_MODEL}config.json`, true),
+    onOurServer(`${OWN_MODEL}onnx/encoder_model_quantized.onnx`),
+    onOurServer(`${OWN_MODEL}onnx/decoder_model_merged_quantized.onnx`),
+    onOurServer(`${OWN_RUNTIME}ort-wasm-simd-threaded.jsep.wasm`),
+  ])
+  if (!config || !encoder || !decoder || !runtime) throw new Error(NOT_INSTALLED)
+  env.allowRemoteModels = false
+  env.allowLocalModels = true
+  env.localModelPath = OWN
+  const onnx = env.backends.onnx as { wasm?: { wasmPaths?: string } }
+  if (onnx.wasm) onnx.wasm.wasmPaths = OWN_RUNTIME
+  const [bigEncoder, bigDecoder] = await Promise.all([onOurServer(`${OWN_MODEL}onnx/encoder_model.onnx`), onOurServer(`${OWN_MODEL}onnx/decoder_model_merged.onnx`)])
+  return { gpu: bigEncoder && bigDecoder }
+}
+
+function load(own = false) {
   model ??= (async () => {
-    const device: Device = (await probeGpu()) ? 'webgpu' : 'wasm'
+    const ours = own ? await useOwnServer() : undefined
+    const device: Device = (!ours || ours.gpu) && (await probeGpu()) ? 'webgpu' : 'wasm'
     try {
       return await create(device)
     } catch (error) {
@@ -51,7 +98,7 @@ self.addEventListener('message', (event: MessageEvent<In>) => {
   const msg = event.data
   queue = queue.then(async () => {
     try {
-      const asr = await load()
+      const asr = await load(msg.type === 'load' && msg.own)
       if (msg.type === 'load') {
         post({ type: 'ready' })
         return

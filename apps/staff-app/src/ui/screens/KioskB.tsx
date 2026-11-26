@@ -28,7 +28,7 @@ import { useReadAloud, type ReadScreen } from '../../features/kiosk/useReadAloud
 import { linesFor, type Language } from '../../features/language/lines'
 import { soundAllowed } from '../../features/voice/tts/player'
 import { useVoiceSettings } from '../../features/voice/settings'
-import { canListen } from '../../features/voice/useVoice'
+import { voiceOffered } from '../../features/voice/useVoice'
 import { useDialogFocus } from '../../lib/dialogFocus'
 import { formatTime } from '../../lib/format'
 import type { AssistedRequest, Workflow } from '../../types'
@@ -420,7 +420,9 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     if (choices.length > 1) setForm(undefined)
   }
   /** The conversation: speaking from the start (typing is always there), or typing if the tablet
-   *  can't listen. With one staff member on duty, the form goes to them. */
+   *  can't listen, or can't follow the customer's language where listening stays on the device
+   *  (Nigerian Pidgin in Bank Privacy Mode: voiceOffered). With one staff member on duty, the form
+   *  goes to them. */
   const begin = useCallback(
     (f: Workflow) => {
       const only = staffList.length === 1 ? staffList[0].name : undefined
@@ -428,7 +430,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       // turn, and the demo offers that person's answer to tap (DetailStrip): the visitor watches
       // the form fill in, one question and one tap at a time, which is the thing worth showing. A
       // form that arrives already full shows nothing being filled in.
-      const made = startKiosk({ formId: f.id, language: lang, choice: canListen ? 'voice-or-text' : 'text-touch', staff: only, met: true })
+      const made = startKiosk({ formId: f.id, language: lang, choice: voiceOffered(lang) ? 'voice-or-text' : 'text-touch', staff: only, met: true })
       if (made) setId(made)
     },
     [staffList, startKiosk, lang, demo, scenario, setValue],
@@ -545,7 +547,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   // Assisa reads each turn aloud (never the welcome, but the demo's), and listens for an answer said aloud.
   const hello = `${T.kioskGood({ partOfDay: partOfDay() })} ${T.kioskIAm}`
   // The demo's welcome, in the language she is saying it in.
-  const sayIt = canListen ? T.kioskSayIt : ''
+  const sayIt = voiceOffered(lang) ? T.kioskSayIt : ''
   const assigned = request?.assignedTo
   // The last screen says she looked into it, and shows a ticket, only where that can be true: with a
   // bank's own systems connected. Otherwise the form is with the staff, under its own reference.

@@ -21,6 +21,9 @@ import { cutInOn } from '../../features/voice/cutIn'
 import { pointAt, type PointAt } from '../../features/assistant/pointAt'
 import PointTag from '../atoms/PointTag'
 import { heardAgain, noMisses, onMiss, type Miss } from '../../features/voice/missed'
+import { mustStayOnDevice } from '../../features/privacy/bankMode'
+import { useStoreValue } from '../../features/voice/modelStatus'
+import { whisperStatus } from '../../features/voice/stt/whisperClient'
 import { restDue } from '../../features/voice/rest'
 import { troubleSaid } from '../../features/voice/trouble'
 import { outboxDue, type Outbox } from '../../features/guest/outbox'
@@ -132,8 +135,11 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const selfPlaying = isSelfPlaying()
   const micDownRef = useRef(false)
   micDownRef.current = micDown || micBlocked
+  /** The microphone is down only because on-device listening wasn't ready (Bank Privacy Mode). */
+  const downOnDevice = useRef(false)
   const tryMicAgain = () => {
     micDownRef.current = false
+    downOnDevice.current = false
     setMicDown(false)
   }
   const voiceSettings = useVoiceSettings()
@@ -373,6 +379,16 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     if (!alive.current || lockedRef.current || mutedRef.current || restingRef.current || r.pending || !micAllowed(r.phase)) return
     const { next, action } = onMiss(misses.current, kind)
     misses.current = next
+    // Where listening has to stay on the device (Bank Privacy Mode) and the device can't listen just
+    // now (its model is still getting ready, isn't there, is too slow, or doesn't know the
+    // language): the microphone counts as down, so the screen says to type and never "just talk",
+    // and she stops opening it by herself. It comes back by itself when the model is ready (below),
+    // or with a tap on the microphone.
+    if (kind === 'cannot' && mustStayOnDevice()) {
+      micDownRef.current = true
+      downOnDevice.current = true
+      setMicDown(true)
+    }
     if (action === 'nothing') return
     if (action === 'listen') {
       if (!revealing.current && !voice.earsOpen()) listenNow()
@@ -463,8 +479,20 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
       if (!alive.current || lockedRef.current || mutedRef.current || restingRef.current || revealing.current || r.pending || r.chat.length !== chatThen || !micAllowed(r.phase) || voice.earsOpen()) return
       listenNow()
     }
-    voice.listen(heard, listeningHint(latest.current), onQuiet, { onMissed: missed, sure })
+    voice.listen(heard, { ...listeningHint(latest.current), language: latest.current.language }, onQuiet, { onMissed: missed, sure })
   }
+  // On-device listening has just become ready, and the microphone was down only for want of it:
+  // she listens again, without a word and without a tap.
+  const deviceListening = useStoreValue(whisperStatus).state
+  useEffect(() => {
+    if (deviceListening !== 'ready' || !downOnDevice.current) return
+    downOnDevice.current = false
+    micDownRef.current = false
+    setMicDown(false)
+    const r = latest.current
+    if (alive.current && !lockedRef.current && !revealing.current && !r.pending && listensBy(r) && micAllowed(r.phase) && !voice.earsOpen()) listenNow()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deviceListening])
   /** What Assisa says for a message: the message, then any choices to tap, said aloud. */
   const spokenText = (m: { id: number; text: string }) => `${m.text} ${choicesSaid(latest.current, m.id)}`.trim()
   const namesOf = (r: AssistedRequest) => (r.values.customerName?.value ? [r.values.customerName.value] : [])
@@ -497,7 +525,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
         // permission the moment one opens, and nothing in this walkthrough is going to be heard.
         if (selfPlaying) return
         if (lockedRef.current || mutedRef.current || restingRef.current || !soundRef.current || !listensBy(r) || !micAllowed(r.phase) || voice.earsOpen()) return
-        voice.listenAlong(heard, listeningHint(r), {
+        voice.listenAlong(heard, { ...listeningHint(r), language: r.language }, {
           talking: () => revealing.current,
           onCutIn: () => {
             if (revealing.current) pauseForVoice()

@@ -36,12 +36,16 @@ function getWorker() {
   return worker
 }
 
-/** Start downloading the listening model in the background (safe to call many times). */
-export function loadWhisper() {
-  const s = whisperStatus.get().state
-  if (s === 'loading' || s === 'ready') return
+/** Start getting the listening model ready in the background (safe to call many times).
+ *  `own`: only from this app's own server, never from anywhere else (Bank Privacy Mode: see
+ *  whisper.worker.ts). If its files aren't there, the status says so and stays an error: asking
+ *  again won't find them, so it isn't asked again in this visit. */
+export function loadWhisper(own = false) {
+  const s = whisperStatus.get()
+  if (s.state === 'loading' || s.state === 'ready') return
+  if (own && s.state === 'error') return
   whisperStatus.set({ state: 'loading', progress: 0 })
-  getWorker().postMessage({ type: 'load' })
+  getWorker().postMessage({ type: 'load', own })
 }
 
 export function transcribe(audio: Float32Array): Promise<string> {

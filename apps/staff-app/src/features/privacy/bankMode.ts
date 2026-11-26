@@ -20,10 +20,12 @@ export const setServerPrivacy = (next: Told | null) => {
   told = next
 }
 
-/** What the status answer says. Not said (an older server): no Bank Privacy Mode, and the demo open. */
-export function privacyFromStatus(status: unknown): Told {
-  const s = status as { privacy?: { bank?: unknown }; demo?: { open?: unknown } } | null
-  return { bank: s?.privacy?.bank === true, demoOpen: s?.demo?.open !== false }
+/** What the status answer says. Not said (an older server): no Bank Privacy Mode, and the demo
+ *  open. No answer at all (the server couldn't be reached): not known, which is null. */
+export function privacyFromStatus(status: unknown): Told | null {
+  if (!status || typeof status !== 'object') return null
+  const s = status as { privacy?: { bank?: unknown }; demo?: { open?: unknown } }
+  return { bank: s.privacy?.bank === true, demoOpen: s.demo?.open !== false }
 }
 
 /** Has the server been asked yet? Until it has, nothing may be sent out on a guess. */
@@ -31,6 +33,11 @@ export const privacyKnown = () => told !== null
 
 /** This session is in Bank Privacy Mode: a signed-in session, on a deployment that has it on. */
 export const bankPrivacyMode = () => !isGuest() && !!told?.bank
+
+/** What the browser could send out without the server in between (the browser's own speech
+ *  recognition, an online voice of the browser's) is held back for a signed-in session in Bank
+ *  Privacy Mode, and also while it isn't known: never on a guess. */
+export const mustStayOnDevice = () => !isGuest() && (told === null || told.bank)
 
 /** "Try the demo" may be used on this deployment (true until the server says otherwise). */
 export const guestDemoOpen = () => told?.demoOpen !== false

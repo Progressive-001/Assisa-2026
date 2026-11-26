@@ -2,7 +2,7 @@
 // says, only for a signed-in session, and never on a guess.
 import { afterEach, describe, expect, it } from 'vitest'
 import { setGuest } from '../../src/features/guest/guest'
-import { bankPrivacyMode, guestDemoOpen, privacyFromStatus, privacyKnown, setServerPrivacy } from '../../src/features/privacy/bankMode'
+import { bankPrivacyMode, guestDemoOpen, mustStayOnDevice, privacyFromStatus, privacyKnown, setServerPrivacy } from '../../src/features/privacy/bankMode'
 
 afterEach(() => {
   setServerPrivacy(null)
@@ -14,8 +14,25 @@ describe('Bank Privacy Mode, in the browser', () => {
     expect(privacyFromStatus({ privacy: { bank: true }, demo: { open: false } })).toEqual({ bank: true, demoOpen: false })
     expect(privacyFromStatus({ privacy: { bank: false }, demo: { open: true } })).toEqual({ bank: false, demoOpen: true })
     expect(privacyFromStatus({})).toEqual({ bank: false, demoOpen: true })
-    expect(privacyFromStatus(null)).toEqual({ bank: false, demoOpen: true })
-    expect(privacyFromStatus({ privacy: { bank: 'yes' } }).bank).toBe(false)
+    expect(privacyFromStatus({ privacy: { bank: 'yes' } })?.bank).toBe(false)
+  })
+
+  it('no answer from the server is "not known", never "off"', () => {
+    expect(privacyFromStatus(null)).toBeNull()
+    expect(privacyFromStatus(undefined)).toBeNull()
+  })
+
+  it('what the browser could send out by itself is held back until it is known', () => {
+    // A signed-in session, before the server has answered (or when it can't be reached).
+    expect(mustStayOnDevice()).toBe(true)
+    setServerPrivacy({ bank: false, demoOpen: true })
+    expect(mustStayOnDevice()).toBe(false)
+    setServerPrivacy({ bank: true, demoOpen: false })
+    expect(mustStayOnDevice()).toBe(true)
+    // A demo visitor is never held to it.
+    setServerPrivacy(null)
+    setGuest(true)
+    expect(mustStayOnDevice()).toBe(false)
   })
 
   it('is not known until the server has been asked', () => {

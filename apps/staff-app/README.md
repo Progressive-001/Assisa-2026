@@ -489,9 +489,36 @@ are never in it.
   visitor's form), and `/try` opens the sign-in instead. Turn it on only for an address no customer
   uses: with it on, a changed browser on the bank's tablet could call itself a guest.
 
+**Listening stays on the device.** `/api/stt` refuses a signed-in session's recording without
+reading it, so nothing can be passed on to a speech service. The browser listens with Whisper, on the
+tablet (`features/voice/stt/whisper.worker.ts`), and never with OpenAI or the browser's own speech
+service (in Chrome that one sends the recording to Google). Until the server has said whether the
+mode is on, a signed-in browser sends nothing on a guess.
+
+- **The model comes from this app's own server**, under `/models/`, and from nowhere else (outside
+  the mode, "Private listening" still downloads it from Hugging Face as before). It is not in the
+  repository. The owner puts it there once: `npm run listen:model` in `apps/staff-app`
+  (`scripts/fetch-listening-model.mjs`: it downloads the model from Hugging Face into
+  `public/models`, which git ignores, copies the WebAssembly it runs on from `node_modules`, and
+  prints the size; `-- --list` only lists the files; `-- --gpu` adds the larger form for tablets with
+  a usable graphics card). Then build the app with those files in place, or copy `public/models` to
+  `/models/` on the server that serves it. The pages must be served with the two cross-origin
+  isolation headers in `vite.config.ts`.
+- **Until it is there, nothing breaks.** The model is checked for before anything is loaded. If it is
+  missing, still loading, can't run on the tablet, or takes too long twice running (20 seconds plus
+  four times the answer's length), nothing listens: Assisa says once, aloud, "I can't hear you just
+  now. Please type your answer below", the turn line says the microphone is off, and the customer
+  types or taps. When the model becomes ready she listens again by herself; a tap on the microphone
+  tries again. Voice settings shows the state to staff.
+- **English only, and less sure of Nigerian names.** The model that fits on a tablet is small
+  (`whisper-base.en`). It hears Nigerian English less well than the cloud service did, and it does
+  not follow Nigerian Pidgin (`features/voice/stt/onDevice.ts`). So in Pidgin, in this mode, the
+  kiosk starts the conversation by typing and tapping, and no microphone is offered. Assisa still
+  speaks Pidgin and understands typed Pidgin.
+
 `/api/voice/status` says which way a deployment is set: `"privacy": { "bank": true }` and
 `"demo": { "open": false }`. Tests: `tests/server/bankPrivacy.test.ts` (requests posted straight at
-the routes), `tests/privacy/bankMode.test.ts`.
+the routes), `tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`.
 
 ## Privacy and evidence safeguards
 

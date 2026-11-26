@@ -18,12 +18,18 @@ import { isShipped } from './tts/shipped'
 import { newSpeaker, pausePlayback, resumePlayback, stopPlayback, voiceBusy } from './tts/player'
 import { canBrowserSpeak, freeVoiceBusy, pauseFreeVoice, resumeFreeVoice, speakFree, stopFreeVoice } from './tts/browserVoice'
 import type { VoiceSettings } from './types'
+import { mustStayOnDevice, privacyKnown } from '../privacy/bankMode'
+import { hearsOnDevice, onDeviceWaitMs, slowOnDevice, type SlowCount } from './stt/onDevice'
 
 // One hook for the assistant's voice and ears.
 // - Speaking: the chosen cloud voice (OpenAI or Gemini); if it can't speak (not set up, offline, no
 //   credit or allowance left), the other one if it can, else the free voice (the browser's own: in
 //   Edge, Microsoft's Nigerian voices). Only with no voice at all is a message shown as text alone.
 // - Listening: OpenAI (accurate), the browser's speech service, or Whisper (private, on this laptop).
+//   In Bank Privacy Mode (features/privacy/bankMode.ts): Whisper only, on the device. Never OpenAI,
+//   and never the browser's speech service (in Chrome it sends the recording to Google). While the
+//   model is getting ready, where it can't run, or when it is too slow, nothing listens and the chat
+//   is told (`cannot`), so she says so once and the customer types or taps.
 
 export const canSpeak = typeof window !== 'undefined' && typeof AudioContext !== 'undefined'
 export const canListen = canBrowserListen || canRecord
@@ -48,7 +54,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(r
 export type SpeakOptions = { keep?: boolean; names?: string[]; language?: 'en' | 'pcm' }
 
 /** What the customer is about to say: listening waits longer for spelled details and is primed for them. */
-export type ListenOptions = { expect: string; patient: boolean; names: string[]; topic?: 'complaint' | 'form' }
+/** `language`: the conversation's; listening on the device hears English only (stt/onDevice.ts). */
+export type ListenOptions = { expect: string; patient: boolean; names: string[]; topic?: 'complaint' | 'form'; language?: 'en' | 'pcm' }
 
 /** Listening while the assistant talks: `talking` says whether it still is; `onCutIn` runs when the customer starts speaking. */
 /** Listening while Assisa talks: is she talking, she was cut in on, it heard nothing usable. */
@@ -81,6 +88,36 @@ const cloudWords = (hint?: ListenOptions) => async (audio: Float32Array) => {
     throw e
   }
 }
+
+/** Listening on the device (Whisper): the words for one recording. One that takes far too long is
+ *  given up on (the customer is told their words were lost, and asked again); two running, and the
+ *  device is too slow to hold a conversation by voice: nothing listens for the rest of the visit,
+ *  and the customer types or taps. */
+let slow: SlowCount = { inARow: 0, tooSlow: false }
+const deviceWords = async (audio: Float32Array) => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('listening on the device took too long')), onDeviceWaitMs(audio.length))
+  })
+  try {
+    const words = await Promise.race([transcribe(audio), late])
+    slow = slowOnDevice(slow, false)
+    return words
+  } catch (e) {
+    slow = slowOnDevice(slow, true)
+    throw e
+  } finally {
+    clearTimeout(timer)
+  }
+}
+/** Can the device itself listen right now, in this language? */
+const deviceReady = (language?: string) => hearsOnDevice(language) && !slow.tooSlow && whisperStatus.get().state === 'ready'
+
+/** Would a customer be heard by voice here, in this language? Not where listening has to stay on the
+ *  device and the device's listening doesn't know the language (Nigerian Pidgin): there the
+ *  conversation is by typing and tapping from the start, rather than offer a microphone that can't
+ *  follow them. */
+export const voiceOffered = (language?: string) => canListen && (!mustStayOnDevice() || hearsOnDevice(language))
 
 /** What the customer said, and what listening knew about who said it (only for recorded listening). */
 export type OnHeard = (text: string, heard?: Heard) => void
@@ -126,6 +163,8 @@ export function useVoice() {
   const [me] = useState(newSpeaker)
   const pendingDone = useRef<(() => void) | null>(null) // the current speech's "finished" callback
   const stopEars = useRef<(() => void) | null>(null)
+  /** A listen that is waiting to learn whether this is Bank Privacy Mode (0: none is). */
+  const askedToListen = useRef(0)
   /** The microphone opened to let the customer cut in while Assisa talks (listenAlong). */
   const alongEars = useRef<(() => void) | null>(null)
 
@@ -255,7 +294,10 @@ export function useVoice() {
     prepareSpeech(settings.provider, speakable(text), styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []), options.language === 'pcm' ? 'pcm' : '')
   }, [])
 
-  const stop = useCallback(() => stopEars.current?.(), [])
+  const stop = useCallback(() => {
+    askedToListen.current = 0
+    stopEars.current?.()
+  }, [])
 
   /** Listen with the browser's speech service (also the stand-in when OpenAI listening is unavailable).
    *  The browser closes it by itself after a few quiet seconds. `onQuiet`: nobody spoke before it
@@ -388,10 +430,12 @@ export function useVoice() {
   const recordedListening = useCallback((hint?: ListenOptions) => {
     const settings = getVoiceSettings()
     if (!canRecord) return null
+    // Bank Privacy Mode (or not known yet): on the device, or not at all.
+    if (mustStayOnDevice()) return deviceReady(hint?.language) ? deviceWords : null
     if (settings.listen === 'openai') {
       return voiceState.get().configured?.openai && !openaiListenResting() ? cloudWords(hint) : null
     }
-    if (settings.listen === 'whisper') return whisperStatus.get().state === 'ready' ? transcribe : null
+    if (settings.listen === 'whisper') return deviceReady() ? deviceWords : null
     return null
   }, [])
 
@@ -444,7 +488,28 @@ export function useVoice() {
       stopEars.current?.()
       setError(null)
       setInterim('')
+      // Not known yet whether this is Bank Privacy Mode (the server hasn't answered): ask first.
+      // Nothing is sent anywhere on a guess. If it can't be reached, listening stays on the device.
+      if (!privacyKnown() && voiceState.get().configured === null) {
+        const asked = ++askedToListen.current
+        void probeVoice().then(() => {
+          if (askedToListen.current !== asked || stopEars.current) return
+          askedToListen.current = 0
+          listenRef.current?.(onFinal, hint, onQuiet, more)
+        })
+        return
+      }
       const settings = getVoiceSettings()
+
+      // Bank Privacy Mode: on the device only. Never OpenAI, never the browser's speech service.
+      if (mustStayOnDevice()) {
+        if (canRecord && deviceReady(hint?.language)) return listenRecorded(onFinal, deviceWords, undefined, { patient: !!hint?.patient, onQuiet, ...more })
+        // Getting ready, not on this server yet, no microphone, too slow, or a language it doesn't
+        // know: nothing listens. Said aloud, once (missed.ts), and the customer types or taps.
+        if (hearsOnDevice(hint?.language) && !slow.tooSlow) loadWhisper(true)
+        more.onMissed?.('cannot')
+        return
+      }
 
       if (settings.listen === 'openai') {
         if (voiceState.get().configured?.openai && canRecord && !openaiListenResting()) {
@@ -466,7 +531,7 @@ export function useVoice() {
 
       // Private listening with Whisper.
       const status = whisperStatus.get()
-      if (status.state !== 'ready') {
+      if (status.state !== 'ready' || slow.tooSlow) {
         loadWhisper()
         setError(
           status.state === 'loading'
@@ -478,10 +543,12 @@ export function useVoice() {
         more.onMissed?.('cannot')
         return
       }
-      listenRecorded(onFinal, transcribe, undefined, { patient: !!hint?.patient, onQuiet, ...more })
+      listenRecorded(onFinal, deviceWords, undefined, { patient: !!hint?.patient, onQuiet, ...more })
     },
     [hush, listenBrowser, listenRecorded],
   )
+  const listenRef = useRef<typeof listen | null>(null)
+  listenRef.current = listen
 
   // Stop everything when the screen goes away.
   useEffect(
@@ -502,7 +569,11 @@ export function useVoice() {
 export function useVoicePreload() {
   const settings = useVoiceSettings()
   useEffect(() => {
-    void probeVoice()
-    if (settings.listen === 'whisper') loadWhisper()
+    // Bank Privacy Mode: listening is on the device whatever was chosen, so its model is made ready
+    // now (from this app's own server), not when the first customer speaks.
+    void probeVoice().then(() => {
+      if (mustStayOnDevice()) loadWhisper(true)
+      else if (settings.listen === 'whisper') loadWhisper()
+    })
   }, [settings.listen])
 }

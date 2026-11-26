@@ -146,6 +146,26 @@ describe('a bank’s own deployment (staff accounts): the demo is switched off',
     expect(calls).toHaveLength(1)
   })
 
+  it('listening: a recording posted by a signed-in session is refused, and is not passed on to anyone', async () => {
+    const recording = new Uint8Array(64000) // two seconds of "speech"
+    for (const who of [await signIn(base), await signIn(base, true)]) {
+      const res = await realFetch(`${base}/api/stt?expect=name&names=Oyerinde`, { method: 'POST', headers: { 'Content-Type': 'audio/wav', ...outside, ...who }, body: recording })
+      expect(res.status).toBe(403)
+      expect(await res.json()).toMatchObject({ detail: 'on-device' })
+    }
+    // Calling itself a guest doesn't open it either: the session wins (and the demo is off).
+    const res = await realFetch(`${open}/api/stt`, { method: 'POST', headers: { 'Content-Type': 'audio/wav', ...outside, ...GUEST, ...(await signIn(open)) }, body: recording })
+    expect(res.status).toBe(403)
+    expect(calls).toEqual([])
+  })
+
+  it('listening: with BANK_PRIVACY=off the same recording is transcribed, as before', async () => {
+    const off = await serve({ ...keysFromEnv({ ...SET_UP, BANK_PRIVACY: 'off' }), staff: await accounts() })
+    const res = await realFetch(`${off}/api/stt`, { method: 'POST', headers: { 'Content-Type': 'audio/wav', ...outside, ...(await signIn(off)) }, body: new Uint8Array(64000) })
+    expect(res.status).toBe(200)
+    expect(calls.map((c) => c.url)).toEqual(['https://api.openai.com/v1/audio/transcriptions'])
+  })
+
   it('a signed-in session is never a guest: the guest marker changes nothing', async () => {
     const cookie = await signIn(open)
     // With the demo open, a guest would be given the Gemini voice. This is the bank's own session.
