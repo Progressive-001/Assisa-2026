@@ -323,7 +323,8 @@ describe('saved requests in Upstash', () => {
     const entry = { at: 5, requestId: r.id, branch: r.branch, actor: { id: 'aj', name: 'A. Johnson' }, action: 'created' as const, status: { to: 'draft' } }
     await store().put(r, entry)
     expect(fake.calls[0].path).toBe('/multi-exec')
-    expect(fake.calls[0].commands.map((c) => c[0])).toEqual(['SET', 'ZADD', 'RPUSH'])
+    // The request, its place in the index, its history line, and when the request and its history go.
+    expect(fake.calls[0].commands.map((c) => c[0])).toEqual(['SET', 'ZADD', 'RPUSH', 'PEXPIREAT', 'PEXPIREAT'])
     expect(JSON.parse(fake.strings.get(requestKey(r.id))!)).toEqual(r)
     expect(fake.zsets.get(INDEX_KEY)?.get(r.id)).toBe(r.createdAt)
     expect(fake.lists.get(auditKey(r.id))?.map((e) => JSON.parse(e))).toEqual([entry])

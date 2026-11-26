@@ -45,6 +45,10 @@
 //   · the ID check is recorded only by POST …/identity. A save can't mark anyone verified, change the
 //     check's reference, or say who did it; a new request always starts "not checked".
 //
+// Nothing is kept for ever: a request and its history go REQUEST_RETENTION_DAYS after the last thing
+// recorded in its history (requestStore.ts). The history holds who did what and the NAMES of what
+// changed, never a customer's details, and goes with the request.
+//
 // No lost updates: every write goes through requestWrites.ts (saved only if nobody else saved in
 // between, else redone on top of theirs), and each saved request carries its revision (`rev`).
 
@@ -61,6 +65,18 @@ import { update, type Step } from './requestWrites.ts'
 
 export const MAX_BODY = 512 * 1024 // a long conversation is well under this
 const MAX_LIST = 500
+
+/** When this copy of the server last asked the storage to tidy up after requests whose time came. */
+const sweptAt = new WeakMap<RequestStore, number>()
+const SWEEP_AFTER_MS = 10 * 60_000
+/** Tidy up after requests whose retention period has ended (requestStore.ts), now and then, as the
+ *  console is used. The requests themselves are gone when their time comes, whether or not this
+ *  runs; a failure here never stops the console. */
+async function tidy(store: RequestStore, now = Date.now()) {
+  if (now - (sweptAt.get(store) ?? 0) < SWEEP_AFTER_MS) return
+  sweptAt.set(store, now)
+  await store.sweep().catch((e: unknown) => console.error(`[requests] sweep failed: ${e instanceof Error ? e.message : String(e)}`))
+}
 
 /** The staff member making the call: who they are, their branch, and what they may see. */
 export type Actor = { id: string; name: string; branch: string; access?: StaffRole }
@@ -459,6 +475,7 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
       if (method === 'GET') {
         // The kiosk never reads the branch's requests.
         if (access.kiosk) return json(res, 403, { error: KIOSK_ONLY })
+        await tidy(store)
         const all = await store.list(MAX_LIST)
         return json(res, 200, { requests: all.filter((r) => sees(r.branch)), storage: store.kind })
       }

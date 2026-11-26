@@ -404,7 +404,23 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
   JSON), `assisa:requests:index` (a sorted set by when each was started) and `assisa:requests:<id>:audit` (the history, a list that is only ever
   appended to). A request and its history line are written in one transaction. Without Upstash
   (a laptop, tests) they are kept in the server's memory, and the console says so ("Kept until the
-  server restarts"). Nothing expires on its own yet: the retention period is for the bank to set.
+  server restarts").
+- **How long they are kept** (`REQUEST_RETENTION_DAYS`, 90 days unless set; whole days, 1 to 3650;
+  there is no "for ever"). A request, its revision and its history are deleted that many days after
+  the last thing recorded in its history (a save, an ID check, a decision), so a complaint still
+  being worked on never disappears from under staff, and a finished one doesn't linger. Every save
+  puts that time on all three keys in the same step (`PEXPIREAT`), so Upstash drops them by itself
+  when it comes, whether or not anyone opens the console; in memory the same times are kept and
+  acted on. A discarded draft's history stays one more period, as the record that it was discarded,
+  then goes too. `sweep` (run now and then as the request list is opened, once an hour at most
+  across every copy of the server) takes the IDs of requests that have gone out of the index, so no
+  list keeps a dangling entry, and on its first run puts a time on every request saved before there
+  was a period: one last changed longer ago than the period is deleted there and then. A period made
+  shorter applies to what is stored at the next sweep; one made longer applies to requests saved
+  from then on. 90 days is a starting point for the bank to change: long enough for a complaint to
+  be settled, disputed and looked at again, short enough that Assisa never becomes where customers'
+  details pile up (the bank's own complaints system keeps the record it must). Tests:
+  `tests/server/retention.test.ts`.
 - **The history names, never values.** Each line says when, which staff member's console saved it,
   what happened (started, changed, discarded) and the NAMES of what changed (`values.amount`,
   `chat`…), with the status before and after. Never what a detail was changed to.
