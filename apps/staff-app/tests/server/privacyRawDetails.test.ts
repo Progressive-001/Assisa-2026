@@ -8,7 +8,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { hashPassword } from '../../server/staffAccounts.ts'
 import { staffAuthFromEnv } from '../../server/staffAuth.ts'
 import { apiHandler, keysFromEnv, type VoiceKeys } from '../../server/voiceProxy.ts'
-import { linesFor } from '../../src/features/language/lines'
+import { EN } from '../../src/features/language/lines/en.ts'
+import { PCM } from '../../src/features/language/lines/pcm.ts'
 
 const realFetch = globalThis.fetch
 const outside = { 'X-Forwarded-For': '203.0.113.7' }
@@ -91,7 +92,7 @@ const signIn = async (base: string, kiosk = false) => {
   expect(res.status).toBe(200)
   return { Cookie: String(res.headers.get('set-cookie')).split(';')[0] }
 }
-const post = (base: string, path: string, headers: Record<string, string>, body: BodyInit, type = 'application/json') =>
+const post = (base: string, path: string, headers: Record<string, string>, body: Uint8Array<ArrayBuffer> | string, type = 'application/json') =>
   realFetch(`${base}${path}`, { method: 'POST', headers: { 'Content-Type': type, ...outside, ...headers }, body })
 const tts = (base: string, headers: Record<string, string>, fields: Record<string, string>) => post(base, '/api/tts', headers, JSON.stringify({ provider: 'openai', voice: 'marin', ...fields }))
 const understandBody = (text: string) =>
@@ -128,7 +129,8 @@ describe('Bank Privacy Mode: raw personal details posted at every route', () => 
     const lines = [RAW, ...ALL.map((d) => `Thank you. I’ve noted ${d}.`), ...ALL]
     for (const who of sessions) {
       for (const text of lines) {
-        for (const fields of [{ text }, { text, provider: 'gemini', voice: 'Sulafat' }, { text, language: 'pcm' }]) {
+        const asks: Record<string, string>[] = [{ text }, { text, provider: 'gemini', voice: 'Sulafat' }, { text, language: 'pcm' }]
+        for (const fields of asks) {
           const res = await tts(base, who, fields)
           expect(res.status, text).toBe(403)
         }
@@ -149,7 +151,7 @@ describe('Bank Privacy Mode: raw personal details posted at every route', () => 
   it('her new conversational lines and the staff-read line are said, with only their own words sent', async () => {
     const who = sessions[1]
     for (const language of ['en', 'pcm'] as const) {
-      const L = linesFor(language)
+      const L = language === 'pcm' ? PCM : EN
       const own = [...L.natural.noted, ...L.natural.declined, ...L.natural.empathy, ...L.natural.understood, ...L.natural.clarify, ...L.natural.transition, ...Object.values(L.natural.fillers).flat(), L.staffReadsDetails]
       for (const text of own) {
         calls = []
