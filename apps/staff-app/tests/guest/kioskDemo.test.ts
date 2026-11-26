@@ -82,7 +82,9 @@ describe('the situation choice', () => {
     expect(askedDetail(atKiosk({ phase: 'name' }), s)?.label).toBe('Name')
     expect(answerFor(askedDetail(atKiosk({ phase: 'name' }), s)!)).toBe('My name is Kehinde Ogundeyi')
     expect(askedDetail(asking('phone'), s)?.value).toBe('0803 123 4567')
-    expect(askedDetail(asking('amount'), s)).toBeUndefined()
+    // The amount and the day are made up with the situation too, for when she asks them.
+    expect(askedDetail(asking('amount'), s)?.value).toBe('₦250,000')
+    expect(askedDetail(asking('channel'), s)).toBeUndefined()
     // Read aloud digit by digit.
     expect(oneByOne('0123 456')).toBe('0 1 2 3 4 5 6')
   })

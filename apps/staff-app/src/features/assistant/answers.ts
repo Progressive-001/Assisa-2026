@@ -42,9 +42,10 @@ function masked(def: FieldDef, value: string, full: string): string {
     return `${local.slice(0, keep)}${'•'.repeat(local.length - keep)}@${domain}`
   }
   if (def.kind === 'address') {
-    // The area and town, not the house and street.
-    const parts = value.split(',').map((p) => p.trim()).filter(Boolean)
-    return parts.length > 1 ? `•••, ${parts.slice(-2).join(', ')}` : '•••'
+    // The area and town, never the house and street: the first part is always behind the dots. (A
+    // two-part address, "12 Allen Avenue, Ikeja", used to be shown whole after them.)
+    const area = value.split(',').map((p) => p.trim()).filter(Boolean).slice(1).slice(-2)
+    return area.length ? `•••, ${area.join(', ')}` : '•••'
   }
   return full
 }

@@ -24,7 +24,8 @@ export default function KioskMenu({ lang, sound, sure, onLang, onHelp, onStartOv
   sound: boolean
   /** "Start over" has been tapped once: the row now asks for the second tap. */
   sure: boolean
-  /** Only the kiosk, not the demo: the visitor picks a language on the way in, the staff kiosk does not. */
+  /** Another language, at any point (the kiosk and its demo): only the ones Assisa speaks today,
+   *  never one that is still to come. Left out where there is no conversation to change. */
   onLang?: (lang: Language) => void
   /** Only where there is a staff member to get (a kiosk in a branch, not the demo). */
   onHelp?: () => void

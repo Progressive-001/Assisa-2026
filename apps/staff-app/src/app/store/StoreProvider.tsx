@@ -6,7 +6,7 @@ import { KEEP_ALIVE_MS, setKiosk } from '../../features/kiosk/kiosk'
 import { interpret, wantsAI } from '../../features/assistant/interpret'
 import { redact } from '../../features/assistant/understand'
 import { needsCheck } from '../../features/request/fields'
-import { addAudit, addMessages, applyIdentity, applyTurn, deskIdentity, resolveIdentity, withValue } from '../../features/request/requestOps'
+import { addAudit, addMessages, applyIdentity, applyTurn, deskIdentity, inLanguage, resolveIdentity, withValue } from '../../features/request/requestOps'
 import { takeOver } from '../../features/kiosk/desk'
 import { sendDuty } from '../../features/staff/duty'
 import { setAddress, viewAt, viewHere } from '../address'
@@ -415,11 +415,9 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
 
   const patch = useCallback<Store['patch']>(
     (id, change, audit) => update(id, (r) => {
-      let next = { ...r, ...change }
-      // Another language chosen before the customer has said anything: Assisa greets them in it.
-      if (change.language && change.language !== (r.language ?? 'en') && r.phase === 'greet' && !r.chat.some((m) => m.from === 'customer')) {
-        next = speaking(next.language, () => applyTurn({ ...next, chat: [] }, opening()))
-      }
+      // Another language chosen: from here on Assisa speaks it (a new greeting before the customer
+      // has said anything; the open question again, part-way through).
+      const next = inLanguage(r, { ...r, ...change })
       return audit ? addAudit(next, audit.actor ?? r.staffName, audit.action, audit.detail) : next
     }),
     [update],

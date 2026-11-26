@@ -1,9 +1,10 @@
 // Pure updates to a request. The store applies them; nothing here touches React.
 import { field, formOf } from '../../data/forms'
 import type { AssistedRequest, ChatMessage, FieldValue, IdentityState } from '../../types'
-import { afterIdentity, type Turn } from '../assistant/agent'
+import { afterIdentity, inNewLanguage, opening, type Turn } from '../assistant/agent'
 import { sourceLabel, withCorrection } from './fields'
 import { splitTitle } from '../language/names'
+import { speaking } from '../language/lines'
 
 let messageId = 1
 
@@ -149,4 +150,21 @@ export function applyTurn(r: AssistedRequest, turn: Turn): AssistedRequest {
   if (turn.nameConfirmed) next = addAudit(next, 'Assisa assistant', 'Name confirmed', nameTries(turn.nameConfirmed))
   next = { ...next, phase: turn.phase, asking: 'asking' in turn ? turn.asking ?? null : next.asking }
   return addMessages(next, 'assistant', turn.say, turn.readback)
+}
+
+/**
+ * A change to a conversation that changes its language (the kiosk's menu): what Assisa says next is
+ * in the language chosen, not only the labels around her. Before the customer has said anything she
+ * greets them again in it. Part-way through she says so in one line and asks the open question
+ * again in it (`inNewLanguage`), so the customer is never left with a question in the language they
+ * have just left. `next` is the conversation with the change applied; it comes back as it is when
+ * the language did not change.
+ */
+export function inLanguage(before: AssistedRequest, next: AssistedRequest): AssistedRequest {
+  if ((next.language ?? 'en') === (before.language ?? 'en')) return next
+  return speaking(next.language, () => {
+    if (before.phase === 'greet' && !before.chat.some((m) => m.from === 'customer')) return applyTurn({ ...next, chat: [] }, opening())
+    const turn = inNewLanguage(next)
+    return turn ? applyTurn(next, turn) : next
+  })
 }

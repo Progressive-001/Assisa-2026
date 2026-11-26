@@ -130,9 +130,10 @@ export function useReadAloud(screen: ReadScreen) {
     return () => {
       if (live()) quiet()
     }
-    // A new screen, or the sound turned on or off: read it again. Everything else is read live.
+    // A new screen, the sound turned on or off, or another language chosen: read it again (in the
+    // language chosen: she used to go on in the first one). Everything else is read live.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen.key, sound])
+  }, [screen.key, screen.lang, sound])
 
   return { lit, speaking, listening, hearing, quiet }
 }

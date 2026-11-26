@@ -100,7 +100,7 @@ const KioskReal = forwardRef<KioskHandle, KioskRealProps>(function KioskReal({ o
     <div ref={box} className="sk-scope">
       <DemoStore key={visit} onChange={changed} onReady={ready}>
         <KioskB
-          demo={{ onGetStarted: () => onDone?.() }}
+          demo={{ onGetStarted: () => onDone?.(), selfPlaying: true }}
           onNext={() => setVisit((n) => n + 1)}
           onLeave={() => setVisit((n) => n + 1)}
         />

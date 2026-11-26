@@ -29,7 +29,7 @@ describe('the kiosk conversation', () => {
     // Three messages, not five: a visitor is here for an answer, not a preamble.
     expect(r.chat.filter((m) => m.from === 'assistant').map((m) => m.text)).toEqual([
       'Just talk to me, and I’ll fill in your form.',
-      'Never share your PIN, password or OTP with me. The desk will check your ID afterwards.',
+      'Never tell me your PIN, password, OTP, BVN or NIN. The desk will check your ID.',
       'May I know your name, please?',
     ])
     expect(said(r)).not.toMatch(/Bello|next available/)
@@ -52,7 +52,7 @@ describe('the kiosk conversation', () => {
     const pidgin = speaking('pcm', () => kioskStart('text-touch', WORKFLOW, true).say)
     expect(pidgin).toEqual([
       'Just talk to me, I go fill your form.',
-      'No tell me your PIN, password or OTP at all. The staff for the desk go check your ID after.',
+      'No tell me your PIN, password, OTP, BVN or NIN at all. The staff for the desk go check your ID after.',
       'Please, wetin be your name?',
     ])
     expect(pidgin.join(' ')).not.toMatch(/\boya\b/i)
@@ -62,7 +62,7 @@ describe('the kiosk conversation', () => {
     const start = kioskStart('voice-or-text', WORKFLOW, true).say.join(' ')
     expect(start).toMatch(/^Just talk to me, and I’ll fill in your form\./)
     expect(start).not.toMatch(/I’m Assisa/)
-    expect(start).toMatch(/PIN, password or OTP/)
+    expect(start).toMatch(/PIN, password, OTP, BVN or NIN/)
   })
   it('no identity step after the name: the ID is checked at the desk', () => {
     let r = atKiosk()
