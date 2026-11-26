@@ -177,6 +177,22 @@ a.kb-tool {
   color: var(--cust-text);
 }
 
+/* Both demos are spent: said where Start would be, with when they are back and the one next step.
+   One sentence at reading size and the same lime button, so it reads as the screen's answer, not as
+   an error. */
+.kd-spent {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  max-width: 560px;
+}
+.kd-spent p {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--cust-text);
+}
+
 /* ── The situations: the amount large, then what happened ── */
 .kb-tiles.kd-sits {
   grid-template-columns: repeat(2, minmax(0, 1fr));

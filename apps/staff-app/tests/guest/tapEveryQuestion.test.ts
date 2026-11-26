@@ -55,8 +55,11 @@ describe('every question has a made-up answer to tap', () => {
   it('gives nothing to tap while she is still thinking, or when the question is not about them', () => {
     // Mid-turn: nothing to answer yet.
     expect(askedDetail({ ...at('ask', 'email'), pending: 'x' } as never, SCENARIOS[0])).toBeUndefined()
-    // A question about the transaction, not about the person: no made-up detail applies.
-    expect(askedDetail(at('ask', 'amount'), SCENARIOS[0])).toBeUndefined()
+    // A question with answers of its own to tap under it (where it happened): no made-up detail applies.
+    expect(askedDetail(at('ask', 'channel'), SCENARIOS[0])).toBeUndefined()
+    // How much and when are made up with the situation, for a visitor who is asked them (they typed
+    // their own sentence instead of tapping the situation's): tests/guest/nextAnswer.test.ts.
+    expect(askedDetail(at('ask', 'amount'), SCENARIOS[0])?.value).toBe(SCENARIOS[0].amount)
   })
 
   it('every made-up detail is invented, on an example domain', () => {

@@ -76,11 +76,24 @@ export function noteSpent(messages: number, now = Date.now()) {
 }
 
 /** The visitor asked to start again: their progress is gone, but the demos they already spent are
- *  not given back. (Starting over is not a second allowance.) */
+ *  not given back. (Starting over is not a second allowance.) Nor is the hour until they come back
+ *  started again: the time the screen gives for that (`demosBackAt`) stays true after a fresh start. */
 export function keepSpent(now = Date.now()) {
-  const spent = spentDemos(now)
-  if (spent.messages) write({ messages: spent.messages, at: now })
+  // Only read: a reset that is due happens here, and nothing else changes.
+  spentDemos(now)
 }
+
+/** When the spent demos are put back: `RESET_HOURS` after the last answer. 0 when nothing is spent. */
+export const demosBackAt = (spent: Spent): number => (spent.messages && spent.at ? spent.at + RESET_HOURS * 60 * 60 * 1000 : 0)
+
+/**
+ * What was spent outside the conversation on screen: what earlier visits spent (`before`, read when
+ * this conversation began), or more if another tab has spent since. Never this conversation's own
+ * answers: what is remembered (`remembered`) includes them as soon as they are noted, and the pill
+ * counts them from the conversation itself (`sentHere`). They used to be counted from both, so every
+ * answer cost two and "2 free demos" ended after about one.
+ */
+export const spentElsewhere = (before: number, remembered: number, sentHere: number): number => Math.max(0, before, remembered - sentHere)
 
 /** Watching it, so the pill redraws when another tab spends something too. */
 export function watchSpent(listener: () => void): () => void {

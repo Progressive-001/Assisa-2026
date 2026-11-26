@@ -16,7 +16,7 @@ import { display, needsCheck, withCorrection } from '../request/fields'
 import { formatDate } from '../../lib/format'
 import { isGuest } from '../guest/guest'
 import type { Heard } from '../voice/focus/turn'
-import { amountIn, complaintTypeIn, date, declines, digitWords, emailNumberWords, otherService, outcomeUnclear, redact, understand, type Understanding } from './understand'
+import { amountIn, complaintTypeIn, date, dayWithin, declines, digitWords, emailNumberWords, impossibleDate, otherService, outcomeUnclear, redact, understand, vagueDay, type Guess, type Understanding, type VagueDay } from './understand'
 import type { Interpretation } from './interpret'
 
 import { doubts, freeText, hedged, hint, isStall, LOST, nameFrom, norm, OPTION_WORDS, plainYes, present, toCustomer, UNSURE, parseAnswer, sayValue, spellEmail, wantsChange, yesNo, type Values, type ValueUpdate } from './answers'
@@ -43,6 +43,7 @@ import { blessingGiven, helloThere, kindWords, offTopic } from './offTopic'
 import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, sameName, spellOut, splitTitle, TITLES } from '../language/names'
 import { currentLanguage, LANGUAGES, lines, linesFor, speaking } from '../language/lines'
+import { removedKindly } from '../language/removed'
 
 /** A complaint Assisa looks into herself once confirmed (features/resolve): anything but "Something else". */
 const looksInto = (r: AssistedRequest) => isComplaint(formOf(r)) && !!r.values.complaintType?.value && r.values.complaintType.value !== 'Something else'
@@ -205,20 +206,55 @@ export function afterIdentity(state: IdentityState, values: Values, form: Workfl
 /** A message with nothing to do with the form: "that isn't related to the form", then the question
  *  Assisa was asking, again. From the third time, that the staff member is there to help. */
 function offTheForm(request: AssistedRequest, form: Workflow): Pick<Turn, 'say' | 'phase' | 'asking'> {
-  const times = request.chat.filter((m) => m.from === 'assistant' && m.text.startsWith(L.offTopic)).length
+  // (In any language: the customer may have changed it part-way.)
+  const times = request.chat.filter((m) => m.from === 'assistant' && LANGUAGES.some((l) => m.text.startsWith(linesFor(l).offTopic))).length
+  const help = request.channel === 'kiosk' ? L.kioskOffTopicStaff : L.offTopicStaff
+  return { say: [times >= 2 ? `${L.offTopic} ${help}` : L.offTopic, openQuestion(request, form)].filter(Boolean), phase: request.phase, asking: request.asking }
+}
+
+/** The question that is open now, as she would ask it again, in the conversation's language. Nothing
+ *  when it is not the customer's turn. */
+function openQuestion(request: AssistedRequest, form: Workflow): string {
   const asking = request.asking
   const def = asking && field(form, asking.key)
   const clash = asking?.clash && { key: asking.key, with: asking.clash }
-  const again =
+  return (
     request.phase === 'ask' && clash ? clashQuestion(L, request.values, clash)
+    : request.phase === 'ask' && def && asking.detail ? L.whichWriteIn({ label: def.label.toLowerCase() })
     : request.phase === 'ask' && def ? (asking.mode === 'check' && request.values[def.key] ? checkQuestion(def, request.values[def.key]) : (worded(def).question ?? L.whatIsThe({ label: def.label.toLowerCase() })))
     : request.phase === 'name' ? L.askName
     : request.phase === 'story' ? L.tellWhatHappened
     : request.phase === 'readback' ? L.isEverythingCorrect
     : request.phase === 'correct' ? L.whichToCorrect
     : ''
-  const help = request.channel === 'kiosk' ? L.kioskOffTopicStaff : L.offTopicStaff
-  return { say: [times >= 2 ? `${L.offTopic} ${help}` : L.offTopic, again].filter(Boolean), phase: request.phase, asking }
+  )
+}
+
+/**
+ * The customer changed the language part-way through (the kiosk's menu): from here on she speaks
+ * it. One short line saying so, then the question that is open, asked again in the language they
+ * chose — it was last asked in the one they are leaving. At the read-back she reads everything
+ * again: it is what they are about to confirm. Run inside `speaking(newLanguage, …)`.
+ * Nothing once the conversation is over (confirmed or closed): there is no question to ask again.
+ */
+export function inNewLanguage(request: AssistedRequest): Turn | undefined {
+  const form = formOf(request)
+  const keep = { phase: request.phase, asking: request.asking }
+  switch (request.phase) {
+    case 'confirmed':
+    case 'closed':
+      return undefined
+    case 'greet':
+      return { ...keep, say: [L.languageNow, L.chooseHow] }
+    case 'readback':
+      return { ...keep, say: [L.languageNow, ...readback(request.values, form).say], readback: true }
+    case 'other':
+      return { ...keep, say: [L.languageNow, isComplaint(form) ? L.haveComplaint : L.carryOnForm({ form: formTitle(form) })] }
+    case 'identity':
+      return { ...keep, say: [L.languageNow, L.identityConfirming] }
+    default:
+      return { ...keep, say: [L.languageNow, openQuestion(request, form)].filter(Boolean) }
+  }
 }
 
 /** A question as asked in the conversation's language: the complaint form's own questions have a
@@ -247,11 +283,14 @@ function checkQuestion(def: FieldDef, v: FieldValue) {
     return L.spellEmailCheck({ spelled: spellEmail(v.value) })
   }
   if (def.kind === 'date') return v.heard ? L.dateHeardCheck({ heard: v.heard, date: formatDate(v.value) }) : L.dateCheck({ date: formatDate(v.value) })
+  // An amount said in words, or in a short form that could be read two ways ("twelve five"): her
+  // reading beside their own words, "Do you mean ₦12,500?". (Digits said as digits need no echo.)
+  if (def.kind === 'money' && v.heard && v.heard.replace(/\D/g, '') !== v.value) return L.amountHeardCheck({ heard: v.heard, amount: display(def, v) })
   if (def.key === 'complaintType') return L.means[v.value] ? L.meansCheck({ means: L.means[v.value] }) : L.aboutCheck({ what: v.value.toLowerCase() })
   if (def.kind === 'choice') return L.choiceCheck({ value: v.value })
   if (def.spoken === 'masked') return L.endsInCheck({ label: def.label.toLowerCase(), digits: v.value.replace(/\D/g, '').slice(-4) })
   if (def.spoken === 'omit') return L.onScreenCheck({ label: def.label.toLowerCase() })
-  return L.valueCheck({ label: def.label.toLowerCase(), value: display(def, v) })
+  return L.valueCheck({ label: def.key === 'customerName' ? L.nameLabel : def.label.toLowerCase(), value: display(def, v) })
 }
 
 /** The next thing to ask, or the read-back once everything is there. */
@@ -473,12 +512,28 @@ function acknowledge(g: Understanding, values: Values) {
  *  checked with the customer before it counts. */
 function ruleEvidence(def: FieldDef, said: string, value: string): number {
   if (def.kind === 'date') return date(said)?.confidence ?? 1
+  // An amount that could be read two ways ("twelve five", "one million two") is asked about first.
+  if (def.kind === 'money') return amountIn(said, true)?.confidence ?? 1
   if (def.kind === 'email') return emailNumberWords(said) ? UNCONFIRMED : 1
   if (def.key === 'complaintType') {
     if (said.trim().replace(/[.!]+$/, '').toLowerCase() === value.toLowerCase()) return 1
     return complaintTypeIn(said)?.value === value ? 1 : UNCONFIRMED
   }
   return 1
+}
+
+/** "Which day last week was it?", in the conversation's language. */
+const whichDay = (period: VagueDay) => (period === 'last-week' ? L.dateWhichDayLastWeek : period === 'last-month' ? L.dateWhichDayLastMonth : L.dateWhichDay)
+
+/** The answer to "Which day last week was it?" (her last line, in any language): the day it names
+ *  within that week or month. Nothing if she asked something else, or the answer names its own date. */
+function dayAskedWithin(request: AssistedRequest, text: string): Guess | undefined {
+  const asked = request.chat.findLast((m) => m.from === 'assistant')?.text
+  if (!asked) return undefined
+  const period = (['last-week', 'last-month'] as const).find((p) =>
+    LANGUAGES.some((l) => asked === (p === 'last-week' ? linesFor(l).dateWhichDayLastWeek : linesFor(l).dateWhichDayLastMonth)),
+  )
+  return period && dayWithin(period, text)
 }
 
 /** What `redact` calls a PIN, an OTP, a card's security code or a password. */
@@ -695,7 +750,7 @@ function plainAmount(text: string) {
   const numberish = words.filter((w) => /^\d/.test(w) || NUMBER_WORDS.has(w)).length
   return words.length > 0 && numberish / words.length >= 0.6
 }
-const NUMBER_WORDS = new Set('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety and it is was'.split(' '))
+const NUMBER_WORDS = new Set('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety and it is was point half na'.split(' '))
 
 function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | undefined, how: How): Turn {
   const clean = redact(raw)
@@ -713,6 +768,11 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
   const pre = secret && !saidNeverNeeded(request) ? [L.secretNeverNeeded] : clean.kinds.some((k) => k !== SECRET_KIND) ? [L.sensitive] : []
   const t = norm(text)
   const turnNo = request.chat.length
+  // At the kiosk nobody is beside the customer: she never offers a staff member "to fill it in".
+  // What she can't read is left for the staff at the desk, who go through the form afterwards.
+  const kiosk = request.channel === 'kiosk'
+  const troubleTap = kiosk ? L.kioskTroubleTap : L.troubleTap
+  const staffAddsMissing = kiosk ? L.kioskStaffAddsMissing : L.staffAddsMissing
   // Everything below asks, checks and reads back the details of this request's own form.
   const form = formOf(request)
   const complaint = isComplaint(form)
@@ -816,7 +876,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
     const side = pickSide(L, request.values, form, clash, text, read?.values)
     if (!side) {
       const tries = (asking.tries ?? 0) + 1
-      const again = aiReply && tries < 3 ? replyThen(clashQuestion(L, request.values, clash)) : tries >= 2 ? L.troubleTap : L.clashAgain
+      const again = aiReply && tries < 3 ? replyThen(clashQuestion(L, request.values, clash)) : tries >= 2 ? troubleTap : L.clashAgain
       return { say: [...pre, again], phase: 'ask', asking: { ...asking, key: clash.key, clash: clash.with, tries } }
     }
     // Another answer named in full ("Transfer not received") or said plainly ("it never reached
@@ -893,7 +953,8 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
             ...base,
             narrative: story,
             values: [{ key: 'description', value: { value: story, source: 'customer', heard: text.trim().slice(0, 300) } }, ...guessed],
-            say: [...pre, L.nameButFirst({ story }), L.askName],
+            // (Said back in plain words where a secret was taken out of it, not with the record's marker.)
+            say: [...pre, L.nameButFirst({ story: removedKindly(story, L) }), L.askName],
             phase: 'name',
           }
         }
@@ -922,7 +983,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       // another service ("update my details").
       const fix = fixFor(undefined, false)
       const other = fix ? undefined : read ? read.other : otherService(text)
-      if (other) return { ...base, ...offerOther(other, request.values, form) }
+      if (other) return { ...base, ...offerOther(other, request.values, form, kiosk) }
       // Take out "my name is …" and the like first: only what's left can be their story.
       const stated = statedDetails(text, form)
       const story = read?.story ?? withoutStatements(text, stated)
@@ -990,19 +1051,22 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         if (!detail && (asking.tries ?? 0) < 1) return { ...base, say: [...pre, L.whichWriteInAgain({ label: def.label.toLowerCase() })], phase: 'ask', asking: { ...asking, tries: 1 } }
         const updates: ValueUpdate[] = detail ? [{ key: def.key, value: { value: `${asking.detail}: ${detail}`, source: 'customer', heard: text.trim().slice(0, 300) } }] : []
         const next = nextStep(merge(request.values, updates))
-        const said = detail ? L.notedWriteIn({ detail }) : L.staffWritesIn
+        const said = detail ? L.notedWriteIn({ detail }) : kiosk ? L.kioskStaffWritesIn : L.staffWritesIn
         return { ...base, values: updates, say: [...pre, said, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
       }
       // The answer to this question: the AI's checked value, or the rules' own reading (unless the
       // AI is sure the message is something else, like a correction or a story).
-      const fromAI = read?.values.get(def.key)
-      const whole = fromAI ?? (read && read.intent !== 'answer' && read.intent !== 'yes' && read.intent !== 'no' ? undefined : parseAnswer(def, text))
+      // She has just asked "Which day last week was it?": a bare "Tuesday" is last week's Tuesday,
+      // not the latest one (so nobody's reading of the word alone is used).
+      const within = def.kind === 'date' && asking.mode === 'ask' ? dayAskedWithin(request, text) : undefined
+      const fromAI = within ? undefined : read?.values.get(def.key)
+      const whole = within?.value ?? fromAI ?? (read && read.intent !== 'answer' && read.intent !== 'yes' && read.intent !== 'no' ? undefined : parseAnswer(def, text))
       // Corrections come first: the customer may be putting an earlier detail right, whatever was
       // asked. (If they answered this question too, details never given are noted with the answer.)
       const fix = fixFor(def.key, !whole)
       // Another service only when it isn't a correction.
       const other = fix ? undefined : read ? read.other : def.key === 'complaintType' ? otherService(text) : undefined
-      if (other) return { ...base, ...offerOther(other, request.values, form) }
+      if (other) return { ...base, ...offerOther(other, request.values, form, kiosk) }
       // With a correction in the message, only the part before it can answer this question:
       // "123 Main Street. Also, my phone number is wrong." → the address is "123 Main Street".
       // Only a real answer counts: talk about the mistake ("Oh, I think there's a mistake.") is not
@@ -1079,7 +1143,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         // "So I think it is something else" is a plain answer, even with the unclear part before it.
         // Asked once already: don't repeat the same question; offer the buttons and the staff member.
         if (def.key === 'complaintType' && outcomeUnclear(text) && !OPTION_WORDS['Something else'].test(t)) {
-          if (asking.tries) return { ...base, say: [...pre, L.troubleTap], phase: 'ask', asking: { ...asking, tries: asking.tries + 1 } }
+          if (asking.tries) return { ...base, say: [...pre, troubleTap], phase: 'ask', asking: { ...asking, tries: asking.tries + 1 } }
           return { ...base, say: [...pre, L.clarifyOutcome], phase: 'ask', asking: { ...asking, tries: 1 } }
         }
         if (def.key === 'complaintType' && outcomeUnclear(text)) {
@@ -1104,11 +1168,23 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           if (!complaint && def.required && asking.mode === 'ask' && /\b(?:don'?t|do not|dont|no)\s+(?:have|get|know)\b|\bhaven'?t got\b/.test(t)) {
             const skipped: ValueUpdate[] = [{ key: def.key, value: { value: '', source: 'customer', skipped: true, heard: text.trim().slice(0, 300) } }]
             const next = nextStep(merge(request.values, skipped))
-            return { ...base, values: skipped, say: [...pre, L.staffAddsMissing, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+            return { ...base, values: skipped, say: [...pre, staffAddsMissing, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+          }
+          if (def.kind === 'date' && tries <= 2) {
+            // A day the calendar doesn't have ("31 February"): said kindly, and asked again. It is
+            // never rolled over to the next real day (it used to become 3 March on the form).
+            const noSuchDay = impossibleDate(own)
+            if (noSuchDay) {
+              return { ...base, say: [...pre, `${L.dateNotReal({ heard: noSuchDay })} ${worded(def).simpler ?? worded(def).question ?? L.dateWhichDay}`], phase: 'ask', asking: { ...asking, tries } }
+            }
+            // "Last week", "last month", "a few days ago": a week or a month is not a day, and she
+            // does not choose one for them. She asks which day.
+            const vague = vagueDay(own)
+            if (vague) return { ...base, say: [...pre, whichDay(vague)], phase: 'ask', asking: { ...asking, tries } }
           }
           // "Not sure" / "I don't know" for a detail the form needs: help, don't pretend it was noted.
           if (UNSURE.test(t) && !aiReply) {
-            return { ...base, say: [...pre, L.thatsOkayUnsure({ question: worded(def).simpler ?? worded(def).question ?? '' }).replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
+            return { ...base, say: [...pre, L.thatsOkayUnsure({ question: worded(def).simpler ?? worded(def).question ?? '', kiosk }).replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
           }
           // Something off-script (a question, "why do you need that?", an aside): the AI's checked reply.
           if (aiReply && tries <= 3) return { ...base, say: [...pre, replyThen(worded(def).simpler ?? worded(def).question ?? '')], phase: 'ask', asking: { ...asking, tries } }
@@ -1123,18 +1199,27 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           if (tries > 2) {
             const skipped: ValueUpdate[] = [{ key: def.key, value: { value: '', source: 'customer', skipped: true, heard: text.trim().slice(0, 300) } }]
             const next = nextStep(merge(request.values, skipped))
-            return { ...base, values: skipped, say: [...pre, def.options ? L.troubleTap : L.staffAddsMissing, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+            // (At the kiosk the question's answers are no longer on the screen once she has moved
+            // on, so she doesn't say to tap one of them.)
+            return { ...base, values: skipped, say: [...pre, kiosk ? staffAddsMissing : def.options ? L.troubleTap : L.staffAddsMissing, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
           }
           const again =
             tries === 1 || lost
               ? `${lost ? L.putAnotherWay : L.didntGetThat} ${worded(def).simpler ?? worded(def).question ?? ''} ${worded(def).askFor ? '' : hint(def)}`
-              : def.options ? L.troubleTap : L.troubleType
+              : def.options ? troubleTap : kiosk ? L.kioskTroubleType : L.troubleType
           return { ...base, say: [...pre, again.replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
         }
-        const evidence = fromAI && direct === fromAI ? (read?.evidence.get(def.key) ?? UNCONFIRMED) : ruleEvidence(def, own, direct)
+        const evidence = within && direct === within.value ? within.confidence : fromAI && direct === fromAI ? (read?.evidence.get(def.key) ?? UNCONFIRMED) : ruleEvidence(def, own, direct)
         if (evidence < LOW_CONFIDENCE) {
-          // Only the AI reads it this way: ask the customer before it counts.
-          const v: FieldValue = { value: direct, source: 'ai-inferred', confidence: evidence, heard: read?.heard.get(def.key) ?? date(own)?.heard ?? own, at: 0 }
+          // Only the AI reads it this way, or the words could be read two ways: ask the customer
+          // before it counts, with their own words beside her reading of them.
+          const heard =
+            (within && direct === within.value ? within.heard : undefined) ??
+            (def.kind === 'money' ? amountIn(own, true)?.heard : undefined) ??
+            read?.heard.get(def.key) ??
+            date(own)?.heard ??
+            own
+          const v: FieldValue = { value: direct, source: 'ai-inferred', confidence: evidence, heard, at: 0 }
           return { ...base, values: [{ key: def.key, value: v }], say: [...pre, checkQuestion(def, v)], phase: 'ask', asking: { ...asking, mode: 'check', tries: 0 } }
         }
         // Written one letter to a box on the form, and too long for its boxes: ask for a shorter one
@@ -1153,7 +1238,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         updates.push({ key: def.key, value: { value: direct, source: 'customer', heard: own.trim().slice(0, 300) } })
         said =
           direct === 'Not sure' ? L.markNotKnown
-          : tooLong ? L.staffShortens
+          : tooLong ? (kiosk ? L.kioskStaffShortens : L.staffShortens)
           : echo(def, direct, turnNo, form)
       }
 
@@ -1214,7 +1299,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         return { ...base, say: [...pre, L.tellInOwnWords], phase: 'story' }
       }
       if (answer === 'no' || /that'?s all|nothing/.test(t)) {
-        return { ...base, say: [...pre, L.staffHelpsOther({ to: to(request.values) })], phase: 'closed' }
+        return { ...base, say: [...pre, (kiosk ? L.kioskStaffHelpsOther : L.staffHelpsOther)({ to: to(request.values) })], phase: 'closed' }
       }
       const carryOn = complaint ? L.haveComplaint : L.carryOnForm({ form: formTitle(form) })
       return { ...base, say: [...pre, aiReply ? replyThen(carryOn) : `${carryOn} ${L.sayYesOrNo}`], phase: 'other' }
@@ -1416,11 +1501,11 @@ export const awaitingCustomer = (phase: Phase) => ['greet', 'name', 'identity', 
 export const micAllowed = (phase: Phase) => awaitingCustomer(phase) && phase !== 'identity'
 
 /** The customer wants something this form doesn't cover: say so kindly, and offer to carry on. */
-function offerOther(label: string, values: Values, form: Workflow): Pick<Turn, 'say' | 'phase' | 'otherService' | 'asking'> {
+function offerOther(label: string, values: Values, form: Workflow, kiosk = false): Pick<Turn, 'say' | 'phase' | 'otherService' | 'asking'> {
   if (!isComplaint(form)) {
     return {
       say: [
-        L.otherForm({ what: label, to: to(values), form: formTitle(form) }),
+        L.otherForm({ what: label, to: to(values), form: formTitle(form), kiosk }),
         L.carryOnForm({ form: formTitle(form) }),
       ],
       phase: 'other',
@@ -1430,7 +1515,7 @@ function offerOther(label: string, values: Values, form: Workflow): Pick<Turn, '
   }
   return {
     say: [
-      L.otherComplaint({ what: label, to: to(values) }),
+      L.otherComplaint({ what: label, to: to(values), kiosk }),
       L.alsoComplaint,
     ],
     phase: 'other',

@@ -22,6 +22,9 @@ import { pointAt, type PointAt } from '../../features/assistant/pointAt'
 import PointTag from '../atoms/PointTag'
 import { heardAgain, noMisses, onMiss, type Miss } from '../../features/voice/missed'
 import { restDue } from '../../features/voice/rest'
+import { troubleSaid } from '../../features/voice/trouble'
+import { outboxDue, type Outbox } from '../../features/guest/outbox'
+import { removedKindly } from '../../features/language/removed'
 import { useStore } from '../../app/store'
 import type { AssistedRequest } from '../../types'
 import TurnLine, { type LiveState } from '../atoms/TurnLine'
@@ -91,8 +94,7 @@ function Speaker({ from, talking }: { from: Who; talking: boolean }) {
 // The customer's side: a conversation with the Assisa assistant (light, large: design system Mode B).
 // Assistant messages arrive one at a time, each after a short "typing" pause, like a person.
 // With sound on, a bubble appears the moment Assisa starts saying it.
-/** A line to send for the customer, as if they had typed it (the demo's tap-to-try). A new `id` sends it. */
-export type Outbox = { text: string; id: number }
+export type { Outbox } from '../../features/guest/outbox'
 
 export default function ChatPanel({ request, locked = false, outbox, lead, help, tool, footer, seenUpTo = 0, onHerTurn, onCustomerVoice }: {
   request: AssistedRequest
@@ -218,6 +220,16 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   useEffect(() => {
     if (request.phase === 'identity' || locked) stopEars()
   }, [request.phase, stopEars, locked])
+  // Another language chosen while she is talking (the kiosk's menu): she stops the line she was
+  // saying in the first one, and goes on to what she says next, in the one they chose.
+  const spokenIn = useRef(request.language ?? 'en')
+  const hushNow = voice.hush
+  useEffect(() => {
+    const now = request.language ?? 'en'
+    if (spokenIn.current === now) return
+    spokenIn.current = now
+    hushNow()
+  }, [request.language, hushNow])
   const lastAssistantId = request.chat.filter((m) => m.from === 'assistant').at(-1)?.id ?? 0
   const allShown = shownUpTo >= lastAssistantId
   // A guest ("Try the demo") has no staff member beside them and no paper form: speak or type.
@@ -392,9 +404,11 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   // A line sent for the customer from outside the chat (the demo's tap-to-try), like typing it.
   // Tapped while Assisa is still talking: it waits for the customer's turn and goes then (it used to
   // be dropped, and the conversation sat waiting for an answer the customer thought they had given).
+  // Only for the question it was tapped for: an answer tapped earlier is never sent again when
+  // this conversation comes back on the screen (features/guest/outbox.ts).
   const sentOutbox = useRef(0)
   useEffect(() => {
-    if (!outbox || outbox.id === sentOutbox.current || !waiting) return
+    if (!outbox || !outboxDue(outbox, sentOutbox.current, latest.current.chat.at(-1)?.id ?? 0, waiting)) return
     sentOutbox.current = outbox.id
     send(outbox.text)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -757,8 +771,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   useEffect(() => hideDetails, [request.id])
   const privates = isKiosk() ? privateDetails(request, formOf(request)) : []
   /** The customer's own words: at the kiosk, a private detail they typed is masked like the card's,
-   *  and shown again with it. */
-  const ownWords = (words: string) => (privates.length ? saidOnScreen(words, privates, revealed) : words)
+   *  and shown again with it. Where a PIN or another secret was taken out, plain and kind words say
+   *  so in their language ("[removed for your safety]"), not the record's own marker. */
+  const ownWords = (words: string) => removedKindly(privates.length ? saidOnScreen(words, privates, revealed) : words, T)
   const lines: Line[] = visible.map((m) =>
     m.readback && m.id === lastReadback
       ? {
@@ -894,7 +909,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
       {footer ? <footer className="chat-foot is-custom">{footer}</footer> : (
       <footer className="chat-foot">
         {/* A blocked microphone is the small mark beside the box (below), not a red line. */}
-        {voice.error && !micBlocked && <p className="chat-error" role="alert">{/^Sorry, I didn’t catch that/.test(voice.error) ? T.voiceNotCaught : voice.error}</p>}
+        {voice.error && !micBlocked && <p className="chat-error" role="alert">{troubleSaid(voice.error, T)}</p>}
         {help}
         {waiting && replies.length > 0 && (
           <div className={`replies${repliesLit ? ' is-pointed' : ''}`} role="group" aria-label="Quick answers">
@@ -946,7 +961,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
             autoComplete="off"
             value={text}
             disabled={!waiting}
-            placeholder={waiting ? (isKiosk() && isGuest() ? T.demoTypeHint : typingLabel) : herTurn ? T.liveHerTurn : locked ? 'The demo has ended' : 'Waiting for the staff member…'}
+            placeholder={waiting ? (isKiosk() && isGuest() ? T.demoTypeHint : typingLabel) : herTurn ? T.liveHerTurn : locked ? T.demoEnded : isKiosk() ? T.liveWaiting : 'Waiting for the staff member…'}
             onChange={(e) => {
               setText(e.target.value)
               unpoint('input')
