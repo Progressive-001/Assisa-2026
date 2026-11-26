@@ -81,10 +81,10 @@ export const EN = {
   haveThat: 'Thank you, I have that.',
   didntFollow: 'Sorry, I didn’t quite follow.',
   storyPrompt: 'Please tell me what happened with your money or account. For example, “I sent 20,000 naira and it didn’t arrive.”',
-  sorrySoFar: (v: { to: string; parts: string }) => `Oh, I’m sorry to hear that${v.to}. Okay, so far I have: ${v.parts}.`,
+  /** What she has from the story so far, said after she acknowledges it (natural.understood or empathy). */
+  soFar: (v: { parts: string }) => `So far I have: ${v.parts}.`,
   /** A date among what Assisa has so far: "on 3 October". */
   onDate: (v: { date: string }) => `on ${v.date}`,
-  sorryGoingThrough: (v: { to: string }) => `I’m sorry you’re going through this${v.to}. Let’s sort it out.`,
   /** What each complaint type means, in plain words, to check it with the customer. */
   means: {
     'Transfer not received': 'the money left your account, but the person you sent it to hasn’t received it.',
@@ -175,8 +175,41 @@ export const EN = {
   /** The customer chose: what it was, and whether the other detail was put right to match. */
   clashSettled: (v: { what: string; changed: boolean }) => `Thank you. So it was ${v.what}.${v.changed ? ' I’ve changed that on the form.' : ''}`,
 
+  // ── Talking naturally (features/assistant/natural.ts) ────────────────
+  // A few equivalent fixed wordings for each situation, so she doesn't say the same thing every time.
+  // Every one is a whole fixed line: it can be recorded, and approved for the outside voice. Short,
+  // plain and warm; contractions, as people speak. Never a promise she can't keep.
+  natural: {
+    /** Opening a noted answer: "… I've noted ₦50,000." */
+    noted: ['Thank you.', 'Okay.', 'Got it.', 'Alright.', 'Right, thank you.'],
+    /** Opening a corrected detail: "… I've corrected the amount to ₦5,000." */
+    corrected: ['Of course.', 'Got it.', 'Sure.', 'Okay, thank you.'],
+    /** The customer doesn't have a detail ("I don't have the reference"). */
+    declined: ['That’s alright. We can continue without it.', 'No problem. We can carry on without it.', 'That’s fine. We’ll continue without it.'],
+    /** The customer is upset or frightened: calm, caring, and nothing promised. */
+    empathy: [
+      'I’m sorry that happened. I know it’s worrying. Let’s go through it together, one step at a time.',
+      'I’m sorry, that must be worrying. Let’s look at it together, step by step.',
+      'That sounds stressful, and I’m sorry. Let’s go through it calmly, one step at a time.',
+    ],
+    /** The customer has explained what happened. */
+    understood: ['Okay, I understand. Let’s look into that.', 'Right, I understand what happened. Let’s sort it out.', 'I see. I’m sorry about that. Let’s look into it.', 'Alright, I understand. Let’s get that sorted.'],
+    /** She didn't get an answer; the question follows. */
+    clarify: ['Sorry, I didn’t quite get that.', 'Sorry, I didn’t catch that.', 'Sorry, I missed that.'],
+    /** Moving on to the customer's account of what happened. */
+    transition: ['Now, tell me what happened.', 'Alright, tell me what happened.', 'So, tell me what happened.'],
+    /** Fillers, each only where it fits; about one turn in four, never on a check or a read-back. */
+    fillers: {
+      noted: ['Mm-hmm.', 'Right.', 'I see.'],
+      understood: ['Mm-hmm.'],
+      declined: ['Okay.', 'Mm-hmm.'],
+      clarify: ['Hmm…'],
+      transition: ['Okay.', 'Well…', 'Right.'],
+    },
+  },
+
   // ── Acknowledging an answer ─────────────────────────────────────────
-  // `opener` is `okay` or `thanks`, for a little variation.
+  // `opener` is one of natural.noted (or a filler), for variation.
   notedResolution: (v: { opener: string; shown: string }) => `${v.opener} I’ll note that you’d like the bank to ${v.shown}.`,
   notedField: (v: { opener: string; label: string; shown: string }) => `${v.opener} I’ve noted your ${v.label}, ${v.shown}.`,
   notedFieldOnScreen: (v: { opener: string; label: string }) => `${v.opener} I’ve noted your ${v.label}.`,
@@ -246,10 +279,11 @@ export const EN = {
   alsoCorrected: (v: { what: string; shown?: string; masked: boolean }) => `I’ve also corrected ${v.what}${v.shown ? (v.masked ? `, ${v.shown}` : ` to ${v.shown}`) : ''}.`,
   thankYouName: (v: { name?: string }) => `Thank you, ${v.name}.`,
   notedYour: (v: { what: string; shown?: string; masked: boolean }) => `Thank you. I’ve noted ${v.what}${v.shown ? (v.masked ? `, ${v.shown}` : `: ${v.shown}`) : ''}.`,
-  correctedName: (v: { name?: string }) => `Of course. I’ve corrected your name to ${v.name}.`,
-  correctedThe: (v: { label: string }) => `Of course. I’ve corrected the ${v.label}.`,
-  correctedTheEndsIn: (v: { label: string; digits: string }) => `Of course. I’ve corrected the ${v.label}. It now ends in ${v.digits}.`,
-  correctedTheTo: (v: { label: string; value: string }) => `Of course. I’ve corrected the ${v.label} to ${v.value}.`,
+  // `opener`: one of natural.corrected ("Of course.", "Got it.").
+  correctedName: (v: { opener: string; name?: string }) => `${v.opener} I’ve corrected your name to ${v.name}.`,
+  correctedThe: (v: { opener: string; label: string }) => `${v.opener} I’ve corrected the ${v.label}.`,
+  correctedTheEndsIn: (v: { opener: string; label: string; digits: string }) => `${v.opener} I’ve corrected the ${v.label}. It now ends in ${v.digits}.`,
+  correctedTheTo: (v: { opener: string; label: string; value: string }) => `${v.opener} I’ve corrected the ${v.label} to ${v.value}.`,
   whichToCorrect: 'Which detail would you like to correct?',
   noProblemWhichToCorrect: 'No problem. Which detail would you like to correct?',
   ofCourseWhichToCorrect: 'Of course. Which detail would you like to correct?',

@@ -654,6 +654,29 @@ full conversation from the live test end to end (`tests/assistant/endtoend.test.
 in `tests/` (Vitest), apart from the code they check: `assistant/`, `guest/`, `request/`, `voice/` and `server/`.
 They call no services and spend nothing.
 
+## Talking naturally
+
+Assisa varies the small words of a conversation so she doesn't sound like a list of prepared
+responses (`src/features/assistant/natural.ts`). For each situation there are a few equivalent fixed
+lines in the language files (`natural` in `lines/en.ts` and `lines/pcm.ts`): noting an answer,
+correcting one, carrying on without a detail ("That's alright. We can continue without it."),
+understanding a customer's account, answering someone upset, asking again, and moving on.
+
+- She never opens a message with the same word as her last one, and never says one line twice in a
+  reply.
+- A filler ("Mm-hmm.", "Hmm…", "I see.", "Right.", "Okay.", "Well…", and "Ehen." in Pidgin) opens
+  about one turn in four, only where it fits: noting a plain choice, carrying on without a detail,
+  asking again, moving on, acknowledging an account. Never on a read-back, a confirmation, a check, a
+  corrected value, an amount, a date or a number, and never when the customer is upset.
+- When a customer sounds upset ("my money has disappeared"), she says she's sorry, calmly, and that
+  they'll go through it together. She never promises an outcome.
+- From a customer's account she repeats what she is sure of (what happened, the amount, the day, the
+  channel) and asks only for what is missing.
+- Every line is fixed, so it can be recorded, checked by a native speaker, and said by her own voice in
+  Bank Privacy Mode (each is on the approved list automatically). Nothing here changes a value, the
+  validation, or what counts as a confirmation (still only a plain yes).
+- The choice is random in use. Tests make it deterministic (`tests/setup.ts`, `setNaturalRandom`).
+
 ## Recordings that ship with the app
 
 Some lines never change: the demo's welcome is the same ten short lines for everyone (a hello for the

@@ -8,6 +8,7 @@ import { nameFrom, norm, parseAnswer, sayValue, type Values, type ValueUpdate } 
 import { date, declines, digitWords, understand } from './understand'
 import { distance, mergeName } from '../language/names'
 import { lines } from '../language/lines'
+import { natural } from './natural'
 
 /** Every line Assisa says. */
 const L = lines
@@ -439,9 +440,11 @@ export function changeLine(def: FieldDef, value: string, adding: boolean, more: 
 /** What Assisa says once a detail is corrected. */
 export function correctedLine(def: FieldDef, value: string) {
   const shown = sayValue(def, value)
-  if (def.key === 'customerName') return L.correctedName({ name: shown })
+  // How she opens it varies ("Of course.", "Got it."): never a filler on a corrected value.
+  const opener = natural('corrected')
+  if (def.key === 'customerName') return L.correctedName({ opener, name: shown })
   const label = def.label.toLowerCase()
-  if (!shown) return L.correctedThe({ label })
-  if (def.spoken === 'masked') return L.correctedTheEndsIn({ label, digits: shown.replace(/\D/g, '') })
-  return L.correctedTheTo({ label, value: shown })
+  if (!shown) return L.correctedThe({ opener, label })
+  if (def.spoken === 'masked') return L.correctedTheEndsIn({ opener, label, digits: shown.replace(/\D/g, '') })
+  return L.correctedTheTo({ opener, label, value: shown })
 }

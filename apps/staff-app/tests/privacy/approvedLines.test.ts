@@ -72,7 +72,7 @@ describe('not approved: anything with a customer’s detail in it', () => {
     EN.thankYouName({ name: 'Oyerinde' }),
     EN.noted({ opener: 'Okay.', shown: '₦200,000' }),
     EN.notedField({ opener: 'Thank you.', label: 'phone number', shown: 'ending in 5 0 0 4' }),
-    EN.sorrySoFar({ to: '', parts: 'transfer not received, ₦200,000, on Wed, 25 Nov 2026' }),
+    EN.soFar({ parts: 'transfer not received, ₦200,000, on Wed, 25 Nov 2026' }),
     EN.nameCheck({ name: 'Nwaeze David, spelled N, W, A, E, Z, E' }),
     EN.spellBack({ spelled: 'A, D, E, 2, 2, 1, at gmail dot com', box: false }),
     EN.readbackIs({ label: 'phone number', value: '0803 123 4567' }),
