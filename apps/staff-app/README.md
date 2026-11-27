@@ -495,17 +495,22 @@ tablet (`features/voice/stt/whisper.worker.ts`), and never with OpenAI or the br
 service (in Chrome that one sends the recording to Google). Until the server has said whether the
 mode is on, a signed-in browser sends nothing on a guess.
 
-- **The model comes from this app's own server**, under `/models/`, and from nowhere else (outside
-  the mode, "Private listening" still downloads it from Hugging Face as before). It is not in the
-  repository. The owner puts it there once: `npm run listen:model` in `apps/staff-app`
-  (`scripts/fetch-listening-model.mjs`: it downloads the model from Hugging Face into
-  `public/models`, which git ignores, copies the WebAssembly it runs on from `node_modules`, and
-  prints the size; `-- --list` only lists the files; `-- --gpu` adds the larger form for tablets with
-  a usable graphics card). Then build the app with those files in place, or copy `public/models` to
-  `/models/` on the server that serves it. The pages must be served with the two cross-origin
-  isolation headers in `vite.config.ts`.
-- **Until it is there, nothing breaks.** The model is checked for before anything is loaded. If it is
-  missing, still loading, can't run on the tablet, or takes too long twice running (20 seconds plus
+- **The model reaches every deployment by itself.** The tablet looks for it on this app's own server
+  first (`/models/`), and otherwise downloads it once from Hugging Face (`Xenova/whisper-base.en`)
+  and keeps it in the browser's cache (`features/voice/stt/listeningModel.ts`). That download is the
+  model's published files only: no audio and no words go with it. Every file is pinned by size and
+  SHA-256 (`features/voice/stt/listening-model.json`); a file that doesn't match, from wherever it
+  came, is never used. The WebAssembly it runs on is always in the build (`server/listeningRuntime.ts`
+  copies it into `dist/models/ort/`), so nothing is fetched from a public code CDN. In a Vercel build
+  the listening thread may reach only this app and Hugging Face (`scripts/listening-policy.mjs`, sent
+  as that thread's Content-Security-Policy). Putting the model on our own server is optional:
+  `npm run listen:model` in `apps/staff-app` (it fetches the same pinned files into `public/models`,
+  which git ignores, checks each one, and copies the WebAssembly; `-- --list` only lists them;
+  `-- --gpu` adds the larger form for tablets with a usable graphics card, which is used only from our
+  own server). The pages must be served with the two cross-origin isolation headers in
+  `vite.config.ts` (already set for Vercel).
+- **If it can't be had, nothing breaks, and nothing goes to the cloud.** Every file is checked before
+  the model starts. If one can't be had (offline on the first visit) or doesn't match its pin, still loading, can't run on the tablet, or takes too long twice running (20 seconds plus
   four times the answer's length), nothing listens: Assisa says once, aloud, "I can't hear you just
   now. Please type your answer below", the turn line says the microphone is off, and the customer
   types or taps. When the model becomes ready she listens again by herself; a tap on the microphone

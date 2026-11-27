@@ -99,17 +99,15 @@ or the site build will fail to type-check.
 ## Before a bank pilot: Bank Privacy Mode
 
 A deployment with `STAFF_ACCOUNTS` set is in Bank Privacy Mode unless `BANK_PRIVACY=off` (see the
-staff app's README, "Bank Privacy Mode"). It works from the first deploy: customers type or tap
-until the steps below are done. Three things are yours to do first:
+staff app's README, "Bank Privacy Mode"). It works from the first deploy. Three things to know first:
 
-1. **The on-device listening model.** On your laptop, in `apps/staff-app`: `npm run listen:model`
-   (downloads `Xenova/whisper-base.en` from Hugging Face into `public/models`, which git ignores, and
-   prints its real size; `-- --list` only lists the files). Its size hasn't been checked here (expect
-   tens of megabytes for the small form). Then deploy **from your laptop** so the files go with the
-   build (`vercel deploy` in `apps/staff-app`, or copy `public/models` to `/models/` on whatever serves
-   the app): a build from GitHub won't have them, because they aren't in the repository. The
-   cross-origin isolation headers the model needs are already set (`scripts/vercel-output.mjs`).
-   Check in Voice settings on the tablet: "Private listening" should say "Ready".
+1. **The on-device listening model: nothing to do.** A build from GitHub listens on the device: the
+   tablet downloads the pinned model (`Xenova/whisper-base.en`) from Hugging Face once, checks every
+   file, and keeps it; the WebAssembly it runs on is in the build. Only the model's files are fetched,
+   never anything of a customer's. Optional: `npm run listen:model` in `apps/staff-app` puts the same
+   files in `public/models` (git ignores it) and a laptop deploy (`vercel deploy`) serves them from the
+   bank's own deployment instead. Check in Voice settings on the tablet: "Private listening" should
+   say "Ready" (the first time takes as long as about 77 MB takes to download).
 2. **The recordings** in her new direction (`assisa-voice-v6`): `npm run voice:record -- --phrases`
    against `npm run dev`, then commit `public/voice` (docs/VOICE_EVALUATION.md).
 3. **A test on the real tablet**: listening by voice in English, the tablet's own voice reading a
