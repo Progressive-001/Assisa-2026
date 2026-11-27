@@ -82,7 +82,15 @@ function addAll(to: Set<string>, lines: unknown, fills: Fills, depth = 0) {
   for (const value of Object.values(lines)) addAll(to, value, fills, depth + 1)
 }
 
-const LANGUAGES = [EN, PCM] as const
+/** Her lines in a language, without her recorded pieces (`pieces`: digits, number words, letters,
+ *  months, for "Read it to me", joined on the tablet). Those are never lines for the outside voice:
+ *  approved, they would let a phone number or a spelled name through as a run of "fixed" words. */
+export function spokenLines<T extends { pieces?: unknown }>(L: T): Omit<T, 'pieces'> {
+  const { pieces: _pieces, ...rest } = L
+  return rest
+}
+
+const LANGUAGES = [spokenLines(EN), spokenLines(PCM)] as const
 /** Places filled with Assisa's own words: where on the screen something can be read again. */
 const OWN: Fills = { ...ALWAYS, where: LANGUAGES.map((L) => L.yourDetails) }
 

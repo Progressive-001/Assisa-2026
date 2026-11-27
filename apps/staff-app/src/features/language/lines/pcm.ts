@@ -296,6 +296,9 @@ export const PCM: typeof EN = {
   micBlockedHelp: 'Microphone no dey work for this device. Allow am for the browser, or type your answers.',
   voiceNotCaught: 'Sorry, I no hear am well. Please talk am again, or type am.',
   staffReadsDetails: 'Your details dey the screen. If you wan make person read am for you, please ask the staff.',
+  readItOffer: 'Your details dey the screen. If you wan hear am, just talk say “read am for me”.',
+  readItToMe: 'Read am for me',
+  readItStop: 'Stop am',
   voiceCouldntHear: 'I no fit hear that one just now. Tap the microphone make you try again, or type your answer.',
   voiceGettingReady: 'I still dey get ready to listen. Please type for now, or try the microphone again after small time.',
   cardShowDetails: 'Show me my details',
@@ -583,4 +586,37 @@ export const PCM: typeof EN = {
   tapYes: 'Yes',
   tapNo: 'No',
   tapNoneToGive: 'I no get am',
+
+  // ── Her recorded pieces, for "Read am for me" (the same set as en.ts, in her Pidgin delivery) ─
+  // Numbers, days, months and letters are said the English way, as they are in Pidgin.
+  pieces: {
+    // Numbers: digits, and the words of an amount or a year.
+    n0: 'zero', n1: 'one', n2: 'two', n3: 'three', n4: 'four', n5: 'five', n6: 'six', n7: 'seven', n8: 'eight', n9: 'nine',
+    n10: 'ten', n11: 'eleven', n12: 'twelve', n13: 'thirteen', n14: 'fourteen', n15: 'fifteen', n16: 'sixteen', n17: 'seventeen', n18: 'eighteen', n19: 'nineteen',
+    n20: 'twenty', n30: 'thirty', n40: 'forty', n50: 'fifty', n60: 'sixty', n70: 'seventy', n80: 'eighty', n90: 'ninety',
+    hundred: 'hundred', thousand: 'thousand', million: 'million', billion: 'billion', and: 'and', naira: 'naira', kobo: 'kobo', double: 'double', triple: 'triple',
+    // A date: "Wednesday, the twenty-fifth of November".
+    day0: 'Sunday', day1: 'Monday', day2: 'Tuesday', day3: 'Wednesday', day4: 'Thursday', day5: 'Friday', day6: 'Saturday',
+    m1: 'of January', m2: 'of February', m3: 'of March', m4: 'of April', m5: 'of May', m6: 'of June', m7: 'of July', m8: 'of August', m9: 'of September', m10: 'of October', m11: 'of November', m12: 'of December',
+    d1: 'the first', d2: 'the second', d3: 'the third', d4: 'the fourth', d5: 'the fifth', d6: 'the sixth', d7: 'the seventh', d8: 'the eighth',
+    d9: 'the ninth', d10: 'the tenth', d11: 'the eleventh', d12: 'the twelfth', d13: 'the thirteenth', d14: 'the fourteenth', d15: 'the fifteenth', d16: 'the sixteenth',
+    d17: 'the seventeenth', d18: 'the eighteenth', d19: 'the nineteenth', d20: 'the twentieth', d21: 'the twenty-first', d22: 'the twenty-second', d23: 'the twenty-third', d24: 'the twenty-fourth',
+    d25: 'the twenty-fifth', d26: 'the twenty-sixth', d27: 'the twenty-seventh', d28: 'the twenty-eighth', d29: 'the twenty-ninth', d30: 'the thirtieth', d31: 'the thirty-first',
+    // Letters, for spelling (said by their names: "A", "B", "zed").
+    A: 'A', B: 'B', C: 'C', D: 'D', E: 'E', F: 'F', G: 'G', H: 'H', I: 'I', J: 'J', K: 'K', L: 'L', M: 'M',
+    N: 'N', O: 'O', P: 'P', Q: 'Q', R: 'R', S: 'S', T: 'T', U: 'U', V: 'V', W: 'W', X: 'X', Y: 'Y', Z: 'zed',
+    hyphen: 'hyphen', apostrophe: 'apostrophe', at: 'at', dot: 'dot', underscore: 'underscore', plus: 'plus',
+    gmail: 'gmail', yahoo: 'yahoo', outlook: 'outlook', hotmail: 'hotmail', icloud: 'icloud', com: 'com',
+    // What each detail is, before it.
+    sayPhone: 'Your phone number end with',
+    sayAccount: 'Your account number end with',
+    sayReference: 'Your transaction reference end with',
+    sayAmount: 'The money na',
+    sayDate: 'The date na',
+    sayName: 'Make I spell your name:',
+    sayEmail: 'Your email start with',
+    emailEnds: 'and e end',
+    sayAddress: 'For your house address, please ask the staff.',
+    isRight: 'E correct?',
+  },
 }

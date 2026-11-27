@@ -2,6 +2,8 @@
 // as the owner's kit needs it (docs/VOICE_EVALUATION.md):
 //   · to check (a native speaker reads the Pidgin), to approve, and to record once (scripts/
 //     record-voice.mjs -- --phrases), so the most frequent ones cost nothing and play at once;
+//   · with her recorded pieces for "Read it to me" (digits, number words, dates, letters: `pieces` in
+//     en.ts), listed last and recorded with `-- --pieces`; they are not approved lines;
 //   · written out to docs/voice/phrases.csv by `npm run voice:phrases` (a test keeps that file current).
 //
 // Only lines that pass the approved-lines check (features/privacy/approvedLines.ts) are listed: a line
@@ -12,7 +14,7 @@
 
 import { EN } from '../language/lines/en.ts'
 import { PCM } from '../language/lines/pcm.ts'
-import { isApprovedLine, VOICE_SAMPLE } from '../privacy/approvedLines.ts'
+import { isApprovedLine, spokenLines, VOICE_SAMPLE } from '../privacy/approvedLines.ts'
 import { WORKFLOW } from '../../data/workflow.ts'
 
 export type Phrase = {
@@ -22,6 +24,9 @@ export type Phrase = {
   text: string
   /** Said often in a conversation: worth recording first (npm run voice:record -- --phrases). */
   frequent: boolean
+  /** One of her recorded pieces for "Read it to me" (its name in `pieces`, en.ts): joined on the
+   *  tablet, recorded with `--pieces`, and never a line for the outside voice. */
+  piece?: string
 }
 
 /** What an open place may hold that isn't the customer's (as approvedLines.ts allows). */
@@ -51,7 +56,7 @@ function wellFormed(text: string): string | undefined {
 }
 
 /** The groups said often in a conversation (recorded first). */
-const FREQUENT = /^(natural\.|staffReadsDetails$|nameSpellOrType$|onScreenNotedYour$|aboutDetailOnScreen$|isOnScreenRight$|thanks$|okay$|thatsOkay$|whatHelp$|tellWhatHappened$|isEverythingCorrect$|unclear$|yesOrNo$|continueWithout$)/
+const FREQUENT = /^(natural\.|staffReadsDetails$|readItOffer$|nameSpellOrType$|onScreenNotedYour$|aboutDetailOnScreen$|isOnScreenRight$|thanks$|okay$|thatsOkay$|whatHelp$|tellWhatHappened$|isEverythingCorrect$|unclear$|yesOrNo$|continueWithout$)/
 
 /** Bank Privacy Mode's safe lines that name a question of the complaint form ("Your phone number is
  *  on the screen."): said often there, so listed (and recorded) with each of the form's labels. */
@@ -80,12 +85,14 @@ let list: Phrase[] | undefined
 export function phraseList(): Phrase[] {
   if (list) return list
   const into = new Map<string, Phrase>()
-  walk(EN, '', 'en', into)
+  walk(spokenLines(EN), '', 'en', into)
   walk({ voiceSample: VOICE_SAMPLE }, '', 'en', into)
   for (const f of WORKFLOW.fields) walk({ question: f.question, simpler: f.simpler, askFor: f.askFor, hint: f.hint }, `form.${f.key}`, 'en', into)
-  walk(PCM, '', 'pcm', into)
+  walk(spokenLines(PCM), '', 'pcm', into)
   for (const f of WORKFLOW.fields) walk({ question: f.pcm?.question, simpler: f.pcm?.simpler, askFor: f.pcm?.askFor }, `form.${f.key}`, 'pcm', into)
-  list = [...into.values()]
+  // Her recorded pieces, last: not approved lines (they are never sent to be said), only recorded.
+  const pieces = (['en', 'pcm'] as const).flatMap((language) => Object.entries((language === 'en' ? EN : PCM).pieces).map(([piece, text]): Phrase => ({ language, group: `pieces.${piece}`, text, frequent: false, piece })))
+  list = [...into.values(), ...pieces]
   return list
 }
 
