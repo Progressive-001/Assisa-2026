@@ -12,7 +12,7 @@ import { EN } from '../../src/features/language/lines/en'
 import { PCM } from '../../src/features/language/lines/pcm'
 import { WORKFLOW } from '../../src/data/workflow'
 import { instructionsFor } from '../../server/understand'
-import { openaiInstructions } from '../../server/voiceProfile'
+import { openaiInstructions } from '../../src/features/voice/instructions'
 
 function newRequest(language: 'en' | 'pcm' = 'pcm'): AssistedRequest {
   const blank: AssistedRequest = {

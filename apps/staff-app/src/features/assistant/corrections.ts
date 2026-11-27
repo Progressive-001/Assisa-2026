@@ -8,6 +8,7 @@ import { nameFrom, norm, parseAnswer, sayValue, type Values, type ValueUpdate } 
 import { date, declines, digitWords, understand } from './understand'
 import { distance, mergeName } from '../language/names'
 import { lines } from '../language/lines'
+import { natural } from './natural'
 
 /** Every line Assisa says. */
 const L = lines
@@ -52,9 +53,16 @@ export const WORD = "[\\p{L}\\d][\\p{L}\\d'’-]*"
 
 export const FILLER = /^(no|nope|sorry|wait|it|is|that|this|the|a|an|and|but|oh)$/i
 
+/** A helping verb before "not" ("has not", "did not", "could not"): plain negation. */
+const NEGATED_VERB = /\b(has|have|had|did|does|do|will|would|could|can|should|must|might)\s+not\b/gi
+
 /** "it's Oluwatosin, not Tosin", "R not Y", "not Tosin, Oluwatosin": the right and the wrong part. */
 export function swapPair(text: string): { good: string; bad: string } | undefined {
-  const t = text.replace(/[“”"]/g, '').replace(/\bthe letter\s+/gi, '')
+  // "He has not received it", "it did not arrive yet": a verb said in the negative is the customer
+  // telling what happened, not putting one word in place of another. (It used to be read as "has,
+  // not received", and a story with the word "mobile" in it was answered with "What's the correct
+  // phone number?".)
+  const t = text.replace(/[“”"]/g, '').replace(/\bthe letter\s+/gi, '').replace(NEGATED_VERB, '$1 ')
   const a = t.match(new RegExp(`(?:^|[,.;!?]\\s*|\\s)(?:an?\\s+)?(${WORD})\\s*,?\\s+(?:and\\s+)?not\\s+(?:an?\\s+)?(${WORD})`, 'iu'))
   if (a && !FILLER.test(a[1]) && !FILLER.test(a[2])) return { good: a[1], bad: a[2] }
   const b = t.match(new RegExp(`\\bnot\\s+(?:an?\\s+)?(${WORD})\\s*,?\\s+(?:but\\s+|it'?s\\s+|it is\\s+)?(?:an?\\s+)?(${WORD})`, 'iu'))
@@ -432,9 +440,11 @@ export function changeLine(def: FieldDef, value: string, adding: boolean, more: 
 /** What Assisa says once a detail is corrected. */
 export function correctedLine(def: FieldDef, value: string) {
   const shown = sayValue(def, value)
-  if (def.key === 'customerName') return L.correctedName({ name: shown })
+  // How she opens it varies ("Of course.", "Got it."): never a filler on a corrected value.
+  const opener = natural('corrected')
+  if (def.key === 'customerName') return L.correctedName({ opener, name: shown })
   const label = def.label.toLowerCase()
-  if (!shown) return L.correctedThe({ label })
-  if (def.spoken === 'masked') return L.correctedTheEndsIn({ label, digits: shown.replace(/\D/g, '') })
-  return L.correctedTheTo({ label, value: shown })
+  if (!shown) return L.correctedThe({ opener, label })
+  if (def.spoken === 'masked') return L.correctedTheEndsIn({ opener, label, digits: shown.replace(/\D/g, '') })
+  return L.correctedTheTo({ opener, label, value: shown })
 }

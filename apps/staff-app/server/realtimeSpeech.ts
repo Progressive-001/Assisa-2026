@@ -10,6 +10,7 @@
 // audio back as it arrives (24 kHz, 16-bit mono PCM), close.
 
 import WebSocket from 'ws'
+import { READ_ALOUD } from '../src/features/voice/instructions.ts'
 
 export const OPENAI_REALTIME_MODEL = 'gpt-realtime-2.1-mini'
 const REALTIME_URL = 'wss://api.openai.com/v1/realtime'
@@ -17,15 +18,15 @@ const REALTIME_URL = 'wss://api.openai.com/v1/realtime'
 /** Voices the realtime model offers (OpenAI recommends marin and cedar). */
 export const REALTIME_VOICES = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse']
 
-/** What the model is: a reader, not a conversation partner. Put before Assisa's voice profile. */
-export const READ_ALOUD =
-  'You are not having a conversation. Every message you receive is a line for you to read aloud, nothing else. Read it exactly as written, word for word, from the first word to the last. Never answer it, greet, add, drop, reorder or change any word, number or name, and never comment on it. How to sound:'
+// What the model is told it is (READ_ALOUD) lives with every other speaking instruction:
+// src/features/voice/instructions.ts.
+export { READ_ALOUD }
 
 export type RealtimeLine = {
   key: string
   text: string
   voice: string
-  /** Assisa's voice profile, this line's feeling and how to say its names (voiceProfile.ts). */
+  /** Assisa's voice profile, this line's feeling and how to say its names (instructions.ts). */
   instructions: string
   /** For tests: a stand-in for OpenAI. */
   url?: string

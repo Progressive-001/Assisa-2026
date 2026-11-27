@@ -9,6 +9,7 @@ import { getVoiceSettings } from '../voice/settings'
 import { voiceState } from '../voice/tts/cloudTts'
 import { digitWords, redact } from './understand'
 import { guestHeaders } from '../guest/guest'
+import { bankPrivacyMode } from '../privacy/bankMode'
 
 export type Intent = 'answer' | 'correction' | 'add_detail' | 'story' | 'decline' | 'yes' | 'no' | 'other_service' | 'question' | 'smalltalk' | 'off_topic' | 'unclear'
 
@@ -31,9 +32,11 @@ export type Interpretation = {
 const PHASES = new Set(['name', 'identity', 'story', 'ask', 'other', 'readback', 'correct'])
 
 /** Should this message go to the AI? Not while the service is resting after a failure (below): her
- *  own rules answer at once, without the wait. */
+ *  own rules answer at once, without the wait. Never in Bank Privacy Mode (features/privacy/
+ *  bankMode.ts): there a customer's words are not sent to a model at all, redacted or not, and her
+ *  own rules do all the understanding (the server refuses it too: server/bankPrivacy.ts). */
 export function wantsAI(request: AssistedRequest) {
-  return getVoiceSettings().understand === 'ai' && voiceState.get().configured?.openai !== false && PHASES.has(request.phase) && !understandingRests()
+  return !bankPrivacyMode() && getVoiceSettings().understand === 'ai' && voiceState.get().configured?.openai !== false && PHASES.has(request.phase) && !understandingRests()
 }
 
 // ── When the service can't be reached ──
@@ -134,6 +137,8 @@ export function aiPayload(request: AssistedRequest, raw: string) {
 }
 
 export async function interpret(request: AssistedRequest, raw: string): Promise<Interpretation | undefined> {
+  // Bank Privacy Mode: nothing is sent. Her own rules read the message.
+  if (bankPrivacyMode()) return undefined
   // Resting after a failure: nothing is sent and nothing is waited for.
   if (understandingRests()) return undefined
   if (offline()) {

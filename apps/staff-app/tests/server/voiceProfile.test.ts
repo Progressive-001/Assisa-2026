@@ -1,6 +1,7 @@
 // Assisa's OpenAI voice profile: one place, applied to every line, and the same voices on both sides.
 import { describe, expect, it } from 'vitest'
-import { ASSISA_VOICE_PROFILE, DEFAULT_OPENAI_VOICE, OPENAI_VOICES, PIDGIN_ACCENT, PIDGIN_DELIVERY, openaiInstructions, openaiVoice } from '../../server/voiceProfile.ts'
+import { DEFAULT_OPENAI_VOICE, OPENAI_VOICES, openaiVoice } from '../../server/voiceProfile.ts'
+import { ASSISA_VOICE_PROFILE, PIDGIN_ACCENT, PIDGIN_DELIVERY, openaiInstructions } from '../../src/features/voice/instructions.ts'
 
 describe('Assisa’s OpenAI voice profile', () => {
   it('goes with every line, with the line’s feeling and names after it', () => {
@@ -24,6 +25,13 @@ describe('Assisa’s OpenAI voice profile', () => {
     expect(pidgin.indexOf(PIDGIN_DELIVERY)).toBeLessThan(pidgin.indexOf('Delivery:'))
     expect(openaiInstructions('warm')).not.toContain('How Pidgin sounds')
     expect(openaiInstructions('warm')).toBe(openaiInstructions('warm', '', 'en'))
+  })
+  it('says listening sounds softly, contractions as one word, and details clearly; feeling follows the moment', () => {
+    const said = openaiInstructions()
+    expect(said).toMatch(/"Mm-hmm\.", "Hmm…".*soft, brief and relaxed/)
+    expect(said).toMatch(/Contractions .* as one easy word/)
+    expect(said).toMatch(/clear, steady and precise when confirming details or reading them back/)
+    expect(said).toMatch(/gentler and a little slower when the customer has a problem or is upset, sincere and never dramatic/)
   })
   it('falls back to marin for a voice it doesn’t know', () => {
     expect(OPENAI_VOICES).toContain('gleam')

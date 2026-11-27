@@ -23,6 +23,10 @@ dist-ssr/
 # Vercel (build output and the CLI's project link)
 .vercel/
 
+# The on-device listening model (apps/staff-app/scripts/fetch-listening-model.mjs): large, fetched
+# by the owner once, served from the app's own server in Bank Privacy Mode. Never committed.
+apps/staff-app/public/models/
+
 # Private documents (PRDs, plans, deliverables): kept on this laptop, never pushed
 docs/private/
 
@@ -35,3 +39,7 @@ apps/film/public/audio/*
 apps/film/out/
 apps/film/public/pictures/*
 !apps/film/public/pictures/README.txt
+
+# The voice comparison's recordings and scorecards (apps/staff-app/scripts/voice-compare.mjs): made by
+# the owner with his own key, kept on his laptop.
+apps/staff-app/voice-eval/

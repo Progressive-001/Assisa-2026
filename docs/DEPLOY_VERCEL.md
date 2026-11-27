@@ -48,6 +48,8 @@ In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026
 | `VITE_SITE_URL` | the site's address from step 1, ending in `/` | For the demo's "Exit" and "Back to the site" links. |
 | `GEMINI_API_KEY` | optional | Only if you use the Gemini voice. It is given to "Try the demo" visitors only: signed-in staff and the branch kiosk never get it. |
 | `GEMINI_STAFF_VOICE` | leave out, or `on` | Optional. `on` lets signed-in staff and the branch kiosk use the Gemini voice too. Only once the bank has agreed to Google's data terms. |
+| `BANK_PRIVACY` | leave out, `on` or `off` | Bank Privacy Mode: a signed-in session's listening, understanding and customer details never leave for an outside service (the staff app's README, "Bank Privacy Mode"). Left out: **on** once `STAFF_ACCOUNTS` is set, off without it. Set `off` only for a deployment with no real customers. |
+| `GUEST_DEMO` | leave out, `on` or `off` | "Try the demo" (`/try`). Left out: **off** wherever Bank Privacy Mode is on (so setting `STAFF_ACCOUNTS` on a deployment switches its public demo off), on otherwise. `on` opens it again; only for an address no customer uses. |
 | `REQUEST_RETENTION_DAYS` | a number of days, e.g. `90` | Optional. How long a saved request is kept after the last thing recorded in its history; then it and its history are deleted. 90 if left out. For the bank to set. |
 | `RESEND_API_KEY` | your Resend key | Emails the contact forms (the site's pilot request and the demo's "Get started") and the demo's feedback. |
 | `CONTACT_TO` | the email address that receives them | Until a domain is verified in Resend, this must be the address the Resend account was created with. |
@@ -93,6 +95,26 @@ whisperClient.stub.ts`, which keeps the same three names and starts nothing. The
 without the staff app's packages installed, and is about 5.5 MB. The staff app is untouched and still
 loads the model, once, on a device that chooses private listening. If the kiosk ever needs a new export from the Whisper client, add it to the stand-in too,
 or the site build will fail to type-check.
+
+## Before a bank pilot: Bank Privacy Mode
+
+A deployment with `STAFF_ACCOUNTS` set is in Bank Privacy Mode unless `BANK_PRIVACY=off` (see the
+staff app's README, "Bank Privacy Mode"). It works from the first deploy: customers type or tap
+until the steps below are done. Three things are yours to do first:
+
+1. **The on-device listening model.** On your laptop, in `apps/staff-app`: `npm run listen:model`
+   (downloads `Xenova/whisper-base.en` from Hugging Face into `public/models`, which git ignores, and
+   prints its real size; `-- --list` only lists the files). Its size hasn't been checked here (expect
+   tens of megabytes for the small form). Then deploy **from your laptop** so the files go with the
+   build (`vercel deploy` in `apps/staff-app`, or copy `public/models` to `/models/` on whatever serves
+   the app): a build from GitHub won't have them, because they aren't in the repository. The
+   cross-origin isolation headers the model needs are already set (`scripts/vercel-output.mjs`).
+   Check in Voice settings on the tablet: "Private listening" should say "Ready".
+2. **The recordings** in her new direction (`assisa-voice-v6`): `npm run voice:record -- --phrases`
+   against `npm run dev`, then commit `public/voice` (docs/VOICE_EVALUATION.md).
+3. **A test on the real tablet**: listening by voice in English, the tablet's own voice reading a
+   phone number back, and what happens with no microphone. Spoken Pidgin isn't followed on the
+   device: Pidgin is typed or tapped there.
 
 ## Good to know
 

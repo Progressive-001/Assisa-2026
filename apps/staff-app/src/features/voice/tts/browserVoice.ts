@@ -22,10 +22,16 @@ export function voiceScore(v: VoiceInfo): number {
   return score
 }
 
-/** The best voice in the list for Assisa, or undefined if none speaks English. */
-export function bestVoice<T extends VoiceInfo>(voices: readonly T[]): T | undefined {
+/** The best voice in the list for Assisa, or undefined if none speaks English. `installedOnly`: only
+ *  a voice installed on the device (`localService`), never one that sends the words over the network
+ *  to be spoken (Edge's "Online (Natural)" voices, Chrome's Google voices). Bank Privacy Mode uses
+ *  only these, for a customer's own details (speechPlan.ts). */
+export function bestVoice<T extends VoiceInfo>(voices: readonly T[], installedOnly = false): T | undefined {
   let best: T | undefined
-  for (const v of voices) if (voiceScore(v) >= 0 && (!best || voiceScore(v) > voiceScore(best))) best = v
+  for (const v of voices) {
+    if (installedOnly && v.localService !== true) continue
+    if (voiceScore(v) >= 0 && (!best || voiceScore(v) > voiceScore(best))) best = v
+  }
   return best
 }
 
@@ -72,11 +78,20 @@ if (canBrowserSpeak) {
 }
 
 let chosen: SpeechSynthesisVoice | undefined
-/** The voice the free voice speaks with (chosen once). */
-export async function freeVoice(): Promise<SpeechSynthesisVoice | undefined> {
+let installed: SpeechSynthesisVoice | null | undefined
+/** The voice the free voice speaks with (chosen once). `installedOnly`: one installed on this device
+ *  (undefined if it has none that speaks English). */
+export async function freeVoice(installedOnly = false): Promise<SpeechSynthesisVoice | undefined> {
+  if (installedOnly) {
+    if (installed === undefined) installed = bestVoice(await voices(), true) ?? null
+    return installed ?? undefined
+  }
   chosen ??= bestVoice(await voices())
   return chosen
 }
+
+/** Does this device have an installed voice that speaks English? */
+export const hasInstalledVoice = async () => canBrowserSpeak && !!(await freeVoice(true))
 
 // How loud she is, for the turn line: the browser doesn't give the sound itself, so each word lifts
 // it and it settles between words, like speech.
@@ -96,6 +111,7 @@ export const freeVoiceBusy = (owner: number) => speakingNow && speakingFor !== o
 function sayPiece(text: string, voice: SpeechSynthesisVoice | undefined, onStart: () => void): Promise<boolean> {
   return new Promise((resolve) => {
     const u = new SpeechSynthesisUtterance(text)
+    // A voice is always named when one was chosen: left to itself, a browser may pick a network voice.
     if (voice) u.voice = voice
     u.lang = voice?.lang ?? 'en-NG'
     u.rate = 0.95
@@ -128,11 +144,13 @@ function sayPiece(text: string, voice: SpeechSynthesisVoice | undefined, onStart
   })
 }
 
-/** Say a message with the free voice. `onStart` runs when the first word is heard. */
-export async function speakFree(text: string, isCurrent: () => boolean, onStart: () => void, owner = 0): Promise<'done' | 'stopped' | 'failed'> {
+/** Say a message with the free voice. `onStart` runs when the first word is heard. `installedOnly`:
+ *  only with a voice installed on this device; with none, nothing is said ('failed'). */
+export async function speakFree(text: string, isCurrent: () => boolean, onStart: () => void, owner = 0, installedOnly = false): Promise<'done' | 'stopped' | 'failed'> {
   if (!canBrowserSpeak) return 'failed'
-  const voice = await freeVoice()
+  const voice = await freeVoice(installedOnly)
   if (!isCurrent()) return 'stopped'
+  if (installedOnly && !voice) return 'failed'
   speechSynthesis.cancel()
   speakingNow = true
   speakingFor = owner

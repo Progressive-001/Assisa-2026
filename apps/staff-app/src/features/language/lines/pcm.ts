@@ -14,7 +14,7 @@
 // - The common spellings, which the voice reads well: dey, wey, wetin, comot, dem, make, say. Shared
 //   words keep their English spelling (the, this, that, you), and no closing "o" (it can be read as a letter).
 
-import type { EN } from './en'
+import type { EN } from './en.ts'
 
 export const PCM: typeof EN = {
   // ── Greeting ────────────────────────────────────────────────────────
@@ -82,9 +82,8 @@ export const PCM: typeof EN = {
   haveThat: 'Thank you, I don get am.',
   didntFollow: 'Sorry, I no too understand.',
   storyPrompt: 'Please tell me wetin happen to your money or your account. For example, “I send 20,000 naira, but e no enter.”',
-  sorrySoFar: (v) => `Ah, sorry${v.to}. Wetin I don get so far na: ${v.parts}.`,
+  soFar: (v) => `Wetin I don get so far na: ${v.parts}.`,
   onDate: (v) => `on ${v.date}`,
-  sorryGoingThrough: (v) => `Sorry say this thing happen to you${v.to}. Make we sort am out together.`,
   means: {
     'Transfer not received': 'dem don comot the money for your account, but the person wey you send am to never receive am.',
     'Unrecognised debit': 'dem comot money for your account for something wey you no do and you no approve.',
@@ -165,6 +164,26 @@ export const PCM: typeof EN = {
   clashSettled: (v) => `Thank you. So na ${v.what}.${v.changed ? ' I don change am for the form.' : ''}`,
 
   // ── Acknowledging an answer ─────────────────────────────────────────
+  natural: {
+    noted: ['Thank you.', 'Okay.', 'I don hear.', 'Alright.', 'Okay, thank you.'],
+    corrected: ['No problem.', 'Okay.', 'I don hear.', 'No wahala.'],
+    declined: ['No wahala. We fit continue without am.', 'E no matter. We go continue without am.', 'Okay, no problem. Make we continue without am.'],
+    empathy: [
+      'Ah, sorry. I know say e dey worry you. Make we look am together, one by one.',
+      'Sorry say this thing happen to you. Make we check am together, small small.',
+      'Ah, sorry about that. Make we take am easy, one by one.',
+    ],
+    understood: ['Okay, I understand. Make we look into am.', 'Ehen, I don understand wetin happen. Make we sort am out.', 'I hear you. Sorry about that. Make we check am.', 'Alright, I understand. Make we fix am together.'],
+    clarify: ['Sorry, I no hear that one well.', 'Sorry, I no catch that one.', 'Sorry, I miss that one.'],
+    transition: ['Now, tell me wetin happen.', 'Okay, tell me wetin happen.', 'So, tell me wetin happen.'],
+    fillers: {
+      noted: ['Mm-hmm.', 'Ehen.', 'I see.'],
+      understood: ['Mm-hmm.'],
+      declined: ['Okay.', 'Mm-hmm.'],
+      clarify: ['Hmm…'],
+      transition: ['Okay.', 'Ehen.', 'Alright.'],
+    },
+  },
   notedResolution: (v) => `${v.opener} I go write say you want make the bank ${v.shown}.`,
   notedField: (v) => `${v.opener} I don write your ${v.label}, ${v.shown}.`,
   notedFieldOnScreen: (v) => `${v.opener} I don write your ${v.label}.`,
@@ -225,10 +244,10 @@ export const PCM: typeof EN = {
   alsoCorrected: (v) => `I don also correct ${v.what}${v.shown ? (v.masked ? `, ${v.shown}` : ` to ${v.shown}`) : ''}.`,
   thankYouName: (v) => `Thank you, ${v.name}.`,
   notedYour: (v) => `Thank you. I don write ${v.what}${v.shown ? (v.masked ? `, ${v.shown}` : `: ${v.shown}`) : ''}.`,
-  correctedName: (v) => `No problem. I don correct your name to ${v.name}.`,
-  correctedThe: (v) => `No problem. I don correct the ${v.label}.`,
-  correctedTheEndsIn: (v) => `No problem. I don correct the ${v.label}. Now e end with ${v.digits}.`,
-  correctedTheTo: (v) => `No problem. I don correct the ${v.label} to ${v.value}.`,
+  correctedName: (v) => `${v.opener} I don correct your name to ${v.name}.`,
+  correctedThe: (v) => `${v.opener} I don correct the ${v.label}.`,
+  correctedTheEndsIn: (v) => `${v.opener} I don correct the ${v.label}. Now e end with ${v.digits}.`,
+  correctedTheTo: (v) => `${v.opener} I don correct the ${v.label} to ${v.value}.`,
   whichToCorrect: 'Which one you wan correct?',
   noProblemWhichToCorrect: 'No problem. Which one you wan correct?',
   ofCourseWhichToCorrect: 'No problem. Which one you wan correct?',
@@ -270,6 +289,7 @@ export const PCM: typeof EN = {
   bubbleUnderstanding: 'I dey try understand…',
   micBlockedHelp: 'Microphone no dey work for this device. Allow am for the browser, or type your answers.',
   voiceNotCaught: 'Sorry, I no hear am well. Please talk am again, or type am.',
+  staffReadsDetails: 'Your details dey the screen. If you wan make person read am for you, please ask the staff.',
   voiceCouldntHear: 'I no fit hear that one just now. Tap the microphone make you try again, or type your answer.',
   voiceGettingReady: 'I still dey get ready to listen. Please type for now, or try the microphone again after small time.',
   cardShowDetails: 'Show me my details',

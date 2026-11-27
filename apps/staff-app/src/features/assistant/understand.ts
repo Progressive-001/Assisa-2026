@@ -841,6 +841,10 @@ const DECLINE: RegExp[] = [
   /^(?:i )?(?:haven'?t|have not)(?: (?:got|gotten))?(?: (?:it|one|any|anything|a receipt|the receipt|a reference|the reference))?$/,
   /^i have (?:no|none|nothing)(?: (?:receipt|reference|email|phone|idea|it|one|any))?$/,
   /^i (?:did ?n'?t|did not) get(?: (?:one|it|any|a receipt|the reference))?$/,
+  // "I don't have the reference number", "I haven't got the session ID", "I didn't get a receipt":
+  // the thing named in full (Scenario D of the owner's brief). Still the whole answer, nothing more.
+  /^(?:i )?(?:do ?n'?t|do not|dont|did ?n'?t|did not) (?:have|get|know|remember) (?:the |a |an |any |my )?(?:transaction )?(?:reference|ref|session id|receipt)(?: (?:number|no|id|code))?(?: with me)?$/,
+  /^(?:i )?(?:haven'?t|have not)(?: got)? (?:the |a |an |any |my )?(?:transaction )?(?:reference|ref|session id|receipt)(?: (?:number|no|id|code))?$/,
   /^i (?:can'?t|cannot|can not) remember(?: (?:it|one|the reference))?$/,
   /^(?:i )?no (?:get|have|know|sabi|remember)(?: (?:am|one|any|anything|email|phone|number|receipt|reference|an? (?:email|phone|number|receipt|reference)))?$/,
   /^(?:e )?no dey$/,

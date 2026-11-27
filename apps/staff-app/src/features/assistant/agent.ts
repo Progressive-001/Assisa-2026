@@ -44,6 +44,7 @@ import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, sameName, spellOut, splitTitle, TITLES } from '../language/names'
 import { currentLanguage, LANGUAGES, lines, linesFor, speaking } from '../language/lines'
 import { removedKindly } from '../language/removed'
+import { distressed, lastSaid, natural, naturally } from './natural'
 
 /** A complaint Assisa looks into herself once confirmed (features/resolve): anything but "Something else". */
 const looksInto = (r: AssistedRequest) => isComplaint(formOf(r)) && !!r.values.complaintType?.value && r.values.complaintType.value !== 'Something else'
@@ -308,7 +309,7 @@ export function nextStep(values: Values, form: Workflow = WORKFLOW): Pick<Turn, 
     const def = field(form, key)!
     const v = values[key]
     // The complaint details begin with the customer's own account of what happened.
-    if (key === gate && !told) return { say: [L.tellWhatHappened], phase: 'story', asking: null }
+    if (key === gate && !told) return { say: [natural('transition', { filler: true })], phase: 'story', asking: null }
     if (def.inferred) continue // filled only from what the customer says
     if (def.route === 'staff-only') continue // from the bank's records: the staff member adds it
     if (notNeeded(def, values)) continue // only for another answer ("the account number", but no such account)
@@ -461,10 +462,11 @@ export const goodbye = (values: Values) => L.goodbye({ to: to(values) })
 // ── Understanding answers ─────────────────────────────────────────────
 
 /** A short, varied acknowledgement, so it does not sound like a machine. */
-function echo(def: FieldDef, value: string, turnNo: number, form: Workflow) {
+function echo(def: FieldDef, value: string, form: Workflow) {
   const shown = display(def, { value, source: 'customer', at: 0 })
-  // One steady style ("… I’ve noted …"), with a little variation in how it starts.
-  const opener = turnNo % 2 ? L.okay : L.thanks
+  // One steady style ("… I’ve noted …"), with a little variation in how it starts (natural.ts). A
+  // filler ("Mm-hmm.") may open an ordinary choice; never a value that must be heard precisely.
+  const opener = natural('noted', { filler: def.kind === 'choice' })
   const label = inSentence(def.label)
   // An option in the customer's own words ("Block my card…") is said from her side ("your card").
   if (def.key === 'resolution') return L.notedResolution({ opener, shown: toCustomer(shown).toLowerCase() })
@@ -496,15 +498,18 @@ function mergeInto(values: Values, updates: ValueUpdate[], form: Workflow) {
   return out
 }
 
-/** Repeat back only what the assistant is sure of; anything unsure is asked about next anyway. */
-function acknowledge(g: Understanding, values: Values) {
+/** Acknowledge the customer's account (natural.ts): with care if they are upset, else plainly that
+ *  she understands. Then repeat back only what she is sure of (anything unsure is asked about next
+ *  anyway), including the channel, so nothing they said clearly is asked for again. */
+function acknowledge(g: Understanding, said: string) {
   const sure = (guess?: { confidence: number }) => !!guess && guess.confidence >= LOW_CONFIDENCE
   const parts: string[] = []
   if (sure(g.complaintType)) parts.push(g.complaintType!.value.toLowerCase())
   if (sure(g.amount)) parts.push(display(fieldDef('amount'), { value: g.amount!.value, source: 'ai-inferred', at: 0 }))
   if (sure(g.txnDate)) parts.push(L.onDate({ date: formatDate(g.txnDate!.value) }))
-  if (parts.length) return L.sorrySoFar({ to: to(values), parts: parts.join(', ') })
-  return L.sorryGoingThrough({ to: to(values) })
+  if (sure(g.channel)) parts.push(L.saidAs[g.channel!.value] ?? g.channel!.value)
+  const care = distressed(said) ? natural('empathy') : natural('understood', { filler: true })
+  return parts.length ? `${care} ${L.soFar({ parts: parts.join(', ') })}` : care
 }
 
 /** How strongly the customer's words support the rules' reading of an answer: a day that could be
@@ -685,6 +690,11 @@ export type How = { spoken?: boolean; heard?: Heard }
  * conversation or the form: they may be someone else's.
  */
 export function respond(request: AssistedRequest, raw: string, ai?: Interpretation, how: How = {}): Turn {
+  // Her small words vary from turn to turn, never opening the way her last message did (natural.ts).
+  return naturally(lastSaid(request), () => respondNaturally(request, raw, ai, how))
+}
+
+function respondNaturally(request: AssistedRequest, raw: string, ai: Interpretation | undefined, how: How): Turn {
   const turn = respondTo(request, raw, ai, how)
   const doubtful = how.spoken && !!how.heard && (how.heard.focus === 'unsure' || how.heard.overlap)
   const tookNothing =
@@ -767,7 +777,6 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
   const secret = clean.kinds.includes(SECRET_KIND)
   const pre = secret && !saidNeverNeeded(request) ? [L.secretNeverNeeded] : clean.kinds.some((k) => k !== SECRET_KIND) ? [L.sensitive] : []
   const t = norm(text)
-  const turnNo = request.chat.length
   // At the kiosk nobody is beside the customer: she never offers a staff member "to fill it in".
   // What she can't read is left for the staff at the desk, who go through the form afterwards.
   const kiosk = request.channel === 'kiosk'
@@ -1023,7 +1032,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         next.asking = { ...next.asking, tries: 1 } // asked once: not again in the same words
       }
       const fixedSay = fixed.map((c, i) => changeLine(c.def, c.update.value.value, !!c.adding, i > 0))
-      return { ...base, narrative: story, values: updates, say: [...pre, ...fixedSay, acknowledge(g, merged), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+      return { ...base, narrative: story, values: updates, say: [...pre, ...fixedSay, acknowledge(g, text), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
     }
 
     case 'ask': {
@@ -1079,7 +1088,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         // A correction and this question's answer in one breath: take both, then carry on.
         const all = 'update' in fix ? [fix, ...(fix.also ?? [])].filter((c): c is Extract<Correction, { update: ValueUpdate }> => 'update' in c) : []
         const updates = [...all.map((c) => c.update), { key: def.key, value: { value: direct, source: 'customer' as const } }, ...storyUpdate()]
-        const lines = [echo(def, direct, turnNo, form), all.length ? correctionLines(all) : ''].filter(Boolean)
+        const lines = [echo(def, direct, form), all.length ? correctionLines(all) : ''].filter(Boolean)
         if ('held' in fix && !('update' in fix)) lines.push(heldLine(fix.held))
         const then = 'ask' in fix ? fix.ask : fix.then
         if (then) return { ...base, values: updates, say: [...pre, ...lines, askLine(then, false), hint(then)].filter(Boolean), phase: 'ask', asking: { key: then.key, mode: 'ask' } }
@@ -1108,7 +1117,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       if (!def.required && asking.mode === 'ask' && !direct && declined) {
         updates.push({ key: def.key, value: { value: '', source: 'customer', skipped: true } })
         const next = nextStep(merge(request.values, updates))
-        return { ...base, values: updates, say: [...pre, L.continueWithout, ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+        return { ...base, values: updates, say: [...pre, natural('declined', { filler: true }), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
       }
 
       if (asking.mode === 'check') {
@@ -1149,7 +1158,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         if (def.key === 'complaintType' && outcomeUnclear(text)) {
           updates.push({ key: def.key, value: { value: 'Something else', source: 'customer', heard: text.trim().slice(0, 300) } })
           const next = nextStep(merge(request.values, updates))
-          return { ...base, values: updates, say: [...pre, echo(def, 'Something else', turnNo, form), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+          return { ...base, values: updates, say: [...pre, echo(def, 'Something else', form), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
         }
         if (!direct) {
           // Only thanks or a kind word ("thank you", "you're very helpful"): thanked politely, then
@@ -1205,7 +1214,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           }
           const again =
             tries === 1 || lost
-              ? `${lost ? L.putAnotherWay : L.didntGetThat} ${worded(def).simpler ?? worded(def).question ?? ''} ${worded(def).askFor ? '' : hint(def)}`
+              ? `${lost ? L.putAnotherWay : natural('clarify', { filler: true })} ${worded(def).simpler ?? worded(def).question ?? ''} ${worded(def).askFor ? '' : hint(def)}`
               : def.options ? troubleTap : kiosk ? L.kioskTroubleType : L.troubleType
           return { ...base, say: [...pre, again.replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
         }
@@ -1239,7 +1248,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         said =
           direct === 'Not sure' ? L.markNotKnown
           : tooLong ? (kiosk ? L.kioskStaffShortens : L.staffShortens)
-          : echo(def, direct, turnNo, form)
+          : echo(def, direct, form)
       }
 
       // Keep anything else the customer volunteered for details still missing.
