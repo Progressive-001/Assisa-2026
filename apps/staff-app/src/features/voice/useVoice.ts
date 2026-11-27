@@ -15,7 +15,8 @@ import { styleFor } from './instructions'
 import { canUse, playSpeech, prepareSpeech, probeVoice, voiceState, type Provider } from './tts/cloudTts'
 import { clipId } from './tts/clipId'
 import { isShipped } from './tts/shipped'
-import { newSpeaker, pausePlayback, resumePlayback, stopPlayback, voiceBusy } from './tts/player'
+import { newSpeaker, pausePlayback, playChunk, resumePlayback, stopPlayback, voiceBusy } from './tts/player'
+import { PIECE_RATE, readAloudReady } from './readAloud/clips'
 import { canBrowserSpeak, freeVoiceBusy, pauseFreeVoice, resumeFreeVoice, speakFree, stopFreeVoice } from './tts/browserVoice'
 import type { VoiceSettings } from './types'
 import { mustStayOnDevice, privacyKnown } from '../privacy/bankMode'
@@ -186,7 +187,11 @@ export function useVoice() {
     if (kept && !ahead) prepared.current.delete(said)
     if (kept) return kept
     const signed = signedReplies(text)
-    const found = oneVoiceSpeech(said, { forms: options.forms, names: options.names, language: options.language, firstOfVisit: !staffAsked.current, generated: signed.map((r) => speakable(r.text)) })
+    const settings = getVoiceSettings()
+    // Her pieces for "Read it to me" are all on this tablet, in the voice she speaks in: her first
+    // "on the screen" line says she can read the details out herself.
+    const readAloud = settings.provider === 'openai' && readAloudReady(options.language === 'pcm' ? 'pcm' : 'en', settings.openaiVoice)
+    const found = oneVoiceSpeech(said, { forms: options.forms, names: options.names, language: options.language, firstOfVisit: !staffAsked.current, readAloud, generated: signed.map((r) => speakable(r.text)) })
     const spoken = { ...found, sent: signed.filter((r) => found.generated.includes(speakable(r.text))) }
     if (ahead) {
       if (prepared.current.size > 20) prepared.current.clear()
@@ -309,6 +314,33 @@ export function useVoice() {
       if (result !== 'stopped') finished()
     },
     [hush, me, privateWords],
+  )
+
+  /**
+   * "Read it to me" (features/voice/readAloud): play a reading joined on the tablet from her recorded
+   * pieces, in her voice, through the tablet's own audio output. Nothing is sent anywhere. Stopped
+   * like any of her lines (hush: a tap, the customer speaking, a new line). 'stopped' if it was.
+   */
+  const readAloud = useCallback(
+    async (sound: Float32Array): Promise<'done' | 'stopped'> => {
+      hush()
+      const token = run.current
+      // Never over another part of the app's voice.
+      for (let waited = 0; (voiceBusy(me) || freeVoiceBusy(me)) && waited < OTHER_VOICE_MS; waited += 100) {
+        await sleep(100)
+        if (run.current !== token) return 'stopped'
+      }
+      setSpeaking(true)
+      pendingDone.current = () => {
+        pendingDone.current = null
+      }
+      await playChunk(sound, PIECE_RATE, 0, me)
+      if (run.current !== token) return 'stopped'
+      pendingDone.current = null
+      setSpeaking(false)
+      return 'done'
+    },
+    [hush, me],
   )
 
   /** Hold her breath exactly where she is (a voice started, and it isn't known yet whether it was the
@@ -610,7 +642,7 @@ export function useVoice() {
     [me],
   )
 
-  return { listening, speaking, hearing, interim, error, listen, listenAlong, earsOpen, stop, speak, hush, pause, resume, prepare }
+  return { listening, speaking, hearing, interim, error, listen, listenAlong, earsOpen, stop, speak, hush, pause, resume, prepare, readAloud }
 }
 
 /** Check which voice services are set up, and start downloading private listening if chosen, as soon as staff sign in. */

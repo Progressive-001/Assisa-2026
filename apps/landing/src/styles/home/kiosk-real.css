@@ -5385,6 +5385,7 @@
   gap: 20px;
   align-items: start;
 }
+
 .sk-scope .chat {
   position: sticky;
   top: 16px;
@@ -5650,6 +5651,7 @@
 .sk-scope .msg-live .msg-avatar {
   opacity: 1;
 }
+
 /* While someone talks: their picture glows softly and a small sound wave moves under it (in the
    gap below the message, so it never covers text). */
 .sk-scope .msg-avatar .mini-wave {
@@ -5994,6 +5996,95 @@
   line-height: 1.35;
   color: var(--cust-text-secondary);
 }
+/* "Read it to me" (Bank Privacy Mode): one round speaker, centred under the card's details, sized
+   for a finger. Its name shows above it on hover or keyboard focus. While she reads it turns dark,
+   with a stop square, and a lime ring breathes around it; a second tap stops her. */
+.sk-scope .read-it {
+  display: flex;
+  justify-content: center;
+  margin: 2px 0 14px;
+}
+.sk-scope .read-it-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 2px solid var(--cust-text);
+  border-radius: 99px;
+  color: var(--cust-text);
+  background: #fff;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, scale 160ms ease;
+}
+.sk-scope .read-it-btn:hover {
+  background: var(--cust-primary);
+}
+.sk-scope .read-it-btn:active {
+  scale: 0.96;
+}
+.sk-scope .read-it-btn svg {
+  position: relative;
+  width: 28px;
+  height: 28px;
+}
+.sk-scope .read-it-btn.is-reading {
+  color: #fff;
+  background: var(--cust-text);
+}
+.sk-scope .read-it-ring {
+  position: absolute;
+  inset: -7px;
+  border: 3px solid var(--cust-primary);
+  border-radius: 99px;
+  pointer-events: none;
+  animation: read-it-breathe 1.6s ease-in-out infinite;
+}
+@keyframes read-it-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    scale: 0.94;
+  }
+  50% {
+    opacity: 1;
+    scale: 1.04;
+  }
+}
+.sk-scope .read-it-btn::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  width: max-content;
+  max-width: 220px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 510;
+  color: #fff;
+  background: var(--cust-text);
+  opacity: 0;
+  translate: -50% 4px;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.sk-scope .read-it-btn:hover::after,
+.sk-scope .read-it-btn:focus-visible::after {
+  opacity: 1;
+  translate: -50% 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-scope .read-it-btn,
+  .sk-scope .read-it-btn::after {
+    transition: none;
+  }
+  .sk-scope .read-it-ring {
+    animation: none;
+  }
+}
 /* The details just shown in full, marked so the eye finds them. */
 .sk-scope .msg-card dd.is-shown {
   width: fit-content;
@@ -6079,6 +6170,7 @@
     box-shadow: 0 0 0 8px rgba(16, 20, 24, 0.12);
   }
 }
+
 /* The live stage, in a spoken conversation: whose turn it is, like two people talking across a
    counter. Assisa's "A" on the left, the customer's picture on the right, a line of dots between
    them. Light runs along the line toward whoever should listen, and the speaker's face rings with
@@ -6646,6 +6738,7 @@
 .sk-scope .chat-note.is-warn {
   color: #a3261b;
 }
+
 .sk-scope .staff {
   display: grid;
   gap: 12px;
@@ -9705,6 +9798,12 @@
 .sk-scope .ib-found {
   margin-top: 14px;
 }
+/* Under the rows: the page of older requests, when there is one */
+.sk-scope .ib-older {
+  display: flex;
+  justify-content: center;
+  margin-top: 22px;
+}
 /* The rows */
 .sk-scope .ib {
   margin-top: 22px;
@@ -10149,6 +10248,84 @@
 .sk-scope .rq-copy.is-copied::after {
   opacity: 1;
   translate: -50% 0;
+}
+/* The top line: back to the list, and (for a manager) the customer's data: copy it, delete it */
+.sk-scope .rq-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-bottom: 20px;
+}
+.sk-scope .rq-top .rq-back {
+  margin-bottom: 0;
+}
+.sk-scope .rq-data {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+.sk-scope .rq-tool {
+  width: 32px;
+  height: 32px;
+}
+.sk-scope .rq-tool svg {
+  width: 17px;
+  height: 17px;
+}
+.sk-scope .rq-tool:disabled {
+  opacity: 0.5;
+}
+.sk-scope .rq-tool.is-danger:hover {
+  color: var(--ink-red);
+}
+/* At the page's right edge: the name opens leftwards, inside the page */
+.sk-scope .rq-tool::after {
+  left: auto;
+  right: 0;
+  translate: 0 -4px;
+}
+.sk-scope .rq-tool:hover::after,
+.sk-scope .rq-tool:focus-visible::after {
+  translate: 0 0;
+}
+.sk-scope .rq-data-sure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 10px;
+  padding: 10px 12px 10px 14px;
+  border-radius: 12px;
+  background: var(--overlay-1);
+  box-shadow: inset 3px 0 0 var(--ink-red);
+}
+.sk-scope .rq-data-ask {
+  display: grid;
+  gap: 2px;
+  margin-right: 6px;
+  font-size: 13.5px;
+  color: var(--color-mist);
+}
+.sk-scope .rq-data-ask b {
+  font-size: 15px;
+  font-weight: 590;
+  color: var(--color-paper);
+}
+.sk-scope .rq-data-yes {
+  color: var(--ink-red);
+}
+.sk-scope .rq-data-trouble {
+  flex-basis: 100%;
+  text-align: right;
+  color: var(--ink-amber);
+}
+.sk-scope .rq-data-trouble:empty {
+  display: none;
 }
 /* The page: the story, and the checks beside it */
 .sk-scope .rq-body {
@@ -10637,6 +10814,18 @@
 @container kiosk (max-width: 640px) {
   .sk-scope .rq-back {
     margin-bottom: 14px;
+  }
+  .sk-scope .rq-top {
+    margin-bottom: 14px;
+  }
+  .sk-scope .rq-data.is-asking {
+    flex-basis: 100%;
+  }
+  .sk-scope .rq-data-sure {
+    justify-content: flex-start;
+  }
+  .sk-scope .rq-data-ask {
+    flex-basis: 100%;
   }
   .sk-scope .rq-head {
     align-items: start;

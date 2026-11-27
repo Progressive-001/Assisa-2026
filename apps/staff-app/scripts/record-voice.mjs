@@ -10,6 +10,12 @@
 //                                                details out, and other short standing lines: about 60)
 //   npm run voice:record -- --all                every fixed line in the phrase list (about 900:
 //                                                docs/voice/phrases.csv); only if you want them all
+//   npm run voice:record -- --pieces             also her pieces for "Read it to me" (270 short
+//                                                clips: digits, number words, days, months, dates,
+//                                                letters, a few framing words; English and Pidgin),
+//                                                joined on the tablet so a customer's details are
+//                                                said without being sent anywhere (features/voice/
+//                                                readAloud). Can be given with --phrases.
 //
 // THIS SPENDS VOICE CREDIT, ONCE: it asks the running server (and so its OpenAI key) to say each line
 // that isn't recorded yet: ten short lines the first time. Lines already recorded are skipped, so
@@ -50,12 +56,24 @@ const { speakable } = await load('/src/features/voice/speakable.ts')
 const { pronunciationGuide } = await load('/src/features/language/nigerian.ts')
 const { DEFAULT_VOICE_SETTINGS } = await load('/src/features/voice/settings.ts')
 const { decoderFor, encodeFloat } = await load('/src/features/voice/codecs.ts')
+const { PIECE_KEYS, pieceClipId, pieceStyle, piecesOf } = await load('/src/features/voice/readAloud/pieces.ts')
 await vite.close()
 
 const provider = 'openai'
 const voice = DEFAULT_VOICE_SETTINGS.openaiVoice
 const phrasesWanted = args.includes('--all') ? 'all' : args.includes('--phrases') ? 'frequent' : 'none'
-const phrases = phraseList().map(({ text, language, frequent }) => ({ text, language, frequent }))
+const phrases = phraseList()
+  .filter((p) => !p.piece)
+  .map(({ text, language, frequent }) => ({ text, language, frequent }))
+const piecesWanted = args.includes('--pieces')
+// Her pieces for "Read it to me": each said on its own, level, as a word in the middle of a sentence
+// (pieceStyle), named the way the tablet looks for it (pieceClipId). Said exactly as written.
+const pieces = ['en', 'pcm'].flatMap((language) =>
+  PIECE_KEYS.map((key) => {
+    const text = piecesOf(language)[key]
+    return { text, said: text, style: pieceStyle(key), pronounce: '', lang: language === 'pcm' ? 'pcm' : '', id: pieceClipId(key, language, voice) }
+  }),
+)
 const asLine = ({ text, language }) => {
   const said = speakable(text)
   const style = styleFor(text)
@@ -69,12 +87,12 @@ const welcome = everyWelcomeLine().map(asLine)
 const chosen = phrasesWanted === 'none' ? [] : phrases.filter((p) => phrasesWanted === 'all' || p.frequent)
 const seen = new Set(welcome.map((l) => l.id))
 const lines = [...welcome]
-for (const l of chosen.map(asLine)) {
+for (const l of [...chosen.map(asLine), ...(piecesWanted ? pieces : [])]) {
   if (seen.has(l.id)) continue
   seen.add(l.id)
   lines.push(l)
 }
-const known = new Set([...welcome, ...phrases.map(asLine)].map((l) => l.id))
+const known = new Set([...welcome, ...phrases.map(asLine), ...pieces].map((l) => l.id))
 
 // What is recorded already, for this version of the voice.
 mkdirSync(OUT, { recursive: true })
@@ -89,7 +107,7 @@ try {
 const have = new Set(kept)
 const todo = lines.filter((l) => !have.has(l.id))
 
-console.log(`Assisa's ${phrasesWanted === 'none' ? 'welcome' : phrasesWanted === 'all' ? 'welcome and every fixed line' : 'welcome and frequent lines'}: ${lines.length} lines, voice "${voice}", ${VOICE_VERSION}.`)
+console.log(`Assisa's ${phrasesWanted === 'none' ? 'welcome' : phrasesWanted === 'all' ? 'welcome and every fixed line' : 'welcome and frequent lines'}${piecesWanted ? ', and her pieces for "Read it to me"' : ''}: ${lines.length} lines, voice "${voice}", ${VOICE_VERSION}.`)
 for (const l of lines) console.log(`  ${have.has(l.id) ? 'recorded' : 'to record'}  ${l.lang || 'en'}  ${l.said}`)
 if (listOnly) process.exit(0)
 if (!todo.length) {

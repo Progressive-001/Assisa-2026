@@ -346,6 +346,12 @@ export const EN = {
   /** Bank Privacy Mode, on a tablet with no voice of its own: a customer's details are on the screen
    *  and not said aloud, so the staff are asked to read them (said once a visit: useVoice.ts). */
   staffReadsDetails: 'Your details are on the screen. If you’d like them read out, please ask a member of staff.',
+  /** Bank Privacy Mode, where her recorded pieces are on this tablet (features/voice/readAloud): the
+   *  first "on the screen" line of a visit says, once, that she can read the details out herself. */
+  readItOffer: 'Your details are on the screen. If you’d like to hear them, just say “read it to me”.',
+  /** The read-back card's speaker control: its name (tooltip and label), and while it plays. */
+  readItToMe: 'Read it to me',
+  readItStop: 'Stop reading',
   /** Listening can't work just now, or isn't ready yet: shown under the conversation (features/voice/trouble.ts). */
   voiceCouldntHear: 'I couldn’t hear that just now. Tap the microphone to try again, or type your answer.',
   voiceGettingReady: 'Listening is getting ready. Please type for now, or try the microphone again in a moment.',
@@ -676,4 +682,41 @@ export const EN = {
   tapYes: 'Yes',
   tapNo: 'No',
   tapNoneToGive: 'I don’t have one',
+
+  // ── Her recorded pieces, for "Read it to me" (features/voice/readAloud) ─
+  // In Bank Privacy Mode a customer who can't read hears her own details from these: short clips of
+  // Assisa's voice, recorded once (npm run voice:record -- --pieces) and joined on the tablet, so
+  // nothing of hers is sent anywhere to be said. The whole set is here, in one place (Pidgin mirrors
+  // it in pcm.ts). No customer detail is in any of them. They are NOT lines the outside voice may
+  // say (privacy/approvedLines.ts leaves this group out), so a number said as words is never sent.
+  pieces: {
+    // Numbers: digits, and the words of an amount or a year.
+    n0: 'zero', n1: 'one', n2: 'two', n3: 'three', n4: 'four', n5: 'five', n6: 'six', n7: 'seven', n8: 'eight', n9: 'nine',
+    n10: 'ten', n11: 'eleven', n12: 'twelve', n13: 'thirteen', n14: 'fourteen', n15: 'fifteen', n16: 'sixteen', n17: 'seventeen', n18: 'eighteen', n19: 'nineteen',
+    n20: 'twenty', n30: 'thirty', n40: 'forty', n50: 'fifty', n60: 'sixty', n70: 'seventy', n80: 'eighty', n90: 'ninety',
+    hundred: 'hundred', thousand: 'thousand', million: 'million', billion: 'billion', and: 'and', naira: 'naira', kobo: 'kobo', double: 'double', triple: 'triple',
+    // A date: "Wednesday, the twenty-fifth of November".
+    day0: 'Sunday', day1: 'Monday', day2: 'Tuesday', day3: 'Wednesday', day4: 'Thursday', day5: 'Friday', day6: 'Saturday',
+    m1: 'of January', m2: 'of February', m3: 'of March', m4: 'of April', m5: 'of May', m6: 'of June', m7: 'of July', m8: 'of August', m9: 'of September', m10: 'of October', m11: 'of November', m12: 'of December',
+    d1: 'the first', d2: 'the second', d3: 'the third', d4: 'the fourth', d5: 'the fifth', d6: 'the sixth', d7: 'the seventh', d8: 'the eighth',
+    d9: 'the ninth', d10: 'the tenth', d11: 'the eleventh', d12: 'the twelfth', d13: 'the thirteenth', d14: 'the fourteenth', d15: 'the fifteenth', d16: 'the sixteenth',
+    d17: 'the seventeenth', d18: 'the eighteenth', d19: 'the nineteenth', d20: 'the twentieth', d21: 'the twenty-first', d22: 'the twenty-second', d23: 'the twenty-third', d24: 'the twenty-fourth',
+    d25: 'the twenty-fifth', d26: 'the twenty-sixth', d27: 'the twenty-seventh', d28: 'the twenty-eighth', d29: 'the twenty-ninth', d30: 'the thirtieth', d31: 'the thirty-first',
+    // Letters, for spelling (said by their names: "A", "B", "zed").
+    A: 'A', B: 'B', C: 'C', D: 'D', E: 'E', F: 'F', G: 'G', H: 'H', I: 'I', J: 'J', K: 'K', L: 'L', M: 'M',
+    N: 'N', O: 'O', P: 'P', Q: 'Q', R: 'R', S: 'S', T: 'T', U: 'U', V: 'V', W: 'W', X: 'X', Y: 'Y', Z: 'zed',
+    hyphen: 'hyphen', apostrophe: 'apostrophe', at: 'at', dot: 'dot', underscore: 'underscore', plus: 'plus',
+    gmail: 'gmail', yahoo: 'yahoo', outlook: 'outlook', hotmail: 'hotmail', icloud: 'icloud', com: 'com',
+    // What each detail is, before it.
+    sayPhone: 'Your phone number ends in',
+    sayAccount: 'Your account number ends in',
+    sayReference: 'Your transaction reference ends in',
+    sayAmount: 'The amount is',
+    sayDate: 'The date is',
+    sayName: 'Your name is spelled',
+    sayEmail: 'Your email address starts with',
+    emailEnds: 'and ends',
+    sayAddress: 'For your home address, please ask a member of staff.',
+    isRight: 'Is that right?',
+  },
 }

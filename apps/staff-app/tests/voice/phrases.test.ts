@@ -18,7 +18,19 @@ describe('the phrase list', () => {
   it('holds her fixed lines in English and Pidgin, every one approved for her own voice', () => {
     expect(list.filter((p) => p.language === 'en').length).toBeGreaterThan(200)
     expect(list.filter((p) => p.language === 'pcm').length).toBeGreaterThan(200)
-    for (const p of list) expect(isApprovedLine(p.text), p.text).toBe(true)
+    for (const p of list.filter((p) => !p.piece)) expect(isApprovedLine(p.text), p.text).toBe(true)
+  })
+
+  it('lists her pieces for “Read it to me” last, in both languages, and none of them is a line for the outside voice', () => {
+    const pieces = list.filter((p) => p.piece)
+    expect(pieces.filter((p) => p.language === 'en')).toHaveLength(Object.keys(linesFor('en').pieces).length)
+    expect(pieces.filter((p) => p.language === 'pcm')).toHaveLength(Object.keys(linesFor('pcm').pieces).length)
+    expect(list.findIndex((p) => p.piece)).toBe(list.length - pieces.length)
+    for (const p of pieces) expect(p.frequent).toBe(false)
+    // Single words like "five" or "A" are not approved, so a number or a name said as words is never sent.
+    for (const word of ['five', 'double', 'zero', 'A', 'naira', 'the twenty-fifth', 'of November', 'Your name is spelled']) expect(isApprovedLine(word), word).toBe(false)
+    expect(isApprovedLine('zero eight zero three one two three four five six seven')).toBe(false)
+    expect(isApprovedLine('Your name is spelled O, Y, E, R, I, N, D, E')).toBe(false)
   })
 
   it('includes every conversational pool line and the staff-read line, marked to record first', () => {

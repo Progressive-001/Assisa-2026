@@ -9,7 +9,9 @@
 //   "Just to be sure, does your account number end in 4884?"  →  "Is the account number on the screen right?"
 //   "Thank you, Oyerinde Emmanuel."  →  "Thank you."
 // The safe lines are varied (natural.ts: vary), and never two in a row. The first one of a visit
-// says that the staff can read the details out, for a customer who can't read them.
+// says, for a customer who can't read them, that she can read the details out herself ("just say
+// read it to me": her recorded pieces, joined on the tablet, features/voice/readAloud), or, where
+// those pieces aren't on the tablet, that the staff can.
 //
 // There is no second voice: the tablet's own voice is never used for a customer's details (it was,
 // before; that path is gone). The server checks every line again (server/voiceProxy.ts).
@@ -52,15 +54,17 @@ function labelIn(sentence: string, forms: readonly FormWords[]): string | undefi
 }
 
 /** `generated`: replies written for this moment and signed by the server (assistant/converse.ts),
- *  as they are said aloud: said as they are, in the same voice. */
-export type OneVoiceOptions = { forms?: readonly FormWords[]; names?: readonly string[]; language?: Language; firstOfVisit?: boolean; generated?: readonly string[] }
+ *  as they are said aloud: said as they are, in the same voice. `readAloud`: her pieces for "Read it
+ *  to me" are on this tablet, so her first "on the screen" line of a visit offers to read the
+ *  details out herself (en.ts: readItOffer), not to ask a member of staff. */
+export type OneVoiceOptions = { forms?: readonly FormWords[]; names?: readonly string[]; language?: Language; firstOfVisit?: boolean; readAloud?: boolean; generated?: readonly string[] }
 export type Spoken = { text: string; replaced: number; generated: string[] }
 
 /**
  * What she says of one message (as it is said aloud: speakable.ts), in Bank Privacy Mode: only
  * approved fixed lines, with a safe line in place of every customer detail. Empty: nothing to say.
  */
-export function oneVoiceSpeech(message: string, { forms = [], names = [], language = 'en', firstOfVisit = false, generated = [] }: OneVoiceOptions = {}): Spoken {
+export function oneVoiceSpeech(message: string, { forms = [], names = [], language = 'en', firstOfVisit = false, readAloud = false, generated = [] }: OneVoiceOptions = {}): Spoken {
   const L = linesFor(language)
   const N = L.natural
   const approved = (s: string) => isApprovedLine(s, forms)
@@ -91,7 +95,7 @@ export function oneVoiceSpeech(message: string, { forms = [], names = [], langua
     const question = /\?\s*$/.test(sentence)
     const label = labelIn(sentence, forms)
     let safe: string
-    if (firstOfVisit && !replaced && !question) safe = L.staffReadsDetails
+    if (firstOfVisit && !replaced && !question) safe = readAloud ? L.readItOffer : L.staffReadsDetails
     else if (question) safe = label ? L.isOnScreenRight({ label }) : vary(N.onScreenCheck)
     else if (many) safe = vary(N.onScreen)
     else if (mentionsName(sentence, names) && (!label || /name/.test(label))) safe = vary(N.onScreenName)

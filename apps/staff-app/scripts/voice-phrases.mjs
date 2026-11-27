@@ -19,6 +19,7 @@ await vite.close()
 
 mkdirSync(dirname(OUT), { recursive: true })
 writeFileSync(OUT, phrasesCsv())
-const list = phraseList()
+const all = phraseList()
+const list = all.filter((p) => !p.piece)
 const en = list.filter((p) => p.language === 'en').length
-console.log(`${list.length} fixed lines (${en} English, ${list.length - en} Pidgin; ${list.filter((p) => p.frequent).length} marked to record first) in ${OUT}.`)
+console.log(`${list.length} fixed lines (${en} English, ${list.length - en} Pidgin; ${list.filter((p) => p.frequent).length} marked to record first), and ${all.length - list.length} pieces for "Read it to me", in ${OUT}.`)
