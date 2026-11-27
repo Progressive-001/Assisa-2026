@@ -14,6 +14,11 @@ import { isKiosk, isSelfPlaying } from '../../features/kiosk/kiosk'
 import { hideDetails, privateDetails, saidOnScreen } from '../../features/kiosk/reveal'
 import { useRevealed } from '../../features/kiosk/useReveal'
 import ShowDetails from '../molecules/ShowDetails'
+import ReadItToMe from '../molecules/ReadItToMe'
+import { loadPieces, piecesReady, readAloudReady } from '../../features/voice/readAloud/clips'
+import { readOut } from '../../features/voice/readAloud/readOut'
+import { cardDetails, latestDetails } from '../../features/voice/readAloud/details'
+import { asksToHear, asksToStop } from '../../features/assistant/readItAsk'
 import { turnOf, turnWords } from '../../features/voice/liveTurn'
 import { keepable } from '../../features/voice/keepable'
 import { isEcho, wordForWord } from '../../features/voice/echo'
@@ -188,6 +193,21 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   }, [herTurn])
   useEffect(() => () => tellTurn.current?.(false), [])
   const waiting = awaitingCustomer(request.phase) && !locked && !herTurn
+
+  // "Read it to me" (Bank Privacy Mode): her recorded pieces are fetched ahead, for this visit's
+  // language and her voice, from the app's own files (generic: a digit, a month, a letter), so a
+  // reading later joins them on the tablet and sends nothing (features/voice/readAloud).
+  const pieceVoice = voiceSettings.provider === 'openai' ? voiceSettings.openaiVoice : undefined
+  const pieceLanguage = request.language === 'pcm' ? 'pcm' : 'en'
+  useStoreValue(piecesReady)
+  useEffect(() => {
+    if (mustStayOnDevice() && pieceVoice && !selfPlaying) void loadPieces(pieceLanguage, pieceVoice)
+  }, [pieceLanguage, pieceVoice, selfPlaying])
+  const canReadAloud = mustStayOnDevice() && !!pieceVoice && readAloudReady(pieceLanguage, pieceVoice)
+  const [readingAloud, setReadingAloud] = useState(false)
+  const readingRef = useRef(false)
+  /** When her last reading ended (or was cut off): a "stop" just after it is for the reading. */
+  const readEndedAt = useRef(0)
   const choseVoice = request.notice?.choice === 'voice-or-text'
   /** Assisa listens by herself: while greeting (they can just answer out loud), and all through
    *  the conversation once they chose to speak. Not if they chose to type or have staff type. */
@@ -405,6 +425,11 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const send = (value: string) => {
     const clean = value.trim()
     if (!clean || !waiting) return
+    // "Read it to me", typed: she reads, and nothing is sent to be understood.
+    if (askedToHear(clean)) {
+      setText('')
+      return void readItToMe()
+    }
     // They answered: nothing needs pointing at any more.
     setPointed([])
     setRepliesSeen(repliesKey)
@@ -457,6 +482,16 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
       if (!revealing.current && !voice.earsOpen()) listenNow()
       return
     }
+    // "Read it to me", or "stop" while (or just after) she read: hers to do on the tablet, never an
+    // answer to the form, and nothing is sent to be understood.
+    if (readingRef.current || Date.now() - readEndedAt.current < 4000) {
+      if (asksToStop(said)) {
+        voice.hush()
+        if (!revealing.current && !voice.earsOpen()) listenNow()
+        return
+      }
+    }
+    if (askedToHear(said)) return void readItToMe()
     // Words came through: it was the customer cutting in. The rest of what she was saying is shown as text.
     misses.current = heardAgain(misses.current)
     touchListening()
@@ -496,6 +531,58 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   /** What Assisa says for a message: the message, then any choices to tap, said aloud. */
   const spokenText = (m: { id: number; text: string }) => `${m.text} ${choicesSaid(latest.current, m.id)}`.trim()
   const namesOf = (r: AssistedRequest) => (r.values.customerName?.value ? [r.values.customerName.value] : [])
+
+  /** The customer asked to hear their details (said or typed), and there are details to read. */
+  const askedToHear = (said: string) => mustStayOnDevice() && asksToHear(said) && cardDetails(latest.current, formOf(latest.current)).length > 0
+  /**
+   * Read the customer's details to them, in her voice, from her pieces joined on the tablet: the
+   * whole card on the read-back, otherwise the details she has just noted. A second tap stops it,
+   * and so does the customer speaking (the microphone listens along, as it does while she talks).
+   * Where the reading can't be made whole, she says her line asking a member of staff instead.
+   */
+  const readItToMe = async () => {
+    if (readingRef.current) return voice.hush()
+    const r = latest.current
+    const form = formOf(r)
+    const atReadback = r.phase === 'readback' || r.phase === 'correct'
+    const details = atReadback ? cardDetails(r, form) : latestDetails(r, form)
+    if (!details.length) return
+    unpoint('you')
+    readingRef.current = true
+    setReadingAloud(true)
+    // The microphone she had open for an answer closes, and opens again to listen along: speaking stops her.
+    voice.stop()
+    const along = () => {
+      if (!readingRef.current || selfPlaying || mutedRef.current || micDownRef.current || voice.earsOpen()) return
+      voice.listenAlong(heard, { ...listeningHint(latest.current), language: latest.current.language }, {
+        talking: () => readingRef.current,
+        onCutIn: () => {
+          if (readingRef.current) voice.hush()
+        },
+        onNothing: along,
+        onMissed: () => {},
+      })
+    }
+    along()
+    const L = linesFor(r.language)
+    try {
+      await readOut(
+        details,
+        { language: r.language === 'pcm' ? 'pcm' : 'en', voice: pieceVoice, ask: atReadback },
+        {
+          play: (sound) => voice.readAloud(sound),
+          sayStaffLine: () => new Promise<void>((done) => void voice.speak([L.staffReadsDetails], done, undefined, { language: r.language, forms: [form] })),
+        },
+      )
+    } finally {
+      readingRef.current = false
+      readEndedAt.current = Date.now()
+      if (alive.current) setReadingAloud(false)
+    }
+    // Then she listens for their answer again (the listening along may still be open: it is the same).
+    const now = latest.current
+    if (alive.current && !lockedRef.current && !revealing.current && !now.pending && listensBy(now) && canListen && micAllowed(now.phase) && !voice.earsOpen()) listenNow()
+  }
 
   const reveal = (id: number) => {
     // While the demo is holding her last line on screen (the seconds she would be saying it), the
@@ -830,6 +917,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
                   </section>
                 )
               })}
+              {canReadAloud && <ReadItToMe reading={readingAloud} onToggle={() => void readItToMe()} lang={request.language} />}
               {canReveal && <ShowDetails id={request.id} lang={request.language} />}
               {corrected.length > 0 && (
                 <p className="card-corrected">
