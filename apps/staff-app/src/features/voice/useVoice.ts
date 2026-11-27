@@ -21,6 +21,7 @@ import type { VoiceSettings } from './types'
 import { mustStayOnDevice, privacyKnown } from '../privacy/bankMode'
 import type { FormWords } from '../privacy/approvedLines'
 import { oneVoiceSpeech } from './tts/oneVoice'
+import { signedReplies } from '../assistant/converse'
 import { hearsOnDevice, onDeviceWaitMs, slowOnDevice, type SlowCount } from './stt/onDevice'
 
 // One hook for the assistant's voice and ears.
@@ -177,12 +178,16 @@ export function useVoice() {
   /** Bank Privacy Mode: she has said once this visit that the staff can read the details out. */
   const staffAsked = useRef(false)
   /** What she'll say of a message prepared ahead, so the line said is the one already on its way. */
-  const prepared = useRef(new Map<string, ReturnType<typeof oneVoiceSpeech>>())
-  const privateWords = useCallback((said: string, options: SpeakOptions, ahead = false) => {
+  const prepared = useRef(new Map<string, ReturnType<typeof oneVoiceSpeech> & { sent: { text: string; token: string }[] }>())
+  /** What she says of a message in Bank Privacy Mode, and the signed replies in it (assistant/
+   *  converse.ts) with their signatures, for the server to check. */
+  const privateWords = useCallback((said: string, text: string, options: SpeakOptions, ahead = false) => {
     const kept = prepared.current.get(said)
     if (kept && !ahead) prepared.current.delete(said)
     if (kept) return kept
-    const spoken = oneVoiceSpeech(said, { forms: options.forms, names: options.names, language: options.language, firstOfVisit: !staffAsked.current })
+    const signed = signedReplies(text)
+    const found = oneVoiceSpeech(said, { forms: options.forms, names: options.names, language: options.language, firstOfVisit: !staffAsked.current, generated: signed.map((r) => speakable(r.text)) })
+    const spoken = { ...found, sent: signed.filter((r) => found.generated.includes(speakable(r.text))) }
     if (ahead) {
       if (prepared.current.size > 20) prepared.current.clear()
       prepared.current.set(said, spoken)
@@ -241,13 +246,16 @@ export function useVoice() {
       // the customer's details (tts/oneVoice.ts). Nothing of theirs is sent, and no other voice speaks.
       const privateMode = mustStayOnDevice()
       let said = speakable(text)
+      let sent: { text: string; token: string }[] = []
       if (privateMode) {
-        const spoken = privateWords(said, options)
+        const spoken = privateWords(said, text, options)
         if (spoken.replaced) staffAsked.current = true
         said = spoken.text
+        sent = spoken.sent
         if (!said) return finished()
       }
-      const keep = privateMode || !!options.keep
+      // A reply written for this moment is never kept, on the device or anywhere else.
+      const keep = privateMode ? !sent.length : !!options.keep
 
       // The free voice: the browser's own. It plays outside this page, where the microphone's echo
       // cancelling can't take it out, so the customer can't cut in on it: listening waits until she
@@ -278,7 +286,7 @@ export function useVoice() {
       const voice = provider
 
       // One clip per message, so the voice can carry its feeling across the whole message.
-      const get = () => prepareSpeech(voice, said, styleFor(privateMode ? said : text), voiceFor(settings, voice), keep, pronounce, language)
+      const get = () => prepareSpeech(voice, said, styleFor(privateMode ? said : text), voiceFor(settings, voice), keep, pronounce, language, sent)
       const play = async (from = 0) => {
         const clip = get()
         const result = await playSpeech(clip, () => run.current === token, begin, START_WAIT_MS, said.length / CHARS_PER_SECOND, { owner: me, from })
@@ -327,8 +335,8 @@ export function useVoice() {
     const language = options.language === 'pcm' ? 'pcm' : ''
     // Bank Privacy Mode: only what she will say (approved fixed lines) is asked for.
     if (mustStayOnDevice()) {
-      const spoken = privateWords(said, options, true).text
-      if (spoken) prepareSpeech(settings.provider, spoken, styleFor(spoken), voiceFor(settings, settings.provider), true, '', language)
+      const spoken = privateWords(said, text, options, true)
+      if (spoken.text) prepareSpeech(settings.provider, spoken.text, styleFor(spoken.text), voiceFor(settings, settings.provider), !spoken.sent.length, '', language, spoken.sent)
       return
     }
     prepareSpeech(settings.provider, said, styleFor(text), voiceFor(settings, settings.provider), !!options.keep, pronunciationGuide(text, options.names ?? []), language)

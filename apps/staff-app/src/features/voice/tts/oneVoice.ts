@@ -51,23 +51,32 @@ function labelIn(sentence: string, forms: readonly FormWords[]): string | undefi
   return labels.find((l) => new RegExp(`(?<![\\p{L}])${escape(l)}(?![\\p{L}])`, 'iu').test(lower))
 }
 
-export type OneVoiceOptions = { forms?: readonly FormWords[]; names?: readonly string[]; language?: Language; firstOfVisit?: boolean }
-export type Spoken = { text: string; replaced: number }
+/** `generated`: replies written for this moment and signed by the server (assistant/converse.ts),
+ *  as they are said aloud: said as they are, in the same voice. */
+export type OneVoiceOptions = { forms?: readonly FormWords[]; names?: readonly string[]; language?: Language; firstOfVisit?: boolean; generated?: readonly string[] }
+export type Spoken = { text: string; replaced: number; generated: string[] }
 
 /**
  * What she says of one message (as it is said aloud: speakable.ts), in Bank Privacy Mode: only
  * approved fixed lines, with a safe line in place of every customer detail. Empty: nothing to say.
  */
-export function oneVoiceSpeech(message: string, { forms = [], names = [], language = 'en', firstOfVisit = false }: OneVoiceOptions = {}): Spoken {
+export function oneVoiceSpeech(message: string, { forms = [], names = [], language = 'en', firstOfVisit = false, generated = [] }: OneVoiceOptions = {}): Spoken {
   const L = linesFor(language)
   const N = L.natural
   const approved = (s: string) => isApprovedLine(s, forms)
+  // A signed reply in the message is said as it is (the server checks its signature again).
+  const replies = generated.filter((g) => g && message.includes(g))
+  const inReply = (s: string) => replies.some((g) => g.includes(s))
   const sentences = sentencesOf(message)
   const out: { text: string; safe: boolean }[] = []
   let replaced = 0
   /** More than one detail in this message: one general line for all of them. */
-  const many = sentences.filter((s) => !approved(s) && !approved(withoutName(s, names)) && !/\?\s*$/.test(s)).length > 1
+  const many = sentences.filter((s) => !inReply(s) && !approved(s) && !approved(withoutName(s, names)) && !/\?\s*$/.test(s)).length > 1
   for (const sentence of sentences) {
+    if (inReply(sentence)) {
+      out.push({ text: sentence, safe: false })
+      continue
+    }
     if (/\p{L}/u.test(sentence) && approved(sentence)) {
       out.push({ text: sentence, safe: false })
       continue
@@ -96,7 +105,12 @@ export function oneVoiceSpeech(message: string, { forms = [], names = [], langua
     replaced++
   }
   // Each part is approved; the whole must be too (the server checks the same way).
-  const parts = out.map((p) => p.text).filter((t) => approved(t))
+  const parts = out.map((p) => p.text).filter((t) => inReply(t) || approved(t))
   const text = parts.join(' ')
-  return { text: text && approved(text) ? text : '', replaced }
+  const used = replies.filter((g) => text.includes(g))
+  let rest = text
+  for (const g of used) rest = rest.replace(g, ' ')
+  rest = rest.replace(/\s+/g, ' ').trim()
+  const ok = !!text && (!rest || approved(rest))
+  return { text: ok ? text : '', replaced, generated: ok ? used : [] }
 }

@@ -13,9 +13,9 @@ afterEach(() => {
 
 describe('Bank Privacy Mode, in the browser', () => {
   it('reads the server’s status answer; an older server that says nothing has neither', () => {
-    expect(privacyFromStatus({ privacy: { bank: true }, demo: { open: false } })).toEqual({ bank: true, demoOpen: false })
-    expect(privacyFromStatus({ privacy: { bank: false }, demo: { open: true } })).toEqual({ bank: false, demoOpen: true })
-    expect(privacyFromStatus({})).toEqual({ bank: false, demoOpen: true })
+    expect(privacyFromStatus({ privacy: { bank: true, replies: true }, demo: { open: false } })).toEqual({ bank: true, demoOpen: false, replies: true })
+    expect(privacyFromStatus({ privacy: { bank: false }, demo: { open: true } })).toEqual({ bank: false, demoOpen: true, replies: false })
+    expect(privacyFromStatus({})).toEqual({ bank: false, demoOpen: true, replies: false })
     expect(privacyFromStatus({ privacy: { bank: 'yes' } })?.bank).toBe(false)
   })
 

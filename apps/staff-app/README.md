@@ -524,9 +524,32 @@ mode is on, a signed-in browser sends nothing on a guess.
 **Understanding stays on the device.** The understanding model is off in this mode: `/api/understand`
 refuses a signed-in session without reading what was sent, so no sentence reaches a model, redacted
 or not, and the browser doesn't ask (`wantsAI`). Assisa's own rules (`features/assistant/`) read
-every answer: amounts, dates, channels, names, corrections, "I don't have one". They are less
-forgiving of off-script speech than the model was; when they can't read an answer she asks again in
-simpler words, then offers the buttons.
+every answer: amounts, dates, channels, names, corrections, "I don't have one", and several of them
+from one sentence ("My name is …, I transferred two million naira yesterday through the app …").
+A name is kept whole and exactly as said; one she can't be sure of is shown and she asks for it
+spelled or typed. Staff see each detail as Captured, Needs confirmation, Confirmed, Corrected or
+Missing (never a percentage).
+
+**When her rules can't answer, a reply in her words, from a de-identified sentence.** For a question,
+a worry, "what happens next?", small talk, or a box on an uploaded form the customer doesn't
+understand, the browser asks `/api/converse` (`features/assistant/converse.ts`, `server/converse.ts`):
+
+- only the customer's sentence with every personal value replaced by a placeholder ([NAME], [PHONE],
+  [EMAIL], [ADDRESS], [ACCOUNT], [REFERENCE], [AMOUNT], [DATE], [NUMBER], [DETAIL]), done in the
+  browser and again on the server (`features/privacy/deidentify.ts`); the form's field labels and
+  questions with each one's state (captured, missing, needs confirmation), never a value; and the
+  question she is asking. Any form: the bank's, or a school's, hospital's or utility's that was
+  uploaded;
+- the model only phrases. Its reply can't set or change a detail: her rules stay the only source of
+  truth, and her own question follows the reply;
+- the server checks every reply before it goes back: no personal value, no placeholder, no number
+  but a small one, no link or email, no promise of an outcome, no "I've noted". One that fails is
+  dropped and she says her fixed line. One that passes is signed; `/api/tts` voices it, in her one
+  voice, only with a valid signature and after checking it again. It is never cached or stored, and
+  only timings are logged;
+- her fixed (recorded) lines still answer the common moments, at once and for free.
+
+`PRIVATE_REPLIES=off` turns this path off (her fixed lines only). Left out: on.
 
 **The outside voice says approved fixed lines only.** For a signed-in session, `/api/tts` (by `POST`
 or by address, OpenAI or Gemini) says a line only when the whole of it, from the first word to the

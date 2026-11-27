@@ -28,6 +28,7 @@ import { locksFromEnv, memoryLocks, type Locks } from './requestWrites.ts'
 import { approvalLimitFrom, STAFF_APPROVAL_LIMIT } from '../src/features/case/approvalLimit.ts'
 import { linkKeyFrom, linkSecretFrom, memoryUsedLinks, usedLinksFromEnv, type UsedLinks } from './caseLinks.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
+import { approvedWithGenerated, converseMessage, replyKey } from './converse.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiVoice } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
 import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/voice/codecs.ts'
@@ -79,6 +80,9 @@ export type VoiceKeys = {
   guestDemo?: boolean
   mock?: boolean
   understandModel?: string
+  /** PRIVATE_REPLIES (converse.ts): in Bank Privacy Mode, a reply in her words from a de-identified
+   *  sentence when her fixed lines don't cover it. Unset: on. `off`: her fixed lines only. */
+  privateReplies?: boolean
   /** All guests together, per day ("Try the demo"). */
   guestDailyLimit?: number
   /** GUEST_LIMITS=off: no guest caps, for the owner testing the demo on their own machine. */
@@ -142,6 +146,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     ...privacyFromEnv(env),
     mock: env.VOICE_MOCK === '1',
     understandModel: env.OPENAI_UNDERSTAND_MODEL || undefined,
+    privateReplies: env.PRIVATE_REPLIES === 'off' ? false : undefined,
     guestDailyLimit: Number(env.GUEST_DAILY_LIMIT) || undefined,
     guestUnlimited: env.GUEST_LIMITS === 'off',
     staffPasscode: env.STAFF_PASSCODE || undefined,
@@ -561,12 +566,17 @@ export const mayUseGemini = (keys: Pick<VoiceKeys, 'geminiForStaff' | 'mock'>, g
 
 /** What the outside voice is not asked to say in Bank Privacy Mode: the browser shows it on the
  *  screen, and she says a safe fixed line in its place (src/features/voice/tts/oneVoice.ts). */
+/** Bank Privacy Mode's conversation path is on (PRIVATE_REPLIES, converse.ts). */
+const repliesOn = (keys: Pick<VoiceKeys, 'privateReplies'>) => keys.privateReplies !== false
+/** What generated replies are signed with: a server secret, the same on every instance. */
+export const signingKey = (keys: VoiceKeys) => replyKey(keys.linkSecret || keys.visitorSecret || keys.openai)
+
 export const NOT_APPROVED = 'Bank Privacy Mode: only approved fixed lines are said by the outside voice'
 
 /** `privateForms`: Bank Privacy Mode for this caller, with the bank's published forms (their
  *  questions are fixed lines too); undefined outside it. */
 async function tts(keys: VoiceKeys, guest: boolean, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage, privateForms?: () => Promise<readonly FormWords[]>) {
-  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown; language?: unknown }
+  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown; language?: unknown; generated?: unknown }
   const fixed = req.method === 'GET'
   if (fixed) {
     input = Object.fromEntries(new URL(req.url ?? '', 'http://local').searchParams)
@@ -592,7 +602,11 @@ async function tts(keys: VoiceKeys, guest: boolean, req: IncomingMessage, res: S
   // Bank Privacy Mode: only an approved fixed line goes to the outside voice, whichever voice it is.
   // Nothing else may ride along: no names to pronounce (a customer's), and no delivery note but
   // Assisa's own. Anything else is refused here, before a word of it is passed on.
-  if (privateForms && (pronounce || (style && !STYLES.has(style)) || !isApprovedLine(text, await privateForms()))) {
+  // A reply written for this moment (converse.ts) is voiced only if the server signed it, it passes
+  // the checks again, and everything around it is approved fixed wording. It is never kept (POST).
+  const forms = privateForms ? await privateForms() : []
+  const generated = !fixed && repliesOn(keys) && input.generated !== undefined
+  if (privateForms && (pronounce || (style && !STYLES.has(style)) || !(isApprovedLine(text, forms) || (generated && approvedWithGenerated(text, input.generated, signingKey(keys), forms))))) {
     return json(res, 403, { error: NOT_APPROVED, status: 403, detail: ON_DEVICE })
   }
   // Smaller audio for slow connections (see src/features/voice/codecs.ts).
@@ -732,7 +746,7 @@ export function apiHandler(keys: VoiceKeys) {
           understand: { configured: !!keys.openai || !!keys.mock, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL },
           limits: counters.kind,
           // Bank Privacy Mode, and whether "Try the demo" may be used here (bankPrivacy.ts).
-          privacy: { bank: bankPrivacy(keys) },
+          privacy: { bank: bankPrivacy(keys), replies: bankPrivacy(keys) && repliesOn(keys) },
           demo: { open: guestDemoOpen(keys) },
           contact: { configured: !!keys.contact?.resendKey && !!keys.contact.to },
           // Only when a real bank system is connected; left out otherwise (read as "not connected").
@@ -890,7 +904,7 @@ export function apiHandler(keys: VoiceKeys) {
     }
     // Guests ("Try the demo") are capped per visitor and per day, before any paid call; anyone else
     // is the staff console, which needs a staff session (or, without staff accounts, the passcode).
-    const service: GuestService | undefined = url === '/api/understand' ? 'understand' : url === '/api/tts' ? 'tts' : url === '/api/stt' ? 'stt' : undefined
+    const service: GuestService | undefined = url === '/api/understand' || url === '/api/converse' ? 'understand' : url === '/api/tts' ? 'tts' : url === '/api/stt' ? 'stt' : undefined
     if (!service) return next()
     void (async () => {
       // A guest is whoever says so and can't prove otherwise: a valid staff session (or the right
@@ -920,6 +934,15 @@ export function apiHandler(keys: VoiceKeys) {
       // A guest's paid calls are added to their demo's cost (numbers only; see costs.ts).
       const guestDemo = guest ? req.headers['x-assisa-demo'] : undefined
       const noteCost = costNoter(costStore, spaceOf(req), !!keys.mock, guestDemo, url === '/api/understand' ? 'understanding' : url === '/api/tts' ? 'speaking' : 'listening')
+      if (url === '/api/converse') {
+        if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
+        // Only Bank Privacy Mode's path, and only while it is on: elsewhere understanding does this.
+        if (!privacy || !repliesOn(keys)) {
+          req.resume()
+          return json(res, 403, { error: 'Not available here', status: 403, detail: ON_DEVICE })
+        }
+        return converseMessage({ key: keys.openai, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL, mock: !!keys.mock, signKey: signingKey(keys), onUsage: noteCost }, req, res)
+      }
       if (url === '/api/understand') {
         if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
         // Bank Privacy Mode: the understanding model is off. What the customer said is not read
