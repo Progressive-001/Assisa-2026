@@ -556,16 +556,48 @@ const removedLine = (line: string | undefined) => !!line && LANGUAGES.some((l) =
 /** A guess from the customer's story that Assisa checks with them before it counts. */
 const UNSURE_GUESS = 0.6
 
+/** A story told before the questions reach it: kept as their account, with what it plainly says
+ *  (what happened, how much, when, where), never over a detail already given. Guesses only: each
+ *  is checked and confirmed like any other value. */
+function storyValues(story: string, said: string, form: Workflow, values: Values): ValueUpdate[] {
+  const g = understand(story)
+  const guessed: ValueUpdate[] = (['complaintType', 'txnType', 'amount', 'txnDate', 'channel', 'resolution'] as const)
+    .filter((k) => g[k]?.value && field(form, k) && !values[k]?.value)
+    .map((k) => ({ key: k, value: { value: g[k]!.value!, source: 'ai-inferred' as const, confidence: g[k]!.confidence, heard: story.slice(0, 300) } }))
+  return [{ key: 'description', value: { value: story, source: 'customer', heard: said.trim().slice(0, 300) } }, ...guessed]
+}
+
+/** What else the customer said in the turn that gave their name, if it is an account of what
+ *  happened ("My name is Ada Eze, and I was debited twice"). */
+function storyBesideName(text: string, form: Workflow, values: Values): { story: string; values: ValueUpdate[]; heard: string } | undefined {
+  if (!isComplaint(form) || values.description?.value) return undefined
+  const rest = withoutStatements(text, statedDetails(text, form))
+    .replace(/^[\s,.;:-]*((and|but|so)\b)?[\s,]*/i, '')
+    .trim()
+  if (!rest || rest.split(/\s+/).length < 4 || !looksLikeStory(rest)) return undefined
+  const story = rest[0].toUpperCase() + rest.slice(1)
+  return { story, values: storyValues(story, text, form, values), heard: acknowledge(understand(story), story) }
+}
+
 /**
  * The name to keep, and any title said with it ("Chief Nwaeze" → Nwaeze, "Chief"): the title is
  * kept apart to address the customer by, never written on the form as part of the name.
- * A name that was heard (not spelled or typed: those are the customer's own) also gets put right
- * where listening is known to go wrong ("Waeze" → "Nwaeze", "Ade Bayo" → "Adebayo").
+ * The name is kept exactly as the customer gave it: never "corrected" into a more familiar name.
+ * A heard name that listening often gets wrong (a sound dropped, "Waeze" for "Nwaeze"; a name heard
+ * as two words, "Ade Bayo") is `unsure`: she shows it and asks the customer to spell or type it.
  */
-function cleanName(name: string | undefined, heard: boolean | undefined): { name?: string; title?: string } {
+function cleanName(name: string | undefined, heard: boolean | undefined): { name?: string; title?: string; unsure?: boolean } {
   if (!name) return {}
   const split = splitTitle(name)
-  return { name: heard ? likelyFullName(split.name) : split.name, title: split.title }
+  return { name: split.name, title: split.title, unsure: !!heard && unsureName(split.name) }
+}
+
+/** A heard name she can't be sure of: one listening is known to get wrong, or with something in it
+ *  that isn't a name (a digit, a lone letter). */
+export function unsureName(name: string): boolean {
+  if (/\d/.test(name)) return true
+  if (name.split(/\s+/).some((part) => part.replace(/[^\p{L}]/gu, '').length < 2)) return true
+  return likelyFullName(name) !== name
 }
 
 /** After this many misses (the customer said the name read back was wrong), the name goes in the
@@ -932,7 +964,7 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
       // if it keeps every part ("Ogunde Ìkẹyìn" is not "Ogunde"). A spelled name is the customer's
       // own: it always wins.
       const spelled = !!readName(text)?.spelled.length
-      const { name, title } = cleanName(!spelled && fromAI && (!said || fromAI.split(/\s+/).length >= said.split(/\s+/).length) ? fromAI : said, how.spoken && !spelled)
+      const { name, title, unsure } = cleanName(!spelled && fromAI && (!said || fromAI.split(/\s+/).length >= said.split(/\s+/).length) ? fromAI : said, how.spoken && !spelled)
       if (!name) {
         /*
          * Not a name — but they came here for something, and they have just said it. The name is
@@ -954,14 +986,10 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           // Keep it as their account of what happened, and whatever it plainly says (what happened,
           // how much, when), so the questions that follow know it. Without this the words were
           // stored and never used, and the customer was asked to tell it all again.
-          const g = understand(story)
-          const guessed: ValueUpdate[] = (['complaintType', 'amount', 'txnDate', 'channel'] as const)
-            .filter((k) => g[k]?.value && field(form, k) && !request.values[k]?.value)
-            .map((k) => ({ key: k, value: { value: g[k]!.value!, source: 'ai-inferred' as const, confidence: g[k]!.confidence, heard: story.slice(0, 300) } }))
           return {
             ...base,
             narrative: story,
-            values: [{ key: 'description', value: { value: story, source: 'customer', heard: text.trim().slice(0, 300) } }, ...guessed],
+            values: storyValues(story, text, form, request.values),
             // (Said back in plain words where a secret was taken out of it, not with the record's marker.)
             say: [...pre, L.nameButFirst({ story: removedKindly(story, L) }), L.askName],
             phase: 'name',
@@ -972,12 +1000,21 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         return { ...base, say: [...pre, aiReply ? replyThen(L.askName) : L.nameNotCaught], phase: 'name' }
       }
       const updates: ValueUpdate[] = [{ key: 'customerName', value: { value: name, source: 'customer', heard: text.trim().slice(0, 200), ...(title && { title }) } }]
-      // A spoken name can be misheard, especially a Yoruba, Igbo or Hausa one: say it back first.
+      // One turn can hold the name AND what happened ("My name is …, I transferred two million
+      // naira yesterday through the app, but …"): the rest is kept as their story, with whatever it
+      // plainly says, so nothing is asked twice.
+      const told = storyBesideName(text, form, request.values)
+      if (told) updates.push(...told.values)
+      const heard = told ? [told.heard] : []
+      const narrative = told ? { narrative: told.story } : {}
+      // A spoken name can be misheard, especially a Yoruba, Igbo or Hausa one: say it back first. One
+      // she can't be sure of is shown in the box, and she asks for it spelled or typed.
       if (how.spoken) {
-        return { ...base, values: updates, say: [...pre, L.nameCheck({ name: nameWithLetters(name) })], phase: 'ask', asking: { key: 'customerName', mode: 'check', resume: 'name' } }
+        if (unsure) return { ...base, ...narrative, values: updates, say: [...pre, ...heard, L.nameSpellOrType], phase: 'ask', asking: { key: 'customerName', mode: 'check', resume: 'name', prefill: name } }
+        return { ...base, ...narrative, values: updates, say: [...pre, ...heard, L.nameCheck({ name: nameWithLetters(name) })], phase: 'ask', asking: { key: 'customerName', mode: 'check', resume: 'name' } }
       }
       const next = afterName(merge(request.values, updates), form, request.channel === 'kiosk')
-      return { ...base, values: updates, say: [...pre, ...next.say], phase: next.phase, asking: next.asking ?? null, readback: next.readback, nameConfirmed: { tries: 0, typed: true } }
+      return { ...base, ...narrative, values: updates, say: [...pre, ...heard, ...next.say], phase: next.phase, asking: next.asking ?? null, readback: next.readback, nameConfirmed: { tries: 0, typed: true } }
     }
 
     case 'identity': {

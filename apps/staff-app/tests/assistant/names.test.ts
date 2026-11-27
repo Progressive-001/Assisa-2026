@@ -23,14 +23,18 @@ const said = (r: AssistedRequest) => {
 const voice = { spoken: true }
 
 describe('the real test: Nwaeze David', () => {
-  it('heard as "Waeze David": the dropped N is put back, and the name is said back', () => {
+  // Changed with the owner's brief of 27 Nov 2026 (§5, §6): a name is never "corrected" into a more
+  // familiar one. Before, "Waeze" was silently made "Nwaeze"; now she keeps what was heard, shows it,
+  // and asks for it spelled or typed. The customer's spelling then puts it right.
+  it('heard as "Waeze David": kept as heard, shown, and she asks for it spelled or typed', () => {
     let r = atName()
     r = applyTurn(r, respond(r, 'My name is Waeze David', undefined, voice))
+    expect(r.values.customerName?.value).toBe('Waeze David')
+    expect(said(r)).toBe('I want to make sure I have your name correctly. Please spell it for me or type it on the screen.')
+    expect(r.asking).toMatchObject({ key: 'customerName', mode: 'check', prefill: 'Waeze David' })
+    r = applyTurn(r, respond(r, 'My surname is N, W, A, E, Z, E', undefined, voice))
     expect(r.values.customerName?.value).toBe('Nwaeze David')
-    expect(said(r)).toMatch(/Nwaeze David, spelled N, W, A, E, Z, E\. Is that correct\?/)
-    r = applyTurn(r, respond(r, 'Yes', undefined, voice))
-    expect(r.values.customerName).toMatchObject({ value: 'Nwaeze David', checked: true })
-    expect(r.phase).toBe('identity')
+    expect(said(r)).toMatch(/Nwaeze David, spelled N, W, A, E, Z, E/)
   })
 
   it('heard wrong, then spelled: only the wrong part changes, and it is said back', () => {
@@ -289,11 +293,13 @@ describe('a name heard as two words, or with a hyphen, is put back together', ()
     expect(likelyFullName('Nwaeze David')).toBe('Nwaeze David')
   })
 
-  it('only for a heard name: a typed one is the customer’s own', () => {
+  // Changed with the owner's brief of 27 Nov 2026: a heard "Ade Bayo" is no longer joined into
+  // "Adebayo" by itself; she asks for it spelled or typed. A typed name is taken as it is.
+  it('a heard name that may be one name is kept as heard and asked about; a typed one is the customer’s own', () => {
     let r = atName()
     r = applyTurn(r, respond(r, 'My name is Ade Bayo', undefined, voice))
-    expect(r.values.customerName?.value).toBe('Adebayo')
-    expect(said(r)).toMatch(/Adebayo, spelled A, D, E, B, A, Y, O/)
+    expect(r.values.customerName?.value).toBe('Ade Bayo')
+    expect(said(r)).toMatch(/Please spell it for me or type it on the screen/)
     r = atName()
     r = applyTurn(r, respond(r, 'Ade Bayo'))
     expect(r.values.customerName?.value).toBe('Ade Bayo')

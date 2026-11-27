@@ -14,4 +14,4 @@ export const LISTENING_POLICY = [
 ].join('; ')
 
 /** The listening thread's file, as the build names it (dist/assets/whisper.worker-<hash>.js). */
-export const LISTENING_WORKER = '^/assets/whisper\.worker-[^/]+\.js$'
+export const LISTENING_WORKER = String.raw`^/assets/whisper\.worker-[^/]+\.js$`
