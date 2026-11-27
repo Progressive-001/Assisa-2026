@@ -45,6 +45,7 @@ import { likelyFullName, mergeName, readName, sameName, spellOut, splitTitle, TI
 import { currentLanguage, LANGUAGES, lines, linesFor, speaking } from '../language/lines'
 import { removedKindly } from '../language/removed'
 import { distressed, lastSaid, natural, naturally } from './natural'
+import { directsElsewhere, withoutDirections } from './elsewhere'
 
 /** A complaint Assisa looks into herself once confirmed (features/resolve): anything but "Something else". */
 const looksInto = (r: AssistedRequest) => isComplaint(formOf(r)) && !!r.values.complaintType?.value && r.values.complaintType.value !== 'Something else'
@@ -733,7 +734,19 @@ function respondNaturally(request: AssistedRequest, raw: string, ai: Interpretat
     !turn.values?.length && turn.phase === request.phase && !turn.notice && !turn.otherService && !turn.confirm && !turn.removed && !turn.staffCheck && !turn.narrative
   // From a voice that may not be the customer's, a number in passing ("counter four") is not an amount.
   const passing = doubtful && (turn.values ?? []).some((u) => field(formOf(request), u.key)?.kind === 'money' && !plainAmount(raw))
-  if (!doubtful || (!tookNothing && !passing)) return spellBack(request, { ...turn, unclear: 0 }, how)
+  // Whoever said it, words directing people in the branch ("Please go to counter three") are not an
+  // answer: nothing in them is taken (elsewhere.ts), and she asks again.
+  // (Only for a short answer to a question about a number or a day: a story may well mention a counter.)
+  const askedKind = request.phase === 'ask' && request.asking ? field(formOf(request), request.asking.key)?.kind : undefined
+  const numeric = !!askedKind && ['money', 'date', 'phone', 'account', 'reference'].includes(askedKind)
+  const elsewhere = how.spoken && numeric && !!turn.values?.length && raw.split(/\s+/).length <= 12 && directsElsewhere(raw)
+  if (elsewhere) {
+    // What is left once the directions are taken out may still be their answer ("two hundred
+    // thousand naira at counter three"); if not, nothing is taken.
+    const rest = withoutDirections(raw)
+    const again = /[\p{L}\d]{2,}/u.test(rest) ? respondTo(request, rest, undefined, how) : undefined
+    if (again?.values?.length && !doubtful) return spellBack(request, { ...again, unclear: 0 }, how)
+  } else if (!doubtful || (!tookNothing && !passing)) return spellBack(request, { ...turn, unclear: 0 }, how)
   const unclear = (request.unclearHeard ?? 0) + 1
   return { say: [unclear >= 2 ? L.unclearOffer({ guest: isGuest() || request.channel === 'kiosk' }) : L.unclear], phase: request.phase, asking: request.asking, unclear }
 }

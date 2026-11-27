@@ -539,6 +539,14 @@ ride along either: a request with names to pronounce, or with a delivery note th
 Assisa's own (`STYLES` in `features/voice/instructions.ts`), is refused. A refused line is not passed on to
 anyone, in whole or in part.
 
+**Focused listening on the device.** The on-device path uses the same recorder as every other
+(`features/voice/stt/micRecorder.ts`): the browser's echo cancellation and noise suppression, her
+voice-activity and turn detection, and the customer-focus voiceprint (`features/voice/focus/`). A
+small headset at the kiosk is used like any microphone (the browser picks it when it is plugged in).
+Words that direct people in the branch ("Please go to counter three") are never taken as an answer to
+a number or a day, whoever said them (`features/assistant/elsewhere.ts`): she asks again. With one
+voice (Web Audio), the customer can always cut in: she pauses at once and stops when it is them.
+
 **One voice, and the details on the screen.** The customer hears one voice from start to finish:
 hers (OpenAI by default; Gemini only where `GEMINI_STAFF_VOICE=on` allows it). The tablet's own voice is
 never used in this mode. Each message is shown in full on the screen, and what she SAYS of it is
