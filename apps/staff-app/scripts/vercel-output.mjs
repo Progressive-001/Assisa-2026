@@ -6,6 +6,7 @@
 
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { build } from 'vite'
+import { LISTENING_POLICY, LISTENING_WORKER } from './listening-policy.mjs'
 
 const OUT = '.vercel/output'
 const FN = `${OUT}/functions/api.func`
@@ -50,6 +51,7 @@ writeFileSync(
 )
 
 // 3. Routes. Cross-origin isolation (COOP/COEP) lets private listening (Whisper) use every core.
+// The listening model's runtime is in the build (dist/models/ort, server/listeningRuntime.ts).
 writeFileSync(
   `${OUT}/config.json`,
   JSON.stringify(
@@ -61,6 +63,8 @@ writeFileSync(
           headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' },
           continue: true,
         },
+        // The on-device listening thread may reach this app and Hugging Face (for the model) only.
+        { src: LISTENING_WORKER, headers: { 'Content-Security-Policy': LISTENING_POLICY }, continue: true },
         // The install-as-app manifest, with the type phones expect.
         { src: '^/manifest\\.webmanifest$', headers: { 'Content-Type': 'application/manifest+json' }, continue: true },
         { src: '^/api/(.*)$', dest: '/api?__path=$1' },

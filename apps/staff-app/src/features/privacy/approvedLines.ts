@@ -6,8 +6,8 @@
 //     or filled with something that isn't the customer's (the time of day, a question's label);
 //   · the questions, hints and choices of the bank's own forms, in each language they are written in.
 // Anything with a customer's name, amount, date, number, address or answer in it is not on the list,
-// because no fixed line contains one. Such a line is shown on the screen and said by a voice
-// installed on the device (features/voice/useVoice.ts); it is never sent to the outside voice.
+// because no fixed line contains one. Such a line is shown on the screen, and she says a safe fixed
+// line in its place, in the same voice (features/voice/tts/oneVoice.ts); it is never sent to be spoken.
 //
 // The SERVER decides with this list (server/voiceProxy.ts: /api/tts refuses anything else from a
 // signed-in session). The browser uses the same list only to know in advance what will be refused,

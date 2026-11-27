@@ -49,6 +49,8 @@ export const EN = {
   /** A name said back with its letters: "Nwaeze David, spelled N, W, A, E, Z, E". */
   nameWithLetters: (v: { name: string; letters: string }) => `${v.name}, spelled ${v.letters}`,
   nameCheck: (v: { name: string }) => `Thank you. Just to be sure I got your name right: ${v.name}. Is that correct? If not, please spell it for me, or type it.`,
+  /** A name she isn't sure she heard right (an unusual name, or one heard differently twice). */
+  nameSpellOrType: 'I want to make sure I have your name correctly. Please spell it for me or type it on the screen.',
   nameHeardAgain: (v: { name: string }) => `Thank you. So your name is ${v.name}. Is that right?`,
   nameSpelledRight: (v: { name: string }) => `Thank you, that matches: ${v.name}.`,
   nameButFirst: (v: { story: string }) => `Thank you, I have that: “${v.story}”. I will come back to it in a moment.`,
@@ -198,6 +200,13 @@ export const EN = {
     clarify: ['Sorry, I didn’t quite get that.', 'Sorry, I didn’t catch that.', 'Sorry, I missed that.'],
     /** Moving on to the customer's account of what happened. */
     transition: ['Now, tell me what happened.', 'Alright, tell me what happened.', 'So, tell me what happened.'],
+    /** Bank Privacy Mode: said in place of a customer's detail (a name, number, amount or date), which
+     *  is shown on the screen instead (features/voice/tts/oneVoice.ts). Varied, so it isn't the same
+     *  words every turn. */
+    onScreen: ['Your details are on the screen.', 'Please check the information on the screen.', 'It’s there on the screen for you to check.', 'You’ll see it on the screen.'],
+    onScreenNoted: ['I’ve noted that. It’s on the screen.', 'Got it. It’s on the screen now.', 'Thank you, that’s on the screen.'],
+    onScreenCheck: ['Please check the screen. Is that right?', 'Is what’s on the screen right?', 'Does that look right on the screen?'],
+    onScreenName: ['Your name is on the screen.', 'I’ve put your name on the screen.'],
     /** Fillers, each only where it fits; about one turn in four, never on a check or a read-back. */
     fillers: {
       noted: ['Mm-hmm.', 'Right.', 'I see.'],
@@ -213,6 +222,8 @@ export const EN = {
   notedResolution: (v: { opener: string; shown: string }) => `${v.opener} I’ll note that you’d like the bank to ${v.shown}.`,
   notedField: (v: { opener: string; label: string; shown: string }) => `${v.opener} I’ve noted your ${v.label}, ${v.shown}.`,
   notedFieldOnScreen: (v: { opener: string; label: string }) => `${v.opener} I’ve noted your ${v.label}.`,
+  /** Bank Privacy Mode: a detail noted, said without its value (it's on the screen). */
+  onScreenNotedYour: (v: { label: string }) => `I’ve noted your ${v.label}. It’s on the screen.`,
   /** A detail that is on the screen in full, not said aloud (an address): says where to check it. */
   notedAddressOnScreen: (v: { where: string }) => `I’ve put it on your form. You can read it back any time under “${v.where}”.`,
   noted: (v: { opener: string; shown: string }) => `${v.opener} I’ve noted ${v.shown}.`,

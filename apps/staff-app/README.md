@@ -495,17 +495,22 @@ tablet (`features/voice/stt/whisper.worker.ts`), and never with OpenAI or the br
 service (in Chrome that one sends the recording to Google). Until the server has said whether the
 mode is on, a signed-in browser sends nothing on a guess.
 
-- **The model comes from this app's own server**, under `/models/`, and from nowhere else (outside
-  the mode, "Private listening" still downloads it from Hugging Face as before). It is not in the
-  repository. The owner puts it there once: `npm run listen:model` in `apps/staff-app`
-  (`scripts/fetch-listening-model.mjs`: it downloads the model from Hugging Face into
-  `public/models`, which git ignores, copies the WebAssembly it runs on from `node_modules`, and
-  prints the size; `-- --list` only lists the files; `-- --gpu` adds the larger form for tablets with
-  a usable graphics card). Then build the app with those files in place, or copy `public/models` to
-  `/models/` on the server that serves it. The pages must be served with the two cross-origin
-  isolation headers in `vite.config.ts`.
-- **Until it is there, nothing breaks.** The model is checked for before anything is loaded. If it is
-  missing, still loading, can't run on the tablet, or takes too long twice running (20 seconds plus
+- **The model reaches every deployment by itself.** The tablet looks for it on this app's own server
+  first (`/models/`), and otherwise downloads it once from Hugging Face (`Xenova/whisper-base.en`)
+  and keeps it in the browser's cache (`features/voice/stt/listeningModel.ts`). That download is the
+  model's published files only: no audio and no words go with it. Every file is pinned by size and
+  SHA-256 (`features/voice/stt/listening-model.json`); a file that doesn't match, from wherever it
+  came, is never used. The WebAssembly it runs on is always in the build (`server/listeningRuntime.ts`
+  copies it into `dist/models/ort/`), so nothing is fetched from a public code CDN. In a Vercel build
+  the listening thread may reach only this app and Hugging Face (`scripts/listening-policy.mjs`, sent
+  as that thread's Content-Security-Policy). Putting the model on our own server is optional:
+  `npm run listen:model` in `apps/staff-app` (it fetches the same pinned files into `public/models`,
+  which git ignores, checks each one, and copies the WebAssembly; `-- --list` only lists them;
+  `-- --gpu` adds the larger form for tablets with a usable graphics card, which is used only from our
+  own server). The pages must be served with the two cross-origin isolation headers in
+  `vite.config.ts` (already set for Vercel).
+- **If it can't be had, nothing breaks, and nothing goes to the cloud.** Every file is checked before
+  the model starts. If one can't be had (offline on the first visit) or doesn't match its pin, still loading, can't run on the tablet, or takes too long twice running (20 seconds plus
   four times the answer's length), nothing listens: Assisa says once, aloud, "I can't hear you just
   now. Please type your answer below", the turn line says the microphone is off, and the customer
   types or taps. When the model becomes ready she listens again by herself; a tap on the microphone
@@ -519,9 +524,32 @@ mode is on, a signed-in browser sends nothing on a guess.
 **Understanding stays on the device.** The understanding model is off in this mode: `/api/understand`
 refuses a signed-in session without reading what was sent, so no sentence reaches a model, redacted
 or not, and the browser doesn't ask (`wantsAI`). Assisa's own rules (`features/assistant/`) read
-every answer: amounts, dates, channels, names, corrections, "I don't have one". They are less
-forgiving of off-script speech than the model was; when they can't read an answer she asks again in
-simpler words, then offers the buttons.
+every answer: amounts, dates, channels, names, corrections, "I don't have one", and several of them
+from one sentence ("My name is …, I transferred two million naira yesterday through the app …").
+A name is kept whole and exactly as said; one she can't be sure of is shown and she asks for it
+spelled or typed. Staff see each detail as Captured, Needs confirmation, Confirmed, Corrected or
+Missing (never a percentage).
+
+**When her rules can't answer, a reply in her words, from a de-identified sentence.** For a question,
+a worry, "what happens next?", small talk, or a box on an uploaded form the customer doesn't
+understand, the browser asks `/api/converse` (`features/assistant/converse.ts`, `server/converse.ts`):
+
+- only the customer's sentence with every personal value replaced by a placeholder ([NAME], [PHONE],
+  [EMAIL], [ADDRESS], [ACCOUNT], [REFERENCE], [AMOUNT], [DATE], [NUMBER], [DETAIL]), done in the
+  browser and again on the server (`features/privacy/deidentify.ts`); the form's field labels and
+  questions with each one's state (captured, missing, needs confirmation), never a value; and the
+  question she is asking. Any form: the bank's, or a school's, hospital's or utility's that was
+  uploaded;
+- the model only phrases. Its reply can't set or change a detail: her rules stay the only source of
+  truth, and her own question follows the reply;
+- the server checks every reply before it goes back: no personal value, no placeholder, no number
+  but a small one, no link or email, no promise of an outcome, no "I've noted". One that fails is
+  dropped and she says her fixed line. One that passes is signed; `/api/tts` voices it, in her one
+  voice, only with a valid signature and after checking it again. It is never cached or stored, and
+  only timings are logged;
+- her fixed (recorded) lines still answer the common moments, at once and for free.
+
+`PRIVATE_REPLIES=off` turns this path off (her fixed lines only). Left out: on.
 
 **The outside voice says approved fixed lines only.** For a signed-in session, `/api/tts` (by `POST`
 or by address, OpenAI or Gemini) says a line only when the whole of it, from the first word to the
@@ -534,27 +562,38 @@ ride along either: a request with names to pronounce, or with a delivery note th
 Assisa's own (`STYLES` in `features/voice/instructions.ts`), is refused. A refused line is not passed on to
 anyone, in whole or in part.
 
-**The customer still hears their details, from the tablet itself.** The browser splits each message
-before anything is asked for (`features/voice/tts/speechPlan.ts`):
+**Focused listening on the device.** The on-device path uses the same recorder as every other
+(`features/voice/stt/micRecorder.ts`): the browser's echo cancellation and noise suppression, her
+voice-activity and turn detection, and the customer-focus voiceprint (`features/voice/focus/`). A
+small headset at the kiosk is used like any microphone (the browser picks it when it is plugged in).
+Words that direct people in the branch ("Please go to counter three") are never taken as an answer to
+a number or a day, whoever said them (`features/assistant/elsewhere.ts`): she asks again. With one
+voice (Web Audio), the customer can always cut in: she pauses at once and stops when it is them.
 
-- a message wholly of her fixed wording is said whole in her usual voice: a recording shipped with the
-  app (`public/voice`), else the copy kept on the tablet, else the outside voice;
-- a part with the customer's name, amount, date, last digits, reference or email in it is already on
-  the screen, and is said by a voice **installed on the tablet** (`localService`), never a browser
-  voice that works over the network (Edge's "Online (Natural)" voices, Chrome's Google voices);
-- one or two words of hers right beside such a part ("Thank you.") go with it, so the voice doesn't
-  change for a word; each part starts only when the one before has finished, after a short breath,
-  so the two voices never overlap and no word is clipped;
-- a tablet with no installed English voice says, once a visit and in her own voice, "Your details are
-  on the screen. If you'd like them read out, please ask a member of staff."
+**One voice, and the details on the screen.** The customer hears one voice from start to finish:
+hers (OpenAI by default; Gemini only where `GEMINI_STAFF_VOICE=on` allows it). The tablet's own voice is
+never used in this mode. Each message is shown in full on the screen, and what she SAYS of it is
+worked out first (`features/voice/tts/oneVoice.ts`):
 
-The installed voice is plainer than hers, and the customer can't cut in on it (it plays outside the
-page, where the microphone's echo cancelling can't take it out): listening waits until it finishes.
+- a sentence wholly of her fixed wording is said as it is (a recording shipped with the app in
+  `public/voice`, else the copy kept on the tablet, else her voice service);
+- a sentence with the customer's name, phone, email, address, account number, reference, amount or
+  date in it is never sent to be spoken: she says a safe fixed line in its place, in the same voice,
+  and the detail stays on the screen ("I've noted your phone number. It's on the screen.", "Is the
+  account number on the screen right?", "Thank you." for "Thank you, Ada."). The safe lines are
+  varied (`natural.onScreen…` in the language files), and never two running;
+- the first time in a visit she adds that the staff can read the details out, for a customer who
+  can't read them ("Your details are on the screen. If you'd like them read out, please ask a member
+  of staff.");
+- if her voice can't speak just now, the message is shown as text only: no other voice stands in.
+
+Amounts and dates are not said aloud in this mode either (a choice the owner made; it can be
+revisited: they are less sensitive than a phone or account number).
 
 `/api/voice/status` says which way a deployment is set: `"privacy": { "bank": true }` and
 `"demo": { "open": false }`. Tests: `tests/server/bankPrivacy.test.ts` (requests posted straight at
 the routes, with a customer's details in them), `tests/privacy/approvedLines.test.ts`,
-`tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`, `tests/voice/speechPlan.test.ts`, `tests/server/privacyRawDetails.test.ts` (every kind of private detail posted at every route). The owner's six banking scenarios run with the mode on in `tests/assistant/scenarios.test.ts`.
+`tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`, `tests/voice/oneVoice.test.ts`, `tests/voice/listeningModel.test.ts`, `tests/server/privacyRawDetails.test.ts` (every kind of private detail posted at every route). The owner's six banking scenarios run with the mode on in `tests/assistant/scenarios.test.ts`, and the seven of the one-voice brief in `tests/assistant/finalScenarios.test.ts` (with `oneTurn`, `elsewhere` and `converse` tests beside them; `tests/server/converse.test.ts` for the reply path).
 
 ## Privacy and evidence safeguards
 

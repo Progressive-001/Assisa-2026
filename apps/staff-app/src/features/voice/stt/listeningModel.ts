@@ -1,0 +1,163 @@
+// Where the on-device listening model comes from, and how it is checked before it is used.
+//
+// Every deployment can listen on the device with no step by hand:
+//   1. this app's own server first (/models/, put there by `npm run listen:model`: optional);
+//   2. otherwise Hugging Face, the model's public home, once: the same files the script fetches;
+//   3. then the copy kept on this tablet (the browser's cache), so it is never fetched again.
+// Each file is pinned (listening-model.json): its size and SHA-256 are written down, and a file that
+// doesn't match them, from wherever it came, is not used. So the files can't change under us.
+//
+// This is a download of the MODEL only: it is a request for a published file, with nothing in it
+// about any customer. No audio and no words leave the tablet. Only Hugging Face is added to what the
+// listening thread may reach (scripts/vercel-output.mjs).
+//
+// If none of it can be had (offline on the first visit, a changed file), listening stays off, as
+// before: she says so once and the customer types or taps. Never listening in the cloud instead.
+
+import PINS from './listening-model.json'
+
+export type PinnedFile = { path: string; size: number; sha256: string }
+
+export const MODEL: string = PINS.model
+/** The model's revision on Hugging Face. The content is pinned whatever it says (sha256 below). */
+export const REVISION: string = PINS.revision
+export const PINNED: readonly PinnedFile[] = PINS.files
+/** Our own server's copy (public/models), and the WebAssembly the model runs on (always shipped:
+ *  the build copies it from node_modules, see vite.config.ts). */
+export const OWN = '/models/'
+export const OWN_MODEL = `${OWN}${MODEL}/`
+export const OWN_RUNTIME = `${OWN}ort/`
+/** The one outside origin the listening thread may reach, for the model's files only. */
+export const MODEL_ORIGIN = 'https://huggingface.co'
+export const HF_MODEL = `${MODEL_ORIGIN}/${MODEL}/resolve/${encodeURIComponent(REVISION)}/`
+
+/** What the page is told when the model can't be had from anywhere. */
+export const NOT_AVAILABLE = 'the listening model could not be loaded'
+
+/** Where one pinned file is looked for, in order: our own server, then Hugging Face. */
+export const sourcesFor = (path: string) => [`${OWN_MODEL}${path}`, `${HF_MODEL}${path}`]
+
+export const pinFor = (path: string) => PINNED.find((p) => p.path === path)
+
+/** The pinned file a request from the model library is for (it asks by a path or a full URL), if any. */
+export function pinnedFileOf(request: string): PinnedFile | undefined {
+  const at = request.indexOf(`${MODEL}/`)
+  if (at < 0) return undefined
+  let rest = request.slice(at + MODEL.length + 1)
+  // A Hugging Face address has "resolve/<revision>/" before the file.
+  rest = rest.replace(/^resolve\/[^/]+\//, '')
+  return pinFor(rest.split(/[?#]/)[0])
+}
+
+export type Deps = {
+  fetch: (url: string) => Promise<Response>
+  sha256: (bytes: Uint8Array) => Promise<string>
+  /** The copy on this tablet (the browser's cache); undefined where there is none. */
+  cache?: { match: (key: string) => Promise<Response | undefined>; put: (key: string, res: Response) => Promise<void> }
+  /** Bytes received so far of one file (for the "getting ready" progress). */
+  onBytes?: (path: string, loaded: number, total: number) => void
+}
+
+export const hex = (buffer: ArrayBuffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('')
+
+/** The browser's own SHA-256. */
+export const webSha256 = async (bytes: Uint8Array) => hex(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))
+
+/** Is this response really the file, and not the app's own page (a missing file can come back as it)? */
+const looksLikeFile = (res: Response) => res.ok && !(res.headers.get('Content-Type') ?? '').includes('text/html')
+
+async function bytesOf(res: Response, pin: PinnedFile, onBytes?: Deps['onBytes']): Promise<Uint8Array> {
+  if (!res.body || !onBytes) return new Uint8Array(await res.arrayBuffer())
+  const reader = res.body.getReader()
+  const out = new Uint8Array(pin.size)
+  let loaded = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    // More than it should be: not the pinned file.
+    if (loaded + value.length > pin.size) {
+      await reader.cancel()
+      return new Uint8Array(0)
+    }
+    out.set(value, loaded)
+    loaded += value.length
+    onBytes(pin.path, loaded, pin.size)
+  }
+  return loaded === pin.size ? out : out.slice(0, loaded)
+}
+
+const matches = async (bytes: Uint8Array, pin: PinnedFile, deps: Deps) => bytes.length === pin.size && (await deps.sha256(bytes)) === pin.sha256
+
+/** The key the tablet's copy is kept under (never fetched: only a name). */
+export const cacheKeyFor = (pin: PinnedFile) => `${HF_MODEL}${pin.path}#${pin.sha256.slice(0, 16)}`
+
+/**
+ * One pinned file, checked: from the tablet's copy, else our own server, else Hugging Face. Throws
+ * when none of them has the right file (listening then stays off).
+ */
+export async function pinnedFile(pin: PinnedFile, deps: Deps): Promise<Uint8Array> {
+  const key = cacheKeyFor(pin)
+  try {
+    const kept = await deps.cache?.match(key)
+    if (kept) {
+      const bytes = new Uint8Array(await kept.arrayBuffer())
+      if (await matches(bytes, pin, deps)) return bytes
+    }
+  } catch {
+    // No copy on this tablet: fetched below.
+  }
+  for (const url of sourcesFor(pin.path)) {
+    let res: Response
+    try {
+      res = await deps.fetch(url)
+    } catch {
+      continue
+    }
+    if (!looksLikeFile(res)) continue
+    const bytes = await bytesOf(res, pin, deps.onBytes).catch(() => new Uint8Array(0))
+    if (!(await matches(bytes, pin, deps))) continue
+    try {
+      await deps.cache?.put(key, new Response(bytes as Uint8Array<ArrayBuffer>))
+    } catch {
+      // Not kept (no room, a private window): fetched again next visit.
+    }
+    return bytes
+  }
+  throw new Error(NOT_AVAILABLE)
+}
+
+/**
+ * What the model library reads its files through (its "custom cache"): the pinned files, checked.
+ * `preload` gets every one first, so a missing or changed file stops loading cleanly, before the
+ * model starts. A file the library asks for that isn't pinned (the larger form a graphics card uses)
+ * is left to the library, which reads it from our own server only (it may fetch from nowhere else).
+ */
+export function pinnedReader(deps: Deps) {
+  const loading = new Map<string, Promise<Uint8Array>>()
+  const get = (pin: PinnedFile) => {
+    let bytes = loading.get(pin.path)
+    if (!bytes) loading.set(pin.path, (bytes = pinnedFile(pin, deps)))
+    return bytes
+  }
+  return {
+    async preload() {
+      try {
+        await Promise.all(PINNED.map(get))
+      } catch (e) {
+        loading.clear()
+        throw e
+      }
+    },
+    async match(request: string | { url: string }) {
+      const pin = pinnedFileOf(typeof request === 'string' ? request : request.url)
+      if (!pin) return undefined
+      return new Response((await get(pin)) as Uint8Array<ArrayBuffer>)
+    },
+    /** The library offers what it read: already kept (only checked files are). */
+    async put() {},
+    /** The model is running: its files needn't be held twice. */
+    release() {
+      loading.clear()
+    },
+  }
+}

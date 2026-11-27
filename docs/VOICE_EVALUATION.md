@@ -43,7 +43,7 @@ sentences are her fixed lines; the two with an amount or a date use made-up ones
 | Speaking pace | Rushed or dragging | Uneven | Comfortable for an older customer; slower on details |
 | Consistency | Sounds like different people | Small shifts | One person throughout |
 | Latency | Measured: `start (ms)` in the scorecard. Under about 1,500 ms feels immediate; over 3,000 ms the customer waits. | | |
-| Privacy compliance | Checked by the script: the column says whether her voice may say the line in Bank Privacy Mode. Lines marked "no" hold made-up details: in a bank the tablet's own voice says those, never the outside voice. | | |
+| Privacy compliance | Checked by the script: the column says whether her voice may say the line in Bank Privacy Mode. Lines marked "no" hold made-up details: in a bank she never says those; she says a safe line ("It's on the screen.") in the same voice. | | |
 
 **Deciding.** Keep the new instructions only if their average is at least the old one's on every
 criterion and higher on naturalness; otherwise set them back (`instructions.ts`, then bump
@@ -56,11 +56,10 @@ the scores and the decision, and keep the folder.
 
 - **Scenario F, cutting in.** Start a complaint, and while she asks for the reference, say "I don't
   have one". She should stop at once and carry on without it. (Tested in code; the feel is for you.)
-- **Bank Privacy Mode's two voices.** Signed in on the branch tablet, give a phone number: "Thank you.
-  I've noted your phone number, ending in …" is said by the tablet's own installed voice, then her
-  next question in her voice, with no overlap and no clipped word. Note how the hand-over sounds.
-- **A tablet with no installed voice** says once: "Your details are on the screen. If you'd like them
-  read out, please ask a member of staff."
+- **Bank Privacy Mode's one voice.** Signed in on the branch tablet, give a phone number: she says
+  "I've noted your phone number. It's on the screen." in her own voice, and the number is shown, never
+  said. The first time in a visit she adds: "Your details are on the screen. If you'd like them read
+  out, please ask a member of staff." Note whether the safe lines feel varied enough.
 - **On-device listening** (Bank Privacy Mode) is English only and less sure of Nigerian accents and
   names than the cloud service; it doesn't follow spoken Pidgin, so Pidgin there is typed or tapped.
   Try it with three or four real voices before a pilot.

@@ -4,11 +4,14 @@
 // part refused HERE, on the server, so a changed or out-of-date browser can't go round it:
 //   · listening   /api/stt refuses: no recording is passed on to a speech service. The browser
 //                 listens on the device (Whisper), or the customer types or taps.
+//   · conversation   /api/converse (converse.ts, on unless PRIVATE_REPLIES=off): where her rules
+//                 can't answer, a reply is written from a DE-IDENTIFIED sentence (placeholders, no
+//                 values) and the form's labels and states; checked and signed before it is voiced.
 //   · understanding  /api/understand refuses: no sentence is passed on to a model. Assisa's own
 //                 rules read every answer, on the device.
 //   · speaking    /api/tts says only approved fixed lines (approvedLines.ts): nothing with a
 //                 customer's name, amount, date, number or address in it. Those are shown on the
-//                 screen and said by a voice installed on the device.
+//                 screen, and she says a safe fixed line in their place, in the same one voice.
 //
 // Two settings (Vercel's Environment Variables, or .env.local on a laptop):
 //   BANK_PRIVACY   on | off. Left out: on wherever staff accounts are set up (STAFF_ACCOUNTS: a

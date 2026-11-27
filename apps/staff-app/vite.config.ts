@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 import { keysFromEnv, voiceProxy } from './server/voiceProxy.ts'
+import { listeningRuntime } from './server/listeningRuntime.ts'
 
 // Cross-origin isolation lets private listening (Whisper, on the laptop) use every processor core
 // (multi-threaded WebAssembly), which makes it several times faster. "credentialless" still allows
@@ -25,7 +26,7 @@ export default defineConfig(({ mode }) => {
   // guest demo's hourly caps on this machine only (for the owner's own testing; never on a public server).
   const env = loadEnv(mode, process.cwd(), '')
   return {
-    plugins: [react(), voiceProxy(keysFromEnv(env))],
+    plugins: [react(), voiceProxy(keysFromEnv(env)), listeningRuntime()],
     // The code and the styles are both written out for those browsers (prefixes added where Safari needs them).
     build: { target: BROWSERS, cssTarget: BROWSERS },
     // Private listening runs in a Web Worker that loads code on demand, which needs ES-module workers.

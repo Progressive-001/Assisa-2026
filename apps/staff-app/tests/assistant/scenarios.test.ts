@@ -1,7 +1,7 @@
 // The owner's six banking scenarios (docs/private/specs/Natural_Voice_and_Bank_Privacy_Mode.md, §8),
 // with Bank Privacy Mode ON: no understanding model, no outside listening, and only her own fixed
-// lines for the outside voice. Each reply is also split as the tablet would say it
-// (features/voice/tts/speechPlan.ts) and checked: nothing of the customer's goes to the outside voice.
+// lines for the outside voice. Each reply is also turned into what her one voice says
+// (features/voice/tts/oneVoice.ts) and checked: nothing of the customer's goes to the outside voice.
 //
 // The words are fixed under test (tests/setup.ts): each pool's first line, no fillers.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -11,7 +11,7 @@ import { opening, respond } from '../../src/features/assistant/agent'
 import { interpret, wantsAI } from '../../src/features/assistant/interpret'
 import { setServerPrivacy, bankPrivacyMode } from '../../src/features/privacy/bankMode'
 import { isApprovedLine } from '../../src/features/privacy/approvedLines'
-import { planSpeech } from '../../src/features/voice/tts/speechPlan'
+import { oneVoiceSpeech } from '../../src/features/voice/tts/oneVoice'
 import { speakable } from '../../src/features/voice/speakable'
 import { cutInOn } from '../../src/features/voice/cutIn'
 import { linesFor } from '../../src/features/language/lines'
@@ -55,14 +55,11 @@ function newRequest(): AssistedRequest {
   return applyTurn(blank, opening())
 }
 
-/** What goes to the outside voice, as the tablet would split it: only approved fixed lines. */
-function outsideVoiceGets(text: string): string {
-  const parts = planSpeech(speakable(text), [WORKFLOW])
-  for (const p of parts.filter((x) => x.by === 'outside')) expect(isApprovedLine(p.text, [WORKFLOW]), p.text).toBe(true)
-  return parts
-    .filter((x) => x.by === 'outside')
-    .map((x) => x.text)
-    .join(' ')
+/** What goes to the outside voice, her one voice: only approved fixed lines. */
+function outsideVoiceGets(text: string, names: string[] = []): string {
+  const { text: said } = oneVoiceSpeech(speakable(text), { forms: [WORKFLOW], names })
+  if (said) expect(isApprovedLine(said, [WORKFLOW]), said).toBe(true)
+  return said
 }
 
 /** A conversation up to "tell me what happened", in Bank Privacy Mode, by her own rules only. */
@@ -98,7 +95,7 @@ describe('the six banking scenarios, in Bank Privacy Mode', () => {
     expect(c.now().asking).toMatchObject({ key: 'amount', mode: 'ask' })
     expect(c.now().values.complaintType?.value).toBe('Transfer not received')
     expect(c.now().values.txnDate?.value).toBe('2026-11-25')
-    // Her voice says her own words; the date is said by the tablet.
+    // Her voice says her own words; the date is on the screen only.
     const out = outsideVoiceGets(reply)
     expect(out).toContain('Okay, I understand. Let’s look into that.')
     expect(out).toContain('How much money was involved?')

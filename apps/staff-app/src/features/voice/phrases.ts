@@ -28,7 +28,7 @@ export type Phrase = {
 const FILLS: Record<string, readonly unknown[]> = { partOfDay: ['morning', 'afternoon', 'evening'], guest: [true, false], kiosk: [true, false], box: [true, false] }
 
 /** A line said with its open places empty, then with each allowed filling; only well-formed results. */
-function openLines(line: (v: unknown) => unknown): string[] {
+function openLines(line: (v: unknown) => unknown, more: Record<string, readonly unknown[]> = {}): string[] {
   const out: string[] = []
   const say = (given: Record<string, unknown>) => {
     try {
@@ -39,19 +39,25 @@ function openLines(line: (v: unknown) => unknown): string[] {
     }
   }
   say({})
-  for (const [place, values] of Object.entries(FILLS)) for (const value of values) say({ [place]: value })
+  for (const [place, values] of Object.entries({ ...FILLS, ...more })) for (const value of values) say({ [place]: value })
   return out
 }
 
 /** A line as written, tidied; undefined if leaving its places empty left it broken ("I've noted ."). */
 function wellFormed(text: string): string | undefined {
   const t = text.replace(/\s+/g, ' ').trim()
-  if (!t || /\s[.,:;?!]|[,:]\s*[.?!]?$|“\s*”|\(\s*\)|^[.,:;]|\s{2}/.test(t) || !/[\p{L}]/u.test(t)) return undefined
+  if (!t || /\b(your|the) (is|are|on|dey|wey)\b/i.test(t) || /\s[.,:;?!]|[,:]\s*[.?!]?$|“\s*”|\(\s*\)|^[.,:;]|\s{2}/.test(t) || !/[\p{L}]/u.test(t)) return undefined
   return t
 }
 
 /** The groups said often in a conversation (recorded first). */
-const FREQUENT = /^(natural\.|staffReadsDetails$|thanks$|okay$|thatsOkay$|whatHelp$|tellWhatHappened$|isEverythingCorrect$|unclear$|yesOrNo$|continueWithout$)/
+const FREQUENT = /^(natural\.|staffReadsDetails$|nameSpellOrType$|onScreenNotedYour$|aboutDetailOnScreen$|isOnScreenRight$|thanks$|okay$|thatsOkay$|whatHelp$|tellWhatHappened$|isEverythingCorrect$|unclear$|yesOrNo$|continueWithout$)/
+
+/** Bank Privacy Mode's safe lines that name a question of the complaint form ("Your phone number is
+ *  on the screen."): said often there, so listed (and recorded) with each of the form's labels. */
+const DETAIL_KINDS = new Set(['account', 'phone', 'email', 'address', 'date', 'money', 'reference'])
+const ON_SCREEN = /^(onScreenNotedYour|aboutDetailOnScreen|isOnScreenRight)$/
+const LABELS = WORKFLOW.fields.filter((f) => DETAIL_KINDS.has(f.kind)).map((f) => f.label.toLowerCase())
 
 function walk(lines: unknown, group: string, language: Phrase['language'], into: Map<string, Phrase>, depth = 0) {
   const keep = (text: string) => {
@@ -64,7 +70,7 @@ function walk(lines: unknown, group: string, language: Phrase['language'], into:
     into.set(`${language}|${t}`, { language, group, text: t, frequent: FREQUENT.test(group) })
   }
   if (typeof lines === 'string') return keep(lines)
-  if (typeof lines === 'function') return openLines(lines as (v: unknown) => unknown).forEach(keep)
+  if (typeof lines === 'function') return openLines(lines as (v: unknown) => unknown, ON_SCREEN.test(group) ? { label: LABELS } : {}).forEach(keep)
   if (!lines || typeof lines !== 'object' || depth > 4) return
   for (const [key, value] of Object.entries(lines)) walk(value, Array.isArray(lines) ? group : group ? `${group}.${key}` : key, language, into, depth + 1)
 }

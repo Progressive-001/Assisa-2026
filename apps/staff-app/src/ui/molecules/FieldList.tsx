@@ -1,17 +1,14 @@
 import { formOf } from '../../data/forms'
-import { display, sourceLabel } from '../../features/request/fields'
+import { display, fieldState, sourceLabel } from '../../features/request/fields'
 import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
 
-/** Where a value came from, in a few quiet words. */
-export function SourceChip({ value, def }: { value?: FieldValue; def: FieldDef }) {
+/** Where a value came from and where it stands, in a few quiet words. */
+export function SourceChip({ value, def, request }: { value?: FieldValue; def: FieldDef; request?: Pick<AssistedRequest, 'version' | 'confirmedVersion'> }) {
   if (def.route === 'staff-only' && !value) return <span className="fl-src is-staff" title="Never shared with Assisa">Staff only</span>
   if (!value) return <span className="fl-src is-missing">Missing</span>
-  const pct = value.confidence !== undefined ? ` · ${Math.round(value.confidence * 100)}%` : ''
   return (
     <span className={`fl-src is-${value.source}`}>
-      {sourceLabel(value.source)}
-      {value.source === 'ai-inferred' && pct}
-      {value.checked && ' · checked'}
+      {sourceLabel(value.source)} · {fieldState(value, request)}
     </span>
   )
 }
@@ -35,7 +32,7 @@ export default function FieldList({ request }: { request: AssistedRequest }) {
             </dt>
             <dd>
               <span className={shown ? 'fl-v' : 'fl-v is-empty'}>{shown || 'Not provided'}</span>
-              <SourceChip value={v} def={def} />
+              <SourceChip value={v} def={def} request={request} />
             </dd>
           </div>
         )

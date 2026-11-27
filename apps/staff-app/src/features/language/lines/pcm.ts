@@ -50,6 +50,7 @@ export const PCM: typeof EN = {
   nameNotCaught: 'Sorry, I no hear your name well. Please talk am again, or spell am for me.',
   nameWithLetters: (v) => `${v.name}, spelled ${v.letters}`,
   nameCheck: (v) => `Thank you. Make I confirm say I get your name well: ${v.name}. E correct? If e no correct, please spell am for me, or type am.`,
+  nameSpellOrType: 'I wan make sure say I get your name well. Please spell am for me, or type am for the screen.',
   nameHeardAgain: (v) => `Thank you. So your name na ${v.name}. E correct?`,
   nameSpelledRight: (v) => `Thank you, e match: ${v.name}.`,
   nameButFirst: (v) => `Thank you, I don hear you: “${v.story}”. I go come back to am small.`,
@@ -176,6 +177,10 @@ export const PCM: typeof EN = {
     understood: ['Okay, I understand. Make we look into am.', 'Ehen, I don understand wetin happen. Make we sort am out.', 'I hear you. Sorry about that. Make we check am.', 'Alright, I understand. Make we fix am together.'],
     clarify: ['Sorry, I no hear that one well.', 'Sorry, I no catch that one.', 'Sorry, I miss that one.'],
     transition: ['Now, tell me wetin happen.', 'Okay, tell me wetin happen.', 'So, tell me wetin happen.'],
+    onScreen: ['Your details dey the screen.', 'Please check the information wey dey the screen.', 'E dey the screen, make you check am.', 'You go see am for the screen.'],
+    onScreenNoted: ['I don write am. E dey the screen.', 'I don hear. E dey the screen now.', 'Thank you, e dey the screen.'],
+    onScreenCheck: ['Please check the screen. E correct?', 'Wetin dey the screen, e correct?', 'E correct as you see am for the screen?'],
+    onScreenName: ['Your name dey the screen.', 'I don put your name for the screen.'],
     fillers: {
       noted: ['Mm-hmm.', 'Ehen.', 'I see.'],
       understood: ['Mm-hmm.'],
@@ -187,6 +192,7 @@ export const PCM: typeof EN = {
   notedResolution: (v) => `${v.opener} I go write say you want make the bank ${v.shown}.`,
   notedField: (v) => `${v.opener} I don write your ${v.label}, ${v.shown}.`,
   notedFieldOnScreen: (v) => `${v.opener} I don write your ${v.label}.`,
+  onScreenNotedYour: (v) => `I don write your ${v.label}. E dey the screen.`,
   notedAddressOnScreen: (v) => `I don put am for your form. You can read am back any time under “${v.where}”.`,
   noted: (v) => `${v.opener} I don write ${v.shown}.`,
 

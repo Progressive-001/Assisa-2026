@@ -57,10 +57,12 @@ describe('speech that may not be the customer’s', () => {
     }
   })
 
-  it('the customer’s own voice keeps the usual behaviour (Assisa’s normal “didn’t get that”)', () => {
+  // Changed with the owner's brief of 27 Nov 2026 (§9): words directing people ("counter four") are
+  // never an amount, even in the customer's own voice. Before, they were noted as ₦4.
+  it('the customer’s own voice: a direction is still not an amount, and she asks again', () => {
     const t = respond(askAmount, 'Please go to counter four.', undefined, spoken(customer))
-    expect(t.say[0]).not.toMatch(/didn’t catch that clearly/)
-    expect(t.unclear).toBe(0)
+    expect(t.values ?? []).toEqual([])
+    expect(t.say[0]).toMatch(/didn’t catch that clearly/)
   })
 
   it('typed answers are never second-guessed', () => {

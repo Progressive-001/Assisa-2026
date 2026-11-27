@@ -4,6 +4,7 @@ import { clearForms, loadForms, useForms } from '../../features/forms/formsApi'
 import { kioskStart, nextStep, opening, readback, respond } from '../../features/assistant/agent'
 import { KEEP_ALIVE_MS, setKiosk } from '../../features/kiosk/kiosk'
 import { interpret, wantsAI } from '../../features/assistant/interpret'
+import { replyFor, wantsReply } from '../../features/assistant/converse'
 import { redact } from '../../features/assistant/understand'
 import { needsCheck } from '../../features/request/fields'
 import { addAudit, addMessages, applyIdentity, applyTurn, deskIdentity, inLanguage, resolveIdentity, withValue } from '../../features/request/requestOps'
@@ -439,6 +440,14 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
         // Words that may be someone else's (another voice, or two at once) are checked by Assisa's
         // own rules only: they aren't sent to the AI, or shown while it reads.
         const doubtful = !!heard && (heard.focus === 'unsure' || heard.overlap)
+        // Bank Privacy Mode: her own rules first. Only when they did nothing with it (a question, a
+        // worry, small talk) is a reply in her words asked for, from the de-identified sentence
+        // (features/assistant/converse.ts); it sets nothing, and her rules still decide.
+        if (now && !doubtful && wantsReply(now, respond(now, text, undefined, how))) {
+          update(id, (r) => ({ ...r, pending: redact(text).text }))
+          const words = await replyFor(now, text)
+          return update(id, (r) => applyTurn({ ...r, pending: undefined }, respond(r, text, words, how)))
+        }
         if (!now || !wantsAI(now) || doubtful) return update(id, (r) => applyTurn(r, respond(r, text, undefined, how)))
         // Show their message at once while the AI reads it; Assisa's rules check what comes back.
         update(id, (r) => ({ ...r, pending: redact(text).text }))
