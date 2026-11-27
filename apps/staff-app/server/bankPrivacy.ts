@@ -8,7 +8,7 @@
 //                 rules read every answer, on the device.
 //   · speaking    /api/tts says only approved fixed lines (approvedLines.ts): nothing with a
 //                 customer's name, amount, date, number or address in it. Those are shown on the
-//                 screen and said by a voice installed on the device.
+//                 screen, and she says a safe fixed line in their place, in the same one voice.
 //
 // Two settings (Vercel's Environment Variables, or .env.local on a laptop):
 //   BANK_PRIVACY   on | off. Left out: on wherever staff accounts are set up (STAFF_ACCOUNTS: a

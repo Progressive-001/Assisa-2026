@@ -98,3 +98,13 @@ const DISTRESS =
   /\b(disappear(ed)?|vanish(ed)?|missing|stolen|steal|scam(med)?|fraud|hack(ed)?|wiped|worried|scared|afraid|panic(king)?|desperate|help me|please help|i don'?t know what happened|all my money|my (whole|entire) (salary|savings))\b|\bi no know wetin happen\b|\bmy money don (loss|lost|vanish|disappear)\b/i
 
 export const distressed = (text: string) => DISTRESS.test(text.replace(/’/g, "'"))
+
+const lastOf = new Map<readonly string[], string>()
+/** One line of a pool, never the one this pool gave last time (so "it's on the screen" isn't said
+ *  the same way turn after turn). Random in use, deterministic under test (setNaturalRandom). */
+export function vary(pool: readonly string[]): string {
+  const from = pool.length > 1 ? pool.filter((line) => line !== lastOf.get(pool)) : pool
+  const chosen = from[Math.min(from.length - 1, Math.floor(random() * from.length))]
+  lastOf.set(pool, chosen)
+  return chosen
+}

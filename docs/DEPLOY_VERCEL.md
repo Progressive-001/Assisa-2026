@@ -110,8 +110,8 @@ staff app's README, "Bank Privacy Mode"). It works from the first deploy. Three 
    say "Ready" (the first time takes as long as about 77 MB takes to download).
 2. **The recordings** in her new direction (`assisa-voice-v6`): `npm run voice:record -- --phrases`
    against `npm run dev`, then commit `public/voice` (docs/VOICE_EVALUATION.md).
-3. **A test on the real tablet**: listening by voice in English, the tablet's own voice reading a
-   phone number back, and what happens with no microphone. Spoken Pidgin isn't followed on the
+3. **A test on the real tablet**: listening by voice in English, her one voice saying a phone number
+   is on the screen (never reading it), and what happens with no microphone. Spoken Pidgin isn't followed on the
    device: Pidgin is typed or tapped there.
 
 ## Good to know

@@ -560,7 +560,7 @@ const FIXED_CACHE = 'public, max-age=86400, s-maxage=31536000, immutable'
 export const mayUseGemini = (keys: Pick<VoiceKeys, 'geminiForStaff' | 'mock'>, guest: boolean) => guest || !!keys.geminiForStaff || !!keys.mock
 
 /** What the outside voice is not asked to say in Bank Privacy Mode: the browser shows it on the
- *  screen and says it with a voice installed on the device. */
+ *  screen, and she says a safe fixed line in its place (src/features/voice/tts/oneVoice.ts). */
 export const NOT_APPROVED = 'Bank Privacy Mode: only approved fixed lines are said by the outside voice'
 
 /** `privateForms`: Bank Privacy Mode for this caller, with the bank's published forms (their

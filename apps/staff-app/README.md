@@ -539,27 +539,30 @@ ride along either: a request with names to pronounce, or with a delivery note th
 Assisa's own (`STYLES` in `features/voice/instructions.ts`), is refused. A refused line is not passed on to
 anyone, in whole or in part.
 
-**The customer still hears their details, from the tablet itself.** The browser splits each message
-before anything is asked for (`features/voice/tts/speechPlan.ts`):
+**One voice, and the details on the screen.** The customer hears one voice from start to finish:
+hers (OpenAI by default; Gemini only where `GEMINI_STAFF_VOICE=on` allows it). The tablet's own voice is
+never used in this mode. Each message is shown in full on the screen, and what she SAYS of it is
+worked out first (`features/voice/tts/oneVoice.ts`):
 
-- a message wholly of her fixed wording is said whole in her usual voice: a recording shipped with the
-  app (`public/voice`), else the copy kept on the tablet, else the outside voice;
-- a part with the customer's name, amount, date, last digits, reference or email in it is already on
-  the screen, and is said by a voice **installed on the tablet** (`localService`), never a browser
-  voice that works over the network (Edge's "Online (Natural)" voices, Chrome's Google voices);
-- one or two words of hers right beside such a part ("Thank you.") go with it, so the voice doesn't
-  change for a word; each part starts only when the one before has finished, after a short breath,
-  so the two voices never overlap and no word is clipped;
-- a tablet with no installed English voice says, once a visit and in her own voice, "Your details are
-  on the screen. If you'd like them read out, please ask a member of staff."
+- a sentence wholly of her fixed wording is said as it is (a recording shipped with the app in
+  `public/voice`, else the copy kept on the tablet, else her voice service);
+- a sentence with the customer's name, phone, email, address, account number, reference, amount or
+  date in it is never sent to be spoken: she says a safe fixed line in its place, in the same voice,
+  and the detail stays on the screen ("I've noted your phone number. It's on the screen.", "Is the
+  account number on the screen right?", "Thank you." for "Thank you, Ada."). The safe lines are
+  varied (`natural.onScreen…` in the language files), and never two running;
+- the first time in a visit she adds that the staff can read the details out, for a customer who
+  can't read them ("Your details are on the screen. If you'd like them read out, please ask a member
+  of staff.");
+- if her voice can't speak just now, the message is shown as text only: no other voice stands in.
 
-The installed voice is plainer than hers, and the customer can't cut in on it (it plays outside the
-page, where the microphone's echo cancelling can't take it out): listening waits until it finishes.
+Amounts and dates are not said aloud in this mode either (a choice the owner made; it can be
+revisited: they are less sensitive than a phone or account number).
 
 `/api/voice/status` says which way a deployment is set: `"privacy": { "bank": true }` and
 `"demo": { "open": false }`. Tests: `tests/server/bankPrivacy.test.ts` (requests posted straight at
 the routes, with a customer's details in them), `tests/privacy/approvedLines.test.ts`,
-`tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`, `tests/voice/speechPlan.test.ts`, `tests/server/privacyRawDetails.test.ts` (every kind of private detail posted at every route). The owner's six banking scenarios run with the mode on in `tests/assistant/scenarios.test.ts`.
+`tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`, `tests/voice/oneVoice.test.ts`, `tests/voice/listeningModel.test.ts`, `tests/server/privacyRawDetails.test.ts` (every kind of private detail posted at every route). The owner's six banking scenarios run with the mode on in `tests/assistant/scenarios.test.ts`.
 
 ## Privacy and evidence safeguards
 
