@@ -593,7 +593,7 @@ revisited: they are less sensitive than a phone or account number).
 `/api/voice/status` says which way a deployment is set: `"privacy": { "bank": true }` and
 `"demo": { "open": false }`. Tests: `tests/server/bankPrivacy.test.ts` (requests posted straight at
 the routes, with a customer's details in them), `tests/privacy/approvedLines.test.ts`,
-`tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`, `tests/voice/oneVoice.test.ts`, `tests/voice/listeningModel.test.ts`, `tests/server/privacyRawDetails.test.ts` (every kind of private detail posted at every route). The owner's six banking scenarios run with the mode on in `tests/assistant/scenarios.test.ts`.
+`tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`, `tests/voice/oneVoice.test.ts`, `tests/voice/listeningModel.test.ts`, `tests/server/privacyRawDetails.test.ts` (every kind of private detail posted at every route). The owner's six banking scenarios run with the mode on in `tests/assistant/scenarios.test.ts`, and the seven of the one-voice brief in `tests/assistant/finalScenarios.test.ts` (with `oneTurn`, `elsewhere` and `converse` tests beside them; `tests/server/converse.test.ts` for the reply path).
 
 ## Privacy and evidence safeguards
 

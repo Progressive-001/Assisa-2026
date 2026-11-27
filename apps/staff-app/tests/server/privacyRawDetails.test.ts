@@ -152,7 +152,9 @@ describe('Bank Privacy Mode: raw personal details posted at every route', () => 
     const who = sessions[1]
     for (const language of ['en', 'pcm'] as const) {
       const L = language === 'pcm' ? PCM : EN
-      const own = [...L.natural.noted, ...L.natural.declined, ...L.natural.empathy, ...L.natural.understood, ...L.natural.clarify, ...L.natural.transition, ...Object.values(L.natural.fillers).flat(), L.staffReadsDetails]
+      const own = [...L.natural.noted, ...L.natural.declined, ...L.natural.empathy, ...L.natural.understood, ...L.natural.clarify, ...L.natural.transition, ...Object.values(L.natural.fillers).flat(), L.staffReadsDetails,
+        // One voice (27 Nov 2026): her safe lines in place of a detail, and the name she asks to be spelled.
+        ...L.natural.onScreen, ...L.natural.onScreenNoted, ...L.natural.onScreenCheck, ...L.natural.onScreenName, L.nameSpellOrType, L.onScreenNotedYour({ label: 'phone number' }), L.isOnScreenRight({ label: 'account number' })]
       for (const text of own) {
         calls = []
         const res = await tts(base, who, { text, ...(language === 'pcm' ? { language } : {}) })
