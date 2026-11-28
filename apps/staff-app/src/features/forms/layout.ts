@@ -422,18 +422,17 @@ function lines(ink: Uint8Array, W: number, H: number, rects: Rect[]): Rect[] {
     const edges = [s.x0, ...cuts, s.x1]
     for (let k = 0; k + 1 < edges.length; k++) {
       const piece = { x0: k ? edges[k] + 4 : edges[k], x1: k + 2 < edges.length ? edges[k + 1] - 4 : edges[k + 1] }
-      if (piece.x1 - piece.x0 >= minLen) {
-        const spot = writingOn(ink, W, piece, roof, floor)
-        if (spot) out.push(spot)
-      }
+      if (piece.x1 - piece.x0 >= minLen) out.push(...writingOn(ink, W, piece, roof, floor))
     }
   }
   return out
 }
 
 /** The space to write in above a line: after a label at its start (from the first clear stretch).
- *  A bar at its end is fine; other writing above it means it isn't a line to write on. */
-function writingOn(ink: Uint8Array, W: number, s: { x0: number; x1: number }, roof: number, floor: number): Rect | undefined {
+ *  A bar at its end is fine. Other labels further along the same line ("CITY: ____ STATE: ____
+ *  ZIP: ____", one rule under the whole row) each start a place of their own: the line is shared out,
+ *  one stretch after each label. Writing above most of it means it isn't a line to write on. */
+function writingOn(ink: Uint8Array, W: number, s: { x0: number; x1: number }, roof: number, floor: number): Rect[] {
   const ink_ = (x: number) => columnInk(ink, W, x, roof, floor)
   const clear = Math.round(W * 0.025)
   let start = -1
@@ -444,14 +443,25 @@ function writingOn(ink: Uint8Array, W: number, s: { x0: number; x1: number }, ro
       break
     }
   }
-  if (start < 0) return undefined
+  if (start < 0) return []
   let end = s.x1
   while (end > start && ink_(end) && s.x1 - end < W * 0.012) end--
   let inked = 0
   for (let x = start; x <= end; x++) inked += ink_(x) ? 1 : 0
-  if (end - start < Math.max(W * 0.05, 0.3 * (s.x1 - s.x0)) || inked > (end - start) * 0.12) return undefined
   const x0 = start === s.x0 ? s.x0 : start + Math.round(W * 0.004)
-  return { x0, y0: roof, x1: end, y1: floor }
+  // Shared by several labels: each clear stretch long enough to write in, between the labels.
+  const out: Rect[] = []
+  const wide = Math.round(W * 0.06)
+  let from = start
+  for (let x = start; x <= end + 1; x++) {
+    if (x <= end && !ink_(x)) continue
+    // A stretch ends at ink (the next label) or at the line's end.
+    if (x - from >= wide) out.push({ x0: from === start ? x0 : from + Math.round(W * 0.004), y0: roof, x1: x > end ? end : x - Math.round(W * 0.006), y1: floor })
+    from = x + 1
+  }
+  if (out.length >= 2 && inked <= (end - start) * 0.5) return out
+  if (end - start < Math.max(W * 0.05, 0.3 * (s.x1 - s.x0)) || inked > (end - start) * 0.12) return []
+  return [{ x0, y0: roof, x1: end, y1: floor }]
 }
 
 /** A run of dots is a dotted line, not a row of letters: nothing just above or below it. */
@@ -658,6 +668,33 @@ function closeHits(all: string[], lines: TextLine[], skip: Set<string>): Hit[] {
   return hits
 }
 
+/** The label's letters printed with a space or two inside its words ("CIT Y" for "CITY"): found
+ *  with every space left out, starting and ending where printed words start and end. */
+function spacedHits(letters: string, lines: TextLine[]): Hit[] {
+  const hits: Hit[] = []
+  if (letters.length < 2) return hits
+  lines.forEach((line, li) => {
+    // Each letter of the line without its spaces, and where it was.
+    const at: number[] = []
+    let joined = ''
+    for (let i = 0; i < line.text.length; i++) {
+      if (line.text[i] === ' ') continue
+      at.push(i)
+      joined += line.text[i]
+    }
+    for (let k = joined.indexOf(letters); k >= 0; k = joined.indexOf(letters, k + 1)) {
+      const i = at[k]
+      const end = at[k + letters.length - 1] + 1
+      if ((i > 0 && line.text[i - 1] !== ' ') || (end < line.text.length && line.text[end] !== ' ')) continue
+      // Only where the spaces really split a word: never across two words of their own ("ZIP CODE" for "zipcode" is fine, a sentence is not).
+      if (line.text.slice(i, end).split(' ').length > letters.length / 2 + 1) continue
+      const covered = line.parts.filter((p) => p.to > i && p.from < end)
+      hits.push({ box: union(covered.map((p) => p.box)), exact: covered.length === 1, whole: i === 0 && end === line.text.length, at: `${li}:${i}` })
+    }
+  })
+  return hits
+}
+
 /** Where these words are printed on the page: every place, as whole words. A long label that isn't
  *  found whole is looked for by its first words (it may run onto a second line). */
 function find(text: string, lines: TextLine[]): Hit[] {
@@ -677,6 +714,9 @@ function find(text: string, lines: TextLine[]): Hit[] {
     // The whole label also where it is printed one letter off ("AUTORISED SIGNATORY" beside
     // "AUTHORISED SIGNATORY"): a second box with the same label takes it.
     if (n === all.length) hits.push(...closeHits(all, lines, new Set(hits.map((h) => h.at))))
+    // A word the PDF's text breaks in two where its letters are spaced out ("CIT Y:", "QT Y"):
+    // the same letters, with the spaces left out.
+    if (n === all.length && !hits.length) hits.push(...spacedHits(all.join(''), lines))
     if (hits.length) return hits
   }
   return []
@@ -741,6 +781,7 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
     if (!layout) continue
     const here = found.filter((f) => f.page === p + 1)
     const lines = textLines(layout.words, page.ratio)
+    const spots = withRows(layout, lines)
     const pairs: Pair[] = []
     const labelOf = new Map<Found, Box>()
     // The same label printed more than once ("Please indicate account number" in three sections):
@@ -767,7 +808,7 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
         labelOf.set(f, hit.box)
       }
       if (TICKED.has(f.kind)) continue
-      for (const spot of layout.spots) {
+      for (const spot of spots) {
         if (spot.kind === 'tick') continue
         // The guess only breaks a tie: it is often far off, so it must never outweigh what is printed.
         const tie = guess ? 0.05 * Math.hypot(centre(spot.box).x - guess.x, (centre(spot.box).y - guess.y) * page.ratio) : 0
@@ -786,7 +827,7 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
       if (placed.has(pair.f) || taken.has(pair.spot)) continue
       placed.add(pair.f)
       taken.add(pair.spot)
-      put(pair.f, pair.spot, pair.label, layout.spots, taken)
+      put(pair.f, pair.spot, pair.label, spots, taken)
       anchored.add(pair.f)
     }
     // Tick boxes: each option's square, beside the option's words.
@@ -800,6 +841,51 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
     f.option_boxes = []
   }
   copies(found, pages, taken)
+}
+
+/**
+ * The page's places to write, with a frame's rows shared out. A box drawn round several labels (a
+ * panel: "NAME: …  ADDRESS: …  CITY: … STATE: …", each on a ruled row) is not one place to write:
+ * each label ending in a colon gets the space after it on its own row, up to the next label or the
+ * frame's edge. The frame itself is left out, so no label's answer is written over all of it.
+ */
+function withRows(layout: Layout, lines: TextLine[]): Spot[] {
+  const groups = lines.map((l) => ({ text: l.text, box: union(l.parts.map((p) => p.box)), colon: false }))
+  // Which groups end in a colon: the printed words keep it (words() drops it).
+  for (const g of groups) {
+    const last = layout.words.filter((w) => w.box.x + w.box.w <= g.box.x + g.box.w + 0.002 && w.box.x + w.box.w >= g.box.x + g.box.w - 0.002 && Math.abs(w.box.y - g.box.y) < g.box.h)
+    g.colon = last.some((w) => /[:：]\s*$/.test(w.text))
+  }
+  const inside = (b: Box, g: { box: Box }) => {
+    const c = centre(g.box)
+    return c.x > b.x && c.x < b.x + b.w && c.y > b.y && c.y < b.y + b.h
+  }
+  const out: Spot[] = []
+  for (const spot of layout.spots) {
+    const held = spot.kind === 'box' ? groups.filter((g) => inside(spot.box, g)) : []
+    if (held.length < 2) {
+      out.push(spot)
+      continue
+    }
+    const b = spot.box
+    for (const g of held) {
+      if (!g.colon) continue
+      const lh = g.box.h
+      const level = (o: { box: Box }) => Math.abs(centre(o.box).y - centre(g.box).y) < lh * 0.6
+      // Up to the next label on the row, or a tick square before it ("NAME: …  ☐ REPEAT CUSTOMER").
+      const stops = [
+        ...held.filter((o) => o !== g && level(o) && o.box.x > g.box.x + g.box.w).map((o) => o.box.x),
+        ...layout.spots.filter((t) => t.kind === 'tick' && level(t) && t.box.x > g.box.x + g.box.w).map((t) => t.box.x),
+        b.x + b.w,
+      ]
+      const x0 = g.box.x + g.box.w + 0.006
+      const x1 = Math.min(...stops) - 0.008
+      const y0 = Math.max(b.y, g.box.y - lh * 0.9)
+      const y1 = Math.min(b.y + b.h, g.box.y + lh * 1.9)
+      if (x1 - x0 >= 0.04 && y1 > y0) out.push({ kind: 'box', box: { x: r4(x0), y: r4(y0), w: r4(x1 - x0), h: r4(y1 - y0) } })
+    }
+  }
+  return out
 }
 
 /** A detail asked for again further on, with no box of its own in the reading ("I, …………
@@ -948,8 +1034,11 @@ function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[
       const d = o ? Math.hypot(c.x - o.x, (c.y - o.y) * ratio) : 0
       return { ...h, d: d + (h.exact || h.whole ? 0 : 0.05) }
     })
-    near.set(option, hits.filter((h) => h.d < 0.7).map((h) => h.box))
-    for (const hit of hits.filter((h) => h.d < 0.7)) {
+    // Near the label, or anywhere along its own row (four options spread across the page).
+    const level = (h: Hit) => !!label && Math.abs(centre(h.box).y - centre(label).y) < label.h * 0.6
+    const close = hits.filter((h) => h.d < 0.7 || level(h))
+    near.set(option, close.map((h) => h.box))
+    for (const hit of close) {
       for (const spot of spots) {
         if (spot.kind !== 'tick' || taken.has(spot)) continue
         const gap = squareBy(hit.box, spot.box, ratio)

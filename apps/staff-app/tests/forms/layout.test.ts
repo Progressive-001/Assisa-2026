@@ -290,3 +290,21 @@ describe('writing in letter boxes, row by row', () => {
     expect(rows(def('text', 30, 30), 'Emmanuel Oyerinde, olúwátósin')).toEqual(['EMMANUEL_OYERINDE_OLUWATOSIN'])
   })
 })
+
+describe('one rule under a row of several labels', () => {
+  it('is shared out: a place after each label, up to the next', () => {
+    const { img, ink } = page()
+    ink(40, 410, 90, 428) // "CITY:"
+    ink(300, 410, 360, 428) // "STATE:"
+    ink(560, 410, 600, 428) // "ZIP:"
+    ink(40, 440, 760, 441) // the rule under the whole row
+    const lines = findSpots(img).filter((s) => s.kind === 'line')
+    expect(lines).toHaveLength(3)
+    const [city, state, zip] = lines.sort((a, b) => a.box.x - b.box.x)
+    expect(city.box.x).toBeGreaterThan(90 / W)
+    expect(city.box.x + city.box.w).toBeLessThan(300 / W)
+    expect(state.box.x).toBeGreaterThan(360 / W)
+    expect(state.box.x + state.box.w).toBeLessThan(560 / W)
+    expect(zip.box.x).toBeGreaterThan(600 / W)
+  })
+})
