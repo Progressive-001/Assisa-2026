@@ -42,7 +42,7 @@ import { agreeing, clashChoices, clashIn, clashQuestion, described, pickSide, se
 import { blessingGiven, helloThere, kindWords, offTopic } from './offTopic'
 import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, sameName, spellOut, splitTitle, TITLES } from '../language/names'
-import { currentLanguage, LANGUAGES, lines, linesFor, speaking } from '../language/lines'
+import { currentLanguage, LANGUAGES, lines, linesFor, speaking, type Lines } from '../language/lines'
 import { removedKindly } from '../language/removed'
 import { distressed, lastSaid, natural, naturally } from './natural'
 import { directsElsewhere, withoutDirections } from './elsewhere'
@@ -342,7 +342,10 @@ const CUSTOMER_DETAILS = new Set(['customerName', 'phone', 'email', 'address', '
  *  own order: A. Customer details, then B. Complaint details). */
 const askedOnForm = (form: Workflow): string[] => form.fields.map((f) => f.key)
 
-export function readbackCard(values: Values, form: Workflow = WORKFLOW): CardRow[] {
+/** `T`: the language the card is shown in (the conversation's own, by default). The complaint form's
+ *  labels come from its lines (cardLabels); another form's labels stay as the bank wrote them. */
+export function readbackCard(values: Values, form: Workflow = WORKFLOW, T: Pick<Lines, 'cardLabels'> = lines): CardRow[] {
+  const labelOf = (f: FieldDef) => (isComplaint(form) && T.cardLabels[f.key]) || f.label
   return reviewOrder(form)
     .map((key) => field(form, key)!)
     // A detail only for another answer (the account number of an account they don't have): not shown.
@@ -351,7 +354,7 @@ export function readbackCard(values: Values, form: Workflow = WORKFLOW): CardRow
       const v = values[f.key]
       const full = display(f, v)
       const shown = v?.value && !v.skipped ? present(f, v.value).display : full
-      return { key: f.key, label: f.label, display: shown, full, corrected: !!(f.critical && v?.corrected), part: CUSTOMER_DETAILS.has(f.key) ? ('customer' as const) : ('complaint' as const) }
+      return { key: f.key, label: labelOf(f), display: shown, full, corrected: !!(f.critical && v?.corrected), part: CUSTOMER_DETAILS.has(f.key) ? ('customer' as const) : ('complaint' as const) }
     })
     // The customer's own details first, in the order the form asks them (name, account, phone,
     // email, address), then what happened. The REVIEW_ORDER above runs name → story → contact, which

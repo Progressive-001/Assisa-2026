@@ -332,6 +332,24 @@ export const EN = {
   /** The two parts of the read-back card, as on the paper form. */
   cardYourDetails: 'Your details',
   cardWhatHappened: 'What happened',
+  /** The complaint form's labels on the read-back card and "Your details", by field key (in English,
+   *  the form's own). Another form's labels stay as the bank wrote them. Each reads after "the" too
+   *  ("You corrected the amount"). */
+  cardLabels: {
+    customerName: 'Customer name',
+    accountNumber: 'Account number',
+    phone: 'Phone number',
+    email: 'Email address',
+    address: 'Home address',
+    complaintType: 'What happened',
+    txnDate: 'Transaction date',
+    amount: 'Amount',
+    txnType: 'Type of transaction',
+    channel: 'Where it happened',
+    txnRef: 'Transaction reference / session ID',
+    description: "What happened, in the customer's words",
+    resolution: 'What the customer wants',
+  } as Record<string, string>,
   cardCheckDetails: 'Please check your details',
   cardIsCorrect: 'Is this correct?',
   cardAnythingElse: 'Anything else to change?',
