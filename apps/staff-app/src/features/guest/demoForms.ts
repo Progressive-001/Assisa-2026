@@ -60,13 +60,6 @@ export function limitsFor(form: Workflow | undefined): { messages: number; ms: n
   return messages === usual.messages ? usual : { messages, ms: usual.ms }
 }
 
-/** A made-up person for a form's questions: the name, phone and address to tap as answers. */
-export const DEMO_PERSON = [
-  { label: 'Name', value: 'Kehinde Ogundeyi' },
-  { label: 'Phone', value: '0803 123 4567' },
-  { label: 'Address', value: '12 Allen Avenue, Ikeja, Lagos' },
-] as const
-
 // ── A visitor's own form ──
 // The demo's promise is that any form a bank has is filled in by talking. A visitor who wants to
 // test that with their own document drops it here: Assisa reads it, and it goes in the tiles like

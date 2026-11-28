@@ -100,7 +100,7 @@ export function DetailStrip({ scenario, details, request, lang, locked, open, on
       {open && (
         <dl className="kd-strip-all">
           {details.map((d) => (
-            <div key={d.label}>
+            <div key={d.key ?? d.label}>
               <dt>{d.label}</dt>
               <dd>{d.value}</dd>
             </div>

@@ -9,9 +9,9 @@ import { kioskEnding } from '../../features/case/investigateHere'
 import { publishedForms } from '../../features/forms/formsApi'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
-import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
+import { limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
 import { keepSpent } from '../../features/guest/spent'
-import { bankDone, bankNeed, cameForChoicesWithUpload, type BankNeed, demoFacts, madeUpDetails, situationAt, situationChoices } from '../../features/guest/kioskDemo'
+import { bankDone, bankNeed, cameForChoicesWithUpload, type BankNeed, demoFacts, madeUpDetails, madeUpForForm, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import type { OwnForm } from '../../features/guest/demoForms'
 import OwnFormUpload from '../molecules/OwnFormUpload'
 import { SCENARIOS, storyFor, titleFor, type Scenario } from '../../features/guest/scenarios'
@@ -832,7 +832,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const facts: DemoFacts = demoFacts(request, scenario, lang, run.now, ownForm ? { name: ownForm.name, limits } : undefined)
   const feedback = <DemoFeedback demo={facts} sent={feedbackSent} onSent={() => setFeedbackSent(true)} />
   const madeUp = demo && request && !ended && (scenario || ownForm)
-  const demoHelp = madeUp ? <DetailStrip scenario={scenario ?? undefined} details={scenario ? madeUpDetails(scenario) : DEMO_PERSON} request={request} lang={lang} locked={run.out} open={detailsOpen} onSay={sayForMe} /> : undefined
+  const madeUpPerson = ownForm ? madeUpForForm(ownForm) : []
+  const demoHelp = madeUp ? <DetailStrip scenario={scenario ?? undefined} details={scenario ? madeUpDetails(scenario) : madeUpPerson} request={request} lang={lang} locked={run.out} open={detailsOpen} onSay={sayForMe} /> : undefined
   const demoTool = madeUp ? <DetailsButton request={request} lang={lang} locked={run.out} open={detailsOpen} onToggle={() => setDetailsOpen((o) => !o)} /> : undefined
   // "Your details" sits beside the typing box for the whole conversation: what the form has so far,
   // without waiting for the read-back at the end. Not once it is confirmed — then it is the read-back.

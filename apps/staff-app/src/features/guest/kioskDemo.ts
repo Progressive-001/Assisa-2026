@@ -7,9 +7,10 @@ import { COMPLAINT_WORDS, type Spoken } from '../kiosk/spokenChoice'
 import { mayInvestigate } from '../case/caseWords'
 import { linesFor, type Language } from '../language/lines'
 import type { DemoFacts } from './feedback'
-import type { Workflow } from '../../types'
+import type { FieldDef, Workflow } from '../../types'
 import { GUEST_LIMITS } from './guest'
 import { SCENARIOS, titleFor, type Scenario } from './scenarios'
+import { asksAhead } from '../assistant/answers'
 
 export const DEMO_LIMIT_MS = GUEST_LIMITS.idleMinutes * 60 * 1000
 /** The demo's limits: the usual ones, or a longer form's (demoForms.ts). */
@@ -58,9 +59,12 @@ export function noteStep(demo: string, step: DemoStep) {
 export const newDemoId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : 'demo-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)
 
-export type Detail = { label: 'Name' | 'Phone' | 'Account' | 'Address' | 'Email' | 'Date' | 'Amount'; value: string }
+type Named = 'Name' | 'Phone' | 'Account' | 'Address' | 'Email' | 'Date' | 'Amount'
+/** A made-up answer to tap: a situation's own detail (named), or one for a form's box (`key`). */
+export type Detail = { label: Named; value: string; key?: undefined } | { label: string; value: string; key: string }
 /** The form field each made-up detail answers. */
-const DETAIL_FIELD: Record<Detail['label'], string> = { Name: 'customerName', Phone: 'phone', Account: 'accountNumber', Address: 'address', Email: 'email', Date: 'txnDate', Amount: 'amount' }
+const DETAIL_FIELD: Record<Named, string> = { Name: 'customerName', Phone: 'phone', Account: 'accountNumber', Address: 'address', Email: 'email', Date: 'txnDate', Amount: 'amount' }
+const fieldOf = (d: Detail) => d.key ?? DETAIL_FIELD[d.label as Named]
 
 /**
  * Everything made up about a situation that Assisa may ask for: the person's details, then when it
@@ -77,11 +81,71 @@ export function askedDetail(r: AssistedRequest, from: Scenario | readonly Detail
   if (r.pending) return undefined
   const key = r.phase === 'name' ? 'customerName' : r.phase === 'ask' && r.asking?.mode === 'ask' ? r.asking.key : undefined
   const details = 'details' in from ? madeUpDetails(from) : from
-  return key ? details.find((d) => DETAIL_FIELD[d.label] === key) : undefined
+  return key ? details.find((d) => fieldOf(d) === key) : undefined
 }
 
 /** What a tapped detail sends, as if typed. */
-export const answerFor = (d: Detail) => (d.label === 'Name' ? `My name is ${d.value}` : d.value)
+export const answerFor = (d: Detail) => (fieldOf(d) === 'customerName' ? `My name is ${d.value}` : d.value)
+
+/** The made-up person on a form's questions: the same one on every form. */
+const PERSON = { name: 'Kehinde Ogundeyi', phone: '0803 123 4567', email: 'kehinde.ogundeyi@example.com', address: '12 Allen Avenue, Ikeja, Lagos', account: '0123456789' }
+
+/** A sensible made-up answer for one box of a form, by what it asks: its kind, then its label. */
+function madeUpValue(def: FieldDef): string | undefined {
+  const label = def.label.toLowerCase()
+  switch (def.kind) {
+    case 'phone':
+      return PERSON.phone
+    case 'email':
+      return PERSON.email
+    case 'address':
+      return PERSON.address
+    case 'account':
+      return PERSON.account
+    case 'money':
+      return '5,000 naira'
+    case 'date':
+      return /birth|\bdob\b/.test(label) ? '12 March 1990' : asksAhead(def) ? 'next Friday' : 'today'
+    case 'reference':
+      return 'KO-1024'
+    case 'choice':
+      // Its own options are under the question, to tap: nothing more is offered.
+      return undefined
+    case 'longtext':
+      return /item|order|goods|product/.test(label) ? '2 bags of rice' : 'Please call me before delivery.'
+  }
+  if (/\b(city|town)\b/.test(label)) return 'Ikeja'
+  if (/state of origin/.test(label)) return 'Ogun'
+  if (/\bstate\b/.test(label)) return 'Lagos'
+  if (/\b(zip|postal|post code|postcode)\b/.test(label)) return '100271'
+  if (/\bcountry\b/.test(label)) return 'Nigeria'
+  if (/nationality/.test(label)) return 'Nigerian'
+  if (/\b(lga|local government)\b/.test(label)) return 'Ikeja'
+  if (/occupation|profession|\bjob\b/.test(label)) return 'Trader'
+  if (/employer|company|business|workplace/.test(label)) return 'Kehinde Stores'
+  if (/\b(qty|quantity|how many|number of)\b/.test(label)) return '2'
+  if (/\b(item|product|goods|description)\b/.test(label)) return 'Bag of rice'
+  if (/note|comment|remark|instruction/.test(label)) return 'Please call me before delivery.'
+  if (/purpose|reason/.test(label)) return 'Personal use'
+  if (/\bname\b/.test(label)) return 'Adaeze Ogundeyi'
+  return 'Not applicable'
+}
+
+/**
+ * A made-up answer for every question a form asks (a visitor's own form, or one of the bank's), so
+ * each one has an answer to tap, not only the name, phone and address (on /try, 27 Nov 2026, "What
+ * is your city?" had nothing to tap after questions that did). A question answered by tapping one
+ * of its own options has those instead.
+ */
+export function madeUpForForm(form: Workflow): Detail[] {
+  const out: Detail[] = [{ label: 'Name', value: PERSON.name }]
+  for (const def of form.fields) {
+    if (def.key === 'customerName' || def.route === 'staff-only') continue
+    const value = madeUpValue(def)
+    if (value) out.push({ label: def.label, value, key: def.key })
+  }
+  return out
+}
 
 /** Digits one by one, for a voice to say ("0 1 2 3…", never "one hundred and twenty-three million"). */
 export const oneByOne = (digits: string) => digits.replace(/\D/g, '').split('').join(' ')

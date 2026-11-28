@@ -6,10 +6,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_FORM } from '../../src/data/sampleForm'
 import { WORKFLOW } from '../../src/data/workflow'
-import { DEMO_PERSON, limitsFor, questionsIn } from '../../src/features/guest/demoForms'
+import { limitsFor, questionsIn } from '../../src/features/guest/demoForms'
 import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../src/features/guest/guest'
 import { DemoClock } from '../../src/ui/screens/KioskB'
-import { answerFor, askedDetail, cameForChoices, demoFacts, demoLimits, situationChoices } from '../../src/features/guest/kioskDemo'
+import { answerFor, askedDetail, cameForChoices, madeUpForForm, demoFacts, demoLimits, situationChoices } from '../../src/features/guest/kioskDemo'
 import { pickSpoken } from '../../src/features/kiosk/spokenChoice'
 import { SCENARIOS } from '../../src/features/guest/scenarios'
 import { EN } from '../../src/features/language/lines/en'
@@ -35,12 +35,12 @@ describe('the bank’s own forms in the demo', () => {
     expect(situationChoices('en').map((c) => c.label)).not.toContain('Account opening')
   })
 
-  it('a made-up person answers the name, phone and address with one tap', () => {
-    expect(answerFor(askedDetail(request({ phase: 'name' }), DEMO_PERSON)!)).toBe('My name is Kehinde Ogundeyi')
-    expect(askedDetail(asking('phone'), DEMO_PERSON)?.value).toBe('0803 123 4567')
-    expect(askedDetail(asking('address'), DEMO_PERSON)?.label).toBe('Address')
-    // Anything else is theirs to make up.
-    expect(askedDetail(asking('occupation'), DEMO_PERSON)).toBeUndefined()
+  it('a made-up person answers every question with one tap (tests/guest/madeUpEveryQuestion.test.ts)', () => {
+    const person = madeUpForForm(SAMPLE_FORM)
+    expect(answerFor(askedDetail(request({ phase: 'name' }), person)!)).toBe('My name is Kehinde Ogundeyi')
+    expect(askedDetail(asking('phone'), person)?.value).toBe('0803 123 4567')
+    expect(askedDetail(asking('address'), person)?.value).toBe('12 Allen Avenue, Ikeja, Lagos')
+    expect(askedDetail(asking('occupation'), person)?.value).toBe('Trader')
   })
 
   it('limits: enough answers for two full demos, and enough for every question on a longer form', () => {
