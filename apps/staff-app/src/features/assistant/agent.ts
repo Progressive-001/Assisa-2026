@@ -465,6 +465,9 @@ export const goodbye = (values: Values) => L.goodbye({ to: to(values) })
 
 /** A short, varied acknowledgement, so it does not sound like a machine. */
 function echo(def: FieldDef, value: string, form: Workflow) {
+  // A yes or no on another form ("Are you a repeat customer?" — "No"): a plain "Okay." as a person
+  // would say, never "I've noted your repeat customer, No". The tick shows on the form.
+  if (!isComplaint(form) && def.kind === 'choice' && def.options?.join() === 'Yes,No') return natural('noted')
   const shown = display(def, { value, source: 'customer', at: 0 })
   // One steady style ("… I’ve noted …"), with a little variation in how it starts (natural.ts). A
   // filler ("Mm-hmm.") may open an ordinary choice; never a value that must be heard precisely.

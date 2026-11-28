@@ -57,3 +57,11 @@ describe('one answer, many boxes', () => {
   })
 })
 
+describe('a tick box, said naturally', () => {
+  it('“No” to “Are you a repeat customer?” is a plain “Okay”, then the next question', () => {
+    const { r, said } = talk('My name is Kehinde Ogundeyi', 'No')
+    expect(r.values.repeatCustomer.value).toBe('No')
+    expect(said).not.toMatch(/noted your repeat customer/i)
+    expect(said).toMatch(/address/i)
+  })
+})

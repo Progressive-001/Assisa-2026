@@ -172,6 +172,8 @@ export function useVoice() {
   const [me] = useState(newSpeaker)
   const pendingDone = useRef<(() => void) | null>(null) // the current speech's "finished" callback
   const stopEars = useRef<(() => void) | null>(null)
+  /** Stop listening and throw away whatever was being heard (the customer answered by touch). */
+  const dropEars = useRef<(() => void) | null>(null)
   /** A listen that is waiting to learn whether this is Bank Privacy Mode (0: none is). */
   const askedToListen = useRef(0)
   /** The microphone opened to let the customer cut in while Assisa talks (listenAlong). */
@@ -379,6 +381,13 @@ export function useVoice() {
     stopEars.current?.()
   }, [])
 
+  /** Stop listening, and drop what was heard so far rather than send it on: the customer has just
+   *  typed or tapped their answer, so any sound half-heard meanwhile is not theirs to answer with. */
+  const drop = useCallback(() => {
+    askedToListen.current = 0
+    ;(dropEars.current ?? stopEars.current)?.()
+  }, [])
+
   /** Listen with the browser's speech service (also the stand-in when OpenAI listening is unavailable).
    *  The browser closes it by itself after a few quiet seconds. `onQuiet`: nobody spoke before it
    *  closed (the chat listens on; it used to stay closed until someone tapped the microphone).
@@ -390,6 +399,7 @@ export function useVoice() {
     let heardWords = false
     let failed = false
     let stopped = false
+    let dropped = false
     let ended = false
     const stop = listenWithBrowser({
       onInterim: (text) => {
@@ -398,7 +408,7 @@ export function useVoice() {
       },
       onFinal: (text) => {
         heardWords = true
-        onFinal(text)
+        if (!dropped) onFinal(text)
       },
       onError: (message) => {
         failed = true
@@ -422,6 +432,10 @@ export function useVoice() {
     stopEars.current = () => {
       stopped = true
       stop()
+    }
+    dropEars.current = () => {
+      dropped = true
+      stopEars.current?.()
     }
   }, [])
 
@@ -455,10 +469,17 @@ export function useVoice() {
       })
       setListening(true)
       stopEars.current = recording.stop
+      let dropped = false
+      dropEars.current = () => {
+        dropped = true
+        recording.stop()
+      }
       recording.done
         .then(async (turn) => {
           setHearing(false)
           if (stopEars.current === recording.stop) stopEars.current = null
+          // Dropped: the customer answered by touch meanwhile; nothing heard is sent on.
+          if (dropped) return
           // Nobody spoke: say so (the chat decides whether to listen on, or rest).
           if (!turn) return along?.onNothing ? along.onNothing() : onQuiet?.()
           setInterim(UNDERSTANDING)
@@ -642,7 +663,7 @@ export function useVoice() {
     [me],
   )
 
-  return { listening, speaking, hearing, interim, error, listen, listenAlong, earsOpen, stop, speak, hush, pause, resume, prepare, readAloud }
+  return { listening, speaking, hearing, interim, error, listen, listenAlong, earsOpen, stop, drop, speak, hush, pause, resume, prepare, readAloud }
 }
 
 /** Check which voice services are set up, and start downloading private listening if chosen, as soon as staff sign in. */

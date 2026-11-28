@@ -437,7 +437,10 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     misses.current = heardAgain(misses.current, false)
     touchListening()
     cutIn()
-    voice.stop()
+    // Answered by typing or a tap: whatever the microphone was half-way through hearing (a noise, her
+    // own voice) is dropped, never sent on as a second, garbled answer (a tapped "No" on /try came
+    // back as "Sorry, I didn't catch that").
+    voice.drop()
     converse(request.id, clean)
     setText('')
   }
