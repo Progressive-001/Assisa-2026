@@ -40,6 +40,7 @@ import {
 import { aiChanges, GUESSABLE, readAI, safeReply, STORY_FIELDS, UNCONFIRMED } from './evidence'
 import { agreeing, clashChoices, clashIn, clashQuestion, described, pickSide, settle, type Clash } from './agree'
 import { blessingGiven, helloThere, kindWords, offTopic } from './offTopic'
+import { addressParts } from '../forms/addressParts'
 import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, sameName, spellOut, splitTitle, TITLES } from '../language/names'
 import { currentLanguage, LANGUAGES, lines, linesFor, speaking } from '../language/lines'
@@ -1294,7 +1295,12 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
         if (direct === 'Not sure' && !asking.unsure) {
           return { ...base, say: [...pre, `${L.thatsOkay} ${worded(def).simpler ?? worded(def).question ?? ''}`.trim()], phase: 'ask', asking: { ...asking, unsure: true, tries: 0 } }
         }
-        updates.push({ key: def.key, value: { value: direct, source: 'customer', heard: own.trim().slice(0, 300) } })
+        // One answer, several boxes: an address said whole on a form with its own city and state
+        // boxes fills those too (only when empty), and the street goes on the address line. She then
+        // never asks for what she was just told.
+        const parts = !complaint && def.kind === 'address' ? addressParts(form, direct, (key) => !!request.values[key]?.value) : undefined
+        updates.push({ key: def.key, value: { value: parts?.street ?? direct, source: 'customer', heard: own.trim().slice(0, 300) } })
+        for (const part of [parts?.city, parts?.state]) if (part) updates.push({ key: part.key, value: { value: part.value, source: 'customer', heard: own.trim().slice(0, 300) } })
         said =
           direct === 'Not sure' ? L.markNotKnown
           : tooLong ? (kiosk ? L.kioskStaffShortens : L.staffShortens)
