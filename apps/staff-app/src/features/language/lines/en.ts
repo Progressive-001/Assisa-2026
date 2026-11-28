@@ -401,16 +401,15 @@ export const EN = {
   // The case card in the conversation shows each check as it happens (features/case/).
   /** She starts, on the case card: the customer watches each check. */
   caseStart: 'Now let me look into this for you. You can watch what I’m checking.',
-  /** At the kiosk: the ID is checked at the desk, so the work is ready by the time they get there. */
-  caseStartKiosk: 'Now let me start looking into this for you, so it’s ready by the time you get to the desk.',
+  /** At the kiosk: no promise of the desk here; her closing line says whether they need it. */
+  caseStartKiosk: 'Now let me look into this for you.',
   caseTitle: 'Looking into your complaint',
   caseTitleDone: 'What I found, and what I did',
   caseSub: 'I’m checking the bank’s systems, one step at a time.',
-  /** At the kiosk before the ID check: no account details, only that the work is under way. */
-  caseKioskCalm: 'I’m looking into this now. The staff member at the desk will have it ready for you.',
-  caseKioskReady: 'Ready for the staff member at the desk.',
-  /** Done here, by Assisa: nothing is waiting for a person. */
-  caseKioskDone: 'Done — nothing is waiting for you at the desk.',
+  /** At the kiosk before the ID check: no account details, only that the work is under way, then
+   *  that it is logged (the ticket under it). Where to go next is her closing line, said once. */
+  caseKioskCalm: 'Checking the bank’s systems…',
+  caseKioskLogged: 'Your complaint is logged',
   /** Each check, while it runs, once done, and when it found something wrong. */
   caseSteps: {
     account: { checking: 'Finding your account', done: 'Found your account', problem: 'Couldn’t find this account' },
@@ -436,7 +435,7 @@ export const EN = {
     'dispute-raised': { title: 'I’ve asked the other bank', body: 'They answer by the time below, and the bank will let you know.' },
     'card-blocked': { title: 'Your card is blocked', body: 'Nobody can use it now. The fraud team is looking into the debit.' },
     'not-found': { title: 'A staff member will help', body: 'I couldn’t find this transaction on your statement, so a staff member will go through it with you.' },
-    'with-staff': { title: 'A staff member will take it from here', body: 'I’ve logged it, so nothing is lost.' },
+    'with-staff': { title: 'Your complaint is logged', body: 'A staff member at the bank will look into it.' },
   } as Record<string, { title: string; body: string }>,
   caseWaiting: 'Waiting for a staff member to approve it',
   caseApprovedBy: (v: { by: string }) => `Approved by ${v.by}`,

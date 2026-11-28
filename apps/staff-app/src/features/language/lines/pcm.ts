@@ -336,13 +336,12 @@ export const PCM: typeof EN = {
 
   // ── After the form: Assisa looks into the complaint ─────────────────
   caseStart: 'Now make I check this matter for you. You fit watch wetin I dey check.',
-  caseStartKiosk: 'Now make I start to check this matter for you, so e go ready before you reach the desk.',
+  caseStartKiosk: 'Now make I check this matter for you.',
   caseTitle: 'I dey check your complaint',
   caseTitleDone: 'Wetin I find, and wetin I do',
   caseSub: 'I dey check the bank systems, one step at a time.',
-  caseKioskCalm: 'I dey check this matter now. The staff for the desk go get am ready for you.',
-  caseKioskReady: 'E don ready for the staff for the desk.',
-  caseKioskDone: 'E don finish — nothing no dey wait for you for desk.',
+  caseKioskCalm: 'I dey check the bank systems…',
+  caseKioskLogged: 'I don log your complaint',
   caseSteps: {
     account: { checking: 'I dey find your account', done: 'I don find your account', problem: 'I no see this account' },
     statement: { checking: 'I dey find the transaction for your statement', done: 'I don find the transaction', problem: 'I no see am for your statement' },
@@ -364,7 +363,7 @@ export const PCM: typeof EN = {
     'dispute-raised': { title: 'I don ask the other bank', body: 'Dem go answer before the time wey dey down here, and the bank go let you know.' },
     'card-blocked': { title: 'I don block your card', body: 'Nobody fit use am now. The fraud team dey look into the debit.' },
     'not-found': { title: 'One staff go help you', body: 'I no see this transaction for your statement, so one staff go check am with you.' },
-    'with-staff': { title: 'The staff go handle am from here', body: 'I don log am, so nothing go lost.' },
+    'with-staff': { title: 'I don log your complaint', body: 'One staff for the bank go look into am.' },
   },
   caseWaiting: 'E dey wait make one staff approve am',
   caseApprovedBy: (v) => `${v.by} don approve am`,

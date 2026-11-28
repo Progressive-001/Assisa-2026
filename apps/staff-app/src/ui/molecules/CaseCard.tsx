@@ -95,9 +95,9 @@ export default function CaseCard({ request }: { request: AssistedRequest }) {
           <span className="cc-orbit" aria-hidden="true">
             {settled ? <Tick /> : <i />}
           </span>
-          {/* Settled, and she acted herself: it is done, not waiting for anyone. "Ready for the staff
-              member" would contradict the line she just said, and the whole point of the kiosk. */}
-          <p>{settled ? (c.action?.byAssisa ? T.caseKioskDone : T.caseKioskReady) : T.caseKioskCalm}</p>
+          {/* Settled: only that it is logged, with the ticket. Whether they go to the desk is her
+              closing line, said once (caseOps.kioskClosing); the card never says it again. */}
+          <p>{settled ? T.caseKioskLogged : T.caseKioskCalm}</p>
         </div>
         {c.ticket && <Ticket ticket={c.ticket} lang={request.language} />}
       </div>

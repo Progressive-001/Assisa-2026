@@ -40,7 +40,9 @@ export default function DemoBankView({ request, need, formName, onBack }: { requ
   const said = noDesk
     ? `I logged it in the bank’s systems, and nothing in it needs ${name}’s ID, so I told them they can go: the bank contacts them. My checks are below, for whoever takes it.`
     : done
-    ? `Done. Go back to ${name}, and I’ll tell them, aloud.`
+    ? need === 'case'
+      ? `Done. Go back to ${name}: their screen now shows how it ended.`
+      : `Done. Go back to ${name}, and I’ll tell them, aloud.`
     : need === 'approve'
       ? verified
         ? `The ID is checked. Approve the refund I prepared, or choose “I’ll handle it”. Either way, I’ll tell ${name}.`
@@ -134,7 +136,7 @@ export default function DemoBankView({ request, need, formName, onBack }: { requ
               <span className="kd-num" aria-hidden="true">3</span>
               <div className="kd-step-body">
                 <h2>Back to {name}</h2>
-                <p className="kd-note">{noDesk ? 'Assisa has already told them they can go, and how the bank will reach them.' : done ? 'Assisa tells them how it ended, aloud, on the kiosk.' : `Once you’ve checked the ID${need === 'approve' ? ' and decided' : ''}.`}</p>
+                <p className="kd-note">{noDesk ? 'Assisa has already told them they can go, and how the bank will reach them.' : done ? (need === 'case' ? 'Their screen shows how it ended.' : 'Assisa tells them how it ended, aloud, on the kiosk.') : `Once you’ve checked the ID${need === 'approve' ? ' and decided' : ''}.`}</p>
                 <button type="button" className={done ? 'primary kd-back' : 'secondary kd-back'} onClick={onBack}>
                   <Back />
                   Back to the customer

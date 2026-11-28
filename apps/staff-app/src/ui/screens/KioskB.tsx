@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { useStore } from '../../app/store'
 import { WORKFLOW } from '../../data/workflow'
 import { callName, partOfDay } from '../../features/assistant/agent'
-import { outcomeLine } from '../../features/case/caseWords'
 import { bankConnected } from '../../features/bank/connected'
 import { kioskEnding } from '../../features/case/investigateHere'
 import { needsDesk } from '../../features/case/caseRules'
@@ -506,19 +505,15 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   }
 
   // ── The demo: back from the bank's side ──
-  /** Back at the kiosk: Assisa tells the customer how it ended (a decision is told by the store, as at
-   *  a real desk; what she did alone, now that the ID is checked). Not done there: the bank waits. */
+  /** Back at the kiosk: a decision is told by the store, as at a real desk; the form, that it is
+   *  printing. Her case was told once already, in her closing line, and the card now shows the rest:
+   *  she says nothing again. Not done there: the bank waits. */
   const fromBank = () => {
     setStage('thread')
     if (!request || !bankDone(request)) return
-    const c = request.caseFile
     const name = callName(request.values)
     const to = name ? `, ${name}` : ''
-    if (bankFor === 'case' && c) {
-      const line = outcomeLine(c, to, c.doneAt ?? Date.now(), linesFor(request.language))
-      sayTo(request.id, line)
-      setTold(line)
-    } else if (bankFor === 'form') {
+    if (bankFor === 'form') {
       const line = linesFor(request.language).demoToldPrint({ to })
       sayTo(request.id, line)
       setTold(line)
