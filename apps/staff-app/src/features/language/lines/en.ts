@@ -140,6 +140,9 @@ export const EN = {
   meansCheck: (v: { means: string }) => `Just to make sure I understand: ${v.means} Is that right?`,
   aboutCheck: (v: { what: string }) => `Just to be sure, is this about ${v.what}?`,
   choiceCheck: (v: { value: string }) => `Just to be sure, did you mean “${v.value}”?`,
+  /** They said they don't know, but suggested an answer ("I'm not sure, maybe the app"): a guess is
+   *  never written as fact, so she asks before it goes on the form. */
+  guessCheck: (v: { value: string }) => `Shall I put ${v.value}?`,
   endsInCheck: (v: { label: string; digits: string }) => `Just to be sure, does your ${v.label} end in ${v.digits}?`,
   onScreenCheck: (v: { label: string }) => `Just to be sure, is the ${v.label} on the screen right?`,
   valueCheck: (v: { label: string; value: string }) => `Just to be sure, is the ${v.label} ${v.value}?`,

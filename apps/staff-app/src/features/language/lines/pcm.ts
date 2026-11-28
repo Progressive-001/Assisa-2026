@@ -131,6 +131,7 @@ export const PCM: typeof EN = {
   meansCheck: (v) => `Make I confirm say I understand: ${v.means} E correct?`,
   aboutCheck: (v) => `Make I confirm: na about ${v.what}?`,
   choiceCheck: (v) => `Make I confirm: na “${v.value}” you mean?`,
+  guessCheck: (v) => `Make I write ${v.value}?`,
   endsInCheck: (v) => `Make I confirm: your ${v.label} end with ${v.digits}?`,
   onScreenCheck: (v) => `Make I confirm: the ${v.label} wey dey the screen correct?`,
   valueCheck: (v) => `Make I confirm: the ${v.label} na ${v.value}?`,
