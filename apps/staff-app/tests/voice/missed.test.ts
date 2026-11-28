@@ -28,17 +28,20 @@ describe('their words were lost on the way (the listening service failed)', () =
   })
 })
 
-describe('a voice, but no words came of it', () => {
-  it('the first time she listens again quietly: it may be only a noise', () => {
+describe('a voice, but no words came of it (a noise, or nobody at all)', () => {
+  it('the first time she listens again quietly: it is not an answer that failed', () => {
     expect(run(['no-words']).did).toEqual(['listen'])
   })
 
-  it('the second time in a row she says she didn’t catch it', () => {
-    expect(run(['no-words', 'no-words']).did).toEqual(['listen', 'say'])
+  it('the second time in a row she offers to type or tap, never “Sorry, I didn’t catch that”', () => {
+    expect(run(['no-words', 'no-words']).did).toEqual(['listen', 'offer'])
   })
 
-  it('and if it goes on: one quiet try, then the offer', () => {
-    expect(run(['no-words', 'no-words', 'no-words', 'no-words']).did).toEqual(['listen', 'say', 'listen', 'offer'])
+  it('and never again in the conversation: an empty room never makes her loop', () => {
+    const first = run(['no-words', 'no-words', 'no-words', 'no-words', 'no-words', 'no-words'])
+    expect(first.did).toEqual(['listen', 'offer', 'listen', 'listen', 'listen', 'listen'])
+    // Even after they answer by voice, more silence is met with listening, not the offer again.
+    expect(run(['no-words', 'no-words', 'no-words'], heardAgain(first.m)).did).toEqual(['listen', 'listen', 'listen'])
   })
 })
 
@@ -65,7 +68,7 @@ describe('a voice left out as someone else’s', () => {
 describe('the customer is heard', () => {
   it('starts it all again: the next miss is treated as the first', () => {
     const { m } = run(['lost', 'lost'])
-    expect(run(['no-words', 'no-words'], heardAgain(m)).did).toEqual(['listen', 'say'])
+    expect(run(['lost', 'lost'], heardAgain(m)).did).toEqual(['say', 'offer'])
   })
 })
 

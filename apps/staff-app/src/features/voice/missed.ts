@@ -3,8 +3,10 @@
 //
 //  - their words were lost on the way (the listening service failed, twice): she says so at once,
 //    aloud, and listens again;
-//  - a voice was heard but no words came of it (often only a noise): she listens again quietly the
-//    first time, and says so the second time in a row;
+//  - a voice was heard but no words came of it (often only a noise, or a quiet room): that is not
+//    a failed answer. She listens on quietly; the second time in a row she offers, once in the
+//    conversation, to type or tap instead, and never says "Sorry, I didn't catch that" for it (on
+//    /try, 27 Nov 2026, she said it again and again to a visitor who hadn't said a word);
 //  - a voice was left out as someone else's, three times running with nothing heard in between:
 //    it may be the customer speaking softly, so she asks once (once in a conversation, never a nag);
 //  - she can't listen at all just now (no listening service will answer): she says so once, aloud,
@@ -28,13 +30,15 @@ export type Misses = {
   askedSoft: boolean
   /** She has said she can't listen just now (not said again until she has heard them by voice). */
   toldCannot: boolean
+  /** She has offered typing or tapping for a voice with no words (once in a conversation). */
+  offeredQuiet?: boolean
 }
 
-export const noMisses = (): Misses => ({ quiet: 0, spoken: 0, askedSoft: false, toldCannot: false })
+export const noMisses = (): Misses => ({ quiet: 0, spoken: 0, askedSoft: false, toldCannot: false, offeredQuiet: false })
 
 /** The customer answered: start again (what was asked once in the conversation stays asked).
  *  `byVoice`: she heard them, so listening works again; typing an answer doesn't show that. */
-export const heardAgain = (m: Misses, byVoice = true): Misses => ({ quiet: 0, spoken: 0, askedSoft: m.askedSoft, toldCannot: byVoice ? false : m.toldCannot })
+export const heardAgain = (m: Misses, byVoice = true): Misses => ({ quiet: 0, spoken: 0, askedSoft: m.askedSoft, toldCannot: byVoice ? false : m.toldCannot, offeredQuiet: m.offeredQuiet })
 
 /** After the offer she doesn't repeat herself until this many more misses. */
 const AGAIN_AFTER = 3
@@ -47,9 +51,13 @@ export function onMiss(m: Misses, kind: Miss): { next: Misses; action: MissActio
     if (m.askedSoft || m.spoken > 0 || quiet < 3) return listen
     return { next: { ...m, quiet: 0, spoken: 1, askedSoft: true }, action: 'say' }
   }
-  // Words lost on the way are certain: she speaks at once. A voice with no words may be a noise:
-  // the second in a row is worth saying.
-  const due = kind === 'lost' || quiet >= 2
+  // A voice with no words is no answer at all: quiet, then the offer to type or tap, once.
+  if (kind === 'no-words') {
+    if (m.offeredQuiet || m.spoken > 0 || quiet < 2) return listen
+    return { next: { ...m, quiet: 0, spoken: 1, offeredQuiet: true }, action: 'offer' }
+  }
+  // Words lost on the way are certain: she speaks at once.
+  const due = kind === 'lost'
   if (!due) return listen
   if (m.spoken === 0) return { next: { ...m, quiet: 0, spoken: 1 }, action: 'say' }
   if (m.spoken === 1) return { next: { ...m, quiet: 0, spoken: 2 }, action: 'offer' }

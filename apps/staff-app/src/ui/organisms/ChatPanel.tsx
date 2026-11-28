@@ -471,14 +471,20 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     const doubted = !!how && (how.focus === 'unsure' || how.overlap)
     const echoed = recent.some((line, i) => (doubted && isEcho(said, line)) || (i < recent.length - 1 && wordForWord(said, line)))
     // A word or two from a doubtful voice that answers nothing ("Thank you." heard in a quiet room):
-    // the same, rather than "Sorry, I didn’t catch that" before the customer has spoken. Once: if
-    // it happens again straight away, it is the customer trying to answer, and she says she didn't
-    // catch it (they used to be left repeating themselves to no reply).
+    // the same as a voice with no words. It is not a failed answer: she listens on, and the second
+    // time offers, once, to type or tap instead. She never says "Sorry, I didn't catch that" for it
+    // (on /try, 27 Nov 2026, she said it again and again with nobody speaking at all).
     let quietly = echoed
     if (!echoed && heardNothing(latest.current, said, { spoken: true, heard: how })) {
       const { next, action } = onMiss(misses.current, 'no-words')
-      quietly = action === 'listen'
-      if (quietly) misses.current = next
+      misses.current = next
+      if (action === 'offer') {
+        const r = latest.current
+        touchListening()
+        voice.stop()
+        return say(r.id, linesFor(r.language).unclearOffer({ guest: isGuest() || r.channel === 'kiosk' }))
+      }
+      quietly = true
     }
     if (quietly) {
       paused.current?.settle('resume')

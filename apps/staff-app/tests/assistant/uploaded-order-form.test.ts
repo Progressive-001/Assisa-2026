@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { normalise } from '../../src/features/forms/normalise'
 import { registerForms } from '../../src/data/forms'
-import { respond } from '../../src/features/assistant/agent'
+import { heardNothing, respond } from '../../src/features/assistant/agent'
 import { addressParts } from '../../src/features/forms/addressParts'
 import { applyTurn } from '../../src/features/request/requestOps'
 import type { AssistedRequest } from '../../src/types'
@@ -63,5 +63,18 @@ describe('a tick box, said naturally', () => {
     expect(r.values.repeatCustomer.value).toBe('No')
     expect(said).not.toMatch(/noted your repeat customer/i)
     expect(said).toMatch(/address/i)
+  })
+})
+
+describe('silence is not a failed answer', () => {
+  const unsure = { spoken: true, heard: { focus: 'unsure' as const, overlap: false, ignoredMs: 0 } }
+  it('after she has offered typing, more of the room’s talk is listened past, not apologised for', () => {
+    const { r } = talk('My name is Kehinde Ogundeyi', 'No', '12 Allen Avenue, Ikeja, Lagos', '100271', 'kehinde@example.com')
+    expect(r.asking?.key).toBe('phone')
+    const room = 'the bus to Ikeja is leaving now'
+    expect(heardNothing(r, room, unsure)).toBe(false)
+    expect(heardNothing({ ...r, unclearHeard: 2 }, room, unsure)).toBe(true)
+    // An answer is still an answer, from any voice.
+    expect(heardNothing({ ...r, unclearHeard: 2 }, 'my number is 0803 123 4567', unsure)).toBe(false)
   })
 })

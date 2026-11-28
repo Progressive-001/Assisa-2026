@@ -766,7 +766,10 @@ export function heardNothing(request: AssistedRequest, raw: string, how: How): b
   const doubtful = how.spoken && !!how.heard && (how.heard.focus === 'unsure' || how.heard.overlap)
   if (!doubtful) return false
   const words = raw.match(/[\p{L}\d]+/gu) ?? []
-  if (words.length > 2 || yesNo(raw)) return false
+  if (yesNo(raw) && words.length <= 2) return false
+  // Longer words from a doubtful voice count only until she has offered typing (two unclear tries):
+  // after that, more of the room's talk is listened past, never "Sorry" again and again.
+  if (words.length > 2 && (request.unclearHeard ?? 0) < 2) return false
   return !!speaking(request.language, () => respond(request, raw, undefined, how)).unclear
 }
 
