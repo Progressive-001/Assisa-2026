@@ -28,7 +28,7 @@ const refund = (extra: Partial<CaseFile> = {}): CaseFile => ({
   state: 'approval',
   outcome: 'refund-ready',
   checks: [{ kind: 'network', state: 'done', fact: 'NIBSS: not credited', at: T0 + MIN }],
-  txn: { id: 't1', amount: 250000, at: T0 - 60 * MIN, channel: 'transfer', to: 'ADA O.', toBank: 'Zenith Bank' },
+  txn: { id: 't1', amount: 250000, at: T0 - 60 * MIN, channel: 'transfer', to: 'ADA O.', toBank: 'Ember Pay' },
   action: { kind: 'refund', amount: 250000, byAssisa: false },
   startedAt: T0,
   ...extra,

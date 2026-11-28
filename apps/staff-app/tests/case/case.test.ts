@@ -75,7 +75,7 @@ describe('what the customer sees', () => {
   it('shows a person by first name and initial, a shop as it is', () => {
     expect(partName('ADEBAYO KUNLE', true)).toBe('ADEBAYO K.')
     expect(partName('OGUNDEYI T.', true)).toBe('OGUNDEYI T.')
-    expect(partName('SHOPRITE LEKKI', false)).toBe('SHOPRITE LEKKI')
+    expect(partName('GOODLIFE MART LEKKI', false)).toBe('GOODLIFE MART LEKKI')
   })
 
   it('names the payment network asked again as the dispute with the other bank', () => {
@@ -98,13 +98,13 @@ describe('what the customer sees', () => {
 
 describe('one line per outcome, with the ticket and the time', () => {
   const due = NOW + 24 * 3_600_000
-  const txn = { id: 't1', amount: 250000, at: NOW, channel: 'Mobile app', toBank: 'GTBank', network: 'failed' as const }
+  const txn = { id: 't1', amount: 250000, at: NOW, channel: 'Mobile app', toBank: 'Lagoon Bank', network: 'failed' as const }
   const cases: [string, CaseFile, RegExp][] = [
     ['refund-ready', caseOf({ state: 'approval', outcome: 'refund-ready', txn, action: { kind: 'refund', amount: 250000, byAssisa: false }, due }), /didn’t go through\. So I’ve prepared a refund of ₦250,000.*CMP-SBX-123456\. The money should be back by tomorrow, 3 pm\./],
     ['refunded alone', caseOf({ outcome: 'refunded', action: { kind: 'reverse-duplicate', amount: 18500, byAssisa: true } }), /^Good news, Ada\. You were charged twice, so I’ve reversed the extra ₦18,500/],
     ['already back', caseOf({ outcome: 'already-back', txn }), /already put the ₦250,000 back/],
-    ['went through', caseOf({ outcome: 'went-through', txn: { ...txn, network: 'credited' } }), /reached GTBank\. Please ask the person/],
-    ['dispute', caseOf({ outcome: 'dispute-raised', txn, due: NOW + 72 * 3_600_000 }), /asked GTBank directly .* by Saturday, 3 pm/],
+    ['went through', caseOf({ outcome: 'went-through', txn: { ...txn, network: 'credited' } }), /reached Lagoon Bank\. Please ask the person/],
+    ['dispute', caseOf({ outcome: 'dispute-raised', txn, due: NOW + 72 * 3_600_000 }), /asked Lagoon Bank directly .* by Saturday, 3 pm/],
     ['card blocked', caseOf({ outcome: 'card-blocked', action: { kind: 'block-card', byAssisa: true, card: '4821' }, txn: { ...txn, amount: 45000 }, due }), /blocked your card ending in 4821.*the ₦45,000/],
     ['not found', caseOf({ state: 'staff', outcome: 'not-found' }), /couldn’t find a matching transaction/],
     ['with staff', caseOf({ state: 'staff', outcome: 'with-staff' }), /staff member will take it from here/],

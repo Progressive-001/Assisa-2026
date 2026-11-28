@@ -52,7 +52,7 @@ function caseFile(extra: Partial<CaseFile> = {}): CaseFile {
       { kind: 'account', state: 'done', fact: 'Account ••••6789, active', at: T0 + MIN },
       { kind: 'network', state: 'done', fact: 'NIBSS: not credited (response 91)', at: T0 + 2 * MIN },
     ],
-    txn: { id: 't1', amount: 250000, at: T0 - 60 * MIN, channel: 'transfer', to: 'ADA O.', toBank: 'Zenith Bank' },
+    txn: { id: 't1', amount: 250000, at: T0 - 60 * MIN, channel: 'transfer', to: 'ADA O.', toBank: 'Ember Pay' },
     action: { kind: 'refund', amount: 250000, byAssisa: false },
     startedAt: T0,
     ...extra,

@@ -57,7 +57,7 @@ const asking = () =>
       { kind: 'statement', state: 'done', at: T0 + 1200 },
       { kind: 'network', state: 'checking', at: T0 + 1200 },
     ],
-    txn: { id: 't1', amount: 250000, at: T0 - 60 * MIN, channel: 'Mobile app', sessionId: SESSION, toBank: 'GTBank' },
+    txn: { id: 't1', amount: 250000, at: T0 - 60 * MIN, channel: 'Mobile app', sessionId: SESSION, toBank: 'Lagoon Bank' },
   })
 
 /** A case finished `ago` ms before T0, after 6 s. */
