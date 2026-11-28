@@ -26,7 +26,7 @@ export type Txn = {
   channel: string
   /** 'Transfer', 'Card payment', 'ATM withdrawal', … (the complaint form's type options). */
   type: string
-  /** The person or shop, as the statement names them ("ADEBAYO K.", "SHOPRITE LEKKI"). */
+  /** The person or shop, as the statement names them ("ADEBAYO K.", "GOODLIFE MART LEKKI"). */
   to?: string
   toBank?: string
   /** A transfer's NIBSS session ID. */

@@ -140,6 +140,9 @@ export const EN = {
   meansCheck: (v: { means: string }) => `Just to make sure I understand: ${v.means} Is that right?`,
   aboutCheck: (v: { what: string }) => `Just to be sure, is this about ${v.what}?`,
   choiceCheck: (v: { value: string }) => `Just to be sure, did you mean “${v.value}”?`,
+  /** They said they don't know, but suggested an answer ("I'm not sure, maybe the app"): a guess is
+   *  never written as fact, so she asks before it goes on the form. */
+  guessCheck: (v: { value: string }) => `Shall I put ${v.value}?`,
   endsInCheck: (v: { label: string; digits: string }) => `Just to be sure, does your ${v.label} end in ${v.digits}?`,
   onScreenCheck: (v: { label: string }) => `Just to be sure, is the ${v.label} on the screen right?`,
   valueCheck: (v: { label: string; value: string }) => `Just to be sure, is the ${v.label} ${v.value}?`,
@@ -332,6 +335,24 @@ export const EN = {
   /** The two parts of the read-back card, as on the paper form. */
   cardYourDetails: 'Your details',
   cardWhatHappened: 'What happened',
+  /** The complaint form's labels on the read-back card and "Your details", by field key (in English,
+   *  the form's own). Another form's labels stay as the bank wrote them. Each reads after "the" too
+   *  ("You corrected the amount"). */
+  cardLabels: {
+    customerName: 'Customer name',
+    accountNumber: 'Account number',
+    phone: 'Phone number',
+    email: 'Email address',
+    address: 'Home address',
+    complaintType: 'What happened',
+    txnDate: 'Transaction date',
+    amount: 'Amount',
+    txnType: 'Type of transaction',
+    channel: 'Where it happened',
+    txnRef: 'Transaction reference / session ID',
+    description: "What happened, in the customer's words",
+    resolution: 'What the customer wants',
+  } as Record<string, string>,
   cardCheckDetails: 'Please check your details',
   cardIsCorrect: 'Is this correct?',
   cardAnythingElse: 'Anything else to change?',
@@ -401,16 +422,15 @@ export const EN = {
   // The case card in the conversation shows each check as it happens (features/case/).
   /** She starts, on the case card: the customer watches each check. */
   caseStart: 'Now let me look into this for you. You can watch what I’m checking.',
-  /** At the kiosk: the ID is checked at the desk, so the work is ready by the time they get there. */
-  caseStartKiosk: 'Now let me start looking into this for you, so it’s ready by the time you get to the desk.',
+  /** At the kiosk: no promise of the desk here; her closing line says whether they need it. */
+  caseStartKiosk: 'Now let me look into this for you.',
   caseTitle: 'Looking into your complaint',
   caseTitleDone: 'What I found, and what I did',
   caseSub: 'I’m checking the bank’s systems, one step at a time.',
-  /** At the kiosk before the ID check: no account details, only that the work is under way. */
-  caseKioskCalm: 'I’m looking into this now. The staff member at the desk will have it ready for you.',
-  caseKioskReady: 'Ready for the staff member at the desk.',
-  /** Done here, by Assisa: nothing is waiting for a person. */
-  caseKioskDone: 'Done — nothing is waiting for you at the desk.',
+  /** At the kiosk before the ID check: no account details, only that the work is under way, then
+   *  that it is logged (the ticket under it). Where to go next is her closing line, said once. */
+  caseKioskCalm: 'Checking the bank’s systems…',
+  caseKioskLogged: 'Your complaint is logged',
   /** Each check, while it runs, once done, and when it found something wrong. */
   caseSteps: {
     account: { checking: 'Finding your account', done: 'Found your account', problem: 'Couldn’t find this account' },
@@ -436,7 +456,7 @@ export const EN = {
     'dispute-raised': { title: 'I’ve asked the other bank', body: 'They answer by the time below, and the bank will let you know.' },
     'card-blocked': { title: 'Your card is blocked', body: 'Nobody can use it now. The fraud team is looking into the debit.' },
     'not-found': { title: 'A staff member will help', body: 'I couldn’t find this transaction on your statement, so a staff member will go through it with you.' },
-    'with-staff': { title: 'A staff member will take it from here', body: 'I’ve logged it, so nothing is lost.' },
+    'with-staff': { title: 'Your complaint is logged', body: 'A staff member at the bank will look into it.' },
   } as Record<string, { title: string; body: string }>,
   caseWaiting: 'Waiting for a staff member to approve it',
   caseApprovedBy: (v: { by: string }) => `Approved by ${v.by}`,
@@ -480,13 +500,19 @@ export const EN = {
   caseSayApproved: (v: { to: string; amount: string }) => `Good news${v.to}. ${v.amount} is back in your account.`,
   /** The staff member chose to handle it themselves. */
   caseSayStaffTakes: (v: { to: string; ticket: string }) => `The staff member will take it from here${v.to}, and help you with it themselves. Your ticket number is ${v.ticket}.`,
-  /** At the kiosk, before the ID check: nothing about the account, only that it's ready. */
-  caseSayAtDesk: (v: { to: string }) => `I’ve looked into it${v.to}. Your case will be ready for the staff member at the desk.`,
-  caseSayAtDeskNow: (v: { to: string }) => `I’ve looked into it${v.to}. Please go to the desk now: a staff member needs to make your card safe straight away.`,
-  /** At the kiosk before the ID check, when the work is already done: what she did, no queue, and no
-   *  details of the account — only that it is safe. The debt to the desk is the ID check, not the work. */
-  caseSaySafeNow: (v: { to: string }) =>
-    `I’ve looked into it${v.to}, and it’s done. To keep your money safe, I’ve blocked the card that was used, so nobody can spend on it again. The fraud team will look into the money, and you’ll hear from them. The desk only needs your ID to check it was you — nothing else is waiting.`,
+  // At the kiosk, before the ID check: her one closing line, with the ticket on the card under it.
+  // Nothing about the account, and no promise of an outcome or a time (features/case/caseRules.ts,
+  // needsDesk: the desk only when the next step needs their ID).
+  /** Money to move back, or a transaction to find with them: the ID at the desk, nothing more. */
+  caseSayAtDesk: (v: { to: string }) => `One more step${v.to}: please show your ID at the desk.`,
+  /** The card is still open: the desk now. */
+  caseSayAtDeskNow: (v: { to: string }) => `Please go to the desk now with your ID${v.to}: a staff member needs to make your card safe straight away.`,
+  /** She blocked the card herself: what she did, then the ID at the desk. */
+  caseSaySafeNow: (v: { to: string }) => `I’ve blocked your card${v.to}, so nobody can use it. Please show your ID at the desk.`,
+  /** Logged for the bank to look into, and nothing needs their ID: they may go, and how they will hear. */
+  caseSayCanGoPhone: (v: { to: string }) => `You can go now${v.to}. The bank will contact you on the phone number you gave.`,
+  caseSayCanGoEmail: (v: { to: string }) => `You can go now${v.to}. The bank will contact you on the email you gave.`,
+  caseSayCanGoKeep: (v: { to: string }) => `You can go now${v.to}. Keep your ticket number, and give it to the bank when you ask about this.`,
 
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
   /** The start at the kiosk: the customer chose the form on its screens. Short on purpose: a
@@ -605,6 +631,9 @@ export const EN = {
   kioskCaseReady: 'Assisa has looked into it. Your case is ready at the desk.',
   kioskCaseSaid: (v: { staff: string }) => `Your ticket number is on the screen. I’ve looked into your complaint, and it’s ready for the staff member. Please go to ${v.staff} with your ID.`,
   kioskCaseSaidDesk: 'Your ticket number is on the screen. I’ve looked into your complaint, and it’s ready for the staff member. Please go to the customer service desk with your ID.',
+  /** The last screen, when nothing needs their ID: she has already said they can go. */
+  kioskCaseCanGo: 'Your complaint is logged. You don’t need to wait at the desk.',
+  kioskCaseSaidCanGo: 'Your ticket number is on the screen.',
   kioskSoundOn: 'Sound on',
   kioskSoundOff: 'Sound off',
   kioskSoundOnTip: 'Assisa reads the screen aloud. Tap to turn the sound off.',

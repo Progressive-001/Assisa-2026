@@ -63,6 +63,12 @@ const FREQUENT = /^(natural\.|staffReadsDetails$|readItOffer$|nameSpellOrType$|o
 const DETAIL_KINDS = new Set(['account', 'phone', 'email', 'address', 'date', 'money', 'reference'])
 const ON_SCREEN = /^(onScreenNotedYour|aboutDetailOnScreen|isOnScreenRight)$/
 const LABELS = WORKFLOW.fields.filter((f) => DETAIL_KINDS.has(f.kind)).map((f) => f.label.toLowerCase())
+/** A guess checked before it is written ("Shall I put transfer?"): listed with each of the complaint
+ *  form's choices, as she says them in a sentence (what happened is checked in its own words). */
+const GUESSES = WORKFLOW.fields
+  .flatMap((f) => (f.kind === 'choice' && f.key !== 'complaintType' ? (f.options ?? []) : []))
+  .filter((o) => o !== 'Not sure')
+  .map((o) => (/^\p{Lu}\p{Ll}/u.test(o) ? o[0].toLowerCase() + o.slice(1) : o))
 
 function walk(lines: unknown, group: string, language: Phrase['language'], into: Map<string, Phrase>, depth = 0) {
   const keep = (text: string) => {
@@ -75,7 +81,7 @@ function walk(lines: unknown, group: string, language: Phrase['language'], into:
     into.set(`${language}|${t}`, { language, group, text: t, frequent: FREQUENT.test(group) })
   }
   if (typeof lines === 'string') return keep(lines)
-  if (typeof lines === 'function') return openLines(lines as (v: unknown) => unknown, ON_SCREEN.test(group) ? { label: LABELS } : {}).forEach(keep)
+  if (typeof lines === 'function') return openLines(lines as (v: unknown) => unknown, ON_SCREEN.test(group) ? { label: LABELS } : group === 'guessCheck' ? { value: GUESSES } : {}).forEach(keep)
   if (!lines || typeof lines !== 'object' || depth > 4) return
   for (const [key, value] of Object.entries(lines)) walk(value, Array.isArray(lines) ? group : group ? `${group}.${key}` : key, language, into, depth + 1)
 }

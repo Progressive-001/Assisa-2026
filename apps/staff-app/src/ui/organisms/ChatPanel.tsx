@@ -871,7 +871,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const visible = request.chat.filter((m) => m.from === 'customer' || m.id <= shownUpTo)
 
   // Everything in the conversation, in order, so each run of messages ends with who said it.
-  const card = readbackCard(request.values, formOf(request))
+  const card = readbackCard(request.values, formOf(request), T)
   const corrected = card.filter((row) => row.corrected)
   // At the kiosk (a public screen) the customer can ask to see their masked details for a short
   // time: "Show my details" on the card shows them here and on the form beside it

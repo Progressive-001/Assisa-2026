@@ -10,11 +10,11 @@ const caseFile = {
   outcome: 'refund-ready',
   checks: [
     { kind: 'account', state: 'done', fact: 'Account ••••6789 · KEHINDE OGUNDEYI · card ••••4821', at },
-    { kind: 'statement', state: 'done', fact: '₦250,000 transfer to OGUNDEYI T. (GTBank), yesterday 3:12 pm', at },
+    { kind: 'statement', state: 'done', fact: '₦250,000 transfer to OGUNDEYI T. (Lagoon Bank), yesterday 3:12 pm', at },
     { kind: 'network', state: 'done', fact: 'NIBSS: not credited (response 91), not reversed', at },
     { kind: 'ticket', state: 'done', fact: 'Complaint logged · CMP-SBX-482913', at },
   ],
-  txn: { id: 'SBX-T1', amount: 250000, at, channel: 'Mobile app', to: 'OGUNDEYI T.', toBank: 'GTBank', sessionId: '000013261110151200000000123456', network: 'failed' },
+  txn: { id: 'SBX-T1', amount: 250000, at, channel: 'Mobile app', to: 'OGUNDEYI T.', toBank: 'Lagoon Bank', sessionId: '000013261110151200000000123456', network: 'failed' },
   action: { kind: 'refund', amount: 250000, byAssisa: false },
   due: at + 86_400_000,
   startedAt: at,

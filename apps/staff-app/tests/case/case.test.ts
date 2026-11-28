@@ -8,6 +8,7 @@ import { speaking } from '../../src/features/language/lines'
 import { byWords, dueWords, guestSolved, maskNumbers, mayInvestigate, outcomeLine, partName, ruleWords, stepWords, whenWords } from '../../src/features/case/caseWords'
 import { ACT, type Policy } from '../../src/features/resolve/policy'
 import { applyCase, applyDecision, caseStopped, sayDecision, startCase } from '../../src/features/case/caseOps'
+import { needsDesk } from '../../src/features/case/caseRules'
 import { approveCase, declineCase, investigate } from '../../src/features/resolve/investigate'
 
 /** Wed 11 Nov 2026, 2:30 pm, local time. */
@@ -75,7 +76,7 @@ describe('what the customer sees', () => {
   it('shows a person by first name and initial, a shop as it is', () => {
     expect(partName('ADEBAYO KUNLE', true)).toBe('ADEBAYO K.')
     expect(partName('OGUNDEYI T.', true)).toBe('OGUNDEYI T.')
-    expect(partName('SHOPRITE LEKKI', false)).toBe('SHOPRITE LEKKI')
+    expect(partName('GOODLIFE MART LEKKI', false)).toBe('GOODLIFE MART LEKKI')
   })
 
   it('names the payment network asked again as the dispute with the other bank', () => {
@@ -98,13 +99,13 @@ describe('what the customer sees', () => {
 
 describe('one line per outcome, with the ticket and the time', () => {
   const due = NOW + 24 * 3_600_000
-  const txn = { id: 't1', amount: 250000, at: NOW, channel: 'Mobile app', toBank: 'GTBank', network: 'failed' as const }
+  const txn = { id: 't1', amount: 250000, at: NOW, channel: 'Mobile app', toBank: 'Lagoon Bank', network: 'failed' as const }
   const cases: [string, CaseFile, RegExp][] = [
     ['refund-ready', caseOf({ state: 'approval', outcome: 'refund-ready', txn, action: { kind: 'refund', amount: 250000, byAssisa: false }, due }), /didn’t go through\. So I’ve prepared a refund of ₦250,000.*CMP-SBX-123456\. The money should be back by tomorrow, 3 pm\./],
     ['refunded alone', caseOf({ outcome: 'refunded', action: { kind: 'reverse-duplicate', amount: 18500, byAssisa: true } }), /^Good news, Ada\. You were charged twice, so I’ve reversed the extra ₦18,500/],
     ['already back', caseOf({ outcome: 'already-back', txn }), /already put the ₦250,000 back/],
-    ['went through', caseOf({ outcome: 'went-through', txn: { ...txn, network: 'credited' } }), /reached GTBank\. Please ask the person/],
-    ['dispute', caseOf({ outcome: 'dispute-raised', txn, due: NOW + 72 * 3_600_000 }), /asked GTBank directly .* by Saturday, 3 pm/],
+    ['went through', caseOf({ outcome: 'went-through', txn: { ...txn, network: 'credited' } }), /reached Lagoon Bank\. Please ask the person/],
+    ['dispute', caseOf({ outcome: 'dispute-raised', txn, due: NOW + 72 * 3_600_000 }), /asked Lagoon Bank directly .* by Saturday, 3 pm/],
     ['card blocked', caseOf({ outcome: 'card-blocked', action: { kind: 'block-card', byAssisa: true, card: '4821' }, txn: { ...txn, amount: 45000 }, due }), /blocked your card ending in 4821.*the ₦45,000/],
     ['not found', caseOf({ state: 'staff', outcome: 'not-found' }), /couldn’t find a matching transaction/],
     ['with staff', caseOf({ state: 'staff', outcome: 'with-staff' }), /staff member will take it from here/],
@@ -157,17 +158,17 @@ describe('the case in the conversation and the records', () => {
     expect(said(p).at(-1)).toBe(PCM.caseSayAtDeskNow({ to: ', Chinedu' }))
   })
 
-  it('at the kiosk, when she blocked the card herself: she says it is done, and does not send them to a queue', async () => {
-    // The promise this kiosk makes is that nobody queues. Sending a customer to the desk after she
-    // has already dealt with it contradicts what she just did — and it is false: nothing is waiting.
+  it('at the kiosk, when she blocked the card herself: she says so, then only the ID at the desk', async () => {
+    // A blocked card needs the customer's ID before the bank goes on; nothing else is waiting.
     const r = await lookInto(confirmed(PIDGIN, { channel: 'kiosk', identity: { state: 'not-checked' } }), ACT)
     expect(r.caseFile?.outcome).toBe('card-blocked')
     expect(r.caseFile?.action?.byAssisa).toBe(true)
     const last = said(r).at(-1)!
     expect(last).toBe(EN.caseSaySafeNow({ to: ', Chinedu' }))
     expect(last).not.toMatch(/go to the desk now|waiting for you|ready for the staff/i)
-    // It says what she did, so the visitor can see the work happened.
-    expect(last).toMatch(/blocked the card/)
+    // It says what she did, so the visitor can see the work happened, and the one thing left.
+    expect(last).toMatch(/blocked your card/)
+    expect(last).toMatch(/show your ID at the desk/)
     // And still nothing about the account (this screen is public, before the ID check).
     expect(said(r).join(' ')).not.toMatch(/45,000|\d{4}/)
   })
@@ -181,12 +182,54 @@ describe('the case in the conversation and the records', () => {
     expect(said(r).at(-1)).toMatch(/needs to make your card safe/)
   })
 
-  it('at the kiosk: says it will be ready at the desk, and nothing about the account', async () => {
+  it('at the kiosk, a refund to approve: only the ID at the desk, and nothing about the account', async () => {
     const r = await lookInto(confirmed(TRANSFER, { channel: 'kiosk', identity: { state: 'not-checked' } }))
     expect(said(r)).toContain(EN.caseStartKiosk)
     expect(said(r).at(-1)).toBe(EN.caseSayAtDesk({ to: ', Kehinde' }))
+    expect(said(r).at(-1)).toBe('One more step, Kehinde: please show your ID at the desk.')
     expect(said(r).join(' ')).not.toMatch(/250,000|6789/)
     expect(r.caseFile?.state).toBe('approval')
+    const p = await lookInto(confirmed(TRANSFER, { channel: 'kiosk', identity: { state: 'not-checked' }, language: 'pcm' }))
+    expect(said(p).at(-1)).toBe('One more thing remain, Kehinde: abeg show your ID for the desk.')
+  })
+
+  // A debit they don't recognise, made by transfer on the app (not the card): logged for the fraud
+  // team to look into, and nothing in it needs their ID. They may go.
+  const BY_APP = { ...PIDGIN, txnType: 'Transfer', channel: 'Mobile app', accountNumber: '3012345678' }
+
+  it('at the kiosk, logged for the bank to look into: they can go, and the bank reaches them on the phone they gave', async () => {
+    const r = await lookInto(confirmed({ ...BY_APP, phone: '08031234567' }, { channel: 'kiosk', identity: { state: 'not-checked' } }))
+    expect(r.caseFile).toMatchObject({ state: 'staff', outcome: 'with-staff' })
+    expect(needsDesk(r.caseFile)).toBe(false)
+    expect(said(r).at(-1)).toBe('You can go now, Chinedu. The bank will contact you on the phone number you gave.')
+    // One closing line: nothing about the desk, no promise of an outcome or a time.
+    const closing = said(r).slice(said(r).indexOf(EN.caseStartKiosk) + 1)
+    expect(closing).toHaveLength(1)
+    expect(closing[0]).not.toMatch(/desk|will be|by (today|tomorrow)|refund/i)
+    const p = await lookInto(confirmed({ ...BY_APP, phone: '08031234567' }, { channel: 'kiosk', identity: { state: 'not-checked' }, language: 'pcm' }))
+    expect(said(p).at(-1)).toBe('You fit go now, Chinedu. The bank go reach you for the phone number wey you give.')
+  })
+
+  it('with no phone: the email they gave, or else keep the ticket, never a call nobody can make', async () => {
+    const byEmail = await lookInto(confirmed({ ...BY_APP, email: 'c.eze@example.com' }, { channel: 'kiosk', identity: { state: 'not-checked' } }))
+    expect(said(byEmail).at(-1)).toBe(EN.caseSayCanGoEmail({ to: ', Chinedu' }))
+    const neither = await lookInto(confirmed(BY_APP, { channel: 'kiosk', identity: { state: 'not-checked' }, language: 'pcm' }))
+    expect(said(neither).at(-1)).toBe(PCM.caseSayCanGoKeep({ to: ', Chinedu' }))
+    expect(said(neither).at(-1)).not.toMatch(/phone|email|call/i)
+  })
+
+  it('the desk only when the next step needs their ID', () => {
+    expect(needsDesk(caseOf({ state: 'approval', outcome: 'refund-ready', action: { kind: 'refund', amount: 5000, byAssisa: false } }))).toBe(true)
+    expect(needsDesk(caseOf({ outcome: 'refunded', action: { kind: 'reverse-duplicate', amount: 5000, byAssisa: true } }))).toBe(true)
+    expect(needsDesk(caseOf({ outcome: 'card-blocked', action: { kind: 'block-card', byAssisa: true, card: '4821' } }))).toBe(true)
+    expect(needsDesk(caseOf({ state: 'staff', outcome: 'with-staff', reason: 'Urgent: block the card now' }))).toBe(true)
+    expect(needsDesk(caseOf({ state: 'staff', outcome: 'not-found' }))).toBe(true)
+    // Logged for the bank to look into, or nothing at the bank to do: no desk.
+    expect(needsDesk(caseOf({ state: 'staff', outcome: 'with-staff', reason: 'The fraud team checks the sign-in' }))).toBe(false)
+    expect(needsDesk(caseOf({ outcome: 'went-through' }))).toBe(false)
+    expect(needsDesk(caseOf({ outcome: 'already-back' }))).toBe(false)
+    expect(needsDesk(caseOf({ outcome: 'dispute-raised', action: { kind: 'dispute', amount: 5000, byAssisa: true } }))).toBe(false)
+    expect(needsDesk({ state: 'checking' })).toBe(false)
   })
 
   it('a failed transfer: found, refund prepared, approved, money back', async () => {

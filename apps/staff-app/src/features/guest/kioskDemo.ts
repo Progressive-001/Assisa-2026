@@ -5,6 +5,7 @@
 import type { AssistedRequest, Phase } from '../../types'
 import { COMPLAINT_WORDS, type Spoken } from '../kiosk/spokenChoice'
 import { mayInvestigate } from '../case/caseWords'
+import { needsDesk } from '../case/caseRules'
 import { linesFor, type Language } from '../language/lines'
 import type { DemoFacts } from './feedback'
 import type { Workflow } from '../../types'
@@ -97,8 +98,10 @@ export function bankNeed(r: AssistedRequest): BankNeed | undefined {
   return mayInvestigate(r) ? undefined : 'form'
 }
 
-/** The staff member's part is done: the ID checked, and any refund decided. */
-export const bankDone = (r: AssistedRequest) => r.identity.state === 'verified' && r.caseFile?.state !== 'approval'
+/** The staff member's part is done: the ID checked, and any refund decided. A case logged for the
+ *  bank to look into, with nothing that needs the customer's ID (needsDesk), has no part at the desk. */
+export const bankDone = (r: AssistedRequest) =>
+  (!!r.caseFile && r.caseFile.state !== 'checking' && !needsDesk(r.caseFile)) || (r.identity.state === 'verified' && r.caseFile?.state !== 'approval')
 
 /**
  * The demo's limits on screen: how many answers are left, and whether the tab has been forgotten.

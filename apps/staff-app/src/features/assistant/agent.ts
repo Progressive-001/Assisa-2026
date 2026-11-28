@@ -42,7 +42,7 @@ import { agreeing, clashChoices, clashIn, clashQuestion, described, pickSide, se
 import { blessingGiven, helloThere, kindWords, offTopic } from './offTopic'
 import { fitsBoxes } from '../forms/cells'
 import { likelyFullName, mergeName, readName, sameName, spellOut, splitTitle, TITLES } from '../language/names'
-import { currentLanguage, LANGUAGES, lines, linesFor, speaking } from '../language/lines'
+import { currentLanguage, LANGUAGES, lines, linesFor, speaking, type Lines } from '../language/lines'
 import { removedKindly } from '../language/removed'
 import { distressed, lastSaid, natural, naturally } from './natural'
 import { directsElsewhere, withoutDirections } from './elsewhere'
@@ -295,6 +295,13 @@ function checkQuestion(def: FieldDef, v: FieldValue) {
   return L.valueCheck({ label: def.key === 'customerName' ? L.nameLabel : def.label.toLowerCase(), value: display(def, v) })
 }
 
+/** A guess as she says it back: an option in a sentence ("transfer", "mobile app", but "ATM
+ *  withdrawal"), anything else as the screen shows it. */
+export function guessWords(def: Pick<FieldDef, 'kind'>, v: FieldValue): string {
+  if (def.kind !== 'choice') return display(def as FieldDef, v)
+  return /^\p{Lu}\p{Ll}/u.test(v.value) ? v.value[0].toLowerCase() + v.value.slice(1) : v.value
+}
+
 /** The next thing to ask, or the read-back once everything is there. */
 const stepFor = (values: Values, form: Workflow) => nextStep(values, form)
 export function nextStep(values: Values, form: Workflow = WORKFLOW): Pick<Turn, 'say' | 'phase' | 'asking' | 'readback'> {
@@ -342,7 +349,10 @@ const CUSTOMER_DETAILS = new Set(['customerName', 'phone', 'email', 'address', '
  *  own order: A. Customer details, then B. Complaint details). */
 const askedOnForm = (form: Workflow): string[] => form.fields.map((f) => f.key)
 
-export function readbackCard(values: Values, form: Workflow = WORKFLOW): CardRow[] {
+/** `T`: the language the card is shown in (the conversation's own, by default). The complaint form's
+ *  labels come from its lines (cardLabels); another form's labels stay as the bank wrote them. */
+export function readbackCard(values: Values, form: Workflow = WORKFLOW, T: Pick<Lines, 'cardLabels'> = lines): CardRow[] {
+  const labelOf = (f: FieldDef) => (isComplaint(form) && T.cardLabels[f.key]) || f.label
   return reviewOrder(form)
     .map((key) => field(form, key)!)
     // A detail only for another answer (the account number of an account they don't have): not shown.
@@ -351,7 +361,7 @@ export function readbackCard(values: Values, form: Workflow = WORKFLOW): CardRow
       const v = values[f.key]
       const full = display(f, v)
       const shown = v?.value && !v.skipped ? present(f, v.value).display : full
-      return { key: f.key, label: f.label, display: shown, full, corrected: !!(f.critical && v?.corrected), part: CUSTOMER_DETAILS.has(f.key) ? ('customer' as const) : ('complaint' as const) }
+      return { key: f.key, label: labelOf(f), display: shown, full, corrected: !!(f.critical && v?.corrected), part: CUSTOMER_DETAILS.has(f.key) ? ('customer' as const) : ('complaint' as const) }
     })
     // The customer's own details first, in the order the form asks them (name, account, phone,
     // email, address), then what happened. The REVIEW_ORDER above runs name → story → contact, which
@@ -1188,6 +1198,15 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
           updates.push({ key: def.key, value: { ...request.values[def.key], checked: true } })
           said = L.thanks
           if (def.key === 'customerName' && !asking.fix) nameConfirmed = { tries: asking.tries ?? 0 }
+        } else if (answer === 'no' && asking.guess) {
+          // Not their guess after all: "Not sure" where the question has it, or the question again.
+          if (def.options?.includes('Not sure')) {
+            const unsure: ValueUpdate[] = [{ key: def.key, value: { value: 'Not sure', source: 'customer', heard: text.trim().slice(0, 300) } }]
+            const next = nextStep(merge(request.values, unsure))
+            return { ...base, values: unsure, say: [...pre, echo(def, 'Not sure', form), ...next.say], phase: next.phase, asking: next.asking, readback: next.readback }
+          }
+          const clear: ValueUpdate[] = [{ key: def.key, value: { value: '', source: 'customer' } }]
+          return { ...base, values: clear, say: [...pre, `${L.thatsOkay} ${worded(def).simpler ?? worded(def).question ?? ''}`.trim()], phase: 'ask', asking: { key: def.key, mode: 'ask', unsure: true, tries: 0, resume: asking.resume, fix: asking.fix } }
         } else if (answer === 'no') {
           const again =
             def.key === 'customerName' ? L.spellOrTypeName
@@ -1267,6 +1286,12 @@ function respondTo(request: AssistedRequest, raw: string, ai: Interpretation | u
               ? `${lost ? L.putAnotherWay : natural('clarify', { filler: true })} ${worded(def).simpler ?? worded(def).question ?? ''} ${worded(def).askFor ? '' : hint(def)}`
               : def.options ? troubleTap : kiosk ? L.kioskTroubleType : L.troubleType
           return { ...base, say: [...pre, again.replace(/\s+/g, ' ').trim()], phase: 'ask', asking: { ...asking, tries } }
+        }
+        // "I don't know, but I think they transferred it": a guess, not an answer. Never written as
+        // fact: she asks once ("Shall I put transfer?"), and only a yes puts it on the form.
+        if (asking.mode === 'ask' && UNSURE.test(t) && direct !== 'Not sure') {
+          const v: FieldValue = { value: direct, source: 'ai-inferred', confidence: 0, heard: own.trim().slice(0, 300), at: 0 }
+          return { ...base, values: [{ key: def.key, value: v }], say: [...pre, def.key === 'complaintType' ? checkQuestion(def, v) : L.guessCheck({ value: guessWords(def, v) })], phase: 'ask', asking: { ...asking, mode: 'check', guess: true, tries: 0 } }
         }
         const evidence = within && direct === within.value ? within.confidence : fromAI && direct === fromAI ? (read?.evidence.get(def.key) ?? UNCONFIRMED) : ruleEvidence(def, own, direct)
         if (evidence < LOW_CONFIDENCE) {

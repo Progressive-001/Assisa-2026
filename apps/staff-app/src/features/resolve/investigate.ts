@@ -93,7 +93,7 @@ export function when(ms: number, now: number): string {
   return `${dayName(ms)}, ${clock(ms)}`
 }
 
-/** "₦250,000 transfer to ADEBAYO K. (GTBank)", "₦18,500 card payment at SHOPRITE LEKKI" */
+/** "₦250,000 transfer to ADEBAYO K. (Lagoon Bank)", "₦18,500 card payment at GOODLIFE MART LEKKI" */
 function lineWords(t: Txn): string {
   switch (t.type) {
     case 'Transfer':

@@ -76,8 +76,8 @@ describe('Assisa, live', () => {
     expect(liveLine(kehinde)).toBe('Asking NIBSS about Kehinde’s ₦250,000 transfer…')
     const musa = request('Musa', checking(T0, [{ kind: 'atm-log', state: 'checking', at: T0 + 2000 }]))
     expect(liveLine(musa)).toBe('Checking the ATM’s record for Musa…')
-    const dispute = request('Emeka', checking(T0, [{ kind: 'network', state: 'problem', at: T0 }, { kind: 'network', state: 'checking', at: T0 + 900 }], { txn: { id: 't', amount: 9, at: T0, channel: 'x', toBank: 'GTBank' } }))
-    expect(liveLine(dispute)).toBe('Raising a dispute with GTBank for Emeka…')
+    const dispute = request('Emeka', checking(T0, [{ kind: 'network', state: 'problem', at: T0 }, { kind: 'network', state: 'checking', at: T0 + 900 }], { txn: { id: 't', amount: 9, at: T0, channel: 'x', toBank: 'Lagoon Bank' } }))
+    expect(liveLine(dispute)).toBe('Raising a dispute with Lagoon Bank for Emeka…')
     expect(liveLine(request('Ada', checking(T0, [])))).toBe('Starting to look into Ada’s complaint…')
     // The latest step first; examples only when asked for.
     const example = request('Bola', checking(T0, [{ kind: 'card', state: 'checking', at: T0 + 5000 }]), { example: true })

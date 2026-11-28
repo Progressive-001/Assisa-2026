@@ -112,6 +112,8 @@ function formLines(form: FormWords): Set<string> {
         for (const option of f.options) add(to, option)
         add(to, L.choicesAre({ options: L.orList({ items: f.options }) }))
         add(to, L.choicesAre({ options: L.orList({ items: f.options.map((o) => o.toLowerCase()) }) }))
+        // A guess checked before it is written ("Shall I put transfer?"): the option, in a sentence.
+        for (const option of f.options) add(to, L.guessCheck({ value: /^\p{Lu}\p{Ll}/u.test(option) ? option[0].toLowerCase() + option.slice(1) : option }))
       }
     }
   }
