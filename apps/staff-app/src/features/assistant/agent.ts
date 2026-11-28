@@ -19,7 +19,7 @@ import type { Heard } from '../voice/focus/turn'
 import { amountIn, complaintTypeIn, date, dayWithin, declines, digitWords, emailNumberWords, impossibleDate, otherService, outcomeUnclear, redact, understand, vagueDay, type Guess, type Understanding, type VagueDay } from './understand'
 import type { Interpretation } from './interpret'
 
-import { doubts, freeText, hedged, hint, isStall, LOST, nameFrom, norm, OPTION_WORDS, plainYes, present, toCustomer, UNSURE, parseAnswer, sayValue, spellEmail, wantsChange, yesNo, type Values, type ValueUpdate } from './answers'
+import { dateFor, doubts, freeText, hedged, hint, isStall, LOST, nameFrom, norm, OPTION_WORDS, plainYes, present, toCustomer, UNSURE, parseAnswer, sayValue, spellEmail, wantsChange, yesNo, type Values, type ValueUpdate } from './answers'
 import {
   changeLine,
   answerPart,
@@ -521,7 +521,7 @@ function acknowledge(g: Understanding, said: string) {
  *  more than one date ("last Tuesday") or a complaint type from a bare keyword ("transfer") is
  *  checked with the customer before it counts. */
 function ruleEvidence(def: FieldDef, said: string, value: string): number {
-  if (def.kind === 'date') return date(said)?.confidence ?? 1
+  if (def.kind === 'date') return dateFor(def, said)?.confidence ?? 1
   // An amount that could be read two ways ("twelve five", "one million two") is asked about first.
   if (def.kind === 'money') return amountIn(said, true)?.confidence ?? 1
   if (def.kind === 'email') return emailNumberWords(said) ? UNCONFIRMED : 1

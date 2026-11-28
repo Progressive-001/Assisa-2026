@@ -4,7 +4,7 @@
 import { WORKFLOW } from '../../data/workflow'
 import type { AssistedRequest, FieldDef, FieldValue } from '../../types'
 import { display } from '../request/fields'
-import { accountIn, addressIn, amountIn, date, declines, emailIn, nameIn, phoneIn, referenceIn } from './understand'
+import { accountIn, addressIn, amountIn, date, dateAhead, declines, type Guess, emailIn, nameIn, phoneIn, referenceIn } from './understand'
 import { lines } from '../language/lines'
 import { blessingGiven, helloThere, kindWords } from './offTopic'
 
@@ -229,10 +229,19 @@ export function nameFrom(text: string): string | undefined {
 const PERSON_NAME = /\bnames?\b/i
 const NOT_A_PERSON = /\b(employer|company|business|organi[sz]ation|school|institution|bank|branch|street|estate|road|town|city|state|country|account type|product)\b/i
 
+/** A box on a form asking for a day still to come ("Ship by", "Delivery date", "Appointment"). */
+const AHEAD = /\b(ship(ping)? by|deliver(y|ed by)?|due|appointment|start(ing)?|expir\w*|valid (until|till|to)|return|travel\w*|arriv\w*|depart\w*|collect\w*|pick[- ]?up|needed by|required by|by when)\b/i
+
+/** The date in what was said, read for this box: a day still to come, or one that has happened. */
+export function dateFor(def: FieldDef, text: string): Guess | undefined {
+  return asksAhead(def) ? dateAhead(text) : date(text)
+}
+export const asksAhead = (def: FieldDef) => def.kind === 'date' && AHEAD.test(def.label)
+
 export function parseAnswer(def: FieldDef, text: string): string | undefined {
   if (def.kind === 'money') return amountIn(text, true)?.value
   if (def.kind === 'date') {
-    const d = date(text)
+    const d = dateFor(def, text)
     return d && d.confidence >= 0.5 ? d.value : undefined
   }
   if (def.kind === 'choice') return matchOption(def, text)

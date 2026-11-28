@@ -534,6 +534,43 @@ export function date(text: string, today = new Date()): Guess | undefined {
   return named ? explicit(named, today) : undefined
 }
 
+/**
+ * A day still to come, for a box that asks for one ("Ship by", "Delivery date", "Appointment"):
+ * "tomorrow", "Friday", "next Friday", "in two weeks", "5 December". A day said without a year is
+ * the next one on the calendar, never last year's. Anything else is read as any other date.
+ */
+export function dateAhead(text: string, today = new Date()): Guess | undefined {
+  const day = (offset: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset)
+  let m = text.match(/\b(day after tomorrow|tomorrow|today)\b/i)
+  if (m) {
+    const word = m[1].toLowerCase()
+    return { value: isoDay(day(word === 'today' ? 0 : word === 'tomorrow' ? 1 : 2)), confidence: 0.9, heard: m[1] }
+  }
+  m = text.match(new RegExp(`\\b(?:(next|this|coming)\\s+)?${WEEKDAY}\\b`, 'i'))
+  if (m) {
+    let offset = (WEEKDAYS.indexOf(m[2].toLowerCase()) - today.getDay() + 7) % 7
+    if (offset === 0) offset = 7 // "Friday" said on a Friday: the coming one
+    return { value: isoDay(day(offset)), confidence: m[1] ? 0.8 : 0.7, heard: m[0] }
+  }
+  m = text.match(/\bin\s+(\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten)\s+(day|week)s?\b/i)
+  if (m) {
+    const n = /^\d+$/.test(m[1]) ? Number(m[1]) : m[1].toLowerCase().startsWith('a') ? 1 : (SMALL[m[1].toLowerCase()] ?? 0)
+    if (n > 0) return { value: isoDay(day(n * (m[2].toLowerCase() === 'week' ? 7 : 1))), confidence: 0.8, heard: m[0] }
+  }
+  const named = namedDay(text)
+  if (named && named.month >= 0 && named.month <= 11) {
+    const start = day(0)
+    if (named.year) {
+      const d = realDay(named.year, named.month, named.day)
+      return d ? { value: isoDay(d), confidence: d >= start ? 0.95 : 0.6, heard: named.heard } : undefined
+    }
+    const d = realDay(today.getFullYear(), named.month, named.day)
+    const next = d && d >= start ? d : realDay(today.getFullYear() + 1, named.month, named.day)
+    return next ? { value: isoDay(next), confidence: 0.95, heard: named.heard } : undefined
+  }
+  return date(text, today)
+}
+
 type Counted = { on: Date; confidence: number; heard: string; at: number }
 
 /** "Yesterday", "today", "this morning", "last night", "day before yesterday". */
