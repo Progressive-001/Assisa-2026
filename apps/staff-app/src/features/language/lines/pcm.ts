@@ -400,11 +400,12 @@ export const PCM: typeof EN = {
   caseSayStaffNoTicket: (v) => `The staff go handle am from here${v.to}, and dem go log am for you.`,
   caseSayApproved: (v) => `Good news${v.to}. ${v.amount} don enter back your account.`,
   caseSayStaffTakes: (v) => `The staff go handle am from here${v.to}, and dem go help you with am demself. Your ticket number na ${v.ticket}.`,
-  caseSayAtDesk: (v) => `I don check am${v.to}. Your case go dey ready for the staff for the desk.`,
-  caseSayAtDeskNow: (v) => `I don check am${v.to}. Abeg, go the desk now now. The staff need to make your card safe, sharp sharp.`,
-
-  caseSaySafeNow: (v) =>
-    `I don check am${v.to}, e don finish. So nobody go fit use am again, I don block the card wey dem use. The fraud team go look into the money, and dem go let you know. Na only your ID the desk need, to check say na you — nothing else dey wait.`,
+  caseSayAtDesk: (v) => `One more thing remain${v.to}: abeg show your ID for the desk.`,
+  caseSayAtDeskNow: (v) => `Abeg go the desk now now with your ID${v.to}. The staff need to make your card safe, sharp sharp.`,
+  caseSaySafeNow: (v) => `I don block your card${v.to}, so nobody fit use am. Abeg show your ID for the desk.`,
+  caseSayCanGoPhone: (v) => `You fit go now${v.to}. The bank go reach you for the phone number wey you give.`,
+  caseSayCanGoEmail: (v) => `You fit go now${v.to}. The bank go reach you for the email wey you give.`,
+  caseSayCanGoKeep: (v) => `You fit go now${v.to}. Keep your ticket number, and give the bank am anytime you wan ask about this matter.`,
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
   kioskHello: () => 'Just talk to me, I go fill your form.',
   kioskSafety: 'No tell me your PIN, password, OTP, BVN or NIN at all. The staff for the desk go check your ID after.',
@@ -496,6 +497,8 @@ export const PCM: typeof EN = {
   kioskCaseReady: 'Assisa don check am. Your case don ready for the desk.',
   kioskCaseSaid: (v) => `Your ticket number dey the screen. I don check your complaint, and e don ready for the staff. Please go meet ${v.staff} with your ID.`,
   kioskCaseSaidDesk: 'Your ticket number dey the screen. I don check your complaint, and e don ready for the staff. Please go the customer service desk with your ID.',
+  kioskCaseCanGo: 'I don log your complaint. You no need wait for the desk.',
+  kioskCaseSaidCanGo: 'Your ticket number dey the screen.',
   kioskSoundOn: 'Sound dey on',
   kioskSoundOff: 'Sound dey off',
   kioskSoundOnTip: 'Assisa dey read the screen loud. Please tap am make the sound off.',

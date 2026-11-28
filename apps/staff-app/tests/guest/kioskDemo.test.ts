@@ -143,9 +143,9 @@ describe('the bank’s side (the visitor plays the staff member)', () => {
     let r = atKiosk()
     r = startCase(r)
     r = applyCase(r, waiting)
-    // Before the ID check, the customer hears only that it's ready at the desk.
+    // Before the ID check, the customer hears only that the desk needs their ID.
     expect(unverifiedAtKiosk(r)).toBe(true)
-    expect(r.chat.at(-1)?.text).toMatch(/ready for the staff member at the desk/)
+    expect(r.chat.at(-1)?.text).toMatch(/please show your ID at the desk\.$/)
     expect(bankDone(r)).toBe(false)
     // "Verified (example)": checked at the desk, as the demo's staff member.
     r = deskIdentity(r, 'verified', DEMO_APPROVER, 'IDV-mock-1')
@@ -155,6 +155,18 @@ describe('the bank’s side (the visitor plays the staff member)', () => {
     // Approved through the guest route (the server's answer, merged).
     r = applyDecision(r, { ...waiting, state: 'done', outcome: 'refunded', action: { ...waiting.action!, approvedBy: DEMO_APPROVER } }, [{ at: 3, actor: DEMO_APPROVER, action: 'Approved the refund' }])
     expect(bankDone(r)).toBe(true)
+  })
+
+  it('logged for the bank to look into, nothing needing the ID: no desk, so the staff side has nothing to wait for', () => {
+    const logged: CaseFile = { state: 'staff', checks: [], startedAt: 1, doneAt: 2, outcome: 'with-staff', ticket: 'CMP-SBX-000003', reason: 'The fraud team checks the sign-in and device' }
+    let r = atKiosk()
+    r = startCase(r)
+    r = applyCase(r, logged)
+    expect(r.chat.at(-1)?.text).toMatch(/^You can go now/)
+    expect(r.chat.at(-1)?.text).not.toMatch(/desk/)
+    expect(bankDone(r)).toBe(true)
+    // A blocked card does need it.
+    expect(bankDone(applyCase(startCase(atKiosk()), alone))).toBe(false)
   })
 })
 

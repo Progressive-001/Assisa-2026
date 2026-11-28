@@ -480,13 +480,19 @@ export const EN = {
   caseSayApproved: (v: { to: string; amount: string }) => `Good news${v.to}. ${v.amount} is back in your account.`,
   /** The staff member chose to handle it themselves. */
   caseSayStaffTakes: (v: { to: string; ticket: string }) => `The staff member will take it from here${v.to}, and help you with it themselves. Your ticket number is ${v.ticket}.`,
-  /** At the kiosk, before the ID check: nothing about the account, only that it's ready. */
-  caseSayAtDesk: (v: { to: string }) => `I’ve looked into it${v.to}. Your case will be ready for the staff member at the desk.`,
-  caseSayAtDeskNow: (v: { to: string }) => `I’ve looked into it${v.to}. Please go to the desk now: a staff member needs to make your card safe straight away.`,
-  /** At the kiosk before the ID check, when the work is already done: what she did, no queue, and no
-   *  details of the account — only that it is safe. The debt to the desk is the ID check, not the work. */
-  caseSaySafeNow: (v: { to: string }) =>
-    `I’ve looked into it${v.to}, and it’s done. To keep your money safe, I’ve blocked the card that was used, so nobody can spend on it again. The fraud team will look into the money, and you’ll hear from them. The desk only needs your ID to check it was you — nothing else is waiting.`,
+  // At the kiosk, before the ID check: her one closing line, with the ticket on the card under it.
+  // Nothing about the account, and no promise of an outcome or a time (features/case/caseRules.ts,
+  // needsDesk: the desk only when the next step needs their ID).
+  /** Money to move back, or a transaction to find with them: the ID at the desk, nothing more. */
+  caseSayAtDesk: (v: { to: string }) => `One more step${v.to}: please show your ID at the desk.`,
+  /** The card is still open: the desk now. */
+  caseSayAtDeskNow: (v: { to: string }) => `Please go to the desk now with your ID${v.to}: a staff member needs to make your card safe straight away.`,
+  /** She blocked the card herself: what she did, then the ID at the desk. */
+  caseSaySafeNow: (v: { to: string }) => `I’ve blocked your card${v.to}, so nobody can use it. Please show your ID at the desk.`,
+  /** Logged for the bank to look into, and nothing needs their ID: they may go, and how they will hear. */
+  caseSayCanGoPhone: (v: { to: string }) => `You can go now${v.to}. The bank will contact you on the phone number you gave.`,
+  caseSayCanGoEmail: (v: { to: string }) => `You can go now${v.to}. The bank will contact you on the email you gave.`,
+  caseSayCanGoKeep: (v: { to: string }) => `You can go now${v.to}. Keep your ticket number, and give it to the bank when you ask about this.`,
 
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
   /** The start at the kiosk: the customer chose the form on its screens. Short on purpose: a
@@ -605,6 +611,9 @@ export const EN = {
   kioskCaseReady: 'Assisa has looked into it. Your case is ready at the desk.',
   kioskCaseSaid: (v: { staff: string }) => `Your ticket number is on the screen. I’ve looked into your complaint, and it’s ready for the staff member. Please go to ${v.staff} with your ID.`,
   kioskCaseSaidDesk: 'Your ticket number is on the screen. I’ve looked into your complaint, and it’s ready for the staff member. Please go to the customer service desk with your ID.',
+  /** The last screen, when nothing needs their ID: she has already said they can go. */
+  kioskCaseCanGo: 'Your complaint is logged. You don’t need to wait at the desk.',
+  kioskCaseSaidCanGo: 'Your ticket number is on the screen.',
   kioskSoundOn: 'Sound on',
   kioskSoundOff: 'Sound off',
   kioskSoundOnTip: 'Assisa reads the screen aloud. Tap to turn the sound off.',
