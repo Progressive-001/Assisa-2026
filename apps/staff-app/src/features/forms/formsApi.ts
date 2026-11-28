@@ -140,11 +140,22 @@ export async function readUploadedForm(staff: Staff, files: Prepared[]): Promise
 /** The pages just sent are the form's pages: show them from here, not downloaded back (on a slow
  *  connection that took a minute). Not in practice mode, which shows the sample form's own pages. */
 function keepPages(record: FormRecord, files: Prepared[]) {
-  if (record.reading.practice || record.form.pages?.length !== files.length || files.some((f) => !f.type.startsWith('image/'))) return
+  if (record.reading.practice) return
+  keepPageImages(record.form, files)
+}
+
+/** The form's pages are the images just sent (the same number, the same sizes): shown from here.
+ *  A visitor's own form in the demo needs this too: its pages live only in the memory of the server
+ *  that read it, and another of the host's servers may answer the next request (a page that never
+ *  came, under an endless loader). Returns whether they were kept. */
+export function keepPageImages(form: Workflow, files: Prepared[]): boolean {
+  const pages = form.pages ?? []
+  if (!pages.length || pages.length !== files.length || files.some((f, i) => !f.type.startsWith('image/') || f.w !== pages[i].w || f.h !== pages[i].h)) return false
   files.forEach((f, i) => {
     const bytes = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))
-    pageUrls.set(`${record.form.id}:${i + 1}`, Promise.resolve(URL.createObjectURL(new Blob([bytes], { type: f.type }))))
+    pageUrls.set(`${form.id}:${i + 1}`, Promise.resolve(URL.createObjectURL(new Blob([bytes], { type: f.type }))))
   })
+  return true
 }
 
 /** Where the lines, boxes and words are on each page (found while Assisa read it): each answer is

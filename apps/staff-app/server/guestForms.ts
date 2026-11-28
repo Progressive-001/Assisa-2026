@@ -179,6 +179,9 @@ export async function handleGuestForm(deps: GuestFormsDeps, req: IncomingMessage
   SEEN.add(id)
   console.info(`[forms] demo form read: ${entry.form.fields.length} details, ${entry.left.length} left out${deps.mock ? ' (practice)' : ''}`)
   // What the visitor needs to fill it in: the questions, and what was deliberately left out. Never
-  // the owner code, and never another visitor's form.
-  return json(res, 201, { form: { ...entry.form, id }, left: entry.left })
+  // the owner code, and never another visitor's form. And the reading itself (a description of their
+  // own blank form, nothing more): the browser finds the lines and boxes on the pages while this is
+  // read, and puts each answer in its place with the same rules (normalise), without a second request
+  // that another of the host's servers, without this form, might answer.
+  return json(res, 201, { form: { ...entry.form, id }, left: entry.left, reading: read.raw })
 }

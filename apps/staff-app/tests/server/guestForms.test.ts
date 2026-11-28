@@ -66,9 +66,11 @@ describe('a visitor’s own form', () => {
     await start()
     const res = await post('10.0.0.1')
     expect(res.status).toBe(201)
-    const got = (await res.json()) as { form: { id: string; fields: unknown[] }; left: unknown[] }
+    const got = (await res.json()) as { form: { id: string; fields: unknown[] }; left: unknown[]; reading?: { sections?: unknown[] } }
     expect(got.form.fields.length).toBeGreaterThan(0)
     expect(Array.isArray(got.left)).toBe(true)
+    // The reading comes too, so the browser can put each answer where the page's own lines are.
+    expect(got.reading?.sections?.length).toBeGreaterThan(0)
     // The owner code is never handed to the browser.
     expect(JSON.stringify(got)).not.toContain('owner')
   })

@@ -4,6 +4,8 @@
 import { useSyncExternalStore } from 'react'
 import { askOrder, isComplaint, registerForms } from '../../data/forms'
 import type { Workflow } from '../../types'
+import type { Layout } from '../forms/layout'
+import { normalise } from '../forms/normalise'
 import { GUEST_LIMITS, guestHeaders } from './guest'
 
 type State = { forms: Workflow[]; example: boolean }
@@ -73,9 +75,11 @@ export const DEMO_PERSON = [
 
 /** A visitor's reading of their own form, once it is done: the form, and what was left out. */
 export type OwnForm = { form: Workflow; left: { label: string }[] }
+/** As read, before the pages' lines and boxes are known: with the reading itself, to place it. */
+export type OwnReading = OwnForm & { reading?: unknown }
 
 /** Read the form the visitor chose. Throws `OwnFormError` with a line to show them. */
-export async function readOwnForm(files: unknown[]): Promise<OwnForm> {
+export async function readOwnForm(files: unknown[]): Promise<OwnReading> {
   let res: Response
   try {
     res = await fetch('/api/demo/form/read', {
@@ -87,11 +91,29 @@ export async function readOwnForm(files: unknown[]): Promise<OwnForm> {
   } catch {
     throw new OwnFormError('No connection. Please check the internet and try again.')
   }
-  const body = (await res.json().catch(() => ({}))) as Partial<OwnForm> & { error?: string; problems?: string[] }
+  const body = (await res.json().catch(() => ({}))) as Partial<OwnReading> & { error?: string; problems?: string[] }
   if (!res.ok) throw new OwnFormError(body.error ?? `Status ${res.status}`, body.problems ?? [])
   if (!body.form) throw new OwnFormError('Assisa couldn’t read that form.')
   registerForms([body.form])
-  return { form: body.form, left: body.left ?? [] }
+  return { form: body.form, left: body.left ?? [], reading: body.reading }
+}
+
+/**
+ * The visitor's form with each answer in its place: the reading put together again with what the
+ * browser found on each page (its lines, boxes, tick squares and printed words), by the same rules
+ * the server uses (normalise). Without this the demo wrote each answer where the reading service
+ * guessed the box was, a row or so off (seen on /try, 27 Nov 2026: the address on the city's line).
+ * Only for the pages the visitor sent, as sent; otherwise the form as read.
+ */
+export function placeOwnForm(own: OwnReading, pages: { w?: number; h?: number }[], layouts: (Layout | null)[]): OwnForm {
+  const sizes = own.form.pages ?? []
+  const same = sizes.length > 0 && sizes.length === pages.length && pages.every((p, i) => p.w === sizes[i].w && p.h === sizes[i].h)
+  if (!own.reading || !same || !layouts.some(Boolean)) return { form: own.form, left: own.left }
+  const placed = normalise(own.reading, own.form.id, sizes.map((s, i) => ({ ...s, ...(layouts[i] ? { layout: layouts[i] } : {}) })))
+  // The same questions, only better placed: anything else means something changed, so the form stays as read.
+  if (!placed.ok || placed.form.fields.map((f) => f.key).join() !== own.form.fields.map((f) => f.key).join()) return { form: own.form, left: own.left }
+  registerForms([placed.form])
+  return { form: placed.form, left: own.left }
 }
 
 /** Something about the visitor's form that the demo says out loud, in the visitor's words. */

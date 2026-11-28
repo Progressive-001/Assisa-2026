@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { linesFor, type Language } from '../../features/language/lines'
 import { ACCEPT, prepare, warmUp, closeReader } from '../../features/forms/prepare'
-import { OwnFormError, readOwnForm, type OwnForm } from '../../features/guest/demoForms'
+import { keepPageImages } from '../../features/forms/formsApi'
+import type { Layout } from '../../features/forms/layout'
+import { OwnFormError, placeOwnForm, readOwnForm, type OwnForm } from '../../features/guest/demoForms'
 
 // "Upload your own form", in "Try the demo".
 //
@@ -55,11 +57,16 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
         setBusy(null)
         return setError(ready.error)
       }
+      // Read, and at the same time the lines, boxes and tick squares found on each page: each step
+      // ticked off when it is really done, never ahead of the work.
       setBusy((b) => (b ? { ...b, step: 1 } : b))
-      void ready.layouts.catch(() => undefined)
-      setBusy((b) => (b ? { ...b, step: 2 } : b))
-      const own = await readOwnForm(ready.files)
+      const layouts = ready.layouts.catch(() => [] as (Layout | null)[])
+      void layouts.then(() => setBusy((b) => (b && b.step < 2 ? { ...b, step: 2 } : b)))
+      const [read, found] = await Promise.all([readOwnForm(ready.files), layouts])
       setBusy((b) => (b ? { ...b, step: 3 } : b))
+      const own = placeOwnForm(read, ready.files, found)
+      // Its pages are the ones just sent: shown from here, never fetched back.
+      keepPageImages(own.form, ready.files)
       onRead(own)
     } catch (e) {
       setBusy(null)
