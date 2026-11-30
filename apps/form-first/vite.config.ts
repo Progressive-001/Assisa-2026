@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 const voiceApiProxy = {
   '/api': {
-    target: process.env.ASSISA_API_ORIGIN || 'http://127.0.0.1:5173',
+    target: process.env.ASSISA_API_ORIGIN || 'http://127.0.0.1:5174',
     changeOrigin: true,
   },
 }
@@ -25,7 +25,7 @@ export default defineConfig(({ command }) => ({
     strictPort: true,
     allowedHosts: true,
     // The form-first app uses the staff app's protected voice/listening/understanding services.
-    // In local development, run staff-app on 5173 beside this app (or set ASSISA_API_ORIGIN).
+    // In local development, run staff-app on 5174 beside this app (or set ASSISA_API_ORIGIN).
     proxy: voiceApiProxy,
   },
   preview: {
