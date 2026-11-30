@@ -54,25 +54,21 @@ export function AssisaCursor({
         />
       )}
 
-      {/* Blue, dark-edged pointer matching the supplied cursor shape */}
+      {/* Rounded arrow silhouette traced from the supplied cursor reference. */}
       <svg
-        width="20"
-        height="22"
-        viewBox="0 0 20 22"
+        width="23"
+        height="23"
+        viewBox="24 12 68 68"
         fill="none"
         className="block overflow-visible"
         style={{
-          filter: 'drop-shadow(0 2px 4px rgba(8, 9, 10, 0.35))',
-          transform: isWriting ? 'scale(0.95)' : 'scale(1)',
+          transform: `translate(-23px, -8px) scale(${isWriting ? 0.95 : 1})`,
           transition: 'transform 160ms ease',
         }}
       >
         <path
-          d="M1.5 1.5L17.8 12.2L10.4 13.1L13.8 19.3L10.8 20.8L7.4 14.5L2.1 19.1L1.5 1.5Z"
+          d="M31.1 13.1C27.5 12.1 24.2 15.6 25.4 19.1L41.3 73.2C42.8 78.4 46.2 81.1 50.1 80.1C53.1 79.3 55 77.1 56.1 73.2L62.1 52.1L85.8 43.8C89.7 42.4 92.3 39.7 92.1 36.1C91.9 32.8 89.8 30.4 86.3 29.3L31.1 13.1Z"
           fill="#6AABF1"
-          stroke="#1F1F1F"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
         />
       </svg>
     </motion.div>
