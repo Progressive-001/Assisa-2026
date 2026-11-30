@@ -27,7 +27,7 @@ try {
 
 export const staffFromAccount = (a: Account): Staff => ({ id: a.email, email: a.email, name: a.name, branch: a.branch, access: a.role, role: roleLabel(a.role) })
 
-type MeAnswer = { mode?: string; ready?: boolean; signedIn?: boolean; staff?: Account; approvalLimit?: number }
+type MeAnswer = { mode?: string; ready?: boolean; signedIn?: boolean; staff?: Account; approvalLimit?: number; kiosk?: boolean }
 
 /** A sign-out on its way to the server: asking who is signed in waits for it. */
 let ending: Promise<void> = Promise.resolve()
@@ -44,7 +44,10 @@ export async function fetchMe(): Promise<SignInMode> {
       return { mode: 'demo' }
     }
     if (data.mode !== 'accounts') return { mode: 'offline' }
-    const staff = data.signedIn && data.staff ? staffFromAccount(data.staff) : undefined
+    // The kiosk's tablet has its own limited session (server/staffAuth.ts): a console's session doesn't
+    // start the kiosk, and the kiosk's doesn't open the console. Each asks for the password instead.
+    const fits = !!data.kiosk === isKioskPath()
+    const staff = data.signedIn && data.staff && fits ? staffFromAccount(data.staff) : undefined
     return { mode: 'accounts', ready: !!data.ready, staff }
   } catch {
     return { mode: 'offline' }
@@ -58,7 +61,8 @@ export async function signInWithPassword(email: string, password: string): Promi
     const res = await fetch('/api/staff/sign-in', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      // On the kiosk's tablet, signing in doesn't put this staff member on duty (server/staffDuty.ts).
+      // On the kiosk's tablet, signing in doesn't put this staff member on duty (server/staffDuty.ts),
+      // and the session it gets can only work on the form the kiosk is filling in.
       body: JSON.stringify({ email, password, ...(isKioskPath() ? { kiosk: true } : {}) }),
     })
     const data = (await res.json().catch(() => ({}))) as { staff?: Account; error?: string }

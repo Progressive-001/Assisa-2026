@@ -183,7 +183,7 @@ export default function BankForm({ request, mode, onEdit, written, paperShown }:
           {def.label}
           {!def.required && <em> (optional)</em>}
           {live && def.route === 'staff-only' && <em> (staff)</em>}
-          {live && v?.source === 'ai-inferred' && !v.checked && <i className="cf-ai" title={`Understood from the customer's words, ${Math.round((v.confidence ?? 1) * 100)}% sure`}>Assisa</i>}
+          {live && v?.source === 'ai-inferred' && !v.checked && <i className="cf-ai" title="Understood from the customer's words: needs confirmation">Assisa</i>}
         </span>
         {editing === k ? (
           <EditField

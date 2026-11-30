@@ -11,6 +11,13 @@
   gap: clamp(32px, 4vw, 72px);
   align-items: stretch;
 }
+/* Side by side (wider than a tablet), the pictures get a little more of the row than the words.
+   index.html's first-load skeleton draws the same two columns. */
+@media (min-width: 981px) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  }
+}
 .hero-grid > div:first-child {
   display: flex;
   flex-direction: column;
@@ -35,6 +42,7 @@
 }
 .hero .lede {
   font-size: clamp(20px, 1.4vw, 22px);
+  text-wrap: pretty;
 }
 .hero h1 em {
   font-style: normal;

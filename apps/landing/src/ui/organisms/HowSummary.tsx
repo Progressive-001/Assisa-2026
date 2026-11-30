@@ -2,10 +2,11 @@ import type { CSSProperties } from 'react'
 import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
 import SectionHead from '../molecules/SectionHead'
+import { ASSISA_AGENT } from '../../data/products'
 import useSpotlight from '../../lib/hooks/useSpotlight'
 
-// The short version of "How it works" for the home page. The full five steps live on /product#how.
-// Each step has its own colour of light: lime (the customer speaks), amber (Assisa fills), teal (confirmed).
+// The short version of "How it works" for the home page. The full five steps live on the Assisa Agent page (#how).
+// Each step has its own colour of light: lime (the customer speaks), amber (the form is filled), teal (confirmed).
 const STEPS = [
   {
     key: 'speak',
@@ -18,8 +19,8 @@ const STEPS = [
   {
     key: 'fill',
     n: '02',
-    label: 'Assisa fills',
-    title: 'Assisa fills your form',
+    label: 'Fill',
+    title: 'Assisa Agent fills your form',
     body: 'It asks only for what’s missing. Staff check every field.',
     accent: '232, 161, 58',
   },
@@ -59,7 +60,7 @@ export default function HowSummary() {
             ))}
           </ol>
         </div>
-        <Link className="more-link" to="/product#how">See all five steps, and what Assisa never does <ArrowIcon /></Link>
+        <Link className="more-link" to={`${ASSISA_AGENT.to}#how`}>See all five steps, and what Assisa Agent never does <ArrowIcon /></Link>
       </div>
     </section>
   )

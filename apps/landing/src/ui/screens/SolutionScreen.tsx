@@ -10,11 +10,10 @@ import QuoteMarquee from '../organisms/visuals/QuoteMarquee'
 import { SECTOR_ICON } from '../atoms/sectorIcons'
 import { SOLUTIONS, type Solution } from '../../data/solutions'
 import { TRY_DEMO_URL } from '../../app/config'
-import { usePageTitle } from '../../app/router'
 
 const BARS = [8, 16, 24, 14, 28, 20, 10, 18, 26, 12, 6, 16]
 
-/** "What the customer said" → "what Assisa fills in", for one sector (synthetic). */
+/** "What the customer said" → "what Assisa Agent fills in", for one sector (synthetic). */
 function SaidToForm({ solution }: { solution: Solution }) {
   return (
     <div className="s2f2" aria-label="Example: the customer’s words turned into form fields (synthetic data)">
@@ -27,7 +26,7 @@ function SaidToForm({ solution }: { solution: Solution }) {
       </div>
       <div className="s2f2-beam" aria-hidden="true"><i /><ArrowIcon /></div>
       <div className="s2f2-form">
-        <div className="s2f2-top"><span>{solution.name} · request form</span><em>Assisa fills</em></div>
+        <div className="s2f2-top"><span>{solution.name} · request form</span><em>Assisa Agent fills</em></div>
         <dl>
           {solution.fields.map((field, i) => (
             <div key={field.label} style={{ ['--i' as string]: i }}>
@@ -44,12 +43,11 @@ function SaidToForm({ solution }: { solution: Solution }) {
 
 const SAFEGUARDS: Feature[] = [
   { key: 'confirm', icon: 'check', title: 'The customer confirms first', body: 'Nothing is sent until the customer has seen or heard it and said yes.' },
-  { key: 'secrets', icon: 'shield', title: 'No PIN, password or OTP', body: 'Never requested. If one is shared, it is removed before Assisa reads it.' },
+  { key: 'secrets', icon: 'shield', title: 'No PIN, password or OTP', body: 'Never requested. If one is shared, it is removed before Assisa Agent reads it.' },
   { key: 'honest', icon: 'flag', title: 'Honest status', body: '“Submitted” appears only when your system acknowledges it.' },
 ]
 
 export function SolutionScreen({ solution }: { solution: Solution }) {
-  usePageTitle(`${solution.name} · Assisa`)
   const isPilot = solution.status === 'First pilot'
   const others = SOLUTIONS.filter((item) => item.slug !== solution.slug)
 
@@ -74,7 +72,7 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
         className="is-first"
         kicker={isPilot ? 'Scope' : 'Possible scope'}
         title={isPilot ? 'Requests it handles.' : 'Requests it could handle.'}
-        lede={isPilot ? 'One workflow first, chosen with you. More services follow once it is proven.' : 'Examples of where Assisa could help. Each one is scoped with the institution before it is built.'}
+        lede={isPilot ? 'One workflow first, chosen with you. More services follow once it is proven.' : 'Examples of where Assisa Agent could help. Each one is scoped with the institution before it is built.'}
       >
         <ul className="reqs">
           {solution.requests.map((request, index) => (
@@ -86,7 +84,7 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
         </ul>
       </PageSection>
 
-      <PageSection kicker="Boundaries" title="What stays yours." lede="Assisa improves how customers enter your process. It does not replace the process.">
+      <PageSection kicker="Boundaries" title="What stays yours." lede="Assisa Agent improves how customers enter your process. It does not replace the process.">
         <ul className="keeps">
           {solution.yours.map((item, index) => (
             <li key={item} className="rv" style={{ ['--d' as string]: `${index * 70}ms` }}>
@@ -121,11 +119,11 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
       <PageEnd
         next={
           isPilot
-            ? { title: 'Security', desc: 'What Assisa may do with customer data, and what it never touches.', to: '/security' }
+            ? { title: 'Security', desc: 'What Assisa Agent may do with customer data, and what it never touches.', to: '/security' }
             : { title: 'Banking, the first pilot', desc: 'See how the first workflow is being proven.', to: '/solutions/banking' }
         }
-        title={isPilot ? 'Map your first workflow.' : `Shape Assisa for ${solution.name.toLowerCase()}.`}
-        desc={isPilot ? 'Choose the complaint type, and we will show how Assisa would handle it.' : 'Early partners help decide which workflow comes first.'}
+        title={isPilot ? 'Map your first workflow.' : `Shape Assisa Agent for ${solution.name.toLowerCase()}.`}
+        desc={isPilot ? 'Choose the complaint type, and we will show how Assisa Agent would handle it.' : 'Early partners help decide which workflow comes first.'}
         cta={isPilot ? 'Plan a trial' : 'Talk to us'}
       />
     </>
@@ -133,7 +131,6 @@ export function SolutionScreen({ solution }: { solution: Solution }) {
 }
 
 export function SolutionsIndexScreen() {
-  usePageTitle('Solutions · Assisa')
   return (
     <>
       <PageHero
@@ -152,12 +149,12 @@ export function SolutionsIndexScreen() {
         className="is-first"
         kicker="Sectors"
         title="Choose your sector."
-        lede="Banking is our first pilot. The others are planned, and each will start with one workflow. Point at a sector to see what Assisa would fill in."
+        lede="Banking is our first pilot. The others are planned, and each will start with one workflow. Point at a sector to see what Assisa Agent would fill in."
       >
         <SectorExplorer />
       </PageSection>
       <PageEnd
-        next={{ title: 'Banking, the first pilot', desc: 'Where Assisa is being proven first.', to: '/solutions/banking' }}
+        next={{ title: 'Banking, the first pilot', desc: 'Where Assisa Agent is being proven first.', to: '/solutions/banking' }}
         title="Don’t see your sector?"
         desc="If your customers fill forms to get help, the same approach applies. Tell us about your workflow."
         cta="Talk to us"

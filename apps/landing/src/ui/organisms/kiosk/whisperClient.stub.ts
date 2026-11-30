@@ -15,7 +15,7 @@ import type { ModelStatus } from '../../../../../staff-app/src/features/voice/ty
 
 export const whisperStatus = createStore<ModelStatus>({ state: 'idle' })
 
-export function loadWhisper() {
+export function loadWhisper(_own = false) {
   // Nothing to load on the website: private listening is not offered here.
 }
 

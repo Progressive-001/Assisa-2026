@@ -5,6 +5,7 @@
 import type { AssistedRequest, Phase } from '../../types'
 import { COMPLAINT_WORDS, type Spoken } from '../kiosk/spokenChoice'
 import { mayInvestigate } from '../case/caseWords'
+import { needsDesk } from '../case/caseRules'
 import { linesFor, type Language } from '../language/lines'
 import type { DemoFacts } from './feedback'
 import type { Workflow } from '../../types'
@@ -58,16 +59,25 @@ export function noteStep(demo: string, step: DemoStep) {
 export const newDemoId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : 'demo-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)
 
-export type Detail = { label: 'Name' | 'Phone' | 'Account' | 'Address' | 'Email'; value: string }
+export type Detail = { label: 'Name' | 'Phone' | 'Account' | 'Address' | 'Email' | 'Date' | 'Amount'; value: string }
 /** The form field each made-up detail answers. */
-const DETAIL_FIELD: Record<Detail['label'], string> = { Name: 'customerName', Phone: 'phone', Account: 'accountNumber', Address: 'address', Email: 'email' }
+const DETAIL_FIELD: Record<Detail['label'], string> = { Name: 'customerName', Phone: 'phone', Account: 'accountNumber', Address: 'address', Email: 'email', Date: 'txnDate', Amount: 'amount' }
+
+/**
+ * Everything made up about a situation that Assisa may ask for: the person's details, then when it
+ * happened and how much. A visitor who taps the situation's own sentence never hears those last two
+ * questions (the sentence answers them). One who types their own sentence instead is asked them, and
+ * used to be left to invent an amount and a day: the made-up answer was offered for the person's
+ * details only (seen on /try, 26 Nov 2026).
+ */
+export const madeUpDetails = (s: Scenario): Detail[] => [...s.details, { label: 'Date', value: s.when }, { label: 'Amount', value: s.amount }]
 
 /** The made-up detail Assisa is asking for now, to tap as the answer (a situation's, or the made-up
  *  person's on one of the bank's forms). */
 export function askedDetail(r: AssistedRequest, from: Scenario | readonly Detail[]): Detail | undefined {
   if (r.pending) return undefined
   const key = r.phase === 'name' ? 'customerName' : r.phase === 'ask' && r.asking?.mode === 'ask' ? r.asking.key : undefined
-  const details = 'details' in from ? from.details : from
+  const details = 'details' in from ? madeUpDetails(from) : from
   return key ? details.find((d) => DETAIL_FIELD[d.label] === key) : undefined
 }
 
@@ -88,8 +98,10 @@ export function bankNeed(r: AssistedRequest): BankNeed | undefined {
   return mayInvestigate(r) ? undefined : 'form'
 }
 
-/** The staff member's part is done: the ID checked, and any refund decided. */
-export const bankDone = (r: AssistedRequest) => r.identity.state === 'verified' && r.caseFile?.state !== 'approval'
+/** The staff member's part is done: the ID checked, and any refund decided. A case logged for the
+ *  bank to look into, with nothing that needs the customer's ID (needsDesk), has no part at the desk. */
+export const bankDone = (r: AssistedRequest) =>
+  (!!r.caseFile && r.caseFile.state !== 'checking' && !needsDesk(r.caseFile)) || (r.identity.state === 'verified' && r.caseFile?.state !== 'approval')
 
 /**
  * The demo's limits on screen: how many answers are left, and whether the tab has been forgotten.

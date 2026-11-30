@@ -247,3 +247,44 @@
     transition: none;
   }
 }
+
+/* ── The demo's place, held until the demo arrives ──────────────────────
+   The demo's code is fetched when the visitor scrolls near the section. Until then this block stands
+   where the stage will be, at the stage's exact size (worked out in kiosk/stageFit.ts), with the same
+   slow shine as the page's first-load skeleton. The strip of controls under it is there too, unseen,
+   so its height is kept. */
+.kiosk-wait {
+  --wait-base: rgb(255 255 255 / 6%);
+  --wait-shine: rgb(255 255 255 / 11%);
+  flex: none;
+  width: 100%;
+  margin-inline: auto;
+  border-radius: 14px;
+  background: linear-gradient(90deg, var(--wait-base) 0%, var(--wait-shine) 45%, var(--wait-base) 90%) 0 0 / 200% 100%;
+  animation: kioskWait 1.3s linear infinite;
+}
+
+:root[data-theme="light"] .kiosk-wait {
+  --wait-base: rgb(15 23 42 / 6%);
+  --wait-shine: rgb(15 23 42 / 11%);
+}
+
+.kiosk-wait-bar {
+  visibility: hidden;
+}
+
+@keyframes kioskWait {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kiosk-wait {
+    animation: none;
+  }
+}

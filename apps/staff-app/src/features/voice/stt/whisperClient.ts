@@ -36,10 +36,14 @@ function getWorker() {
   return worker
 }
 
-/** Start downloading the listening model in the background (safe to call many times). */
-export function loadWhisper() {
-  const s = whisperStatus.get().state
-  if (s === 'loading' || s === 'ready') return
+/** Start getting the listening model ready in the background (safe to call many times). Where it
+ *  comes from, and how it is checked: listeningModel.ts. `own` (Bank Privacy Mode): if it couldn't
+ *  be had, the status says so and stays an error for this visit, so she says it once and the
+ *  customer types or taps; she isn't left asking again and again. */
+export function loadWhisper(own = false) {
+  const s = whisperStatus.get()
+  if (s.state === 'loading' || s.state === 'ready') return
+  if (own && s.state === 'error') return
   whisperStatus.set({ state: 'loading', progress: 0 })
   getWorker().postMessage({ type: 'load' })
 }

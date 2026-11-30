@@ -5,14 +5,16 @@ import { linesFor } from '../language/lines'
 import { opaqueRef } from '../request/fields'
 import type { AssistedRequest } from '../../types'
 import { setGuestDemo } from './guest'
-import { noteSpent, spentDemos, watchSpent } from './spent'
+import { demosBackAt, noteSpent, spentDemos, spentElsewhere, watchSpent, type Spent } from './spent'
 import { DEMO_STEPS, demoLimits, demoStepOf, newDemoId, noteStep, type DemoLimits } from './kioskDemo'
 
 // The demo's own bookkeeping beside the kiosk: its random id (sent with its paid requests, for the
 // cost per conversation), the step counts, the clock and message limits (`limits`: a longer form of
 // the bank's own gets enough for its questions), and Assisa's line that the bank she checks is a
-// pretend one. Off (`on` false) at a real kiosk.
-export function useKioskDemo(request: AssistedRequest | undefined, on: boolean, limits?: DemoLimits) {
+// pretend one. Off (`on` false) at a real kiosk. `spends` false: the website's walkthrough, which
+// plays the demo by itself and is no visitor's demo, so it neither spends the allowance nor is
+// stopped by what was spent.
+export function useKioskDemo(request: AssistedRequest | undefined, on: boolean, limits?: DemoLimits, spends = true) {
   const { say, identity } = useStore()
   const [demo] = useState(newDemoId)
   useEffect(() => {
@@ -60,18 +62,30 @@ export function useKioskDemo(request: AssistedRequest | undefined, on: boolean, 
   // What earlier visits spent, and this one's spend noted as it happens, so the pill tells the truth
   // across a reload — not just while this conversation is on screen.
   //
-  // `base` is what was already spent when this conversation began. Without it the note below would
-  // count the same answers twice: what is on disk already includes them.
-  const [spent, setSpent] = useState(() => (on ? spentDemos().messages : 0))
-  const base = useRef(spent)
-  useEffect(() => (on ? watchSpent(() => setSpent(spentDemos().messages)) : undefined), [on])
+  // `before` is what was already spent when this conversation began. Each answer here is counted
+  // once: from the conversation while it is on screen, and noted (as `before` + the answers so far)
+  // for the visits after it. What is remembered includes this conversation's answers as soon as they
+  // are noted, so it is never added to them again (`spentElsewhere`).
+  //
+  // What is remembered is read as of now (the clock above ticks every second), so when the hour is
+  // up while the page is open the demos are back without a reload.
+  const [, redraw] = useState(0)
+  useEffect(() => (on ? watchSpent(() => redraw((n) => n + 1)) : undefined), [on])
+  const counts = on && spends
+  const remembered: Spent = counts ? spentDemos(now) : NOTHING_SPENT
+  const [before, setBefore] = useState(remembered.messages)
+  // Put back: what earlier visits spent no longer counts.
+  if (before && !remembered.messages) setBefore(0)
 
-  const limitsOut = demoLimits(request, now, limits, spent)
-  const sentNow = limitsOut.sent
+  const sentHere = request?.chat.filter((m) => m.from === 'customer').length ?? 0
+  const limitsOut = demoLimits(request, now, limits, spentElsewhere(before, remembered.messages, sentHere))
   useEffect(() => {
-    if (!on || sentNow === 0) return
-    noteSpent(base.current + sentNow)
-  }, [on, sentNow])
+    if (!counts || sentHere === 0) return
+    noteSpent(before + sentHere)
+  }, [counts, sentHere, before])
 
-  return { now, ...limitsOut }
+  /** `backAt`: when the demos already spent are put back (0 when nothing is spent). */
+  return { now, ...limitsOut, backAt: demosBackAt(remembered) }
 }
+
+const NOTHING_SPENT: Spent = { messages: 0, at: 0 }

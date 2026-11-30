@@ -32,6 +32,8 @@ export type DecisionRefusal =
   | 'link-not-valid'
   /** The bank's system didn't answer: safe to try again, it never pays twice. */
   | 'bank-down'
+  /** No real bank system is connected here: nothing can be paid from Assisa. */
+  | 'no-bank'
 
 export type DecisionResult =
   | { ok: true; caseFile: CaseFile; audit: AuditEvent }

@@ -14,10 +14,23 @@
 // (requests.ts). A decision adds its own line to the request's audit trail here. Who decides is the
 // signed-in staff member, never what the body says. The bank's limit: a staff member approves up to
 // APPROVAL_LIMIT_STAFF naira, and above it only a manager can (src/features/case/approvalLimit.ts);
-// "I'll handle it" pays nothing, so anyone may. Maker-checker: the staff member who helped the
-// customer can't approve the refund on their own case (with real staff accounts; with the demo sign-in
-// one person demos everything, so it is allowed and noted). At the console that is who started the
-// request; for a kiosk form (the customer filled it in alone) it is who checked their ID at the desk.
+// "I'll handle it" pays nothing, so anyone may. Maker-checker: nobody who made or prepared a request
+// approves its refund (with real staff accounts; with the demo sign-in one person demos everything,
+// so it is allowed and noted). The makers are whoever started it, whoever recorded its ID check, and
+// whoever changed its details: all of them, by the account they were signed in with, as the server
+// recorded it (never from what a screen says). A kiosk form is no exception: "from the kiosk" and
+// "ID verified" are only ever set by the server (requests.ts), so marking a request that way is no
+// way round the second person.
+//
+// The branch kiosk's limited session (staffAuth.ts) may have Assisa look into the form it is filling
+// in, and read that one case (to tell the customer what was decided). It can never approve, decline,
+// make or use a one-tap link, or open any other case.
+//
+// No real bank system connected (`bank` unset): a signed-in staff member's request is never looked
+// into, and its refund never approved, with the pretend bank: both are refused ("no bank system is
+// connected"). The pretend bank is only for the public demo (guests, nothing stored) and for practice
+// mode (VOICE_MOCK=1: a laptop, the tests), where nothing is real. "I'll handle it" pays nothing and
+// stays open.
 //
 // "Try the demo" (guests): the whole request comes in the body, nothing is stored, only the pretend
 // bank is used, and each visitor can do it a limited number of times a day.
@@ -32,13 +45,14 @@ import type { BankSystem } from '../src/features/bank/bankSystem.ts'
 import { approveCase, canInvestigate, declineCase, investigate, naira, type DemoAnswer } from '../src/features/resolve/investigate.ts'
 import { DEMO_APPROVER, unverifiedAtKiosk } from '../src/features/case/caseRules.ts'
 import { needsManager, STAFF_APPROVAL_LIMIT } from '../src/features/case/approvalLimit.ts'
-import { canSeeBranch, type StaffRole } from '../src/features/staff/access.ts'
+import type { StaffRole } from '../src/features/staff/access.ts'
 import { readLink, signLink, type UsedLinks } from './caseLinks.ts'
 import type { Counters } from './counters.ts'
 import { visitorKey } from './guestLimits.ts'
 import { json, readBody, visitorOf } from './http.ts'
-import { checkNew, MAX_BODY, type Access } from './requests.ts'
+import { checkNew, KIOSK_ONLY, MAX_BODY, mayOpen, preparing, type Access } from './requests.ts'
 import type { RequestStore, SavedRequest } from './requestStore.ts'
+import { memoryLocks, update, type Locks } from './requestWrites.ts'
 
 export type CaseDeps = {
   store: RequestStore
@@ -52,12 +66,23 @@ export type CaseDeps = {
   usedLinks: UsedLinks
   /** GUEST_LIMITS=off: no daily cap for guests. */
   guestUnlimited?: boolean
-  /** The bank's systems for this request. Unset (or undefined): the pretend bank. Never for guests. */
+  /** "Being looked into or decided right now", so it never happens twice at once: shared by every
+   *  copy of the server when Upstash is connected, in this copy's memory otherwise (requestWrites.ts). */
+  locks?: Locks
+  /** The bank's systems for this request. Unset: no real bank is connected, so signed-in staff's
+   *  requests are refused unless `practice`. Never used for guests (theirs is the pretend bank). */
   bank?: (r: AssistedRequest, demo?: DemoAnswer) => BankSystem | undefined
+  /** Practice mode (VOICE_MOCK=1): nothing is real, so the pretend bank stands in for staff too. */
+  practice?: boolean
   now?: () => number
 }
 
-export type DecisionRefusal = 'already-decided' | 'id-not-checked' | 'over-limit' | 'same-person' | 'link-not-valid' | 'bank-down'
+export type DecisionRefusal = 'already-decided' | 'id-not-checked' | 'over-limit' | 'same-person' | 'link-not-valid' | 'bank-down' | 'no-bank'
+
+/** What a signed-in screen is told when it asks Assisa to look into a request with no bank connected. */
+export const NO_BANK = 'No bank system is connected, so Assisa can’t look into this one'
+/** Signed-in staff's requests only ever go to a real bank system, or to the pretend one in practice mode. */
+const noBank = (deps: CaseDeps) => !deps.bank && !deps.practice
 export type Decision = { ok: true; caseFile: CaseFile; audit: AuditEvent } | { ok: false; refusal: DecisionRefusal; caseFile?: CaseFile }
 type Channel = 'console' | 'link' | 'bank-system'
 
@@ -78,8 +103,11 @@ const demoOf = (v: unknown): DemoAnswer | undefined => (typeof v === 'string' &&
 const asRequest = (r: SavedRequest) => r as unknown as AssistedRequest
 const amountOf = (c: CaseFile) => c.action?.amount ?? c.txn?.amount ?? 0
 
-/** Being looked into or decided right now, on this copy of the server: never twice at once. */
-const busy = new Set<string>()
+/** Without shared locks (a laptop, practice mode): in this copy of the server's memory. */
+const localLocks = memoryLocks()
+/** How long a case stays "busy" at most, if the server looking into it or deciding it dies midway. */
+const BUSY_SECONDS = 120
+const busyKey = (id: string) => `case:${id}`
 
 /** The customer's first name only, for a link's page. */
 function firstName(r: AssistedRequest): string {
@@ -88,14 +116,17 @@ function firstName(r: AssistedRequest): string {
   return name ?? 'The customer'
 }
 
-/** Who helped the customer (the maker), from the request's own history on the server, never from
- *  what a screen says. At the console: who started the request (its 'created' line). A kiosk form:
- *  who last recorded the ID check at the desk (the customer filled the form in alone, so the desk
- *  officer is the one who stood with them). */
-async function makerOf(store: RequestStore, r: AssistedRequest): Promise<string | undefined> {
-  const history = await store.history(r.id)
-  if (r.channel !== 'kiosk') return history.find((e) => e.action === 'created')?.actor.id
-  return [...history].reverse().find((e) => e.action === 'changed' && e.fields?.includes('identity'))?.actor.id
+/** Everyone who made or prepared the request (the makers), by account: whoever started it, whoever
+ *  recorded its ID check, and whoever changed its details. From the server's own records, never from
+ *  what a screen says: the list the server keeps in the request with every write (requests.ts), and
+ *  the request's history too (which also covers requests saved before that list was kept: there the
+ *  ID check was a save that changed `identity`). */
+export async function makersOf(store: RequestStore, r: Pick<SavedRequest, 'id'> & { makers?: unknown }): Promise<Set<string>> {
+  const makers = new Set<string>(Array.isArray(r.makers) ? r.makers.filter((m): m is string => typeof m === 'string') : [])
+  for (const e of await store.history(r.id)) {
+    if (e.action === 'created' || e.action === 'id-checked' || (e.action === 'changed' && preparing(e.fields))) makers.add(e.actor.id)
+  }
+  return makers
 }
 
 /** Look into it with no pause between steps; every step as it happened. */
@@ -123,19 +154,23 @@ async function decide(deps: CaseDeps, r: AssistedRequest, decision: 'approve' | 
   const now = deps.now ?? Date.now
   const c = r.caseFile
   if (!c || c.state !== 'approval') return { ok: false, refusal: 'already-decided', ...(c ? { caseFile: c } : {}) }
+  // No real bank connected: a staff member's approval never "pays" through the pretend bank.
+  if (decision === 'approve' && !how.guest && noBank(deps)) return { ok: false, refusal: 'no-bank', caseFile: c }
   if (decision === 'approve' && unverifiedAtKiosk(r)) return { ok: false, refusal: 'id-not-checked', caseFile: c }
   // The bank's limit: above it, only a manager approves (whichever screen or link it came from).
   const limit = deps.staffLimit ?? STAFF_APPROVAL_LIMIT
   const above = amountOf(c) > limit
   if (decision === 'approve' && !how.guest && needsManager(by.access, amountOf(c), limit)) return { ok: false, refusal: 'over-limit', caseFile: c }
-  // Maker-checker: the staff member who helped the customer doesn't approve their own refund.
+  // Maker-checker: nobody who started the request, checked the ID or changed its details approves its refund.
   let note = above && !how.guest ? ` · above the staff limit of ${naira(limit)}, approved by a manager` : ''
-  if (decision === 'approve' && !how.guest && (await makerOf(deps.store, r)) === by.id) {
+  if (decision === 'approve' && !how.guest && (await makersOf(deps.store, r as unknown as SavedRequest)).has(by.id)) {
     if (deps.accounts) return { ok: false, refusal: 'same-person', caseFile: c }
     note += ' · same person (demo sign-in)'
   }
-  if (busy.has(r.id)) return { ok: false, refusal: 'already-decided', caseFile: c }
-  busy.add(r.id)
+  // One decision at a time for a case, on every copy of the server. The guest demo stores nothing
+  // and only ever uses the pretend bank, so it needs no lock.
+  const release = how.guest ? async () => {} : await (deps.locks ?? localLocks).take(busyKey(r.id), BUSY_SECONDS)
+  if (!release) return { ok: false, refusal: 'already-decided', caseFile: c }
   try {
     if (how.claim && !(await how.claim())) return { ok: false, refusal: 'link-not-valid' }
     let next: CaseFile
@@ -156,16 +191,23 @@ async function decide(deps: CaseDeps, r: AssistedRequest, decision: 'approve' | 
         ? { at: next.action?.at ?? now(), actor: by.name, action: 'Approved the refund', detail: `${naira(amountOf(next))}${next.action?.ref ? ` · ${next.action.ref}` : ''} · ${CHANNEL_WORDS[channel]}${note}` }
         : { at: next.doneAt ?? now(), actor: by.name, action: 'Chose to handle it', detail: `The refund Assisa prepared was not paid · ${CHANNEL_WORDS[channel]}` }
     if (!how.guest) {
-      // Saved into the request as it is now (a save from a screen may have come meanwhile).
-      const latest = await deps.store.get(r.id)
-      const was = latest && asRequest(latest).caseFile
-      if (!latest || was?.state !== 'approval') return { ok: false, refusal: 'already-decided', ...(was ? { caseFile: was } : {}) }
-      const audits = Array.isArray(latest.audit) ? (latest.audit as AuditEvent[]) : []
-      await deps.store.put({ ...latest, caseFile: next, audit: [...audits, audit] }, { at: now(), requestId: r.id, branch: latest.branch, actor: { id: by.id, name: by.name }, action: 'changed', fields: ['caseFile'] })
+      // Saved into the request as it is at that moment (a save from a screen may have come meanwhile),
+      // and only if nobody saved in between: otherwise it is put on top of what they saved.
+      const refused = await update<Decision | undefined>(deps.store, r.id, (latest) => {
+        const was = latest && asRequest(latest).caseFile
+        if (!latest || was?.state !== 'approval') return { stop: { ok: false, refusal: 'already-decided', ...(was ? { caseFile: was } : {}) } }
+        const audits = Array.isArray(latest.audit) ? (latest.audit as AuditEvent[]) : []
+        return {
+          write: { ...latest, caseFile: next, audit: [...audits, audit] },
+          entry: { at: now(), requestId: r.id, branch: latest.branch, actor: { id: by.id, name: by.name }, action: 'changed', fields: ['caseFile'] },
+          done: () => undefined,
+        }
+      })
+      if (refused) return refused
     }
     return { ok: true, caseFile: next, audit }
   } finally {
-    busy.delete(r.id)
+    await release()
   }
 }
 
@@ -234,12 +276,15 @@ export async function handleCases(deps: CaseDeps, access: Access, req: IncomingM
     const who = { id: actor.id, name: actor.name }
     /** Who decides, with their role: the limit on what they may approve goes by it. */
     const decider = { ...who, access: actor.access }
-    /** A request this person may see (another branch's is "not found", not "forbidden"). */
+    /** A request this person may see (another branch's is "not found", not "forbidden"); for the
+     *  kiosk's limited session, only the form it started itself. */
     const own = async (id: string) => {
       const r = await deps.store.get(id)
-      return r && canSeeBranch(actor, r.branch) ? asRequest(r) : undefined
+      return r && mayOpen(access, r, now()) ? asRequest(r) : undefined
     }
     const [, look, token, rawId, act] = route
+    // The kiosk never decides anything, and never sees an approval link.
+    if (access.kiosk && (token || act)) return json(res, 403, { error: KIOSK_ONLY })
 
     // ── Look into a saved request ──
     if (look) {
@@ -249,21 +294,31 @@ export async function handleCases(deps: CaseDeps, access: Access, req: IncomingM
       if (!id) return json(res, 400, { error: 'Which request? Send { request: { id } }' })
       const r = await own(id)
       if (!r) return json(res, 404, { error: 'Not found: save the request first' })
+      // No real bank connected: a saved request is never looked into with the pretend bank.
+      if (noBank(deps)) return json(res, 409, { error: NO_BANK, bank: 'not-connected' })
       // Never looked into twice.
-      if (!notStarted(r) || busy.has(id)) return json(res, 409, { error: 'Assisa has looked into this one already', ...(r.caseFile ? { caseFile: r.caseFile } : {}) })
+      const looked = { error: 'Assisa has looked into this one already' }
+      if (!notStarted(r)) return json(res, 409, { ...looked, ...(r.caseFile ? { caseFile: r.caseFile } : {}) })
       const fresh = { ...r, caseFile: undefined }
       if (!canInvestigate(fresh)) return json(res, 409, { error: 'Assisa can’t look into this one' })
       const demo = demoOf(plain(given) ? given.demo : undefined)
-      busy.add(id)
+      const release = await (deps.locks ?? localLocks).take(busyKey(id), BUSY_SECONDS)
+      if (!release) return json(res, 409, looked)
       try {
         const steps = await stepsOf(fresh, demo, deps.bank?.(fresh, demo), now)
-        const latest = await deps.store.get(id)
-        if (!latest) return json(res, 404, { error: 'Not found' })
-        if (!notStarted(asRequest(latest))) return json(res, 409, { error: 'Assisa has looked into this one already', caseFile: asRequest(latest).caseFile })
-        await deps.store.put({ ...latest, caseFile: steps[steps.length - 1] }, { at: now(), requestId: id, branch: latest.branch, actor: who, action: 'changed', fields: ['caseFile'] })
-        return json(res, 200, { steps })
+        // Saved into the request as it is now (the screen may have saved meanwhile), never over it.
+        const done = await update<{ status: number; body: Record<string, unknown> }>(deps.store, id, (latest) => {
+          if (!latest) return { stop: { status: 404, body: { error: 'Not found' } } }
+          if (!notStarted(asRequest(latest))) return { stop: { status: 409, body: { ...looked, caseFile: asRequest(latest).caseFile } } }
+          return {
+            write: { ...latest, caseFile: steps[steps.length - 1] },
+            entry: { at: now(), requestId: id, branch: latest.branch, actor: who, ...(access.kiosk ? { kiosk: true } : {}), action: 'changed', fields: ['caseFile'] },
+            done: () => ({ status: 200, body: { steps } }),
+          }
+        })
+        return json(res, done.status, done.body)
       } finally {
-        busy.delete(id)
+        await release()
       }
     }
 

@@ -4,47 +4,14 @@ import Features, { Points, type Feature } from '../molecules/Features'
 import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
 import PageSection from '../molecules/PageSection'
-import Steps, { type StepItem } from '../molecules/Steps'
 import FlowVisual from '../organisms/visuals/FlowVisual'
 import { TRY_DEMO_URL } from '../../app/config'
+import { ASSISA_AGENT } from '../../data/products'
 import { usePageTitle } from '../../app/router'
 
 // One capability, one page: the conversation. Written so a buyer who already knows their problem
 // ("our customers can't fill in the form") can find the page for it, as Zaapi's product pages are
 // organised. Every claim here is something the working demo already does — see docs/ZAAPI_READING.md.
-
-const TURNS: StepItem[] = [
-  {
-    key: 'explain',
-    when: 'The customer explains',
-    title: 'In their own words, not the form’s.',
-    body: 'They speak or type, in English or Nigerian Pidgin, at a branch station or a desk tablet. Nothing has to be phrased the way the form phrases it.',
-  },
-  {
-    key: 'listen',
-    when: 'Assisa listens',
-    title: 'It fills what it heard.',
-    body: 'Each detail goes into the institution’s own field as it is said, and the customer watches the form fill in beside the conversation.',
-  },
-  {
-    key: 'ask',
-    when: 'One question at a time',
-    title: 'It asks only for what is missing.',
-    body: 'A plain question, then wait. No form-length interrogation, no re-asking what has been given, and nothing invented to fill a gap.',
-  },
-  {
-    key: 'readback',
-    when: 'Read-back',
-    title: 'The customer hears it all back.',
-    body: 'Every answer is read out in their own terms. They can change anything, at any point, before anything moves on.',
-  },
-  {
-    key: 'confirm',
-    when: 'Confirmation',
-    title: 'Nothing moves without a yes.',
-    body: 'Assisa never submits on its own. The customer confirms, then a staff member reviews the same form with the source of every value.',
-  },
-]
 
 const PROVENANCE: Feature[] = [
   {
@@ -83,7 +50,7 @@ export default function ConversationScreen() {
   return (
     <>
       <PageHero
-        crumbs={[{ label: 'Product', to: '/product' }, { label: 'The conversation' }]}
+        crumbs={[{ label: 'Products' }, { label: 'Assisa Agent', to: ASSISA_AGENT.to }, { label: 'The conversation' }]}
         title={<>A customer talks. <em>A form gets filled.</em></>}
         lede="Assisa turns what someone says in their own words into the institution's own form — one question at a time, read back before it counts, with the source of every value kept."
         actions={
@@ -95,14 +62,6 @@ export default function ConversationScreen() {
         note="The demo runs on made-up details only. Nothing you type there is kept."
         visual={<FlowVisual />}
       />
-
-      <PageSection
-        kicker="How a turn works"
-        title="Five turns, then a confirmation."
-        lede="Not a chatbot in front of a form. A conversation that has the form underneath it, so nobody has to translate themselves into paperwork."
-      >
-        <Steps items={TURNS} label="How a conversation works" />
-      </PageSection>
 
       <PageSection
         kicker="Provenance"
@@ -159,7 +118,7 @@ export default function ConversationScreen() {
       </PageSection>
 
       <PageEnd
-        next={{ title: 'Filing & tracking', desc: 'What happens after the customer confirms.', to: '/product/filing' }}
+        next={{ title: 'Filing & tracking', desc: 'What happens after the customer confirms.', to: `${ASSISA_AGENT.to}/filing` }}
         title="See it with your own form."
         desc="Bring one intake form and we will show it being filled by talking."
       />

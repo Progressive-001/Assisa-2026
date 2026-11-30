@@ -4,6 +4,7 @@ import { kioskStarted } from '../../features/kiosk/kiosk'
 import { linesFor, type Language } from '../../features/language/lines'
 import { signInWithPassword } from '../../features/staff/staffApi'
 import { setVoiceSettings } from '../../features/voice/settings'
+import { useVoicePreload } from '../../features/voice/useVoice'
 import KioskB from './KioskB'
 import LoginScreen from './LoginScreen'
 import { useDialogFocus } from '../../lib/dialogFocus'
@@ -15,6 +16,9 @@ import { useScrollLock } from '../../lib/smoothScroll'
 
 export default function KioskScreen() {
   const { session } = useStore()
+  // Which voice services are set up, and, in Bank Privacy Mode, on-device listening made ready now
+  // (not when the first customer speaks).
+  useVoicePreload()
   // A kiosk started before on this tablet goes straight back to the welcome after a reload.
   const [started, setStartedState] = useState(() => kioskStarted.get())
   const setStarted = (on: boolean) => {

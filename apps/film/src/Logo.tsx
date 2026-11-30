@@ -1,6 +1,6 @@
 // Assisa's logo animation: a voice becomes her mark. A line of lime light trembles like someone
 // speaking, gathers, and draws the frame of the mark; the A lands in it; her name is written beside
-// it; then the promise, "Say it / Don't write it". Five and a half seconds, ending on a held frame,
+// it; then the promise, "You talk / We take it down". Five and a half seconds, ending on a held frame,
 // for the start or the end of anything. The same drawing fits a wide, a square and a tall frame.
 import { useEffect, useMemo, useState } from 'react'
 import { AbsoluteFill, Audio, continueRender, delayRender, getStaticFiles, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
@@ -113,8 +113,8 @@ export default function Logo() {
           <div style={{ fontFamily: SANS, fontSize: NAME, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: `${NAME * 1.24}px`, color: C.white, whiteSpace: 'nowrap' }}>Assisa</div>
         </div>
         {/* The promise. */}
-        {tag('Say it', AT.say, cy + 160, C.white, 600)}
-        {tag('Don’t write it', AT.dont, cy + 268, C.lime, 700)}
+        {tag('You talk', AT.say, cy + 160, C.white, 600)}
+        {tag('We take it down', AT.dont, cy + 268, C.lime, 700)}
         <div style={{ position: 'absolute', left: -150 * under, width: 300 * under, top: cy + 402, height: 6, borderRadius: 3, background: C.lime, opacity: 0.9 }} />
       </div>
       {SOUNDS.map(([at, name, gain]) =>

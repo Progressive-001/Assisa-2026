@@ -8,9 +8,9 @@ export default function HeroSection() {
       <div className="wrap">
         <div className="hero-grid">
           <div>
-            <div className="kicker">Forms made easy, by voice or text</div>
-            <h1>Customers say what they need. <em>Assisa fills the&nbsp;form.</em></h1>
-            <p className="lede">By voice, text or with staff help. The customer confirms, and your team takes it from there.</p>
+            <div className="kicker">Assisa makes forms easy</div>
+            <h1>Customers say what they need. <em>Assisa&nbsp;Agent fills the&nbsp;form.</em></h1>
+            <p className="lede">Our first product, built for bank branches. Customers speak or type, then confirm the form. Your staff review it.</p>
             <div className="hero-actions">
               <a className="btn btn-primary" href={TRY_DEMO_URL}>Try the demo <ArrowIcon /></a>
               <a className="btn btn-ghost" href="#demo">Watch it work</a>

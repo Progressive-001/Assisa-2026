@@ -49,7 +49,7 @@ const PROBLEMS: Problem[] = [
       <ol className="pc-flow">
         <li><b>The institution</b><span>decides what information it needs.</span></li>
         <li><b>The customer</b><span>explains in their own words.</span></li>
-        <li><b>Assisa</b><span>connects the two, and records what was confirmed.</span></li>
+        <li><b>Assisa Agent</b><span>connects the two, and records what was confirmed.</span></li>
       </ol>
     ),
   },

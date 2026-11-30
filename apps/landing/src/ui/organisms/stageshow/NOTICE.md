@@ -23,7 +23,7 @@ original source pages and modifications are recorded in
 use CSS and vector illustrations. No third-party fonts are bundled, and the
 playground does not fetch fonts or photographs from external services at runtime.
 
-The local brand registry in `kit/brands/` includes SVG artwork from SVGL (MIT), payment-icons (Apache 2.0), Cryptocurrency Icons (CC0 1.0), and official Linear, American Express and Circle assets. Per-file sources, hashes and license files are listed in [`kit/brands/SOURCES.md`](kit/brands/SOURCES.md). The original artwork and brand usage terms remain with their respective owners.
+Stageshow's local brand registry (`kit/brands/`: logos of banks, card schemes, apps and crypto-currencies) and the `BrandMark` part that drew them are not in this copy. Assisa's site must not show or ship another company's brand, and nothing here used them, so they were removed. The demo this kit plays names only the made-up "Sandbox Bank".
 
 `Phone frame="photo"` is optional. Supply your own permitted bezel image via
 `--ss-phone-photo-light: url(...)` and optionally `--ss-phone-photo-dark`.

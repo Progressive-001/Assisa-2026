@@ -1,10 +1,17 @@
-// Private listening: Whisper runs in a background thread on this laptop, so the audio never
-// leaves it. With a usable graphics card it is several times faster; otherwise it runs on the
-// processor. The English "base" model downloads once and is then cached.
-import { pipeline } from '@huggingface/transformers'
+// Private listening: Whisper runs in a background thread on this tablet or laptop, so the audio
+// never leaves it. With a usable graphics card it is several times faster; otherwise it runs on the
+// processor.
+//
+// Where the model comes from (listeningModel.ts): this app's own server first (/models/, optional),
+// else Hugging Face, once, then the copy kept on this device. Every file is checked against its
+// pinned size and SHA-256 before it is used. The WebAssembly it runs on always comes from this app's
+// own server (/models/ort/, copied there by the build). In a deployed build this thread may reach
+// only this app and Hugging Face (scripts/vercel-output.mjs), and it sends neither audio nor words:
+// it only fetches the model's published files. If the model can't be had, it says so and listening
+// stays off: the customer types or taps. It never falls back to listening anywhere else.
+import { env, pipeline } from '@huggingface/transformers'
 import { probeGpu } from '../gpu'
-
-const MODEL = 'Xenova/whisper-base.en'
+import { MODEL, NOT_AVAILABLE, OWN, OWN_MODEL, OWN_RUNTIME, pinnedReader, webSha256 } from './listeningModel'
 
 type Device = 'webgpu' | 'wasm'
 type In = { type: 'load' } | { type: 'transcribe'; id: number; audio: Float32Array }
@@ -15,30 +22,72 @@ const post = (msg: unknown) => (self as unknown as Worker).postMessage(msg)
 let model: Promise<Transcriber> | null = null
 const files = new Map<string, { loaded: number; total: number }>()
 
+const tell = (file: string, loaded: number, total: number) => {
+  files.set(file, { loaded, total })
+  let sum = 0
+  let all = 0
+  files.forEach((f) => {
+    sum += f.loaded
+    all += f.total
+  })
+  post({ type: 'progress', progress: all ? sum / all : 0 })
+}
+
 const progress_callback = (p: { status: string; file?: string; loaded?: number; total?: number }) => {
-  if (p.status === 'progress' && p.file && p.total) {
-    files.set(p.file, { loaded: p.loaded ?? 0, total: p.total })
-    let loaded = 0
-    let total = 0
-    files.forEach((f) => {
-      loaded += f.loaded
-      total += f.total
-    })
-    post({ type: 'progress', progress: total ? loaded / total : 0 })
-  }
+  if (p.status === 'progress' && p.file && p.total && !files.has(p.file)) tell(p.file, p.loaded ?? 0, p.total)
 }
 
 const create = (device: Device) =>
   pipeline('automatic-speech-recognition', MODEL, { dtype: device === 'webgpu' ? 'fp32' : 'q8', device, progress_callback }) as unknown as Promise<Transcriber>
 
+/** Is this file really on our own server? A missing file can come back as the app's own page. */
+async function onOurServer(path: string): Promise<boolean> {
+  try {
+    const res = await fetch(path, { method: 'HEAD', cache: 'no-store' })
+    return res.ok && !(res.headers.get('Content-Type') ?? '').includes('text/html')
+  } catch {
+    return false
+  }
+}
+
+/** The tablet's own copy of the model (the browser's cache), where the browser has one. */
+async function deviceCache() {
+  try {
+    const cache = await caches.open('assisa-listening-model')
+    return { match: (key: string) => cache.match(key), put: (key: string, res: Response) => cache.put(key, res) }
+  } catch {
+    return undefined
+  }
+}
+
+/** Get every pinned file (checked), point the library at them and at our own WebAssembly, and say
+ *  whether the larger form a graphics card uses is on our own server too (optional). */
+async function prepare(): Promise<{ gpu: boolean }> {
+  if (!(await onOurServer(`${OWN_RUNTIME}ort-wasm-simd-threaded.jsep.wasm`))) throw new Error(NOT_AVAILABLE)
+  const reader = pinnedReader({ fetch: (url) => fetch(url, { credentials: 'omit' }), sha256: webSha256, cache: await deviceCache(), onBytes: tell })
+  await reader.preload()
+  // The library reads the pinned files through the reader, and anything else from our own server
+  // only: it never fetches from anywhere by itself.
+  env.allowRemoteModels = false
+  env.allowLocalModels = true
+  env.localModelPath = OWN
+  env.useBrowserCache = false
+  env.useCustomCache = true
+  env.customCache = reader
+  const onnx = env.backends.onnx as { wasm?: { wasmPaths?: string } }
+  if (onnx.wasm) onnx.wasm.wasmPaths = OWN_RUNTIME
+  const [bigEncoder, bigDecoder] = await Promise.all([onOurServer(`${OWN_MODEL}onnx/encoder_model.onnx`), onOurServer(`${OWN_MODEL}onnx/decoder_model_merged.onnx`)])
+  return { gpu: bigEncoder && bigDecoder }
+}
+
 function load() {
   model ??= (async () => {
-    const device: Device = (await probeGpu()) ? 'webgpu' : 'wasm'
+    const { gpu } = await prepare()
+    const device: Device = gpu && (await probeGpu()) ? 'webgpu' : 'wasm'
     try {
       return await create(device)
     } catch (error) {
       if (device === 'wasm') throw error
-      files.clear()
       return create('wasm')
     }
   })()

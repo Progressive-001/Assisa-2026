@@ -64,7 +64,7 @@ const LANGUAGES: { name: string; status: string; stage: 'ready' | 'testing' | 'p
 /** Bar heights for the sound wave: a natural-looking phrase, louder in the middle of words. */
 const WAVE = [18, 34, 52, 28, 64, 80, 46, 72, 38, 58, 88, 62, 30, 50, 76, 44, 22, 40, 66, 54, 32, 60, 84, 48, 26, 42, 70, 36, 20, 30, 24, 16]
 
-/** Assisa listening: the customer's words come in as a sound wave, then as text. Still with reduced motion. */
+/** Assisa Agent listening: the customer's words come in as a sound wave, then as text. Still with reduced motion. */
 function VoiceWave() {
   return (
     <div className="voice-wave" aria-hidden="true">

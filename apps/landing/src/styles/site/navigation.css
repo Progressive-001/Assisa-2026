@@ -90,6 +90,26 @@
     transform: none;
   }
 }
+/* A panel's links, in groups side by side. Products has one group for each product: the product's
+   own link first (the lead), then the parts of its page under a hairline. */
+.mega-groups {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 8px;
+  align-items: start;
+}
+.mega-lead .mega-ic {
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px rgba(228, 242, 34, 0.35);
+}
+.mega-lead .mega-txt b {
+  font-size: 14.5px;
+}
+.mega-lead + .mega-items {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 0.5px solid var(--color-graphite);
+}
 .mega-items {
   list-style: none;
   display: grid;
@@ -322,6 +342,19 @@
 }
 .mnav-group a .nav-icon {
   color: var(--color-fog);
+}
+/* A product, then the parts of its page: set in under its name. */
+.mnav-group ul + ul {
+  margin-top: 14px;
+}
+.mnav-group .has-lead li:first-child a {
+  font-weight: 510;
+}
+.mnav-group .has-lead li:first-child a .nav-icon {
+  color: var(--accent-ink);
+}
+.mnav-group .has-lead li + li a {
+  padding-left: 29px;
 }
 .mnav-top {
   font-size: 20px;

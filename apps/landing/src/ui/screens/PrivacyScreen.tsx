@@ -3,33 +3,45 @@ import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
 import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
-import { usePageTitle } from '../../app/router'
+import { CONTACT_EMAIL } from '../../data/site'
 
 // What this website and "Try the demo" do with a visitor's details. Every statement here is what the
 // code does today: the forms (apps/staff-app/server/contact.ts), the demo's understanding and voice
 // (server/understand.ts, server/voiceProxy.ts), the counts (server/demoStats.ts) and the feedback
 // (server/feedbackStore.ts). Change this page when any of those change.
 
-const UPDATED = { iso: '2026-11-07', label: '7 November 2026' }
+const UPDATED = { iso: '2026-11-25', label: '25 November 2026' }
 
 const GLANCE = [
   { key: 'forms', label: 'Forms', title: 'Used only to reply to you', body: 'Emailed to our team. Not saved in a database, and never sold.' },
   { key: 'demo', label: 'The demo', title: 'Made-up details only', body: 'We don’t keep what you say or type in the demo.' },
-  { key: 'feedback', label: 'Feedback', title: 'Kept up to 12 months', body: 'To improve Assisa, then removed automatically.' },
+  { key: 'feedback', label: 'Feedback', title: 'Kept up to 12 months', body: 'To improve Assisa Agent, then removed automatically.' },
   { key: 'rights', label: 'Your choice', title: 'Ask, and it’s done', body: 'A copy, a correction or deletion, whenever you like.' },
 ]
 
 const PROVIDERS = [
   { name: 'Vercel', does: 'Hosts this website and our server', gets: 'Everything you send passes through it' },
   { name: 'Resend', does: 'Emails the forms and feedback to our team', gets: 'What you write in a form or in feedback' },
-  { name: 'OpenAI', does: 'Understands, transcribes and speaks in the demo', gets: 'Your message with private details removed, your spoken answers, Assisa’s lines' },
-  { name: 'Google (Gemini)', does: 'A second voice for Assisa in the demo', gets: 'Assisa’s lines' },
+  { name: 'OpenAI', does: 'Understands, transcribes and speaks in the demo', gets: 'Your message with private details removed, your spoken answers, Assisa Agent’s lines' },
+  { name: 'Google (Gemini)', does: 'A second voice for Assisa Agent in the demo', gets: 'Assisa Agent’s lines' },
   { name: 'Upstash', does: 'Keeps the demo’s counts and feedback', gets: 'Counts, one-way codes, feedback' },
 ]
 
 type Part = { id: string; kicker: string; title: string; body: ReactNode }
 
 const PARTS: Part[] = [
+  {
+    id: 'who',
+    kicker: 'Who we are',
+    title: 'Who is responsible for your details',
+    body: (
+      <p>
+        This website and the demo are run by Assisa Technologies Limited, a company registered in Nigeria with the Corporate Affairs
+        Commission (RC 10018844). On this page, “we”, “us” and “Assisa” mean that company. It decides how the details described here are
+        used, and it is responsible for them.
+      </p>
+    ),
+  },
   {
     id: 'forms',
     kicker: 'Contact forms',
@@ -76,9 +88,9 @@ const PARTS: Part[] = [
         <dl className="pv-facts">
           <dt>What you type</dt>
           <dd>
-            Assisa first reads your message in your browser and removes BVN, NIN, card numbers, PINs, OTPs and passwords. To understand what you
+            Assisa Agent first reads your message in your browser and removes BVN, NIN, card numbers, PINs, OTPs and passwords. To understand what you
             mean, a copy goes to OpenAI with long numbers replaced by “[number]”, and your phone, account number, email, address and reference
-            shown only as “given”. Your name and what happened are sent, so Assisa can follow the conversation. These requests ask OpenAI not
+            shown only as “given”. Your name and what happened are sent, so Assisa Agent can follow the conversation. These requests ask OpenAI not
             to store them.
           </dd>
           <dt>What you say</dt>
@@ -88,9 +100,9 @@ const PARTS: Part[] = [
             don’t keep the recording. If our speech service isn’t available, your browser’s own speech recognition may be used, which is run
             by your browser’s maker.
           </dd>
-          <dt>Assisa’s voice</dt>
+          <dt>Assisa Agent’s voice</dt>
           <dd>
-            What Assisa says, which can include the name you gave, is sent to OpenAI, or to Google’s Gemini, to be spoken. Lines your browser
+            What it says, which can include the name you gave, is sent to OpenAI, or to Google’s Gemini, to be spoken. Lines your browser
             saves so they play faster next time never contain your name or details.
           </dd>
           <dt>What we keep</dt>
@@ -122,7 +134,7 @@ const PARTS: Part[] = [
           situation you played, and whether you used a phone or a computer. Never anything you said in the demo.
         </dd>
         <dt>Why</dt>
-        <dd>To learn whether Assisa works for people, and what to improve next. If you gave your email, we may ask you more.</dd>
+        <dd>To learn whether Assisa Agent works for people, and what to improve next. If you gave your email, we may ask you more.</dd>
         <dt>Where it goes</dt>
         <dd>Emailed to the Assisa team through Resend, and kept in our database (Upstash) for our team to read.</dd>
         <dt>How long we keep it</dt>
@@ -183,7 +195,7 @@ const PARTS: Part[] = [
           <li>Object to how we use them, or withdraw a choice you made.</li>
         </ul>
         <p>
-          To ask, email <a href="mailto:emmanueloyerinde881@gmail.com">emmanueloyerinde881@gmail.com</a>, reply to any email from us, or
+          To ask, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>, reply to any email from us, or
           write to us from the <Link to="/contact">contact page</Link>, and say what you would like.
           We reply within two working days. If you are not satisfied with our answer, you can complain to the Nigeria Data Protection
           Commission.
@@ -205,7 +217,6 @@ const PARTS: Part[] = [
 ]
 
 export default function PrivacyScreen() {
-  usePageTitle('Privacy · Assisa')
   const [active, setActive] = useState(PARTS[0].id)
 
   // The part in the middle of the screen is highlighted in the side menu.
@@ -279,7 +290,7 @@ export default function PrivacyScreen() {
       </section>
 
       <PageEnd
-        next={{ title: 'Security', desc: 'What Assisa may do with customer data, and what it never touches.', to: '/security' }}
+        next={{ title: 'Security', desc: 'What Assisa Agent may do with customer data, and what it never touches.', to: '/security' }}
         title="A question about your details?"
         desc="Ask us. We would rather answer it before you need to."
         cta="Contact us"

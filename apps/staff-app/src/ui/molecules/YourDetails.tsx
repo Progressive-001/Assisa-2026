@@ -19,7 +19,7 @@ import type { AssistedRequest } from '../../types'
 
 export default function YourDetails({ request, lang }: { request: AssistedRequest; lang?: Language }) {
   const T = linesFor(lang ?? request.language)
-  const card = readbackCard(request.values, formOf(request)).filter((row) => row.display && row.display !== '—')
+  const card = readbackCard(request.values, formOf(request), T).filter((row) => row.display && row.display !== '—')
   const left = useRevealLeft(request.id)
   const revealed = left !== undefined
   if (card.length === 0) return null

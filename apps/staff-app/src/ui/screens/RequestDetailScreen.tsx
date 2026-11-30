@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import CustomerData from '../molecules/CustomerData'
+import { exportRequest, mayHandleData } from '../../features/request/saved'
 import FieldList from '../molecules/FieldList'
 import SendPanel from '../organisms/SendPanel'
 import DeskPanel from '../organisms/DeskPanel'
@@ -89,9 +91,25 @@ function Checks({ request: r }: { request: AssistedRequest }) {
 }
 
 export default function RequestDetailScreen({ id }: { id: string }) {
-  const { requests, go, saving } = useStore()
+  const { requests, go, saving, session, erase } = useStore()
   const [saves, setSaves] = useState<number | undefined>()
   const request = requests.find((r) => r.id === id)
+  // A customer's right to their data: a copy of everything held, or all of it deleted.
+  const data = useMemo(
+    () => ({
+      copy: async () => {
+        if (!session) return
+        const { name, blob } = await exportRequest(session, id)
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(blob)
+        link.download = name
+        link.click()
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+      },
+      erase: () => erase(id),
+    }),
+    [session, id, erase],
+  )
   // Opened by its address (a reload, a colleague's link): the requests are still on their way.
   if (!request && saving.state === 'loading') return <Opening what="request" />
   if (!request) {
@@ -115,7 +133,11 @@ export default function RequestDetailScreen({ id }: { id: string }) {
   return (
     <PinnedDecision.Provider value={deciding}>
       <div className="rq">
-        <button type="button" className="rq-back" onClick={() => go({ name: 'requests' })}>← Requests</button>
+        <div className="rq-top">
+          <button type="button" className="rq-back" onClick={() => go({ name: 'requests' })}>← Requests</button>
+          {/* For a manager at this branch, once the server has the request. */}
+          {mayHandleData(session, request) && saving.savedIds.has(request.id) && <CustomerData name={name} id={request.id} run={data} />}
+        </div>
         <header className="rq-head">
           <Avatar request={request} />
           <div className="rq-title">
@@ -187,7 +209,11 @@ export default function RequestDetailScreen({ id }: { id: string }) {
                     <li key={i}>
                       <time>{formatDateTime(event.at)}</time>
                       <b>{event.action}</b>
-                      <span>{event.actor}{event.detail ? ` · ${event.detail}` : ''}</span>
+                      <span>
+                        {event.actor}{event.detail ? ` · ${event.detail}` : ''}
+                        {/* Who was signed in on the screen that saved it, when the line itself names someone else. */}
+                        {event.by && event.by !== event.actor ? ` · saved from ${event.by === 'Kiosk' ? 'the kiosk' : `${event.by}’s sign-in`}` : ''}
+                      </span>
                     </li>
                   ))}
                 </ol>

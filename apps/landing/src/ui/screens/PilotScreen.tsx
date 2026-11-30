@@ -8,7 +8,6 @@ import { FaqList } from '../organisms/FaqSection'
 import PilotSection from '../organisms/PilotSection'
 import TimelineVisual from '../organisms/visuals/TimelineVisual'
 import { FAQS } from '../../data/landingContent'
-import { usePageTitle } from '../../app/router'
 
 const GIVE: CompareSide = {
   label: 'From your side',
@@ -35,15 +34,13 @@ const GET: CompareSide = {
 }
 
 export default function PilotScreen() {
-  usePageTitle('Pilot programme · Assisa')
-
   return (
     <>
       <PageHero
         crumbs={[{ label: 'Pilot programme' }]}
         status="First pilot"
         title={<>Prove it in your branches <em>before you commit.</em></>}
-        lede="No big launch and no new hardware. We start with one type of request in 2–3 branches, on the laptops and tablets they already have. We time your current process first, so you can see exactly what Assisa improves."
+        lede="No big launch and no new hardware. We start with one type of request in 2–3 branches, on the laptops and tablets they already have. We time your current process first, so you can see exactly what Assisa Agent improves."
         actions={
           <>
             <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>

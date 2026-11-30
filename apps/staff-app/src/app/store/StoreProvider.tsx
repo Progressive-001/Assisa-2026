@@ -4,9 +4,10 @@ import { clearForms, loadForms, useForms } from '../../features/forms/formsApi'
 import { kioskStart, nextStep, opening, readback, respond } from '../../features/assistant/agent'
 import { KEEP_ALIVE_MS, setKiosk } from '../../features/kiosk/kiosk'
 import { interpret, wantsAI } from '../../features/assistant/interpret'
+import { replyFor, wantsReply } from '../../features/assistant/converse'
 import { redact } from '../../features/assistant/understand'
 import { needsCheck } from '../../features/request/fields'
-import { addAudit, addMessages, applyIdentity, applyTurn, deskIdentity, resolveIdentity, withValue } from '../../features/request/requestOps'
+import { addAudit, addMessages, applyIdentity, applyTurn, deskIdentity, inLanguage, resolveIdentity, withValue } from '../../features/request/requestOps'
 import { takeOver } from '../../features/kiosk/desk'
 import { sendDuty } from '../../features/staff/duty'
 import { setAddress, viewAt, viewHere } from '../address'
@@ -16,11 +17,12 @@ import { scrollToTop } from '../../lib/smoothScroll'
 import { setGuest } from '../../features/guest/guest'
 import { visibleRequests } from '../../features/staff/access'
 import { fetchMe, signOutOnServer } from '../../features/staff/staffApi'
-import { changeRequest, changeToSave, createRequest, discardRequest, loadRequests, mergeSaved, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
+import { changeRequest, changeToSave, confirmedOn, createRequest, discardRequest, eraseRequest, goneFrom, loadRequests, mergeSaved, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
 import { lines, speaking, type Language } from '../../features/language/lines'
 import type { DemoAnswer } from '../../features/resolve/investigate'
 import { applyCase, applyDecision, caseStopped, decisionToTell, sayDecision, startCase, type DecisionsSeen } from '../../features/case/caseOps'
-import { mayInvestigate } from '../../features/case/caseWords'
+import { investigatesHere } from '../../features/case/investigateHere'
+import { bankConnected } from '../../features/bank/connected'
 import { DEMO_APPROVER, unverifiedAtKiosk } from '../../features/case/caseRules'
 import { caseNow, decideCase, investigateOnServer, type DecisionResult } from '../../features/case/casesApi'
 
@@ -40,8 +42,9 @@ const SAVE_AFTER_MS = 700
 const RETRY_MS = [2000, 5000, 15000, 30000, 60000]
 /** The parts of a request set when it is started, sent again if the server already has it. */
 const FIXED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'idempotencyKey'] as const
-const NOT_SAVING: SaveStatus = { state: 'off', savedIds: new Set(), unsaved: 0, savedAt: 0 }
-/** The most requests the server lists at once (server/requests.ts). */
+const NOT_SAVING: SaveStatus = { state: 'off', savedIds: new Set(), confirmedIds: new Set(), unsaved: 0, savedAt: 0 }
+/** The requests in one page of the list, and the most the server gives at once (server/requests.ts). */
+const PAGE = 200
 const MAX_LIST = 500
 /** Between the steps of looking into a complaint, so the customer can follow each one. */
 const CASE_PACE_MS = 1000
@@ -104,6 +107,12 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
   const onServer = useRef(new Map<string, Record<string, unknown>>())
   const loaded = useRef(false)
   const storage = useRef<Storage | undefined>(undefined)
+  /** Where the next page of older requests starts; none when everything is loaded. */
+  const olderFrom = useRef<string | undefined>(undefined)
+  /** Older pages have been loaded: where the next one starts is then theirs to say, not a refresh's. */
+  const pagedOlder = useRef(false)
+  const loadingOlder = useRef(false)
+  const [older, setOlder] = useState({ more: false, loading: false })
   const toDiscard = useRef(new Set<string>())
   /** Changes the server refused, and why: not sent again until staff try again. */
   const refused = useRef(new Map<string, string>())
@@ -130,6 +139,8 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
       storage.current = got.storage
       onServer.current = new Map(got.requests.map((r) => [r.id, savedForm(r)]))
       loaded.current = true
+      olderFrom.current = got.next
+      setOlder({ more: !!got.next, loading: false })
       // Anything started while the server couldn't be reached stays, alongside what it has.
       setRequests((here) => {
         const ids = new Set(here.map((r) => r.id))
@@ -180,6 +191,7 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
         state: shut ? 'refused' : trouble ? 'waiting' : firstRefusal ? 'refused' : 'saved',
         storage: storage.current,
         savedIds: new Set(onServer.current.keys()),
+        confirmedIds: confirmedOn(onServer.current),
         unsaved: unsavedIn(latest.current),
         savedAt: trouble ? 0 : Date.now(),
         message: shut
@@ -277,6 +289,9 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
       // The kiosk never loads the branch's other requests onto a public tablet: only its own.
       loaded.current = kiosk
       storage.current = undefined
+      olderFrom.current = undefined
+      pagedOlder.current = false
+      setOlder({ more: false, loading: false })
       toDiscard.current.clear()
       refused.current.clear()
       failures.current = 0
@@ -401,11 +416,9 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
 
   const patch = useCallback<Store['patch']>(
     (id, change, audit) => update(id, (r) => {
-      let next = { ...r, ...change }
-      // Another language chosen before the customer has said anything: Assisa greets them in it.
-      if (change.language && change.language !== (r.language ?? 'en') && r.phase === 'greet' && !r.chat.some((m) => m.from === 'customer')) {
-        next = speaking(next.language, () => applyTurn({ ...next, chat: [] }, opening()))
-      }
+      // Another language chosen: from here on Assisa speaks it (a new greeting before the customer
+      // has said anything; the open question again, part-way through).
+      const next = inLanguage(r, { ...r, ...change })
       return audit ? addAudit(next, audit.actor ?? r.staffName, audit.action, audit.detail) : next
     }),
     [update],
@@ -427,6 +440,14 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
         // Words that may be someone else's (another voice, or two at once) are checked by Assisa's
         // own rules only: they aren't sent to the AI, or shown while it reads.
         const doubtful = !!heard && (heard.focus === 'unsure' || heard.overlap)
+        // Bank Privacy Mode: her own rules first. Only when they did nothing with it (a question, a
+        // worry, small talk) is a reply in her words asked for, from the de-identified sentence
+        // (features/assistant/converse.ts); it sets nothing, and her rules still decide.
+        if (now && !doubtful && wantsReply(now, respond(now, text, undefined, how))) {
+          update(id, (r) => ({ ...r, pending: redact(text).text }))
+          const words = await replyFor(now, text)
+          return update(id, (r) => applyTurn({ ...r, pending: undefined }, respond(r, text, words, how)))
+        }
         if (!now || !wantsAI(now) || doubtful) return update(id, (r) => applyTurn(r, respond(r, text, undefined, how)))
         // Show their message at once while the AI reads it; Assisa's rules check what comes back.
         update(id, (r) => ({ ...r, pending: redact(text).text }))
@@ -496,17 +517,18 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
     [guest, update, savedConfirmed],
   )
 
-  // A complaint confirmed on this screen: Assisa starts looking into it at once (at the kiosk too, so
-  // it's ready by the time the customer reaches the desk). Before the screen is drawn, so staff never
-  // see "Send to the bank" flash first.
+  // A complaint confirmed on this screen: Assisa starts looking into it at once. Before the screen is
+  // drawn, so staff never see "Send to the bank" flash first. At a real kiosk in a branch, only when
+  // a bank's own systems are connected (features/case/investigateHere.ts): with none, the form goes
+  // to the staff as it is, and nobody tells a customer their complaint was looked into.
   useLayoutEffect(() => {
     for (const r of requests) {
-      if (!own.current.has(r.id) || begun.current.has(r.id) || !mayInvestigate(r)) continue
+      if (!own.current.has(r.id) || begun.current.has(r.id) || !investigatesHere(r, { guest, bankConnected: bankConnected() })) continue
       begun.current.add(r.id)
       update(r.id, (x) => startCase(x))
       void lookInto(r)
     }
-  }, [requests, update, lookInto])
+  }, [requests, update, lookInto, guest])
 
   /** Approve or decline on the server, as whoever is signed in (the guest demo: "A staff member
    *  (demo)"); one at a time per case. The server writes the decision's audit line; it is merged here. */
@@ -750,7 +772,8 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
     const before = saves.current
     let got: Awaited<ReturnType<typeof loadRequests>>
     try {
-      got = await loadRequests(staff)
+      // As many as are on this screen (a page at least, 500 at most), so what is shown stays current.
+      got = await loadRequests(staff, { limit: Math.min(MAX_LIST, Math.max(PAGE, onServer.current.size)) })
     } catch {
       return false
     }
@@ -758,8 +781,13 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
     if (staffRef.current !== staff || running.current || saves.current !== before) return false
     storage.current = got.storage
     const here = latest.current
-    // Fewer than the most it lists: a request missing from it is gone from the server.
-    const merged = mergeSaved(here, got.requests, onServer.current, got.requests.length < MAX_LIST, toDiscard.current, investigating.current)
+    // Until older pages are asked for, the newest page says where they start.
+    if (!pagedOlder.current) {
+      olderFrom.current = got.next
+      setOlder((o) => (o.more === !!got.next ? o : { ...o, more: !!got.next }))
+    }
+    // A request missing from the page is gone from the server, if the page would have held it.
+    const merged = mergeSaved(here, got.requests, onServer.current, goneFrom(got), toDiscard.current, investigating.current)
     // Only if nothing changed on this screen meanwhile (then the next refresh brings it). What the
     // server has moves with what is shown, so nothing is sent back to it that it didn't change.
     setRequests((all) => {
@@ -768,6 +796,36 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
       return merged.requests
     })
     return true
+  }, [guest, kiosk])
+
+  /** The next page of older requests, added below the ones on screen. If it can't be read, the
+   *  button stays, to try again. */
+  const showOlder = useCallback<Store['showOlder']>(async () => {
+    const staff = staffRef.current
+    const from = olderFrom.current
+    if (!staff || !from || loadingOlder.current || guest || kiosk) return
+    loadingOlder.current = true
+    setOlder({ more: true, loading: true })
+    try {
+      const got = await loadRequests(staff, { from })
+      if (staffRef.current !== staff) return
+      pagedOlder.current = true
+      olderFrom.current = got.next
+      const have = new Set(latest.current.map((r) => r.id))
+      const fresh = got.requests.filter((r) => !have.has(r.id) && !toDiscard.current.has(r.id))
+      for (const r of fresh) onServer.current.set(r.id, savedForm(r))
+      setRequests((here) => {
+        const ids = new Set(here.map((r) => r.id))
+        const add = fresh.filter((r) => !ids.has(r.id))
+        return add.length ? [...here, ...add] : here
+      })
+      setSaving((s) => ({ ...s, savedIds: new Set(onServer.current.keys()), confirmedIds: confirmedOn(onServer.current) }))
+    } catch {
+      // Not read: nothing changes, and the button is still there.
+    } finally {
+      loadingOlder.current = false
+      if (staffRef.current === staff) setOlder({ more: !!olderFrom.current, loading: false })
+    }
   }, [guest, kiosk])
 
   // A guest: guest headers and caps on every paid request. The kiosk demo starts each conversation
@@ -794,14 +852,34 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
     [flush, show],
   )
 
+  const erase = useCallback<Store['erase']>(
+    async (id) => {
+      const staff = staffRef.current
+      if (!staff) return 'Sign in first'
+      try {
+        await eraseRequest(staff, id)
+      } catch (e) {
+        return e instanceof SaveError && e.status ? e.message : 'No connection. Nothing was deleted.'
+      }
+      // Gone from the server: gone from this screen too, and nothing of it is sent back.
+      window.speechSynthesis?.cancel()
+      onServer.current.delete(id)
+      refused.current.delete(id)
+      setRequests((all) => all.filter((r) => r.id !== id))
+      show({ name: 'requests' }, 'replace') // its page is not one to go back to
+      return undefined
+    },
+    [show],
+  )
+
   // Staff only see their own branch; managers see every branch (PRD v1.2 §11, organisation/branch scoping).
   const scoped = useMemo(() => visibleRequests(requests, session), [requests, session])
   // The institution's forms: a change re-draws every screen, so a request on a form loaded late shows it.
   const forms = useForms().records
 
   const value = useMemo<Store>(
-    () => ({ session, signIn, signOut, notice, requests: scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave, refresh, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer }),
-    [session, signIn, signOut, notice, scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, remaining, saving, retrySave, refresh, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer],
+    () => ({ session, signIn, signOut, notice, requests: scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, erase, remaining, saving, retrySave, refresh, older, showOlder, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer }),
+    [session, signIn, signOut, notice, scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, erase, remaining, saving, retrySave, refresh, older, showOlder, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer],
   )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

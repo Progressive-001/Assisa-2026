@@ -11,6 +11,7 @@ import { demoStats, noteFeedback, noteStep, type Space } from './demoStats.ts'
 import { dashboardParts, feedbackCsv, loadingPage, periodStart, statsPage, viewOf } from './statsPage.ts'
 import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from './feedbackStore.ts'
 import { handleStaffAuth, staffAuthFromEnv, staffOf, type StaffAuth } from './staffAuth.ts'
+import { kioskKeyOf } from './staffSession.ts'
 import { demoActorOf, FIELD_KEYS, handleRequests, isRequestsPath, type Access, type FormKeys } from './requests.ts'
 import { handleForms, isFormsPath } from './forms.ts'
 import { handleDemoForms, isDemoFormsPath } from './demoForms.ts'
@@ -22,23 +23,37 @@ import { checkKioskEvent, MAX_KIOSK_EVENT, noteKioskEvent } from './kioskStats.t
 import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
 import { dutyStoreFromEnv, handleDuty, isDutyPath, markOnDuty, memoryDutyStore, type DutyStore, type Rostered } from './staffDuty.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
-import { handleCases, isCasesPath } from './cases.ts'
+import { handleCases, isCasesPath, type CaseDeps } from './cases.ts'
+import { locksFromEnv, memoryLocks, type Locks } from './requestWrites.ts'
 import { approvalLimitFrom, STAFF_APPROVAL_LIMIT } from '../src/features/case/approvalLimit.ts'
 import { linkKeyFrom, linkSecretFrom, memoryUsedLinks, usedLinksFromEnv, type UsedLinks } from './caseLinks.ts'
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
-import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiInstructions, openaiVoice, PIDGIN_STYLE } from './voiceProfile.ts'
+import { approvedWithGenerated, converseMessage, replyKey } from './converse.ts'
+import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiVoice } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
 import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/voice/codecs.ts'
+import { isApprovedLine, type FormWords } from '../src/features/privacy/approvedLines.ts'
+import { openaiInstructions, PIDGIN_STYLE, STYLES } from '../src/features/voice/instructions.ts'
+import { bankPrivacy, DEMO_OFF, guestDemoOpen, ON_DEVICE, privacyFromEnv } from './bankPrivacy.ts'
 
 // The app's voice server: speaking (OpenAI or Google Gemini) and listening (OpenAI).
 // API keys stay here, on the server side; the browser only ever calls these endpoints:
 //
 //   GET  /api/voice/status  → which providers are set up, and whether Gemini's free allowance is resting
+//                           (Gemini reads as "not set up" to signed-in staff: see mayUseGemini);
+//                           `privacy: { bank }`: Bank Privacy Mode (bankPrivacy.ts), and
+//                           `demo: { open }`: whether "Try the demo" may be used here;
+//                           `bank: { connected: true }` only when a real bank system is connected
+//                           (without it, screens must not say Assisa checked or paid anything)
 //   POST /api/tts           { provider, text, style?, voice?, codec? } → audio stream (24 kHz, mono;
 //                           16-bit PCM, or smaller for slow connections: see codecs.ts)
 //   GET  /api/tts?…         the same for a fixed line (nothing personal), which the CDN may cache
+//                           (in Bank Privacy Mode, either way: approved fixed lines only, and
+//                           nothing else is said or passed on; see approvedLines.ts)
 //   POST /api/stt           WAV audio (16 kHz mono), or μ-law audio on a slow line → { text }
+//                           (refused in Bank Privacy Mode: the recording isn't even read)
 //   POST /api/understand    { context, text } → { ai } (what the customer's message means; see understand.ts)
+//                           (refused in Bank Privacy Mode: no sentence is passed on to a model)
 //   /api/requests…          the staff console's saved requests and their history (see requests.ts)
 //   /api/cases…             Assisa looks into a complaint, and staff approve or decline (see cases.ts)
 //   POST /api/kiosk/event   the branch kiosk's visit counts (no content; see kioskStats.ts)
@@ -54,8 +69,20 @@ import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/v
 export type VoiceKeys = {
   openai?: string
   gemini?: string
+  /** GEMINI_STAFF_VOICE=on: signed-in staff and the branch kiosk may be given the Gemini voice too.
+   *  Unset: only "Try the demo" visitors are; a signed-in session's lines never go to Gemini. */
+  geminiForStaff?: boolean
+  /** BANK_PRIVACY (bankPrivacy.ts): a signed-in session's listening, understanding and customer
+   *  details never leave for an outside service. Unset: on with staff accounts, off without. */
+  bankPrivacy?: boolean
+  /** GUEST_DEMO (bankPrivacy.ts): "Try the demo" may use the outside services here. Unset: off
+   *  in Bank Privacy Mode, on otherwise. */
+  guestDemo?: boolean
   mock?: boolean
   understandModel?: string
+  /** PRIVATE_REPLIES (converse.ts): in Bank Privacy Mode, a reply in her words from a de-identified
+   *  sentence when her fixed lines don't cover it. Unset: on. `off`: her fixed lines only. */
+  privateReplies?: boolean
   /** All guests together, per day ("Try the demo"). */
   guestDailyLimit?: number
   /** GUEST_LIMITS=off: no guest caps, for the owner testing the demo on their own machine. */
@@ -103,6 +130,11 @@ export type VoiceKeys = {
   approvalLimit?: number
   /** One-tap approval links already used: Upstash when connected, else memory (caseLinks.ts). */
   usedLinks?: UsedLinks
+  /** "This case is being looked into or decided": Upstash when connected, else memory (requestWrites.ts). */
+  locks?: Locks
+  /** The bank's own systems, for signed-in staff's casework (cases.ts). None is connected yet: no
+   *  setting turns one on. Without it, staff's requests are looked into only in practice mode. */
+  bank?: CaseDeps['bank']
 }
 
 /** The server's settings, from environment variables (.env.local locally, Vercel's settings when deployed). */
@@ -110,8 +142,11 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
   return {
     openai: env.OPENAI_API_KEY || undefined,
     gemini: env.GEMINI_API_KEY || undefined,
+    geminiForStaff: env.GEMINI_STAFF_VOICE === 'on',
+    ...privacyFromEnv(env),
     mock: env.VOICE_MOCK === '1',
     understandModel: env.OPENAI_UNDERSTAND_MODEL || undefined,
+    privateReplies: env.PRIVATE_REPLIES === 'off' ? false : undefined,
     guestDailyLimit: Number(env.GUEST_DAILY_LIMIT) || undefined,
     guestUnlimited: env.GUEST_LIMITS === 'off',
     staffPasscode: env.STAFF_PASSCODE || undefined,
@@ -133,6 +168,7 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     linkSecret: linkSecretFrom(env),
     approvalLimit: approvalLimitFrom(env.APPROVAL_LIMIT_STAFF),
     usedLinks: usedLinksFromEnv(env),
+    locks: locksFromEnv(env),
   }
 }
 
@@ -159,6 +195,15 @@ async function staffAllowed(keys: VoiceKeys, counters: Counters, req: IncomingMe
   return typeof given === 'string' && given.length > 0 && sameSecret(given, keys.staffPasscode)
 }
 
+/** The request proves it is the bank's own: a valid staff session, or the right passcode. Such a
+ *  request is never a guest's, whatever it says about itself (bankPrivacy.ts). A laptop running the
+ *  app for itself proves nothing, so "Try the demo" there stays a guest. */
+async function provenStaff(keys: VoiceKeys, counters: Counters, req: IncomingMessage) {
+  if (keys.staff) return !!(await staffOf(keys.staff, counters, req))
+  const given = req.headers['x-assisa-staff']
+  return !!keys.staffPasscode && typeof given === 'string' && given.length > 0 && sameSecret(given, keys.staffPasscode)
+}
+
 /** Who may use the saved requests (requests.ts). With staff accounts: the signed-in staff member, by
  *  their account's branch and role. Otherwise the demo sign-in, behind the passcode, or with none
  *  set, from this machine only (saved requests hold customers' details, unlike the voice). */
@@ -166,8 +211,11 @@ async function requestsAccess(keys: VoiceKeys, counters: Counters, req: Incoming
   const guest = req.headers['x-assisa-guest'] === '1'
   if (guest) return { guest, allowed: false }
   if (keys.staff) {
-    const account = (await staffOf(keys.staff, counters, req))?.account
-    return { guest, allowed: !!account, needed: 'Staff sign-in needed', actor: account && { id: account.email, name: account.name, branch: account.branch, access: account.role } }
+    const who = await staffOf(keys.staff, counters, req)
+    const account = who?.account
+    // The kiosk's tablet: a limited session (what it may do is decided where each route is handled).
+    const kiosk = who?.note.k ? { kiosk: kioskKeyOf(who.note) } : {}
+    return { guest, allowed: !!account, needed: 'Staff sign-in needed', actor: account && { id: account.email, name: account.name, branch: account.branch, access: account.role }, accounts: true, ...kiosk }
   }
   const allowed = keys.staffPasscode ? await staffAllowed(keys, counters, req) : fromThisMachine(req)
   return { guest, allowed, needed: 'Staff passcode needed', actor: demoActorOf(req) }
@@ -180,7 +228,7 @@ const MAX_AUDIO = 10 * 1024 * 1024 // 10 MB of WAV is minutes of speech; answers
 
 const OPENAI_TTS = 'https://api.openai.com/v1/audio/speech'
 const OPENAI_STT = 'https://api.openai.com/v1/audio/transcriptions'
-// The speaking model, voices and Assisa's delivery are in voiceProfile.ts.
+// The speaking model and voices are in voiceProfile.ts; how Assisa speaks, in src/features/voice/instructions.ts.
 const OPENAI_STT_MODEL = 'gpt-transcribe'
 
 const GEMINI_API = 'https://generativelanguage.googleapis.com/v1beta/interactions'
@@ -510,8 +558,25 @@ export const fixedLine = (text: string, pronounce: string) => !pronounce && !/[\
  *  audio, so the CDN keeps them for a year (the app's voice version is in the address). */
 const FIXED_CACHE = 'public, max-age=86400, s-maxage=31536000, immutable'
 
-async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
-  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown; language?: unknown }
+/** May this caller's lines go to the Gemini voice? It runs on a free allowance, whose terms for what
+ *  Google may do with the text aren't confirmed: fine for "Try the demo" (made-up details), not for a
+ *  bank's customers. So a signed-in session (staff, the branch kiosk, the passcode, this machine) is
+ *  never sent there unless GEMINI_STAFF_VOICE=on says the bank has agreed. Practice mode sends nothing. */
+export const mayUseGemini = (keys: Pick<VoiceKeys, 'geminiForStaff' | 'mock'>, guest: boolean) => guest || !!keys.geminiForStaff || !!keys.mock
+
+/** What the outside voice is not asked to say in Bank Privacy Mode: the browser shows it on the
+ *  screen, and she says a safe fixed line in its place (src/features/voice/tts/oneVoice.ts). */
+/** Bank Privacy Mode's conversation path is on (PRIVATE_REPLIES, converse.ts). */
+const repliesOn = (keys: Pick<VoiceKeys, 'privateReplies'>) => keys.privateReplies !== false
+/** What generated replies are signed with: a server secret, the same on every instance. */
+export const signingKey = (keys: VoiceKeys) => replyKey(keys.linkSecret || keys.visitorSecret || keys.openai)
+
+export const NOT_APPROVED = 'Bank Privacy Mode: only approved fixed lines are said by the outside voice'
+
+/** `privateForms`: Bank Privacy Mode for this caller, with the bank's published forms (their
+ *  questions are fixed lines too); undefined outside it. */
+async function tts(keys: VoiceKeys, guest: boolean, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage, privateForms?: () => Promise<readonly FormWords[]>) {
+  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown; language?: unknown; generated?: unknown }
   const fixed = req.method === 'GET'
   if (fixed) {
     input = Object.fromEntries(new URL(req.url ?? '', 'http://local').searchParams)
@@ -526,11 +591,24 @@ async function tts(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, o
   if (!text) return json(res, 400, { error: 'No text' })
   const style = typeof input.style === 'string' ? input.style.slice(0, 300) : ''
   const voice = typeof input.voice === 'string' ? input.voice : ''
-  const provider = input.provider === 'gemini' ? 'gemini' : 'openai'
+  // A signed-in session that asks for the Gemini voice gets the line in the OpenAI voice instead
+  // (Assisa never goes silent over it), unless the setting allows Gemini for staff.
+  const provider = input.provider === 'gemini' && mayUseGemini(keys, guest) ? 'gemini' : 'openai'
+  if (provider !== input.provider && input.provider === 'gemini') console.info('[voice] the Gemini voice is not used for signed-in sessions: said with OpenAI')
   const pronounce = typeof input.pronounce === 'string' ? input.pronounce.slice(0, 400) : ''
   // The conversation's language: Nigerian Pidgin gets a Pidgin accent; anything else is English.
   const language = input.language === 'pcm' ? 'pcm' : 'en'
   if (fixed && !fixedLine(text, pronounce)) return json(res, 400, { error: 'Only fixed lines can be fetched this way' })
+  // Bank Privacy Mode: only an approved fixed line goes to the outside voice, whichever voice it is.
+  // Nothing else may ride along: no names to pronounce (a customer's), and no delivery note but
+  // Assisa's own. Anything else is refused here, before a word of it is passed on.
+  // A reply written for this moment (converse.ts) is voiced only if the server signed it, it passes
+  // the checks again, and everything around it is approved fixed wording. It is never kept (POST).
+  const forms = privateForms ? await privateForms() : []
+  const generated = !fixed && repliesOn(keys) && input.generated !== undefined
+  if (privateForms && (pronounce || (style && !STYLES.has(style)) || !(isApprovedLine(text, forms) || (generated && approvedWithGenerated(text, input.generated, signingKey(keys), forms))))) {
+    return json(res, 403, { error: NOT_APPROVED, status: 403, detail: ON_DEVICE })
+  }
   // Smaller audio for slow connections (see src/features/voice/codecs.ts).
   const codec: Codec = CODECS.includes(input.codec as Codec) ? (input.codec as Codec) : 'pcm'
   squeeze(res, codec, fixed)
@@ -622,6 +700,19 @@ export function apiHandler(keys: VoiceKeys) {
   const formStore = keys.formStore ?? memoryFormStore()
   const formUsage = keys.formUsage ?? memoryFormUsage()
   const dutyStore = keys.dutyStore ?? memoryDutyStore()
+  /** The bank's published forms, for the fixed lines the outside voice may say in Bank Privacy Mode
+   *  (their questions). Read again after a minute, so a newly published form's questions are known. */
+  let formsRead: { at: number; forms: Promise<readonly FormWords[]> } | undefined
+  const publishedForms = () => {
+    if (!formsRead || Date.now() - formsRead.at > 60_000) {
+      const forms = formStore
+        .list()
+        .then((records) => records.filter((r) => r.status === 'published').map((r) => r.form))
+        .catch(() => [])
+      formsRead = { at: Date.now(), forms }
+    }
+    return formsRead.forms
+  }
   const cases = {
     store: requestStore,
     counters,
@@ -629,6 +720,9 @@ export function apiHandler(keys: VoiceKeys) {
     staffLimit: keys.approvalLimit,
     linkKey: linkKeyFrom((keys.staff?.ready ? keys.staff.secrets[0] : undefined) || keys.linkSecret),
     usedLinks: keys.usedLinks ?? memoryUsedLinks(),
+    locks: keys.locks ?? memoryLocks(),
+    bank: keys.bank,
+    practice: !!keys.mock,
     guestUnlimited: !!keys.guestUnlimited,
   }
   /** The staff at a branch: its staff accounts, or the demo staff without them. */
@@ -644,15 +738,29 @@ export function apiHandler(keys: VoiceKeys) {
   const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const url = (req.url ?? '').split('?')[0]
     if (url === '/api/voice/status') {
-      const ready = geminiAvailable().length
-      return json(res, 200, {
-        mock: !!keys.mock,
-        openai: { configured: !!keys.openai || !!keys.mock },
-        gemini: { configured: !!keys.gemini || !!keys.mock, available: keys.mock ? GEMINI_MODELS.length : ready },
-        understand: { configured: !!keys.openai || !!keys.mock, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL },
-        limits: counters.kind,
-        contact: { configured: !!keys.contact?.resendKey && !!keys.contact.to },
-      })
+      const status = (gemini: boolean) =>
+        json(res, 200, {
+          mock: !!keys.mock,
+          openai: { configured: !!keys.openai || !!keys.mock },
+          gemini: { configured: gemini, available: keys.mock ? GEMINI_MODELS.length : gemini ? geminiAvailable().length : 0 },
+          understand: { configured: !!keys.openai || !!keys.mock, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL },
+          limits: counters.kind,
+          // Bank Privacy Mode, and whether "Try the demo" may be used here (bankPrivacy.ts).
+          privacy: { bank: bankPrivacy(keys), replies: bankPrivacy(keys) && repliesOn(keys) },
+          demo: { open: guestDemoOpen(keys) },
+          contact: { configured: !!keys.contact?.resendKey && !!keys.contact.to },
+          // Only when a real bank system is connected; left out otherwise (read as "not connected").
+          ...(keys.bank ? { bank: { connected: true } } : {}),
+        })
+      const set = !!keys.gemini || !!keys.mock
+      // A signed-in staff member isn't offered a voice their lines would never be sent to.
+      if (set && keys.staff && !mayUseGemini(keys, false)) {
+        res.setHeader('Cache-Control', 'no-store')
+        return void staffOf(keys.staff, counters, req)
+          .then((who) => status(!who))
+          .catch(fail(res))
+      }
+      return status(set)
     }
     // The contact forms (the website's and the demo's "Get started"): emailed to the team.
     if (url === '/api/contact') return void handleContact(keys.contact, counters, !!keys.mock, req, res).catch(fail(res))
@@ -695,6 +803,8 @@ export function apiHandler(keys: VoiceKeys) {
     // fill it in by talking (guestForms.ts). Public, paid, and capped: one read a visitor a day.
     // Never the institution's forms, and never kept with them.
     if (isDemoFormPath(url)) {
+      // "Try the demo" is switched off here (bankPrivacy.ts): no visitor's form is read.
+      if (!guestDemoOpen(keys)) return json(res, 403, { error: DEMO_OFF, status: 403, detail: DEMO_OFF })
       // `counters` is this handler's own store (below): the same counts the paid services use.
       const deps = { key: keys.openai, model: keys.formModel || DEFAULT_FORM_MODEL, mock: !!keys.mock, counters, dailyLimit: keys.guestDailyLimit ?? 500 }
       return void handleGuestForm(deps, req, res, url).catch(fail(res))
@@ -794,28 +904,57 @@ export function apiHandler(keys: VoiceKeys) {
     }
     // Guests ("Try the demo") are capped per visitor and per day, before any paid call; anyone else
     // is the staff console, which needs a staff session (or, without staff accounts, the passcode).
-    const service: GuestService | undefined = url === '/api/understand' ? 'understand' : url === '/api/tts' ? 'tts' : url === '/api/stt' ? 'stt' : undefined
+    const service: GuestService | undefined = url === '/api/understand' || url === '/api/converse' ? 'understand' : url === '/api/tts' ? 'tts' : url === '/api/stt' ? 'stt' : undefined
     if (!service) return next()
     void (async () => {
-      if (req.headers['x-assisa-guest'] !== '1' && !(await staffAllowed(keys, counters, req))) {
+      // A guest is whoever says so and can't prove otherwise: a valid staff session (or the right
+      // passcode) always wins over the guest marker, so the bank's own tablet is never treated as
+      // a demo visitor (bankPrivacy.ts).
+      const guest = req.headers['x-assisa-guest'] === '1' && !(await provenStaff(keys, counters, req))
+      if (guest && !guestDemoOpen(keys)) return json(res, 403, { error: DEMO_OFF, status: 403, detail: DEMO_OFF })
+      if (!guest && !(await staffAllowed(keys, counters, req))) {
         const why = keys.staff ? 'Staff sign-in needed' : 'Staff passcode needed'
         return json(res, 401, { error: why, status: 401, detail: why })
       }
-      if (req.headers['x-assisa-guest'] === '1' && !keys.guestUnlimited) {
+      if (guest && !keys.guestUnlimited) {
         if (!(await guestAllowed(service, visitorOf(req), keys.guestDailyLimit ?? 500))) {
           console.info(`[guest] ${service} limit reached`)
           return json(res, 429, { error: 'Guest limit reached', status: 429, detail: 'Guest limit reached' })
         }
       }
+      // Bank Privacy Mode (bankPrivacy.ts): this is the bank's own session, on a deployment where a
+      // customer's words and details stay on the device and this server.
+      const privacy = bankPrivacy(keys) && !guest
+      // Listening happens on the device. A recording sent here all the same is not read, and not
+      // passed on to anyone.
+      if (privacy && url === '/api/stt') {
+        req.resume()
+        return json(res, 403, { error: 'Bank Privacy Mode: listening happens on the device', status: 403, detail: ON_DEVICE })
+      }
       // A guest's paid calls are added to their demo's cost (numbers only; see costs.ts).
-      const guestDemo = req.headers['x-assisa-guest'] === '1' ? req.headers['x-assisa-demo'] : undefined
+      const guestDemo = guest ? req.headers['x-assisa-demo'] : undefined
       const noteCost = costNoter(costStore, spaceOf(req), !!keys.mock, guestDemo, url === '/api/understand' ? 'understanding' : url === '/api/tts' ? 'speaking' : 'listening')
+      if (url === '/api/converse') {
+        if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
+        // Only Bank Privacy Mode's path, and only while it is on: elsewhere understanding does this.
+        if (!privacy || !repliesOn(keys)) {
+          req.resume()
+          return json(res, 403, { error: 'Not available here', status: 403, detail: ON_DEVICE })
+        }
+        return converseMessage({ key: keys.openai, model: keys.understandModel || DEFAULT_UNDERSTAND_MODEL, mock: !!keys.mock, signKey: signingKey(keys), onUsage: noteCost }, req, res)
+      }
       if (url === '/api/understand') {
         if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
+        // Bank Privacy Mode: the understanding model is off. What the customer said is not read
+        // here and not passed on, redacted or not; Assisa's own rules read it, on the device.
+        if (privacy) {
+          req.resume()
+          return json(res, 403, { error: 'Bank Privacy Mode: Assisa’s own rules understand, on the device', status: 403, detail: ON_DEVICE })
+        }
         return understandMessage(keys.openai, keys.understandModel || DEFAULT_UNDERSTAND_MODEL, !!keys.mock, req, res, noteCost)
       }
       if (req.method !== 'POST' && !(url === '/api/tts' && req.method === 'GET')) return json(res, 405, { error: 'POST only' })
-      return url === '/api/tts' ? tts(keys, req, res, noteCost) : stt(keys, req, res, noteCost)
+      return url === '/api/tts' ? tts(keys, guest, req, res, noteCost, privacy ? publishedForms : undefined) : stt(keys, req, res, noteCost)
     })().catch(fail(res))
   }
   return handler

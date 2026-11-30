@@ -112,6 +112,12 @@ export function evidenceFor(def: FieldDef, value: string, heard: string, text: s
   // counts; anything the AI reads into it is checked with the customer first.
   if (def.key === 'complaintType') return complaintTypeIn(text)?.value === value || text.trim().toLowerCase() === value.toLowerCase() ? 1 : UNCONFIRMED
   if (def.kind === 'choice') return matchOption(def, text) === value ? 1 : UNCONFIRMED
+  if (def.kind === 'money') {
+    // Words that could be read two ways ("twelve five", "one million two") stay unsure whoever
+    // read them: Assisa asks "Do you mean ₦12,500?" before it counts.
+    const own = amountIn(text, true)
+    if (own?.value === value && own.confidence < LOW_CONFIDENCE) return own.confidence
+  }
   return grounded(def, value, text, old) ? 1 : undefined
 }
 

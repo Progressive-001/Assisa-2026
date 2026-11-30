@@ -22,10 +22,13 @@ export function voiceScore(v: VoiceInfo): number {
   return score
 }
 
-/** The best voice in the list for Assisa, or undefined if none speaks English. */
+/** The best voice in the list for Assisa, or undefined if none speaks English. Never used in Bank
+ *  Privacy Mode: there she has one voice (tts/oneVoice.ts). */
 export function bestVoice<T extends VoiceInfo>(voices: readonly T[]): T | undefined {
   let best: T | undefined
-  for (const v of voices) if (voiceScore(v) >= 0 && (!best || voiceScore(v) > voiceScore(best))) best = v
+  for (const v of voices) {
+    if (voiceScore(v) >= 0 && (!best || voiceScore(v) > voiceScore(best))) best = v
+  }
   return best
 }
 
@@ -96,6 +99,7 @@ export const freeVoiceBusy = (owner: number) => speakingNow && speakingFor !== o
 function sayPiece(text: string, voice: SpeechSynthesisVoice | undefined, onStart: () => void): Promise<boolean> {
   return new Promise((resolve) => {
     const u = new SpeechSynthesisUtterance(text)
+    // A voice is always named when one was chosen: left to itself, a browser may pick a network voice.
     if (voice) u.voice = voice
     u.lang = voice?.lang ?? 'en-NG'
     u.rate = 0.95

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useStore } from '../../app/store'
-import { urgentForStaff } from '../../features/case/caseRules'
+import { needsDesk, urgentForStaff } from '../../features/case/caseRules'
 import { bankDone, type BankNeed } from '../../features/guest/kioskDemo'
 import { firstName } from '../../features/kiosk/desk'
 import { opaqueRef } from '../../features/request/fields'
@@ -30,12 +30,19 @@ export default function DemoBankView({ request, need, formName, onBack }: { requ
   const c = request.caseFile
   const decided = need === 'approve' && !!c && c.state !== 'approval'
   const done = bankDone(request)
+  // Logged for the bank to look into, and nothing needs the customer's ID: they were told they can go.
+  const noDesk = need === 'case' && !!c && !needsDesk(c)
+  const idDone = verified || noDesk
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus({ preventScroll: true }), [])
 
   // Assisa says what the staff member's part is, and names the buttons.
-  const said = done
-    ? `Done. Go back to ${name}, and I’ll tell them, aloud.`
+  const said = noDesk
+    ? `I logged it in the bank’s systems, and nothing in it needs ${name}’s ID, so I told them they can go: the bank contacts them. My checks are below, for whoever takes it.`
+    : done
+    ? need === 'case'
+      ? `Done. Go back to ${name}: their screen now shows how it ended.`
+      : `Done. Go back to ${name}, and I’ll tell them, aloud.`
     : need === 'approve'
       ? verified
         ? `The ID is checked. Approve the refund I prepared, or choose “I’ll handle it”. Either way, I’ll tell ${name}.`
@@ -80,7 +87,7 @@ export default function DemoBankView({ request, need, formName, onBack }: { requ
             <h1 id="kd-bank-title" ref={title} tabIndex={-1}>
               You’re the bank’s staff member now
             </h1>
-            <p className="kd-lede">{name} filled in {formName ? `the “${formName}” form` : 'a complaint'} at the kiosk on their own, and has walked over to your desk.</p>
+            <p className="kd-lede">{name} filled in {formName ? `the “${formName}” form` : 'a complaint'} at the kiosk on their own{noDesk ? '. It’s in your queue: they didn’t need to come to the desk.' : ', and has walked over to your desk.'}</p>
             <p className="kd-assisa" aria-live="polite">
               <span className="kd-a" aria-hidden="true">A</span>
               <span>
@@ -91,11 +98,13 @@ export default function DemoBankView({ request, need, formName, onBack }: { requ
           </div>
 
           <ol className="kd-steps">
-            <li className={`kd-step${verified ? ' is-done' : ' is-now'}`}>
-              <span className="kd-num" aria-hidden="true">{verified ? '✓' : '1'}</span>
+            <li className={`kd-step${idDone ? ' is-done' : ' is-now'}`}>
+              <span className="kd-num" aria-hidden="true">{idDone ? '✓' : '1'}</span>
               <div className="kd-step-body">
                 <h2>Check {name}’s ID</h2>
-                {verified ? (
+                {noDesk && !verified ? (
+                  <p className="kd-note">Not needed for this one: nothing in it moves money or touches the card.</p>
+                ) : verified ? (
                   <p className="kd-ok">
                     Verified by the bank’s check
                     {request.identity.ref && <span className="mono-ref"> {request.identity.ref}</span>}
@@ -110,8 +119,8 @@ export default function DemoBankView({ request, need, formName, onBack }: { requ
                 )}
               </div>
             </li>
-            <li className={`kd-step${need !== 'approve' || decided ? (verified ? ' is-done' : '') : verified ? ' is-now' : ''}`}>
-              <span className="kd-num" aria-hidden="true">{(need !== 'approve' || decided) && verified ? '✓' : '2'}</span>
+            <li className={`kd-step${need !== 'approve' || decided ? (idDone ? ' is-done' : '') : verified ? ' is-now' : ''}`}>
+              <span className="kd-num" aria-hidden="true">{(need !== 'approve' || decided) && idDone ? '✓' : '2'}</span>
               <div className="kd-step-body">
                 <h2>{second}</h2>
                 {c ? (
@@ -127,7 +136,7 @@ export default function DemoBankView({ request, need, formName, onBack }: { requ
               <span className="kd-num" aria-hidden="true">3</span>
               <div className="kd-step-body">
                 <h2>Back to {name}</h2>
-                <p className="kd-note">{done ? 'Assisa tells them how it ended, aloud, on the kiosk.' : `Once you’ve checked the ID${need === 'approve' ? ' and decided' : ''}.`}</p>
+                <p className="kd-note">{noDesk ? 'Assisa has already told them they can go, and how the bank will reach them.' : done ? (need === 'case' ? 'Their screen shows how it ended.' : 'Assisa tells them how it ended, aloud, on the kiosk.') : `Once you’ve checked the ID${need === 'approve' ? ' and decided' : ''}.`}</p>
                 <button type="button" className={done ? 'primary kd-back' : 'secondary kd-back'} onClick={onBack}>
                   <Back />
                   Back to the customer

@@ -9,19 +9,16 @@ import DemoSection from '../organisms/DemoSection'
 import SectorsStrip from '../organisms/SectorsStrip'
 import StatementBand from '../organisms/StatementBand'
 import TrustSection from '../organisms/TrustSection'
-import { usePageTitle } from '../../app/router'
 
 // The questions people ask before they click: trying first, data, systems, hardware. The rest are on /faq.
 const HOME_FAQS = [
-  'Can we try Assisa before we commit?',
+  'Can we try Assisa Agent before we commit?',
   'What about national ID numbers, PINs and passwords?',
-  'Does Assisa replace our core or case-management system?',
+  'Does Assisa Agent replace our core or case-management system?',
   'Do we need new hardware?',
 ]
 
 export default function LandingScreen() {
-  usePageTitle('Assisa: Fill the form by voice or text')
-
   return (
     <>
       <HeroSection />

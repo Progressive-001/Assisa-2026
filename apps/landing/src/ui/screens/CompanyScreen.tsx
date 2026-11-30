@@ -5,13 +5,12 @@ import PageHero from '../molecules/PageHero'
 import PageSection from '../molecules/PageSection'
 import Steps, { type StepItem } from '../molecules/Steps'
 import Manifesto, { type Principle } from '../organisms/Manifesto'
-import { usePageTitle } from '../../app/router'
 
 // Vision, principles and roadmap from PRD v1.2: §1, §6, §30, §31 and §33.
 
 const PRINCIPLES: Principle[] = [
   { key: 'access', icon: 'wave', label: 'Accessibility', title: 'Accessibility is the core.', body: 'Built first for people who find forms hard: elderly customers, low literacy, disabilities, unfamiliar language.' },
-  { key: 'people', icon: 'check', label: 'Human in the loop', title: 'Assisa helps, people decide.', body: 'Assisa organises information. Staff review it, the customer confirms it, and the institution decides.' },
+  { key: 'people', icon: 'check', label: 'Human in the loop', title: 'Assisa helps, people decide.', body: 'Assisa Agent organises information. Staff review it, the customer confirms it, and the institution decides.' },
   { key: 'honest', icon: 'flag', label: 'Honesty', title: 'Honest by design.', body: 'Never “Submitted” without acknowledgement, never an invented reference, never a guess shown as fact.' },
   { key: 'evidence', icon: 'chart', label: 'Evidence', title: 'Prove it, then grow.', body: 'One workflow at a time, measured against today’s process, before anything expands.' },
 ]
@@ -24,14 +23,12 @@ const ROADMAP: StepItem[] = [
 ]
 
 export default function CompanyScreen() {
-  usePageTitle('Company · Assisa')
-
   return (
     <>
       <PageHero
         crumbs={[{ label: 'Company' }]}
         title={<>People shouldn’t have to understand how an institution works <em>to get help from it.</em></>}
-        lede="Assisa is building an accessibility layer between people and institutions. The institution defines the information it needs. The customer explains what they need. Assisa translates between the two."
+        lede="Assisa is building an accessibility layer between people and institutions. The institution defines the information it needs. The customer explains what they need. Assisa Agent, our first product, translates between the two."
         actions={
           <>
             <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
@@ -50,6 +47,8 @@ export default function CompanyScreen() {
 
       <PageSection kicker="Who we are" title="A small team, preparing its first bank pilot." head="center">
         <div className="whois rv">
+          <p>Assisa is a registered company, Assisa Technologies Limited.</p>
+          <p>Our first product, Assisa Agent, makes forms easier for an institution’s customers: they say what they need, and the form is filled in as they speak.</p>
           <p>The product is led by Emmanuel, Product Owner.</p>
           <Link className="btn btn-ghost btn-lg" to="/contact">Contact us <ArrowIcon /></Link>
         </div>

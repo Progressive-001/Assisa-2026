@@ -88,8 +88,8 @@ describe('a scam, in their own words', () => {
     expect(last.action).toBeUndefined()
   })
 
-  it('says what she did, and does not send them to a queue', () => {
-    expect(caseSaySafeNow({ to: ', Kabiru' })).toMatch(/blocked the card/)
-    expect(caseSaySafeNow({ to: ', Kabiru' })).toMatch(/nothing else is waiting/)
+  it('says what she did, then only the ID at the desk', () => {
+    expect(caseSaySafeNow({ to: ', Kabiru' })).toMatch(/blocked your card/)
+    expect(caseSaySafeNow({ to: ', Kabiru' })).toMatch(/show your ID at the desk\.$/)
   })
 })

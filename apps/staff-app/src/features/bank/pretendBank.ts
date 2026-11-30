@@ -33,12 +33,14 @@ const HOUR = 60 * MINUTE
 const FIRST = ['TUNDE', 'NGOZI', 'CHIOMA', 'EMEKA', 'AISHA', 'IBRAHIM', 'FUNMILAYO', 'SEGUN', 'HALIMA', 'UCHE', 'BOLA', 'YETUNDE', 'OBINNA', 'ZAINAB', 'FEMI', 'AMAKA', 'KELECHI', 'HAUWA', 'TOBI', 'NKECHI']
 const LAST = ['ADEYEMI', 'OKONKWO', 'BALOGUN', 'NWOSU', 'ABUBAKAR', 'OLAWALE', 'EZE', 'OKAFOR', 'ADELEKE', 'DANJUMA', 'OBI', 'AKANDE', 'IBEKWE', 'SULE', 'OYELARAN', 'NWACHUKWU']
 const PEOPLE = ['ADEBAYO K.', 'OKORO C.', 'BELLO A.', 'NWANKWO E.', 'OLADIPO S.', 'YUSUF M.', 'IKE J.', 'ADEWALE T.']
-const BANKS = ['GTBank', 'Access Bank', 'Zenith Bank', 'First Bank', 'UBA', 'Opay', 'Moniepoint', 'Kuda', 'Fidelity Bank', 'Wema Bank']
-const SHOPS = ['SHOPRITE LEKKI', 'SPAR IKEJA', 'JUSTRITE OGBA', 'BUKKA HUT VI', 'MRS FILLING STN YABA', 'CHICKEN REPUBLIC AJAH', 'PRINCE EBEANO LEKKI', 'HUBMART IKOYI']
-const WEB_SHOPS = ['WEB*QUICKCART NG', 'WEB*PAYFLEX ONLINE', 'WEB*SHOPNOW NG']
-const BILLS = ['MTN AIRTIME', 'AIRTEL AIRTIME', 'GLO DATA', 'IKEDC PREPAID', 'DSTV SUBSCRIPTION', 'EKEDC POSTPAID']
+// Every bank, shop and biller is invented, like "Sandbox Bank": never a real company's name
+// (tests/bank/madeUpNames.test.ts fails on one).
+const BANKS = ['Lagoon Bank', 'Harmattan Bank', 'Kolanut Bank', 'Dunes Bank', 'Ember Pay', 'Rainy Day MFB', 'Sandbox Bank']
+const SHOPS = ['GOODLIFE MART LEKKI', 'MAMA TEE PROVISIONS IKEJA', 'OGBA FRESH STORES', 'BUKA NINE VI', 'SUNRISE FILLING STN YABA', 'CRISPY HOUSE AJAH', 'LEKKI PANTRY', 'IKOYI CORNER MART']
+const WEB_SHOPS = ['WEB*QUICKCART NG', 'WEB*SANDBOXSHOP ONLINE', 'WEB*SHOPNOW NG']
+const BILLS = ['SANDTEL AIRTIME', 'LAGOONTEL AIRTIME', 'HARMATTAN DATA', 'SANDBOX POWER PREPAID', 'STARVIEW TV SUBSCRIPTION', 'SANDBOX POWER POSTPAID']
 const ATMS = ['IKJ-ATM-04', 'LEK-ATM-02', 'VI-ATM-07', 'YAB-ATM-01', 'ABJ-ATM-03', 'PHC-ATM-05', 'ENU-ATM-02']
-const EMPLOYERS = ['SALARY - BRIGHTPATH LTD', 'SALARY - KORA FOODS LTD', 'SALARY - LAGOON LOGISTICS']
+const EMPLOYERS = ['SALARY - BRIGHTPATH LTD', 'SALARY - OKEKE FOODS LTD', 'SALARY - LAGOON LOGISTICS']
 
 // ── Deterministic randomness: a hash of the account number seeds everything ──────────────────────
 export function hashOf(s: string): number {
@@ -116,9 +118,9 @@ type Truth = {
 // The public demo's made-up situations give fixed, interesting answers (features/guest/scenarios.ts).
 const SCENARIO_TRUTH: Record<string, Partial<Truth>> = {
   // The transfer never reached the brother: NIBSS says it failed and nothing came back.
-  transfer: { network: 'failed', to: 'OGUNDEYI T.', toBank: 'GTBank' },
+  transfer: { network: 'failed', to: 'OGUNDEYI T.', toBank: 'Lagoon Bank' },
   // Charged twice at the supermarket: the shop settled one, so Assisa reverses the other.
-  twice: { twice: 'one-settled', shop: 'SHOPRITE POLO PARK ENUGU' },
+  twice: { twice: 'one-settled', shop: 'GOODLIFE MART POLO PARK ENUGU' },
   // The ATM's journal says no cash came out.
   atm: { dispensed: false, atm: 'KAD-ATM-02' },
   // "Money comot": a card payment on the web the customer didn't make, so the card gets blocked.

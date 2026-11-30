@@ -1,25 +1,21 @@
-/* ── Hero photos: two views of one branch, stacked like prints ─────────── */
+/* ── Hero pictures: the branch and a short story, one at a time ─────────── */
 .hp {
-  --peek: clamp(16px, 2.4vw, 30px);
-  --back-t: translate(var(--peek), calc(-1 * var(--peek))) scale(0.92);
-  --back-f: brightness(0.5) saturate(0.7);
   position: relative;
   margin: 0;
   width: 100%;
   max-width: 840px;
   justify-self: end;
+  /* Its own height, centred beside the headline: stretched to the headline's height, the 16:9 picture
+     grew wider than its column and ran off the edge */
+  align-self: center;
   display: grid;
   gap: 16px;
-}
-:root[data-theme="light"] .hp {
-  --back-f: brightness(0.9) saturate(0.55) contrast(0.92);
 }
 /* 16:9, the videos' shape: the photos lose a thin strip top and bottom, so a video's first frame
    sits exactly on its photo */
 .hp-stack {
   position: relative;
   aspect-ratio: 16/9;
-  margin: var(--peek) var(--peek) 0 0;
 }
 /* The blurred preview is the card's background, so the shape and colours show before the photo arrives */
 .hp-card {
@@ -27,7 +23,9 @@
   inset: 0;
   border-radius: 18px;
   overflow: hidden;
-  transform-origin: 100% 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.6s ease, visibility 0s linear 0.6s;
   background: var(--color-obsidian) center/cover no-repeat;
   box-shadow: 0 30px 70px -24px rgb(var(--shade) / calc(0.7 * var(--shade-k)));
 }
@@ -55,6 +53,38 @@
 }
 .hp-card[data-video="on"] video {
   opacity: 1;
+}
+/* A little of the scene, written on the picture before it plays: the same lettering as the notes
+   inside the stories. It sizes with the card, and the video covers it */
+.hp-card {
+  container-type: inline-size;
+}
+.hp-tag {
+  position: absolute;
+  left: 4%;
+  bottom: 6%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 80%;
+  padding: 9px 14px 10px;
+  border-radius: 8px;
+  background: rgb(14 16 18 / 0.84);
+}
+.hp-tag b {
+  font-size: clamp(14px, 1.9cqw, 17px);
+  font-weight: 700;
+  line-height: 1.15;
+  color: #fff;
+}
+.hp-tag i {
+  font-family: var(--font-mono);
+  font-size: clamp(9px, 1.08cqw, 10.5px);
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(240 255 106);
 }
 /* While the photo loads, a soft band of light sweeps across the blurred preview (YouTube-style) */
 .hp-shine {
@@ -91,80 +121,15 @@
   pointer-events: none;
   box-shadow: inset 0 0 0 1px rgb(var(--ov) / 0.1);
 }
+/* Only the card in front is seen: the other fades out under it */
 .hp-card[data-pos="front"] {
-  z-index: 2;
+  z-index: 1;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.6s ease, visibility 0s;
 }
 .hp-card[data-pos="front"]::after {
   background: linear-gradient(90deg, transparent, rgba(240, 255, 106, 0.9) 50%, transparent) 50% 0/60% 1px no-repeat;
-}
-.hp-card[data-pos="back"] {
-  z-index: 1;
-  transform: var(--back-t);
-  filter: var(--back-f);
-}
-/* The swap: the front photo steps aside and drops behind; the other comes forward */
-.hp-stack.is-live .hp-card[data-pos="front"] {
-  animation: hpToFront 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.hp-stack.is-live .hp-card[data-pos="back"] {
-  animation: hpToBack 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-@keyframes hpToFront {
-  from {
-    transform: var(--back-t);
-    filter: var(--back-f);
-    z-index: 2;
-  }
-  to {
-    transform: none;
-    filter: none;
-    z-index: 2;
-  }
-}
-@keyframes hpToBack {
-  from {
-    transform: none;
-    filter: none;
-    z-index: 3;
-  }
-  45% {
-    transform: translate(-4%, 5%) scale(0.95) rotate(-1.2deg);
-    z-index: 3;
-  }
-  46% {
-    z-index: 1;
-  }
-  to {
-    transform: var(--back-t);
-    filter: var(--back-f);
-    z-index: 1;
-  }
-}
-/* An honest label: the photos show how a branch could work, not a live bank */
-.hp-chip {
-  position: absolute;
-  z-index: 4;
-  left: 14px;
-  bottom: 14px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #e5e5e6;
-  background: rgb(8 9 10 / 0.6);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-.hp-chip i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #e4f222;
 }
 
 /* The play button in the middle of the photo: frosted white glass, its edge lighting up lime on
@@ -286,46 +251,74 @@
   animation-play-state: paused;
 }
 
-/* The two tabs: a progress line on top sets the pace and pauses while the visitor hovers or focuses */
-.hp-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
-  margin-right: var(--peek);
+/* Under the picture: one caption, for the picture in view, and two marks that show which one it is.
+   The mark in view fills as its turn runs, and stops while the visitor hovers or focuses */
+.hp-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
 }
-.hp-tab {
+.hp-cap {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 3px;
-  padding: 0 0 2px;
+  min-height: 60px;
+  margin: 0;
+  color: var(--color-fog);
+  animation: hpCap 0.5s ease;
+}
+@keyframes hpCap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hp-cap b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-paper);
+}
+.hp-line {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.hp-tabs {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+/* A thin mark with a finger-sized area around it */
+.hp-tab {
+  display: flex;
+  align-items: center;
+  width: 44px;
+  height: 24px;
+  padding: 0;
   border: 0;
   background: none;
-  font: inherit;
-  text-align: left;
-  color: var(--color-fog);
   cursor: pointer;
-  opacity: 0.72;
-  transition: opacity 200ms ease;
-}
-.hp-tab:hover,
-.hp-tab[aria-pressed="true"] {
-  opacity: 1;
 }
 .hp-tab:focus-visible {
   outline: 2px solid var(--accent-ink);
-  outline-offset: 6px;
+  outline-offset: 2px;
   border-radius: 6px;
 }
 .hp-track {
-  order: -1;
   display: block;
   width: 100%;
   height: 2px;
-  margin-bottom: 10px;
   border-radius: 2px;
   overflow: hidden;
   background: var(--color-graphite);
+  transition: background 200ms ease;
+}
+.hp-tab:hover .hp-track {
+  background: var(--color-fog);
 }
 .hp-fill {
   display: block;
@@ -346,21 +339,6 @@
 .hp:focus-within .hp-fill {
   animation-play-state: paused;
 }
-.hp-n {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--color-fog);
-}
-.hp-tab b {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-paper);
-}
-.hp-line {
-  font-size: 13px;
-  line-height: 1.45;
-}
 
 @media (max-width: 980px) {
   .hp {
@@ -370,16 +348,8 @@
   }
 }
 @media (max-width: 640px) {
-  .hp-tabs {
-    gap: 14px;
-  }
   .hp-line {
     font-size: 12.5px;
-  }
-  .hp-chip {
-    left: 10px;
-    bottom: 10px;
-    font-size: 10px;
   }
   .hp-stop {
     right: 10px;
@@ -397,10 +367,13 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hp-stack.is-live .hp-card {
-    animation: none;
+  .hp-card {
+    transition: none;
   }
   .hp-fill {
+    animation: none;
+  }
+  .hp-cap {
     animation: none;
   }
   .hp-play[data-state="loading"]::after {

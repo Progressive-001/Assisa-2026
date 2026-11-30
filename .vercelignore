@@ -1,0 +1,14 @@
+# What a deploy from this laptop (npx vercel deploy) must NOT upload. Deploys from GitHub don't use
+# this file. The other apps stay (the install reads every workspace); only their bulky outputs go.
+.claude
+Assisa-2026
+docs
+apps/staff-app/voice-eval
+apps/staff-app/dist
+apps/staff-app/.vercel/output
+**/node_modules
+**/.env*
+!**/.env.example
+apps/landing/dist
+apps/film/out
+apps/film/public/pictures

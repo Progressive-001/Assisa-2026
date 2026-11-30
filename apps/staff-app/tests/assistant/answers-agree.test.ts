@@ -68,7 +68,7 @@ describe('the whole conversation from the voice test', () => {
     // "Didn't go through": most likely a transfer that didn't reach the person, but did the money
     // leave? Checked, never written in as said.
     const story = say('So I made a transfer of 50,000 naira and it didn’t go through.')
-    expect(story).toContain('so far I have: ₦50,000')
+    expect(story).toContain('So far I have: ₦50,000')
     expect(story).toContain('Just to make sure I understand: the money left your account, but the person you sent it to hasn’t received it. Is that right?')
     expect(r.values.txnType?.value).toBe('Transfer')
     expect(r.values.complaintType).toMatchObject({ value: 'Transfer not received', source: 'ai-inferred' })

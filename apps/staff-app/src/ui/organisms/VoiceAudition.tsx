@@ -6,7 +6,7 @@ import { AUDITION_LINES, average, CANDIDATES, loadScores, MEASURES, resultsTable
 import { useStoreValue } from '../../features/voice/modelStatus'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { speakable } from '../../features/voice/speakable'
-import { styleFor } from '../../features/voice/tone'
+import { styleFor } from '../../features/voice/instructions'
 import { canUse, isResting, playSpeech, prepareSpeech, probeVoice, voiceState } from '../../features/voice/tts/cloudTts'
 import { stopPlayback } from '../../features/voice/tts/player'
 import { useScrollLock } from '../../lib/smoothScroll'

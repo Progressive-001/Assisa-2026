@@ -9,6 +9,7 @@ import { getVoiceSettings } from '../voice/settings'
 import { voiceState } from '../voice/tts/cloudTts'
 import { digitWords, redact } from './understand'
 import { guestHeaders } from '../guest/guest'
+import { bankPrivacyMode } from '../privacy/bankMode'
 
 export type Intent = 'answer' | 'correction' | 'add_detail' | 'story' | 'decline' | 'yes' | 'no' | 'other_service' | 'question' | 'smalltalk' | 'off_topic' | 'unclear'
 
@@ -30,10 +31,47 @@ export type Interpretation = {
 /** Phases where the customer says something free-form worth understanding. */
 const PHASES = new Set(['name', 'identity', 'story', 'ask', 'other', 'readback', 'correct'])
 
-/** Should this message go to the AI? */
+/** Should this message go to the AI? Not while the service is resting after a failure (below): her
+ *  own rules answer at once, without the wait. Never in Bank Privacy Mode (features/privacy/
+ *  bankMode.ts): there a customer's words are not sent to a model at all, redacted or not, and her
+ *  own rules do all the understanding (the server refuses it too: server/bankPrivacy.ts). */
 export function wantsAI(request: AssistedRequest) {
-  return getVoiceSettings().understand === 'ai' && voiceState.get().configured?.openai !== false && PHASES.has(request.phase)
+  return !bankPrivacyMode() && getVoiceSettings().understand === 'ai' && voiceState.get().configured?.openai !== false && PHASES.has(request.phase) && !understandingRests()
 }
+
+// ── When the service can't be reached ──
+// On a dead or slow connection every answer used to wait the full 11 seconds before Assisa's own
+// rules took over, again and again, for the whole conversation (audit, 25 Nov 2026). Now one failure
+// is enough: the service rests for a short while, and meanwhile her rules answer straight away, so
+// the conversation stays usable offline. When the rest is over it is tried again, with less
+// patience than the first time; if it fails again it rests for longer, and the first answer that
+// comes back puts everything as it was. A tablet that knows it is offline doesn't wait at all.
+
+/** How long an answer is waited for: the usual wait, and the shorter one after a failure. */
+export const UNDERSTAND_WAIT_MS = 11000
+export const UNDERSTAND_RETRY_WAIT_MS = 5000
+/** How long the service rests after each failure in a row: half a minute, then longer, five minutes at most. */
+export const UNDERSTAND_REST_MS = [30_000, 60_000, 120_000, 300_000]
+
+let failures = 0
+let restsUntil = 0
+
+/** The service failed a moment ago and is resting: Assisa's own rules read the message meanwhile. */
+export const understandingRests = (now = Date.now()) => now < restsUntil
+
+function rest() {
+  restsUntil = Date.now() + UNDERSTAND_REST_MS[Math.min(failures, UNDERSTAND_REST_MS.length - 1)]
+  failures++
+}
+
+/** An answer came back: the service is as it was (also for tests: nothing has failed). */
+export function understandingBack() {
+  failures = 0
+  restsUntil = 0
+}
+
+/** The browser says it has no connection (when it says so, it is right). */
+const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false
 
 /** Whether the AI is actually understanding, shown to staff, so a failure never goes unnoticed. */
 export type AIStatus = { state: 'unknown' | 'working' | 'practice' | 'failed'; detail?: string }
@@ -99,19 +137,33 @@ export function aiPayload(request: AssistedRequest, raw: string) {
 }
 
 export async function interpret(request: AssistedRequest, raw: string): Promise<Interpretation | undefined> {
+  // Bank Privacy Mode: nothing is sent. Her own rules read the message.
+  if (bankPrivacyMode()) return undefined
+  // Resting after a failure: nothing is sent and nothing is waited for.
+  if (understandingRests()) return undefined
+  if (offline()) {
+    rest()
+    setStatus({ state: 'failed', detail: 'no connection' })
+    return undefined
+  }
   const { context, text } = aiPayload(request, raw)
   try {
     const res = await fetch('/api/understand', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...guestHeaders() },
       body: JSON.stringify({ context, text }),
-      signal: AbortSignal.timeout(11000),
+      signal: AbortSignal.timeout(failures ? UNDERSTAND_RETRY_WAIT_MS : UNDERSTAND_WAIT_MS),
     })
     const data = (await res.json().catch(() => ({}))) as { ai?: unknown; mock?: boolean; status?: number; detail?: string; error?: string }
     if (!res.ok) {
+      // Refused or broken (a limit reached, no credit, the service down): asking again with the
+      // next answer would only fail again, so it rests too.
+      rest()
       setStatus({ state: 'failed', detail: `${data.status || res.status}: ${(data.detail || data.error || 'no answer').slice(0, 180)}` })
       return undefined
     }
+    // The server answered: the connection is fine.
+    understandingBack()
     if (data.mock) {
       setStatus({ state: 'practice' })
       return undefined
@@ -123,6 +175,7 @@ export async function interpret(request: AssistedRequest, raw: string): Promise<
     setStatus({ state: 'working' })
     return data.ai
   } catch {
+    rest()
     setStatus({ state: 'failed', detail: 'no reply in time (offline or slow)' })
     return undefined
   }

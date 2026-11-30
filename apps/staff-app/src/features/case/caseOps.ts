@@ -7,7 +7,7 @@ import { callName } from '../assistant/agent'
 import { lines as L } from '../language/lines'
 import { mergeAudit } from '../request/mergeAudit'
 import { addAudit, addMessages } from '../request/requestOps'
-import { unverifiedAtKiosk, urgentForStaff } from './caseRules'
+import { needsDesk, unverifiedAtKiosk, urgentForStaff } from './caseRules'
 import { maskNumbers, naira, outcomeLine } from './caseWords'
 
 /** Who does it, in the audit trail. */
@@ -73,16 +73,24 @@ export function applyCase(r: AssistedRequest, c: CaseFile, now = Date.now()): As
   if (c.outcome && !before?.outcome && c.state !== 'checking') {
     if (c.state === 'approval') next = addAudit(next, CASE_ACTOR, 'Prepared a refund for approval', naira(c.action?.amount ?? c.txn?.amount ?? 0))
     if (c.state === 'staff') next = addAudit(next, CASE_ACTOR, 'Handed to a staff member', c.reason ? maskNumbers(c.reason) : undefined)
-    // At the kiosk, before the ID check, she says nothing that is on the account. But "come to the
-    // desk" is only true when the work is still waiting for a person. When she has already dealt
-    // with it — a card blocked, a double charge reversed, both done here — sending the customer to a
-    // queue contradicts what she just did, and it is the exact thing this kiosk exists to avoid: the
-    // debt to the desk is the ID check, nothing more.
-    const done = !!c.action && (c.state === 'done' || c.outcome === 'card-blocked')
-    const atDesk = done ? L.caseSaySafeNow : urgentForStaff(c) ? L.caseSayAtDeskNow : L.caseSayAtDesk
-    next = addMessages(next, 'assistant', [unverifiedAtKiosk(r) ? atDesk({ to: toOf(r) }) : outcomeLine(c, toOf(r), now, L)])
+    // At the kiosk, before the ID check, she says nothing that is on the account: one closing line,
+    // with the ticket on the card. The desk only when the next step needs their ID (needsDesk);
+    // otherwise they may go, and she says how the bank will reach them, from what they gave.
+    next = addMessages(next, 'assistant', [unverifiedAtKiosk(r) ? kioskClosing(r, c) : outcomeLine(c, toOf(r), now, L)])
   }
   return next
+}
+
+/** Her one closing line at the kiosk, before the ID check. */
+export function kioskClosing(r: AssistedRequest, c: CaseFile): string {
+  const to = toOf(r)
+  if (needsDesk(c)) {
+    if (urgentForStaff(c)) return L.caseSayAtDeskNow({ to })
+    return c.action?.kind === 'block-card' && c.action.byAssisa ? L.caseSaySafeNow({ to }) : L.caseSayAtDesk({ to })
+  }
+  if (r.values.phone?.value?.trim()) return L.caseSayCanGoPhone({ to })
+  if (r.values.email?.value?.trim()) return L.caseSayCanGoEmail({ to })
+  return L.caseSayCanGoKeep({ to })
 }
 
 /** A decision made on the server (here, on another screen, or by a one-tap link): its case file,

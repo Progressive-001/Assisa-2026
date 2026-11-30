@@ -52,7 +52,7 @@ function caseFile(extra: Partial<CaseFile> = {}): CaseFile {
       { kind: 'account', state: 'done', fact: 'Account ••••6789, active', at: T0 + MIN },
       { kind: 'network', state: 'done', fact: 'NIBSS: not credited (response 91)', at: T0 + 2 * MIN },
     ],
-    txn: { id: 't1', amount: 250000, at: T0 - 60 * MIN, channel: 'transfer', to: 'ADA O.', toBank: 'Zenith Bank' },
+    txn: { id: 't1', amount: 250000, at: T0 - 60 * MIN, channel: 'transfer', to: 'ADA O.', toBank: 'Ember Pay' },
     action: { kind: 'refund', amount: 250000, byAssisa: false },
     startedAt: T0,
     ...extra,
@@ -180,7 +180,7 @@ describe('the request page', () => {
 
   it('pins the decision at the top, with the approval link once saved, and folds the record away', () => {
     const r = request(caseFile(), { chat: [{ id: 1, from: 'assistant', text: 'Hello', at: 1 }, { id: 2, from: 'customer', text: 'Hi', at: 2 }] })
-    const html = withStore({ requests: [r], saving: { state: 'saved', savedIds: new Set([r.id]), unsaved: 0, savedAt: 0 } }, createElement(RequestDetailScreen, { id: r.id }))
+    const html = withStore({ requests: [r], saving: { state: 'saved', savedIds: new Set([r.id]), confirmedIds: new Set(), unsaved: 0, savedAt: 0 } }, createElement(RequestDetailScreen, { id: r.id }))
     const bar = html.indexOf('class="db is-sticky')
     expect(bar).toBeGreaterThan(-1)
     expect(bar).toBeLessThan(html.indexOf('Assisa’s case'))

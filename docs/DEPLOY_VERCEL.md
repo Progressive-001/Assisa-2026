@@ -46,7 +46,12 @@ In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026
 | `STAFF_SESSION_SECRET` | 32+ random characters (`openssl rand -base64 48`) | Signs the session cookie. Keep it private; changing it signs everyone out (see the README for rotating it). |
 | `STATS_KEY` | any long random text | Opens the demo dashboard (who used it, and their feedback) at `/api/demo/stats?key=…`. Keep it private: anyone with it can read the feedback. |
 | `VITE_SITE_URL` | the site's address from step 1, ending in `/` | For the demo's "Exit" and "Back to the site" links. |
-| `GEMINI_API_KEY` | optional | Only if you use the Gemini voice. |
+| `GEMINI_API_KEY` | optional | Only if you use the Gemini voice. It is given to "Try the demo" visitors only: signed-in staff and the branch kiosk never get it. |
+| `GEMINI_STAFF_VOICE` | leave out, or `on` | Optional. `on` lets signed-in staff and the branch kiosk use the Gemini voice too. Only once the bank has agreed to Google's data terms. |
+| `BANK_PRIVACY` | leave out, `on` or `off` | Bank Privacy Mode: a signed-in session's listening, understanding and customer details never leave for an outside service (the staff app's README, "Bank Privacy Mode"). Left out: **on** once `STAFF_ACCOUNTS` is set, off without it. Set `off` only for a deployment with no real customers. |
+| `PRIVATE_REPLIES` | leave out or `off` | In Bank Privacy Mode, when her fixed lines don't cover what a customer said, a reply in her words is written from a de-identified sentence (no names, numbers, amounts or dates; field names and states only) and checked before it is voiced (the staff app's README). Left out: **on**. `off`: her fixed lines only. |
+| `GUEST_DEMO` | leave out, `on` or `off` | "Try the demo" (`/try`). Left out: **off** wherever Bank Privacy Mode is on (so setting `STAFF_ACCOUNTS` on a deployment switches its public demo off), on otherwise. `on` opens it again; only for an address no customer uses. |
+| `REQUEST_RETENTION_DAYS` | a number of days, e.g. `90` | Optional. How long a saved request is kept after the last thing recorded in its history; then it and its history are deleted. 90 if left out. For the bank to set. |
 | `RESEND_API_KEY` | your Resend key | Emails the contact forms (the site's pilot request and the demo's "Get started") and the demo's feedback. |
 | `CONTACT_TO` | the email address that receives them | Until a domain is verified in Resend, this must be the address the Resend account was created with. |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | from the Upstash database's **REST API** section | Keeps the demo's limits, usage counts and feedback through restarts. Connecting Upstash from Vercel's **Storage** tab adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` instead; either pair works. |
@@ -92,10 +97,28 @@ without the staff app's packages installed, and is about 5.5 MB. The staff app i
 loads the model, once, on a device that chooses private listening. If the kiosk ever needs a new export from the Whisper client, add it to the stand-in too,
 or the site build will fail to type-check.
 
+## Before a bank pilot: Bank Privacy Mode
+
+A deployment with `STAFF_ACCOUNTS` set is in Bank Privacy Mode unless `BANK_PRIVACY=off` (see the
+staff app's README, "Bank Privacy Mode"). It works from the first deploy. Three things to know first:
+
+1. **The on-device listening model: nothing to do.** A build from GitHub listens on the device: the
+   tablet downloads the pinned model (`Xenova/whisper-base.en`) from Hugging Face once, checks every
+   file, and keeps it; the WebAssembly it runs on is in the build. Only the model's files are fetched,
+   never anything of a customer's. Optional: `npm run listen:model` in `apps/staff-app` puts the same
+   files in `public/models` (git ignores it) and a laptop deploy (`vercel deploy`) serves them from the
+   bank's own deployment instead. Check in Voice settings on the tablet: "Private listening" should
+   say "Ready" (the first time takes as long as about 77 MB takes to download).
+2. **The recordings** in her new direction (`assisa-voice-v6`): `npm run voice:record -- --phrases`
+   against `npm run dev`, then commit `public/voice` (docs/VOICE_EVALUATION.md).
+3. **A test on the real tablet**: listening by voice in English, her one voice saying a phone number
+   is on the screen (never reading it), and what happens with no microphone. Spoken Pidgin isn't followed on the
+   device: Pidgin is typed or tapped there.
+
 ## Good to know
 
 - **Plan.** Vercel's free (Hobby) plan is for personal, non-commercial projects. It's fine for testing. Move to Pro before using it with prospects or clients.
 - **Demo limits.** With Upstash connected, the guest caps and the contact form's limit are counted there, so restarts don't reset them. Without it they live in the function's memory and reset whenever a new instance starts. The demo step counts are still in memory.
-- **Saved requests.** The staff console saves its requests, with a history of who changed what and when, in the same Upstash database (no extra settings). Without Upstash they live in the function's memory and are lost whenever a new instance starts, and the console says so under its menu ("Kept until the server restarts"; with Upstash: "Kept on the server"). They need a staff session (with staff accounts) or, without accounts, `STAFF_PASSCODE`: with neither, the deployment refuses them. Demo guests never see or change them.
+- **Saved requests.** The staff console saves its requests, with a history of who changed what and when, in the same Upstash database (no extra settings). Without Upstash they live in the function's memory and are lost whenever a new instance starts, and the console says so under its menu ("Kept until the server restarts"; with Upstash: "Kept on the server"). They need a staff session (with staff accounts) or, without accounts, `STAFF_PASSCODE`: with neither, the deployment refuses them. Demo guests never see or change them. A request and its history are deleted `REQUEST_RETENTION_DAYS` (90 unless set) after the last thing recorded in its history: Upstash drops them by itself when the time comes. Requests saved before this was added get their time the first time someone opens the console's request list after the update, and those last changed longer ago than the period are deleted then.
 - **A bank pilot with real customers** will likely run where the bank's rules require, not on this test setup. The code carries over.
 - **Logs.** The function logs timings and counts only, never what anyone said. See them under the project's **Logs** tab.

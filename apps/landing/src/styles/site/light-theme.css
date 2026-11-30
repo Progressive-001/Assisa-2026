@@ -28,11 +28,6 @@
 :root[data-theme="light"] .cust-mock {
   box-shadow: 0 0 0 1px var(--color-graphite);
 }
-/* The toast stays dark in light mode, so it stands out. */
-:root[data-theme="light"] .toast {
-  background: var(--color-paper);
-  color: #fff;
-}
 
 /* The theme switch in the header */
 .theme-toggle {

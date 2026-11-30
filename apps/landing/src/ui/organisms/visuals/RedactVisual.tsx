@@ -3,9 +3,9 @@
 
 export default function RedactVisual() {
   return (
-    <div className="rdx" role="img" aria-label="Example: a PIN and a BVN are removed from the customer's words before Assisa reads them, while the amount and date are recognised (synthetic data)">
+    <div className="rdx" role="img" aria-label="Example: a PIN and a BVN are removed from the customer's words before Assisa Agent reads them, while the amount and date are recognised (synthetic data)">
       <div className="rdx-top">
-        <span><i />Transcript · checked before Assisa reads it</span>
+        <span><i />Transcript · checked before Assisa Agent reads it</span>
         <em>Synthetic example</em>
       </div>
       <div className="rdx-body">
@@ -17,7 +17,7 @@ export default function RedactVisual() {
         </p>
       </div>
       <ul className="rdx-out">
-        <li><b>To Assisa</b><span>Only the redacted text</span></li>
+        <li><b>To Assisa Agent</b><span>Only the redacted text</span></li>
         <li><b>To the customer</b><span>A gentle warning: never share your PIN</span></li>
         <li><b>Identity checks</b><span>Your staff, your approved process</span></li>
       </ul>

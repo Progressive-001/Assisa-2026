@@ -12,7 +12,7 @@
 //   · Assisa's sound is off, so a screen is never held up waiting for a voice to finish. Every word she
 //     would say is on the screen, exactly as at the kiosk with its sound turned down.
 
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, forwardRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, forwardRef, type ReactNode } from 'react'
 import KioskB from '../../../../../staff-app/src/ui/screens/KioskB'
 import { setKiosk, setSelfPlaying } from '../../../../../staff-app/src/features/kiosk/kiosk'
 import { setGuest } from '../../../../../staff-app/src/features/guest/guest'
@@ -60,10 +60,19 @@ const KioskReal = forwardRef<KioskHandle, KioskRealProps>(function KioskReal({ o
     speak.current = converse
   }, [])
 
-  // The kiosk's own switches, before it mounts: it is the kiosk, in its guest demo, with the sound off.
-  useEffect(() => {
+  // Requests are refused from before the kiosk's own start-up work runs (a layout effect comes before
+  // every ordinary effect, the kiosk's included): the kiosk asks for the demo's list of forms as it
+  // mounts, and that first request used to leave the page before the refusal was in place.
+  useLayoutEffect(() => {
     realFetch = realFetch ?? window.fetch
     window.fetch = refused as typeof window.fetch
+    return () => {
+      window.fetch = realFetch as typeof window.fetch
+    }
+  }, [])
+
+  // The kiosk's own switches, before it mounts: it is the kiosk, in its guest demo, with the sound off.
+  useEffect(() => {
     // The kiosk's demo, playing itself: no microphone is opened, so a browser never asks this page's
     // visitor for permission. `setSelfPlaying` says so beside `setKiosk`: the screen leaves out what
     // only a person at the tablet could use (asking them to tap or talk), and the walkthrough answers
@@ -75,7 +84,6 @@ const KioskReal = forwardRef<KioskHandle, KioskRealProps>(function KioskReal({ o
     // "listening is getting ready" line while a download that can't happen is attempted.
     setVoiceSettings({ sound: false, listen: 'browser' })
     return () => {
-      window.fetch = realFetch as typeof window.fetch
       setKiosk(false)
       setSelfPlaying(false)
       setGuest(false)
@@ -100,7 +108,7 @@ const KioskReal = forwardRef<KioskHandle, KioskRealProps>(function KioskReal({ o
     <div ref={box} className="sk-scope">
       <DemoStore key={visit} onChange={changed} onReady={ready}>
         <KioskB
-          demo={{ onGetStarted: () => onDone?.() }}
+          demo={{ onGetStarted: () => onDone?.(), selfPlaying: true }}
           onNext={() => setVisit((n) => n + 1)}
           onLeave={() => setVisit((n) => n + 1)}
         />

@@ -20,10 +20,10 @@ describe('transfer not received', () => {
     expect(kinds(c)).toEqual(['account', 'statement', 'network', 'ticket'])
     expect(c.checks.every((k) => k.state === 'done')).toBe(true)
     expect(factOf(c, 'account')).toMatch(/^Account ••••6789 · KEHINDE OGUNDEYI · card ••••\d{4}$/)
-    expect(factOf(c, 'statement')).toMatch(/^₦250,000 transfer to OGUNDEYI T\. \(GTBank\), yesterday \d{1,2}:\d{2} (am|pm)$/)
+    expect(factOf(c, 'statement')).toMatch(/^₦250,000 transfer to OGUNDEYI T\. \(Lagoon Bank\), yesterday \d{1,2}:\d{2} (am|pm)$/)
     expect(factOf(c, 'network')).toBe('NIBSS: not credited (response 91), not reversed')
     expect(c).toMatchObject({ outcome: 'refund-ready', state: 'approval', action: { kind: 'refund', amount: 250000, byAssisa: false }, due: NOW + POLICY.hours.refund * HOUR })
-    expect(c.txn).toMatchObject({ amount: 250000, channel: 'Mobile app', to: 'OGUNDEYI T.', toBank: 'GTBank', network: 'failed' })
+    expect(c.txn).toMatchObject({ amount: 250000, channel: 'Mobile app', to: 'OGUNDEYI T.', toBank: 'Lagoon Bank', network: 'failed' })
     expect(c.txn?.sessionId).toMatch(/^\d{30}$/)
     expect(c.ticket).toMatch(/^CMP-SBX-\d{6}$/)
     expect(c.doneAt).toBeUndefined()
@@ -31,9 +31,9 @@ describe('transfer not received', () => {
 
   it('credited: the other bank has it, with the session ID for the customer’s person', async () => {
     const c = await final(complaint(TRANSFER), { demo: 'credited' })
-    expect(c).toMatchObject({ outcome: 'went-through', state: 'done', doneAt: NOW, txn: { network: 'credited', toBank: 'GTBank' } })
+    expect(c).toMatchObject({ outcome: 'went-through', state: 'done', doneAt: NOW, txn: { network: 'credited', toBank: 'Lagoon Bank' } })
     expect(c.txn?.sessionId).toMatch(/^\d{30}$/)
-    expect(factOf(c, 'network')).toContain('GTBank received it (response 00)')
+    expect(factOf(c, 'network')).toContain('Lagoon Bank received it (response 00)')
     expect(c.action).toBeUndefined()
   })
 
@@ -47,16 +47,16 @@ describe('transfer not received', () => {
     const c = await final(complaint(TRANSFER), { demo: 'no-answer' })
     // One question to the payment network, and no second step: no dispute is raised.
     expect(kinds(c)).toEqual(['account', 'statement', 'network', 'ticket'])
-    expect(c.checks[2]).toMatchObject({ state: 'problem', fact: 'NIBSS: no clear answer from GTBank (status 09)' })
+    expect(c.checks[2]).toMatchObject({ state: 'problem', fact: 'NIBSS: no clear answer from Lagoon Bank (status 09)' })
     expect(c).toMatchObject({ outcome: 'with-staff', state: 'staff', doneAt: NOW })
-    expect(c.reason).toBe('NIBSS gave no clear answer from GTBank: Assisa suggests a dispute through NIBSS, for a staff member to raise')
+    expect(c.reason).toBe('NIBSS gave no clear answer from Lagoon Bank: Assisa suggests a dispute through NIBSS, for a staff member to raise')
     expect(c.action).toBeUndefined()
   })
 
   it('no clear answer, acting: Assisa raises a dispute with the other bank, answered within the bank’s time', async () => {
     const c = await final(complaint(TRANSFER), { demo: 'no-answer', policy: ACT })
     expect(kinds(c)).toEqual(['account', 'statement', 'network', 'network', 'ticket'])
-    expect(c.checks[2]).toMatchObject({ state: 'problem', fact: 'NIBSS: no clear answer from GTBank (status 09)' })
+    expect(c.checks[2]).toMatchObject({ state: 'problem', fact: 'NIBSS: no clear answer from Lagoon Bank (status 09)' })
     expect(c).toMatchObject({ outcome: 'dispute-raised', state: 'done', action: { kind: 'dispute', byAssisa: true }, due: NOW + POLICY.hours.dispute * HOUR })
     expect(c.action?.ref).toMatch(/^DSP-SBX-\d{6}$/)
   })
@@ -98,8 +98,8 @@ describe('debited twice', () => {
     const r = complaint(TWICE)
     const c = await final(r, { policy: ACT })
     expect(kinds(c)).toEqual(['account', 'statement', 'duplicate', 'refund', 'ticket'])
-    expect(factOf(c, 'duplicate')).toMatch(/^Two ₦18,500 card payments to SHOPRITE POLO PARK ENUGU, [1-3] min apart; the shop settled one$/)
-    expect(factOf(c, 'statement')).toMatch(/^₦18,500 card payment at SHOPRITE POLO PARK ENUGU, Mon 9 Nov, /)
+    expect(factOf(c, 'duplicate')).toMatch(/^Two ₦18,500 card payments to GOODLIFE MART POLO PARK ENUGU, [1-3] min apart; the shop settled one$/)
+    expect(factOf(c, 'statement')).toMatch(/^₦18,500 card payment at GOODLIFE MART POLO PARK ENUGU, Mon 9 Nov, /)
     expect(c).toMatchObject({ outcome: 'refunded', state: 'done', doneAt: NOW, action: { kind: 'reverse-duplicate', amount: 18500, byAssisa: true, at: NOW } })
     expect(c.action?.ref).toMatch(/^RFD-SBX-\d{6}$/)
     expect(factOf(c, 'refund')).toBe(`₦18,500 reversed to the account · ${c.action?.ref}`)
@@ -117,7 +117,7 @@ describe('debited twice', () => {
     expect(c.outcome).toBe('refund-ready')
   })
 
-  const pay = (id: string, when: number): Txn => ({ id, amount: 7200, direction: 'debit', at: when, channel: 'POS terminal', type: 'Card payment', to: 'SPAR IKEJA' })
+  const pay = (id: string, when: number): Txn => ({ id, amount: 7200, direction: 'debit', at: when, channel: 'POS terminal', type: 'Card payment', to: 'MAMA TEE PROVISIONS IKEJA' })
 
   it('only one debit on the statement: not found, with staff', async () => {
     const c = await final(complaint({ ...TWICE, amount: '7200', txnDate: '2026-11-10' }), { bank: fixedBank([pay('A', at(10, 12))]) })
@@ -199,7 +199,7 @@ describe('when it can’t be found or the bank doesn’t answer', () => {
   })
 
   it('finds the debit a day either side of the date given, the nearest first', async () => {
-    const line = (id: string, day: number): Txn => ({ id, amount: 12500, direction: 'debit', at: at(day, 10), channel: 'Mobile app', type: 'Transfer', to: 'OKORO C.', toBank: 'Opay', sessionId: '1'.repeat(30) })
+    const line = (id: string, day: number): Txn => ({ id, amount: 12500, direction: 'debit', at: at(day, 10), channel: 'Mobile app', type: 'Transfer', to: 'OKORO C.', toBank: 'Ember Pay', sessionId: '1'.repeat(30) })
     const r = complaint({ ...TRANSFER, amount: '12500', txnDate: '2026-11-08' })
     expect((await final(r, { bank: fixedBank([line('near', 9), line('far', 6)]) })).txn?.id).toBe('near')
     expect((await final(r, { bank: fixedBank([line('same', 8), line('near', 9)]) })).txn?.id).toBe('same')

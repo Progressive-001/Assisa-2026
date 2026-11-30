@@ -33,6 +33,9 @@ export type SaveStatus = {
   storage?: Storage
   /** The requests already on the server. */
   savedIds: ReadonlySet<string>
+  /** Those the server has in the version the customer confirmed: only then does the kiosk tell a
+   *  customer the staff have their form (features/kiosk/sent.ts). */
+  confirmedIds: ReadonlySet<string>
   /** Requests with changes not saved yet. */
   unsaved: number
   /** When the last save finished, to refresh what is shown from the server. */
@@ -76,6 +79,10 @@ export type Store = {
   /** Staff filled in what the assistant was asking; carry on. */
   resume: (id: string) => void
   discard: (id: string) => void
+  /** A manager deletes a request for good, with every detail of its customer (a customer asked for
+   *  their data to be deleted). On the server first; then it leaves this screen. Nothing when done;
+   *  otherwise why not, in words. */
+  erase: (id: string) => Promise<string | undefined>
   remaining: number
   saving: SaveStatus
   /** Try saving again now (and again what the server refused). */
@@ -83,6 +90,11 @@ export type Store = {
   /** Read the saved requests again, for what others saved meanwhile (the kiosk's forms). Changes
    *  not saved yet on this screen are kept. True when the server answered. */
   refresh: () => Promise<boolean>
+  /** Older requests than the ones loaded: whether the server has more, and whether they are on
+   *  their way. The list comes a page at a time, newest first. */
+  older: { more: boolean; loading: boolean }
+  /** Load the next page of older requests, and keep it on screen with the rest. */
+  showOlder: () => Promise<void>
   /** "Take this one": a kiosk form for "Anyone available" becomes the signed-in staff member's. */
   take: (id: string) => void
   /** "On duty" (true) or "On a break" (false): whether the kiosk offers this staff member to its

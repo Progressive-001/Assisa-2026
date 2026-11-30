@@ -5,6 +5,8 @@ import { decoderFor, type Codec } from '../codecs'
 import { guestHeaders } from '../../guest/guest'
 import { clipId, VOICE_VERSION, voiceVersion } from './clipId'
 import { shippedClip } from './shipped'
+import { bankFromStatus, setBankConnected } from '../../bank/connected'
+import { privacyFromStatus, setServerPrivacy } from '../../privacy/bankMode'
 
 // Assisa's voice, from a cloud speech service, through the app's own /api/tts endpoint (the API keys
 // never reach the browser). Two providers:
@@ -86,6 +88,10 @@ export function probeVoice(): Promise<void> {
     .then((r) => (r.ok ? r.json() : null) as Promise<{ mock?: boolean; openai?: { configured?: boolean }; gemini?: { configured?: boolean; available?: number } } | null>)
     .catch(() => null)
     .then((d) => {
+      // The same answer says whether a real bank's systems are connected (none is unless it says so).
+      setBankConnected(bankFromStatus(d))
+      // And whether this deployment is in Bank Privacy Mode (features/privacy/bankMode.ts).
+      setServerPrivacy(privacyFromStatus(d))
       const gemini = !!d?.gemini?.configured
       patch({
         configured: { openai: !!d?.openai?.configured, gemini },
@@ -180,7 +186,7 @@ function notePace(pace: number, sent: Codec) {
 
 // ── Fetching one message's audio ──
 
-async function fill(clip: Clip, id: string, provider: Provider, text: string, style: string, voice: string, keep: boolean, pronounce: string, language: string) {
+async function fill(clip: Clip, id: string, provider: Provider, text: string, style: string, voice: string, keep: boolean, pronounce: string, language: string, generated: readonly { text: string; token: string }[] = []) {
   const wake = () => clip.wake.forEach((w) => w())
   try {
     if (keep) {
@@ -204,9 +210,9 @@ async function fill(clip: Clip, id: string, provider: Provider, text: string, st
     // A line with nothing personal in it is fetched by its address, so the CDN nearest the customer
     // can keep it: the next visitor gets it at once, and it costs nothing again.
     const res =
-      keep && !pronounce && !/[\d@]/.test(text)
+      keep && !generated.length && !pronounce && !/[\d@]/.test(text)
         ? await fetch(`/api/tts?${new URLSearchParams({ provider, text, style, voice, codec, v: voiceVersion(language), ...(language ? { language } : {}) })}`, { headers: guestHeaders() })
-        : await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders() }, body: JSON.stringify({ provider, text, style, voice, pronounce, codec, ...(language ? { language } : {}) }) })
+        : await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders() }, body: JSON.stringify({ provider, text, style, voice, pronounce, codec, ...(language ? { language } : {}), ...(generated.length ? { generated } : {}) }) })
     if (!res.ok || !res.body) {
       if (res.status === 429) {
         const why = (await res.json().catch(() => ({}))) as { detail?: string; error?: string }
@@ -252,13 +258,15 @@ async function fill(clip: Clip, id: string, provider: Provider, text: string, st
 /** Start getting a message's audio (safe to call again: it is shared). `keep`: no personal details, may be saved.
  *  `pronounce`: how to say the names in it (Nigerian names, see language/nigerian.ts).
  *  `language`: 'pcm' for a line in Nigerian Pidgin (said with a Pidgin accent); empty for English. */
-export function prepareSpeech(provider: Provider, text: string, style: string, voice: string, keep: boolean, pronounce = '', language = ''): Clip {
+/** `generated`: signed replies in the line (Bank Privacy Mode's conversation path), sent for the
+ *  server to check; such a line is never kept. */
+export function prepareSpeech(provider: Provider, text: string, style: string, voice: string, keep: boolean, pronounce = '', language = '', generated: readonly { text: string; token: string }[] = []): Clip {
   const id = clipId(provider, voice, style, pronounce, language, text)
   let clip = clips.get(id)
   if (!clip) {
     clip = { chunks: [], done: false, failed: false, wake: new Set() }
     clips.set(id, clip)
-    void fill(clip, id, provider, text, style, voice, keep, pronounce, language)
+    void fill(clip, id, provider, text, style, voice, keep && !generated.length, pronounce, language, generated)
   }
   return clip
 }

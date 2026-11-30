@@ -203,10 +203,15 @@ export function DemoStore({ children, onChange, onReady }: {
       readBack: noop,
       resume: noop,
       discard: noop,
+      // Nothing of the demo is saved, so there is nothing to delete on a server.
+      erase: () => Promise.resolve(undefined),
       remaining: 0,
-      saving: { state: 'off', savedIds: new Set(), unsaved: 0, savedAt: 0 },
+      saving: { state: 'off', savedIds: new Set(), confirmedIds: new Set(), unsaved: 0, savedAt: 0 },
       retrySave: noop,
       refresh: () => Promise.resolve(false),
+      // The demo holds one request at a time: there are no older ones to load.
+      older: { more: false, loading: false },
+      showOlder: () => Promise.resolve(),
       take: noop,
       duty: true,
       setDuty: noop,

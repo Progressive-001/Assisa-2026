@@ -128,7 +128,10 @@ export type NoticeChoice = 'voice-or-text' | 'text-touch' | 'staff-assisted'
 
 export type Handoff = 'sandbox' | 'print'
 
-export type AuditEvent = { at: number; actor: string; action: string; detail?: string }
+/** One line of a request's audit trail. `by` and `saved` are written by the server when the line is
+ *  saved: who was signed in on the screen it came from ("Kiosk" for the kiosk's tablet), and when
+ *  the server received it. A screen can't set or change them. */
+export type AuditEvent = { at: number; actor: string; action: string; detail?: string; by?: string; saved?: number }
 
 /**
  * The conversation, start to finish:
@@ -143,6 +146,8 @@ export type Phase = 'greet' | 'name' | 'identity' | 'other' | 'story' | 'ask' | 
 export type Asking = { key: string; mode: 'ask' | 'check'; tries?: number; fix?: boolean; /** Asked because the customer cut in to correct it: go back to the story afterwards. */ resume?: 'story' | 'name'
   /** The customer said they're not sure; the options were offered once. */
   unsure?: boolean
+  /** Checking a guess: they said they don't know, but suggested this answer. */
+  guess?: boolean
   /** Put in the typing box for the customer to correct (after listening missed their name twice). */
   prefill?: string
   /** How many times the customer has said the value read back to them was wrong. */

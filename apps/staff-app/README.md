@@ -102,8 +102,10 @@ answers, and the value must really be in what the customer said (or, for a spell
 what she had): an invented amount, name or number is refused. Assisa still writes every reply.
 If the AI is unsure, switched off, offline, out of credit or slow (8 s), her own rules (below) do
 the understanding, as before. The customer's message shows at once, with Assisa "typing" while the
-AI reads it. The text is redacted in the browser before it is sent; requests use `store: false`;
-the server logs only timings and token counts (`server/understand.ts`, `/api/understand`). Cost:
+AI reads it. Private details are removed in the browser before the text is sent, and again on the
+server before it goes to the model (below, "Privacy and evidence safeguards"); requests use
+`store: false`; the server logs only timings and token counts (`server/understand.ts`,
+`/api/understand`). Cost:
 roughly 1 to 4 US cents a conversation with `gpt-5.4-mini` (less with `gpt-5.4-nano`).
 
 ### The assistant's own rules (free, on the laptop)
@@ -120,7 +122,7 @@ Set in **Voice settings** (chat header), remembered on the laptop.
 
 | | Default | Alternatives |
 |---|---|---|
-| **Speaking** | **OpenAI voice** (`gpt-realtime-2.1-mini`, through OpenAI's Realtime API; `server/realtimeSpeech.ts`): told that every message is a line to read aloud word for word, not a conversation to join. If it can't start, the older `gpt-4o-mini-tts` says the line instead, until OpenAI shuts it down on 6 January 2027. Each message gets a delivery note from its content (`features/voice/tone.ts`: sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks), plus a standing direction: an experienced customer-care officer talking face to face across the counter, relaxed and kind, with a smile in the voice, natural breaths and pauses, slowing a little for amounts, dates and numbers, in warm Nigerian English. Assisa's lines are written to be spoken: short, with contractions and natural acknowledgements ("Okay", "Alright", "Sorry about that"). Voice "marin" by default (OpenAI's recommended best quality). Paid per use, roughly a few US cents a conversation. | **Google Gemini voice**: warm and expressive, but its free tier allows only a few messages a day; the server works through four Gemini models as allowances run out. |
+| **Speaking** | **OpenAI voice** (`gpt-realtime-2.1-mini`, through OpenAI's Realtime API; `server/realtimeSpeech.ts`): told that every message is a line to read aloud word for word, not a conversation to join. If it can't start, the older `gpt-4o-mini-tts` says the line instead, until OpenAI shuts it down on 6 January 2027. Every speaking instruction is in one file, `features/voice/instructions.ts` (bump `VOICE_VERSION` in `tts/clipId.ts` when it changes). Each message gets a delivery note from its content (sympathetic for problems, welcoming for greetings, reassuring for good news, attentive for checks), plus a standing direction: an experienced customer-care officer talking face to face across the counter, relaxed and kind, with a smile in the voice, natural breaths and pauses, slowing a little for amounts, dates and numbers, in warm Nigerian English. Assisa's lines are written to be spoken: short, with contractions and natural acknowledgements ("Okay", "Alright", "Sorry about that"). Voice "marin" by default (OpenAI's recommended best quality). Paid per use, roughly a few US cents a conversation. | **Google Gemini voice**: warm and expressive, but its free tier allows only a few messages a day; the server works through four Gemini models as allowances run out. |
 | **Listening** | **OpenAI listening** (`gpt-transcribe`): records one answer (stops when the customer pauses), sends it as a short WAV with hints for local words (naira, POS, BVN, Ikoyi…). About half a US cent a minute. | **Browser listening** (free; audio goes to Google or Microsoft), **private listening** with Whisper (on the laptop, slower). |
 
 **Every line is said.** Reading aloud is the product: a customer who can't read the screen hears
@@ -202,6 +204,16 @@ the dev and preview servers; they never reach the browser. OpenAI doesn't train 
 default (it keeps it up to 30 days for abuse checks). `OPENAI_SPEECH=speech` makes Assisa speak with
 the older `gpt-4o-mini-tts` instead of the realtime model; it stops working when OpenAI shuts that
 model down on 6 January 2027.
+
+**The Gemini voice is for the demo only** (`GEMINI_STAFF_VOICE`). It runs on Google's free
+allowance, and what Google may do with the text sent on that allowance isn't confirmed. So a
+signed-in session's lines (staff, the branch kiosk, the passcode, the console on this machine) are
+never sent to Gemini: if one asks for it, OpenAI says the line instead, and with staff accounts the
+console doesn't offer the Gemini voice to whoever is signed in. "Try the demo" visitors, whose
+details are made up, get it as before, and practice mode sends nothing anywhere. Set
+`GEMINI_STAFF_VOICE=on` only once the bank has agreed to Google's terms (or the key is on a paid
+plan with a data agreement); anything else, or leaving it out, keeps it off. Tests:
+`tests/server/geminiVoice.test.ts`.
 
 **Assisa's voice (OpenAI).** One place: `server/voiceProfile.ts` holds the voices and Assisa's
 speaking profile (the realtime model and its voices are in `server/realtimeSpeech.ts`) (warm, calm Nigerian English, never exaggerated; a measured pace; names,
@@ -360,19 +372,78 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
 
 | Call | What it does |
 |---|---|
-| `GET /api/requests` | The requests you may see (your branch's; a manager's: every branch's), newest first, and where they are kept (`storage`: `shared` or `memory`). |
+| `GET /api/requests?limit&from` | The requests you may see (your branch's; a manager's: every branch's), newest first, a page at a time (200, or `limit` up to 500), and where they are kept (`storage`: `shared` or `memory`). `next`, when there is one, is where the page after starts: send it back as `from`. |
 | `POST /api/requests` `{ request }` | Save a new request (201). The same ID twice: 409. |
 | `GET /api/requests/:id` | One request. Another branch's is "not found". |
-| `PATCH /api/requests/:id` `{ change }` | Save only the parts that changed; `null` clears an optional one. |
+| `PATCH /api/requests/:id` `{ change, was? }` | Save only the parts that changed; `null` clears an optional one. `was`: for each part, the mark of what the screen thought the server had; a part changed on another screen meanwhile answers 409 `{ stale, fields, request }` and saves nothing (the console merges and sends again). |
+| `POST /api/requests/:id/identity` `{ state }` | Record the ID check (`verified`, `not-verified` or `unavailable`) as the signed-in staff member. The server writes the result, its reference, who and when. |
 | `DELETE /api/requests/:id` | Discard a draft. Its history stays. |
-| `GET /api/requests/:id/audit` | Its history: `{ at, requestId, branch, actor: { id, name }, action, fields?, status? }`, oldest first. |
+| `GET /api/requests/:id/export` | A manager at the request's branch: one readable JSON document with everything held on the request (the request as stored, and its history), as a file to save. |
+| `POST /api/requests/:id/erase` | A manager at the request's branch: the request is deleted, with every detail of the customer in it. Its history stays. |
+| `GET /api/requests/:id/audit` | Its history: `{ at, requestId, branch, actor: { id, name }, action, fields?, status?, rev?, kiosk? }`, oldest first. |
+
+- **What only the server writes.** A screen can't set these, whatever it sends: the case file; the
+  revision (`rev`); who made the request (`makers`: whoever started it, recorded its ID check or
+  changed its details; none of them may approve its refund); "from the kiosk" (`channel`, `kiosk`:
+  only a form started by the kiosk's own session); the ID check's result, reference, who and when;
+  the name on each audit line (whoever is signed in), with who saved it and when. A status only moves
+  forward, so nothing that was sent or printed goes back to a draft or is discarded, and a saved
+  audit line is never changed or dropped.
+- **No lost updates.** Each save is written only if the request is still at the revision it was
+  made from (in Upstash, one script: `assisa:requests:<id>:rev`); otherwise it is redone on top of
+  what was saved meanwhile. "This case is being decided" is a lock in Upstash (`assisa:lock:…`), so
+  every copy of the server sees it; in memory without Upstash.
+- **No bank system connected.** No real bank system is wired in yet. A signed-in staff member's
+  request is then never looked into, and its refund never approved, with the pretend bank: both are
+  refused, and `GET /api/voice/status` leaves out `bank: { connected: true }`. The pretend bank is
+  only for "Try the demo" (guests, nothing stored) and practice mode (`VOICE_MOCK=1`).
+- **The kiosk's tablet** signs in to a limited session: it can start a form and save, read and look
+  into the form it started (for two hours at most), and nothing else. It never lists or opens the
+  branch's requests, approves, declines, or changes the bank's forms.
 
 - **Where they are kept.** In Upstash Redis when it is connected (the same settings as the demo's
   limits: see `.env.example` and `docs/DEPLOY_VERCEL.md`): `assisa:requests:<id>` (the request, as
   JSON), `assisa:requests:index` (a sorted set by when each was started) and `assisa:requests:<id>:audit` (the history, a list that is only ever
   appended to). A request and its history line are written in one transaction. Without Upstash
   (a laptop, tests) they are kept in the server's memory, and the console says so ("Kept until the
-  server restarts"). Nothing expires on its own yet: the retention period is for the bank to set.
+  server restarts").
+- **A branch's list is its own.** Each branch has its own index (`assisa:requests:branch:<branch>`,
+  a sorted set by when each request was started), so its staff reach every one of their requests,
+  however many newer ones other branches have (the list used to be the newest 500 of every branch,
+  filtered after). It comes a page at a time, newest first; the page after starts at a mark the
+  server gives (`next`), so a request started while someone pages through is never shown twice and
+  none is passed over. The Requests screen works on what is loaded (views, counts, search), and
+  "Show older requests" under the rows brings the next page. Requests saved before branches had
+  their own index are put into one the first time a list is read. Tests:
+  `tests/server/requestList.test.ts`, `tests/request/olderRequests.test.ts`.
+- **How long they are kept** (`REQUEST_RETENTION_DAYS`, 90 days unless set; whole days, 1 to 3650;
+  there is no "for ever"). A request, its revision and its history are deleted that many days after
+  the last thing recorded in its history (a save, an ID check, a decision), so a complaint still
+  being worked on never disappears from under staff, and a finished one doesn't linger. Every save
+  puts that time on all three keys in the same step (`PEXPIREAT`), so Upstash drops them by itself
+  when it comes, whether or not anyone opens the console; in memory the same times are kept and
+  acted on. A discarded draft's history stays one more period, as the record that it was discarded,
+  then goes too. `sweep` (run now and then as the request list is opened, once an hour at most
+  across every copy of the server) takes the IDs of requests that have gone out of the index, so no
+  list keeps a dangling entry, and on its first run puts a time on every request saved before there
+  was a period: one last changed longer ago than the period is deleted there and then. A period made
+  shorter applies to what is stored at the next sweep; one made longer applies to requests saved
+  from then on. 90 days is a starting point for the bank to change: long enough for a complaint to
+  be settled, disputed and looked at again, short enough that Assisa never becomes where customers'
+  details pile up (the bank's own complaints system keeps the record it must). Tests:
+  `tests/server/retention.test.ts`.
+- **A person's right to their data.** A customer may ask what the bank holds on them, and ask for it
+  to be deleted. On a request's page a manager at that request's branch has two small controls: a
+  copy of everything held (it downloads as `assisa-request-<id>.json`: the form's details, the
+  conversation, the checks, Assisa's case, the audit trail and the history, with how long it is
+  kept), and delete, which asks first and says what goes. Deleting removes the request from storage
+  for good (and from every list); what is left is its history, with one more line: who deleted it
+  and when, never what was in it. That history goes too, one retention period later. A copy taken
+  is a line in the history as well. Only a manager, only for their own branch's requests (a manager
+  may read another branch's, but not take a copy away or delete it), never the kiosk; a request
+  with a refund waiting for a decision is decided first. Code: `server/requests.ts`,
+  `ui/molecules/CustomerData.tsx`. Tests: `tests/server/dataRights.test.ts`,
+  `tests/request/customerData.test.ts`.
 - **The history names, never values.** Each line says when, which staff member's console saved it,
   what happened (started, changed, discarded) and the NAMES of what changed (`values.amount`,
   `chat`…), with the status before and after. Never what a detail was changed to.
@@ -397,11 +468,147 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
   `features/request/saved.ts` (the console's side), `ui/organisms/RequestHistory.tsx`,
   `ui/molecules/SaveState.tsx`. Tests: `tests/server/requests.test.ts`, `tests/request/saved.test.ts`.
 
+## Bank Privacy Mode
+
+In a bank, what a customer says and gives must not leave the device and this server for an outside
+service. Bank Privacy Mode is that rule, kept by the **server** (`server/bankPrivacy.ts`), so a
+changed or out-of-date browser can't go round it. It applies to signed-in sessions: staff, the branch
+kiosk, the passcode, the console on this machine. "Try the demo" visitors, whose details are made up,
+are never in it.
+
+| Setting | Values | Left out |
+|---|---|---|
+| `BANK_PRIVACY` | `on`, `off` | **On** wherever staff accounts are set up (`STAFF_ACCOUNTS`: a bank's own deployment). Off otherwise (a laptop, the public demo site). |
+| `GUEST_DEMO` | `on`, `off` | **Off** wherever Bank Privacy Mode is on; on otherwise. "Try the demo" (`/try`) and its outside services. |
+
+**Who is a guest.** Being a guest is only something a browser says about itself (a header). So:
+
+- a request with a valid staff session, or the right passcode, is never a guest's, whatever it says;
+- where Bank Privacy Mode is on, the demo is switched off unless `GUEST_DEMO=on`: a request that calls
+  itself a guest is refused at every outside service (speaking, listening, understanding, reading a
+  visitor's form), and `/try` opens the sign-in instead. Turn it on only for an address no customer
+  uses: with it on, a changed browser on the bank's tablet could call itself a guest.
+
+**Listening stays on the device.** `/api/stt` refuses a signed-in session's recording without
+reading it, so nothing can be passed on to a speech service. The browser listens with Whisper, on the
+tablet (`features/voice/stt/whisper.worker.ts`), and never with OpenAI or the browser's own speech
+service (in Chrome that one sends the recording to Google). Until the server has said whether the
+mode is on, a signed-in browser sends nothing on a guess.
+
+- **The model reaches every deployment by itself.** The tablet looks for it on this app's own server
+  first (`/models/`), and otherwise downloads it once from Hugging Face (`Xenova/whisper-base.en`)
+  and keeps it in the browser's cache (`features/voice/stt/listeningModel.ts`). That download is the
+  model's published files only: no audio and no words go with it. Every file is pinned by size and
+  SHA-256 (`features/voice/stt/listening-model.json`); a file that doesn't match, from wherever it
+  came, is never used. The WebAssembly it runs on is always in the build (`server/listeningRuntime.ts`
+  copies it into `dist/models/ort/`), so nothing is fetched from a public code CDN. In a Vercel build
+  the listening thread may reach only this app and Hugging Face (`scripts/listening-policy.mjs`, sent
+  as that thread's Content-Security-Policy). Putting the model on our own server is optional:
+  `npm run listen:model` in `apps/staff-app` (it fetches the same pinned files into `public/models`,
+  which git ignores, checks each one, and copies the WebAssembly; `-- --list` only lists them;
+  `-- --gpu` adds the larger form for tablets with a usable graphics card, which is used only from our
+  own server). The pages must be served with the two cross-origin isolation headers in
+  `vite.config.ts` (already set for Vercel).
+- **If it can't be had, nothing breaks, and nothing goes to the cloud.** Every file is checked before
+  the model starts. If one can't be had (offline on the first visit) or doesn't match its pin, still loading, can't run on the tablet, or takes too long twice running (20 seconds plus
+  four times the answer's length), nothing listens: Assisa says once, aloud, "I can't hear you just
+  now. Please type your answer below", the turn line says the microphone is off, and the customer
+  types or taps. When the model becomes ready she listens again by herself; a tap on the microphone
+  tries again. Voice settings shows the state to staff.
+- **English only, and less sure of Nigerian names.** The model that fits on a tablet is small
+  (`whisper-base.en`). It hears Nigerian English less well than the cloud service did, and it does
+  not follow Nigerian Pidgin (`features/voice/stt/onDevice.ts`). So in Pidgin, in this mode, the
+  kiosk starts the conversation by typing and tapping, and no microphone is offered. Assisa still
+  speaks Pidgin and understands typed Pidgin.
+
+**Understanding stays on the device.** The understanding model is off in this mode: `/api/understand`
+refuses a signed-in session without reading what was sent, so no sentence reaches a model, redacted
+or not, and the browser doesn't ask (`wantsAI`). Assisa's own rules (`features/assistant/`) read
+every answer: amounts, dates, channels, names, corrections, "I don't have one", and several of them
+from one sentence ("My name is …, I transferred two million naira yesterday through the app …").
+A name is kept whole and exactly as said; one she can't be sure of is shown and she asks for it
+spelled or typed. Staff see each detail as Captured, Needs confirmation, Confirmed, Corrected or
+Missing (never a percentage).
+
+**When her rules can't answer, a reply in her words, from a de-identified sentence.** For a question,
+a worry, "what happens next?", small talk, or a box on an uploaded form the customer doesn't
+understand, the browser asks `/api/converse` (`features/assistant/converse.ts`, `server/converse.ts`):
+
+- only the customer's sentence with every personal value replaced by a placeholder ([NAME], [PHONE],
+  [EMAIL], [ADDRESS], [ACCOUNT], [REFERENCE], [AMOUNT], [DATE], [NUMBER], [DETAIL]), done in the
+  browser and again on the server (`features/privacy/deidentify.ts`); the form's field labels and
+  questions with each one's state (captured, missing, needs confirmation), never a value; and the
+  question she is asking. Any form: the bank's, or a school's, hospital's or utility's that was
+  uploaded;
+- the model only phrases. Its reply can't set or change a detail: her rules stay the only source of
+  truth, and her own question follows the reply;
+- the server checks every reply before it goes back: no personal value, no placeholder, no number
+  but a small one, no link or email, no promise of an outcome, no "I've noted". One that fails is
+  dropped and she says her fixed line. One that passes is signed; `/api/tts` voices it, in her one
+  voice, only with a valid signature and after checking it again. It is never cached or stored, and
+  only timings are logged;
+- her fixed (recorded) lines still answer the common moments, at once and for free.
+
+`PRIVATE_REPLIES=off` turns this path off (her fixed lines only). Left out: on.
+
+**The outside voice says approved fixed lines only.** For a signed-in session, `/api/tts` (by `POST`
+or by address, OpenAI or Gemini) says a line only when the whole of it, from the first word to the
+last, is Assisa's own fixed wording (`features/privacy/approvedLines.ts`): the lines in the language
+files that take no detail of the customer's, the same lines with their open place left empty
+("Thank you." for "Thank you, Emmanuel."), and the questions, hints and choices of the complaint form
+and of the bank's published forms. No fixed line contains a customer's name, amount, date, number,
+address or answer, so no such line can pass; nothing has to be recognised or redacted. Nothing may
+ride along either: a request with names to pronounce, or with a delivery note that isn't one of
+Assisa's own (`STYLES` in `features/voice/instructions.ts`), is refused. A refused line is not passed on to
+anyone, in whole or in part.
+
+**Focused listening on the device.** The on-device path uses the same recorder as every other
+(`features/voice/stt/micRecorder.ts`): the browser's echo cancellation and noise suppression, her
+voice-activity and turn detection, and the customer-focus voiceprint (`features/voice/focus/`). A
+small headset at the kiosk is used like any microphone (the browser picks it when it is plugged in).
+Words that direct people in the branch ("Please go to counter three") are never taken as an answer to
+a number or a day, whoever said them (`features/assistant/elsewhere.ts`): she asks again. With one
+voice (Web Audio), the customer can always cut in: she pauses at once and stops when it is them.
+
+**One voice, and the details on the screen.** The customer hears one voice from start to finish:
+hers (OpenAI by default; Gemini only where `GEMINI_STAFF_VOICE=on` allows it). The tablet's own voice is
+never used in this mode. Each message is shown in full on the screen, and what she SAYS of it is
+worked out first (`features/voice/tts/oneVoice.ts`):
+
+- a sentence wholly of her fixed wording is said as it is (a recording shipped with the app in
+  `public/voice`, else the copy kept on the tablet, else her voice service);
+- a sentence with the customer's name, phone, email, address, account number, reference, amount or
+  date in it is never sent to be spoken: she says a safe fixed line in its place, in the same voice,
+  and the detail stays on the screen ("I've noted your phone number. It's on the screen.", "Is the
+  account number on the screen right?", "Thank you." for "Thank you, Ada."). The safe lines are
+  varied (`natural.onScreen…` in the language files), and never two running;
+- the first time in a visit she adds that the staff can read the details out, for a customer who
+  can't read them ("Your details are on the screen. If you'd like them read out, please ask a member
+  of staff.");
+- if her voice can't speak just now, the message is shown as text only: no other voice stands in.
+
+Amounts and dates are not said aloud in this mode either (a choice the owner made; it can be
+revisited: they are less sensitive than a phone or account number).
+
+`/api/voice/status` says which way a deployment is set: `"privacy": { "bank": true }` and
+`"demo": { "open": false }`. Tests: `tests/server/bankPrivacy.test.ts` (requests posted straight at
+the routes, with a customer's details in them), `tests/privacy/approvedLines.test.ts`,
+`tests/privacy/bankMode.test.ts`, `tests/voice/onDevice.test.ts`, `tests/voice/oneVoice.test.ts`, `tests/voice/listeningModel.test.ts`, `tests/server/privacyRawDetails.test.ts` (every kind of private detail posted at every route). The owner's six banking scenarios run with the mode on in `tests/assistant/scenarios.test.ts`, and the seven of the one-voice brief in `tests/assistant/finalScenarios.test.ts` (with `oneTurn`, `elsewhere` and `converse` tests beside them; `tests/server/converse.test.ts` for the reply path).
+
 ## Privacy and evidence safeguards
 
 - **Redaction first.** BVN/NIN, card numbers, PINs, OTPs and passwords are removed before anything
   reads the message, including when they are said as words ("two two one …"). The AI copy is
   redacted in the browser before it is sent.
+- **And again on the server, which is what counts.** A browser can be changed, or be an old copy,
+  so the server never passes on what it was sent as it came. `server/privateDetails.ts` rebuilds
+  every text bound for the understanding model with the browser's own removal rules (the same
+  functions, through `features/privacy/removal.js`): the message, Assisa's last lines, the details
+  she has and the story so far. A BVN, NIN, card number, PIN, OTP, card security code or password is
+  taken out; a long number becomes "[number]"; phone, account, email, address and reference are
+  sent only as "(given)", on any form; anything else a browser adds is left out. A careful browser's
+  message goes on unchanged. Tests: `tests/server/understandPrivacy.test.ts` (raw details posted
+  straight to the route, and what then leaves for the model), `tests/privacy/serverRemoval.test.ts`.
 - **The AI sees as little as possible.** Long numbers in the message become "[number]" (Assisa's
   rules read them on the laptop). Phone, account, email, address and reference are sent only as
   "(given)"; the name and the complaint details are sent so it can follow the conversation.
@@ -470,16 +677,49 @@ through a small REST API, never to the storage itself (PRD v1.2 §19):
   continue without it."
 - **Nothing personal is cached.** Voice lines saved on the laptop never contain any part of the
   customer's name or details (`features/voice/keepable.ts`).
+- **What is sent to be spoken.** The lines Assisa says go to the voice service as text. They carry
+  an account or phone number only as its last four digits and never the home address
+  (`tests/voice/spokenDetails.test.ts` runs a whole conversation and checks every line). They do
+  carry the customer's name, the amount and day, a transaction reference, and an email the customer
+  said aloud, spelled back once (above).
 - **Still to decide with the bank:** listening sends the raw audio to OpenAI before any redaction,
-  so a number said aloud reaches the speech service. A pilot needs a bank-approved speech service,
-  or on-device listening (private listening, Whisper), before real customers.
+  so a number said aloud reaches the speech service: sound can't be redacted. A pilot needs a
+  bank-approved speech service, or on-device listening (private listening, Whisper), before real
+  customers. The understanding model is also sent the customer's name, an email or address in the
+  message it is reading, and the customer's own account of what happened.
 
 Tests: `npm test --workspace=@assisa/staff-app` runs the conversation scenarios, including the
 full conversation from the live test end to end (`tests/assistant/endtoend.test.ts`). All tests live
 in `tests/` (Vitest), apart from the code they check: `assistant/`, `guest/`, `request/`, `voice/` and `server/`.
 They call no services and spend nothing.
 
+## Talking naturally
+
+Assisa varies the small words of a conversation so she doesn't sound like a list of prepared
+responses (`src/features/assistant/natural.ts`). For each situation there are a few equivalent fixed
+lines in the language files (`natural` in `lines/en.ts` and `lines/pcm.ts`): noting an answer,
+correcting one, carrying on without a detail ("That's alright. We can continue without it."),
+understanding a customer's account, answering someone upset, asking again, and moving on.
+
+- She never opens a message with the same word as her last one, and never says one line twice in a
+  reply.
+- A filler ("Mm-hmm.", "Hmm…", "I see.", "Right.", "Okay.", "Well…", and "Ehen." in Pidgin) opens
+  about one turn in four, only where it fits: noting a plain choice, carrying on without a detail,
+  asking again, moving on, acknowledging an account. Never on a read-back, a confirmation, a check, a
+  corrected value, an amount, a date or a number, and never when the customer is upset.
+- When a customer sounds upset ("my money has disappeared"), she says she's sorry, calmly, and that
+  they'll go through it together. She never promises an outcome.
+- From a customer's account she repeats what she is sure of (what happened, the amount, the day, the
+  channel) and asks only for what is missing.
+- Every line is fixed, so it can be recorded, checked by a native speaker, and said by her own voice in
+  Bank Privacy Mode (each is on the approved list automatically). Nothing here changes a value, the
+  validation, or what counts as a confirmation (still only a plain yes).
+- The choice is random in use. Tests make it deterministic (`tests/setup.ts`, `setNaturalRandom`).
+
 ## Recordings that ship with the app
+
+The owner's voice kit (the phrase list, recording, the A/B comparison and the scorecard) is described
+in `docs/VOICE_EVALUATION.md`.
 
 Some lines never change: the demo's welcome is the same ten short lines for everyone (a hello for the
 morning, afternoon and evening, what she is for, and that this is a demo; in English and Pidgin).
@@ -500,9 +740,15 @@ files. The voice service is never asked for them.
 - **Making the recordings:** `npm run voice:record` (with the app running with its key; add its
   address if it isn't `http://localhost:5174`). **This spends voice credit, once**: ten short lines
   the first time. Lines already recorded are skipped, so running it again costs nothing.
-  `npm run voice:record -- --list` only lists the lines. Then commit `public/voice`.
+  `npm run voice:record -- --list` only lists the lines. `-- --phrases` also records her frequent
+  conversational lines (about 60), `-- --all` every fixed line in `docs/voice/phrases.csv`,
+  `-- --pieces` her 270 pieces for "Read it to me" (below). Then commit `public/voice`.
 - **When the voice changes** (`VOICE_VERSION` in `clipId.ts`), recordings made for the older voice are
   ignored until the command is run again, so an old voice is never played beside a new one.
+- **Now (26 Nov 2026):** the voice's direction changed (`assisa-voice-v6`: listening sounds,
+  contractions, feeling by moment, in `src/features/voice/instructions.ts`). The ten recordings in
+  `public/voice` are from v5, so they are ignored and the welcome is asked of the voice service until
+  the command is run again.
 - Until the recordings are made, the list is empty and the welcome is said by the voice service, as
   it was. Tests and checks never run the command.
 
@@ -574,7 +820,7 @@ Feature code lives in `features/`; what the screen shows lives in `ui/`, in atom
 | `features/assistant/agent.ts` | The assistant: greeting, questions, checks, read-back, corrections, other services. Returns a `Turn`, so a real AI service can replace it without touching the screens. |
 | `features/assistant/interpret.ts`, `server/understand.ts` | Full understanding: asks an OpenAI model what a message means (practice mode and failures fall back to the rules). |
 | `features/assistant/understand.ts` | Reads amounts, dates, phone and account numbers, emails and addresses from words. `redact()` runs first. |
-| `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `tone.ts` (delivery notes), `speakable.ts`, `tts/cloudTts.ts` (OpenAI and Gemini voices, streaming, caching), `tts/player.ts`, `stt/` (OpenAI listening, browser listening, microphone recorder, Whisper worker). |
+| `features/voice/` | `useVoice.ts` (one hook for speaking and listening), `settings.ts`, `instructions.ts` (every speaking instruction, for both voices), `speakable.ts`, `tts/cloudTts.ts` (OpenAI and Gemini voices, streaming, caching), `tts/player.ts`, `stt/` (OpenAI listening, browser listening, microphone recorder, Whisper worker). |
 | `features/staff/`, `server/staffAuth.ts`, `staffAccounts.ts`, `staffSession.ts` | Staff sign-in: roles and branch scoping, accounts and password hashes, the signed session cookie, and the sign-in endpoints. `scripts/staff-add.mjs` adds accounts. |
 | `server/voiceProxy.ts` | The voice endpoints: hold the API keys, stream speech from OpenAI or Gemini, transcribe answers with OpenAI, and practice mode for tests. |
 | `features/language/nigerian.ts` | Yorùbá, Igbo and Hausa sound rules: respells Nigerian names for the voice. |

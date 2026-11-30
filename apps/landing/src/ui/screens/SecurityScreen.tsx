@@ -6,12 +6,11 @@ import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
 import PageSection from '../molecules/PageSection'
 import RedactVisual from '../organisms/visuals/RedactVisual'
-import { usePageTitle } from '../../app/router'
 
 // Content from PRD v1.2: §14 AI responsibilities, §16 security, §17 privacy, §18 audit.
 
 const AI_MAY: CompareSide = {
-  label: 'Assisa may',
+  label: 'It may',
   title: 'Do limited, testable tasks',
   tone: 'yes',
   items: [
@@ -24,7 +23,7 @@ const AI_MAY: CompareSide = {
 }
 
 const AI_NEVER: CompareSide = {
-  label: 'Assisa never decides',
+  label: 'It never decides',
   title: 'Anything that affects the customer’s outcome',
   tone: 'no',
   items: [
@@ -42,14 +41,14 @@ const SENSITIVE: Feature[] = [
     icon: 'shield',
     label: 'Never requested',
     title: 'PINs, passwords and OTPs',
-    body: 'Assisa never asks for them. If a customer starts to share one, it is removed from the text before Assisa reads it, and the customer is gently warned.',
+    body: 'If a customer starts to share one, it is removed from the text before Assisa Agent reads it, and the customer is gently warned.',
   },
   {
     key: 'identity',
     icon: 'check',
     label: 'A separate route',
     title: 'BVN, NIN and identity checks',
-    body: 'Assisa never asks for identity numbers and removes them from the text if they are shared. Identity checks happen in your own approved process, with your staff.',
+    body: 'Assisa Agent never asks for identity numbers and removes them from the text if they are shared. Identity checks happen in your own approved process, with your staff.',
   },
   {
     key: 'audio',
@@ -74,7 +73,7 @@ const PROCESSORS: Feature[] = [
     icon: 'console',
     label: 'Understanding and voice',
     title: 'OpenAI and Google (Gemini)',
-    body: 'OpenAI reads the redacted text to fill the form. It does not decide outcomes or judge identity. Assisa’s own lines are spoken by OpenAI or Gemini.',
+    body: 'OpenAI reads the redacted text to fill the form. It does not decide outcomes or judge identity. Assisa Agent’s own lines are spoken by OpenAI or Gemini.',
   },
   {
     key: 'storage',
@@ -103,7 +102,7 @@ const AUDIT = [
   ['09:47', 'Institution reference received'],
 ]
 
-const SOURCES = ['Customer-provided', 'Transcribed', 'Understood by Assisa', 'Staff-entered', 'System-generated', 'Verification result']
+const SOURCES = ['Customer-provided', 'Transcribed', 'Understood by Assisa Agent', 'Staff-entered', 'System-generated', 'Verification result']
 
 const CONTROLS = [
   'Encryption in transit (TLS) and at rest',
@@ -119,14 +118,12 @@ const CONTROLS = [
 ]
 
 export default function SecurityScreen() {
-  usePageTitle('Security · Assisa')
-
   return (
     <>
       <PageHero
         crumbs={[{ label: 'Resources' }, { label: 'Security' }]}
-        title={<>Assisa organises. <em>People decide.</em></>}
-        lede="Built for your security, privacy and compliance teams. Here is what Assisa does, what it never asks for, and what must be in place before any real customer data is used."
+        title={<>Assisa Agent organises. <em>People decide.</em></>}
+        lede="Built for your security, privacy and compliance teams. Here is what it does, what it never asks for, and what must be in place before any real customer data is used."
         actions={
           <>
             <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
@@ -136,11 +133,11 @@ export default function SecurityScreen() {
         visual={<RedactVisual />}
       />
 
-      <PageSection className="is-first" kicker="Responsibilities" title="What Assisa can and can’t do." lede="Assisa supports the workflow. Staff review every request, the customer confirms it, and your institution decides.">
+      <PageSection className="is-first" kicker="Responsibilities" title="What Assisa Agent can and can’t do." lede="It supports the workflow. Staff review every request, the customer confirms it, and your institution decides.">
         <Compare left={AI_MAY} right={AI_NEVER} />
       </PageSection>
 
-      <PageSection kicker="Sensitive data" title="Sensitive data has hard boundaries." lede="Built into how data moves, not left to an instruction to Assisa. One thing to know: spoken audio reaches the speech provider before redaction.">
+      <PageSection kicker="Sensitive data" title="Sensitive data has hard boundaries." lede="Built into how data moves, not left to an instruction to Assisa Agent. One thing to know: spoken audio reaches the speech provider before redaction.">
         <Features columns={3} items={SENSITIVE} />
       </PageSection>
 
@@ -170,7 +167,7 @@ export default function SecurityScreen() {
         </div>
       </PageSection>
 
-      <PageSection kicker="Release requirements" title="Before any real customer data." lede="Assisa is a working prototype, not yet a live bank service. Each control below must be in place and tested before a pilot uses real customer data.">
+      <PageSection kicker="Release requirements" title="Before any real customer data." lede="Assisa Agent is a working prototype, not yet a live bank service. Each control below must be in place and tested before a pilot uses real customer data.">
         <ol className="checks">
           {CONTROLS.map((control, index) => (
             <li key={control} className="rv" style={{ ['--d' as string]: `${(index % 2) * 60}ms` }}>

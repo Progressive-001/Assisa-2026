@@ -13,11 +13,17 @@ export const EN = {
   choseVoice: 'Alright, just talk to me. You can cut in any time. If you need a moment, tap the microphone beside the typing box to mute it, and tap it again when you’re ready.',
   choseText: 'Okay, type your answers, or tap one I suggest.',
   choseStaff: 'No problem. Just tell the staff member, and they’ll type it.',
+  /** The customer changed the language part-way (the kiosk's menu): said once, then the open question again in it. */
+  languageNow: 'Alright, let’s continue in English.',
   demoNotice: 'This is a demo, so the bank I check is a pretend one, with made-up accounts. Nothing you typed is kept.',
 
   // ── Safety ──────────────────────────────────────────────────────────
   safety: 'Before we begin, never share your PIN, password, OTP, BVN or NIN with me. If the bank needs to confirm who you are, the staff member will do it securely.',
   sensitive: 'Please don’t share numbers like that with me. I’ve removed it to keep you safe.',
+  // A PIN, an OTP, a card's security code or a password. Said once in a conversation.
+  secretNeverNeeded: 'I’ve left that out to keep you safe. I never need your PIN, OTP, password or the security code on your card, so please keep them to yourself.',
+  /** In the customer's own message, where a PIN or another secret was taken out: shown in square brackets. */
+  removedForSafety: 'removed for your safety',
   /** Something with nothing to do with the form (romantic, sexual, rude…): never played along with. */
   offTopic: 'I’m sorry, that isn’t related to the form we’re filling in. Let’s please focus on it.',
   offTopicStaff: 'If you need anything else, the staff member is here to help.',
@@ -43,6 +49,8 @@ export const EN = {
   /** A name said back with its letters: "Nwaeze David, spelled N, W, A, E, Z, E". */
   nameWithLetters: (v: { name: string; letters: string }) => `${v.name}, spelled ${v.letters}`,
   nameCheck: (v: { name: string }) => `Thank you. Just to be sure I got your name right: ${v.name}. Is that correct? If not, please spell it for me, or type it.`,
+  /** A name she isn't sure she heard right (an unusual name, or one heard differently twice). */
+  nameSpellOrType: 'I want to make sure I have your name correctly. Please spell it for me or type it on the screen.',
   nameHeardAgain: (v: { name: string }) => `Thank you. So your name is ${v.name}. Is that right?`,
   nameSpelledRight: (v: { name: string }) => `Thank you, that matches: ${v.name}.`,
   nameButFirst: (v: { story: string }) => `Thank you, I have that: “${v.story}”. I will come back to it in a moment.`,
@@ -75,10 +83,10 @@ export const EN = {
   haveThat: 'Thank you, I have that.',
   didntFollow: 'Sorry, I didn’t quite follow.',
   storyPrompt: 'Please tell me what happened with your money or account. For example, “I sent 20,000 naira and it didn’t arrive.”',
-  sorrySoFar: (v: { to: string; parts: string }) => `Oh, I’m sorry to hear that${v.to}. Okay, so far I have: ${v.parts}.`,
+  /** What she has from the story so far, said after she acknowledges it (natural.understood or empathy). */
+  soFar: (v: { parts: string }) => `So far I have: ${v.parts}.`,
   /** A date among what Assisa has so far: "on 3 October". */
   onDate: (v: { date: string }) => `on ${v.date}`,
-  sorryGoingThrough: (v: { to: string }) => `I’m sorry you’re going through this${v.to}. Let’s sort it out.`,
   /** What each complaint type means, in plain words, to check it with the customer. */
   means: {
     'Transfer not received': 'the money left your account, but the person you sent it to hasn’t received it.',
@@ -97,7 +105,8 @@ export const EN = {
   thanks: 'Thank you.',
   okay: 'Okay.',
   thatsOkay: 'That’s okay.',
-  thatsOkayUnsure: (v: { question: string }) => `That’s okay. ${v.question} If you don’t know it, the staff member can help you find it.`,
+  /** `kiosk`: nobody is beside the customer there; the staff are at the desk, afterwards. */
+  thatsOkayUnsure: (v: { question: string; kiosk?: boolean }) => `That’s okay. ${v.question} If you don’t know it, ${v.kiosk ? 'the staff at the desk' : 'the staff member'} can help you find it.`,
   didntGetThat: 'Sorry, I didn’t quite get that.',
   putAnotherWay: 'Of course, let me put it another way.',
   troubleTap: 'I’m sorry, I’m having trouble with this one. You can tap one of the answers below, or the staff member can fill it in for you.',
@@ -120,9 +129,20 @@ export const EN = {
   spellEmailCheck: (v: { spelled: string }) => `Just to be sure, let me spell your email back: ${v.spelled}. Is that right?`,
   dateHeardCheck: (v: { heard: string; date: string }) => `Just to be sure, you said “${v.heard}”. Do you mean ${v.date}?`,
   dateCheck: (v: { date: string }) => `Just to be sure, was it on ${v.date}?`,
+  /** A date the calendar doesn't have ("31 February"); the question follows it. */
+  dateNotReal: (v: { heard: string }) => `Sorry, there is no ${v.heard} on the calendar.`,
+  /** "Last week", "last month", "a few days ago": a week is not a day, so she asks which one. */
+  dateWhichDayLastWeek: 'Which day last week was it?',
+  dateWhichDayLastMonth: 'What date last month was it?',
+  dateWhichDay: 'Which day was it? Your best guess is fine.',
+  /** An amount that could be read two ways ("twelve five"): asked, never guessed. */
+  amountHeardCheck: (v: { heard: string; amount: string }) => `Just to be sure, you said “${v.heard}”. Do you mean ${v.amount}?`,
   meansCheck: (v: { means: string }) => `Just to make sure I understand: ${v.means} Is that right?`,
   aboutCheck: (v: { what: string }) => `Just to be sure, is this about ${v.what}?`,
   choiceCheck: (v: { value: string }) => `Just to be sure, did you mean “${v.value}”?`,
+  /** They said they don't know, but suggested an answer ("I'm not sure, maybe the app"): a guess is
+   *  never written as fact, so she asks before it goes on the form. */
+  guessCheck: (v: { value: string }) => `Shall I put ${v.value}?`,
   endsInCheck: (v: { label: string; digits: string }) => `Just to be sure, does your ${v.label} end in ${v.digits}?`,
   onScreenCheck: (v: { label: string }) => `Just to be sure, is the ${v.label} on the screen right?`,
   valueCheck: (v: { label: string; value: string }) => `Just to be sure, is the ${v.label} ${v.value}?`,
@@ -160,11 +180,53 @@ export const EN = {
   /** The customer chose: what it was, and whether the other detail was put right to match. */
   clashSettled: (v: { what: string; changed: boolean }) => `Thank you. So it was ${v.what}.${v.changed ? ' I’ve changed that on the form.' : ''}`,
 
+  // ── Talking naturally (features/assistant/natural.ts) ────────────────
+  // A few equivalent fixed wordings for each situation, so she doesn't say the same thing every time.
+  // Every one is a whole fixed line: it can be recorded, and approved for the outside voice. Short,
+  // plain and warm; contractions, as people speak. Never a promise she can't keep.
+  natural: {
+    /** Opening a noted answer: "… I've noted ₦50,000." */
+    noted: ['Thank you.', 'Okay.', 'Got it.', 'Alright.', 'Right, thank you.'],
+    /** Opening a corrected detail: "… I've corrected the amount to ₦5,000." */
+    corrected: ['Of course.', 'Got it.', 'Sure.', 'Okay, thank you.'],
+    /** The customer doesn't have a detail ("I don't have the reference"). */
+    declined: ['That’s alright. We can continue without it.', 'No problem. We can carry on without it.', 'That’s fine. We’ll continue without it.'],
+    /** The customer is upset or frightened: calm, caring, and nothing promised. */
+    empathy: [
+      'I’m sorry that happened. I know it’s worrying. Let’s go through it together, one step at a time.',
+      'I’m sorry, that must be worrying. Let’s look at it together, step by step.',
+      'That sounds stressful, and I’m sorry. Let’s go through it calmly, one step at a time.',
+    ],
+    /** The customer has explained what happened. */
+    understood: ['Okay, I understand. Let’s look into that.', 'Right, I understand what happened. Let’s sort it out.', 'I see. I’m sorry about that. Let’s look into it.', 'Alright, I understand. Let’s get that sorted.'],
+    /** She didn't get an answer; the question follows. */
+    clarify: ['Sorry, I didn’t quite get that.', 'Sorry, I didn’t catch that.', 'Sorry, I missed that.'],
+    /** Moving on to the customer's account of what happened. */
+    transition: ['Now, tell me what happened.', 'Alright, tell me what happened.', 'So, tell me what happened.'],
+    /** Bank Privacy Mode: said in place of a customer's detail (a name, number, amount or date), which
+     *  is shown on the screen instead (features/voice/tts/oneVoice.ts). Varied, so it isn't the same
+     *  words every turn. */
+    onScreen: ['Your details are on the screen.', 'Please check the information on the screen.', 'It’s there on the screen for you to check.', 'You’ll see it on the screen.'],
+    onScreenNoted: ['I’ve noted that. It’s on the screen.', 'Got it. It’s on the screen now.', 'Thank you, that’s on the screen.'],
+    onScreenCheck: ['Please check the screen. Is that right?', 'Is what’s on the screen right?', 'Does that look right on the screen?'],
+    onScreenName: ['Your name is on the screen.', 'I’ve put your name on the screen.'],
+    /** Fillers, each only where it fits; about one turn in four, never on a check or a read-back. */
+    fillers: {
+      noted: ['Mm-hmm.', 'Right.', 'I see.'],
+      understood: ['Mm-hmm.'],
+      declined: ['Okay.', 'Mm-hmm.'],
+      clarify: ['Hmm…'],
+      transition: ['Okay.', 'Well…', 'Right.'],
+    },
+  },
+
   // ── Acknowledging an answer ─────────────────────────────────────────
-  // `opener` is `okay` or `thanks`, for a little variation.
+  // `opener` is one of natural.noted (or a filler), for variation.
   notedResolution: (v: { opener: string; shown: string }) => `${v.opener} I’ll note that you’d like the bank to ${v.shown}.`,
   notedField: (v: { opener: string; label: string; shown: string }) => `${v.opener} I’ve noted your ${v.label}, ${v.shown}.`,
   notedFieldOnScreen: (v: { opener: string; label: string }) => `${v.opener} I’ve noted your ${v.label}.`,
+  /** Bank Privacy Mode: a detail noted, said without its value (it's on the screen). */
+  onScreenNotedYour: (v: { label: string }) => `I’ve noted your ${v.label}. It’s on the screen.`,
   /** A detail that is on the screen in full, not said aloud (an address): says where to check it. */
   notedAddressOnScreen: (v: { where: string }) => `I’ve put it on your form. You can read it back any time under “${v.where}”.`,
   noted: (v: { opener: string; shown: string }) => `${v.opener} I’ve noted ${v.shown}.`,
@@ -231,10 +293,11 @@ export const EN = {
   alsoCorrected: (v: { what: string; shown?: string; masked: boolean }) => `I’ve also corrected ${v.what}${v.shown ? (v.masked ? `, ${v.shown}` : ` to ${v.shown}`) : ''}.`,
   thankYouName: (v: { name?: string }) => `Thank you, ${v.name}.`,
   notedYour: (v: { what: string; shown?: string; masked: boolean }) => `Thank you. I’ve noted ${v.what}${v.shown ? (v.masked ? `, ${v.shown}` : `: ${v.shown}`) : ''}.`,
-  correctedName: (v: { name?: string }) => `Of course. I’ve corrected your name to ${v.name}.`,
-  correctedThe: (v: { label: string }) => `Of course. I’ve corrected the ${v.label}.`,
-  correctedTheEndsIn: (v: { label: string; digits: string }) => `Of course. I’ve corrected the ${v.label}. It now ends in ${v.digits}.`,
-  correctedTheTo: (v: { label: string; value: string }) => `Of course. I’ve corrected the ${v.label} to ${v.value}.`,
+  // `opener`: one of natural.corrected ("Of course.", "Got it.").
+  correctedName: (v: { opener: string; name?: string }) => `${v.opener} I’ve corrected your name to ${v.name}.`,
+  correctedThe: (v: { opener: string; label: string }) => `${v.opener} I’ve corrected the ${v.label}.`,
+  correctedTheEndsIn: (v: { opener: string; label: string; digits: string }) => `${v.opener} I’ve corrected the ${v.label}. It now ends in ${v.digits}.`,
+  correctedTheTo: (v: { opener: string; label: string; value: string }) => `${v.opener} I’ve corrected the ${v.label} to ${v.value}.`,
   whichToCorrect: 'Which detail would you like to correct?',
   noProblemWhichToCorrect: 'No problem. Which detail would you like to correct?',
   ofCourseWhichToCorrect: 'Of course. Which detail would you like to correct?',
@@ -272,6 +335,24 @@ export const EN = {
   /** The two parts of the read-back card, as on the paper form. */
   cardYourDetails: 'Your details',
   cardWhatHappened: 'What happened',
+  /** The complaint form's labels on the read-back card and "Your details", by field key (in English,
+   *  the form's own). Another form's labels stay as the bank wrote them. Each reads after "the" too
+   *  ("You corrected the amount"). */
+  cardLabels: {
+    customerName: 'Customer name',
+    accountNumber: 'Account number',
+    phone: 'Phone number',
+    email: 'Email address',
+    address: 'Home address',
+    complaintType: 'What happened',
+    txnDate: 'Transaction date',
+    amount: 'Amount',
+    txnType: 'Type of transaction',
+    channel: 'Where it happened',
+    txnRef: 'Transaction reference / session ID',
+    description: "What happened, in the customer's words",
+    resolution: 'What the customer wants',
+  } as Record<string, string>,
   cardCheckDetails: 'Please check your details',
   cardIsCorrect: 'Is this correct?',
   cardAnythingElse: 'Anything else to change?',
@@ -283,6 +364,18 @@ export const EN = {
   bubbleUnderstanding: 'Understanding…',
   micBlockedHelp: 'The microphone is blocked on this device. Allow it in the browser, or type your answers.',
   voiceNotCaught: 'Sorry, I didn’t catch that. Please try again, or type.',
+  /** Bank Privacy Mode, on a tablet with no voice of its own: a customer's details are on the screen
+   *  and not said aloud, so the staff are asked to read them (said once a visit: useVoice.ts). */
+  staffReadsDetails: 'Your details are on the screen. If you’d like them read out, please ask a member of staff.',
+  /** Bank Privacy Mode, where her recorded pieces are on this tablet (features/voice/readAloud): the
+   *  first "on the screen" line of a visit says, once, that she can read the details out herself. */
+  readItOffer: 'Your details are on the screen. If you’d like to hear them, just say “read it to me”.',
+  /** The read-back card's speaker control: its name (tooltip and label), and while it plays. */
+  readItToMe: 'Read it to me',
+  readItStop: 'Stop reading',
+  /** Listening can't work just now, or isn't ready yet: shown under the conversation (features/voice/trouble.ts). */
+  voiceCouldntHear: 'I couldn’t hear that just now. Tap the microphone to try again, or type your answer.',
+  voiceGettingReady: 'Listening is getting ready. Please type for now, or try the microphone again in a moment.',
   // At the kiosk, on the read-back card: private details are masked on a public screen, and the
   // customer can ask to see them for a short time (features/kiosk/reveal.ts).
   cardShowDetails: 'Show my details',
@@ -292,6 +385,8 @@ export const EN = {
   correctNow: (v: { corrected: string }) => `Thank you.${v.corrected ? ` You corrected ${v.corrected}.` : ''} Is everything on the screen correct now?`,
   justToConfirm: 'Just to confirm: is everything on the screen correct?',
   sayYesIfCorrect: 'Please say yes if everything is correct, or no if something needs changing.',
+  // "I'm not sure", "wait": nothing is confirmed, and there is no hurry.
+  takeYourTimeCheck: 'That’s alright, take your time. Have a look at the details on the screen. Say yes when everything is correct, or tell me what to change.',
   /** `looking`: a complaint Assisa now looks into herself (features/resolve), so nobody "sends" it. */
   confirmed: (v: { to: string; guest: boolean; looking?: boolean }) =>
     `Thank you for confirming${v.to}.${v.guest || v.looking ? '' : ' The staff member will now send this to the bank for you.'}`,
@@ -299,8 +394,10 @@ export const EN = {
   readAgainStaffChanged: 'The staff member changed a detail, so let me read it back again.',
 
   // ── Something else ──────────────────────────────────────────────────
-  otherForm: (v: { what: string; to: string; form: string }) => `I understand you’d like to ${v.what}${v.to}. I can only help with the ${v.form} here, but the staff member will help you with that.`,
-  otherComplaint: (v: { what: string; to: string }) => `I understand you’d like to ${v.what}${v.to}. I can only help with transaction complaints for now, but the staff member will help you with that.`,
+  otherForm: (v: { what: string; to: string; form: string; kiosk?: boolean }) =>
+    `I understand you’d like to ${v.what}${v.to}. I can only help with the ${v.form} here, but ${v.kiosk ? 'the staff at the desk' : 'the staff member'} will help you with that.`,
+  otherComplaint: (v: { what: string; to: string; kiosk?: boolean }) =>
+    `I understand you’d like to ${v.what}${v.to}. I can only help with transaction complaints for now, but ${v.kiosk ? 'the staff at the desk' : 'the staff member'} will help you with that.`,
   carryOnForm: (v: { form: string }) => `Would you like to carry on with your ${v.form}?`,
   alsoComplaint: 'Do you also have a complaint about a transaction?',
   haveComplaint: 'Do you have a complaint about a transaction?',
@@ -325,16 +422,15 @@ export const EN = {
   // The case card in the conversation shows each check as it happens (features/case/).
   /** She starts, on the case card: the customer watches each check. */
   caseStart: 'Now let me look into this for you. You can watch what I’m checking.',
-  /** At the kiosk: the ID is checked at the desk, so the work is ready by the time they get there. */
-  caseStartKiosk: 'Now let me start looking into this for you, so it’s ready by the time you get to the desk.',
+  /** At the kiosk: no promise of the desk here; her closing line says whether they need it. */
+  caseStartKiosk: 'Now let me look into this for you.',
   caseTitle: 'Looking into your complaint',
   caseTitleDone: 'What I found, and what I did',
   caseSub: 'I’m checking the bank’s systems, one step at a time.',
-  /** At the kiosk before the ID check: no account details, only that the work is under way. */
-  caseKioskCalm: 'I’m looking into this now. The staff member at the desk will have it ready for you.',
-  caseKioskReady: 'Ready for the staff member at the desk.',
-  /** Done here, by Assisa: nothing is waiting for a person. */
-  caseKioskDone: 'Done — nothing is waiting for you at the desk.',
+  /** At the kiosk before the ID check: no account details, only that the work is under way, then
+   *  that it is logged (the ticket under it). Where to go next is her closing line, said once. */
+  caseKioskCalm: 'Checking the bank’s systems…',
+  caseKioskLogged: 'Your complaint is logged',
   /** Each check, while it runs, once done, and when it found something wrong. */
   caseSteps: {
     account: { checking: 'Finding your account', done: 'Found your account', problem: 'Couldn’t find this account' },
@@ -360,7 +456,7 @@ export const EN = {
     'dispute-raised': { title: 'I’ve asked the other bank', body: 'They answer by the time below, and the bank will let you know.' },
     'card-blocked': { title: 'Your card is blocked', body: 'Nobody can use it now. The fraud team is looking into the debit.' },
     'not-found': { title: 'A staff member will help', body: 'I couldn’t find this transaction on your statement, so a staff member will go through it with you.' },
-    'with-staff': { title: 'A staff member will take it from here', body: 'I’ve logged it, so nothing is lost.' },
+    'with-staff': { title: 'Your complaint is logged', body: 'A staff member at the bank will look into it.' },
   } as Record<string, { title: string; body: string }>,
   caseWaiting: 'Waiting for a staff member to approve it',
   caseApprovedBy: (v: { by: string }) => `Approved by ${v.by}`,
@@ -404,13 +500,19 @@ export const EN = {
   caseSayApproved: (v: { to: string; amount: string }) => `Good news${v.to}. ${v.amount} is back in your account.`,
   /** The staff member chose to handle it themselves. */
   caseSayStaffTakes: (v: { to: string; ticket: string }) => `The staff member will take it from here${v.to}, and help you with it themselves. Your ticket number is ${v.ticket}.`,
-  /** At the kiosk, before the ID check: nothing about the account, only that it's ready. */
-  caseSayAtDesk: (v: { to: string }) => `I’ve looked into it${v.to}. Your case will be ready for the staff member at the desk.`,
-  caseSayAtDeskNow: (v: { to: string }) => `I’ve looked into it${v.to}. Please go to the desk now: a staff member needs to make your card safe straight away.`,
-  /** At the kiosk before the ID check, when the work is already done: what she did, no queue, and no
-   *  details of the account — only that it is safe. The debt to the desk is the ID check, not the work. */
-  caseSaySafeNow: (v: { to: string }) =>
-    `I’ve looked into it${v.to}, and it’s done. To keep your money safe, I’ve blocked the card that was used, so nobody can spend on it again. The fraud team will look into the money, and you’ll hear from them. The desk only needs your ID to check it was you — nothing else is waiting.`,
+  // At the kiosk, before the ID check: her one closing line, with the ticket on the card under it.
+  // Nothing about the account, and no promise of an outcome or a time (features/case/caseRules.ts,
+  // needsDesk: the desk only when the next step needs their ID).
+  /** Money to move back, or a transaction to find with them: the ID at the desk, nothing more. */
+  caseSayAtDesk: (v: { to: string }) => `One more step${v.to}: please show your ID at the desk.`,
+  /** The card is still open: the desk now. */
+  caseSayAtDeskNow: (v: { to: string }) => `Please go to the desk now with your ID${v.to}: a staff member needs to make your card safe straight away.`,
+  /** She blocked the card herself: what she did, then the ID at the desk. */
+  caseSaySafeNow: (v: { to: string }) => `I’ve blocked your card${v.to}, so nobody can use it. Please show your ID at the desk.`,
+  /** Logged for the bank to look into, and nothing needs their ID: they may go, and how they will hear. */
+  caseSayCanGoPhone: (v: { to: string }) => `You can go now${v.to}. The bank will contact you on the phone number you gave.`,
+  caseSayCanGoEmail: (v: { to: string }) => `You can go now${v.to}. The bank will contact you on the email you gave.`,
+  caseSayCanGoKeep: (v: { to: string }) => `You can go now${v.to}. Keep your ticket number, and give it to the bank when you ask about this.`,
 
   // ── The branch kiosk: what Assisa says, and its screens ─────────────
   /** The start at the kiosk: the customer chose the form on its screens. Short on purpose: a
@@ -418,11 +520,32 @@ export const EN = {
   kioskHello: () => 'Just talk to me, and I’ll fill in your form.',
   /** The safety notice at the kiosk: nobody is beside the customer; their ID is checked at the desk.
    *  The one thing she must say, said in a breath. */
-  kioskSafety: 'Never share your PIN, password or OTP with me. The desk will check your ID afterwards.',
+  kioskSafety: 'Never tell me your PIN, password, OTP, BVN or NIN. The desk will check your ID.',
+  // At the kiosk nobody is beside the customer to fill anything in for them: what she can't read
+  // is left for the staff at the desk, who go through the form with them afterwards.
+  kioskTroubleTap: 'I’m sorry, I’m having trouble with this one. Please tap one of the answers below.',
+  kioskTroubleType: 'I’m sorry, I’m having trouble with this one. Please type it in the box below.',
+  kioskStaffAddsMissing: 'That’s alright. The staff at the desk will help you with it.',
+  kioskStaffShortens: 'Thank you. It’s longer than the boxes on the form, so the staff at the desk will help shorten it.',
+  kioskStaffWritesIn: 'That’s alright. The staff at the desk can write it in.',
+  kioskStaffHelpsOther: (v: { to: string }) => `No problem${v.to}. Please ask at the desk, and the staff will help you with that. Have a lovely day!`,
   /** At the kiosk, from the third message off the form: help is at the desk, not beside them. */
   kioskOffTopicStaff: 'If you need anything else, please ask at the desk.',
-  /** Confirmed: who is attending to them is asked next, then the reference shows. */
-  kioskConfirmed: (v: { to: string }) => `Thank you for confirming${v.to}. Your form is ready.`,
+  /** Confirmed: the form is sent to the staff now, and only once they have it does the kiosk say so
+   *  (kioskReady) and show the reference. `guest`: the demo, where nothing is sent anywhere. */
+  kioskConfirmed: (v: { to: string; guest?: boolean }) => `Thank you for confirming${v.to}. ${v.guest ? 'Your form is ready.' : 'I’m sending your form to the staff now.'}`,
+  // While the confirmed form is on its way; and if it can't be sent (the tablet is offline, or it
+  // was refused): said plainly, the answers kept, "Try again" and a staff member one tap away.
+  kioskSending: 'Sending your form to the staff…',
+  kioskNotSent: 'Your form could not be sent just now. Your answers are safe on this screen.',
+  kioskNotSentSaid: 'I’m sorry, your form could not be sent just now. Your answers are safe here. You can tap Try again, or get a staff member to help.',
+  kioskTryAgain: 'Try again',
+  kioskTryingAgain: 'Trying again…',
+  kioskGetStaff: 'Get a staff member',
+  // "Get a staff member": the form is hidden while they fetch one, and kept for them.
+  kioskHelpTitle: 'A staff member can help you',
+  kioskHelpSub: 'Please ask at the customer service desk. Your answers are kept here, hidden, until you are back.',
+  kioskHelpBack: 'Back to my form',
   kioskWelcome: 'Need to fill a form?',
   kioskPromiseTalk: 'Talk or type',
   kioskPromiseCleared: 'Cleared when you finish',
@@ -457,22 +580,17 @@ export const EN = {
   kioskSeeForm: 'See the whole form',
   kioskFormButton: 'Form',
   kioskFormTip: 'See your form fill in as we talk',
-  /** The three-dot menu: choose the voice she speaks with, and how she understands. */
-  kioskMenu: 'Voice and understanding',
-  kioskMenuTip: 'Change the voice, or how Assisa understands you',
-  kioskMenuVoice: 'Her voice',
-  kioskMenuUnderstand: 'How she understands',
+  /** The three-dot menu, the customer's own: the sound, the language, a staff member, starting over.
+   *  (Which voice service she uses and how she reads a message are the staff's, in the console.) */
   kioskMenuSound: 'Sound',
-  kioskMenuChange: 'Change',
-  kioskMenuSmart: 'Full understanding',
-  kioskMenuRules: 'Her own rules',
+  kioskMenuHelp: 'Get help',
   kioskMenuSoundOnHint: 'She speaks what she says',
   kioskMenuSoundOffHint: 'She only writes it',
   kioskMenuLanguage: 'Language',
   kioskMenuNow: 'On now',
   kioskMenuBar: 'Menu',
   kioskMenuStartOverHint: 'Clear this and start again',
-  kioskMenuBarTip: 'Language, sound, and starting over',
+  kioskMenuBarTip: 'Sound, language, help, and starting over',
   kioskBackToChat: 'Back to Assisa',
   kioskYourForm: 'Your form',
   kioskYourFormLive: 'Your form, filling in as we talk',
@@ -485,7 +603,8 @@ export const EN = {
   yourDetailsSoFar: (v: { n: number }) => `${v.n} so far`,
   yourDetailsHint: 'This is what goes on your form. Tell me if anything is wrong.',
   kioskStartOverSure: 'Tap again to clear everything',
-  kioskReady: 'Thank you. Your form is ready.',
+  // Said once the form has reached the staff (never before): what happens next, and nothing more.
+  kioskReady: 'Thank you. The staff now have your form, and will go through it with you.',
   kioskHidden: 'Your answers are hidden now',
   /** The conversation's start in Design B: she already said who she is at the welcome. */
   /** The last screen, both designs: one tap. */
@@ -512,6 +631,9 @@ export const EN = {
   kioskCaseReady: 'Assisa has looked into it. Your case is ready at the desk.',
   kioskCaseSaid: (v: { staff: string }) => `Your ticket number is on the screen. I’ve looked into your complaint, and it’s ready for the staff member. Please go to ${v.staff} with your ID.`,
   kioskCaseSaidDesk: 'Your ticket number is on the screen. I’ve looked into your complaint, and it’s ready for the staff member. Please go to the customer service desk with your ID.',
+  /** The last screen, when nothing needs their ID: she has already said they can go. */
+  kioskCaseCanGo: 'Your complaint is logged. You don’t need to wait at the desk.',
+  kioskCaseSaidCanGo: 'Your ticket number is on the screen.',
   kioskSoundOn: 'Sound on',
   kioskSoundOff: 'Sound off',
   kioskSoundOnTip: 'Assisa reads the screen aloud. Tap to turn the sound off.',
@@ -545,6 +667,9 @@ export const EN = {
   demoNoticeForm: 'This is a demo, so nothing you typed is kept.',
   // The demo's welcome, said aloud (a real kiosk says nothing until someone starts).
   demoWelcomeSaid: 'This is a demo of the kiosk in a bank branch. You get two demos. Tap Start to begin.',
+  /** Both demos spent, on the welcome (in place of Start): when they are back, and the next step. */
+  demoSpent: (v: { time: string }) => `Thank you for trying Assisa. Both demos are used for now${v.time ? `, and they’ll be ready again at ${v.time}` : ''}.`,
+  demoSpentNext: 'Get started with Assisa',
   demoTypeHint: 'Type your answer. Made-up details only.',
   demoHear: 'Hear Assisa say hello',
   demoHearAgain: 'Hear it again',
@@ -564,6 +689,8 @@ export const EN = {
   /** Back from the bank's side, when the desk printed the form (no case). */
   demoToldPrint: (v: { to: string }) => `Your ID is checked${v.to}, so the staff member is printing your form for you to sign.`,
   demoFinished: 'Demo finished',
+  /** In the typing box once the demo's answers are spent. */
+  demoEnded: 'The demo has ended',
   demoSeeResult: 'See your result',
   demoBackToBank: 'Back to the bank’s side',
 
@@ -584,4 +711,41 @@ export const EN = {
   tapYes: 'Yes',
   tapNo: 'No',
   tapNoneToGive: 'I don’t have one',
+
+  // ── Her recorded pieces, for "Read it to me" (features/voice/readAloud) ─
+  // In Bank Privacy Mode a customer who can't read hears her own details from these: short clips of
+  // Assisa's voice, recorded once (npm run voice:record -- --pieces) and joined on the tablet, so
+  // nothing of hers is sent anywhere to be said. The whole set is here, in one place (Pidgin mirrors
+  // it in pcm.ts). No customer detail is in any of them. They are NOT lines the outside voice may
+  // say (privacy/approvedLines.ts leaves this group out), so a number said as words is never sent.
+  pieces: {
+    // Numbers: digits, and the words of an amount or a year.
+    n0: 'zero', n1: 'one', n2: 'two', n3: 'three', n4: 'four', n5: 'five', n6: 'six', n7: 'seven', n8: 'eight', n9: 'nine',
+    n10: 'ten', n11: 'eleven', n12: 'twelve', n13: 'thirteen', n14: 'fourteen', n15: 'fifteen', n16: 'sixteen', n17: 'seventeen', n18: 'eighteen', n19: 'nineteen',
+    n20: 'twenty', n30: 'thirty', n40: 'forty', n50: 'fifty', n60: 'sixty', n70: 'seventy', n80: 'eighty', n90: 'ninety',
+    hundred: 'hundred', thousand: 'thousand', million: 'million', billion: 'billion', and: 'and', naira: 'naira', kobo: 'kobo', double: 'double', triple: 'triple',
+    // A date: "Wednesday, the twenty-fifth of November".
+    day0: 'Sunday', day1: 'Monday', day2: 'Tuesday', day3: 'Wednesday', day4: 'Thursday', day5: 'Friday', day6: 'Saturday',
+    m1: 'of January', m2: 'of February', m3: 'of March', m4: 'of April', m5: 'of May', m6: 'of June', m7: 'of July', m8: 'of August', m9: 'of September', m10: 'of October', m11: 'of November', m12: 'of December',
+    d1: 'the first', d2: 'the second', d3: 'the third', d4: 'the fourth', d5: 'the fifth', d6: 'the sixth', d7: 'the seventh', d8: 'the eighth',
+    d9: 'the ninth', d10: 'the tenth', d11: 'the eleventh', d12: 'the twelfth', d13: 'the thirteenth', d14: 'the fourteenth', d15: 'the fifteenth', d16: 'the sixteenth',
+    d17: 'the seventeenth', d18: 'the eighteenth', d19: 'the nineteenth', d20: 'the twentieth', d21: 'the twenty-first', d22: 'the twenty-second', d23: 'the twenty-third', d24: 'the twenty-fourth',
+    d25: 'the twenty-fifth', d26: 'the twenty-sixth', d27: 'the twenty-seventh', d28: 'the twenty-eighth', d29: 'the twenty-ninth', d30: 'the thirtieth', d31: 'the thirty-first',
+    // Letters, for spelling (said by their names: "A", "B", "zed").
+    A: 'A', B: 'B', C: 'C', D: 'D', E: 'E', F: 'F', G: 'G', H: 'H', I: 'I', J: 'J', K: 'K', L: 'L', M: 'M',
+    N: 'N', O: 'O', P: 'P', Q: 'Q', R: 'R', S: 'S', T: 'T', U: 'U', V: 'V', W: 'W', X: 'X', Y: 'Y', Z: 'zed',
+    hyphen: 'hyphen', apostrophe: 'apostrophe', at: 'at', dot: 'dot', underscore: 'underscore', plus: 'plus',
+    gmail: 'gmail', yahoo: 'yahoo', outlook: 'outlook', hotmail: 'hotmail', icloud: 'icloud', com: 'com',
+    // What each detail is, before it.
+    sayPhone: 'Your phone number ends in',
+    sayAccount: 'Your account number ends in',
+    sayReference: 'Your transaction reference ends in',
+    sayAmount: 'The amount is',
+    sayDate: 'The date is',
+    sayName: 'Your name is spelled',
+    sayEmail: 'Your email address starts with',
+    emailEnds: 'and ends',
+    sayAddress: 'For your home address, please ask a member of staff.',
+    isRight: 'Is that right?',
+  },
 }

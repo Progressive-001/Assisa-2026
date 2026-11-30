@@ -5,41 +5,14 @@ import Features, { Points, type Feature } from '../molecules/Features'
 import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
 import PageSection from '../molecules/PageSection'
-import Spectrum, { type SpectrumStop } from '../molecules/Spectrum'
 import StatusFlow from '../molecules/StatusFlow'
 import { TRY_DEMO_URL } from '../../app/config'
+import { ASSISA_AGENT } from '../../data/products'
 import { usePageTitle } from '../../app/router'
 
 // The other half of the job: the confirmed request has to reach the institution's process, and the
 // customer has to be told the truth about what happened to it. Modelled on Zaapi's capability pages
 // (see docs/ZAAPI_READING.md); the content is the PRD's, not theirs.
-
-const ROUTES: SpectrumStop[] = [
-  {
-    key: 'print',
-    tag: 'Option 1 · No integration',
-    title: 'Printable form',
-    body: 'Assisa fills your own form, ready to print. The customer signs by hand and it joins your paper process. It shows as Submitted only once staff record your reference.',
-  },
-  {
-    key: 'staff',
-    tag: 'Option 2 · No integration',
-    title: 'Staff-mediated handoff',
-    body: 'Staff review the confirmed request and key it into the system you already run. Nothing leaves your control, and no integration is built.',
-  },
-  {
-    key: 'export',
-    tag: 'Option 3 · File',
-    title: 'Approved secure export',
-    body: 'A structured file in the format, encryption, transfer channel and deletion procedure your institution approves in writing.',
-  },
-  {
-    key: 'api',
-    tag: 'Option 4 · Direct',
-    title: 'Authorised API',
-    body: 'A direct connection, only after your team grants access, validates the integration and approves the environment.',
-  },
-]
 
 const TRACKING: Feature[] = [
   {
@@ -97,7 +70,7 @@ export default function FilingScreen() {
   return (
     <>
       <PageHero
-        crumbs={[{ label: 'Product', to: '/product' }, { label: 'Filing & tracking' }]}
+        crumbs={[{ label: 'Products' }, { label: 'Assisa Agent', to: ASSISA_AGENT.to }, { label: 'Filing & tracking' }]}
         title={<>A confirmed form is only half the job. <em>The other half is filing it.</em></>}
         lede="Assisa does not replace your core system and does not pretend to. It hands the confirmed request over through one route your institution approves, then tells the customer the truth about what your system did with it."
         actions={
@@ -109,11 +82,15 @@ export default function FilingScreen() {
       />
 
       <PageSection
-        kicker="Four routes"
-        title="Choose the level of integration you approve."
-        lede="No core-system replacement. Before the pilot, your institution picks one approved way for confirmed requests to reach your system."
+        kicker="Getting it in"
+        title="One approved route, chosen before the pilot."
+        lede="Assisa never replaces your core system. Your institution picks one way for confirmed requests to reach it: a printed form, a staff-mediated handoff, an approved secure export, or an authorised API."
       >
-        <Spectrum items={ROUTES} from="No integration needed" to="Direct connection" />
+        <p className="rv">
+          <Link className="btn btn-ghost" to={`${ASSISA_AGENT.to}#connect`}>
+            See the four routes <ArrowIcon />
+          </Link>
+        </p>
       </PageSection>
 
       <PageSection

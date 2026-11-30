@@ -6,6 +6,18 @@ import { formatDate, formatMoney } from '../../lib/format'
 export const sourceLabel = (source: FieldValue['source']) =>
   ({ customer: 'Customer said', 'ai-inferred': 'Assisa understood', staff: 'Staff entered', system: 'System' })[source]
 
+/** Where a detail stands, in words (never a percentage: how sure listening was is not a number
+ *  anyone can act on). Confirmed: checked with the customer, or the whole form confirmed. */
+export type FieldState = 'Captured' | 'Needs confirmation' | 'Confirmed' | 'Corrected' | 'Missing'
+export function fieldState(v: FieldValue | undefined, request?: Pick<AssistedRequest, 'version' | 'confirmedVersion'>): FieldState {
+  if (!v || (v.value === '' && !v.skipped)) return 'Missing'
+  if (request && request.confirmedVersion !== null && request.confirmedVersion === request.version) return 'Confirmed'
+  if (v.corrected) return 'Corrected'
+  if (v.checked) return 'Confirmed'
+  if (v.source === 'ai-inferred') return 'Needs confirmation'
+  return 'Captured'
+}
+
 /** A field value as people read it: ₦50,000, Thu 29 Oct 2026, 0803 123 4567. */
 export const display = (def: FieldDef, v?: FieldValue) => {
   if (v?.skipped) return 'Not provided'

@@ -29,7 +29,7 @@ describe('the kiosk conversation', () => {
     // Three messages, not five: a visitor is here for an answer, not a preamble.
     expect(r.chat.filter((m) => m.from === 'assistant').map((m) => m.text)).toEqual([
       'Just talk to me, and I’ll fill in your form.',
-      'Never share your PIN, password or OTP with me. The desk will check your ID afterwards.',
+      'Never tell me your PIN, password, OTP, BVN or NIN. The desk will check your ID.',
       'May I know your name, please?',
     ])
     expect(said(r)).not.toMatch(/Bello|next available/)
@@ -52,7 +52,7 @@ describe('the kiosk conversation', () => {
     const pidgin = speaking('pcm', () => kioskStart('text-touch', WORKFLOW, true).say)
     expect(pidgin).toEqual([
       'Just talk to me, I go fill your form.',
-      'No tell me your PIN, password or OTP at all. The staff for the desk go check your ID after.',
+      'No tell me your PIN, password, OTP, BVN or NIN at all. The staff for the desk go check your ID after.',
       'Please, wetin be your name?',
     ])
     expect(pidgin.join(' ')).not.toMatch(/\boya\b/i)
@@ -62,7 +62,7 @@ describe('the kiosk conversation', () => {
     const start = kioskStart('voice-or-text', WORKFLOW, true).say.join(' ')
     expect(start).toMatch(/^Just talk to me, and I’ll fill in your form\./)
     expect(start).not.toMatch(/I’m Assisa/)
-    expect(start).toMatch(/PIN, password or OTP/)
+    expect(start).toMatch(/PIN, password, OTP, BVN or NIN/)
   })
   it('no identity step after the name: the ID is checked at the desk', () => {
     let r = atKiosk()
@@ -74,7 +74,7 @@ describe('the kiosk conversation', () => {
     expect(r.asking?.key).toBe('accountNumber')
   })
 
-  it('confirmed: her thanks, and the form is ready (who is attending is asked next, then the reference)', () => {
+  it('confirmed: her thanks, and the form is on its way to the staff (never “ready” before it is saved)', () => {
     const SAMPLE: Record<string, string> = { money: '20000', date: '2026-11-08', phone: '0803 123 4567', account: '0123456789', email: 'ada@example.com', address: '12 Allen Avenue, Ikeja, Lagos' }
     const values = Object.fromEntries(
       WORKFLOW.fields.map((f) => [f.key, { value: f.options?.[0] ?? SAMPLE[f.kind] ?? 'Ada Eze', source: 'customer' as const, at: 1, checked: true }]),
@@ -82,7 +82,8 @@ describe('the kiosk conversation', () => {
     const r = { ...atKiosk(), phase: 'readback' as const, values }
     const turn = respond(r, 'Yes, that’s correct')
     expect(turn.phase).toBe('confirmed')
-    expect(turn.say.join(' ')).toMatch(/Thank you for confirming, .+\. Your form is ready\./)
+    expect(turn.say.join(' ')).toMatch(/Thank you for confirming, .+\. I’m sending your form to the staff now\./)
+    expect(turn.say.join(' ')).not.toMatch(/ready/)
     expect(turn.say.join(' ')).not.toMatch(/reference/)
   })
 })
