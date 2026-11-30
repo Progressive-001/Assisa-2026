@@ -6,8 +6,8 @@ import { askOrder, isComplaint, registerForms } from '../../data/forms'
 import type { Workflow } from '../../types'
 import { GUEST_LIMITS, guestHeaders } from './guest'
 
-type State = { forms: Workflow[]; example: boolean }
-let state: State = { forms: [], example: false }
+type State = { forms: Workflow[] }
+let state: State = { forms: [] }
 let asked = false
 const listeners = new Set<() => void>()
 
@@ -15,13 +15,13 @@ const listeners = new Set<() => void>()
 export function loadDemoForms() {
   if (asked) return
   asked = true
-  void fetch('/api/demo/forms', { cache: 'no-store' })
+  void fetch('/api/demo/forms')
     .then((res) => (res.ok ? (res.json() as Promise<Partial<State>>) : Promise.reject(new Error(String(res.status)))))
     .then((got) => {
       const forms = (got.forms ?? []).filter((f) => f?.id && Array.isArray(f.fields) && f.fields.length)
       // Known to the engine, so a conversation on one finds its questions.
       registerForms(forms)
-      state = { forms, example: !!got.example }
+      state = { forms }
       for (const l of listeners) l()
     })
     .catch(() => {

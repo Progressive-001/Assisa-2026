@@ -26,7 +26,6 @@ import {
   submitCustomerInput,
 } from '../lib/choreography';
 import { fromHandedForm } from '../lib/handedForm';
-import { loadUploadedPdfForm } from '../lib/pdfFormLoader';
 import {
   SpeechRecognitionHandle,
   speakAsAssisa,
@@ -385,6 +384,8 @@ export function TryPage() {
   const handleUploadPdf = useCallback(async (file: File) => {
     try {
       setUploadError(null);
+      // Keep the PDF.js bundle off the first form load; import it only when a visitor uploads a PDF.
+      const { loadUploadedPdfForm } = await import('../lib/pdfFormLoader');
       const uploadedForm = await loadUploadedPdfForm(file);
       setForm(uploadedForm);
       setState(createInitialChoreographyState(uploadedForm));

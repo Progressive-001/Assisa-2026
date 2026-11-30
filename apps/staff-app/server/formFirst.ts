@@ -1,14 +1,13 @@
 // The form the visitor chose, described for the form-first screen.
 //
-// The kiosk hands every form over — the bank's drawn example, the second example, a form a bank
-// published, or the visitor's own upload — and the screen at /form-first/try asks for it here by id:
+// The kiosk hands over the synthetic demo example or the visitor's own upload, and the screen at
+// /form-first/try asks for it here by id:
 //
 //   GET /api/demo/forms/:id/form-first → the form, its questions, its boxes and its pages, as the
 //                                        screen draws and asks them
 //
-// Public, like the demo's own forms: what it describes is what the tiles already offer. A visitor's
-// own upload is described only to the visitor who uploaded it (guestForms.ts); anyone else's is a
-// plain 404, exactly as its pages are.
+// The synthetic example is public and cacheable. A visitor's own upload is described only to the
+// visitor who uploaded it (guestForms.ts); anyone else's, or any institution form, is a plain 404.
 //
 // Nothing is re-read here: the form was already read by the kiosk, and this serves that reading in
 // the screen's own terms (src/features/guest/formFirstForm.ts).
@@ -16,7 +15,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { formFirstDefinition, type PageDrawing } from '../src/features/guest/formFirstForm.ts'
 import type { Workflow } from '../src/types.ts'
-import { MERIDIAN_PAGES } from '../src/data/meridianForm.ts'
 import { SAMPLE_PAGES } from '../src/data/sampleForm.ts'
 import { guestForm, guestFormPage } from './guestForms.ts'
 import { visitorKey } from './guestLimits.ts'
@@ -34,8 +32,8 @@ export const isFormFirstPath = (url: string) => FORM_FIRST_ROUTE.test(url)
  * their boxes.
  */
 function pagesOf(id: string, form: Workflow, req: IncomingMessage): PageDrawing[] {
-  // The two example forms are drawn here, as SVG (their own page drawings).
-  const drawn = id === 'meridian-personal-ao-01' ? MERIDIAN_PAGES : id === 'sample-account-opening-v1' ? SAMPLE_PAGES : undefined
+  // The single public demo form is drawn here as SVG.
+  const drawn = id === 'sample-account-opening-v1' ? SAMPLE_PAGES : undefined
   if (drawn) return drawn.map((p) => ({ kind: 'svg' as const, svg: p.svg }))
 
   // The visitor's own upload: their own pages, and only while they are still held for them.
@@ -47,10 +45,10 @@ function pagesOf(id: string, form: Workflow, req: IncomingMessage): PageDrawing[
     }))
   }
 
-  // A published form: its pages are served by the demo-forms route, at the same URL shape.
+  // Visitor-uploaded pages are private; no other form id reaches this point.
   return (form.pages ?? []).map((_, i) => ({
     kind: 'image' as const,
-    url: `/api/demo/forms/${encodeURIComponent(id)}/pages/${i + 1}`,
+    url: `/api/demo/form/${encodeURIComponent(id)}/pages/${i + 1}`,
   }))
 }
 
@@ -59,7 +57,7 @@ function pagesOf(id: string, form: Workflow, req: IncomingMessage): PageDrawing[
  * picked is a form that can be described. `held` is the visitor's own upload, if they have one.
  */
 export async function handleFormFirst(
-  deps: { find: (id: string) => Promise<Workflow | undefined> },
+  deps: { find: (id: string) => Workflow | undefined | Promise<Workflow | undefined> },
   req: IncomingMessage,
   res: ServerResponse,
   url: string
@@ -69,13 +67,14 @@ export async function handleFormFirst(
   if ((req.method ?? 'GET') !== 'GET') return json(res, 405, { error: 'GET only' })
   const id = decodeURIComponent(route[1])
 
-  // A form offered by the demo, or the visitor's own upload (and only ever their own).
+  // The synthetic example may be shared; an uploaded form must match this visitor's private key.
   const owner = visitorKey(visitorOf(req))
-  const form = (await deps.find(id)) ?? guestForm(owner, id)
-  // A form read for another visitor, or one already swept, is a plain 404 too: the demo never
-  // admits it holds a visitor's document (whether it once did changes nothing it says).
+  const offered = await deps.find(id)
+  const own = offered ? undefined : guestForm(owner, id)
+  const form = offered ?? own
+  // A form read for another visitor, a published institution form, or one already swept is a plain 404.
   if (!form) return json(res, 404, { error: 'No such form' })
 
-  res.setHeader('Cache-Control', 'private, no-store')
+  res.setHeader('Cache-Control', own ? 'private, no-store' : 'public, max-age=3600, stale-while-revalidate=86400')
   return json(res, 200, formFirstDefinition(form, pagesOf(id, form, req)))
 }
