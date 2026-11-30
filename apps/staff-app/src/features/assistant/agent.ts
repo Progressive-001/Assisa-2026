@@ -216,7 +216,7 @@ function offTheForm(request: AssistedRequest, form: Workflow): Pick<Turn, 'say' 
 
 /** The question that is open now, as she would ask it again, in the conversation's language. Nothing
  *  when it is not the customer's turn. */
-function openQuestion(request: AssistedRequest, form: Workflow): string {
+export function openQuestion(request: AssistedRequest, form: Workflow): string {
   const asking = request.asking
   const def = asking && field(form, asking.key)
   const clash = asking?.clash && { key: asking.key, with: asking.clash }

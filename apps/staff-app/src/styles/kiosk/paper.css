@@ -1,0 +1,744 @@
+/* The paper on the screen: the form-first kiosk, built from the agon-agent reference design
+   (docs/PAPER_ON_SCREEN.md).
+
+   Everything in page units: the sheet is drawn at 595 × 842 (A4 at 72dpi) and the stage scales it.
+   The print's own palette is features/forms/paper.ts, not the theme's: this is a printed object on a
+   lit desk, and it does not turn dark when a phone does. */
+
+/* ── The stage and the camera ─────────────────────────────────────────────── */
+
+.pp-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* The desk: the same light the kiosk already uses, so the sheet sits in the room rather than on a
+     page. The reference's is #EFEEE9. */
+  background: #efeee9;
+  /* The camera is the only thing that moves, and it moves as one object. */
+  contain: paint;
+}
+
+.pp-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  /* The reference's own curve and duration: a long, soft arrival rather than a pan. */
+  transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.pp-page {
+  position: absolute;
+  /* The sheet itself: paper, not a panel. A bank's form is a warm off-white, never pure white. */
+  background: #fcfbf7;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgb(31 41 55 / 8%), 0 12px 32px -12px rgb(31 41 55 / 22%);
+  color: #1f2937;
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  /* Boxes are positioned in page units; nothing inside should flow. */
+  contain: layout paint;
+}
+
+/* Paper grain: one inline filter, no image and no download. */
+.pp-grain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.06;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+/* The fine print rule inside the page's edge. */
+.pp-edge {
+  position: absolute;
+  border: 1px solid rgb(139 149 163 / 36%);
+  pointer-events: none;
+}
+
+/* ── The masthead ─────────────────────────────────────────────────────────── */
+
+.pp-mast {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid #1f2937;
+}
+.pp-mast-bank {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.pp-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
+  background: #1f2937;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.pp-mast-bank b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+/* Small print is small, but it is still printed on one line where the form has room: wrapping
+   "Licensed & Regulated by the Central Bank of Nigeria" made the masthead a paragraph. */
+.pp-mast-bank small {
+  display: block;
+  margin-top: 3px;
+  max-width: 190px;
+  font-family: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 8.5px;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+  color: #5b6472;
+}
+.pp-mast-form {
+  flex: 0 0 auto;
+  max-width: 300px;
+  text-align: right;
+}
+.pp-mast-form small {
+  display: block;
+  margin-top: 3px;
+  font-family: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 8.5px;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+  color: #5b6472;
+}
+.pp-code {
+  display: inline-block;
+  padding: 2px 8px;
+  background: #1f2937;
+  color: #fff;
+  font-family: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.pp-mast-form b {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* A continuation sheet's rule. */
+.pp-continued {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #1f2937;
+  padding-bottom: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.pp-cont-code {
+  font-family: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 8.5px;
+  font-weight: 600;
+  color: #5b6472;
+}
+
+/* ── Section bars ─────────────────────────────────────────────────────────── */
+
+.pp-bar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #1f2937;
+}
+.pp-bar-num {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  background: #334155;
+  color: #fff;
+  font-family: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  transition: background-color 300ms;
+}
+/* The section being asked about: its number turns clay, the way the reference marks it. */
+.pp-bar.is-active .pp-bar-num {
+  background: #d97757;
+}
+.pp-bar-title {
+  padding: 0 10px;
+  color: #fff;
+  font-family: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Boxes, cells, ticks ──────────────────────────────────────────────────── */
+
+.pp-box {
+  position: absolute;
+  border: 1px solid #8b95a3;
+  background: rgb(255 255 255 / 62%);
+}
+.pp-box.is-tall::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 50%;
+  border-bottom: 1px dashed rgb(139 149 163 / 45%);
+}
+
+.pp-cells {
+  position: absolute;
+  display: flex;
+}
+.pp-cell {
+  flex: 1 1 0;
+  border: 1px solid #8b95a3;
+  border-left-width: 0;
+  background: rgb(255 255 255 / 62%);
+}
+.pp-cell:first-child {
+  border-left-width: 1px;
+}
+
+.pp-tickbox {
+  position: absolute;
+  border: 1px solid #8b95a3;
+  border-radius: 1.5px;
+  background: #fff;
+}
+
+/* ── The notices and the footer ───────────────────────────────────────────── */
+
+.pp-notice {
+  position: absolute;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 55%);
+  color: #5b6472;
+  font-family: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 8.6px;
+  line-height: 1.45;
+}
+.pp-notice b {
+  color: #1f2937;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pp-foot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid #cbd5e1;
+  padding-top: 6px;
+  color: #5b6472;
+  font-family: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 8.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* The bank's own block, hatched: the space a real form keeps for itself. */
+.pp-bankuse {
+  position: absolute;
+  overflow: hidden;
+  border: 1.5px solid #1f2937;
+  border-radius: 2px;
+  background: #f6f5f0;
+}
+.pp-hatch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.22;
+  pointer-events: none;
+}
+.pp-bankuse-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 22px;
+  padding: 0 12px;
+  background: #1f2937;
+  color: #fff;
+  font-family: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.pp-bankuse-head span:last-child {
+  color: #cbd5e1;
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+}
+.pp-bankuse-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 14px;
+  color: #5b6472;
+  font-family: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* ── The ink: what Assisa wrote ───────────────────────────────────────────── */
+
+/* Ballpoint, in a hand a person could have written. This is the one place on the kiosk where a
+   script face is right: it is what tells a customer, at a glance, what the bank printed and what
+   was written for them. */
+.pp-ink {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  color: #1f3fb0;
+  font-family: 'Caveat', 'Segoe Script', cursive;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pp-ink.is-tall {
+  align-items: flex-start;
+  padding: 6px 8px;
+  white-space: normal;
+}
+
+.pp-tick-ink {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pp-cells-ink {
+  position: absolute;
+  pointer-events: none;
+}
+.pp-cell-ink {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: #1f3fb0;
+  font-family: 'Caveat', 'Segoe Script', cursive;
+  font-weight: 600;
+}
+
+/* Under reduced motion nothing travels, nothing draws: the sheet is simply where it belongs. */
+@media (prefers-reduced-motion: reduce) {
+  .pp-world {
+    transition: none;
+  }
+}
+
+/* ── The screen that holds the paper ──────────────────────────────────────── */
+
+/* The kiosk's own bar stays (whose screen this is, and the way out): it is the room's signage, not
+   part of the form. Under it the paper has the whole screen, edge to edge. */
+.kb-paper {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* A resting label: the form's own words, small caps over the box they belong to. Laid out as a line
+   of text on a baseline rather than a block, so "(optional)" trails the label instead of folding
+   under it and printing over the box below. */
+.pp-label {
+  position: absolute;
+  color: #1f2937;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 11px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── The strip ────────────────────────────────────────────────────────────── */
+
+/* One surface on this screen, and it is the paper. Everything here floats over the desk with no
+   panel of its own: a fade of the desk's colour is all that separates the controls from the sheet,
+   which is what "remove the background" meant. */
+
+.ps-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  height: 3px;
+  background: rgb(8 9 10 / 6%);
+  pointer-events: none;
+}
+.ps-progress span {
+  display: block;
+  height: 100%;
+  background: #d97757;
+  transition: width 500ms ease-out;
+}
+
+/* Below the kiosk's own bar, which is the room's signage and must stay readable: the caption's fade
+   starts under it, never over it. */
+.ps-top {
+  position: fixed;
+  inset: var(--pb-bar, 81px) 0 auto;
+  z-index: 30;
+  padding: 14px 24px 34px;
+  pointer-events: none;
+  /* The desk, fading up into the paper: a long, soft gradient, never a band. */
+  background: linear-gradient(180deg, #efeee9 0%, #efeee9 42%, rgb(239 238 233 / 78%) 72%, rgb(239 238 233 / 0%) 100%);
+}
+.ps-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 780px;
+  margin: 0 auto;
+  color: #1f2937;
+  font-size: 15.5px;
+  font-weight: 560;
+  line-height: 1.3;
+}
+.ps-caption span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Her tag: clay, with the radius the reference gives it — a speech mark, not a chip. */
+.ps-tag {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 3px 9px 9px 9px;
+  background: #b5502f;
+  color: #fff;
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.ps-foot {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 30;
+  padding: 64px 24px 22px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(239 238 233 / 0%) 0%, rgb(239 238 233 / 62%) 34%, #efeee9 62%, #efeee9 100%);
+}
+.ps-stack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 540px;
+  margin: 0 auto;
+}
+.ps-stack > * {
+  pointer-events: auto;
+}
+
+/* The listening line: five bars and one word. */
+.ps-turn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #1f3fb0;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.ps-turn.is-writing {
+  color: #d97757;
+}
+.ps-voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 18px;
+}
+.ps-voice i {
+  display: block;
+  width: 2.5px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.7;
+}
+.ps-voice.is-on i {
+  opacity: 1;
+  animation: psVoice 900ms ease-in-out infinite alternate;
+}
+@keyframes psVoice {
+  from {
+    transform: scaleY(0.5);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* Her suggested answer: one line, in her own hand, with a chevron. Not a card, not a button-shaped
+   thing — a line of writing she is offering. */
+.ps-say {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #1f3fb0;
+  font-family: 'Caveat', 'Segoe Script', cursive;
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.15;
+  cursor: pointer;
+  transition: opacity 150ms;
+}
+.ps-say:hover {
+  opacity: 0.8;
+}
+.ps-say:active {
+  opacity: 0.62;
+}
+.ps-say span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ps-say svg {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  transform: translateY(2px);
+}
+
+/* The one surface: a 58px pill, fully rounded. */
+.ps-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 58px;
+  padding: 0 6px;
+  border: 1px solid #e6e3d9;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(31 41 55 / 6%), 0 10px 26px -12px rgb(31 41 55 / 22%);
+}
+.ps-mic {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 999px;
+  background: #1f3fb0;
+  color: #fff;
+  cursor: pointer;
+  transition: transform 120ms, background-color 160ms;
+}
+.ps-mic svg {
+  width: 20px;
+  height: 20px;
+}
+.ps-mic:active {
+  transform: scale(0.95);
+}
+.ps-mic.is-on {
+  background: #d97757;
+}
+.ps-mic:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ps-pill input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #1f2937;
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+.ps-pill input::placeholder {
+  color: #6b7280;
+  opacity: 0.85;
+}
+.ps-info,
+.ps-send {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #6b7280;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.ps-info svg {
+  width: 19px;
+  height: 19px;
+}
+.ps-send svg {
+  width: 20px;
+  height: 20px;
+}
+.ps-info:hover {
+  background: rgb(8 9 10 / 5%);
+}
+.ps-send {
+  background: #1f3fb0;
+  color: #fff;
+}
+.ps-send:disabled {
+  background: transparent;
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+/* The details: the few things a form screen needs and cannot show. */
+.ps-details {
+  width: 100%;
+  max-width: 360px;
+  margin-bottom: 4px;
+  padding: 12px;
+  border: 1px solid #e6e3d9;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 12px 32px -14px rgb(31 41 55 / 28%);
+}
+.ps-details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #efece3;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ps-details-head button {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  font: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+.ps-details > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #1f2937;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 560;
+  text-align: left;
+  cursor: pointer;
+}
+.ps-details > button:hover {
+  background: rgb(8 9 10 / 4%);
+}
+.ps-details > button small {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+/* A phone: the pill goes edge to edge, the caption is two lines at most, the strip is shorter. */
+@media (width <= 560px) {
+  .ps-top {
+    padding: 10px 16px 26px;
+  }
+  .ps-caption {
+    gap: 8px;
+    font-size: 14px;
+  }
+  .ps-caption span:last-child {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .ps-foot {
+    padding: 52px 12px 14px;
+  }
+  .ps-say {
+    font-size: 23px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-progress span {
+    transition: none;
+  }
+  .ps-voice.is-on i {
+    animation: none;
+  }
+}

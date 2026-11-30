@@ -44,3 +44,7 @@ apps/film/public/pictures/*
 # the owner with his own key, kept on his laptop.
 apps/staff-app/voice-eval/
 .vercel
+
+# Scratch screenshot scripts
+shot-*.mjs
+probe-*.mjs

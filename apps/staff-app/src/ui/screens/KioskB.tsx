@@ -39,6 +39,8 @@ import { DetailsButton, DetailStrip, SituationCard } from '../molecules/DemoSitu
 import YourDetails from '../molecules/YourDetails'
 import PointTag from '../atoms/PointTag'
 import KioskForm from '../molecules/KioskForm'
+import PaperKiosk from './PaperKiosk'
+import { usePaperFirst } from '../../features/kiosk/paperFirst'
 import KioskRating from '../molecules/KioskRating'
 import KioskMenu from '../molecules/KioskMenu'
 import { KioskHelp, KioskSending, KioskUnsent } from '../molecules/KioskSend'
@@ -184,6 +186,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   // She says who she is once, on the first turn she reads.
   const [greeted, setGreeted] = useState(false)
   const wide = useWide()
+  // The form-first screen (docs/PAPER_ON_SCREEN.md): the form is the screen, the words a caption.
+  const paperFirst = usePaperFirst()
   const request = requests.find((r) => r.id === id)
   const T = linesFor(lang)
   /*
@@ -912,7 +916,16 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       <main className="kiosk-view kb-view">
         {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} spent={spentOut ? { backAt: run.backAt, onNext: () => demo?.onGetStarted() } : undefined} />}
 
-        {stage === 'thread' && !away && !helping && (
+        {/* Form-first: the bank's form is the screen, and the words float over it. The chat panel is
+            not rendered at all — not hidden — because the customer asked to see a form, not a
+            conversation, and a hidden one would still be in the reading order. */}
+        {stage === 'thread' && form && request && paperFirst && !away && !helping && (
+          <div className="kb-paper">
+            <PaperKiosk form={form} request={request} written={turned?.keys} />
+          </div>
+        )}
+
+        {stage === 'thread' && !away && !helping && !(paperFirst && form && request) && (
           <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
             <div className="kb-thread">
               {request ? (
