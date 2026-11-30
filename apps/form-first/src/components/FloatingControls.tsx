@@ -26,6 +26,8 @@ interface FloatingControlsProps {
   theme: ThemeMode;
   isListening: boolean;
   isSpeaking: boolean;
+  isUnderstanding: boolean;
+  voiceError: string | null;
   isUploadedPdf: boolean;
   inputValue: string;
   onInputChange: (val: string) => void;
@@ -87,6 +89,8 @@ export function FloatingControls({
   theme,
   isListening,
   isSpeaking,
+  isUnderstanding,
+  voiceError,
   isUploadedPdf,
   inputValue,
   onInputChange,
@@ -112,7 +116,7 @@ export function FloatingControls({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!inputValue.trim() || isWriting) return;
+    if (!inputValue.trim() || isWriting || isUnderstanding) return;
     onSubmitInput(inputValue);
   };
 
@@ -124,11 +128,15 @@ export function FloatingControls({
       ? language === 'pcm'
         ? 'Assisa dey write'
         : 'Assisa is writing'
-      : isListening
+      : isUnderstanding
         ? language === 'pcm'
-          ? 'I dey listen… talk now'
-          : 'Listening… speak now'
-        : 'Your turn: just talk';
+          ? 'I dey understand…'
+          : 'Understanding…'
+        : isListening
+          ? language === 'pcm'
+            ? 'I dey listen… talk now'
+            : 'Listening… speak now'
+          : 'Your turn: just talk';
 
   return (
     <>
@@ -441,17 +449,17 @@ export function FloatingControls({
               <div
                 data-testid="listening-line"
                 className="pointer-events-auto flex items-center gap-2 text-[13.5px] font-semibold tracking-[0.01em]"
-                style={{ color: isWriting ? 'var(--ui-accent)' : 'var(--ui-text)' }}
+                style={{ color: voiceError ? '#b42318' : isWriting ? 'var(--ui-accent)' : 'var(--ui-text)' }}
               >
                 <VoiceBars
                   active={isWriting || isListening || isSpeaking}
                   color={isWriting || isSpeaking ? 'var(--ui-accent-line)' : 'var(--ui-text)'}
                 />
-                <span>{listeningLabel}</span>
+                <span className="max-w-[min(80vw,520px)] text-balance">{voiceError ?? listeningLabel}</span>
               </div>
 
               {/* 2. Suggested answer as ONE tappable line in Caveat 27px with a chevron (Assisa accent ink, NO blue) */}
-              {suggestion && !isWriting && (
+              {suggestion && !isWriting && !isUnderstanding && (
                 <button
                   type="button"
                   data-testid="suggested-answer"
@@ -479,7 +487,7 @@ export function FloatingControls({
                 <button
                   type="button"
                   onClick={onToggleMic}
-                  disabled={isWriting}
+                  disabled={isWriting || isUnderstanding}
                   aria-label={isListening ? 'Stop voice input' : 'Talk to Assisa'}
                   aria-pressed={isListening}
                   className="flex h-[46px] w-[46px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-95 disabled:opacity-50"
@@ -496,7 +504,7 @@ export function FloatingControls({
                   type="text"
                   value={inputValue}
                   onChange={(e) => onInputChange(e.target.value)}
-                  disabled={isWriting}
+                  disabled={isWriting || isUnderstanding}
                   aria-label="Type your answer"
                   placeholder={
                     isWriting
@@ -526,7 +534,7 @@ export function FloatingControls({
                 {/* Send button (44px+ hit target — Void + Acid Lime on light, Paper + Void on dark, NO blue) */}
                 <button
                   type="submit"
-                  disabled={isWriting || !inputValue.trim()}
+                  disabled={isWriting || isUnderstanding || !inputValue.trim()}
                   aria-label="Send answer"
                   className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
                   style={{
