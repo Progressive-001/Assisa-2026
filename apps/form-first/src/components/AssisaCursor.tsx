@@ -8,6 +8,7 @@ interface AssisaCursorProps {
   reducedMotion: boolean;
   clickNonce: number;
   isWriting: boolean;
+  centerInSmallBox?: boolean;
   immediate?: boolean;
 }
 
@@ -24,6 +25,7 @@ export function AssisaCursor({
   reducedMotion,
   clickNonce,
   isWriting,
+  centerInSmallBox = false,
   immediate = false,
 }: AssisaCursorProps) {
   if (reducedMotion || !visible || !position) {
@@ -63,7 +65,7 @@ export function AssisaCursor({
         className="block overflow-visible"
         style={{
           filter: 'drop-shadow(0 2px 5px rgba(8, 9, 10, 0.28))',
-          transform: `translate(-20px, -8px) scale(${isWriting ? 0.95 : 1})`,
+          transform: `translate(${centerInSmallBox ? '-10px, -11px' : '-20px, -8px'}) scale(${isWriting ? 0.95 : 1})`,
           transition: 'transform 160ms ease',
         }}
       >

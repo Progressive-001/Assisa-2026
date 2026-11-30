@@ -434,6 +434,7 @@ export function TryPage() {
         reducedMotion={reducedMotion}
         clickNonce={clickNonce}
         isWriting={Boolean(state.writingFieldId)}
+        centerInSmallBox={activeField?.type === 'tick'}
         immediate={isManualScroll}
       />
 
