@@ -729,63 +729,40 @@ function parseFullName(raw: string): Act[] {
   return acts;
 }
 
-function parseIdDetails(raw: string): Act[] {
+function parseIdType(raw: string): Act[] {
   const lower = raw.toLowerCase();
   let chosen = 'id_nin';
   if (lower.includes('passport')) chosen = 'id_passport';
   else if (lower.includes('driver') || lower.includes('licence') || lower.includes('license')) chosen = 'id_drivers';
   else if (lower.includes('voter')) chosen = 'id_voters';
-
-  const idMatch = raw.match(/[A-Z0-9]{6,15}/gi);
-  const filtered = (idMatch ?? []).filter(
-    (t) => !['passport', 'national', 'drivers', 'licence', 'license', 'voters'].includes(t.toLowerCase())
-  );
-  const idNum = filtered[filtered.length - 1] ?? '58492013764';
-
-  return [
-    [chosen, true],
-    ['id_number', idNum.toUpperCase()],
-  ];
+  return [[chosen, true]];
 }
 
-function parseContactAddress(raw: string): Act[] {
-  const parts = raw.split(',').map((p) => p.trim()).filter(Boolean);
-  const phoneMatch = raw.match(/(?:\+?234|0)\s*\d[\d\s-]{8,12}/);
-  const emailMatch = raw.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+function parseIdNumber(raw: string): Act[] {
+  const candidates = raw.match(/[A-Z0-9]{6,15}/gi) ?? [];
+  const words = new Set(['passport', 'national', 'drivers', 'driver', 'licence', 'license', 'voters', 'number', 'identity']);
+  const idNum = candidates.filter((candidate) => !words.has(candidate.toLowerCase())).at(-1)
+    ?? raw.trim().replace(/[^A-Z0-9]/gi, '').toUpperCase()
+    ?? '58492013764';
+  return [['id_number', idNum.toUpperCase() || '58492013764']];
+}
 
-  const phoneDigits = (phoneMatch?.[0] ?? '08034128891')
+function parsePhone(raw: string): Act[] {
+  const phoneMatch = raw.match(/(?:\+?234|0)\s*\d[\d\s-]{8,12}/);
+  const phoneDigits = (phoneMatch?.[0] ?? raw ?? '08034128891')
     .replace(/\D/g, '')
     .replace(/^234/, '0')
-    .slice(0, 11);
-
-  const email = emailMatch?.[0] ?? 'adaeze.okafor@mail.ng';
-
-  const remaining = parts.filter((p) => {
-    if (phoneMatch && p.includes(phoneMatch[0].trim())) return false;
-    if (emailMatch && p.includes(emailMatch[0])) return false;
-    return true;
-  });
-
-  const address = remaining[0] ?? '18 Bode Thomas Street';
-  const city = remaining[1] ?? 'Surulere';
-  const state = remaining[2] ?? 'Lagos';
-
-  return [
-    ['phone', phoneDigits],
-    ['email', email],
-    ['address', remaining.length > 2 ? `${address}, ${city}` : address],
-    ['city', city],
-    ['state', state],
-  ];
+    .slice(0, 11) || '08034128891';
+  return [['phone', phoneDigits]];
 }
 
-function parseIncomeAndDeposit(raw: string): Act[] {
-  const lower = raw.toLowerCase();
-  // Remove commas inside formatted numbers (e.g., 50,000 -> 50000) before splitting on commas
-  const normalizedCommas = raw.replace(/(\d),(\d{3})\b/g, '$1$2');
-  const parts = normalizedCommas.split(',').map((p) => p.trim()).filter(Boolean);
-  const occupation = parts[0] && !parts[0].includes('₦') ? parts[0] : 'Clinical Pharmacist';
+function parseEmail(raw: string): Act[] {
+  const email = raw.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] ?? raw.trim();
+  return [['email', email || 'adaeze.okafor@mail.ng']];
+}
 
+function parseIncomeBand(raw: string): Act[] {
+  const lower = raw.toLowerCase();
   let incomeField = 'inc_high';
   if (lower.includes('under') || lower.includes('below') || lower.includes('100k')) {
     incomeField = 'inc_low';
@@ -796,16 +773,12 @@ function parseIncomeAndDeposit(raw: string): Act[] {
   } else if (lower.includes('500') || lower.includes('1.5')) {
     incomeField = 'inc_high';
   }
+  return [[incomeField, true]];
+}
 
-  // Last amount-looking token is opening deposit
-  const lastPart = parts[parts.length - 1] ?? normalizedCommas;
-  const depositDigits = lastPart.replace(/[^\d]/g, '') || '50000';
-
-  return [
-    ['occupation', occupation],
-    [incomeField, true],
-    ['opening_deposit', depositDigits.slice(0, 8)],
-  ];
+function parseOpeningDeposit(raw: string): Act[] {
+  const digits = raw.replace(/[^\d]/g, '').slice(0, 8) || '50000';
+  return [['opening_deposit', digits]];
 }
 
 function parseServices(raw: string): Act[] {
@@ -879,37 +852,114 @@ export const BANK_FORM_STEPS: FormStep[] = [
     parseAnswer: (raw) => [['bvn', raw.replace(/\D/g, '').slice(0, 11) || '22481905317']],
   },
   {
-    id: 'step_id',
+    id: 'step_id_type',
     section: 2,
-    promptEn: 'Which ID do you have with you, and what is the number?',
-    promptPidgin: 'Which ID card you carry come, and wetin be di number?',
-    suggestionEn: 'NIN 58492013764',
-    suggestionPidgin: 'NIN 58492013764',
-    fieldIds: ['id_nin', 'id_number'],
+    promptEn: 'Which type of ID do you have with you?',
+    promptPidgin: 'Which type of ID card you carry come?',
+    suggestionEn: 'NIN',
+    suggestionPidgin: 'NIN',
+    fieldIds: ['id_nin', 'id_passport', 'id_drivers', 'id_voters'],
     primaryFieldId: 'id_nin',
-    parseAnswer: (raw) => parseIdDetails(raw),
+    parseAnswer: (raw) => parseIdType(raw),
   },
   {
-    id: 'step_contact',
+    id: 'step_id_number',
+    section: 2,
+    promptEn: 'What is the number on your ID?',
+    promptPidgin: 'Wetin be the number on your ID?',
+    suggestionEn: '58492013764',
+    suggestionPidgin: '58492013764',
+    fieldIds: ['id_number'],
+    primaryFieldId: 'id_number',
+    parseAnswer: (raw) => parseIdNumber(raw),
+  },
+  {
+    id: 'step_phone',
     section: 3,
-    promptEn: 'What is your mobile number, email, and home address?',
-    promptPidgin: 'Wetin be your phone number, email, and house address?',
-    suggestionEn: '0803 412 8891, adaeze.okafor@mail.ng, 18 Bode Thomas St, Surulere, Lagos',
-    suggestionPidgin: '0803 412 8891, adaeze.okafor@mail.ng, 18 Bode Thomas St, Surulere, Lagos',
-    fieldIds: ['phone', 'email', 'address', 'city', 'state'],
+    promptEn: 'What is your mobile phone number?',
+    promptPidgin: 'Wetin be your phone number?',
+    suggestionEn: '0803 412 8891',
+    suggestionPidgin: '0803 412 8891',
+    fieldIds: ['phone'],
     primaryFieldId: 'phone',
-    parseAnswer: (raw) => parseContactAddress(raw),
+    parseAnswer: (raw) => parsePhone(raw),
   },
   {
-    id: 'step_income',
+    id: 'step_email',
+    section: 3,
+    promptEn: 'What is your email address?',
+    promptPidgin: 'Wetin be your email address?',
+    suggestionEn: 'adaeze.okafor@mail.ng',
+    suggestionPidgin: 'adaeze.okafor@mail.ng',
+    fieldIds: ['email'],
+    primaryFieldId: 'email',
+    parseAnswer: (raw) => parseEmail(raw),
+  },
+  {
+    id: 'step_address',
+    section: 3,
+    promptEn: 'What is your residential street address?',
+    promptPidgin: 'Wetin be your house street address?',
+    suggestionEn: '18 Bode Thomas Street',
+    suggestionPidgin: '18 Bode Thomas Street',
+    fieldIds: ['address'],
+    primaryFieldId: 'address',
+    parseAnswer: (raw) => [['address', raw.trim() || '18 Bode Thomas Street']],
+  },
+  {
+    id: 'step_city',
+    section: 3,
+    promptEn: 'Which city or local government area do you live in?',
+    promptPidgin: 'Which city or local government area you dey live?',
+    suggestionEn: 'Surulere',
+    suggestionPidgin: 'Surulere',
+    fieldIds: ['city'],
+    primaryFieldId: 'city',
+    parseAnswer: (raw) => [['city', raw.trim() || 'Surulere']],
+  },
+  {
+    id: 'step_state',
+    section: 3,
+    promptEn: 'Which state do you live in?',
+    promptPidgin: 'Which state you dey live?',
+    suggestionEn: 'Lagos',
+    suggestionPidgin: 'Lagos',
+    fieldIds: ['state'],
+    primaryFieldId: 'state',
+    parseAnswer: (raw) => [['state', raw.trim() || 'Lagos']],
+  },
+  {
+    id: 'step_occupation',
     section: 4,
-    promptEn: 'What is your occupation, monthly income band, and opening deposit?',
-    promptPidgin: 'Which work you dey do, your monthly income, and opening deposit?',
-    suggestionEn: 'Clinical Pharmacist, ₦500k – ₦1.5M, ₦50,000',
-    suggestionPidgin: 'Clinical Pharmacist, ₦500k – ₦1.5M, ₦50,000',
-    fieldIds: ['occupation', 'inc_high', 'opening_deposit'],
+    promptEn: 'What is your occupation?',
+    promptPidgin: 'Which work you dey do?',
+    suggestionEn: 'Clinical Pharmacist',
+    suggestionPidgin: 'Clinical Pharmacist',
+    fieldIds: ['occupation'],
     primaryFieldId: 'occupation',
-    parseAnswer: (raw) => parseIncomeAndDeposit(raw),
+    parseAnswer: (raw) => [['occupation', raw.trim() || 'Clinical Pharmacist']],
+  },
+  {
+    id: 'step_income_band',
+    section: 4,
+    promptEn: 'What is your monthly income band?',
+    promptPidgin: 'How much you dey earn every month?',
+    suggestionEn: '₦500k – ₦1.5M',
+    suggestionPidgin: '₦500k – ₦1.5M',
+    fieldIds: ['inc_low', 'inc_mid', 'inc_high', 'inc_exec'],
+    primaryFieldId: 'inc_high',
+    parseAnswer: (raw) => parseIncomeBand(raw),
+  },
+  {
+    id: 'step_opening_deposit',
+    section: 4,
+    promptEn: 'How much would you like to deposit to open the account?',
+    promptPidgin: 'How much you wan deposit to open the account?',
+    suggestionEn: '₦50,000',
+    suggestionPidgin: '₦50,000',
+    fieldIds: ['opening_deposit'],
+    primaryFieldId: 'opening_deposit',
+    parseAnswer: (raw) => parseOpeningDeposit(raw),
   },
   {
     id: 'step_services',

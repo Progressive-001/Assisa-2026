@@ -193,15 +193,19 @@ def main():
                 page.goto(f"{BASE_URL}/try", wait_until="load")
                 page.wait_for_timeout(150)
 
-                # Fill all 9 steps quickly via suggestions
-                for step_i in range(9):
+                # Answer every single question in turn via its suggestion.
+                yes_btn = page.locator('[data-testid="readback-yes-btn"]')
+                for _ in range(30):
+                    if yes_btn.is_visible():
+                        break
                     sugg = page.locator('[data-testid="suggested-answer"]')
                     sugg.wait_for(state="visible", timeout=4000)
                     sugg.click()
                     page.wait_for_timeout(180)
+                else:
+                    raise AssertionError("Read-back did not appear after all individual questions")
 
                 # Verify read-back state
-                yes_btn = page.locator('[data-testid="readback-yes-btn"]')
                 change_btn = page.locator('[data-testid="readback-change-btn"]')
                 yes_btn.wait_for(state="visible", timeout=4000)
                 assert change_btn.is_visible()

@@ -99,6 +99,37 @@ describe('Assisa form-first choreography engine', () => {
     expect(state.values.other_names).toBe('Chidinma');
   });
 
+  it('asks for phone, email, street address, city, and state separately and writes only one at a time', () => {
+    const contactFieldIds = ['phone', 'email', 'address', 'city', 'state'];
+    const contactSteps = BANK_FORM_DEFINITION.steps.filter((step) =>
+      contactFieldIds.includes(step.primaryFieldId)
+    );
+
+    expect(contactSteps.map((step) => step.primaryFieldId)).toEqual(contactFieldIds);
+    expect(contactSteps.every((step) => step.fieldIds.length === 1)).toBe(true);
+    expect(contactSteps.every((step) => !step.suggestionEn.includes(','))).toBe(true);
+
+    let state = createInitialChoreographyState(BANK_FORM_DEFINITION);
+    const firstContactStep = BANK_FORM_DEFINITION.steps.indexOf(contactSteps[0]);
+    for (let i = 0; i < firstContactStep; i++) {
+      state = runAllPendingActs(
+        submitCustomerInput(state, BANK_FORM_DEFINITION, BANK_FORM_DEFINITION.steps[i].suggestionEn)
+      );
+    }
+
+    for (let i = 0; i < contactSteps.length; i++) {
+      const step = contactSteps[i];
+      expect(state.stepIndex).toBe(firstContactStep + i);
+      expect(state.activeFieldId).toBe(step.primaryFieldId);
+      state = submitCustomerInput(state, BANK_FORM_DEFINITION, step.suggestionEn);
+      expect(state.pendingActs.map(([fieldId]) => fieldId)).toEqual([step.primaryFieldId]);
+      state = runAllPendingActs(state);
+    }
+
+    expect(state.stepIndex).toBe(firstContactStep + contactSteps.length);
+    expect(state.activeFieldId).toBe('occupation');
+  });
+
   it('supports mid-flow correction on a filled field and returns to the exact step where customer was', () => {
     let state = createInitialChoreographyState(BANK_FORM_DEFINITION);
 
