@@ -5,18 +5,20 @@ and Assisa fills it in with you: sixteen questions asked one at a time, a ballpo
 that moves to each box, a read-back. Answers stay in the active form session; this app does not save
 a staff copy or conversation.
 
-This app is a **standalone reproduction** of the agent deployment
-`assisa-form-first-u9bh.arcada.app`. It is not part
-of `apps/staff-app`: it has its own `package.json`, its own `vercel.json`, no server, no API keys and
-no AI call of any kind. Where anything in this repository disagreed with the deployment, the
-deployment won; `docs/FORM_FIRST_APP.md` records what it is and lists every deliberate divergence.
+This app is a standalone front-end reproduction of the form-first pilot. It has no API keys of its
+own: speech, listening, and answer understanding go through the staff app's protected `/api/tts`,
+`/api/stt`, and `/api/understand` services. The staff app mounts it at `/form-first` on the same
+origin; the standalone Vercel project rewrites `/api/*` to the staff app so the same pilot engines are
+used there too. Question speech does not silently switch to the browser voice. Sensitive read-back
+stays on the device, and sensitive numbers are not sent to the listening or understanding services.
 
 ## Run it
 
 ```bash
 npm install
-npm run dev:form-first        # → http://localhost:5173
-npm run build:form-first      # type-check and build
+npm run dev:staff-app        # voice/listening/understanding API on http://localhost:5173
+npm run dev:form-first       # form-first at http://localhost:5176/form-first/try
+npm run build:form-first     # type-check and build
 npm test --workspace=vite-react-ts
 npm run lint --workspace=vite-react-ts
 ```
@@ -35,8 +37,9 @@ Sixteen questions in order: account type, full name, date of birth, BVN, ID type
 email, street address, city/LGA, state, occupation, income band, opening deposit, services, and
 signature. Contact and income details are asked separately; each suggestion contains only the answer
 to the current question. The BVN is never shown in a caption or read back. The fixed sign date is
-`30/11/2026`. Every answer is parsed by a deterministic function in `src/data/bankForm.ts`; there is
-no model in the loop, so the same words always fill the same boxes.
+`30/11/2026`. Answers first pass through the staff app's understanding service when the field is
+non-sensitive; the local deterministic parser in `src/data/bankForm.ts` remains the final writer and
+safe fallback, so the model never writes directly to the form.
 
 ## Files
 
@@ -49,7 +52,8 @@ src/
 │   ├── choreography.ts         phases, timings, captions, privacy-safe read-back
 │   ├── camera.ts               page layout and the pan/zoom camera
 │   ├── pdfFormLoader.ts        uploaded PDFs → fields and steps (self-hosted pdf.js worker)
-│   ├── speech.ts               one cached voice, browser speech recognition
+│   ├── speech.ts               OpenAI question playback; on-device private read-back
+│   ├── voiceEngine.ts          microphone capture, OpenAI transcription and answer understanding
 │   └── __tests__/              the choreography tests
 ├── components/                 cursor, form page, PDF page, stage, floating controls
 └── pages/                      TryPage

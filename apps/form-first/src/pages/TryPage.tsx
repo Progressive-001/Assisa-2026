@@ -27,12 +27,8 @@ import {
   submitCustomerInput,
 } from '../lib/choreography';
 import { fromHandedForm } from '../lib/handedForm';
-import {
-  SpeechRecognitionHandle,
-  speakAsAssisa,
-  startVoiceCapture,
-  stopSpeaking,
-} from '../lib/speech';
+import { speakAsAssisa, stopSpeaking } from '../lib/speech';
+import { SpeechRecognitionHandle, startVoiceCapture, understandFormAnswer } from '../lib/voiceEngine';
 import { ChoreographyState, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
 
 function usePrefersReducedMotion(): boolean {
@@ -92,6 +88,8 @@ export function TryPage() {
   const [inputValue, setInputValue] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isUnderstanding, setIsUnderstanding] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [clickNonce, setClickNonce] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
@@ -277,10 +275,19 @@ export function TryPage() {
     if (!handedFormSettled || !isQuestionPhase || uploadError || !spokenQuestion.trim()) return;
 
     let live = true;
+    setVoiceError(null);
     setIsSpeaking(true);
-    speakAsAssisa(spokenQuestion, () => {
-      if (live) setIsSpeaking(false);
-    }, language);
+    speakAsAssisa(
+      spokenQuestion,
+      () => {
+        if (live) setIsSpeaking(false);
+      },
+      language,
+      true,
+      (reason) => {
+        if (live) setVoiceError(`OpenAI voice unavailable. ${reason}`);
+      }
+    );
 
     return () => {
       live = false;
@@ -298,17 +305,27 @@ export function TryPage() {
   }, [state.phase, state.stepIndex, form.steps.length]);
 
   const handleSubmitText = useCallback(
-    (raw: string) => {
+    async (raw: string) => {
       const trimmed = raw.trim();
-      if (!trimmed) return;
+      if (!trimmed || isUnderstanding) return;
       stopSpeaking();
       setIsSpeaking(false);
+      setIsUnderstanding(true);
+      setVoiceError(null);
       setUploadError(null);
       window.getSelection()?.removeAllRanges();
       setInputValue('');
-      setState((prev) => submitCustomerInput(prev, form, trimmed));
+      try {
+        const currentStep = state.phase === 'asking' ? form.steps[state.stepIndex] : undefined;
+        const interpreted = currentStep
+          ? await understandFormAnswer(trimmed, form, currentStep, language)
+          : trimmed;
+        setState((prev) => submitCustomerInput(prev, form, interpreted));
+      } finally {
+        setIsUnderstanding(false);
+      }
     },
-    [form]
+    [form, isUnderstanding, language, state]
   );
 
   const handleFieldTap = useCallback(
@@ -325,37 +342,43 @@ export function TryPage() {
   const handleToggleMic = useCallback(() => {
     if (isListening) {
       recognitionRef.current?.stop();
-      recognitionRef.current = null;
-      setIsListening(false);
+      return;
+    }
+
+    const step = form.steps[state.stepIndex];
+    const field = step ? getFieldById(form, step.primaryFieldId) : null;
+    if (step?.sensitive || field?.sensitive || field?.id === 'id_number') {
+      setVoiceError('For your privacy, please type this sensitive number instead of saying it aloud.');
       return;
     }
 
     stopSpeaking();
     setIsSpeaking(false);
+    setVoiceError(null);
     setIsListening(true);
+    const expect = field?.id === 'email'
+      ? 'email'
+      : field?.cellFormat === 'phone'
+        ? 'phone'
+        : step?.id === 'step_full_name' || field?.type === 'signature' || /name/i.test(field?.label ?? '')
+          ? 'name'
+          : /accountnumber/i.test(field?.id ?? '')
+            ? 'account'
+            : 'general';
 
-    const handle = startVoiceCapture({
+    recognitionRef.current = startVoiceCapture({
+      expect,
       onTranscript: (transcript) => {
-        setIsListening(false);
-        handleSubmitText(transcript);
+        window.getSelection()?.removeAllRanges();
+        void handleSubmitText(transcript);
       },
       onEnd: () => {
         setIsListening(false);
         recognitionRef.current = null;
       },
-      onUnavailable: () => {
-        // Graceful fallback when browser SpeechRecognition is unavailable:
-        // gently fill the current suggestion into the input or confirm on readback
-        setIsListening(false);
-        const fallback = getCurrentSuggestion(state, form, language);
-        if (fallback) {
-          setInputValue(fallback);
-        }
-      },
+      onUnavailable: (reason) => setVoiceError(reason),
     });
-
-    recognitionRef.current = handle;
-  }, [isListening, handleSubmitText, state, form, language]);
+  }, [form, handleSubmitText, isListening, state]);
 
   const handleReadToMe = useCallback(() => {
     if (isSpeaking) {
@@ -369,11 +392,18 @@ export function TryPage() {
         ? buildPrivacySafeReadbackText(form, state.values, language)
         : getQuestionSpeechText(state, form, language);
 
+    setVoiceError(null);
     setIsSpeaking(true);
-    // The spoken questions/captions use the same OpenAI voice service as the kiosk for every handed
-    // form. A read-back contains customer answers, so keep that strictly on the device.
+    // A read-back contains customer answers, so keep that strictly on the device. Questions use
+    // the shared OpenAI voice service, and failures are shown rather than switching voices silently.
     const containsCustomerAnswers = state.phase === 'readback' || state.phase === 'confirmed';
-    speakAsAssisa(speechText, () => setIsSpeaking(false), language, !containsCustomerAnswers);
+    speakAsAssisa(
+      speechText,
+      () => setIsSpeaking(false),
+      language,
+      !containsCustomerAnswers,
+      (reason) => setVoiceError(`OpenAI voice unavailable. ${reason}`)
+    );
   }, [isSpeaking, state, form, language]);
 
   // A form chosen in the kiosk arrives by name in the address (it is served by the kiosk, on this
@@ -478,6 +508,8 @@ export function TryPage() {
         theme={theme}
         isListening={isListening}
         isSpeaking={isSpeaking}
+        isUnderstanding={isUnderstanding}
+        voiceError={voiceError}
         isUploadedPdf={form.kind === 'uploaded-pdf'}
         inputValue={inputValue}
         onInputChange={setInputValue}

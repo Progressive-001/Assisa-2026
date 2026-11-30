@@ -6,7 +6,7 @@ There are three Vercel projects from this one repository, each with its own free
 |---|---|---|
 | **assisa-site** | `apps/landing` | The public website. Static files only. |
 | **assisa-staff** | `apps/staff-app` | The staff console, the guest demo (`/try`) and the server parts (voice, listening, AI understanding, demo limits) as one Vercel Function. |
-| **assisa-form-first** | `apps/form-first` | The form-first screen: the drawn A4 bank form as the whole screen, filled in by Assisa (its camera, its cursor, its nine steps), and the staff desk (`/try`, `/staff`). Static files only; no function, no keys. |
+| **assisa-form-first** | `apps/form-first` | Static form-first interface (16 individual questions). Its `/api/*` requests are rewritten to `assisa-staff`, which supplies the protected OpenAI voice, listening, and understanding services; it stores no API keys itself. |
 
 **The two are also served from one address.** `apps/staff-app/vite-plugin-form-first.ts` mounts the
 form-first app at `/form-first` — its dev server in development, and its `dist` (copied by
@@ -14,6 +14,11 @@ form-first app at `/form-first` — its dev server in development, and its `dist
 form over to `/form-first/try?form=bank`, a path on the origin the visitor is already on. That is what
 makes it testable from a preview of this repository, which is one address per port, and it means a
 preview never points a visitor's browser at `localhost`.
+
+When opened on its own `assisa-form-first` address, Vercel rewrites `/api/*` to the `assisa-staff`
+project so the form still uses the shared engines. The staff deployment must have `OPENAI_API_KEY`
+configured and `GUEST_DEMO=on` for public visitors; its existing guest limits still apply. In local
+development, run the staff app on port 5173 beside form-first on port 5176.
 
 Every push to `main` redeploys all three. Every pull request gets its own preview address.
 

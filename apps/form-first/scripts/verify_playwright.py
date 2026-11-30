@@ -56,15 +56,51 @@ def main():
                 )
                 page = context.new_page()
                 page.add_init_script("""() => {
-                    window.__assisaSpoken = [];
+                    window.__assisaBrowserSpeech = [];
+                    window.__assisaTts = [];
                     const synthesis = window.speechSynthesis;
                     if (synthesis) {
                         Object.defineProperty(synthesis, 'speak', {
                             configurable: true,
-                            value: (utterance) => window.__assisaSpoken.push(utterance.text),
+                            value: (utterance) => window.__assisaBrowserSpeech.push(utterance.text),
                         });
                     }
+                    const originalFetch = window.fetch.bind(window);
+                    window.fetch = (input, init) => {
+                        const url = typeof input === 'string' ? input : input.url;
+                        if (url.includes('/api/tts')) {
+                            try { window.__assisaTts.push(JSON.parse(init?.body || '{}').text || ''); } catch {}
+                        }
+                        return originalFetch(input, init);
+                    };
                 }""")
+                tts_requests = []
+
+                def fake_tts(route):
+                    try:
+                        payload = route.request.post_data_json
+                    except Exception:
+                        payload = {}
+                    tts_requests.append({
+                        "text": payload.get("text", ""),
+                        "guest": route.request.headers.get("x-assisa-guest"),
+                    })
+                    route.fulfill(
+                        status=200,
+                        content_type="audio/l16; rate=24000",
+                        headers={"X-TTS-Model": "openai-realtime"},
+                        body=bytes(4800),
+                    )
+
+                page.route("**/api/tts", fake_tts)
+                page.route(
+                    "**/api/understand",
+                    lambda route: route.fulfill(
+                        status=200,
+                        content_type="application/json",
+                        body='{"ai":null,"mock":true}',
+                    ),
+                )
 
                 console_errors = []
                 page_errors = []
@@ -107,10 +143,13 @@ def main():
                     first_question = caption.locator("p").text_content() or ""
                     assert first_question, f"[{label}] First form question is empty"
                     page.wait_for_function(
-                        "(question) => window.__assisaSpoken?.includes(question)",
+                        "(question) => window.__assisaTts?.some((text) => text.includes(question))",
                         arg=first_question,
                         timeout=5000,
                     )
+                    assert any(first_question in item["text"] for item in tts_requests), "Question was not sent to the shared TTS API"
+                    assert tts_requests[0]["guest"] == "1", "TTS request must use the guest-limited endpoint"
+                    assert page.evaluate("window.__assisaBrowserSpeech.length") == 0, "Questions must not fall back to a different browser voice"
 
                 cursor = page.locator('[data-testid="assisa-cursor"]')
                 if reduced_motion == "reduce":

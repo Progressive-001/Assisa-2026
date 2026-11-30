@@ -15,7 +15,7 @@ this repo already has (`apps/landing` = `assisa-site`, `apps/staff-app` = `assis
 | Style | hand-written CSS, design-system tokens | Tailwind 4, `src/index.css` |
 | Routing | an app with sign-in, console, kiosk, demo | two routes: `/try`, `/staff` |
 | Data | requests, audit trail, staff console, cases | a `ChoreographyState` in React state |
-| Voice | server TTS, listening model, recordings | browser `speechSynthesis` / `SpeechRecognition` |
+| Voice | protected OpenAI TTS, OpenAI listening, and AI understanding through the staff API | browser `speechSynthesis` / `SpeechRecognition` |
 | Form | read by a service from an upload | one hand-drawn Meridian form, 37 fields |
 | Persistence | server + local drafts | one `localStorage` key |
 
@@ -85,8 +85,10 @@ prototype that held the first reproduction has been deleted, along with its Verc
    (`MERIDIAN_PIDGIN`), not the deployment's captions. The questions follow the paper's labels; the
    simpler words for each are checked against what a customer actually says (a band said as "500k to
    1.5M" is matched to the printed "₦500k – ₦1.5M").
-7. **No AI, no backend, no PDF export** — the same constraint as before: the form is drawn here and
-   filled in the browser, and the conversation is the app's existing one.
+7. **The screen owns no API keys or customer store.** In the staff app, it uses the same protected
+   `/api/tts`, `/api/stt`, and `/api/understand` endpoints as the kiosk; its standalone Vercel app
+   rewrites those requests to the staff service. The local deterministic parser still applies the
+   final field writes, and BVN/ID numbers stay out of the AI understanding and listening requests.
 
 Everything the deployment's form does — the exact coordinates, the two pages, the letter cells, the
 ticked squares, the boxes left blank for the counter, the fixed sign date written in the right order
