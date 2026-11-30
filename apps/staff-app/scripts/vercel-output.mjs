@@ -18,6 +18,17 @@ rmSync(OUT, { recursive: true, force: true })
 mkdirSync(`${OUT}/static`, { recursive: true })
 cpSync('dist', `${OUT}/static`, { recursive: true })
 
+// 1b. The form-first screen (apps/form-first) beside it, at /form-first: the kiosk hands a form over
+//     to that screen on the same address (vite-plugin-form-first.ts, features/guest/formFirst.ts).
+//     Its own build must exist; without it the kiosk still fills every form itself, so a missing one
+//     is a warning about the handover, not a broken deployment.
+const FORM_FIRST = '../form-first/dist'
+if (existsSync(`${FORM_FIRST}/index.html`)) {
+  cpSync(FORM_FIRST, `${OUT}/static/form-first`, { recursive: true })
+} else {
+  console.warn("form-first: apps/form-first/dist is missing — run `npm run build:form-first`.")
+}
+
 // 2. The API: server/vercel.ts and everything it uses, in one file (Node's own modules stay outside).
 await build({
   configFile: false,

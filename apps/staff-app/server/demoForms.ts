@@ -1,6 +1,8 @@
 // The forms "Try the demo" offers beside the complaint: the ones staff uploaded and published (the
 // newest few), so a visitor can fill in one of the bank's own forms by talking. With none published
-// (or on a bank's own deployment, see `own`), the example form: a synthetic account opening form.
+// (or on a bank's own deployment, see `own`), the two example forms: the account opening form drawn
+// for the demo (Sandbox Bank), and the Meridian A4 form from the agent deployment, FORM MTB-AO-01 —
+// a real-looking paper form for a prototype bank, filled in box by box.
 //
 //   GET /api/demo/forms              → { forms: Workflow[], example: boolean }
 //   GET /api/demo/forms/:id/pages/:n → the image of page n of the blank form (counted from 1)
@@ -9,6 +11,7 @@
 // the bank hands them out). Drafts and retired forms are never listed, and their pages never served.
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { MERIDIAN_FORM, MERIDIAN_PAGES, MERIDIAN_PIDGIN } from '../src/data/meridianForm.ts'
 import { SAMPLE_FORM, SAMPLE_PAGES, SAMPLE_PIDGIN } from '../src/data/sampleForm.ts'
 import { withPidgin } from '../src/features/forms/normalise.ts'
 import type { Workflow } from '../src/types.ts'
@@ -25,6 +28,13 @@ export const isDemoFormsPath = (url: string) => ROUTE.test(url)
 
 /** The example form, with its questions in Pidgin too (as a published form has them). */
 export const EXAMPLE_FORM: Workflow = withPidgin(SAMPLE_FORM, SAMPLE_PIDGIN, new Map(SAMPLE_FORM.fields.map((f) => [f.key, f.question]))).form
+
+/** The Meridian A4 form from the agent deployment, with its questions in Pidgin too. */
+export const MERIDIAN_EXAMPLE: Workflow = withPidgin(MERIDIAN_FORM, MERIDIAN_PIDGIN, new Map(MERIDIAN_FORM.fields.map((f) => [f.key, f.question]))).form
+
+/** Both example forms, in the order the tiles offer them: the A4 form first (it is the one worth
+ *  watching), then the plainer drawn form. */
+export const EXAMPLE_FORMS: Workflow[] = [MERIDIAN_EXAMPLE, EXAMPLE_FORM]
 
 export type DemoFormsDeps = {
   store: FormStore
@@ -50,6 +60,15 @@ async function publishedForms(deps: DemoFormsDeps): Promise<Workflow[]> {
     .map((r) => r.form)
 }
 
+/** The form the demo offers with this id — the same list the tiles are built from, so anything a
+ *  visitor can pick is anything this can answer for. A visitor's own upload is not here (it is held
+ *  for them alone, guestForms.ts), so it is looked for there by its caller. */
+export async function findDemoForm(deps: DemoFormsDeps, id: string): Promise<Workflow | undefined> {
+  const forms = await publishedForms(deps)
+  const offered = forms.length ? forms : EXAMPLE_FORMS
+  return offered.find((f) => f.id === id)
+}
+
 export async function handleDemoForms(deps: DemoFormsDeps, req: IncomingMessage, res: ServerResponse, url: string): Promise<void> {
   const route = url.match(ROUTE)
   if (!route) return json(res, 404, { error: 'Not found' })
@@ -58,7 +77,7 @@ export async function handleDemoForms(deps: DemoFormsDeps, req: IncomingMessage,
 
   if (!route[1]) {
     res.setHeader('Cache-Control', 'no-store')
-    return forms.length ? json(res, 200, { forms, example: false }) : json(res, 200, { forms: [EXAMPLE_FORM], example: true })
+    return forms.length ? json(res, 200, { forms, example: false }) : json(res, 200, { forms: EXAMPLE_FORMS, example: true })
   }
 
   const id = decodeURIComponent(route[1])
@@ -73,6 +92,10 @@ export async function handleDemoForms(deps: DemoFormsDeps, req: IncomingMessage,
     // A page drawn as SVG (the example form) may never run anything.
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'")
     res.end(data)
+  }
+  if (id === MERIDIAN_EXAMPLE.id) {
+    const page = MERIDIAN_PAGES[n - 1]
+    return page ? send('image/svg+xml', page.svg) : json(res, 404, { error: 'No such page' })
   }
   if (id === EXAMPLE_FORM.id) {
     const page = SAMPLE_PAGES[n - 1]

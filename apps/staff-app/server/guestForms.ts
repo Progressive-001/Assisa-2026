@@ -74,6 +74,14 @@ export function guestFormPage(owner: string, id: string, n: number) {
   return held && held.owner === owner ? held.pages[n - 1] : undefined
 }
 
+/** A visitor's own form, for the form-first screen's lookup (server/formFirst.ts). Only the visitor
+ *  who uploaded it: anyone else gets undefined, which the route turns into a plain 404. */
+export function guestForm(owner: string, id: string): Workflow | undefined {
+  sweep()
+  const held = HELD.get(id)
+  return held && held.owner === owner ? held.form : undefined
+}
+
 /** Whether a form id was read for a visitor (it was held here, even if it has since been swept). Such
  *  a form is a visitor's document: its pages are never cached by a proxy, unlike a published blank
  *  form's, and it is never served from the published list. */

@@ -21,9 +21,20 @@ export const FULL_DEMO_MESSAGES = 12
  */
 export const GUEST_LIMITS = { idleMinutes: 20, messages: FULL_DEMO_MESSAGES * 2 + 1 }
 
+// Read at the moment a request is made, so it is set before anything can ask: the demo's forms are
+// a public list (server/demoForms.ts), and a guest who asks for a page with a staff's headers is
+// refused — the page never arrives, and the panel sits empty.
 let guest = false
 
-export const isGuest = () => guest
+/** A guest, whichever way it was set: the flag, or simply being at `/try` — the guest space is that
+ *  address, so nothing asked for there can ever go out with a staff's sign-in. */
+export const isGuest = () => guest || isGuestPath()
+
+/**
+ * Set the guest flag for this screen. Called as soon as a store knows it is a guest (its render, not
+ * an effect afterwards: a page asked for before the flag is set goes out with a staff's headers, and
+ * is refused). Never turned off by an effect's cleanup while the guest space is still on screen.
+ */
 export const setGuest = (on: boolean) => {
   guest = on
 }

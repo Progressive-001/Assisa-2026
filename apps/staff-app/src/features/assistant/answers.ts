@@ -108,7 +108,31 @@ export function matchOption(def: FieldDef, text: string): string | undefined {
   // A form's own options (no word lists of their own): the one option named in what was said,
   // "Mastercard, please" → "Mastercard". Two named is not an answer.
   const named = options.filter((o) => new RegExp(`(^|[^\\p{L}\\d])${norm(o).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\d])`, 'u').test(t))
-  return named.length === 1 ? named[0] : undefined
+  if (named.length === 1) return named[0]
+  if (named.length > 1) return undefined
+  // The same option put as people say it: a printed "₦500k – ₦1.5M" heard as "500k to 1.5M", or
+  // "Parents" as "my parents". Only one such match; two is still not an answer.
+  const loose = options.filter((o) => sameWords(o, t))
+  return loose.length === 1 ? loose[0] : undefined
+}
+
+/** An option as people say it: its words and figures, in any punctuation, comparison or small
+ *  joining word ("to", "and", "between", "-", "–", "₦"), and in the order printed. A word of the
+ *  option has to be said; nothing said may be left over but those joining words. So "500k to 1.5M"
+ *  is "₦500k – ₦1.5M", and "500k" alone is not (it is no way to choose between two bands). */
+export function sameWords(option: string, said: string): boolean {
+  const FILLER = new Set(['to', 'and', 'between', 'or', 'from', 'up', 'about', 'around', 'naira', 'the', 'a', 'an', 'my', 'of', 'please', 'thanks', 'thank', 'you', 'kindly'])
+  const tokens = (s: string) => s.replace(/[₦,]/g, ' ').split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const want = tokens(norm(option))
+  const said_ = tokens(norm(said)).filter((w) => !FILLER.has(w))
+  if (!want.length || !said_.length) return false
+  let at = 0
+  for (const w of want) {
+    while (at < said_.length && said_[at] !== w) at++
+    if (at === said_.length) return false
+    at++
+  }
+  return at === said_.length
 }
 
 export function yesNo(text: string): 'yes' | 'no' | undefined {

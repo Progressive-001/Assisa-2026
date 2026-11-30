@@ -38,6 +38,8 @@ export type RawField = {
   box: Box | null
   /** For tick boxes: where each printed option's tick square is. */
   option_boxes: (Box & { option: string })[]
+  /** Filled by Assisa, never asked (the date a form is signed on): the customer is not asked for it. */
+  inferred?: boolean
   /** A row of letter cells (set here from the page, never by the reading): one letter in each. */
   cells?: Box[]
   write_ins?: (Box & { option: string })[]
@@ -268,6 +270,7 @@ function rawField(v: unknown): RawField | undefined {
     simpler: clean(v.simpler, 200),
     ask_for: typeof v.ask_for === 'string' ? clean(v.ask_for, 200) : null,
     only_if: plain(v.only_if) && typeof v.only_if.box === 'string' && typeof v.only_if.answer === 'string' ? { box: clean(v.only_if.box, 80), answer: clean(v.only_if.answer, 60) } : null,
+    ...(v.inferred === true ? { inferred: true } : {}),
     page: typeof v.page === 'number' && Number.isInteger(v.page) ? v.page : 0,
     box: boxOf(v.box) ?? null,
     option_boxes: (Array.isArray(v.option_boxes) ? v.option_boxes : []).flatMap((o) => {
@@ -388,7 +391,9 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
         : mapped.kind === 'address' && !used.has('address') ? 'address'
         : undefined
       // A box in another person's section says whose it is: "Surname (Next of kin)".
-      const named = aboutOther && !OTHER_PERSON.test(f.label) ? `${f.label} (${title})` : f.label
+      // A group more than one of may be ticked is named by its own printed label (the reading
+      // prints one example option in the label): "Services", not "Debit Card (Mastercard)".
+      const named = aboutOther && !OTHER_PERSON.test(f.label) ? `${f.label} (${title})` : f.kind === 'multi_choice' && f.printed_text ? f.printed_text : f.label
       const key = canonical ? (used.add(canonical), canonical) : keyFor(keyOf(named))
       if (key === 'customerName' && f.printed_text && !namePrinted) namePrinted = words(f.printed_text)
       const kind: FieldKind = key === 'customerName' ? 'text' : mapped.kind
@@ -396,6 +401,8 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
       if (mapped.note) notes.push(`${label}: ${mapped.note}.`)
 
       const def: FieldDef = { key, label, kind, route: staff ? 'staff-only' : 'ai', required: f.required || key === 'customerName', critical: false }
+      // Written by Assisa, never asked: a date she fills in herself.
+      if (f.inferred) def.inferred = true
       if (mapped.options) def.options = mapped.options
       if (mapped.hint) def.hint = mapped.hint
       // Read-back policy, by the kind of detail (never from the reading).
@@ -407,13 +414,16 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
           def.question = 'May I have your full name, please?'
           def.simpler = 'What is your name?'
         } else {
-          def.question = sayable(f.question) ? f.question : plainQuestion(label, kind, def.required, def.options)
+          const asked = f.options.length ? f.options : def.options
+          def.question = sayable(f.question) ? f.question : plainQuestion(named, kind, def.required, asked)
           def.simpler = sayable(f.simpler) ? f.simpler : def.question
           if (!def.required && f.ask_for && sayable(f.ask_for, false)) def.askFor = f.ask_for
         }
       }
       // Several may be ticked: each option keeps its square, and every one the customer names is ticked.
-      const ticked = def.options ?? (f.kind === 'multi_choice' ? cleanOptions(f.options) : undefined)
+      // A group more than one of may be ticked (the reading says so; the customer's words keep their
+      // own form): its options are known even though the answer is written in, not chosen from a list.
+      const ticked = def.options ?? (TICK_KINDS.has(f.kind) ? cleanOptions(f.options) : undefined)
       const place = pages.length ? placeOf(f, pages.length, ticked?.length ? ticked : undefined) : undefined
       if (place) {
         def.place = place

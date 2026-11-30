@@ -711,6 +711,100 @@ button.kb-me:hover .kb-chg {
   padding: 0 18px 24px;
 }
 
+/* The strip's own furniture: on the form's screen her name-and-status header is not needed (the strip
+   says who is speaking), and the turn line would take a third of the strip for itself — the one
+   copy of it that matters is the status under the paper, below. */
+.kb-thread .chat-head {
+  display: none;
+}
+/* The little hand that says "tap one" hangs over the strip's one line, covering her question. The
+   answers sit right under her question and light up by themselves; nothing needs pointing at. */
+.kb-body.has-form .point-tag {
+  display: none;
+}
+/* The turn line is the strip's whole height if it is left in: a circle, a row of dots and a line of
+   words stacked over a form that is waiting to be seen. On the form's screen the strip already says
+   whose turn it is (her question, or "You"), and the bar below says what to do ("just talk"). */
+.kb-body.has-form .live-stage {
+  display: none;
+}
+.kb-body.has-form .paper-said {
+  max-height: 22vh;
+}
+.kb-body.has-form .paper-said.is-open {
+  max-height: 46vh;
+}
+
+/* ── The talk, when the paper has the screen ─────────────── */
+/* One strip: the last thing said, with a tap to open the whole conversation. Kept short so the
+   paper is what a visitor's eye lands on. */
+.paper-said {
+  flex: none;
+  max-height: 40%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.paper-said.is-open {
+  max-height: 60%;
+}
+.paper-said-line {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px var(--kb-gut, 24px);
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.paper-said-mark {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--kb-ink, #08090a);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.paper-said-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--cust-text, #14171a);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.paper-said-more {
+  flex: none;
+  font-size: 14px;
+  color: var(--cust-text-secondary, #62686f);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.paper-said-all {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0 var(--kb-gut, 24px) 12px;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.paper-said-all .msg {
+  display: flex;
+}
+
 /* ── The end: the reference ──────────────────────────────── */
 .kb-finish {
   flex: 1;
@@ -1114,19 +1208,50 @@ button.kb-me:hover .kb-chg {
  * so a visitor watching the demo saw the paper only after pressing something: the whole point of the
  * screen is watching it fill in.
  */
+/*
+ * The bank's own form has the screen. Watching it fill in IS the screen: her question is one strip
+ * above it, the way to answer is one bar below, and the paper takes everything in between. It used to
+ * share the screen with the conversation column (1.25fr of talk, 1fr of paper), which made the very
+ * thing the visitor came to see the smaller half, and scrolled it half off the strip it was given.
+ */
 @media (min-width: 720px) {
   .kb-body.has-form {
-    grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    /* The strip is sized by what it says (one line, or the whole conversation when opened), never by
+       the conversation's history: the paper takes every pixel the strip does not. */
+    grid-template-rows: minmax(0, auto) minmax(0, 1fr);
+    grid-template-areas: 'talk' 'paper';
   }
-  /* There is land beside the paper here, so it never covers what she is saying: shown beside the
-     conversation whether or not the Form button was pressed. */
-  .kb-form {
+  .kb-body.has-form .kb-thread {
+    grid-area: talk;
+    flex: none;
+    min-height: 0;
+    max-height: 26vh;
+    border-bottom: 1px solid var(--cust-border);
+  }
+  /* The strip's own list is the thing that scrolls when opened, so the row never grows past its cap
+     (the chat's own height is set for the console's column, not for a strip). */
+  .kb-body.has-form .kb-thread .chat {
+    min-height: 0;
+    height: auto;
+  }
+  .kb-body.has-form .kb-form {
+    grid-area: paper;
     display: flex;
     position: relative;
     inset: auto;
     z-index: auto;
-    border-left: 1px solid var(--cust-border);
-    animation-name: kbSlide;
+    border-left: 0;
+    animation-name: kbRise;
+    animation-duration: 260ms;
+  }
+  /* The paper: as wide as the screen allows, the height of what is left, both pages one above the
+     other and scrolled as they are read. */
+  .kb-body.has-form .kb-form-page {
+    padding: 0 max(18px, calc((100% - 900px) / 2)) 24px;
+  }
+  .kb-body.has-form .kiosk-form {
+    padding-top: 6px;
   }
 }
 

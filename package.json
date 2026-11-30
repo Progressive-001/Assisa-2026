@@ -11,7 +11,10 @@
     "dev:staff-app": "npm run dev --workspace=@assisa/staff-app --",
     "build:staff-app": "npm run build --workspace=@assisa/staff-app",
     "staff:add": "npm run staff:add --workspace=@assisa/staff-app --",
-    "format:css": "node scripts/format-css.mjs"
+    "format:css": "node scripts/format-css.mjs",
+    "dev:form-first": "npm run dev --workspace=vite-react-ts --",
+    "build:form-first": "npm run build --workspace=vite-react-ts",
+    "test:form-first": "npm test --workspace=vite-react-ts"
   },
   "devDependencies": {
     "postcss": "8.5.32"

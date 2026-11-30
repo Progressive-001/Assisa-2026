@@ -104,7 +104,7 @@ function Speaker({ from, talking }: { from: Who; talking: boolean }) {
 // With sound on, a bubble appears the moment Assisa starts saying it.
 export type { Outbox } from '../../features/guest/outbox'
 
-export default function ChatPanel({ request, locked = false, outbox, lead, help, tool, footer, seenUpTo = 0, onHerTurn, onCustomerVoice }: {
+export default function ChatPanel({ request, locked = false, outbox, lead, help, tool, footer, seenUpTo = 0, onHerTurn, onCustomerVoice, layout = 'thread' }: {
   request: AssistedRequest
   /** No more answers (a guest's demo is over). */
   locked?: boolean
@@ -125,6 +125,14 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   /** The customer's voice is heard (true), or has just stopped (false): someone is at the screen
    *  (so the kiosk doesn't ask "are you still there?" of a customer in the middle of a long answer). */
   onCustomerVoice?: (hearing: boolean) => void
+  /**
+   * `paper`: the form is the screen, so the conversation gives up its half of it. The talk is one
+   * strip — the line she is saying now, or the question you are answering — with the answers to tap
+   * and the way to speak kept underneath. What came before is a tap away in the strip, not a column
+   * beside the paper (the kiosk's form screen, which is the whole point of the screen: watching the
+   * form fill in).
+   */
+  layout?: 'thread' | 'paper'
 }) {
   const { converse, say } = useStore()
   const voice = useVoice()
@@ -256,6 +264,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
     spokenIn.current = now
     hushNow()
   }, [request.language, hushNow])
+  // On the form's screen the talk is a strip: it shows the last thing said — her question, or the
+  // answer just given — and opens out to the whole conversation on a tap.
+  const [sayingOpen, setSayingOpen] = useState(false)
   const lastAssistantId = request.chat.filter((m) => m.from === 'assistant').at(-1)?.id ?? 0
   const allShown = shownUpTo >= lastAssistantId
   // A guest ("Try the demo") has no staff member beside them and no paper form: speak or type.
@@ -943,6 +954,13 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
           }
         : { key: String(m.id), from: m.from, body: m.from === 'customer' ? ownWords(m.text) : m.text },
   )
+  /** The last thing said, as the form's strip shows it: her last line, or the customer's last answer. */
+  const lastSaid = visible.at(-1)
+    ? (() => {
+        const m = visible.at(-1)!
+        return { from: m.from, text: request.chat.find((c) => c.id === m.id)?.text ?? '' }
+      })()
+    : undefined
   if (request.pending) lines.push({ key: 'pending', from: 'customer', body: ownWords(request.pending) })
   if (typing || request.pending) lines.push({ key: 'typing', from: 'assistant', className: 'msg-typing', label: 'Assisa is typing', body: <><i /><i /><i /></> })
   if (voice.listening && !micDown && (voice.interim || (!typing && !voice.speaking))) lines.push({ key: 'live', from: 'customer', className: voice.interim === UNDERSTANDING ? 'msg-live is-reading' : 'msg-live', body: voice.interim === UNDERSTANDING ? T.bubbleUnderstanding : voice.interim && voice.interim !== 'Listening…' ? voice.interim : T.bubbleListening })
@@ -995,6 +1013,29 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
       )}
       {comparing && <VoiceAudition onClose={closeCompare} />}
 
+      {layout === 'paper' ? (
+        /* The form has the screen: the talk is a strip. The last thing said (her question, or the
+           answer just given) is all that is shown, opened out to the whole conversation by the
+           button beside it. */
+        <div className={`paper-said${sayingOpen ? ' is-open' : ''}`}>
+          <button type="button" className="paper-said-line" aria-expanded={sayingOpen} onClick={() => setSayingOpen((o) => !o)}>
+            <span className="paper-said-mark" aria-hidden="true">{lastSaid?.from === 'customer' ? 'You' : 'Assisa'}</span>
+            <span className="paper-said-text">{lastSaid?.text || turnLabel || T.liveThinking}</span>
+            <span className="paper-said-more">{sayingOpen ? 'Hide' : `${lines.length} said`}</span>
+          </button>
+          {sayingOpen && (
+            <ol className="paper-said-all" aria-label="What has been said">
+              {(lead ? [{ key: 'lead', from: 'assistant' as Who, body: lead as ReactNode }] : [])
+                .concat(lines.map((line) => ({ key: String(line.key), from: line.from as Who, body: line.body as ReactNode })))
+                .map((line) => (
+                <li key={line.key} className={`msg msg-${line.from}`}>
+                  {line.body}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      ) : (
       <div className="scroll-wrap chat-scroll">
       <ol className="chat-list" ref={list} aria-live="polite">
         {lead && <li className="chat-lead">{lead}</li>}
@@ -1012,6 +1053,7 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
       </ol>
       <ScrollRail target={list} />
       </div>
+      )}
       {/* The live stage, its own space just under the conversation and in the same colour, so it
           looks part of it but never covers a message: whose turn it is (Assisa, the line, you),
           and in words just under it. */}

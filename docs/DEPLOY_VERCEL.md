@@ -1,13 +1,21 @@
 # Deploying to Vercel (test deployments)
 
-There are two Vercel projects from this one repository, each with its own free `…vercel.app` address:
+There are three Vercel projects from this one repository, each with its own free `…vercel.app` address:
 
 | Project | Folder | What it is |
 |---|---|---|
 | **assisa-site** | `apps/landing` | The public website. Static files only. |
 | **assisa-staff** | `apps/staff-app` | The staff console, the guest demo (`/try`) and the server parts (voice, listening, AI understanding, demo limits) as one Vercel Function. |
+| **assisa-form-first** | `apps/form-first` | The form-first screen: the drawn A4 bank form as the whole screen, filled in by Assisa (its camera, its cursor, its nine steps), and the staff desk (`/try`, `/staff`). Static files only; no function, no keys. |
 
-Every push to `main` redeploys both. Every pull request gets its own preview address.
+**The two are also served from one address.** `apps/staff-app/vite-plugin-form-first.ts` mounts the
+form-first app at `/form-first` — its dev server in development, and its `dist` (copied by
+`scripts/vercel-output.mjs` into `.vercel/output/static/form-first`) in a build. So the kiosk hands a
+form over to `/form-first/try?form=bank`, a path on the origin the visitor is already on. That is what
+makes it testable from a preview of this repository, which is one address per port, and it means a
+preview never points a visitor's browser at `localhost`.
+
+Every push to `main` redeploys all three. Every pull request gets its own preview address.
 
 ## How the staff app is built for Vercel
 

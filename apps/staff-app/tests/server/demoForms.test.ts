@@ -3,7 +3,7 @@
 // mode only: any call to anywhere but this test's own server fails the test.
 import { createServer, type Server } from 'node:http'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { DEMO_FORMS_MAX, EXAMPLE_FORM } from '../../server/demoForms.ts'
+import { DEMO_FORMS_MAX, EXAMPLE_FORM, EXAMPLE_FORMS, MERIDIAN_EXAMPLE } from '../../server/demoForms.ts'
 import { memoryFormStore, type FormRecord, type FormStore } from '../../server/formStore.ts'
 import { memoryRequestStore } from '../../server/requestStore.ts'
 import { apiHandler, keysFromEnv } from '../../server/voiceProxy.ts'
@@ -62,8 +62,16 @@ describe('the forms the demo offers', () => {
     const base = await serve(await storeWith(record('form-draft', 'A draft', 'draft', 5)))
     const got = await list(base)
     expect(got.example).toBe(true)
-    expect(got.forms.map((f) => f.id)).toEqual([EXAMPLE_FORM.id])
+    // The A4 form first, then the plainer drawn one.
+    expect(got.forms.map((f) => f.id)).toEqual([MERIDIAN_EXAMPLE.id, EXAMPLE_FORM.id])
+    expect(EXAMPLE_FORMS).toHaveLength(2)
     expect(EXAMPLE_FORM.fields.find((f) => f.key === 'phone')?.pcm?.question).toBeTruthy()
+    // The A4 form's questions are in Pidgin too, in the demo (no service is called for it).
+    expect(MERIDIAN_EXAMPLE.fields.find((f) => f.key === 'phone')?.pcm?.question).toBeTruthy()
+    const meridian = await fetch(`${base}/api/demo/forms/${MERIDIAN_EXAMPLE.id}/pages/2`)
+    expect(meridian.status).toBe(200)
+    expect(meridian.headers.get('content-type')).toBe('image/svg+xml')
+    expect((await fetch(`${base}/api/demo/forms/${MERIDIAN_EXAMPLE.id}/pages/3`)).status).toBe(404)
     const page = await fetch(`${base}/api/demo/forms/${EXAMPLE_FORM.id}/pages/1`)
     expect(page.status).toBe(200)
     expect(page.headers.get('content-type')).toBe('image/svg+xml')
@@ -115,7 +123,7 @@ describe('the forms the demo offers', () => {
     const base = await serve(await storeWith(record('form-1', 'Card request', 'published', 1)), { DEMO_FORMS: 'example' })
     const got = await list(base)
     expect(got).toMatchObject({ example: true })
-    expect(got.forms.map((f) => f.id)).toEqual([EXAMPLE_FORM.id])
+    expect(got.forms.map((f) => f.id)).toEqual([MERIDIAN_EXAMPLE.id, EXAMPLE_FORM.id])
     expect((await fetch(`${base}/api/demo/forms/form-1/pages/1`)).status).toBe(404)
   })
 

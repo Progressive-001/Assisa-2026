@@ -10,6 +10,7 @@ import { publishedForms } from '../../features/forms/formsApi'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
+import { formFirstHref } from '../../features/guest/formFirst'
 import { keepSpent } from '../../features/guest/spent'
 import { bankDone, bankNeed, cameForChoicesWithUpload, type BankNeed, demoFacts, madeUpDetails, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import type { OwnForm } from '../../features/guest/demoForms'
@@ -230,11 +231,23 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   // (or the box is out of reach), the box opens the chooser itself.
   const [openOwnForm, setOpenOwnForm] = useState(0)
   const askForOwnForm = () => setOpenOwnForm((n) => n + 1)
+  /**
+   * The form is chosen: the visitor goes to the screen that gives it the whole screen (the form-first
+   * app: its camera, its cursor, its nine steps), whichever form it is — the bank's example, a
+   * published one, or their own upload, just read. It is asked for there by id.
+   */
+  const handOver = (formId: string) => {
+    const href = formFirstHref(formId)
+    if (href) window.location.assign(href)
+  }
   const bankForms = useMemo(() => {
     const forms = demo ? demoForms.forms : []
     return uploadedForm && !forms.some((f) => f.id === uploadedForm.form.id) ? [uploadedForm.form, ...forms] : forms
   }, [demo, demoForms.forms, uploadedForm])
   const tookOwnForm = (own: OwnForm) => {
+    // Their own form, read here (a PDF, a Word document or photos), then drawn on the screen that
+    // gives it the whole page — their own pages, with the answers in their own boxes.
+    handOver(own.form.id)
     setUploadedForm(own)
     // Straight into it: they uploaded the form to try it, not to look at a tile.
     setScenario(null)
@@ -402,6 +415,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   }
   /** The demo: one of the bank's own forms, with made-up details to answer with. */
   const pickBankForm = (f: Workflow) => {
+    // Any form the demo offers: it is drawn on the screen that gives it the whole page.
+    if (demo) return handOver(f.id)
     setScenario(null)
     pick(f)
   }
@@ -593,16 +608,39 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           after: [sayIt],
           onPick: (i) => {
             if (i === 0) return pick(WORKFLOW)
-            // The last choice is the upload box: open the file picker, not a form.
+            // The last choice is the upload box: open the file picker, not a form. Their own form is
+            // read here, by the kiosk (server-side reading: a PDF, a Word document or photos), and
+            // filled in beside the conversation.
             if (i === bankForms.length + 1) return askForOwnForm()
             const f = bankForms[i - 1]
             if (f) pickBankForm(f)
           },
         }
       : picking
-        ? { key: 'situation', lang, say: [greeted ? '' : hello, T.demoPick], choices: situationChoices(lang), after: [sayIt], onPick: (i) => pickSituation(situationAt(i)) }
+        ? {
+            key: 'situation',
+            lang,
+            say: [greeted ? '' : hello, T.demoPick],
+            choices: situationChoices(lang),
+            after: [sayIt],
+            onPick: (i) => pickSituation(situationAt(i)),
+          }
       : asking
-        ? { key: 'form', lang, say: [greeted ? '' : hello, T.kioskForm], choices: formChoices, after: [T.kioskFormSub, sayIt], onPick: (i) => pick(choices[i]) }
+        ? {
+            key: 'form',
+            lang,
+            say: [greeted ? '' : hello, T.kioskForm],
+            choices: formChoices,
+            after: [T.kioskFormSub, sayIt],
+            onPick: (i) => {
+              const chosen = choices[i]
+              if (!chosen) return
+              // In a bank's own picker, the published form is still the whole-screen form-first
+              // journey. The complaint workflow is the kiosk's own route, not a bank form.
+              if (chosen.id === WORKFLOW.id) return pick(chosen)
+              handOver(chosen.id)
+            },
+          }
         : stage === 'thread' && form && !id
           ? {
               key: `here-${form.id}-${scenario?.id ?? scenario}`,
@@ -916,7 +954,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
             <div className="kb-thread">
               {request ? (
-                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot ?? sendFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={setHeard} />
+                <ChatPanel request={request} layout={form && form.pages?.length ? 'paper' : 'thread'} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot ?? sendFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={setHeard} />
               ) : (
                 <>
                   <div className="kb-stream" ref={stream}>
@@ -933,7 +971,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
                     <Svg>{Icon.form}</Svg>
                     {request ? T.kioskYourFormLive : T.kioskYourForm}
                   </span>
-                  {paperUp && (
+                  {/* (Only a phone turns to the paper: on a wide screen the paper is simply there.) */}
+                  {paperUp && !wide && (
                     <button type="button" className="kb-tool" onClick={() => { setPinned(false); setTurned(null) }}>
                       <Svg>{Icon.close}</Svg>
                       <span>{T.kioskBackToChat}</span>

@@ -35,7 +35,8 @@ Our first focus is **bank branches**, starting with transaction complaints in Ni
 Assisa-2026/
 ├── apps/
 │   ├── landing/        Public website (assisa-site)
-│   └── staff-app/      Staff console and the "Try the demo" space, with its API (assisa-staff)
+│   ├── staff-app/      Staff console and the "Try the demo" space, with its API (assisa-staff)
+│   └── form-first/     The form-first screen: one A4 bank form as the whole screen (assisa-form-first)
 ├── design-system/      Shared design tokens and the living style guide
 ├── docs/               Product requirements, project context, deployment guide
 └── scripts/            Repository tools (CSS formatting)
@@ -44,7 +45,8 @@ Assisa-2026/
 | Part | Details |
 |---|---|
 | [`apps/landing`](apps/landing/README.md) | Multi-page site: product, solutions, security, pilot, FAQ, contact. |
-| [`apps/staff-app`](apps/staff-app/README.md) | The assisted complaint flow end to end: conversation, live form, staff review, confirmation, printable form and a mock bank system. Voice in and out. |
+| [`apps/staff-app`](apps/staff-app/README.md) | The assisted complaint flow end to end: conversation, live form, staff review, confirmation, printable form and a mock bank system. Voice in and out. Its "Try the demo" space (`/try`) also offers the bank's own A4 forms, among them the Meridian Trust account-opening form, drawn from the paper and filled in by conversation. |
+| [`apps/form-first`](apps/form-first/README.md) | The A4 form as the whole screen: the drawn Meridian account-opening form, Assisa's cursor and camera, her nine questions, her read-back, and the staff desk that receives it. Chosen from `/try`'s tiles, which hand over to it at `/form-first/try`. |
 | [`design-system`](design-system/README.md) | Colours, type and spacing tokens used by both apps. |
 
 **Built with** React 19, TypeScript, Vite 8 and Vitest, as npm workspaces. Hosted on Vercel; the staff app's API runs as a Vercel Function.
@@ -58,12 +60,15 @@ npm install
 
 npm run dev:landing -- --port 5175   # website     → http://localhost:5175
 npm run dev:staff-app                # staff app   → http://localhost:5174
+npm run dev:form-first               # form-first  → http://localhost:5176/form-first/
 ```
 
 | Command (from the repo root) | What it does |
 |---|---|
 | `npm run build:landing` | Type-check and build the website |
 | `npm run build:staff-app` | Type-check and build the staff app |
+| `npm run build:form-first` | Type-check and build the form-first screen (also refreshes its source listing) |
+| `npm test --workspace=vite-react-ts` | Run the form-first tests |
 | `npm test --workspace=@assisa/staff-app` | Run the test suite |
 | `npm run lint --workspace=@assisa/staff-app` | Lint (also for `@assisa/landing`) |
 | `npm run format:css` | Format the stylesheets (one property per line) |
@@ -77,7 +82,7 @@ VOICE_MOCK=1 OPENAI_API_KEY=disabled GEMINI_API_KEY=disabled npx vite --port 517
 
 ## Quality
 
-Every pull request runs the [CI checks](.github/workflows/ci.yml): stylesheet format, lint, the full test suite and both production builds. The tests call no outside services and spend no API credit.
+Every pull request runs the [CI checks](.github/workflows/ci.yml): stylesheet format, lint, the full test suite and every production build. The tests call no outside services and spend no API credit.
 
 ## Deployment
 

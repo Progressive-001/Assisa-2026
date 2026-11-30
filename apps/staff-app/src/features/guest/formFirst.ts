@@ -1,0 +1,42 @@
+// Where the form-first screen lives (apps/form-first): the A4 form as the whole screen, filled in by
+// Assisa with her cursor, its nine steps, its camera and its read-back.
+//
+// "Try the demo" picks a form first — the kiosk's own welcome, its tiles, its upload box — and from
+// there the visitor lands on that screen: the form they chose is drawn there, at the size the drawing
+// deserves, instead of beside a conversation column. The picking screen is the kiosk's; the form and
+// everything after it is the form-first app's.
+//
+// **Both apps on one address.** The two are deployed separately (docs/DEPLOY_VERCEL.md), but they are
+// also served from one: `vite-plugin-form-first.ts` in this app's dev and preview server mounts the
+// form-first app's build under `/form-first`, and `/form-first/try` is then on the same origin as the
+// kiosk that hands over to it. That matters because a preview of this repository is a single address
+// per port, and a link between two ports would be a link between two hosts.
+//
+// **Every form hands over.** The bank's drawn example, the second example, a form a bank published,
+// and the visitor's own upload: whichever they pick, they land on that screen. It asks for the form
+// by id (`/api/demo/forms/:id/form-first`, server/formFirst.ts) and the kiosk answers with the form
+// already read — its questions, its boxes, its Pidgin, its pages — translated for the screen
+// (features/guest/formFirstForm.ts). Nothing is re-read, and no form is guessed at.
+//
+// An upload is read by the kiosk first (its reader takes a PDF, a Word document or photos), and is
+// then drawn on that screen like any other: the visitor's own pages, one above the other, with the
+// answers in their own boxes.
+
+/**
+ * The form-first app's address. Unset: `/form-first/` — the same origin the visitor is already on,
+ * which is the one address a preview has. It is never `http://localhost:5176/`, because that is the
+ * visitor's own machine, not the server this app is running on: `vite-plugin-form-first.ts` puts the
+ * form-first app there instead.
+ */
+export const FORM_FIRST_URL: string = import.meta.env.VITE_FORM_FIRST_URL
+  ? String(import.meta.env.VITE_FORM_FIRST_URL).replace(/\/?$/, '/')
+  : '/form-first/'
+
+/** The form the screen draws when it is given no other (apps/form-first: data/bankForm.ts). */
+export const FORM_FIRST_FORM = 'bank'
+
+/** Where that screen is, for the form the visitor chose. Every form goes there — the bank's examples,
+ *  a published one, the visitor's own upload — and the screen asks the kiosk for it by id. */
+export function formFirstHref(formId: string, base: string = FORM_FIRST_URL): string {
+  return `${base.replace(/\/?$/, '/')}try?form=${encodeURIComponent(formId)}`
+}
