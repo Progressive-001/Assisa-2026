@@ -46,7 +46,7 @@ Assisa-2026/
 |---|---|
 | [`apps/landing`](apps/landing/README.md) | Multi-page site: product, solutions, security, pilot, FAQ, contact. |
 | [`apps/staff-app`](apps/staff-app/README.md) | The assisted complaint flow end to end: conversation, live form, staff review, confirmation, printable form and a mock bank system. Voice in and out. Its "Try the demo" space (`/try`) also offers the bank's own A4 forms, among them the Meridian Trust account-opening form, drawn from the paper and filled in by conversation. |
-| [`apps/form-first`](apps/form-first/README.md) | The A4 form as the whole screen: the drawn Meridian account-opening form, Assisa's cursor and camera, her nine questions, her read-back, and the staff desk that receives it. Chosen from `/try`'s tiles. |
+| [`apps/form-first`](apps/form-first/README.md) | The A4 form as the whole screen: the drawn Meridian account-opening form, Assisa's cursor and camera, her nine questions, her read-back, and the staff desk that receives it. Chosen from `/try`'s tiles, which hand over to it at `/form-first/try`. |
 | [`design-system`](design-system/README.md) | Colours, type and spacing tokens used by both apps. |
 
 **Built with** React 19, TypeScript, Vite 8 and Vitest, as npm workspaces. Hosted on Vercel; the staff app's API runs as a Vercel Function.
@@ -60,7 +60,7 @@ npm install
 
 npm run dev:landing -- --port 5175   # website     → http://localhost:5175
 npm run dev:staff-app                # staff app   → http://localhost:5174
-npm run dev:form-first               # form-first  → http://localhost:5176
+npm run dev:form-first               # form-first  → http://localhost:5176/form-first/
 ```
 
 | Command (from the repo root) | What it does |

@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 import { keysFromEnv, voiceProxy } from './server/voiceProxy.ts'
 import { listeningRuntime } from './server/listeningRuntime.ts'
+import { formFirstMount } from './vite-plugin-form-first.ts'
 
 // Cross-origin isolation lets private listening (Whisper, on the laptop) use every processor core
 // (multi-threaded WebAssembly), which makes it several times faster. "credentialless" still allows
@@ -26,9 +27,14 @@ export default defineConfig(({ mode }) => {
   // guest demo's hourly caps on this machine only (for the owner's own testing; never on a public server).
   const env = loadEnv(mode, process.cwd(), '')
   return {
-    plugins: [react(), voiceProxy(keysFromEnv(env)), listeningRuntime()],
+    // The last one mounts the form-first screen (apps/form-first) at /form-first, so the kiosk hands a
+    // form over to it on the same address — in dev, and in a build.
+    plugins: [react(), voiceProxy(keysFromEnv(env)), listeningRuntime(), formFirstMount()],
     // The code and the styles are both written out for those browsers (prefixes added where Safari needs them).
+    // `base: './'` keeps every asset reference relative, so the same build is served at / (its own
+    // project) and at /staff/ (inside the landing site's deployment).
     build: { target: BROWSERS, cssTarget: BROWSERS },
+    base: './',
     // Private listening runs in a Web Worker that loads code on demand, which needs ES-module workers.
     worker: { format: 'es' },
     // Prebundling the model runtime breaks its WebAssembly loading in dev.
@@ -46,6 +52,9 @@ export default defineConfig(({ mode }) => {
       headers: ISOLATION,
       host: '0.0.0.0',
       allowedHosts: true,
+      // The app is a single page behind a history router: its own routes are index.html, as Vercel's
+      // static deployment answers them. The form-first screen is mounted at /form-first (plugin below).
+      port: 4173,
     },
   }
 })
