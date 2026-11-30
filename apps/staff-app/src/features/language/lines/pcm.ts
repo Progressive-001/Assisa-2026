@@ -487,7 +487,9 @@ export const PCM: typeof EN = {
   kioskYourFormLive: 'Your form, as e dey fill',
   kioskChange: 'Change am',
   kioskChangeTip: 'Tap am to change this answer',
-  kioskYourTurn: 'Na your turn: tap one answer',
+  kioskYourTurn: 'Na your turn: just talk',
+  /** The line under the sheet while she is writing the answer on it. */
+  kioskWriting: 'Assisa dey write',
   kioskStartOver: 'Start again',
   yourDetails: 'Your details',
   yourDetailsSoFar: (v) => `${v.n} don dey`,

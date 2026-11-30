@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from 'react-dom'
 import { useStore } from '../../app/store'
 import { WORKFLOW } from '../../data/workflow'
-import { formOf } from '../../data/forms'
+import { askOrder, formOf } from '../../data/forms'
 import { callName, partOfDay } from '../../features/assistant/agent'
 import { bankConnected } from '../../features/bank/connected'
 import { kioskEnding } from '../../features/case/investigateHere'
@@ -855,6 +855,21 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
    */
   const caption = lastHers && !(stage === 'thread' && !form && !id) ? lastHers : ''
 
+  /*
+   * How far the form has got, for the hairline at the top of the desk: the share of the questions
+   * that have an answer. It is a share of the work asked, not of the boxes on the page — a form has
+   * boxes for the bank's own use and for signatures that Assisa never asks about, and counting those
+   * would leave the line stuck at two-thirds however well the conversation went.
+   */
+  const progress = (() => {
+    if (!request) return 0
+    const flow = formOf(request)
+    const askedOf = askOrder(flow)
+    if (!askedOf.length) return 0
+    const done = askedOf.filter((k) => request.values[k]?.value || request.values[k]?.skipped).length
+    return Math.round((done / askedOf.length) * 100)
+  })()
+
   // Whose turn it is, under the thread: Assisa reading, listening for their answer, or theirs to tap.
   const turn: LiveState = reader.speaking ? 'speaking' : reader.listening ? (reader.hearing ? 'hearing' : 'listening') : 'waiting'
   const turnLabel = turn === 'speaking' ? T.liveSpeaking : turn === 'hearing' ? T.liveHearing : turn === 'listening' ? T.kioskListening : asking || picking || stage === 'staff' ? T.kioskYourTurn : T.kioskStarting
@@ -966,9 +981,31 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
                 </div>
               </div>
             )}
-            {/* Form-first: what she is saying, in one line, for anyone who cannot hear her well. */}
-            {formFirst && caption && <p className="kb-ff-caption" aria-live="polite">{caption}</p>}
+            {/* Form-first: what she is asking, in one line at the top of the desk, over a soft fade
+                of the desk colour and under a hairline of clay showing how far the form has got. No
+                panel behind it: it is one line on the paper's desk, not another band. */}
+            {formFirst && caption && (
+              <div className="kb-ff-top">
+                <span className="kb-ff-bar" aria-hidden="true">
+                  <i style={{ width: `${Math.max(4, Math.min(100, progress))}%` }} />
+                </span>
+                <div className="kb-ff-line" aria-live="polite">
+                  <span className="kb-ff-tag">Assisa</span>
+                  <p>{caption}</p>
+                </div>
+              </div>
+            )}
             <div className="kb-thread">
+              {formFirst && request && (
+                <p className={`kb-ff-turn${request.pending ? ' is-writing' : ''}`} aria-live="polite">
+                  <span className="kb-ff-voice" aria-hidden="true">
+                    {[9, 15, 19, 13, 8].map((h, i) => (
+                      <i key={i} style={{ height: h, animationDelay: `${i * 130}ms` }} />
+                    ))}
+                  </span>
+                  {request.pending ? T.kioskWriting : reader.listening ? T.liveListening : T.kioskYourTurn}
+                </p>
+              )}
               {request ? (
                 <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot ?? sendFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={setHeard} />
               ) : (
@@ -998,7 +1035,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
                   )}
                 </header>
                 <div className="kb-form-page">
-                  <KioskForm form={form ?? formOf(request!)} request={request} written={wide ? undefined : turned?.keys} shown={wide || paperUp} pen={formFirst} />
+                  <KioskForm form={form ?? formOf(request!)} request={request} written={wide ? undefined : turned?.keys} shown={wide || paperUp} pen={formFirst} camera={formFirst} />
                 </div>
               </aside>
             )}

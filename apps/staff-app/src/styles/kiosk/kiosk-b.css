@@ -1668,91 +1668,200 @@ button.kb-me:hover .kb-chg {
 }
 
 /* ── Form-first: the form is the screen ────────────────────────────────────────
-   Agreed redesign, stage one (features/kiosk/formFirst.ts, off unless asked for).
+   Agreed redesign, stage one (features/kiosk/formFirst.ts).
 
    The customer sees the bank's form, full size, and nothing of the conversation except the one line
    she is saying now. The chat panel still owns the microphone, the typing box and the turn-taking:
    it is not rewritten, only stripped back to what a person needs to answer her.
 
-   This block replaces an earlier attempt that hid `.chat-scroll` and left everything else — the
-   avatar row, the quick answers, the "microphone do no dey work" line — on screen, with the form
-   nowhere at all. What it got wrong: `is-form-first` was only applied when the kiosk had already
-   picked a form (`form &&`), and the form is only picked early when there is exactly one to choose
-   from. In the demo, and for any customer who picks after the welcome, it was never applied.
+   Rewritten again after looking at it: the first version gave the paper a row of the screen and it
+   came out 390px wide — a form the customer could not read, on a sheet that had two-thirds of its
+   height empty. The paper is now drawn as one A4 sheet at full screen width by the camera in
+   features/kiosk/camera.ts, and the strip under it has no background at all: the desk runs to the
+   bottom of the screen and the controls float on it, faded rather than boxed.
 
    Ordered after the width rules above so it wins at every size, including the 720px rule that
    otherwise puts the paper in a column beside the chat. */
 
-/* One screen, in three rows that are named rather than left to source order: the paper takes what is
-   left, her line sits under it, and the row that answers her sits under that. Explicit rows, because
-   `order` on a grid with implicit rows placed the paper in a strip at the top and gave the
-   conversation the rest — which is what it looked like.
-   The colours are the desk the sheet lies on: one surface, no bands. */
+/* The desk: one colour, edge to edge, which the paper and the floating controls both sit on. */
 .kb-body.is-form-first {
+  --kf-desk: #eceae4;
+  --kf-paper: #fcfbf7;
+  --kf-press: #1f2937;
+  --kf-faint: #5b6472;
+  --kf-line: #8b95a3;
+  --kf-ink: #1f3fb0;
+  --kf-clay: #d97757;
+  --kf-clay-dark: #b5502f;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: 0;
-  background: #eceae4;
+  background: var(--kf-desk);
+}
+[data-theme='dark'] .kb-body.is-form-first {
+  --kf-desk: #121314;
+  --kf-paper: #f3f0e8;
+  --kf-faint: #a3a8b3;
 }
 
-/* The paper, full size and first: the row that takes the space. */
+/* The paper and the controls share the screen: the sheet runs from the caption to the bottom of the
+   window — behind the controls, and off the edge — and the strip floats over its foot. That is the
+   difference between "a form in a panel with a toolbar under it" and "a form on a desk with the
+   controls lying on the desk": the paper is not cut off where the controls begin. */
+.kb-body.is-form-first .kb-form,
+.kb-body.is-form-first .kb-thread {
+  grid-area: 1 / 1;
+}
+.kb-body.is-form-first .kb-thread {
+  align-self: end;
+  grid-row: 1;
+}
+
+/* The paper takes the whole screen above the strip. */
 .kb-body.is-form-first .kb-form {
   grid-row: 1;
   order: 0;
   display: flex;
-  /* The sheet is a whole A4 page, taller than a laptop screen, so the desk scrolls. This soft edge
-     at the bottom says there is more page below, instead of a form that stops mid-checkbox. */
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent 100%);
   position: relative;
   inset: auto;
   z-index: auto;
   border-left: 0;
   border-top: 0;
   animation: none;
+  min-height: 0;
 }
-/* Its head repeats what the form already says on the sheet, and it takes a line the page needs. */
+/* Its head repeats what the form already says on the sheet. */
 .kb-body.is-form-first .kb-form-head {
   display: none;
 }
-/* The desk the sheet lies on. It scrolls: the sheet is a whole A4 page, taller than a laptop screen,
-   and a customer reads it the way they read paper — from the top, scrolling down. Centred across, so
-   it sits in the middle of the desk rather than against one edge. */
+
+/* The window the paper is drawn in. It clips, because the camera moves a full-size sheet inside it. */
 .kb-body.is-form-first .kb-form-page {
   flex: 1;
   min-height: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: clamp(10px, 1.6vh, 20px) clamp(10px, 2vw, 28px) clamp(16px, 2.4vh, 30px);
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: thin;
+  display: block;
+  /* Clear of her line at the top: the paper starts under the caption, not beneath it. */
+  padding: 52px 0 0;
+  overflow: hidden;
+}
+.kiosk-form {
+  height: 100%;
 }
 
-/* The row that answers her, under the paper. Only as tall as what it holds: it was 80px of empty
-   band with one avatar at the left, which read as a mistake. */
+/* ── The camera on the paper ──
+   The sheet is drawn at one page's width (595 units) and `kf-lens` is moved and scaled over it, so
+   the paper fills the window and follows the box she is asking about. `transform-origin: 0 0` is what
+   makes the arithmetic in camera.ts true: the lens's top-left corner is the page's top-left corner. */
+.kf-view {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  /* The paper is placed by the lens; this is only the window it moves in. */
+  contain: paint;
+}
+.kf-lens {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 595px;
+  transform-origin: 0 0;
+  will-change: transform;
+  transition: transform 780ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.kf-sheet {
+  width: 595px;
+  filter: drop-shadow(0 14px 34px rgb(31 41 55 / 13%)) drop-shadow(0 2px 6px rgb(31 41 55 / 8%));
+}
+.kf-view.is-still .kf-lens {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kf-lens {
+    transition: none;
+  }
+}
+
+/* The whole sheet, fitting (the phone's peek at it): scaled down, never moved. */
+.kf-view.is-whole {
+  display: grid;
+  place-items: start center;
+  padding: 10px;
+}
+.kf-view.is-whole .kf-paper {
+  width: 100%;
+  transform-origin: top center;
+  scale: 0.98;
+}
+
+/* The sheet itself. BankForm draws `.cf-sheet` as an A4 box with a clamp() padding and its own
+   inner scroller, which at this size made a 390px stamp. In the camera it is the paper and nothing
+   else: one page, its true proportion, no scroll — the whole form is on it. */
+.kiosk-form .cf-sheet {
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  padding: 0;
+  overflow: hidden;
+  background: var(--kf-paper);
+  box-shadow: none;
+  border-radius: 2px;
+}
+.kiosk-form .cf-sheet > .cf {
+  height: 100%;
+  overflow: hidden;
+  scrollbar-width: none;
+}
+/* One page in view at a time: the camera is looking at the page the box is on, and the other page of
+   a two-page form is the next thing down the paper. Stacked, with its own gap, it sat in the middle
+   of the window as a second white sheet the camera had no idea was there. */
+.kiosk-form .rf {
+  display: block;
+  height: 100%;
+}
+.kiosk-form .rf-page {
+  border-radius: 0;
+  box-shadow: none;
+}
+.kiosk-form .rf-page + .rf-page {
+  margin-top: 24px;
+}
+
+/* ── The strip under the paper, with no background ──
+   The desk runs to the bottom of the screen and the controls float on it. There is no band, no rule,
+   no second surface: only a soft fade of the desk colour behind them, so the words stay readable
+   while the paper is still visible behind. This is what the customer asked for — "remove the
+   background" — and it is also what makes the sheet feel like paper on a desk rather than a panel
+   with a toolbar bolted underneath. */
 .kb-body.is-form-first .kb-thread {
-  grid-row: 3;
+  grid-row: 1;
   order: 0;
+  display: flex;
+  flex-direction: column;
   position: relative;
   flex: none;
   min-height: 0;
-  background: var(--cust-canvas);
-  /* A hairline where the desk ends and the strip begins: a cut, not a border. */
-  box-shadow: inset 0 1px 0 var(--cust-border);
+  background: transparent;
+  box-shadow: none;
+  /* The controls float on the paper's foot: the fade is the only thing behind them. */
+  margin-top: 0;
+  padding-top: 0;
+  z-index: 3;
 }
-/* The conversation's history goes, whichever of the two it is drawn as.
+.kb-body.is-form-first .kb-thread::before {
+  content: '';
+  position: absolute;
+  /* It reaches up over the paper's foot, so the printing fades away under the controls instead of
+     running into them. */
+  inset: -120px 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to top, rgb(236 234 228 / 0.99) 0%, rgb(236 234 228 / 0.96) 56%, rgb(236 234 228 / 0.72) 80%, rgb(236 234 228 / 0) 100%);
+}
+[data-theme='dark'] .kb-body.is-form-first .kb-thread::before {
+  background: linear-gradient(to bottom, rgb(18 19 20 / 0) 0%, rgb(18 19 20 / 0.5) 30%, rgb(18 19 20 / 0.88) 52%, rgb(18 19 20 / 0.98) 70%, rgb(18 19 20 / 1) 100%);
+}
 
-   There are two, and hiding only one is why the conversation stayed on screen twice: before a
-   request exists the thread is `.kb-stream` > `.kb-col` (the chooser, the situation, her lines), and
-   once it starts it is ChatPanel's `.chat-*`. BOTH go: the paper is the screen, and her words come
-   from the caption above the controls. */
-/* Hide the HISTORY, not the pane. Hiding the pane took the controls with it — the situation tiles
-   went with her past lines, so the screen offered no way to choose and the customer was stuck. What
-   goes is what has already happened: her earlier lines, and the recap of what they have told her
-   (that is the form's job now, and it is on the sheet). What stays is the open question and the
-   things to tap that answer it.
-   `:has(.kb-form)` keeps the chooser intact before there is a sheet to put in its place. */
+/* The conversation's history goes, whichever of the two it is drawn as. Hide the HISTORY, not the
+   pane: hiding the pane took the situation tiles with it and left the customer with nothing to tap. */
 .kb-body.is-form-first:has(.kb-form) .kb-say:not(.is-now),
 .kb-body.is-form-first:has(.kb-form) .kb-me,
 .kb-body.is-form-first:has(.kb-form) .kb-col::before,
@@ -1760,10 +1869,12 @@ button.kb-me:hover .kb-chg {
 .kb-body.is-form-first .kb-thread .chat-scroll,
 .kb-body.is-form-first .kb-thread .chat-list,
 .kb-body.is-form-first .kb-thread .chat-lead,
-.kb-body.is-form-first .kb-thread .live-status {
+.kb-body.is-form-first .kb-thread .live-status,
+.kb-body.is-form-first .kb-thread .kb-dock,
+.kb-body.is-form-first .live-stage,
+.kb-body.is-form-first .kb-status {
   display: none;
 }
-/* The pane holds the open question and its taps, so it sizes to them instead of flexing to fill. */
 .kb-body.is-form-first:has(.kb-form) .kb-stream {
   flex: none;
   overflow: visible;
@@ -1775,11 +1886,13 @@ button.kb-me:hover .kb-chg {
   gap: 12px;
   justify-content: flex-start;
 }
-/* The status line repeats the caption above it: one line saying what she is doing, not two. */
-.kb-body.is-form-first .kb-status {
-  display: none;
-}
 
+/* Her voice line and then the answer row: the thread is a column of exactly those two. */
+.kb-body.is-form-first .kb-thread .kb-ff-turn {
+  flex: none;
+  margin: 0 auto 4px;
+  max-width: 540px;
+}
 .kb-body.is-form-first .kb-thread .chat {
   display: flex;
   flex: none;
@@ -1789,54 +1902,29 @@ button.kb-me:hover .kb-chg {
 }
 .kb-body.is-form-first .kb-thread .chat-foot {
   flex: none;
-  padding: 10px clamp(12px, 2.4vw, 28px) max(10px, env(safe-area-inset-bottom));
+  padding: 8px clamp(12px, 2.4vw, 28px) max(14px, env(safe-area-inset-bottom));
   border-top: 0;
   background: transparent;
-}
-/* The turn line goes — both of them: the screen's own dock, and `.live-stage` inside ChatPanel, which
-   is where the face and the trail of dots actually came from. They said what the caption above
-   already says ("may I know your name") and sat between the question and the answer as a band of its
-   own. Whether she is listening is on the microphone; whether she is speaking is the caption. */
-.kb-body.is-form-first .kb-thread .kb-dock,
-.kb-body.is-form-first .live-stage {
-  display: none;
-}
-/* What is left of the foot is the answer row, on the canvas, with no band behind it. */
-.kb-body.is-form-first .kb-thread .chat-foot {
-  background: var(--cust-canvas);
 }
 .kb-body.is-form-first .replies {
   background: transparent;
 }
-/* Her one line, in the thread, when the screen has no caption of its own. */
-.kb-body.is-form-first .kb-ff-lead {
-  margin: 0;
-  padding: 14px clamp(16px, 3vw, 40px) 0;
-  font-size: clamp(17px, 1.5vw, 21px);
-  line-height: 1.4;
-  color: var(--cust-text);
-  background: var(--cust-canvas);
-}
-
-/* The microphone not working is worth a line; it is not a red alarm over the paper. */
 .kb-body.is-form-first .kb-thread .chat-error {
   margin: 0 0 8px;
   font-size: 14px;
 }
-
-/* Quick answers: the same finger-sized targets, in one row above the box. */
 .kb-body.is-form-first .kb-thread .replies {
   padding: 0 0 8px;
 }
 
-/* On a phone the sheet is the whole screen, and the controls sit under it, never over it: the field
-   being filled must not be behind the box they type in. */
+/* On a phone the sheet keeps a little less of the screen, so the strip has room for two lines and a
+   thumb: the page still fills the width, which is what makes it readable. */
 @media (width <= 720px) {
   .kb-body.is-form-first {
     grid-template-rows: minmax(0, 1fr) auto;
   }
-  .kb-body.is-form-first .kb-form-page {
-    padding-bottom: 8px;
+  .kb-body.is-form-first .kb-thread {
+    margin-top: -34px;
   }
   .kb-body.is-form-first .kb-thread .chat-foot {
     padding-bottom: max(10px, env(safe-area-inset-bottom));
@@ -1844,9 +1932,7 @@ button.kb-me:hover .kb-chg {
 }
 
 /* The width rules at 959px and 720px hide the paper until the visitor turns to it, and give it the
-   page as an overlay when they do. Both are the wrong way round here: the paper is the screen, and
-   it is never an overlay over the conversation — the controls sit under it, in the flow. These come
-   last so they win at every width, including the ones that would otherwise hide it. */
+   page as an overlay when they do. Both are the wrong way round here: the paper is the screen. */
 .kb-body.is-form-first .kb-form,
 .kb-body.is-form-first.is-form-open .kb-form,
 .kb-body.is-form-first.is-pinned .kb-form {
@@ -1860,233 +1946,334 @@ button.kb-me:hover .kb-chg {
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* Her words as a caption above the controls, when the screen draws one (KioskB.tsx). */
-/* Everything under the paper lines up with the paper.
-   The sheet is 210mm across, centred; the strip was the full width of the window, so on a wide screen
-   the question began 380px to the left of the page above it and nothing shared an edge. The caption
-   and the answer row now take the page's own measure, so the eye reads one column: the sheet, her
-   question, the answer, the box. */
-.kb-body.is-form-first .kb-ff-caption,
-.kb-body.is-form-first .kb-thread .chat-foot,
-.kb-body.is-form-first .kb-thread .kb-col {
-  padding-inline: max(clamp(14px, 2.4vw, 28px), calc((100% - 210mm) / 2));
+/* ── Her line: one caption, at the top of the screen, over a soft fade of the desk ──
+   The same shape as the top of the reference: 3px of clay showing how far the form has got, then one
+   line — a clay "Assisa" tag and what she is asking — with no panel behind it. */
+.kb-ff-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  padding: 12px clamp(16px, 3vw, 40px) 30px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(236 234 228 / 0.98) 0%, rgb(236 234 228 / 0.9) 54%, rgb(236 234 228 / 0.5) 78%, rgb(236 234 228 / 0) 100%);
 }
-.kb-ff-caption {
-  grid-row: 2;
+[data-theme='dark'] .kb-ff-top {
+  background: linear-gradient(to bottom, rgb(18 19 20 / 0.98) 0%, rgb(18 19 20 / 0.9) 54%, rgb(18 19 20 / 0.5) 78%, rgb(18 19 20 / 0) 100%);
+}
+.kb-ff-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: rgb(31 41 55 / 6%);
+}
+.kb-ff-bar i {
+  display: block;
+  height: 100%;
+  background: var(--kf-clay, #d97757);
+  transition: width 500ms ease-out;
+}
+.kb-ff-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 auto;
+  max-width: 760px;
+}
+/* The tag: clay, with the three square corners and one round, as Assisa's own mark. */
+.kb-ff-tag {
+  flex: none;
+  align-self: center;
+  padding: 2px 8px 3px;
+  border-radius: 3px 9px 9px 9px;
+  background: var(--kf-clay-dark, #b5502f);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+}
+.kb-ff-line p {
   margin: 0;
-  padding-block: 14px 4px;
-  font-size: clamp(17px, 1.5vw, 21px);
+  min-width: 0;
+  color: var(--kf-press, #1f2937);
+  font-size: clamp(15px, 1.3vw, 18px);
   font-weight: 560;
-  line-height: 1.4;
-  color: var(--cust-text);
-  background: var(--cust-canvas);
+  line-height: 1.3;
+  text-wrap: pretty;
 }
 
-/* ── The read-back on the sheet (stage three) ──────────────────────────────────
+/* ── The read-back on the sheet ──────────────────────────────────────────────
    Form-first hides the conversation, and with it the card that normally asks "Is this correct?".
-   The sheet asks instead, in the same words, so the plain yes that confirms is still a plain yes.
-   It sits above the caption, out of the way of the page, and only while the read-back is open. */
+   The sheet asks instead, in the same words, so the plain yes that confirms is still a plain yes. */
 .kb-ff-confirm {
-  order: 2;
+  position: relative;
+  z-index: 4;
   display: grid;
-  gap: 12px;
-  padding: 16px clamp(16px, 3vw, 40px);
-  border-top: 1px solid var(--cust-border);
-  background: var(--cust-surface);
+  gap: 10px;
+  margin: 0 auto -8px;
+  width: min(100%, 520px);
+  padding: 0 clamp(16px, 3vw, 40px);
 }
 .kb-ff-confirm p {
   margin: 0;
-  font-size: clamp(17px, 1.5vw, 21px);
+  font-size: clamp(18px, 1.6vw, 22px);
   font-weight: 590;
-  color: var(--cust-text);
+  color: var(--kf-press, #1f2937);
+  text-align: center;
 }
 .kb-ff-yes {
   display: flex;
+  justify-content: center;
   flex-wrap: wrap;
   gap: 10px;
 }
-/* One finger-sized target each: these are the only two answers that matter at this point. */
 .kb-ff-yes .btn {
-  min-height: 48px;
-  padding-inline: 20px;
+  min-height: 52px;
+  padding-inline: 26px;
+  border-radius: 999px;
 }
 
-/* The sheet arriving: a short settle, so the paper lands rather than appearing. Reduced motion
-   gets the finished state, never a blank or a missing sheet. */
-.kb-body.is-form-first .kb-form {
-  animation: kbSheetSettle 300ms cubic-bezier(0.22, 0.9, 0.3, 1) both;
-}
-@keyframes kbSheetSettle {
-  from {
-    opacity: 0;
-    translate: 0 10px;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
+/* The sheet arriving: a short settle, so the paper lands rather than appearing. */
 @media (prefers-reduced-motion: reduce) {
   .kb-body.is-form-first .kb-form {
     animation: none;
   }
 }
 
-/* ── Form-first: the bottom of the screen ───────────────────────────────────────
-   The strip under the paper, designed as one thing rather than four stacked ones.
+/* ── The answer row, floating on the desk ──────────────────────────────────────
+   The reference's move, and the one the customer asked for by name: no band. The desk runs to the
+   bottom of the screen; the suggestion is one line in her own hand, and the only raised thing is the
+   box they answer in.
 
-   What it was: three grey bands (caption, turn line, controls), then a suggestion drawn as a
-   bordered card with a mono kicker, a value, and a black pill inside it — a card inside a card inside
-   a band. Read at a glance from a metre away, that is four boxes competing and nothing telling the eye
-   where to answer.
-
-   What it is: one surface. Her question in the largest type on the strip, because it is the thing to
-   answer; the made-up answer as a plain line beneath it with an arrow on the end, so the suggestion is
-   offered rather than boxed; then the one control that needs finding — the input — with everything
-   else quieter than it.
-
-   The rule it follows: on this screen the paper is the loud thing. The strip is quiet, one level,
-   and only the input is a raised surface, because it is the only thing to hit. */
-.kb-body.is-form-first .kb-thread,
-.kb-body.is-form-first .kb-dock,
-.kb-body.is-form-first .kb-stream,
-.kb-ff-caption,
-.kb-body.is-form-first .kb-thread .chat-foot {
-  background: var(--cust-canvas);
-  border-top: 0;
-}
-
-/* One band, not three: no rules between the caption, the turn line and the controls. */
-.kb-body.is-form-first .kb-dock {
-  padding: 10px clamp(14px, 2.4vw, 28px) max(12px, env(safe-area-inset-bottom));
-  gap: 10px;
-}
-
-/* Her question: the largest thing on the strip. */
-.kb-ff-caption {
-  padding: 16px clamp(16px, 3vw, 40px) 2px;
-  font-size: clamp(19px, 1.7vw, 23px);
-  font-weight: 560;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
-}
-
-/* The turn line taught its row: the face says who is speaking, the dots say she is waiting. It is
-   information, not decoration, so it stays — but small, and beside the question rather than above it. */
-.kb-body.is-form-first .kb-dock .turn-line {
-  justify-content: flex-start;
-  gap: 8px;
-  max-width: none;
-  padding: 0 2px;
-  opacity: 0.75;
-}
-/* The face, small but honest: its letter stays at the sheet's smallest reading size, so the mark
-   still says who is speaking rather than becoming a smudge. */
-.kb-body.is-form-first .tl-face {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  font-size: 13px;
-}
-.kb-body.is-form-first .tl-dot {
-  width: 3px;
-  height: 3px;
-}
-
-/* ── The made-up answer: a line, not a card ──
-   The kicker ("ASSISA IS ASKING · NAME") was a mono label above a value inside a border: three
-   signals for one thing, and the value — the only part that matters — sat smallest of the three.
-   It is now one row: the value, at reading size, and an arrow saying it can be taken. */
+   What this replaces: a bordered card with a mono kicker above it ("ASSISA IS ASKING · NAME"), and a
+   white footer band under that with a rule across the top. Three surfaces for one question. */
 .kb-body.is-form-first .kd-strip {
   display: block;
   padding: 0;
 }
-/* Not another bar. The input is the one raised thing on this strip, so the suggestion is a line of
-   text above it: the answer it offers, and what to do with it. Barely there until it is touched. */
+/* The made-up answer, offered rather than boxed: her hand, clay-blue ink, and a chevron that says it
+   can be taken. Barely there until it is touched. */
 .kb-body.is-form-first .kd-say {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  width: 100%;
-  max-width: none;
-  min-height: 0;
-  padding: 2px 6px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
   box-shadow: none;
   animation: none;
   text-align: left;
+  justify-content: center;
 }
 .kb-body.is-form-first .kd-say:hover {
-  background: color-mix(in srgb, var(--cust-surface) 70%, transparent);
+  background: rgb(255 255 255 / 55%);
 }
 .kb-body.is-form-first .kd-say-k {
   display: none;
 }
 .kb-body.is-form-first .kd-say-v {
-  flex: 1;
   min-width: 0;
-  font-size: 19px;
+  font-family: 'Caveat', 'Segoe Script', cursive;
+  font-size: 27px;
   font-weight: 600;
-  line-height: 1.3;
-  color: var(--cust-text);
+  line-height: 1.15;
+  color: var(--kf-ink, #1f3fb0);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .kb-body.is-form-first .kd-say-go {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
   padding: 0;
   background: none;
-  color: var(--cust-text);
-  font-size: 15px;
-  font-weight: 560;
-  white-space: nowrap;
-  opacity: 0.7;
+  color: var(--kf-ink, #1f3fb0);
+  font-size: 0;
 }
-/* The arrow: the same "take it" mark the input's send button uses, so the two read as one gesture. */
 .kb-body.is-form-first .kd-say-go::after {
-  content: "";
-  width: 15px;
-  height: 15px;
+  content: '';
+  width: 18px;
+  height: 18px;
   background: currentcolor;
   mask: no-repeat center / contain;
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M8.6 4.6 7.2 6l6 6-6 6 1.4 1.4L16 12 8.6 4.6Z'/%3E%3C/svg%3E");
-  translate: 0 1px;
+}
+/* The strip's own column: the whole stack is centred under the paper, on the page's measure. */
+.kb-body.is-form-first .kb-thread .chat-foot > * {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 540px;
+}
+.kb-body.is-form-first .kb-thread .chat-foot {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  /* The stack, in the order a person needs it: what she is doing, the answer if it is offered, then
+     the one thing to tap. */
+}
+.kb-body.is-form-first .kb-thread .chat-foot .kd-strip {
+  order: 2;
+}
+.kb-body.is-form-first .kb-thread .chat-foot .chat-input {
+  order: 3;
+}
+.kb-body.is-form-first .kb-thread .chat-foot .chat-error {
+  order: 0;
 }
 
-/* ── The input: the only raised thing, so it is obviously where to answer ── */
+/* The answer box: one fully rounded pill, the only raised surface on the desk. */
 .kb-body.is-form-first .chat-input {
-  padding: 5px;
-  border-radius: 16px;
-  background: var(--cust-surface);
-  box-shadow: none;
-  transition: box-shadow 160ms ease, background 160ms ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 58px;
+  padding: 6px;
+  border: 1px solid var(--kf-line, #d4d0c6);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgb(31 41 55 / 10%), 0 1px 4px rgb(31 41 55 / 6%);
+  transition: box-shadow 160ms ease;
+}
+[data-theme='dark'] .kb-body.is-form-first .chat-input {
+  background: #1d1f22;
+  border-color: #34383f;
 }
 .kb-body.is-form-first .chat-input:focus-within {
-  background: var(--cust-canvas);
-  box-shadow: 0 0 0 2px var(--cust-text);
+  box-shadow: 0 0 0 2px var(--kf-ink, #1f3fb0), 0 8px 28px rgb(31 41 55 / 10%);
+}
+/* The microphone, blue, and the first thing a thumb finds. */
+.kb-body.is-form-first .chat-input .mic-mute,
+.kb-body.is-form-first .chat-input .mic {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: var(--kf-ink, #1f3fb0);
+  color: #fff;
+}
+.kb-body.is-form-first .chat-input .mic-mute.is-muted {
+  background: transparent;
+  color: var(--kf-clay, #d97757);
+  box-shadow: inset 0 0 0 1.5px currentcolor;
+}
+.kb-body.is-form-first .chat-input svg {
+  width: 21px;
+  height: 21px;
 }
 .kb-body.is-form-first .chat-text {
-  height: 50px;
-  font-size: 18px;
-}
-/* The send arrow is the one thing that looks pressable when there is something to send, and calm
-   when there is not: never a black circle inviting a tap that does nothing. */
-.kb-body.is-form-first .chat-send {
-  background: var(--cust-text);
-  color: var(--cust-canvas);
-}
-.kb-body.is-form-first .chat-send:disabled {
-  background: transparent;
-  color: var(--cust-text);
-  opacity: 0.35;
-}
-/* Speaking, and not working: a small mark in the input's own row, never a second band. */
-.kb-body.is-form-first .chat-error {
-  margin: 0 0 6px;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
   padding: 0 4px;
+  border: 0;
+  background: transparent;
+  font-size: 17px;
+  color: var(--kf-press, #1f2937);
+}
+.kb-body.is-form-first .chat-text::placeholder {
+  color: var(--kf-faint, #5b6472);
+  opacity: 0.75;
+}
+/* The one tool left in the row (the demo's made-up details) and the send arrow: quiet circles. */
+.kb-body.is-form-first .chat-input .kd-more,
+.kb-body.is-form-first .chat-input .chat-send {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--kf-faint, #5b6472);
+}
+.kb-body.is-form-first .chat-input .chat-send {
+  background: var(--kf-ink, #1f3fb0);
+  color: #fff;
+}
+.kb-body.is-form-first .chat-input .chat-send:disabled {
+  background: transparent;
+  color: var(--kf-faint, #5b6472);
+  opacity: 0.4;
+}
+
+/* Speaking, and not working: a mark in the row, never a second band. */
+.kb-body.is-form-first .chat-error {
+  margin: 0;
+  padding: 0 12px 4px;
   font-size: 14px;
-  color: var(--cust-text-secondary);
+  color: var(--kf-faint, #5b6472);
+  text-align: center;
+}
+
+/* On a phone the pill is the width of the thumb's reach, and the paper keeps the rest. */
+@media (width <= 720px) {
+  .kb-body.is-form-first .kb-thread .chat-foot > * {
+    max-width: 100%;
+  }
+  .kb-body.is-form-first .kd-say-v {
+    font-size: 24px;
+  }
+}
+
+/* The voice line: the 5-bar mark and one word. Under the caption, on the desk, with nothing behind
+   it — the third line of the reference's stack, and the only place the screen says whether she is
+   listening or writing. */
+.kb-ff-turn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 2px auto 0;
+  max-width: 540px;
+  color: var(--kf-ink, #1f3fb0);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.kb-ff-turn.is-writing {
+  color: var(--kf-clay, #d97757);
+}
+.kb-ff-voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 19px;
+}
+.kb-ff-voice i {
+  display: block;
+  width: 2.5px;
+  border-radius: 999px;
+  background: currentcolor;
+  transform-origin: center;
+  animation: kbFfVoice 1.1s ease-in-out infinite;
+}
+@keyframes kbFfVoice {
+  0%,
+  100% {
+    transform: scaleY(0.4);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kb-ff-voice i {
+    animation: none;
+    transform: scaleY(0.7);
+  }
 }

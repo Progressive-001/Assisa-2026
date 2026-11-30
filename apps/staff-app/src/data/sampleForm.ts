@@ -101,38 +101,96 @@ const PAGES_LAYOUT: Section[][] = [
 ]
 
 // ── Drawing the pages (A4 at 150 dots per inch) ──
+//
+// The sheet is drawn the way a Nigerian bank prints one: a masthead with the bank's mark, its RC
+// number and the form's own code; dark numbered section bars; small-print labels above ruled boxes;
+// the KYC notice in small print; and, on the last page, the hatched "for bank use only" block.
+// Everything is measured in page units (1240 x 1754), and the answer boxes it leaves behind are
+// recorded as fractions of the page, so what gets written later lands where the line is.
 
 const W = 1240
 const H = 1754
 const M = 80 // the page margin
 const GAP = 28 // between the two columns
 const COL = (W - 2 * M - GAP) / 2
-const INK = '#14213d'
+const PRESS = '#1F2937' // the printed ink: near-black, cool
+const FAINT = '#5B6472' // small print
+const LINE = '#8B95A3' // the rule round a box
+const CLAY = '#D97757' // the section number's block
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+/** Small print, broken into lines that fit the box it sits in (by characters, roughly). */
+function wrap(s: string, per: number): string[] {
+  const lines: string[] = []
+  let line = ''
+  for (const w of s.split(' ')) {
+    if ((line + ' ' + w).trim().length > per) {
+      lines.push(line.trim())
+      line = w
+    } else line = `${line} ${w}`
+  }
+  if (line.trim()) lines.push(line.trim())
+  return lines
+}
 const frac = (x: number, y: number, w: number, h: number): Box => ({ x: +(x / W).toFixed(4), y: +(y / H).toFixed(4), w: +(w / W).toFixed(4), h: +(h / H).toFixed(4) })
+
+/** The bank's mark: a filled square with its initial, as on its stationery. */
+const MARK = 'S'
+const BANK = 'SANDBOX BANK PLC'
 
 function drawPage(sections: Section[], n: number, of: number): string {
   const out: string[] = []
-  const text = (x: number, y: number, s: string, size = 19, weight = 400, fill = INK) => out.push(`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}">${esc(s)}</text>`)
-  const rect = (x: number, y: number, w: number, h: number, stroke = INK, fill = 'none', dash = '') => out.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" stroke-width="1.6"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`)
-  // The bank's heading.
-  out.push(`<rect x="${M}" y="64" width="62" height="62" rx="10" fill="${INK}"/><text x="${M + 31}" y="107" font-size="34" font-weight="700" fill="#fff" text-anchor="middle">S</text>`)
-  text(M + 80, 92, 'SANDBOX BANK PLC', 30, 700)
-  text(M + 80, 122, 'Account Opening Form · Individual', 21, 400, '#3a4560')
-  text(W - M, 92, `Page ${n} of ${of}`, 17, 400, '#5c6680')
-  out[out.length - 1] = out[out.length - 1].replace('<text ', '<text text-anchor="end" ')
-  text(W - M, 120, 'SYNTHETIC: NOT A REAL BANK FORM', 15, 700, '#b0412e')
-  out[out.length - 1] = out[out.length - 1].replace('<text ', '<text text-anchor="end" ')
-  if (n === 1) text(M, 178, 'Please write clearly in CAPITAL LETTERS and tick (✓) the boxes that apply.', 18, 400, '#3a4560')
-  out.push(`<line x1="${M}" y1="${n === 1 ? 198 : 150}" x2="${W - M}" y2="${n === 1 ? 198 : 150}" stroke="${INK}" stroke-width="3"/>`)
-  let y = n === 1 ? 226 : 178
+  const text = (x: number, y: number, s: string, size = 19, weight = 400, fill = PRESS, anchor = '') =>
+    out.push(`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}"${anchor ? ` text-anchor="${anchor}"` : ''}>${esc(s)}</text>`)
+  /** A letter-spaced line, the way a form prints its labels. */
+  const caps = (x: number, y: number, s: string, size = 17, fill = PRESS, anchor = '') =>
+    out.push(`<text x="${x}" y="${y}" font-size="${size}" font-weight="700" fill="${fill}" letter-spacing="1.1"${anchor ? ` text-anchor="${anchor}"` : ''}>${esc(s.toUpperCase())}</text>`)
+  const rect = (x: number, y: number, w: number, h: number, stroke = LINE, fill = '#fff', width = 1.6, dash = '') =>
+    out.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`)
+
+  // ── The masthead ──
+  if (n === 1) {
+    out.push(`<rect x="${M}" y="60" width="58" height="58" rx="3" fill="${PRESS}"/><text x="${M + 29}" y="99" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">${MARK}</text>`)
+    text(M + 74, 86, BANK, 30, 700)
+    text(M + 74, 112, 'RC 482910 · Licensed & Regulated by the Central Bank of Nigeria', 15, 400, FAINT)
+    out.push(`<rect x="${W - M - 236}" y="58" width="236" height="30" fill="${PRESS}"/>`)
+    text(W - M - 118, 79, 'FORM SBB-AO-01', 16, 700, '#fff', 'middle')
+    text(W - M, 116, 'PERSONAL ACCOUNT OPENING FORM', 21, 700, PRESS, 'end')
+    text(W - M, 136, 'Complete in blue or black ink', 14, 400, FAINT, 'end')
+    // The rule under the masthead: two weights, as a bank rules its stationery.
+    out.push(`<line x1="${M}" y1="156" x2="${W - M}" y2="156" stroke="${PRESS}" stroke-width="2.6"/>`)
+    out.push(`<line x1="${M}" y1="161" x2="${W - M}" y2="161" stroke="${PRESS}" stroke-width="0.9"/>`)
+  } else {
+    text(M, 82, `${BANK} — PERSONAL ACCOUNT OPENING FORM (CONT'D)`, 17, 700, PRESS)
+    text(W - M, 82, 'FORM SBB-AO-01 · PAGE 2', 14, 700, FAINT, 'end')
+    out.push(`<line x1="${M}" y1="96" x2="${W - M}" y2="96" stroke="${PRESS}" stroke-width="2.2"/>`)
+  }
+
+  const airy = n === 1 ? 1.34 : 1
+  let y = n === 1 ? 182 : 118
+  // A numbered section bar: the number in its own block, then the section's name on a dark rule.
+  const bar = (num: number, title: string) => {
+    out.push(`<rect x="${M}" y="${y}" width="${W - 2 * M}" height="30" fill="${PRESS}"/>`)
+    out.push(`<rect x="${M}" y="${y}" width="34" height="30" fill="${CLAY}"/>`)
+    text(M + 17, y + 21, String(num).padStart(2, '0'), 16, 700, '#fff', 'middle')
+    out.push(`<text x="${M + 46}" y="${y + 21}" font-size="15" font-weight="700" fill="#fff" letter-spacing="1.4">${esc(title.toUpperCase())}</text>`)
+    y += 42
+  }
+
   sections.forEach((s, si) => {
-    const letter = 'ABCDEFGH'[(n === 1 ? 0 : 3) + si]
-    out.push(`<rect x="${M}" y="${y}" width="${W - 2 * M}" height="40" fill="${s.official ? '#e7e9ee' : INK}"/>`)
-    text(M + 14, y + 27, `${letter}. ${s.title.toUpperCase()}`, 19, 700, s.official ? INK : '#fff')
-    y += 58
+    if (s.official) {
+      // The bank's own block: grey, hatched, and marked as not the customer's to fill.
+      // The block is hatched, the way stationers rule the part that is not the customer's.
+      out.push(`<pattern id="use-hatch-${n}" width="10" height="10" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="10" stroke="${FAINT}" stroke-width="1.1"/></pattern>`)
+      out.push(`<rect x="${M}" y="${y}" width="${W - 2 * M}" height="${y + 42 > H ? 0 : 30}" fill="#F6F5F0" stroke="${LINE}" stroke-width="1.2"/>`)
+      out.push(`<rect x="${M}" y="${y}" width="${W - 2 * M}" height="30" fill="url(#use-hatch-${n})" opacity="0.18"/>`)
+      text(M + 12, y + 21, `${'ABCDEFGH'[(n === 1 ? 0 : 3) + si]}. ${s.title.toUpperCase()}`, 15, 700, PRESS)
+      text(W - M - 12, y + 21, 'DO NOT WRITE HERE', 13, 700, FAINT, 'end')
+      y += 42
+    } else {
+      bar((n === 1 ? 0 : 3) + si + 1, `${s.title}`)
+    }
     if (s.note) {
-      text(M, y + 4, s.note, 18, 400, '#3a4560')
+      text(M, y + 4, s.note, 17, 400, FAINT)
       y += 26
     }
     let col = 0
@@ -141,39 +199,68 @@ function drawPage(sections: Section[], n: number, of: number): string {
       fld.page = n
       if (item.span === 'ticks') {
         if (col) {
-          y += 86
+          y += Math.round(90 * airy)
           col = 0
         }
-        text(M, y + 4, fld.label.toUpperCase() + (fld.required ? '' : '  (optional)') + (fld.kind === 'multi_choice' ? '  (tick all that apply)' : ''), 16, 700, '#3a4560')
+        caps(M, y + 4, fld.label + (fld.required ? '' : ' (optional)') + (fld.kind === 'multi_choice' ? ' · tick all that apply' : ''), 16, PRESS)
         let x = M
         fld.option_boxes = []
         for (const o of fld.options) {
-          rect(x, y + 18, 30, 30)
-          text(x + 42, y + 41, o, 19)
-          fld.option_boxes.push({ option: o, ...frac(x, y + 18, 30, 30) })
-          x += 42 + o.length * 11 + 48
+          rect(x, y + 18, 24, 24, LINE, '#fff', 1.5)
+          text(x + 34, y + 37, o, 19, 400, PRESS)
+          fld.option_boxes.push({ option: o, ...frac(x, y + 18, 24, 24) })
+          x += 34 + o.length * 10.4 + 44
         }
-        fld.box = frac(M, y + 18, x - M, 30)
-        y += 74
+        fld.box = frac(M, y + 18, x - M, 24)
+        y += Math.round(82 * airy)
         continue
       }
       const w = item.span === 'full' ? W - 2 * M : COL
       const x = item.span === 'full' ? M : M + col * (COL + GAP)
-      const h = item.tall ? 150 : 44
-      text(x, y + 4, fld.label.toUpperCase() + (fld.required || fld.who_fills !== 'customer' ? '' : '  (optional)'), 16, 700, '#3a4560')
-      rect(x, y + 14, w, h, s.official ? '#9aa1ae' : INK, s.official ? '#f4f5f7' : 'none')
-      if (fld.kind === 'photo') text(x + w / 2 - 70, y + 14 + h / 2 + 6, 'Affix photograph', 17, 400, '#8a91a0')
+      const h = item.tall ? 170 : Math.round(58 * (n === 1 ? 1.16 : 1))
+      caps(x, y + 4, fld.label + (fld.required || fld.who_fills !== 'customer' ? '' : ' · optional'), 15, s.official ? FAINT : PRESS)
+      rect(x, y + 14, w, h, s.official ? LINE : PRESS, s.official ? '#F6F6F4' : '#fff', s.official ? 1.1 : 1.5)
+      if (fld.kind === 'photo') text(x + w / 2, y + 14 + h / 2 + 6, 'Affix photograph', 16, 400, '#8A91A0', 'middle')
+      if (fld.kind === 'signature') out.push(`<line x1="${x + 18}" y1="${y + 14 + h - 22}" x2="${x + w - 18}" y2="${y + 14 + h - 22}" stroke="${LINE}" stroke-width="1.2"/>`)
       fld.box = frac(x, y + 14, w, h)
       if (item.span === 'full' || col === 1) {
-        y += h + 40
+        y += h + Math.round(54 * airy)
         col = 0
       } else col = 1
     }
-    if (col) y += 84
-    y += 14
+    if (col) y += Math.round(100 * airy)
+    y += Math.round(26 * airy)
   })
-  out.push(`<text x="${W / 2}" y="${H - 50}" font-size="15" fill="#8a91a0" text-anchor="middle">Sandbox Bank Plc · synthetic form for the Assisa demo · RC 000000</text>`)
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Arial, Helvetica, sans-serif"><rect width="${W}" height="${H}" fill="#fff"/>${out.join('')}</svg>`
+
+  // The small print at the foot of the page: what the bank must tell the customer before they sign.
+  // Page one carries the KYC reminder; the last page carries the data-protection notice the customer
+  // agrees to by signing. Both sit clear of the page's own numbering.
+  const footTop = H - 208
+  if (n === 1) {
+    out.push(`<rect x="${M}" y="${footTop}" width="${W - 2 * M}" height="76" fill="#fff" stroke="#CBD5E1" stroke-width="1.2"/>`)
+    text(M + 12, footTop + 20, 'KYC NOTICE', 12.5, 700, PRESS)
+    wrap('Please ensure your name and date of birth match your Bank Verification Number (BVN) and your government-issued identification. Utility bill verification may be requested for Tier 3 accounts.', 150)
+      .slice(0, 3)
+      .forEach((line, i) => text(M + 12, footTop + 38 + i * 16, line, 12.5, 400, FAINT))
+  } else {
+    out.push(`<rect x="${M}" y="${footTop}" width="${W - 2 * M}" height="92" fill="#fff" stroke="${LINE}" stroke-width="1.2"/>`)
+    text(M + 12, footTop + 21, 'DATA PROTECTION & CUSTOMER DECLARATION (NDPA 2023)', 12.5, 700, PRESS)
+    wrap('Sandbox Bank Plc processes your personal information to open and operate this account, to verify your identity against CBN and NIBSS registries, and to meet anti-money-laundering obligations. Your conversation with Assisa is never stored, and your BVN is never read aloud.', 158)
+      .slice(0, 3)
+      .forEach((line, i) => text(M + 12, footTop + 40 + i * 16, line, 12.5, 400, FAINT))
+  }
+  out.push(`<line x1="${M}" y1="${H - 96}" x2="${W - M}" y2="${H - 96}" stroke="${LINE}" stroke-width="1"/>`)
+  text(M, H - 70, `${BANK} · PERSONAL ACCOUNT OPENING FORM`, 13, 400, FAINT)
+  text(W - M, H - 70, `PAGE ${n} OF ${of} · FORM SBB-AO-01`, 13, 400, FAINT, 'end')
+  text(W - M, H - 50, 'SYNTHETIC: NOT A REAL BANK FORM', 13, 700, '#B0412E', 'end')
+
+  // The page's edge: a fine rule inside the sheet, as every form has.
+  out.push(`<rect x="26" y="26" width="${W - 52}" height="${H - 52}" fill="none" stroke="rgba(139,149,163,0.30)" stroke-width="1"/>`)
+  // Paper: a faint fibre, never a colour. Turbulence at a low opacity multiplies into the white.
+  out.push(
+    `<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="${W}" height="${H}" filter="url(#grain)" opacity="0.05" style="mix-blend-mode:multiply"/>`,
+  )
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif"><rect width="${W}" height="${H}" fill="#FCFBF7"/>${out.join('')}</svg>`
 }
 
 /** The two pages, as SVG images, with their size. */

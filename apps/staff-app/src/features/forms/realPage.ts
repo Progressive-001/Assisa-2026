@@ -12,12 +12,19 @@ import type { Box, FieldDef, FieldValue, Workflow } from '../../types'
 /** A box's place on the page, in percent. */
 export const at = (b: Box): CSSProperties => ({ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` })
 
-/** A size of writing that fits the box: by its height, smaller for a long answer in a short box.
- *  In units of the page's width (the page is a size container), so it scales with the page. */
+/**
+ * A size of writing that fits the box: by its height, smaller for a long answer in a short box.
+ * In units of the page's width (the page is a size container), so it scales with the page.
+ *
+ * The writing is in a hand (Caveat, ui "the form is the screen"), and a hand takes more room per
+ * letter than the printed sans: a name that fitted a box in 22px of Plex overruns it in 22px of
+ * Caveat. `per` is the width one letter is taken to need, in ems, so the fit measures the writing
+ * that is actually there.
+ */
 export function fit(b: Box, ratio: number, text: string, tall = false): string {
-  const byHeight = b.h * ratio * 100 * (tall ? 0.16 : 0.58)
-  const room = (b.w * 100) / (Math.max(text.length, 1) * 0.56)
-  const size = tall ? byHeight : Math.max(Math.min(byHeight, room), byHeight * 0.42)
+  const byHeight = b.h * ratio * 100 * (tall ? 0.17 : 0.62)
+  const room = (b.w * 100) / (Math.max(text.length, 1) * 0.72)
+  const size = tall ? byHeight : Math.max(Math.min(byHeight, room), byHeight * 0.4)
   return `${size.toFixed(3)}cqw`
 }
 

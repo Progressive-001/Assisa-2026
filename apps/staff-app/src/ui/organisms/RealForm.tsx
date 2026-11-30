@@ -109,7 +109,7 @@ export default function RealForm({ request, form, live, hide = false, canEdit, o
                 // One letter to a cell, as the form asks.
                 letters.forEach((ch, i) => {
                   const c = place.cells![i]
-                  if (c && ch?.trim()) ink.push(<span key={`cell-${i}`} className="rf-ink is-cell" style={{ ...at(c), fontSize: `${(c.h * ratio * 100 * 0.62).toFixed(3)}cqw` }}>{ch}</span>)
+                  if (c && ch?.trim()) ink.push(<span key={`cell-${i}`} className="rf-ink is-hand is-cell" style={{ ...at(c), fontSize: `${(c.h * ratio * 100 * 0.62).toFixed(3)}cqw` }}>{ch}</span>)
                 })
               } else if (def.key === 'customerName' && place.parts?.length && text) {
                 const split = nameParts(text)
@@ -119,14 +119,14 @@ export default function RealForm({ request, form, live, hide = false, canEdit, o
                 if (!has.has('surname') && split.surname) split.first = `${split.first} ${split.surname}`
                 for (const p of place.parts) {
                   const word = split[p.part]
-                  if (word) ink.push(<span key={p.part} className="rf-ink" style={{ ...at(p.box), fontSize: fit(p.box, ratio, word) }}>{word}</span>)
+                  if (word) ink.push(<span key={p.part} className="rf-ink is-hand" style={{ ...at(p.box), fontSize: fit(p.box, ratio, word) }}>{word}</span>)
                 }
               } else if ((place.ticks || place.writeIn) && v?.value && (def.options?.includes(v.value) || (specified && place.writeIn?.[specified[1]]))) {
                 // An option with no square of its own (a "no" by a single square), or one written in
                 // its own space beside it: nothing here.
               } else if (text) {
                 const tall = place.box.h * ratio > place.box.w * 0.18
-                ink.push(<span key="text" className={`rf-ink${tall ? ' is-tall' : ''}`} style={{ ...at(place.box), fontSize: fit(place.box, ratio, text, tall) }}>{text}</span>)
+                ink.push(<span key="text" className={`rf-ink is-hand${tall ? ' is-tall' : ''}`} style={{ ...at(place.box), fontSize: fit(place.box, ratio, text, tall) }}>{text}</span>)
               }
               return (
                 <div key={def.key} className="rf-field">

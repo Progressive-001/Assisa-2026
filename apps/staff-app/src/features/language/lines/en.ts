@@ -596,7 +596,9 @@ export const EN = {
   kioskYourFormLive: 'Your form, filling in as we talk',
   kioskChange: 'Change',
   kioskChangeTip: 'Tap to change this answer',
-  kioskYourTurn: 'Your turn: tap an answer',
+  kioskYourTurn: 'Your turn: just talk',
+  /** The line under the sheet while she is writing the answer on it: her hand, in words. */
+  kioskWriting: 'Assisa is writing',
   kioskStartOver: 'Start over',
   /** Beside the conversation: what the form has so far, at any point. */
   yourDetails: 'Your details',

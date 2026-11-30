@@ -23,6 +23,12 @@
         try { t = localStorage.getItem('assisa.theme') } catch (e) {}
         if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         var b = /^\/(requests|forms)(\/|$)/.test(p) ? 'app' : /\/try\/?$/.test(p) ? 'try' : /\/kiosk(\/[ab])?\/?$/i.test(p) ? 'kiosk' : 'app'
+        // The kiosk and the demo are always light, whatever the device or the last visitor's choice:
+        // they are a banking-hall screen and a public demo, printed paper on a lit desk. The wallpaper
+        // was already forced light here; the theme was not, so a staff member who had chosen dark on
+        // this tablet left a dark page with the kiosk's own dark text on it — her question over the
+        // form was unreadable.
+        if (b !== 'app') t = 'light'
         d.dataset.theme = t
         d.dataset.boot = b
         d.style.colorScheme = b === 'try' || b === 'kiosk' ? 'light' : t

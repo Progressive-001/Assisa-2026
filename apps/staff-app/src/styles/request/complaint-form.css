@@ -796,6 +796,18 @@ button.cf-tick:hover i {
   overflow: hidden;
   pointer-events: none;
 }
+/* Written by hand: the answers on the sheet, in ballpoint, in a hand a person could have written
+   (Caveat). The printed form stays in its own type — only what Assisa wrote is in ink, which is what
+   tells the eye at a glance what is the bank's and what is the customer's. */
+.rf-ink.is-hand {
+  font-family: 'Caveat', 'Segoe Script', cursive;
+  font-weight: 600;
+  color: #1f3fb0;
+  letter-spacing: 0.005em;
+}
+.rf-ink.is-hand.is-tall {
+  line-height: 1.22;
+}
 .rf-ink.is-tall {
   align-items: flex-start;
   padding-top: 0.6cqw;
