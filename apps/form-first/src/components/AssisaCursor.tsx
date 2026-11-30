@@ -8,14 +8,14 @@ interface AssisaCursorProps {
   reducedMotion: boolean;
   clickNonce: number;
   isWriting: boolean;
+  centerInSmallBox?: boolean;
   immediate?: boolean;
 }
 
 /**
- * The signature Assisa collaborator cursor.
+ * The Assisa collaborator cursor.
  * - Lives in screen space (fixed, outside the scaled form stage) so it stays 22px tall at any zoom.
- * - Acid Lime #e4f222 arrow with 1.6px Void #08090a outline and soft shadow.
- * - Label pill "Assisa" (#e4f222 bg, #08090a text, Bricolage Grotesque 700, 12px, radius 3px 9px 9px 9px).
+ * - Keeps the original Acid Lime fill, dark outline, shadow, and Assisa label; only the arrow silhouette follows the supplied reference.
  * - Glides over ~0.95s with different X and Y easing so it traces a gentle arc.
  * - Completely hidden when reducedMotion is enabled.
  */
@@ -25,6 +25,7 @@ export function AssisaCursor({
   reducedMotion,
   clickNonce,
   isWriting,
+  centerInSmallBox = false,
   immediate = false,
 }: AssisaCursorProps) {
   if (reducedMotion || !visible || !position) {
@@ -55,21 +56,21 @@ export function AssisaCursor({
         />
       )}
 
-      {/* 22px tall Assisa Acid Lime arrow pointer with crisp Void outline & soft shadow */}
+      {/* Rounded arrow silhouette traced from the supplied reference; the rest of the cursor styling is unchanged. */}
       <svg
         width="20"
         height="22"
-        viewBox="0 0 20 22"
+        viewBox="24 12 68 68"
         fill="none"
         className="block overflow-visible"
         style={{
           filter: 'drop-shadow(0 2px 5px rgba(8, 9, 10, 0.28))',
-          transform: isWriting ? 'scale(0.95)' : 'scale(1)',
+          transform: `translate(${centerInSmallBox ? '-10px, -11px' : '-20px, -8px'}) scale(${isWriting ? 0.95 : 1})`,
           transition: 'transform 160ms ease',
         }}
       >
         <path
-          d="M2.2 1.8L17.4 11.4L10.3 13.0L7.0 19.8L2.2 1.8Z"
+          d="M31.1 13.1C27.5 12.1 24.2 15.6 25.4 19.1L41.3 73.2C42.8 78.4 46.2 81.1 50.1 80.1C53.1 79.3 55 77.1 56.1 73.2L62.1 52.1L85.8 43.8C89.7 42.4 92.3 39.7 92.1 36.1C91.9 32.8 89.8 30.4 86.3 29.3L31.1 13.1Z"
           fill="#e4f222"
           stroke="#08090a"
           strokeWidth="1.6"
@@ -77,7 +78,7 @@ export function AssisaCursor({
         />
       </svg>
 
-      {/* "Assisa" collaborator pill matching Assisa's signature Void (#08090a) + Acid Lime (#e4f222) badge */}
+      {/* Original Assisa collaborator label, kept below the pointer. */}
       <div
         className="font-assisa-pill ml-[13px] mt-[-3px] inline-flex items-center whitespace-nowrap px-2 py-[2px] text-[12px] leading-[15px] tracking-[0.01em]"
         style={{
@@ -88,7 +89,7 @@ export function AssisaCursor({
           boxShadow: '0 2px 6px rgba(8, 9, 10, 0.22)',
         }}
       >
-        Assisa
+        Assisa pilot
       </div>
     </motion.div>
   );

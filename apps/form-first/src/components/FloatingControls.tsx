@@ -1,10 +1,8 @@
 import { FormEvent, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ArrowUp,
   Check,
   ChevronRight,
-  FileDown,
   FileUp,
   Info,
   Languages,
@@ -70,7 +68,7 @@ function VoiceBars({ active, color }: { active: boolean; color: string }) {
  *
  * Top:
  * - 3px Signal Teal progress hairline along the very top edge
- * - ONE caption line (aria-live="polite"): small "Assisa" Acid Lime pill tag + current prompt. No history.
+ * - ONE caption line (aria-live="polite"): small "Assisa pilot" Acid Lime pill tag + current prompt. No history.
  *
  * Bottom stack (in exact order):
  * 1. Listening line: 5-bar voice glyph + "Your turn: just talk" OR "Assisa is writing"
@@ -168,7 +166,7 @@ export function FloatingControls({
                 borderRadius: '3px 9px 9px 9px',
               }}
             >
-              Assisa
+              Assisa pilot
             </span>
             <p
               className="m-0 truncate text-[13.5px] font-medium leading-[1.3] sm:text-[15.5px]"
@@ -201,7 +199,7 @@ export function FloatingControls({
       {/* BOTTOM FLOATING STACK (no background panel, soft screen-colour fade behind) */}
       <footer className="floating-fade-bottom pointer-events-none fixed bottom-0 left-0 right-0 z-30 px-4 pb-5 pt-16 sm:px-6 sm:pb-6">
         <div className="relative mx-auto flex max-w-[540px] flex-col items-center gap-2">
-          {/* Details ("i") popover menu — reveals "Read it to me", English/Pidgin, Theme, PDF upload, Staff view */}
+          {/* Details ("i") popover menu — reveals "Read it to me", English/Pidgin, Theme, PDF upload, and exit */}
           {detailsOpen && (
             <div
               role="dialog"
@@ -318,29 +316,15 @@ export function FloatingControls({
                 </button>
 
                 <a
-                  href="/assisa-source-code.txt"
-                  download="assisa-source-code.txt"
-                  aria-label="Download full source code as text file"
-                  className="flex min-h-[44px] w-full items-center justify-between rounded-xl px-3 text-left text-[13.5px] font-medium transition-colors hover:bg-black/[0.04]"
-                  style={{ color: 'var(--ui-text)' }}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <FileDown className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
-                    <span>Download source code</span>
-                  </span>
-                  <span className="text-[11px]" style={{ color: 'var(--ui-dim)' }}>
-                    .txt
-                  </span>
-                </a>
-
-                <Link
-                  to="/staff"
+                  href="/try"
+                  aria-label="Exit to kiosk welcome"
+                  onClick={() => setDetailsOpen(false)}
                   className="mt-1 flex min-h-[44px] w-full items-center justify-between rounded-xl border-t px-3 pt-1 text-[13px] font-medium transition-colors hover:bg-black/[0.04]"
                   style={{ borderColor: 'var(--pill-line)', color: 'var(--ui-dim)' }}
                 >
-                  <span>Staff Console (zero chat stored)</span>
+                  <span>Exit</span>
                   <ChevronRight className="h-4 w-4" />
-                </Link>
+                </a>
               </div>
             </div>
           )}
@@ -430,18 +414,6 @@ export function FloatingControls({
           {/* CONFIRMED STATE */}
           {isConfirmed && (
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3">
-              <Link
-                to="/staff"
-                className="flex h-[54px] items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold"
-                style={{
-                  backgroundColor: '#e4f222',
-                  color: '#08090a',
-                  boxShadow: 'var(--pill-shadow)',
-                }}
-              >
-                <ShieldCheck className="h-5 w-5" />
-                <span>View Staff Copy</span>
-              </Link>
               <button
                 type="button"
                 onClick={onResetForm}

@@ -26,14 +26,12 @@ import {
   submitCustomerInput,
 } from '../lib/choreography';
 import { fromHandedForm } from '../lib/handedForm';
-import { loadUploadedPdfForm } from '../lib/pdfFormLoader';
 import {
   SpeechRecognitionHandle,
   speakAsAssisa,
   startVoiceCapture,
   stopSpeaking,
 } from '../lib/speech';
-import { buildStaffSubmissionRecord, saveStaffSubmission } from '../lib/submissionStore';
 import { ChoreographyState, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
 
 function usePrefersReducedMotion(): boolean {
@@ -122,22 +120,6 @@ export function TryPage() {
       stopSpeaking();
     };
   }, []);
-
-  // Persist ONLY filled form + corrected fields + confirmation timestamp (ZERO conversation)
-  const lastSavedConfirmRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (state.phase === 'confirmed' && state.confirmedAt && lastSavedConfirmRef.current !== state.confirmedAt) {
-      lastSavedConfirmRef.current = state.confirmedAt;
-      const record = buildStaffSubmissionRecord({
-        form,
-        values: state.values,
-        correctedFieldIds: state.correctedFieldIds,
-        confirmedAt: state.confirmedAt,
-        language,
-      });
-      saveStaffSubmission(record);
-    }
-  }, [state.phase, state.confirmedAt, state.values, state.correctedFieldIds, form, language]);
 
   // Timed choreography runner for multi-act steps & corrections
   const currentPendingAct =
@@ -402,6 +384,8 @@ export function TryPage() {
   const handleUploadPdf = useCallback(async (file: File) => {
     try {
       setUploadError(null);
+      // Keep the PDF.js bundle off the first form load; import it only when a visitor uploads a PDF.
+      const { loadUploadedPdfForm } = await import('../lib/pdfFormLoader');
       const uploadedForm = await loadUploadedPdfForm(file);
       setForm(uploadedForm);
       setState(createInitialChoreographyState(uploadedForm));
@@ -450,6 +434,7 @@ export function TryPage() {
         reducedMotion={reducedMotion}
         clickNonce={clickNonce}
         isWriting={Boolean(state.writingFieldId)}
+        centerInSmallBox={activeField?.type === 'tick'}
         immediate={isManualScroll}
       />
 

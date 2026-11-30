@@ -218,15 +218,18 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   }, [turned])
   // The sheet is what the screen shows: held open by the visitor, or turned to while writing.
   const paperUp = pinned || showPaper
-  // The demo: the complaint (with its made-up situations), and the bank's own forms: the ones staff
-  // uploaded and published, or an example of one (features/guest/demoForms.ts).
+  // The demo: the complaint (with made-up situations) and one synthetic default form. Institution
+  // forms are private, and a visitor's upload goes straight to their own form-first session.
   const demoForms = useDemoForms()
   useEffect(() => {
     if (demo) loadDemoForms()
   }, [demo])
-  // A visitor's own form, once they upload one: it joins the tiles beside the example, and the
-  // conversation runs on it exactly as on any other form.
-  const [uploadedForm, setUploadedForm] = useState<OwnForm | null>(null)
+  // Warm the cache for the single public example while the visitor is choosing, so its handover is fast.
+  useEffect(() => {
+    const form = demo ? demoForms.forms[0] : undefined
+    if (!form) return
+    void fetch(`/api/demo/forms/${encodeURIComponent(form.id)}/form-first`).catch(() => undefined)
+  }, [demo, demoForms.forms])
   // The upload box's own file picker, opened from here: when a visitor says "upload my own form"
   // (or the box is out of reach), the box opens the chooser itself.
   const [openOwnForm, setOpenOwnForm] = useState(0)
@@ -240,15 +243,11 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     const href = formFirstSelectionHref(formId)
     if (href) window.location.assign(href)
   }
-  const bankForms = useMemo(() => {
-    const forms = demo ? demoForms.forms : []
-    return uploadedForm && !forms.some((f) => f.id === uploadedForm.form.id) ? [uploadedForm.form, ...forms] : forms
-  }, [demo, demoForms.forms, uploadedForm])
+  const bankForms = demo ? demoForms.forms : []
   const tookOwnForm = (own: OwnForm) => {
-    // Their own form, read here (a PDF, a Word document or photos), then drawn on the screen that
-    // gives it the whole page — their own pages, with the answers in their own boxes.
+    // Their own form, read here (a PDF, a Word document or photos), hands over directly and is never
+    // retained in this kiosk's shared picker state.
     handOver(own.form.id)
-    setUploadedForm(own)
     // Straight into it: they uploaded the form to try it, not to look at a tile.
     setScenario(null)
     pick(own.form)
@@ -416,7 +415,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     setExplained(undefined)
     setScenario(_s)
   }
-  /** The demo: one of the bank's own forms, with made-up details to answer with. */
+  /** The demo's synthetic example form, filled with made-up details to answer with. */
   const pickBankForm = (f: Workflow) => {
     // Any form the demo offers: it is drawn on the screen that gives it the whole page.
     if (demo) return handOver(f.id)
@@ -747,8 +746,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
       </>))}
     </div>
   )
-  // The demo's first question: a money problem, or one of the bank's own forms (the ones staff
-  // uploaded, or an example of one).
+  // The demo's first question: a money problem, or the single synthetic account-opening example.
   const cameForTiles = (
     <div key="t-form" className="kb-tiles kb-tiles-form" role="group" aria-label={T.kioskForm}>
       {tile(WORKFLOW.id, 0, () => pickBankForm(WORKFLOW), <>
@@ -762,9 +760,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
         <span className="kb-glyph"><Svg>{Icon.form}</Svg></span>
         <span className="kd-own-text">
           <b>{f.name}</b>
-          <small>{uploadedForm && f.id === uploadedForm.form.id
-            ? T.demoOwnFormDone({ questions: questionsIn(f) })
-            : (demoForms.example ? T.demoFormExample : T.demoFormUploaded)({ questions: questionsIn(f) })}</small>
+          <small>{T.demoFormExample({ questions: questionsIn(f) })}</small>
         </span>
       </>, ' kd-bankform'))}
       {/* Their own document: the demo's promise, tested with a form the bank has never seen. */}

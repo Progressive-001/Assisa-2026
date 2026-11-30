@@ -1,10 +1,10 @@
-import { useRef } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import { motion } from 'motion/react';
 import { CameraTarget, PageLayout } from '../lib/camera';
 import { FormDefinition, FormField, FormValues } from '../types/form';
 import { BankFormPage } from './BankFormPage';
 import { DrawnFormPage } from './DrawnFormPage';
-import { PdfFormPage } from './PdfFormPage';
+const PdfFormPage = lazy(() => import('./PdfFormPage').then((module) => ({ default: module.PdfFormPage })));
 
 interface FormStageProps {
   form: FormDefinition;
@@ -166,12 +166,14 @@ export function FormStage({
             }}
           >
             {form.kind === 'uploaded-pdf' && form.pdfData ? (
-              <PdfFormPage
-                pdfBytes={form.pdfData.pdfBytes}
-                pageIndex={pageIndex}
-                width={pageW}
-                height={pageH}
-              />
+              <Suspense fallback={<div aria-label="Loading uploaded PDF" className="h-full w-full bg-white/50" />}>
+                <PdfFormPage
+                  pdfBytes={form.pdfData.pdfBytes}
+                  pageIndex={pageIndex}
+                  width={pageW}
+                  height={pageH}
+                />
+              </Suspense>
             ) : form.drawings ? (
               /* A form read elsewhere (a bank's published form, or the visitor's own upload): its
                  own pages, as the reading kept them. */

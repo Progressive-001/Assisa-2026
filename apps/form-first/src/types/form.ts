@@ -129,22 +129,3 @@ export interface ChoreographyState {
   confirmedAt: string | null;
   lastErrorKey: 'need_plain_yes' | null;
 }
-
-/**
- * StaffSubmissionRecord — STRICTLY NO CONVERSATION DATA.
- * Staff see only the filled form values, which fields the customer corrected,
- * and when and that the customer confirmed.
- */
-export interface StaffSubmissionRecord {
-  id: string;
-  formId: string;
-  formTitle: string;
-  formCode: string;
-  values: FormValues;
-  fieldLabels: Record<string, string>;
-  sensitiveFieldIds: string[];
-  correctedFieldIds: string[];
-  confirmed: boolean;
-  confirmedAt: string;
-  language: Language;
-}

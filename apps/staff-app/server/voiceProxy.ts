@@ -93,10 +93,6 @@ export type VoiceKeys = {
   staffPasscode?: string
   /** STATS_KEY: lets the owner see the demo's usage and feedback on a deployment (/api/demo/stats?key=…). */
   statsKey?: string
-  /** DEMO_FORMS: which of the bank's forms "Try the demo" offers. 'published': the ones staff
-   *  published; 'example': only the example form. Not set: published, except with real staff
-   *  accounts (a bank's own deployment), where only the example. */
-  demoForms?: 'published' | 'example'
   /** OPENAI_SPEECH=speech: the old speech model (gpt-4o-mini-tts, until 6 January 2027) instead of
    *  the realtime voice. Default: realtime, falling back to the old model if it fails to start. */
   openaiSpeech?: 'realtime' | 'speech'
@@ -152,7 +148,6 @@ export function keysFromEnv(env: Record<string, string | undefined>): VoiceKeys 
     guestUnlimited: env.GUEST_LIMITS === 'off',
     staffPasscode: env.STAFF_PASSCODE || undefined,
     statsKey: env.STATS_KEY || undefined,
-    demoForms: env.DEMO_FORMS === 'published' || env.DEMO_FORMS === 'example' ? env.DEMO_FORMS : undefined,
     openaiSpeech: env.OPENAI_SPEECH === 'speech' ? 'speech' : 'realtime',
     realtimeUrl: env.OPENAI_REALTIME_URL || undefined,
     counters: countersFromEnv(env),
@@ -811,16 +806,13 @@ export function apiHandler(keys: VoiceKeys) {
       return void handleGuestForm(deps, req, res, url).catch(fail(res))
     }
     // The form the visitor chose, described for the form-first screen it is handed over to
-    // (formFirst.ts, features/guest/formFirstForm.ts). Any form the demo offers, or their own upload.
+    // (formFirst.ts, features/guest/formFirstForm.ts): the synthetic public example or their own upload.
     if (isFormFirstPath(url)) {
-      const exampleOnly = keys.demoForms ? keys.demoForms === 'example' : !!keys.staff
-      const deps = { store: formStore, exampleOnly }
-      return void handleFormFirst({ find: (id) => findDemoForm(deps, id) }, req, res, url).catch(fail(res))
+      return void handleFormFirst({ find: findDemoForm }, req, res, url).catch(fail(res))
     }
-    // The forms "Try the demo" offers: the published ones, or the example (demoForms.ts). Public, read-only.
+    // The demo's one synthetic example and a visitor's own private upload pages; never institution forms.
     if (isDemoFormsPath(url)) {
-      const exampleOnly = keys.demoForms ? keys.demoForms === 'example' : !!keys.staff
-      return void handleDemoForms({ store: formStore, exampleOnly }, req, res, url).catch(fail(res))
+      return void handleDemoForms(req, res, url).catch(fail(res))
     }
     // The institution's forms: read from an upload, checked, published by staff (forms.ts). Staff only.
     if (isFormsPath(url)) {
