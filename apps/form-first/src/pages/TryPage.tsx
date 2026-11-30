@@ -302,6 +302,7 @@ export function TryPage() {
       stopSpeaking();
       setIsSpeaking(false);
       setUploadError(null);
+      window.getSelection()?.removeAllRanges();
       setInputValue('');
       setState((prev) => submitCustomerInput(prev, form, trimmed));
     },
