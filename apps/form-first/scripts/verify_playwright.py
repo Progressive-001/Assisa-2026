@@ -80,7 +80,8 @@ def main():
                     page.get_by_role("button", name="Form details and Read it to me").click()
                     assert page.get_by_role("dialog", name="Form options and Bank Privacy details").is_visible()
                     assert page.get_by_role("link", name="Download full source code as text file").count() == 0
-                    exit_link = page.get_by_role("link", name="Exit to form")
+                    # Exit is a plain root-relative link so it leaves /form-first and returns to the kiosk's /try welcome.
+                    exit_link = page.get_by_role("link", name="Exit to kiosk welcome")
                     assert exit_link.get_attribute("href") == "/try"
                     exit_link.click()
                     assert page.get_by_role("dialog", name="Form options and Bank Privacy details").count() == 0

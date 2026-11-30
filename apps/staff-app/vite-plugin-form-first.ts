@@ -8,11 +8,11 @@ import type { Plugin } from 'vite'
 // one origin here so that a link between them is a path, not a hop between hosts:
 //
 //   /form-first/try   the form-first app's /try   (the A4 form as the whole screen)
-//   /form-first/staff its /staff                  (the staff desk that receives the form)
+//   /form-first/staff a legacy path that redirects to the app's /try
 //
 // In dev the form-first app's dev server mounts here too, so it reloads as it is edited. In a build
 // the app must be built first (`npm run build:vercel` does): its `dist` is served here under the same
-// prefix, with its index.html for the two routes it answers, and its own assets beside it.
+// prefix, with its index.html for its form route and the legacy redirect, and its own assets beside it.
 //
 // A missing build is not a broken kiosk: `/form-first/…` answers 404 with the one instruction that
 // fixes it, and the kiosk's own fill still takes every form it is given.
@@ -93,7 +93,7 @@ export function formFirstMount(): Plugin {
         const file = normalize(join(dist, path))
         if (!file.startsWith(dist)) return next()
         if (existsSync(file) && statSync(file).isFile()) return send(res, file)
-        // Its two routes (and anything else it would route itself): its index.html.
+        // Its form route and legacy /staff redirect: its index.html.
         if (path === '/' || ROUTES.has(path)) return send(res, join(dist, 'index.html'))
         return next()
       })

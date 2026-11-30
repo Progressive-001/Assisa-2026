@@ -1,5 +1,4 @@
 import { FormEvent, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ArrowUp,
   Check,
@@ -316,16 +315,16 @@ export function FloatingControls({
                   </span>
                 </button>
 
-                <Link
-                  to="/try"
-                  aria-label="Exit to form"
+                <a
+                  href="/try"
+                  aria-label="Exit to kiosk welcome"
                   onClick={() => setDetailsOpen(false)}
                   className="mt-1 flex min-h-[44px] w-full items-center justify-between rounded-xl border-t px-3 pt-1 text-[13px] font-medium transition-colors hover:bg-black/[0.04]"
                   style={{ borderColor: 'var(--pill-line)', color: 'var(--ui-dim)' }}
                 >
                   <span>Exit</span>
                   <ChevronRight className="h-4 w-4" />
-                </Link>
+                </a>
               </div>
             </div>
           )}
