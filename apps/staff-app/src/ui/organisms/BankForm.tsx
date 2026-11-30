@@ -268,6 +268,7 @@ export default function BankForm({ request, mode, onEdit, written, paperShown, p
   // The bank's own form, kept as page images: each answer is written in its box on the real pages.
   if (form.pages?.length) {
     return (
+      <div className={`cf-sheet${mode === 'print' ? ' cf-sheet-print' : ''}`}>
       <article ref={formRef} className={`cf cf-${mode} cf-real`} aria-label={`${form.name} form`}>
         <RealForm
           request={request}
@@ -297,10 +298,12 @@ export default function BankForm({ request, mode, onEdit, written, paperShown, p
         )}
         {footer}
       </article>
+      </div>
     )
   }
 
   return (
+    <div className={`cf-sheet${mode === 'print' ? ' cf-sheet-print' : ''}`}>
     <article ref={formRef} className={`cf cf-${mode}`} aria-label={complaint ? 'Customer complaint form' : `${form.name} form`}>
       <header className="cf-head">
         <div className="cf-brand">
@@ -398,5 +401,6 @@ export default function BankForm({ request, mode, onEdit, written, paperShown, p
 
       {footer}
     </article>
+    </div>
   )
 }

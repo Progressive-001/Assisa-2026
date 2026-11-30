@@ -1706,11 +1706,24 @@ button.kb-me:hover .kb-chg {
 .kb-body.is-form-first .kb-form-head {
   display: none;
 }
+/* The area the sheet is fitted to. A size container, so the sheet can ask how tall it is (the A4
+   rule in complaint-form.css) and be a real page rather than a strip; the padding is the desk the
+   sheet lies on. */
 .kb-body.is-form-first .kb-form-page {
+  container-type: size;
   flex: 1;
   min-height: 0;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 2.2vh, 28px) clamp(12px, 2.5vw, 32px);
   overflow: auto;
+}
+/* Without container queries the sheet keeps a real width instead of collapsing. */
+@supports not (width: 1cqh) {
+  .kb-body.is-form-first .cf-sheet {
+    width: min(100%, 210mm);
+  }
 }
 
 /* The conversation, stripped to the row that answers her. */
@@ -1855,4 +1868,161 @@ button.kb-me:hover .kb-chg {
   .kb-body.is-form-first .kb-form {
     animation: none;
   }
+}
+
+/* ── Form-first: the bottom of the screen ───────────────────────────────────────
+   The strip under the paper, designed as one thing rather than four stacked ones.
+
+   What it was: three grey bands (caption, turn line, controls), then a suggestion drawn as a
+   bordered card with a mono kicker, a value, and a black pill inside it — a card inside a card inside
+   a band. Read at a glance from a metre away, that is four boxes competing and nothing telling the eye
+   where to answer.
+
+   What it is: one surface. Her question in the largest type on the strip, because it is the thing to
+   answer; the made-up answer as a plain line beneath it with an arrow on the end, so the suggestion is
+   offered rather than boxed; then the one control that needs finding — the input — with everything
+   else quieter than it.
+
+   The rule it follows: on this screen the paper is the loud thing. The strip is quiet, one level,
+   and only the input is a raised surface, because it is the only thing to hit. */
+.kb-body.is-form-first .kb-thread,
+.kb-body.is-form-first .kb-dock,
+.kb-body.is-form-first .kb-stream,
+.kb-ff-caption,
+.kb-body.is-form-first .kb-thread .chat-foot {
+  background: var(--cust-canvas);
+  border-top: 0;
+}
+
+/* One band, not three: no rules between the caption, the turn line and the controls. */
+.kb-body.is-form-first .kb-dock {
+  padding: 10px clamp(14px, 2.4vw, 28px) max(12px, env(safe-area-inset-bottom));
+  gap: 10px;
+}
+
+/* Her question: the largest thing on the strip. */
+.kb-ff-caption {
+  padding: 16px clamp(16px, 3vw, 40px) 2px;
+  font-size: clamp(19px, 1.7vw, 23px);
+  font-weight: 560;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+/* The turn line taught its row: the face says who is speaking, the dots say she is waiting. It is
+   information, not decoration, so it stays — but small, and beside the question rather than above it. */
+.kb-body.is-form-first .kb-dock .turn-line {
+  justify-content: flex-start;
+  gap: 8px;
+  max-width: none;
+  padding: 0 2px;
+  opacity: 0.75;
+}
+/* The face, small but honest: its letter stays at the sheet's smallest reading size, so the mark
+   still says who is speaking rather than becoming a smudge. */
+.kb-body.is-form-first .tl-face {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.kb-body.is-form-first .tl-dot {
+  width: 3px;
+  height: 3px;
+}
+
+/* ── The made-up answer: a line, not a card ──
+   The kicker ("ASSISA IS ASKING · NAME") was a mono label above a value inside a border: three
+   signals for one thing, and the value — the only part that matters — sat smallest of the three.
+   It is now one row: the value, at reading size, and an arrow saying it can be taken. */
+.kb-body.is-form-first .kd-strip {
+  display: block;
+  padding: 0;
+}
+.kb-body.is-form-first .kd-say {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--cust-surface);
+  box-shadow: none;
+  animation: none;
+  text-align: left;
+}
+.kb-body.is-form-first .kd-say:hover {
+  background: color-mix(in srgb, var(--cust-surface) 60%, var(--cust-border));
+}
+.kb-body.is-form-first .kd-say-k {
+  display: none;
+}
+.kb-body.is-form-first .kd-say-v {
+  flex: 1;
+  min-width: 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--cust-text);
+}
+.kb-body.is-form-first .kd-say-go {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  color: var(--cust-text);
+  font-size: 15px;
+  font-weight: 560;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+/* The arrow: the same "take it" mark the input's send button uses, so the two read as one gesture. */
+.kb-body.is-form-first .kd-say-go::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: currentcolor;
+  mask: no-repeat center / contain;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M12 4.6 5.3 11.3l1.4 1.4L11 8.4V20h2V8.4l4.3 4.3 1.4-1.4L12 4.6Z'/%3E%3C/svg%3E");
+  rotate: 180deg;
+}
+
+/* ── The input: the only raised thing, so it is obviously where to answer ── */
+.kb-body.is-form-first .chat-input {
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--cust-surface);
+  box-shadow: none;
+  transition: box-shadow 160ms ease, background 160ms ease;
+}
+.kb-body.is-form-first .chat-input:focus-within {
+  background: var(--cust-canvas);
+  box-shadow: 0 0 0 2px var(--cust-text);
+}
+.kb-body.is-form-first .chat-text {
+  height: 50px;
+  font-size: 18px;
+}
+/* The send arrow is the one thing that looks pressable when there is something to send, and calm
+   when there is not: never a black circle inviting a tap that does nothing. */
+.kb-body.is-form-first .chat-send {
+  background: var(--cust-text);
+  color: var(--cust-canvas);
+}
+.kb-body.is-form-first .chat-send:disabled {
+  background: transparent;
+  color: var(--cust-text);
+  opacity: 0.35;
+}
+/* Speaking, and not working: a small mark in the input's own row, never a second band. */
+.kb-body.is-form-first .chat-error {
+  margin: 0 0 6px;
+  padding: 0 4px;
+  font-size: 14px;
+  color: var(--cust-text-secondary);
 }

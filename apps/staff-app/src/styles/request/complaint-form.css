@@ -1029,3 +1029,61 @@ button.cf-tick:hover i {
     animation: none;
   }
 }
+
+/*
+ * The sheet of paper: A4.
+ *
+ * Every rendered form is a sheet with real margins, whatever it is drawn in — the kiosk, the console's
+ * preview, the printout — so what the customer is looking at is the page they will sign, and the page
+ * the bank prints from. A4 is 1 : √2 (297 : 210); the sheet keeps that ratio, takes its width from the
+ * space it is given, and is floored so it never shrinks into a strip.
+ *
+ * The size lives in one place and the paper's own `.cf` fills it: the sheet owns the margins (which is
+ * what a sheet is), and the content sits inside them. Nothing about the writing changes.
+ */
+.cf-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* A4, fitted to whatever space it is given: as wide as the width allows, but never taller than the
+     height it has — a sheet that overflowed the paper area would not be a sheet. `cqh` is the height
+     of the area it sits in (the kiosk's paper pane, which is a size container, kiosk-b.css). Where
+     there is no such container the sheet falls back to its real width, 210mm. */
+  width: min(100%, calc(100cqh * 0.7071), 210mm);
+  max-height: 100cqh;
+  margin-inline: auto;
+  aspect-ratio: 210 / 297;
+  padding: clamp(14px, 3.2%, 34px);
+  border-radius: 2px;
+  background: var(--paper, #fbf9f3);
+  box-shadow: 0 0 0 1px rgb(70 58 30 / 9%), 0 1px 1px rgb(30 24 10 / 10%), 0 3px 6px -2px rgb(30 24 10 / 12%), 0 22px 40px -26px rgb(20 16 8 / 38%);
+  overflow: hidden;
+}
+/* The content fills the page, and scrolls inside it when there is more than a page: the sheet never
+   grows, so the paper keeps its shape while the form goes on. */
+.cf-sheet > .cf {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  scrollbar-width: thin;
+}
+/* The printout is the page with nothing around it: full bleed, no shadow, no scroll. */
+.cf-sheet-print {
+  max-width: none;
+  width: auto;
+  aspect-ratio: auto;
+  padding: 0;
+  box-shadow: none;
+  background: #fff;
+  overflow: visible;
+}
+.cf-sheet-print > .cf {
+  overflow: visible;
+}
+/* Where the sheet is drawn live, the paper's textures belong to the sheet, not to the content. */
+.cf-sheet:has(> .cf-live) {
+  background: var(--paper, #fbf9f3);
+}

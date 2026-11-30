@@ -20,10 +20,27 @@
   margin: 0;
 }
 @media print {
+  /* The paper is A4 and nothing else: no browser margin added around a page that already has its
+     own, and no scaling to fit. */
+  @page {
+    size: A4;
+    margin: 0;
+  }
   html,
   body {
     background: #fff;
     margin: 0;
+  }
+  /* The sheet on screen is stretched to fill its space; on paper it is only a page. */
+  .cf-sheet {
+    width: auto;
+    max-height: none;
+    aspect-ratio: auto;
+    padding: 0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: none;
+    overflow: visible;
   }
   body > *:not(.print-root) {
     display: none !important;
