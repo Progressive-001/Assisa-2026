@@ -12,10 +12,9 @@ interface AssisaCursorProps {
 }
 
 /**
- * The signature Assisa collaborator cursor.
- * - Lives in screen space (fixed, outside the scaled form stage) so it stays 22px tall at any zoom.
- * - Acid Lime #e4f222 arrow with 1.6px Void #08090a outline and soft shadow.
- * - Label pill "Assisa" (#e4f222 bg, #08090a text, Bricolage Grotesque 700, 12px, radius 3px 9px 9px 9px).
+ * The Assisa collaborator cursor, styled to match the supplied blue pointer reference.
+ * - Lives in screen space (fixed, outside the scaled form stage) so it stays a consistent size at any zoom.
+ * - Classic blue arrow silhouette with a dark outline and soft shadow; no name badge.
  * - Glides over ~0.95s with different X and Y easing so it traces a gentle arc.
  * - Completely hidden when reducedMotion is enabled.
  */
@@ -55,7 +54,7 @@ export function AssisaCursor({
         />
       )}
 
-      {/* 22px tall Assisa Acid Lime arrow pointer with crisp Void outline & soft shadow */}
+      {/* Blue, dark-edged pointer matching the supplied cursor shape */}
       <svg
         width="20"
         height="22"
@@ -63,33 +62,19 @@ export function AssisaCursor({
         fill="none"
         className="block overflow-visible"
         style={{
-          filter: 'drop-shadow(0 2px 5px rgba(8, 9, 10, 0.28))',
+          filter: 'drop-shadow(0 2px 4px rgba(8, 9, 10, 0.35))',
           transform: isWriting ? 'scale(0.95)' : 'scale(1)',
           transition: 'transform 160ms ease',
         }}
       >
         <path
-          d="M2.2 1.8L17.4 11.4L10.3 13.0L7.0 19.8L2.2 1.8Z"
-          fill="#e4f222"
-          stroke="#08090a"
-          strokeWidth="1.6"
+          d="M1.5 1.5L17.8 12.2L10.4 13.1L13.8 19.3L10.8 20.8L7.4 14.5L2.1 19.1L1.5 1.5Z"
+          fill="#6AABF1"
+          stroke="#1F1F1F"
+          strokeWidth="1.5"
           strokeLinejoin="round"
         />
       </svg>
-
-      {/* "Assisa" collaborator pill matching Assisa's signature Void (#08090a) + Acid Lime (#e4f222) badge */}
-      <div
-        className="font-assisa-pill ml-[13px] mt-[-3px] inline-flex items-center whitespace-nowrap px-2 py-[2px] text-[12px] leading-[15px] tracking-[0.01em]"
-        style={{
-          backgroundColor: '#08090a',
-          color: '#e4f222',
-          border: '1px solid rgba(228, 242, 34, 0.38)',
-          borderRadius: '3px 9px 9px 9px',
-          boxShadow: '0 2px 6px rgba(8, 9, 10, 0.22)',
-        }}
-      >
-        Assisa
-      </div>
     </motion.div>
   );
 }
