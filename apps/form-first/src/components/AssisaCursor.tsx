@@ -87,7 +87,7 @@ export function AssisaCursor({
           boxShadow: '0 2px 6px rgba(8, 9, 10, 0.22)',
         }}
       >
-        Assisa
+        Assisa pilot
       </div>
     </motion.div>
   );
