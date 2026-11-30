@@ -8,6 +8,7 @@ import {
   createInitialChoreographyState,
   enterChoosingCorrection,
   getAssisaCaption,
+  getQuestionSpeechText,
   isPlainYes,
   markCurrentActWriting,
   submitCustomerInput,
@@ -27,6 +28,42 @@ function runAllPendingActs(state: ChoreographyState): ChoreographyState {
 }
 
 describe('Assisa form-first choreography engine', () => {
+  it('speaks the available choices after a question when the current step has options', () => {
+    const initial = createInitialChoreographyState(BANK_FORM_DEFINITION);
+    const accountQuestion = getQuestionSpeechText(initial, BANK_FORM_DEFINITION, 'en');
+    expect(accountQuestion).toContain('Which account would you like to open today?');
+    expect(accountQuestion).toContain('The options are Savings Account, Current Account, Domiciliary (USD), Youth / Student.');
+
+    const titleQuestion = getQuestionSpeechText(
+      { ...initial, stepIndex: 1 },
+      BANK_FORM_DEFINITION,
+      'en'
+    );
+    expect(titleQuestion).toContain('The options are Mr, Mrs, Ms, Dr, Chief.');
+
+    const idQuestion = getQuestionSpeechText(
+      { ...initial, stepIndex: 4 },
+      BANK_FORM_DEFINITION,
+      'pcm'
+    );
+    expect(idQuestion).toContain('The options na NIN, Passport, Driver\'s Licence, Voter\'s Card.');
+
+    const servicesQuestion = getQuestionSpeechText(
+      { ...initial, stepIndex: 14 },
+      BANK_FORM_DEFINITION,
+      'en'
+    );
+    expect(servicesQuestion).toContain('Cheque Book');
+    expect(servicesQuestion).toContain('USSD Banking (*822#)');
+
+    const phoneQuestion = getQuestionSpeechText(
+      { ...initial, stepIndex: 6 },
+      BANK_FORM_DEFINITION,
+      'en'
+    );
+    expect(phoneQuestion).toBe('What is your mobile phone number?');
+  });
+
   it('orders multi-field step acts sequentially (Title -> Surname -> First Name -> Other Names) with deterministic timing', () => {
     const initial = createInitialChoreographyState(BANK_FORM_DEFINITION);
     // Complete step 0 (account type)

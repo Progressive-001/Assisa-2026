@@ -21,6 +21,7 @@ import {
   getAssisaCaption,
   getCurrentSuggestion,
   getFieldById,
+  getQuestionSpeechText,
   getFieldWriteDurationMs,
   markCurrentActWriting,
   submitCustomerInput,
@@ -266,17 +267,18 @@ export function TryPage() {
   const activeSection = activeField?.section ?? null;
 
   const caption = uploadError ?? getAssisaCaption(state, form, language);
+  const spokenQuestion = getQuestionSpeechText(state, form, language);
   const suggestion = getCurrentSuggestion(state, form, language);
 
   // Speak each open form question (and correction prompt) once, as the kiosk does. Do not read the
   // temporary built-in form while a selected form is still being handed over from the kiosk.
   useEffect(() => {
     const isQuestionPhase = state.phase === 'asking' || state.phase === 'correcting';
-    if (!handedFormSettled || !isQuestionPhase || uploadError || !caption.trim()) return;
+    if (!handedFormSettled || !isQuestionPhase || uploadError || !spokenQuestion.trim()) return;
 
     let live = true;
     setIsSpeaking(true);
-    speakAsAssisa(caption, () => {
+    speakAsAssisa(spokenQuestion, () => {
       if (live) setIsSpeaking(false);
     }, language);
 
@@ -285,7 +287,7 @@ export function TryPage() {
       stopSpeaking();
       setIsSpeaking(false);
     };
-  }, [handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, caption, uploadError, language]);
+  }, [handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, uploadError, language]);
 
   const progressPercent = useMemo(() => {
     if (state.phase === 'confirmed' || state.phase === 'readback' || state.phase === 'choosing_correction') {
@@ -365,7 +367,7 @@ export function TryPage() {
     const speechText =
       state.phase === 'readback' || state.phase === 'confirmed'
         ? buildPrivacySafeReadbackText(form, state.values, language)
-        : getAssisaCaption(state, form, language);
+        : getQuestionSpeechText(state, form, language);
 
     setIsSpeaking(true);
     // The spoken questions/captions use the same OpenAI voice service as the kiosk for every handed
