@@ -77,9 +77,9 @@ function speakInBrowser(text: string, onEnd?: () => void): boolean {
 
 /**
  * Read a line in Assisa's OpenAI voice through the staff app's protected `/api/tts` proxy.
- * The practice preview returns its harmless synthetic chime; a configured deployment speaks with
- * OpenAI. If the proxy is unavailable (e.g. this reference app is opened on its own), use the
- * browser voice as before. `cloud=false` is required for read-backs containing customer answers.
+ * Practice mode returns a synthetic chime, so use the browser's speech voice there instead. If the
+ * proxy is unavailable (e.g. this reference app is opened on its own), the browser voice is also the
+ * fallback. `cloud=false` is required for read-backs containing customer answers.
  */
 export function speakAsAssisa(
   text: string,
@@ -96,6 +96,12 @@ export function speakAsAssisa(
   const fallback = () => {
     if (activeSpeech?.id !== id) return;
     activeSpeech = null;
+    try {
+      active?.source?.stop();
+    } catch {
+      // It was not started, or already ended.
+    }
+    void active?.context?.close().catch(() => {});
     speakInBrowser(text, onEnd);
   };
 
@@ -108,6 +114,17 @@ export function speakAsAssisa(
         signal: active.controller.signal,
       });
       if (!response.ok || !response.body) throw new Error(`TTS unavailable (${response.status})`);
+      // A practice deployment deliberately returns a chime instead of paid cloud audio; it must not
+      // replace spoken questions with a chime, so keep the demo audible with the browser voice.
+      if (response.headers.get('X-TTS-Model') === 'practice-mode') {
+        fallback();
+        return;
+      }
+      // Standalone form-first dev/preview has no /api/tts route; Vite may answer with index.html (200).
+      // Treat non-audio responses as unavailable instead of playing HTML bytes as audio.
+      if (!/^audio\/l16\b/i.test(response.headers.get('Content-Type') ?? '')) {
+        throw new Error('TTS did not return raw PCM audio');
+      }
       const bytes = await response.arrayBuffer();
       if (activeSpeech?.id !== id || active.controller.signal.aborted) return;
       const samples = new Float32Array(Math.floor(bytes.byteLength / 2));
@@ -120,6 +137,10 @@ export function speakAsAssisa(
       await context.resume();
       if (activeSpeech?.id !== id || active.controller.signal.aborted) {
         await context.close();
+        return;
+      }
+      if (context.state !== 'running') {
+        fallback();
         return;
       }
       const buffer = context.createBuffer(1, samples.length, 24000);
