@@ -916,7 +916,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
             <div className="kb-thread">
               {request ? (
-                <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot ?? sendFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={setHeard} />
+                <ChatPanel request={request} layout={form && form.pages?.length ? 'paper' : 'thread'} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot ?? sendFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={setHeard} />
               ) : (
                 <>
                   <div className="kb-stream" ref={stream}>
@@ -933,7 +933,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
                     <Svg>{Icon.form}</Svg>
                     {request ? T.kioskYourFormLive : T.kioskYourForm}
                   </span>
-                  {paperUp && (
+                  {/* (Only a phone turns to the paper: on a wide screen the paper is simply there.) */}
+                  {paperUp && !wide && (
                     <button type="button" className="kb-tool" onClick={() => { setPinned(false); setTurned(null) }}>
                       <Svg>{Icon.close}</Svg>
                       <span>{T.kioskBackToChat}</span>

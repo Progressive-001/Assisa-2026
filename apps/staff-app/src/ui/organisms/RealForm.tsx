@@ -91,6 +91,12 @@ export default function RealForm({ request, form, live, hide = false, canEdit, o
               const v = request.values[def.key]
               const text = inked(def)
               const state = live ? stateOf(def) : ''
+              /** The states worth a mark: the ones that say where the answer is, or is about to be. */
+              const marks = state.split(' ').filter((c) => ['is-asked', 'is-filling', 'is-check', 'is-written'].includes(c))
+              // On a row of squares the mark belongs to one square: the one that was ticked.
+              const squareMarks = marks
+                .filter((c) => c !== 'is-asked')
+                .flatMap((c) => chosen.map((option) => ({ option, state: c })))
               const ink: ReactNode[] = []
               // More than one may be ticked: a group read as `multi_choice` is a text answer with
               // boxes to tick, so its answer stays in the customer's words and every option they
@@ -139,7 +145,8 @@ export default function RealForm({ request, form, live, hide = false, canEdit, o
                   {live && (
                     <button
                       type="button"
-                      className={`rf-box ${state}`}
+                      // A row of squares is marked on its squares, not on the row's whole width.
+                      className={`rf-box ${place.ticks ? '' : state}`}
                       data-cf={def.key}
                       style={at(place.box)}
                       disabled={!canEdit}
@@ -147,6 +154,17 @@ export default function RealForm({ request, form, live, hide = false, canEdit, o
                       aria-label={`${def.label}${text ? `: ${text}` : ''}`}
                       onClick={() => onEditKey(def.key)}
                     />
+                  )}
+                  {/* A row of squares to tick has no box of its own: its `box` spans the whole
+                      printed row, so marking it drew a band across the labels beside the squares.
+                      The mark goes on the square that answers it — the one chosen, the one about to
+                      be written — and on no other; being asked is marked by no square at all. */}
+                  {live && place.ticks && squareMarks.length > 0 && (
+                    <span className={`rf-squares ${squareMarks.map((m) => m.state).join(' ')}`} aria-hidden="true">
+                      {squareMarks.map(({ option, state: s }) => (
+                        <span key={option} className={`rf-box ${s}`} style={at(place.ticks![option])} />
+                      ))}
+                    </span>
                   )}
                   {editing === def.key && (
                     <div className="rf-edit" style={{ left: `${Math.min(place.box.x, 0.6) * 100}%`, top: `${(place.box.y + place.box.h) * 100}%` }}>
