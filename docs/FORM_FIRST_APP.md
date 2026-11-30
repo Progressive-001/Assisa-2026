@@ -53,3 +53,24 @@ So it cannot live inside `apps/staff-app` as a feature. It is a **new app in the
 Everything else — tokens, timings, phases, captions, parsers, privacy semantics, masks, the lime
 cursor, the 58px pills, the nine steps, the fixed sign date — is reproduced as it is, including the
 rough edges. Anything that genuinely cannot be reproduced will be reported, not quietly redesigned.
+
+## The entrance added after first delivery (owner's request, 2026-11-15)
+
+The deployment opens straight on the form. At the owner's request the app now has the entrance its
+kiosk has — welcome, then what the visitor came for, then which made-up situation — and the form
+appears only after all three:
+
+- `/` welcome (good morning, who Assisa is, Start), `/try/form` the kinds of form (the bank's, one
+  uploaded, or a new upload), `/try/scenario` the situations **for the kind just chosen**, `/try` the
+  form. A deep link to `/try` with no situation returns to the welcome.
+- The form, its steps, its parsers, the choreography, the camera, the privacy rules and the staff copy
+  are unchanged. A situation only substitutes the **suggested answers** (`src/data/scenarios.ts`);
+  every one of the nine steps is still asked and still parsed by the same functions.
+- One parser was widened, because the trader and student situations answer with ID types the fixed
+  example never did: `parseIdDetails` now also ticks the form's option whose own words the answer
+  names ("Voter's Card", "Int'l Passport"). Previously any answer without the words *passport*,
+  *driver* or *voter* fell back to NIN. The NIN examples and the permissive fallbacks behave as before;
+  `src/lib/__tests__/idParser.test.ts` pins it.
+- The entrance's words are new (there were none to reproduce) and are written in the product's own
+  voice: "What did you come for?", "Which made-up customer would you like to play?", "Use my own words"
+  — the same lines the staff app's kiosk uses.

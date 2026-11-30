@@ -66,6 +66,12 @@ export interface UploadedPdfData {
   pdfBytes: Uint8Array;
 }
 
+/**
+ * Where the visitor is in the demo, before the form: the welcome, what they came for, or which
+ * made-up situation to play. Held above the routes so a reload keeps them where they were.
+ */
+export type IntroStage = 'welcome' | 'form' | 'scenario' | 'filling';
+
 export interface FormDefinition {
   id: string;
   title: string;

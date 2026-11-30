@@ -73,7 +73,17 @@ def main():
                     else None,
                 )
 
-                page.goto(f"{BASE_URL}/try", wait_until="load")
+                # The demo opens on its welcome; the form is two choices away.
+                page.goto(f"{BASE_URL}/", wait_until="load")
+                page.wait_for_timeout(350)
+                assert page.locator("text=Start").first.is_visible(), f"[{label}] Welcome missing"
+                page.locator("text=Start").first.click()
+                page.wait_for_timeout(250)
+                assert page.locator("text=What did you come for?").is_visible(), f"[{label}] Form choice missing"
+                page.locator('[data-choice="bank"]').click()
+                page.wait_for_timeout(250)
+                assert page.locator("text=Which made-up customer").is_visible(), f"[{label}] Situations missing"
+                page.locator('[data-scenario="salary"]').click()
                 page.wait_for_timeout(350)
 
                 # Core elements check
@@ -162,8 +172,12 @@ def main():
                     reduced_motion="reduce",
                 )
                 page = context.new_page()
-                page.goto(f"{BASE_URL}/try", wait_until="load")
+                page.goto(f"{BASE_URL}/", wait_until="load")
                 page.wait_for_timeout(150)
+                page.locator("text=Start").first.click()
+                page.locator('[data-choice="bank"]').click()
+                page.locator('[data-scenario="salary"]').click()
+                page.wait_for_timeout(250)
 
                 # Fill all 9 steps quickly via suggestions
                 for step_i in range(9):

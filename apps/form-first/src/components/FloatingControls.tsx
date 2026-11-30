@@ -8,6 +8,7 @@ import {
   FileUp,
   Info,
   Languages,
+  LayoutList,
   Mic,
   MicOff,
   Moon,
@@ -42,6 +43,8 @@ interface FloatingControlsProps {
   onToggleTheme: () => void;
   onUploadPdf: (file: File) => void;
   onResetForm: () => void;
+  /** Back to "what did you come for", and then a different made-up situation. */
+  onChangeForm: () => void;
 }
 
 function VoiceBars({ active, color }: { active: boolean; color: string }) {
@@ -103,6 +106,7 @@ export function FloatingControls({
   onToggleTheme,
   onUploadPdf,
   onResetForm,
+  onChangeForm,
 }: FloatingControlsProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -315,6 +319,22 @@ export function FloatingControls({
                     <RotateCcw className="h-4 w-4" style={{ color: 'var(--ui-dim)' }} />
                     <span>{isUploadedPdf ? 'Use Bank Form' : 'Reset form'}</span>
                   </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeForm();
+                    setDetailsOpen(false);
+                  }}
+                  aria-label="Choose a different form or situation"
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <LayoutList className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
+                    <span>Choose a different form</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4" style={{ color: 'var(--ui-dim)' }} />
                 </button>
 
                 <a

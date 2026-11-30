@@ -729,16 +729,42 @@ function parseFullName(raw: string): Act[] {
   return acts;
 }
 
+/**
+ * The words the form's ID options are named with, so an answer that says "Voter's Card" or
+ * "Int'l Passport" ticks that box rather than falling back to NIN.
+ */
+const idTypeWords = new Set(['card', 'id', 'intl', 'int', 'documents', 'document']);
+
+function idTypeNames(raw: string, optionLabel: string): boolean {
+  const words = optionLabel
+    .toLowerCase()
+    .replace(/[^a-z0-9' ]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && w !== 'card' && w !== 'national');
+  const answer = ` ${raw.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ')} `;
+  return words.length > 0 && words.every((w) => answer.includes(w));
+}
+
 function parseIdDetails(raw: string): Act[] {
   const lower = raw.toLowerCase();
   let chosen = 'id_nin';
   if (lower.includes('passport')) chosen = 'id_passport';
   else if (lower.includes('driver') || lower.includes('licence') || lower.includes('license')) chosen = 'id_drivers';
   else if (lower.includes('voter')) chosen = 'id_voters';
+  // The form's own words for each means of ID ("National ID (NIN)", "Int'l Passport", "Voter's
+  // Card"): an answer that names the form's option ticks that option, whatever its spelling.
+  else {
+    const named = BANK_FORM_FIELDS.filter(
+      (f) => f.tickGroup === 'id_type' && f.tickOptionLabel && idTypeNames(raw, f.tickOptionLabel)
+    );
+    if (named.length === 1) chosen = named[0].id;
+  }
 
   const idMatch = raw.match(/[A-Z0-9]{6,15}/gi);
   const filtered = (idMatch ?? []).filter(
-    (t) => !['passport', 'national', 'drivers', 'licence', 'license', 'voters'].includes(t.toLowerCase())
+    (t) =>
+      !['passport', 'national', 'drivers', 'licence', 'license', 'voters'].includes(t.toLowerCase()) &&
+      !idTypeWords.has(t.toLowerCase())
   );
   const idNum = filtered[filtered.length - 1] ?? '58492013764';
 

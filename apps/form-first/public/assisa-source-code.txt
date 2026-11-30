@@ -408,18 +408,36 @@ createRoot(document.getElementById('root')!).render(
 FILE: src/App.tsx
 ================================================================================
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { DemoSessionProvider } from './lib/demoSession';
+import { FormPage, ScenarioPage, WelcomePage } from './pages/IntroPages';
 import { StaffPage } from './pages/StaffPage';
 import { TryPage } from './pages/TryPage';
 
+/**
+ * The demo, in the order a visitor meets it:
+ *
+ *   /              welcome — good morning, who Assisa is, Start
+ *   /try/form      what they came for: the bank's form, one they uploaded, or a new upload
+ *   /try/scenario  which made-up situation to play (per kind of form)
+ *   /try           the form itself, filling in
+ *   /staff         the staff copy of a confirmed form
+ *
+ * A deep link straight to /try still works: with no situation chosen it starts on the welcome, so
+ * the form is only ever reached after the two choices before it.
+ */
 export function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/try" element={<TryPage />} />
-        <Route path="/staff" element={<StaffPage />} />
-        <Route path="/" element={<Navigate to="/try" replace />} />
-        <Route path="*" element={<Navigate to="/try" replace />} />
-      </Routes>
+      <DemoSessionProvider>
+        <Routes>
+          <Route path="/" element={<WelcomePage />} />
+          <Route path="/try" element={<TryPage />} />
+          <Route path="/try/form" element={<FormPage />} />
+          <Route path="/try/scenario" element={<ScenarioPage />} />
+          <Route path="/staff" element={<StaffPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </DemoSessionProvider>
     </BrowserRouter>
   );
 }
@@ -496,6 +514,12 @@ export interface UploadedPdfData {
   pageDimensions: Array<{ width: number; height: number }>;
   pdfBytes: Uint8Array;
 }
+
+/**
+ * Where the visitor is in the demo, before the form: the welcome, what they came for, or which
+ * made-up situation to play. Held above the routes so a reload keeps them where they were.
+ */
+export type IntroStage = 'welcome' | 'form' | 'scenario' | 'filling';
 
 export interface FormDefinition {
   id: string;
@@ -1302,16 +1326,42 @@ function parseFullName(raw: string): Act[] {
   return acts;
 }
 
+/**
+ * The words the form's ID options are named with, so an answer that says "Voter's Card" or
+ * "Int'l Passport" ticks that box rather than falling back to NIN.
+ */
+const idTypeWords = new Set(['card', 'id', 'intl', 'int', 'documents', 'document']);
+
+function idTypeNames(raw: string, optionLabel: string): boolean {
+  const words = optionLabel
+    .toLowerCase()
+    .replace(/[^a-z0-9' ]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && w !== 'card' && w !== 'national');
+  const answer = ` ${raw.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ')} `;
+  return words.length > 0 && words.every((w) => answer.includes(w));
+}
+
 function parseIdDetails(raw: string): Act[] {
   const lower = raw.toLowerCase();
   let chosen = 'id_nin';
   if (lower.includes('passport')) chosen = 'id_passport';
   else if (lower.includes('driver') || lower.includes('licence') || lower.includes('license')) chosen = 'id_drivers';
   else if (lower.includes('voter')) chosen = 'id_voters';
+  // The form's own words for each means of ID ("National ID (NIN)", "Int'l Passport", "Voter's
+  // Card"): an answer that names the form's option ticks that option, whatever its spelling.
+  else {
+    const named = BANK_FORM_FIELDS.filter(
+      (f) => f.tickGroup === 'id_type' && f.tickOptionLabel && idTypeNames(raw, f.tickOptionLabel)
+    );
+    if (named.length === 1) chosen = named[0].id;
+  }
 
   const idMatch = raw.match(/[A-Z0-9]{6,15}/gi);
   const filtered = (idMatch ?? []).filter(
-    (t) => !['passport', 'national', 'drivers', 'licence', 'license', 'voters'].includes(t.toLowerCase())
+    (t) =>
+      !['passport', 'national', 'drivers', 'licence', 'license', 'voters'].includes(t.toLowerCase()) &&
+      !idTypeWords.has(t.toLowerCase())
   );
   const idNum = filtered[filtered.length - 1] ?? '58492013764';
 
@@ -1545,6 +1595,236 @@ export function parseSingleFieldCorrection(field: FormField, rawInput: string): 
     }
   }
   return [field.id, trimmed];
+}
+
+================================================================================
+FILE: src/data/scenarios.ts
+================================================================================
+import { FormDefinition, Language } from '../types/form';
+
+/**
+ * The demo's made-up situations, one set per kind of form.
+ *
+ * The visitor picks what they came for first, then which situation to play; only then does the form
+ * appear. Each situation supplies the *suggested answers* for the nine steps, so the flow is exactly
+ * the bank form's own nine steps — nothing is skipped and no parser changes — while the details are
+ * someone else's, made up, never the visitor's own.
+ *
+ * `own` is the fourth choice: no suggestions at all, so every step is answered in the visitor's own
+ * words (the form still asks all nine).
+ */
+export type Scenario = {
+  id: string
+  /** The tile's title, in both languages. */
+  title: string
+  titlePidgin: string
+  /** One line under it: who the made-up customer is. */
+  sub: string
+  subPidgin: string
+  /** The suggested answer for a step, by step id. Missing steps keep the form's own example. */
+  answers: Record<string, { en: string; pcm: string }>
+  /** No suggestions: the visitor answers every step themselves. */
+  own?: boolean
+}
+
+/** The Meridian account-opening form's situations: three made-up customers, and their own words. */
+export const BANK_FORM_SCENARIOS: Scenario[] = [
+  {
+    id: 'salary',
+    title: 'A salary earner, savings',
+    titlePidgin: 'Person wey dey collect salary',
+    sub: 'Mrs Adaeze Okafor, pharmacist, Lagos',
+    subPidgin: 'Mrs Adaeze Okafor, pharmacist, Lagos',
+    // The form's own example answers, unchanged.
+    answers: {},
+  },
+  {
+    id: 'business',
+    title: 'A trader, current account',
+    titlePidgin: 'Trader wey wan current account',
+    sub: 'Mr Emeka Nwosu, fabric trader, Onitsha',
+    subPidgin: 'Mr Emeka Nwosu, fabric trader, Onitsha',
+    answers: {
+      step_account_type: { en: 'Current account', pcm: 'Current account' },
+      step_full_name: { en: 'Mr Emeka Chukwudi Nwosu', pcm: 'Mr Emeka Chukwudi Nwosu' },
+      step_dob: { en: '2 June 1985', pcm: '2 June 1985' },
+      step_bvn: { en: '30917482650', pcm: '30917482650' },
+      step_id: { en: "Driver's licence 22904183771", pcm: "Driver's licence 22904183771" },
+      step_contact: {
+        en: '0806 733 2140, emeka.nwosu@mail.ng, 22 Awka Road, Onitsha, Anambra',
+        pcm: '0806 733 2140, emeka.nwosu@mail.ng, 22 Awka Road, Onitsha, Anambra',
+      },
+      step_income: {
+        en: 'Fabric Trader, ₦500k – ₦1.5M, ₦250,000',
+        pcm: 'Fabric Trader, ₦500k – ₦1.5M, ₦250,000',
+      },
+      step_services: {
+        en: 'Debit card, mobile app, SMS alerts and a cheque book',
+        pcm: 'Debit card, mobile app, SMS alert and cheque book',
+      },
+      step_signature: { en: 'Emeka Nwosu', pcm: 'Emeka Nwosu' },
+    },
+  },
+  {
+    id: 'student',
+    title: 'A student, youth account',
+    titlePidgin: 'Student wey wan youth account',
+    sub: 'Ms Chiamaka Bello, undergraduate, Enugu',
+    subPidgin: 'Ms Chiamaka Bello, undergraduate, Enugu',
+    answers: {
+      step_account_type: { en: 'Student account', pcm: 'Student account' },
+      step_full_name: { en: 'Ms Chiamaka Bello', pcm: 'Ms Chiamaka Bello' },
+      step_dob: { en: '9 September 2004', pcm: '9 September 2004' },
+      step_bvn: { en: '52190384617', pcm: '52190384617' },
+      step_id: { en: 'NIN 44178209365', pcm: 'NIN 44178209365' },
+      step_contact: {
+        en: '0812 449 7735, chiamaka.bello@mail.ng, 4 Ogui Road, Enugu, Enugu',
+        pcm: '0812 449 7735, chiamaka.bello@mail.ng, 4 Ogui Road, Enugu, Enugu',
+      },
+      step_income: { en: 'Student, under ₦150,000, ₦5,000', pcm: 'Student, under ₦150,000, ₦5,000' },
+      step_services: { en: 'Debit card and mobile app', pcm: 'Debit card and mobile app' },
+      step_signature: { en: 'Chiamaka Bello', pcm: 'Chiamaka Bello' },
+    },
+  },
+  {
+    id: 'own',
+    title: 'Use my own words',
+    titlePidgin: 'Make I talk am my own way',
+    sub: 'Answer each of the nine questions yourself',
+    subPidgin: 'Answer the nine questions with your own mouth',
+    answers: {},
+    own: true,
+  },
+]
+
+/**
+ * An uploaded form's situations: the sample answer the loader already worked out for each of its
+ * questions ("Yes, tick it" for a box, the field's example for a line), or the visitor's own.
+ */
+export function scenariosForUploaded(form: FormDefinition): Scenario[] {
+  const answers: Scenario['answers'] = {}
+  for (const step of form.steps) {
+    answers[step.id] = { en: step.suggestionEn, pcm: step.suggestionPidgin }
+  }
+  return [
+    {
+      id: 'sample',
+      title: 'A made-up customer',
+      titlePidgin: 'Person wey we make up',
+      sub: 'I’ll fill it with sample answers, one question at a time',
+      subPidgin: 'I go fill am with sample answer, one question after the other',
+      answers,
+    },
+    {
+      id: 'own',
+      title: 'Use my own words',
+      titlePidgin: 'Make I talk am my own way',
+      sub: 'Answer every question on this form yourself',
+      subPidgin: 'Answer every question for dis form with your own mouth',
+      answers: {},
+      own: true,
+    },
+  ]
+}
+
+/** The situations offered for a form: the bank's own form has three customers, an upload has two. */
+export function scenariosFor(form: FormDefinition): Scenario[] {
+  return form.kind === 'uploaded-pdf' ? scenariosForUploaded(form) : BANK_FORM_SCENARIOS
+}
+
+/**
+ * The suggested answer for the step the form is asking, in this situation.
+ *
+ * A correction keeps the form's own example (the field's suggestion), and a form whose step has no
+ * situation answer keeps the form's example too. In "my own words" there is no suggestion at all.
+ */
+export function suggestionFor(
+  scenario: Scenario | null,
+  form: FormDefinition,
+  stepIndex: number,
+  language: Language,
+  fallback: string | null
+): string | null {
+  if (!scenario) return fallback
+  if (scenario.own) return null
+  const step = form.steps[stepIndex]
+  const answer = step ? scenario.answers[step.id] : undefined
+  if (!answer) return fallback
+  return language === 'pcm' ? answer.pcm : answer.en
+}
+
+
+================================================================================
+FILE: src/data/intro.ts
+================================================================================
+import { Language } from '../types/form';
+
+/**
+ * The words of the two screens before the form: the welcome, and what the visitor came for.
+ * In English and Nigerian Pidgin, the two languages the form itself is filled in.
+ *
+ * Kept in one place so the three screens (welcome, form, situation) read as one voice, and so the
+ * demo's promise is stated on every one of them: made-up details only, nothing kept.
+ */
+export type IntroLines = {
+  good: (part: 'morning' | 'afternoon' | 'evening') => string
+  iAm: string
+  promiseTalk: string
+  promiseCleared: string
+  start: string
+  demoNotice: string
+  formTitle: string
+  formSub: string
+  upload: string
+  uploadSub: string
+  scenarioTitle: string
+  scenarioSub: string
+  scenarioBack: string
+  yourTurn: string
+}
+
+const en: IntroLines = {
+  good: (part) => `Good ${part}.`,
+  iAm: 'I’m Assisa. I’ll fill your form with you.',
+  promiseTalk: 'Talk or type',
+  promiseCleared: 'Cleared when you finish',
+  start: 'Start',
+  demoNotice: 'This is a demo, so the details are made up, and nothing you type is kept.',
+  formTitle: 'What did you come for?',
+  formSub: 'Choose one. You can ask for anything else at the desk.',
+  upload: 'Upload your own form',
+  uploadSub: 'A PDF of the form you were given. I’ll read it and fill it in with you.',
+  scenarioTitle: 'Which made-up customer would you like to play?',
+  scenarioSub: 'Their details go on the form, so yours stay yours.',
+  scenarioBack: 'Choose a different form',
+  yourTurn: 'Your turn: just talk, or tap the answer',
+}
+
+const pcm: IntroLines = {
+  good: (part) => `Good ${part}.`,
+  iAm: 'Na me be Assisa. I go fill your form with you.',
+  promiseTalk: 'Talk or type',
+  promiseCleared: 'E go clear when you finish',
+  start: 'Start',
+  demoNotice: 'Na demo be this, so the details na make-up, and nothing wey you type no dey keep.',
+  formTitle: 'Wetin you come do?',
+  formSub: 'Pick one. You can ask for anything else for the desk.',
+  upload: 'Upload your own form',
+  uploadSub: 'PDF of the form wey dem give you. I go read am, then fill am with you.',
+  scenarioTitle: 'Which customer wey we make up you wan play?',
+  scenarioSub: 'Na their details go enter the form, so your own go stay yours.',
+  scenarioBack: 'Pick another form',
+  yourTurn: 'Your turn: just talk, or tap the answer',
+}
+
+export function introLines(language: Language): IntroLines {
+  return language === 'pcm' ? pcm : en
+}
+
+/** Morning before 12, afternoon before 17, evening after (the same split the branch kiosk uses). */
+export function partOfDay(now: Date = new Date()): 'morning' | 'afternoon' | 'evening' {
+  const h = now.getHours()
+  return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'
 }
 
 ================================================================================
@@ -2126,6 +2406,205 @@ export function buildPrivacySafeReadbackText(
   }
 
   return parts.join(' ');
+}
+
+================================================================================
+FILE: src/lib/demoSession.tsx
+================================================================================
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { BANK_FORM_DEFINITION } from '../data/bankForm';
+import { Scenario } from '../data/scenarios';
+import { FormDefinition, IntroStage, Language, ThemeMode } from '../types/form';
+import { DemoSessionContext } from './demoSessionContext';
+import { DemoSession } from './demoSessionTypes';
+
+const STAGE_KEY = 'assisa_demo_stage_v1';
+const STAGES: IntroStage[] = ['welcome', 'form', 'scenario', 'filling'];
+
+function loadStage(): IntroStage {
+  if (typeof window === 'undefined') return 'welcome';
+  try {
+    const saved = window.localStorage.getItem(STAGE_KEY);
+    return STAGES.includes(saved as IntroStage) ? (saved as IntroStage) : 'welcome';
+  } catch {
+    return 'welcome';
+  }
+}
+
+export function DemoSessionProvider({ children }: { children: React.ReactNode }) {
+  const navigate = useNavigate();
+  const [stage, setStage] = useState<IntroStage>(loadStage);
+  const [language, setLanguage] = useState<Language>('en');
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    if (typeof window === 'undefined') return 'light';
+    const paramTheme = new URLSearchParams(window.location.search).get('theme');
+    if (paramTheme === 'dark' || paramTheme === 'light') return paramTheme;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+  const [form, setForm] = useState<FormDefinition>(BANK_FORM_DEFINITION);
+  const [uploadedForm, setUploadedForm] = useState<FormDefinition | null>(null);
+  const [scenario, setScenario] = useState<Scenario | null>(null);
+
+  // The theme is on the document root, so every screen (and the form) shares one set of tokens.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  // Follow the system dark-mode setting, as the form itself does.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setTheme(e.matches ? 'dark' : 'light');
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const remember = useCallback((next: IntroStage) => {
+    setStage(next);
+    try {
+      window.localStorage.setItem(STAGE_KEY, next);
+    } catch {
+      // storage restricted: the demo still works, it just forgets on reload
+    }
+  }, []);
+
+  const toggleLanguage = useCallback(() => setLanguage((l) => (l === 'en' ? 'pcm' : 'en')), []);
+  const toggleTheme = useCallback(() => setTheme((t) => (t === 'light' ? 'dark' : 'light')), []);
+
+  const chooseBankForm = useCallback(() => {
+    setForm(BANK_FORM_DEFINITION);
+    setScenario(null);
+    remember('scenario');
+  }, [remember]);
+
+  const useUploadedForm = useCallback(
+    (uploaded: FormDefinition) => {
+      setUploadedForm(uploaded);
+      setForm(uploaded);
+      setScenario(null);
+      remember('scenario');
+    },
+    [remember]
+  );
+
+  const chooseScenario = useCallback(
+    (picked: Scenario) => {
+      setScenario(picked);
+      remember('filling');
+      navigate('/try');
+    },
+    [remember, navigate]
+  );
+
+  const backToFormChoice = useCallback(() => {
+    setScenario(null);
+    remember('form');
+    navigate('/try/form');
+  }, [remember, navigate]);
+
+  const changeForm = useCallback(() => {
+    setScenario(null);
+    remember('form');
+    navigate('/try/form');
+  }, [remember, navigate]);
+
+  const startFilling = useCallback(() => remember('filling'), [remember]);
+
+  const value = useMemo<DemoSession>(
+    () => ({
+      stage,
+      language,
+      theme,
+      form,
+      uploadedForm,
+      scenario,
+      setLanguage,
+      toggleLanguage,
+      toggleTheme,
+      chooseBankForm,
+      useUploadedForm,
+      chooseScenario,
+      backToFormChoice,
+      changeForm,
+      startFilling,
+    }),
+    [
+      stage,
+      language,
+      theme,
+      form,
+      uploadedForm,
+      scenario,
+      toggleLanguage,
+      toggleTheme,
+      chooseBankForm,
+      useUploadedForm,
+      chooseScenario,
+      backToFormChoice,
+      changeForm,
+      startFilling,
+    ]
+  );
+
+  return <DemoSessionContext.Provider value={value}>{children}</DemoSessionContext.Provider>;
+}
+
+================================================================================
+FILE: src/lib/demoSessionContext.ts
+================================================================================
+import { createContext } from 'react';
+import { DemoSession } from './demoSessionTypes';
+
+/**
+ * The demo's session, shared by its four screens. Kept in its own file so the provider's file
+ * exports only a component (which is what fast refresh needs).
+ */
+export const DemoSessionContext = createContext<DemoSession | null>(null);
+
+================================================================================
+FILE: src/lib/demoSessionTypes.ts
+================================================================================
+import { FormDefinition, IntroStage, Language, ThemeMode } from '../types/form';
+import { Scenario } from '../data/scenarios';
+
+/**
+ * The demo's session: the two switches (language, theme), the form the visitor chose, and the
+ * made-up situation they are playing. Held above the routes so walking back keeps them, and so a
+ * reload puts the visitor back on the screen they were on rather than restarting the demo.
+ */
+export interface DemoSession {
+  stage: IntroStage;
+  language: Language;
+  theme: ThemeMode;
+  form: FormDefinition;
+  uploadedForm: FormDefinition | null;
+  scenario: Scenario | null;
+  setLanguage: (language: Language) => void;
+  toggleLanguage: () => void;
+  toggleTheme: () => void;
+  chooseBankForm: () => void;
+  /** Read a PDF and make it the form the visitor came for. */
+  useUploadedForm: (form: FormDefinition) => void;
+  chooseScenario: (scenario: Scenario) => void;
+  /** Back from the situations: keep the form, ask again what they came for. */
+  backToFormChoice: () => void;
+  /** From the form: a different kind of form, and then a situation again. */
+  changeForm: () => void;
+  startFilling: () => void;
+}
+
+================================================================================
+FILE: src/lib/useDemoSession.ts
+================================================================================
+import { useContext } from 'react';
+import { DemoSessionContext } from './demoSessionContext';
+
+/** The demo's session, from any screen inside the provider. */
+export function useDemoSession() {
+  const session = useContext(DemoSessionContext);
+  if (!session) throw new Error('useDemoSession must be used inside <DemoSessionProvider>');
+  return session;
 }
 
 ================================================================================
@@ -2890,6 +3369,439 @@ export function AssisaCursor({
         Assisa
       </div>
     </motion.div>
+  );
+}
+
+================================================================================
+FILE: src/components/IntroScreens.tsx
+================================================================================
+import { Link } from 'react-router-dom';
+import { ArrowUp, ChevronRight, FileUp, Languages, Moon, Sun } from 'lucide-react';
+import { introLines, partOfDay } from '../data/intro';
+import { Language, ThemeMode } from '../types/form';
+
+interface IntroScreensProps {
+  language: Language;
+  theme: ThemeMode;
+  onToggleLanguage: () => void;
+  onToggleTheme: () => void;
+}
+
+/** The Assisa badge: the same pill the form's caption carries. */
+function AssisaPill() {
+  return (
+    <span
+      className="font-assisa-pill shrink-0 px-2 py-[2.5px] text-[12px] leading-[15px]"
+      style={{
+        backgroundColor: '#08090a',
+        color: '#e4f222',
+        border: '1px solid rgba(228, 242, 34, 0.35)',
+        borderRadius: '3px 9px 9px 9px',
+      }}
+    >
+      Assisa
+    </span>
+  );
+}
+
+function ScreenShell({ children }: { children: React.ReactNode }) {
+  return (
+    <main
+      className="relative flex min-h-screen w-full flex-col items-center justify-center px-4 py-10 sm:px-6"
+      style={{ backgroundColor: 'var(--desk)' }}
+    >
+      <div className="flex w-full max-w-[560px] flex-col items-center">{children}</div>
+    </main>
+  );
+}
+
+function TopBar({ language, theme, onToggleLanguage, onToggleTheme }: IntroScreensProps) {
+  return (
+    <div className="fixed right-4 top-4 z-20 flex items-center gap-1 sm:right-6 sm:top-6">
+      <button
+        type="button"
+        onClick={onToggleLanguage}
+        aria-label={`Switch language to ${language === 'en' ? 'Nigerian Pidgin' : 'English'}`}
+        className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold"
+        style={{
+          backgroundColor: 'var(--pill)',
+          borderColor: 'var(--pill-line)',
+          color: 'var(--ui-text)',
+          boxShadow: 'var(--pill-shadow)',
+        }}
+      >
+        <Languages className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
+        <span>{language === 'en' ? 'English' : 'Pidgin'}</span>
+      </button>
+      <button
+        type="button"
+        onClick={onToggleTheme}
+        aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+        className="flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full border"
+        style={{
+          backgroundColor: 'var(--pill)',
+          borderColor: 'var(--pill-line)',
+          color: 'var(--ui-dim)',
+          boxShadow: 'var(--pill-shadow)',
+        }}
+      >
+        {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The welcome, before any form: Assisa says good morning, says who she is, and offers Start.
+ * The demo's promise (made-up details, nothing kept) and a way to the staff copy are on it.
+ */
+export function WelcomeScreen({
+  language,
+  theme,
+  onToggleLanguage,
+  onToggleTheme,
+  onStart,
+}: IntroScreensProps & { onStart: () => void }) {
+  const t = introLines(language);
+
+  return (
+    <ScreenShell>
+      <TopBar
+        language={language}
+        theme={theme}
+        onToggleLanguage={onToggleLanguage}
+        onToggleTheme={onToggleTheme}
+      />
+
+      <div className="flex flex-col items-center text-center">
+        <div className="mb-6 flex h-[64px] w-[64px] items-center justify-center rounded-[16px]" style={{ backgroundColor: '#08090a' }}>
+          <svg width="34" height="38" viewBox="0 0 20 22" fill="none" aria-hidden="true">
+            <path
+              d="M2.2 1.8L17.4 11.4L10.3 13.0L7.0 19.8L2.2 1.8Z"
+              fill="#e4f222"
+              stroke="#08090a"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+
+        <div className="mb-3 flex items-center gap-2.5">
+          <AssisaPill />
+          <span className="text-[13.5px] font-medium" style={{ color: 'var(--ui-dim)' }}>
+            {t.good(partOfDay())}
+          </span>
+        </div>
+
+        <h1
+          className="m-0 max-w-[440px] text-balance text-[30px] font-semibold leading-[1.12] tracking-[-0.02em] sm:text-[38px]"
+          style={{ color: 'var(--ui-text)' }}
+        >
+          {t.iAm}
+        </h1>
+
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+          <span
+            className="rounded-full px-3 py-1 text-[12.5px] font-semibold"
+            style={{ backgroundColor: 'var(--ui-accent-tint)', color: 'var(--ui-accent)' }}
+          >
+            {t.promiseTalk}
+          </span>
+          <span
+            className="rounded-full px-3 py-1 text-[12.5px] font-semibold"
+            style={{ backgroundColor: 'var(--tag-bg)', color: 'var(--ui-dim)' }}
+          >
+            {t.promiseCleared}
+          </span>
+        </div>
+
+        <Link
+          to="/try/form"
+          onClick={onStart}
+          className="mt-8 flex h-[58px] min-w-[220px] cursor-pointer items-center justify-center gap-2 rounded-full px-8 text-[16px] font-semibold transition-transform active:scale-[0.98]"
+          style={{ backgroundColor: '#e4f222', color: '#08090a', boxShadow: 'var(--pill-shadow)' }}
+        >
+          <span>{t.start}</span>
+          <ChevronRight className="h-5 w-5" strokeWidth={2.4} />
+        </Link>
+
+        <p className="mt-6 max-w-[420px] text-[12.5px] leading-[1.5]" style={{ color: 'var(--ui-dim)' }}>
+          {t.demoNotice}{' '}
+          <Link to="/staff" className="font-semibold underline underline-offset-2" style={{ color: 'var(--ui-accent)' }}>
+            Staff copy
+          </Link>
+        </p>
+      </div>
+    </ScreenShell>
+  );
+}
+
+/**
+ * "What did you come for?" — the kinds of form. The bank's account-opening form, an uploaded PDF,
+ * and (once one has been read) that form again.
+ */
+export function FormChoiceScreen({
+  language,
+  theme,
+  onToggleLanguage,
+  onToggleTheme,
+  uploadedName,
+  onChooseBank,
+  onChooseUploaded,
+  onUpload,
+  uploadError,
+  isReading,
+}: IntroScreensProps & {
+  uploadedName: string | null;
+  onChooseBank: () => void;
+  onChooseUploaded: () => void;
+  onUpload: (file: File) => void;
+  uploadError: string | null;
+  isReading: boolean;
+}) {
+  const t = introLines(language);
+
+  const tileClass =
+    'flex min-h-[72px] w-full cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors hover:bg-black/[0.03] disabled:opacity-60';
+  const tileStyle = {
+    backgroundColor: 'var(--pill)',
+    borderColor: 'var(--pill-line)',
+    boxShadow: 'var(--pill-shadow)',
+    color: 'var(--ui-text)',
+  } as const;
+
+  return (
+    <ScreenShell>
+      <TopBar
+        language={language}
+        theme={theme}
+        onToggleLanguage={onToggleLanguage}
+        onToggleTheme={onToggleTheme}
+      />
+
+      <div className="w-full">
+        <div className="mb-1 flex items-center gap-2.5">
+          <AssisaPill />
+        </div>
+        <h1 className="m-0 mt-3 text-[26px] font-semibold leading-[1.15] tracking-[-0.02em] sm:text-[32px]" style={{ color: 'var(--ui-text)' }}>
+          {t.formTitle}
+        </h1>
+        <p className="mt-2 text-[14.5px] leading-[1.45]" style={{ color: 'var(--ui-dim)' }}>
+          {t.formSub}
+        </p>
+
+        <div className="mt-6 flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={onChooseBank}
+            data-choice="bank"
+            className={tileClass}
+            style={tileStyle}
+          >
+            <span
+              className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] text-[15px] font-bold"
+              style={{ backgroundColor: '#1F2937', color: '#ffffff' }}
+            >
+              M
+            </span>
+            <span className="min-w-0 flex-1">
+              <b className="block truncate text-[15.5px] font-semibold">Personal Account Opening Form</b>
+              <small className="block truncate text-[12.5px]" style={{ color: 'var(--ui-dim)' }}>
+                Meridian Trust Bank PLC · FORM MTB-AO-01
+              </small>
+            </span>
+            <ChevronRight className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-dim)' }} />
+          </button>
+
+          {uploadedName && (
+            <button
+              type="button"
+              onClick={onChooseUploaded}
+              data-choice="uploaded"
+              className={tileClass}
+              style={tileStyle}
+            >
+              <span
+                className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px]"
+                style={{ backgroundColor: 'var(--ui-accent-tint)', color: 'var(--ui-accent)' }}
+              >
+                <ArrowUp className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <b className="block truncate text-[15.5px] font-semibold">{uploadedName}</b>
+                <small className="block truncate text-[12.5px]" style={{ color: 'var(--ui-dim)' }}>
+                  Your own form · UPLOADED PDF
+                </small>
+              </span>
+              <ChevronRight className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-dim)' }} />
+            </button>
+          )}
+
+          <label className={tileClass} style={tileStyle} aria-disabled={isReading}>
+            <span
+              className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px]"
+              style={{ backgroundColor: 'var(--tag-bg)', color: 'var(--ui-accent)' }}
+            >
+              <FileUp className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <b className="block truncate text-[15.5px] font-semibold">{t.upload}</b>
+              <small className="block truncate text-[12.5px]" style={{ color: 'var(--ui-dim)' }}>
+                {isReading ? 'Reading your form…' : t.uploadSub}
+              </small>
+            </span>
+            <ChevronRight className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-dim)' }} />
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              className="sr-only"
+              aria-label={t.upload}
+              disabled={isReading}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onUpload(file);
+                e.target.value = '';
+              }}
+            />
+          </label>
+
+          {uploadError && (
+            <p className="m-0 text-[13px] font-medium" style={{ color: '#eb5757' }} role="alert">
+              {uploadError}
+            </p>
+          )}
+        </div>
+
+        <p className="mt-6 text-[12.5px] leading-[1.5]" style={{ color: 'var(--ui-dim)' }}>
+          {t.demoNotice}
+        </p>
+      </div>
+    </ScreenShell>
+  );
+}
+
+================================================================================
+FILE: src/components/ScenarioScreen.tsx
+================================================================================
+import { ChevronLeft, ChevronRight, PenLine } from 'lucide-react';
+import { introLines } from '../data/intro';
+import { Scenario } from '../data/scenarios';
+import { Language } from '../types/form';
+
+interface ScenarioScreenProps {
+  scenarios: Scenario[];
+  language: Language;
+  formName: string;
+  onPick: (scenario: Scenario) => void;
+  onBack: () => void;
+}
+
+/**
+ * "Which made-up customer would you like to play?" — one tile per situation, and "Use my own words"
+ * last and full width (the same order the branch kiosk puts its situations in).
+ *
+ * Only after this does the form appear: the situation decides the suggested answers, not the form.
+ */
+export function ScenarioScreen({ scenarios, language, formName, onPick, onBack }: ScenarioScreenProps) {
+  const t = introLines(language);
+  const pidgin = language === 'pcm';
+
+  return (
+    <main
+      className="relative flex min-h-screen w-full flex-col items-center justify-center px-4 py-10 sm:px-6"
+      style={{ backgroundColor: 'var(--desk)', color: 'var(--ui-text)' }}
+    >
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label={t.scenarioBack}
+        className="fixed left-4 top-4 z-20 flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold sm:left-6 sm:top-6"
+        style={{
+          backgroundColor: 'var(--pill)',
+          borderColor: 'var(--pill-line)',
+          color: 'var(--ui-text)',
+          boxShadow: 'var(--pill-shadow)',
+        }}
+      >
+        <ChevronLeft className="h-4 w-4" />
+        <span>{t.scenarioBack}</span>
+      </button>
+
+      <div className="w-full max-w-[720px]">
+        <div className="mb-3 flex items-center gap-2.5">
+          <span
+            className="font-assisa-pill shrink-0 px-2 py-[2.5px] text-[12px] leading-[15px]"
+            style={{
+              backgroundColor: '#08090a',
+              color: '#e4f222',
+              border: '1px solid rgba(228, 242, 34, 0.35)',
+              borderRadius: '3px 9px 9px 9px',
+            }}
+          >
+            Assisa
+          </span>
+          <span className="truncate text-[12.5px] font-medium" style={{ color: 'var(--ui-dim)' }}>
+            {formName}
+          </span>
+        </div>
+
+        <h1 className="m-0 mt-2 text-[26px] font-semibold leading-[1.15] tracking-[-0.02em] sm:text-[32px]">
+          {t.scenarioTitle}
+        </h1>
+        <p className="mt-2 text-[14.5px] leading-[1.45]" style={{ color: 'var(--ui-dim)' }}>
+          {t.scenarioSub}
+        </p>
+
+        <div className="mt-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="group" aria-label={t.scenarioTitle}>
+          {scenarios.map((scenario) => {
+            const own = Boolean(scenario.own);
+            return (
+              <button
+                key={scenario.id}
+                type="button"
+                data-scenario={scenario.id}
+                onClick={() => onPick(scenario)}
+                className={`group flex min-h-[104px] cursor-pointer flex-col items-start gap-1 rounded-2xl border px-4 py-3.5 text-left transition-colors hover:bg-black/[0.03] ${
+                  own ? 'sm:col-span-2' : ''
+                }`}
+                style={{
+                  backgroundColor: 'var(--pill)',
+                  borderColor: 'var(--pill-line)',
+                  boxShadow: 'var(--pill-shadow)',
+                  color: 'var(--ui-text)',
+                }}
+              >
+                <span className="flex w-full items-start justify-between gap-2">
+                  <span
+                    className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px]"
+                    style={{
+                      backgroundColor: own ? 'var(--tag-bg)' : 'var(--ui-accent-tint)',
+                      color: 'var(--ui-accent)',
+                    }}
+                  >
+                    {own ? <PenLine className="h-[18px] w-[18px]" /> : <span className="text-[14px] font-bold">₦</span>}
+                  </span>
+                  <ChevronRight
+                    className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                    style={{ color: 'var(--ui-dim)' }}
+                  />
+                </span>
+                <b className="mt-1 block text-[15.5px] font-semibold leading-[1.25]">
+                  {pidgin ? scenario.titlePidgin : scenario.title}
+                </b>
+                <small className="block text-[12.5px] leading-[1.4]" style={{ color: 'var(--ui-dim)' }}>
+                  {pidgin ? scenario.subPidgin : scenario.sub}
+                </small>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="mt-6 text-[12.5px] leading-[1.5]" style={{ color: 'var(--ui-dim)' }}>
+          {t.demoNotice}
+        </p>
+      </div>
+    </main>
   );
 }
 
@@ -3881,6 +4793,7 @@ import {
   FileUp,
   Info,
   Languages,
+  LayoutList,
   Mic,
   MicOff,
   Moon,
@@ -3915,6 +4828,8 @@ interface FloatingControlsProps {
   onToggleTheme: () => void;
   onUploadPdf: (file: File) => void;
   onResetForm: () => void;
+  /** Back to "what did you come for", and then a different made-up situation. */
+  onChangeForm: () => void;
 }
 
 function VoiceBars({ active, color }: { active: boolean; color: string }) {
@@ -3976,6 +4891,7 @@ export function FloatingControls({
   onToggleTheme,
   onUploadPdf,
   onResetForm,
+  onChangeForm,
 }: FloatingControlsProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -4188,6 +5104,22 @@ export function FloatingControls({
                     <RotateCcw className="h-4 w-4" style={{ color: 'var(--ui-dim)' }} />
                     <span>{isUploadedPdf ? 'Use Bank Form' : 'Reset form'}</span>
                   </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeForm();
+                    setDetailsOpen(false);
+                  }}
+                  aria-label="Choose a different form or situation"
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <LayoutList className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
+                    <span>Choose a different form</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4" style={{ color: 'var(--ui-dim)' }} />
                 </button>
 
                 <a
@@ -4445,13 +5377,122 @@ export function FloatingControls({
 }
 
 ================================================================================
+FILE: src/pages/IntroPages.tsx
+================================================================================
+import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { FormChoiceScreen, WelcomeScreen } from '../components/IntroScreens';
+import { ScenarioScreen } from '../components/ScenarioScreen';
+import { scenariosFor } from '../data/scenarios';
+import { useDemoSession } from '../lib/useDemoSession';
+import { loadUploadedPdfForm } from '../lib/pdfFormLoader';
+
+/**
+ * `/` — the welcome: good morning, who Assisa is, and Start.
+ *
+ * Start leads to "what did you come for" (and, from the form, back again). A visitor who reloads
+ * while already past the welcome is put back on the screen they were on.
+ */
+export function WelcomePage() {
+  const session = useDemoSession();
+  const navigate = useNavigate();
+
+  // A reload on "/" when the demo is already under way: carry on where they were.
+  if (session.stage === 'form') return <FormPage />;
+  if (session.stage === 'scenario') return <ScenarioPage />;
+  if (session.stage === 'filling') {
+    navigate('/try', { replace: true });
+    return null;
+  }
+
+  return (
+    <WelcomeScreen
+      language={session.language}
+      theme={session.theme}
+      onToggleLanguage={session.toggleLanguage}
+      onToggleTheme={session.toggleTheme}
+      onStart={() => navigate('/try/form')}
+    />
+  );
+}
+
+/** `/try/form` — what the visitor came for: the bank's form, one they uploaded, or a new upload. */
+export function FormPage() {
+  const session = useDemoSession();
+  const navigate = useNavigate();
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isReading, setIsReading] = useState(false);
+
+  const handleUpload = useCallback(
+    async (file: File) => {
+      setIsReading(true);
+      setUploadError(null);
+      try {
+        const uploaded = await loadUploadedPdfForm(file);
+        session.useUploadedForm(uploaded);
+        navigate('/try/scenario');
+      } catch {
+        setUploadError('Could not read that PDF file. Please try another PDF.');
+      } finally {
+        setIsReading(false);
+      }
+    },
+    [navigate, session]
+  );
+
+  return (
+    <FormChoiceScreen
+      language={session.language}
+      theme={session.theme}
+      onToggleLanguage={session.toggleLanguage}
+      onToggleTheme={session.toggleTheme}
+      uploadedName={session.uploadedForm?.title ?? null}
+      onChooseBank={() => {
+        session.chooseBankForm();
+        navigate('/try/scenario');
+      }}
+      onChooseUploaded={() => {
+        if (!session.uploadedForm) return;
+        session.useUploadedForm(session.uploadedForm);
+        navigate('/try/scenario');
+      }}
+      onUpload={handleUpload}
+      uploadError={uploadError}
+      isReading={isReading}
+    />
+  );
+}
+
+/** `/try/scenario` — which made-up customer to play, for the form just chosen. */
+export function ScenarioPage() {
+  const session = useDemoSession();
+  const navigate = useNavigate();
+
+  return (
+    <ScenarioScreen
+      scenarios={scenariosFor(session.form)}
+      language={session.language}
+      formName={session.form.title}
+      onPick={(scenario) => session.chooseScenario(scenario)}
+      onBack={() => {
+        session.backToFormChoice();
+        navigate('/try/form');
+      }}
+    />
+  );
+}
+
+================================================================================
 FILE: src/pages/TryPage.tsx
 ================================================================================
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import { AssisaCursor } from '../components/AssisaCursor';
 import { FloatingControls } from '../components/FloatingControls';
 import { FormStage } from '../components/FormStage';
 import { BANK_FORM_DEFINITION } from '../data/bankForm';
+import { suggestionFor } from '../data/scenarios';
+import { useDemoSession } from '../lib/useDemoSession';
 import {
   clamp,
   computeCameraTarget,
@@ -4482,7 +5523,7 @@ import {
   stopSpeaking,
 } from '../lib/speech';
 import { buildStaffSubmissionRecord, saveStaffSubmission } from '../lib/submissionStore';
-import { ChoreographyState, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
+import { ChoreographyState, FormDefinition, FormField } from '../types/form';
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => {
@@ -4520,18 +5561,13 @@ function useViewportSize(): { width: number; height: number } {
 }
 
 export function TryPage() {
-  const [form, setForm] = useState<FormDefinition>(BANK_FORM_DEFINITION);
+  const session = useDemoSession();
+  const { language, theme } = session;
+  const scenario = session.scenario;
+  const [form, setForm] = useState<FormDefinition>(session.form);
   const [state, setState] = useState<ChoreographyState>(() =>
-    createInitialChoreographyState(BANK_FORM_DEFINITION)
+    createInitialChoreographyState(session.form)
   );
-  const [language, setLanguage] = useState<Language>('en');
-  const [theme, setTheme] = useState<ThemeMode>(() => {
-    if (typeof window === 'undefined') return 'light';
-    const params = new URLSearchParams(window.location.search);
-    const paramTheme = params.get('theme');
-    if (paramTheme === 'dark' || paramTheme === 'light') return paramTheme;
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  });
   const [inputValue, setInputValue] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -4544,19 +5580,11 @@ export function TryPage() {
   const viewport = useViewportSize();
   const recognitionRef = useRef<SpeechRecognitionHandle | null>(null);
 
-  // Sync system dark-mode changes (supports Playwright emulateMedia colorScheme)
+  // The session's form is the one on screen: a new choice starts a fresh fill with its own seed.
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = (e: MediaQueryListEvent) => setTheme(e.matches ? 'dark' : 'light');
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  // Apply theme attribute to document root
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
+    setForm(session.form);
+    setState(createInitialChoreographyState(session.form));
+  }, [session.form, session.scenario]);
 
   // Stop voice on unmount
   useEffect(() => {
@@ -4726,7 +5754,13 @@ export function TryPage() {
   const activeSection = activeField?.section ?? null;
 
   const caption = uploadError ?? getAssisaCaption(state, form, language);
-  const suggestion = getCurrentSuggestion(state, form, language);
+  const suggestion = suggestionFor(
+    scenario,
+    form,
+    state.stepIndex,
+    language,
+    getCurrentSuggestion(state, form, language)
+  );
 
   const progressPercent = useMemo(() => {
     if (state.phase === 'confirmed' || state.phase === 'readback' || state.phase === 'choosing_correction') {
@@ -4832,6 +5866,11 @@ export function TryPage() {
     setInputValue('');
   }, []);
 
+  // The form is only ever reached after the two choices before it: no situation yet, then those.
+  if (!scenario) {
+    return <Navigate to={session.stage === 'welcome' ? '/' : '/try/form'} replace />;
+  }
+
   return (
     <main
       className={`relative h-screen w-screen overflow-hidden ${reducedMotion ? 'reduced-motion' : ''}`}
@@ -4891,8 +5930,9 @@ export function TryPage() {
             lastErrorKey: null,
           }))
         }
-        onToggleLanguage={() => setLanguage((l) => (l === 'en' ? 'pcm' : 'en'))}
-        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+        onToggleLanguage={session.toggleLanguage}
+        onToggleTheme={session.toggleTheme}
+        onChangeForm={session.changeForm}
         onUploadPdf={handleUploadPdf}
         onResetForm={handleResetForm}
       />
@@ -5395,6 +6435,93 @@ describe('Assisa form-first choreography engine', () => {
 });
 
 ================================================================================
+FILE: src/lib/__tests__/idParser.test.ts
+================================================================================
+import { describe, expect, it } from 'vitest';
+import { BANK_FORM_DEFINITION, BANK_FORM_STEPS } from '../../data/bankForm';
+
+const step = BANK_FORM_STEPS.find((s) => s.id === 'step_id')!;
+
+describe('id parser', () => {
+  it('ticks the option the answer names', () => {
+    for (const [answer, expected] of [
+      ["Voter's Card 44178209365", 'id_voters'],
+      ["Int'l Passport A08294731", 'id_passport'],
+      ["Driver's licence 22904183771", 'id_drivers'],
+      ['NIN 58492013764', 'id_nin'],
+      ['National ID (NIN) 58492013764', 'id_nin'],
+      ['58492013764', 'id_nin'],
+    ] as const) {
+      const acts = step.parseAnswer(answer, {});
+      expect(acts[0][0], answer).toBe(expected);
+      expect(String(acts[1][1]).length).toBeGreaterThan(4);
+    }
+  });
+  it('keeps every bank form field valid', () => {
+    expect(BANK_FORM_DEFINITION.fields.length).toBe(37);
+  });
+});
+
+================================================================================
+FILE: src/lib/__tests__/scenarios.test.ts
+================================================================================
+import { describe, expect, it } from 'vitest';
+import { BANK_FORM_DEFINITION } from '../../data/bankForm';
+import {
+  BANK_FORM_SCENARIOS,
+  scenariosFor,
+  scenariosForUploaded,
+  suggestionFor,
+} from '../../data/scenarios';
+
+describe('the demo’s made-up situations', () => {
+  it('offers three customers and "my own words" for the bank form, and two choices for an upload', () => {
+    expect(scenariosFor(BANK_FORM_DEFINITION).map((s) => s.id)).toEqual([
+      'salary',
+      'business',
+      'student',
+      'own',
+    ]);
+    const uploaded = { ...BANK_FORM_DEFINITION, kind: 'uploaded-pdf' as const };
+    expect(scenariosFor(uploaded).map((s) => s.id)).toEqual(['sample', 'own']);
+  });
+
+  it('changes only the suggested answers: every step is still asked, in the situation’s words', () => {
+    const business = BANK_FORM_SCENARIOS.find((s) => s.id === 'business')!;
+    // The first step keeps a suggestion for this customer (a current account), not the example's.
+    expect(suggestionFor(business, BANK_FORM_DEFINITION, 0, 'en', 'Savings account')).toBe(
+      'Current account'
+    );
+    // Every step of this customer has its own suggestion, so nothing falls back.
+    for (let i = 0; i < BANK_FORM_DEFINITION.steps.length; i++) {
+      const step = BANK_FORM_DEFINITION.steps[i];
+      if (step.id === 'step_account_type') continue;
+      expect(suggestionFor(business, BANK_FORM_DEFINITION, i, 'en', null), step.id).toBe(
+        business.answers[step.id].en
+      );
+    }
+    // The form's own example is unchanged and still used for the salary earner.
+    const salary = BANK_FORM_SCENARIOS[0];
+    expect(suggestionFor(salary, BANK_FORM_DEFINITION, 1, 'en', 'x')).toBe('x');
+    expect(BANK_FORM_DEFINITION.steps[1].suggestionEn).toBe('Mrs Adaeze Chidinma Okafor');
+  });
+
+  it('has no suggestion at all in "my own words"', () => {
+    const own = BANK_FORM_SCENARIOS.find((s) => s.id === 'own')!;
+    expect(suggestionFor(own, BANK_FORM_DEFINITION, 0, 'en', 'Savings account')).toBeNull();
+    expect(suggestionFor(own, BANK_FORM_DEFINITION, 3, 'pcm', '22481905317')).toBeNull();
+  });
+
+  it('gives an uploaded form a sample per step, in the form’s own field examples', () => {
+    const uploaded = { ...BANK_FORM_DEFINITION, kind: 'uploaded-pdf' as const };
+    const [sample] = scenariosForUploaded(uploaded);
+    for (const step of BANK_FORM_DEFINITION.steps.slice(0, 3)) {
+      expect(sample.answers[step.id]?.en, step.id).toBeTruthy();
+    }
+  });
+});
+
+================================================================================
 FILE: scripts/verify_playwright.py
 ================================================================================
 import os
@@ -5472,7 +6599,17 @@ def main():
                     else None,
                 )
 
-                page.goto(f"{BASE_URL}/try", wait_until="load")
+                # The demo opens on its welcome; the form is two choices away.
+                page.goto(f"{BASE_URL}/", wait_until="load")
+                page.wait_for_timeout(350)
+                assert page.locator("text=Start").first.is_visible(), f"[{label}] Welcome missing"
+                page.locator("text=Start").first.click()
+                page.wait_for_timeout(250)
+                assert page.locator("text=What did you come for?").is_visible(), f"[{label}] Form choice missing"
+                page.locator('[data-choice="bank"]').click()
+                page.wait_for_timeout(250)
+                assert page.locator("text=Which made-up customer").is_visible(), f"[{label}] Situations missing"
+                page.locator('[data-scenario="salary"]').click()
                 page.wait_for_timeout(350)
 
                 # Core elements check
@@ -5561,8 +6698,12 @@ def main():
                     reduced_motion="reduce",
                 )
                 page = context.new_page()
-                page.goto(f"{BASE_URL}/try", wait_until="load")
+                page.goto(f"{BASE_URL}/", wait_until="load")
                 page.wait_for_timeout(150)
+                page.locator("text=Start").first.click()
+                page.locator('[data-choice="bank"]').click()
+                page.locator('[data-scenario="salary"]').click()
+                page.wait_for_timeout(250)
 
                 # Fill all 9 steps quickly via suggestions
                 for step_i in range(9):

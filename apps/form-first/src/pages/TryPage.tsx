@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import { AssisaCursor } from '../components/AssisaCursor';
 import { FloatingControls } from '../components/FloatingControls';
 import { FormStage } from '../components/FormStage';
 import { BANK_FORM_DEFINITION } from '../data/bankForm';
+import { suggestionFor } from '../data/scenarios';
+import { useDemoSession } from '../lib/useDemoSession';
 import {
   clamp,
   computeCameraTarget,
@@ -33,7 +36,7 @@ import {
   stopSpeaking,
 } from '../lib/speech';
 import { buildStaffSubmissionRecord, saveStaffSubmission } from '../lib/submissionStore';
-import { ChoreographyState, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
+import { ChoreographyState, FormDefinition, FormField } from '../types/form';
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => {
@@ -71,18 +74,13 @@ function useViewportSize(): { width: number; height: number } {
 }
 
 export function TryPage() {
-  const [form, setForm] = useState<FormDefinition>(BANK_FORM_DEFINITION);
+  const session = useDemoSession();
+  const { language, theme } = session;
+  const scenario = session.scenario;
+  const [form, setForm] = useState<FormDefinition>(session.form);
   const [state, setState] = useState<ChoreographyState>(() =>
-    createInitialChoreographyState(BANK_FORM_DEFINITION)
+    createInitialChoreographyState(session.form)
   );
-  const [language, setLanguage] = useState<Language>('en');
-  const [theme, setTheme] = useState<ThemeMode>(() => {
-    if (typeof window === 'undefined') return 'light';
-    const params = new URLSearchParams(window.location.search);
-    const paramTheme = params.get('theme');
-    if (paramTheme === 'dark' || paramTheme === 'light') return paramTheme;
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  });
   const [inputValue, setInputValue] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -95,19 +93,11 @@ export function TryPage() {
   const viewport = useViewportSize();
   const recognitionRef = useRef<SpeechRecognitionHandle | null>(null);
 
-  // Sync system dark-mode changes (supports Playwright emulateMedia colorScheme)
+  // The session's form is the one on screen: a new choice starts a fresh fill with its own seed.
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = (e: MediaQueryListEvent) => setTheme(e.matches ? 'dark' : 'light');
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  // Apply theme attribute to document root
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
+    setForm(session.form);
+    setState(createInitialChoreographyState(session.form));
+  }, [session.form, session.scenario]);
 
   // Stop voice on unmount
   useEffect(() => {
@@ -277,7 +267,13 @@ export function TryPage() {
   const activeSection = activeField?.section ?? null;
 
   const caption = uploadError ?? getAssisaCaption(state, form, language);
-  const suggestion = getCurrentSuggestion(state, form, language);
+  const suggestion = suggestionFor(
+    scenario,
+    form,
+    state.stepIndex,
+    language,
+    getCurrentSuggestion(state, form, language)
+  );
 
   const progressPercent = useMemo(() => {
     if (state.phase === 'confirmed' || state.phase === 'readback' || state.phase === 'choosing_correction') {
@@ -383,6 +379,11 @@ export function TryPage() {
     setInputValue('');
   }, []);
 
+  // The form is only ever reached after the two choices before it: no situation yet, then those.
+  if (!scenario) {
+    return <Navigate to={session.stage === 'welcome' ? '/' : '/try/form'} replace />;
+  }
+
   return (
     <main
       className={`relative h-screen w-screen overflow-hidden ${reducedMotion ? 'reduced-motion' : ''}`}
@@ -442,8 +443,9 @@ export function TryPage() {
             lastErrorKey: null,
           }))
         }
-        onToggleLanguage={() => setLanguage((l) => (l === 'en' ? 'pcm' : 'en'))}
-        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+        onToggleLanguage={session.toggleLanguage}
+        onToggleTheme={session.toggleTheme}
+        onChangeForm={session.changeForm}
         onUploadPdf={handleUploadPdf}
         onResetForm={handleResetForm}
       />
