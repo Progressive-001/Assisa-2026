@@ -33,8 +33,9 @@ export function RealPage({ form, n, url, children, label }: { form: Workflow; n:
   return (
     <div className="rf-page" style={{ aspectRatio: `${size.w} / ${size.h}` }} aria-label={label ?? `${form.name}, page ${n}`}>
       {url && <img ref={image} src={url} alt="" draggable={false} onLoad={() => setShown(url)} onError={() => setLate(true)} />}
-      {/* Not there yet: the shape of a form, soft and out of focus, and the loader. Never a blank sheet. */}
-      {!ready && (
+      {/* Not there yet: the shape of a form, soft and out of focus, and the loader. Never a blank sheet.
+          A page that has already failed is not sketched again, waiting on nothing. */}
+      {!ready && !late && (
         <div className="rf-loading" role="status" aria-label={`Loading page ${n}`}>
           <span className="rf-sketch" aria-hidden="true">
             {Array.from({ length: 12 }, (_, i) => (

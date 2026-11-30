@@ -66,6 +66,10 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
   kiosk?: boolean
 }) {
   const [session, setSession] = useState<Staff | null>(guest ? GUEST : null)
+  // A guest from the first render: the flag decides whose headers a page request carries, and a form's
+  // pages are asked for as soon as a form is chosen. Set in an effect (as it was) the first request
+  // went out as a signed-in staff member's and was refused, leaving the panel an empty sketch.
+  if (guest) setGuest(true)
   const [requests, setRequests] = useState<AssistedRequest[]>([])
   const [view, setView] = useState<View>(() => (addressed ? viewHere() : { name: 'dashboard' }))
   /** Show a page; in the console its address follows (a new step for Back, or in place). */
