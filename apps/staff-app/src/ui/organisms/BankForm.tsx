@@ -27,6 +27,11 @@ type Props = {
   written?: readonly string[]
   /** The paper is on screen (a phone turns between it and the conversation). */
   paperShown?: boolean
+  /** Form-first (features/kiosk/formFirst.ts, stage two): a pen rests on the box she is asking about,
+   *  so the eye is led to it the way a person across the counter would point. Purely additive: the
+   *  spotlight and the fresh-ink colour stay exactly as they were, and nothing about the answer
+   *  changes. With reduced motion the pen is drawn where it belongs and never travels. */
+  pen?: boolean
 }
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -39,7 +44,7 @@ const HANDS_OFF_MS = 1500
 
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export default function BankForm({ request, mode, onEdit, written, paperShown }: Props) {
+export default function BankForm({ request, mode, onEdit, written, paperShown, pen = false }: Props) {
   const [editing, setEditing] = useState<string | null>(null)
   const form = formOf(request)
   const complaint = isComplaint(form)
@@ -179,6 +184,7 @@ export default function BankForm({ request, mode, onEdit, written, paperShown }:
     const comb = def.kind === 'account' && [...(canEdit ? display(def, v) || (k === asked ? 'Asking now…' : '') : shown(def, v))].length <= 10 ? ' cf-comb' : ''
     return (
       <div className={`cf-box ${wide ? 'cf-wide' : ''} ${stateOf(def)}`} data-cf={k}>
+        {pen && def.key === asked && <span className="cf-pen" aria-hidden="true" />}
         <span className="cf-label">
           {def.label}
           {!def.required && <em> (optional)</em>}

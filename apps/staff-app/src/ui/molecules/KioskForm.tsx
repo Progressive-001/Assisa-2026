@@ -37,13 +37,13 @@ function blankRequest(form: Workflow, session: Staff): AssistedRequest {
  * paper (a phone). `shown`: whether the paper is on screen now, so it can turn to the right place as
  * it appears.
  */
-export default function KioskForm({ form, request, written, shown }: { form: Workflow; request?: AssistedRequest; written?: readonly string[]; shown?: boolean }) {
+export default function KioskForm({ form, request, written, shown, pen }: { form: Workflow; request?: AssistedRequest; written?: readonly string[]; shown?: boolean; pen?: boolean }) {
   const { session } = useStore()
   const sheet = request ?? (session ? blankRequest(form, session) : undefined)
   if (!sheet) return null
   return (
     <div className="kiosk-form">
-      <BankForm request={sheet} mode="live" written={written} paperShown={shown} />
+      <BankForm request={sheet} mode="live" written={written} paperShown={shown} pen={pen} />
     </div>
   )
 }

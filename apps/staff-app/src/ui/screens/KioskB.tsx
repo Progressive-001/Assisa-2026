@@ -960,7 +960,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
                   )}
                 </header>
                 <div className="kb-form-page">
-                  <KioskForm form={form} request={request} written={wide ? undefined : turned?.keys} shown={wide || paperUp} />
+                  <KioskForm form={form} request={request} written={wide ? undefined : turned?.keys} shown={wide || paperUp} pen={formFirst} />
                 </div>
               </aside>
             )}

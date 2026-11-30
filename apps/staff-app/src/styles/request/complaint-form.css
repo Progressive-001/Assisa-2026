@@ -967,3 +967,65 @@ button.cf-tick:hover i {
     box-shadow: none;
   }
 }
+
+/*
+ * The pen, form-first stage two (ui/organisms/BankForm.tsx `pen`).
+ *
+ * On the paper, the box she is asking about already lifts, glows teal and says "filling this now".
+ * The pen adds the thing a person across a counter gives you for free: a point. It is drawn in CSS
+ * — a nib and a barrel, tipped towards the answer — so it costs no download and cannot fail to
+ * load, and it is placed inside the box she is asking about, so it can never drift out of position
+ * with the page or the zoom.
+ *
+ * Deliberately NOT done here: the handwriting face. The sheet's own note says why — customers
+ * include people who struggle to read, so every answer stays in the same legible type as the rest
+ * of the form. The "handwritten" feeling comes from the ink colour and the fresh-ink settle that
+ * were already there.
+ */
+.cf-pen {
+  position: absolute;
+  top: -6px;
+  right: 10px;
+  z-index: 3;
+  width: 9px;
+  height: 74px;
+  pointer-events: none;
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(180deg, var(--press, #1b2a47) 0 26%, #2f3f63 26% 88%, #7d8696 88% 100%);
+  box-shadow: 0 6px 14px -6px rgb(16 20 24 / 45%);
+  transform-origin: 50% 100%;
+  /* Tipped towards the writing, and settling into place as the ask moves to this box. */
+  rotate: 14deg;
+  animation: cfPenDown 420ms cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+/* The nib: a short cone, in ink. */
+.cf-pen::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 0;
+  height: 0;
+  margin-left: -4px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 10px solid var(--ink, #1b2f78);
+}
+@keyframes cfPenDown {
+  from {
+    opacity: 0;
+    translate: 0 -14px;
+    rotate: 22deg;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    rotate: 14deg;
+  }
+}
+/* Reduced motion: the pen is simply there, where the answer will go. No travel, no settle. */
+@media (prefers-reduced-motion: reduce) {
+  .cf-pen {
+    animation: none;
+  }
+}
