@@ -5,7 +5,7 @@ and Assisa fills it in with you: nine questions, a ballpoint-blue cursor that mo
 read-back, and a staff copy that holds the finished values and nothing of the conversation.
 
 This app is a **standalone reproduction** of the agent deployment
-`assisa-form-first-u9bh.arcada.app`, rebuilt from that deployment's own source listing. It is not part
+`assisa-form-first-u9bh.arcada.app`. It is not part
 of `apps/staff-app`: it has its own `package.json`, its own `vercel.json`, no server, no API keys and
 no AI call of any kind. Where anything in this repository disagreed with the deployment, the
 deployment won; `docs/FORM_FIRST_APP.md` records what it is and lists every deliberate divergence.
@@ -15,7 +15,7 @@ deployment won; `docs/FORM_FIRST_APP.md` records what it is and lists every deli
 ```bash
 npm install
 npm run dev:form-first        # → http://localhost:5173
-npm run build:form-first      # type-check, refresh the source listing, build
+npm run build:form-first      # type-check and build
 npm test --workspace=vite-react-ts
 npm run lint --workspace=vite-react-ts
 ```
@@ -55,9 +55,5 @@ src/
 ├── components/                 cursor, form page, PDF page, stage, floating controls
 └── pages/                      TryPage, StaffPage
 scripts/
-├── verify_playwright.py        the reference's acceptance script (preview server + browser matrix)
-└── source-listing.mjs          writes public/assisa-source-code.txt, the app's own source download
+└── verify_playwright.py        the reference's acceptance script (preview server + browser matrix)
 ```
-
-`public/assisa-source-code.txt` is part of the app: the details menu offers it as *Download source
-code*. It is regenerated from the files above on every build, so it can never drift from the code.

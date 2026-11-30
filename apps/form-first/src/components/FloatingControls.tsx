@@ -4,7 +4,6 @@ import {
   ArrowUp,
   Check,
   ChevronRight,
-  FileDown,
   FileUp,
   Info,
   Languages,
@@ -201,7 +200,7 @@ export function FloatingControls({
       {/* BOTTOM FLOATING STACK (no background panel, soft screen-colour fade behind) */}
       <footer className="floating-fade-bottom pointer-events-none fixed bottom-0 left-0 right-0 z-30 px-4 pb-5 pt-16 sm:px-6 sm:pb-6">
         <div className="relative mx-auto flex max-w-[540px] flex-col items-center gap-2">
-          {/* Details ("i") popover menu — reveals "Read it to me", English/Pidgin, Theme, PDF upload, Staff view */}
+          {/* Details ("i") popover menu — reveals "Read it to me", English/Pidgin, Theme, PDF upload, and exit */}
           {detailsOpen && (
             <div
               role="dialog"
@@ -317,28 +316,14 @@ export function FloatingControls({
                   </span>
                 </button>
 
-                <a
-                  href="/assisa-source-code.txt"
-                  download="assisa-source-code.txt"
-                  aria-label="Download full source code as text file"
-                  className="flex min-h-[44px] w-full items-center justify-between rounded-xl px-3 text-left text-[13.5px] font-medium transition-colors hover:bg-black/[0.04]"
-                  style={{ color: 'var(--ui-text)' }}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <FileDown className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
-                    <span>Download source code</span>
-                  </span>
-                  <span className="text-[11px]" style={{ color: 'var(--ui-dim)' }}>
-                    .txt
-                  </span>
-                </a>
-
                 <Link
-                  to="/staff"
+                  to="/try"
+                  aria-label="Exit to form"
+                  onClick={() => setDetailsOpen(false)}
                   className="mt-1 flex min-h-[44px] w-full items-center justify-between rounded-xl border-t px-3 pt-1 text-[13px] font-medium transition-colors hover:bg-black/[0.04]"
                   style={{ borderColor: 'var(--pill-line)', color: 'var(--ui-dim)' }}
                 >
-                  <span>Staff Console (zero chat stored)</span>
+                  <span>Exit</span>
                   <ChevronRight className="h-4 w-4" />
                 </Link>
               </div>

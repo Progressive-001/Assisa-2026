@@ -76,6 +76,15 @@ def main():
                 page.goto(f"{BASE_URL}/try", wait_until="load")
                 page.wait_for_timeout(350)
 
+                if label == "390x844-light-no-preference":
+                    page.get_by_role("button", name="Form details and Read it to me").click()
+                    assert page.get_by_role("dialog", name="Form options and Bank Privacy details").is_visible()
+                    assert page.get_by_role("link", name="Download full source code as text file").count() == 0
+                    exit_link = page.get_by_role("link", name="Exit to form")
+                    assert exit_link.get_attribute("href") == "/try"
+                    exit_link.click()
+                    assert page.get_by_role("dialog", name="Form options and Bank Privacy details").count() == 0
+
                 # Core elements check
                 stage = page.locator('[data-testid="form-stage"]')
                 assert stage.count() == 1, f"[{label}] FormStage missing"

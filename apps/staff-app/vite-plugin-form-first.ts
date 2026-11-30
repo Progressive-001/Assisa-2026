@@ -89,7 +89,7 @@ export function formFirstMount(): Plugin {
           return
         }
         const path = decodeURIComponent((req.url ?? '/').split('?')[0])
-        // Its own files: /form-first/assets/…, /form-first/favicon.svg, the source listing.
+        // Its own files: /form-first/assets/… and /form-first/favicon.svg.
         const file = normalize(join(dist, path))
         if (!file.startsWith(dist)) return next()
         if (existsSync(file) && statSync(file).isFile()) return send(res, file)
