@@ -69,15 +69,17 @@ export default function ConversationScreen() {
         lede="This is the part a bank's reviewer needs and a chat tool cannot give: for each field, whether the customer said it, Assisa understood it, or staff entered it."
       >
         <Features columns={3} items={PROVENANCE} />
-        <div className="ps-sub rv">
-          <div className="ps-sub-head">
-            <span className="ps-kicker">Why it matters</span>
-            <p>
-              A filled form that cannot be traced is a liability. A filled form where every line can be
-              pointed back to a sentence is evidence — and it is what makes staff review a minute, not
-              a re-interview.
-            </p>
-          </div>
+        {/* A note on the three cards, so it sits under them in one measure. `.ps-sub` is a
+            two-column kicker-and-caption block: reusing it here left the kicker stranded at the
+            far left and pushed the paragraph under the third column, where it read as part of
+            that card. */}
+        <div className="note-below rv">
+          <span className="ps-kicker">Why it matters</span>
+          <p>
+            A filled form that cannot be traced is a liability. A filled form where every line can be
+            pointed back to a sentence is evidence — and it is what makes staff review a minute, not
+            a re-interview.
+          </p>
         </div>
       </PageSection>
 

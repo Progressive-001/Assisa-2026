@@ -229,6 +229,8 @@
   padding: 12px 0;
   border-bottom: 1px solid #f0f0f0;
   font-size: 14.5px;
+  /* Visible unless the loop says otherwise: the form must never be a blank white panel. */
+  opacity: 1;
   animation: fvField 9s infinite both;
   animation-delay: calc(var(--i) * 550ms + 500ms);
 }
@@ -271,6 +273,7 @@
   font-weight: 600;
   color: #3d4a00;
   background: #f3fbc4;
+  opacity: 1;
   animation: fvField 9s infinite both;
   animation-delay: 2.9s;
 }

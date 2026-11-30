@@ -154,3 +154,25 @@
   color: var(--color-fog);
   max-width: 28ch;
 }
+
+/* A note that belongs to the cards above it, not to one of them: the kicker and its paragraph
+   sit together on the left, in one readable measure. (`.ps-sub-head` is a two-column grid for a
+   kicker beside a caption; used under a row of cards it stranded the kicker far left and put the
+   paragraph under the last card, where it read as part of it.) */
+.note-below {
+  display: grid;
+  gap: 14px;
+  max-width: 78ch;
+  margin-top: clamp(48px, 5vw, 76px);
+}
+.note-below .ps-kicker {
+  margin-bottom: 0;
+}
+.note-below p {
+  margin: 0;
+  max-width: 66ch;
+  font-size: clamp(17px, 1.25vw, 20px);
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  color: var(--color-mist);
+}
