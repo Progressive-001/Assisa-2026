@@ -365,7 +365,10 @@ export function TryPage() {
         : getAssisaCaption(state, form, language);
 
     setIsSpeaking(true);
-    speakAsAssisa(speechText, () => setIsSpeaking(false));
+    // The spoken questions/captions use the same OpenAI voice service as the kiosk for every handed
+    // form. A read-back contains customer answers, so keep that strictly on the device.
+    const containsCustomerAnswers = state.phase === 'readback' || state.phase === 'confirmed';
+    speakAsAssisa(speechText, () => setIsSpeaking(false), language, !containsCustomerAnswers);
   }, [isSpeaking, state, form, language]);
 
   // A form chosen in the kiosk arrives by name in the address (it is served by the kiosk, on this

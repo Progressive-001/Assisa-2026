@@ -2719,6 +2719,20 @@ FILE: src/lib/speech.ts
 
 let cachedVoice: SpeechSynthesisVoice | null = null;
 
+/** The kiosk's same-origin TTS endpoint speaks as OpenAI on the server; its API key never reaches
+ *  this app. `speechSynthesis` remains a graceful fallback (including the standalone reference app).
+ *  Never send a read-back containing the customer's answers to cloud TTS. */
+type ActiveSpeech = {
+  id: number;
+  controller: AbortController;
+  context?: AudioContext;
+  source?: AudioBufferSourceNode;
+  utterance?: SpeechSynthesisUtterance;
+  done: () => void;
+};
+let activeSpeech: ActiveSpeech | null = null;
+let speechId = 0;
+
 function pickConsistentVoice(): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices();
@@ -2739,19 +2753,26 @@ function pickConsistentVoice(): SpeechSynthesisVoice | null {
 }
 
 export function stopSpeaking(): void {
+  const active = activeSpeech;
+  activeSpeech = null;
+  active?.controller.abort();
+  try {
+    active?.source?.stop();
+  } catch {
+    // Already ended.
+  }
+  void active?.context?.close().catch(() => {});
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
 }
 
-export function speakAsAssisa(text: string, onEnd?: () => void): boolean {
+function speakInBrowser(text: string, onEnd?: () => void): boolean {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     onEnd?.();
     return false;
   }
-
   try {
-    window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     const voice = pickConsistentVoice();
     if (voice) utterance.voice = voice;
@@ -2765,6 +2786,73 @@ export function speakAsAssisa(text: string, onEnd?: () => void): boolean {
     onEnd?.();
     return false;
   }
+}
+
+/**
+ * Read a line in Assisa's OpenAI voice through the staff app's protected `/api/tts` proxy.
+ * The practice preview returns its harmless synthetic chime; a configured deployment speaks with
+ * OpenAI. If the proxy is unavailable (e.g. this reference app is opened on its own), use the
+ * browser voice as before. `cloud=false` is required for read-backs containing customer answers.
+ */
+export function speakAsAssisa(
+  text: string,
+  onEnd?: () => void,
+  language: 'en' | 'pcm' = 'en',
+  cloud = true
+): boolean {
+  stopSpeaking();
+  if (!cloud) return speakInBrowser(text, onEnd);
+
+  const id = ++speechId;
+  const active: ActiveSpeech = { id, controller: new AbortController(), done: () => onEnd?.() };
+  activeSpeech = active;
+  const fallback = () => {
+    if (activeSpeech?.id !== id) return;
+    activeSpeech = null;
+    speakInBrowser(text, onEnd);
+  };
+
+  void (async () => {
+    try {
+      const response = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Assisa-Guest': '1' },
+        body: JSON.stringify({ provider: 'openai', voice: 'marin', codec: 'pcm', language, text }),
+        signal: active.controller.signal,
+      });
+      if (!response.ok || !response.body) throw new Error(`TTS unavailable (${response.status})`);
+      const bytes = await response.arrayBuffer();
+      if (activeSpeech?.id !== id || active.controller.signal.aborted) return;
+      const samples = new Float32Array(Math.floor(bytes.byteLength / 2));
+      const view = new DataView(bytes);
+      for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768;
+      if (!samples.length) throw new Error('TTS returned no audio');
+
+      const context = new AudioContext({ sampleRate: 24000 });
+      active.context = context;
+      await context.resume();
+      if (activeSpeech?.id !== id || active.controller.signal.aborted) {
+        await context.close();
+        return;
+      }
+      const buffer = context.createBuffer(1, samples.length, 24000);
+      buffer.copyToChannel(samples, 0);
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(context.destination);
+      source.onended = () => {
+        if (activeSpeech?.id !== id) return;
+        activeSpeech = null;
+        void context.close().catch(() => {});
+        active.done();
+      };
+      active.source = source;
+      source.start();
+    } catch {
+      if (!active.controller.signal.aborted) fallback();
+    }
+  })();
+  return true;
 }
 
 interface SpeechRecognitionEventLike {
@@ -4999,7 +5087,10 @@ export function TryPage() {
         : getAssisaCaption(state, form, language);
 
     setIsSpeaking(true);
-    speakAsAssisa(speechText, () => setIsSpeaking(false));
+    // The spoken questions/captions use the same OpenAI voice service as the kiosk for every handed
+    // form. A read-back contains customer answers, so keep that strictly on the device.
+    const containsCustomerAnswers = state.phase === 'readback' || state.phase === 'confirmed';
+    speakAsAssisa(speechText, () => setIsSpeaking(false), language, !containsCustomerAnswers);
   }, [isSpeaking, state, form, language]);
 
   // A form chosen in the kiosk arrives by name in the address (it is served by the kiosk, on this
