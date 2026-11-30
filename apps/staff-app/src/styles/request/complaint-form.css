@@ -1045,12 +1045,12 @@ button.cf-tick:hover i {
   position: relative;
   display: flex;
   flex-direction: column;
-  /* A4, fitted to whatever space it is given: as wide as the width allows, but never taller than the
-     height it has — a sheet that overflowed the paper area would not be a sheet. `cqh` is the height
-     of the area it sits in (the kiosk's paper pane, which is a size container, kiosk-b.css). Where
-     there is no such container the sheet falls back to its real width, 210mm. */
-  width: min(100%, calc(100cqh * 0.7071), 210mm);
-  max-height: 100cqh;
+  /* A4, at its real size: 210mm wide, 297mm tall, the ratio a page actually has.
+     It used to be fitted to the height of the area it sat in, which on a wide, short screen made a
+     stamp 480px across in the middle of 1280px — a form the customer cannot read is not a form. The
+     page is now the width it is printed at, and the area around it scrolls: a tall sheet you scroll
+     is what paper on a desk is, and it keeps every field at a readable size. */
+  width: min(100%, 210mm);
   margin-inline: auto;
   aspect-ratio: 210 / 297;
   padding: clamp(14px, 3.2%, 34px);
@@ -1059,16 +1059,18 @@ button.cf-tick:hover i {
   box-shadow: 0 0 0 1px rgb(70 58 30 / 9%), 0 1px 1px rgb(30 24 10 / 10%), 0 3px 6px -2px rgb(30 24 10 / 12%), 0 22px 40px -26px rgb(20 16 8 / 38%);
   overflow: hidden;
 }
-/* The content fills the page, and scrolls inside it when there is more than a page: the sheet never
-   grows, so the paper keeps its shape while the form goes on. */
+/* The content fills the page and scrolls inside it: a sheet keeps its shape, however long the form
+   is, and the customer turns it over rather than pulling a longer page out of a short one. */
 .cf-sheet > .cf {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 0;
   box-shadow: none;
   background: transparent;
   scrollbar-width: thin;
+  scrollbar-gutter: stable;
 }
 /* The printout is the page with nothing around it: full bleed, no shadow, no scroll. */
 .cf-sheet-print {

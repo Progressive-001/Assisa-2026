@@ -836,7 +836,24 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     }
     return ''
   })()
-  const caption = lastHers
+  /*
+   * What she is asking, for the strip under the paper.
+   *
+   * Before the form starts there is no conversation yet, so the strip had nothing to say and drew an
+   * empty band under a full page — the most conspicuous thing on the screen was a blank line. Her
+   * question at that point is the screen's own: the chooser ("What did you come for?") and the
+   * situations ("Which made-up situation would you like to play?"). Both are hers, and both are the
+   * thing to answer, so both belong here.
+   */
+  /*
+   * The caption says what she is asking, once, and only where the strip has no line of its own.
+   *
+   * While the conversation is open the thread already draws her open question above the things to
+   * tap, so a caption repeating it printed the same sentence twice, one above the other — which is
+   * what the screen showed. The caption is for the state where there is a sheet and the thread has
+   * nothing left to say: then it is the only place her words can be.
+   */
+  const caption = lastHers && !(stage === 'thread' && !form && !id) ? lastHers : ''
 
   // Whose turn it is, under the thread: Assisa reading, listening for their answer, or theirs to tap.
   const turn: LiveState = reader.speaking ? 'speaking' : reader.listening ? (reader.hearing ? 'hearing' : 'listening') : 'waiting'
@@ -950,7 +967,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
               </div>
             )}
             {/* Form-first: what she is saying, in one line, for anyone who cannot hear her well. */}
-            {formFirst && <p className="kb-ff-caption" aria-live="polite">{caption}</p>}
+            {formFirst && caption && <p className="kb-ff-caption" aria-live="polite">{caption}</p>}
             <div className="kb-thread">
               {request ? (
                 <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot ?? sendFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={setHeard} />
