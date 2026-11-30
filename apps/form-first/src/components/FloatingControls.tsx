@@ -415,18 +415,6 @@ export function FloatingControls({
           {/* CONFIRMED STATE */}
           {isConfirmed && (
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3">
-              <Link
-                to="/staff"
-                className="flex h-[54px] items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold"
-                style={{
-                  backgroundColor: '#e4f222',
-                  color: '#08090a',
-                  boxShadow: 'var(--pill-shadow)',
-                }}
-              >
-                <ShieldCheck className="h-5 w-5" />
-                <span>View Staff Copy</span>
-              </Link>
               <button
                 type="button"
                 onClick={onResetForm}

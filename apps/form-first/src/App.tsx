@@ -1,5 +1,5 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { StaffPage } from './pages/StaffPage';
 import { TryPage } from './pages/TryPage';
 
 // The app's own address: the root of its own deployment (docs/DEPLOY_VERCEL.md), and /form-first
@@ -13,11 +13,19 @@ const BASE = import.meta.env.BASE_URL.startsWith('/')
   : new URL(import.meta.url).pathname.replace(/\/assets\/[^/]*$/, '');
 
 export function App() {
+  useEffect(() => {
+    // Remove staff-copy records written by older builds; the staff console and persistence are gone.
+    try {
+      window.localStorage.removeItem('assisa_staff_submissions_v1');
+    } catch {
+      // Storage may be disabled; the app does not depend on it.
+    }
+  }, []);
+
   return (
     <BrowserRouter basename={BASE === '/' ? undefined : BASE.replace(/\/$/, '')}>
       <Routes>
         <Route path="/try" element={<TryPage />} />
-        <Route path="/staff" element={<StaffPage />} />
         <Route path="/" element={<Navigate to="/try" replace />} />
         <Route path="*" element={<Navigate to="/try" replace />} />
       </Routes>

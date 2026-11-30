@@ -13,7 +13,6 @@ import {
   submitCustomerInput,
   toggleTickFieldDirectly,
 } from '../choreography';
-import { buildStaffSubmissionRecord } from '../submissionStore';
 import { ChoreographyState, FormField } from '../../types/form';
 
 function runAllPendingActs(state: ChoreographyState): ChoreographyState {
@@ -198,19 +197,6 @@ describe('Assisa form-first choreography engine', () => {
     expect(confirmed.phase).toBe('confirmed');
     expect(confirmed.confirmedAt).toBe('2026-11-30T12:00:00.000Z');
 
-    // Staff record contains ONLY filled values, corrected fields, and confirmation metadata — NO conversation!
-    const staffRec = buildStaffSubmissionRecord({
-      form: BANK_FORM_DEFINITION,
-      values: confirmed.values,
-      correctedFieldIds: confirmed.correctedFieldIds,
-      confirmedAt: confirmed.confirmedAt!,
-      language: 'en',
-    });
-    expect(staffRec.confirmed).toBe(true);
-    expect(staffRec.correctedFieldIds).toEqual(['city']);
-    expect('messages' in staffRec).toBe(false);
-    expect('conversation' in staffRec).toBe(false);
-    expect('transcript' in staffRec).toBe(false);
   });
 
   it('enforces Bank Privacy Mode: BVN is never spoken in read-back or shown in caption', () => {

@@ -163,7 +163,7 @@ def main():
                 print(f"  PASS  {label}")
                 context.close()
 
-            # Full end-to-end read-back + Change -> Correction -> Resume -> Confirm -> Staff Console check
+            # Full end-to-end read-back + Change -> Correction -> Resume -> Confirm; no staff console route
             for vp_name, w, h in [("desktop-readback", 1280, 800), ("phone-readback", 390, 844)]:
                 context = browser.new_context(
                     viewport={"width": w, "height": h},
@@ -213,15 +213,11 @@ def main():
                     yes_btn.click()
                     page.wait_for_timeout(200)
 
-                    # Visit Staff Console and verify corrected field + zero conversation
+                    # There is no Staff Console page or retained copy; the obsolete route returns to /try.
+                    assert page.get_by_role("link", name="View Staff Copy").count() == 0
                     page.goto(f"{BASE_URL}/staff", wait_until="load")
-                    page.wait_for_timeout(200)
-                    body_text = page.locator("body").text_content() or ""
-                    assert "Customer Confirmed" in body_text
-                    assert "Nwosu" in body_text
-                    assert "Surname" in body_text
-                    assert "22481905317" not in body_text  # BVN masked by default!
-                    page.screenshot(path=f"{SHOT_DIR}/staff-console.png")
+                    page.wait_for_url("**/try")
+                    assert page.get_by_test_id("form-stage").is_visible()
 
                 print(f"  PASS  {vp_name}")
                 context.close()

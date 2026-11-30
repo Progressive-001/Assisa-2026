@@ -33,7 +33,6 @@ import {
   startVoiceCapture,
   stopSpeaking,
 } from '../lib/speech';
-import { buildStaffSubmissionRecord, saveStaffSubmission } from '../lib/submissionStore';
 import { ChoreographyState, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
 
 function usePrefersReducedMotion(): boolean {
@@ -122,22 +121,6 @@ export function TryPage() {
       stopSpeaking();
     };
   }, []);
-
-  // Persist ONLY filled form + corrected fields + confirmation timestamp (ZERO conversation)
-  const lastSavedConfirmRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (state.phase === 'confirmed' && state.confirmedAt && lastSavedConfirmRef.current !== state.confirmedAt) {
-      lastSavedConfirmRef.current = state.confirmedAt;
-      const record = buildStaffSubmissionRecord({
-        form,
-        values: state.values,
-        correctedFieldIds: state.correctedFieldIds,
-        confirmedAt: state.confirmedAt,
-        language,
-      });
-      saveStaffSubmission(record);
-    }
-  }, [state.phase, state.confirmedAt, state.values, state.correctedFieldIds, form, language]);
 
   // Timed choreography runner for multi-act steps & corrections
   const currentPendingAct =
