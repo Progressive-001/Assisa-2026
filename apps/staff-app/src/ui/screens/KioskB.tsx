@@ -617,9 +617,30 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           },
         }
       : picking
-        ? { key: 'situation', lang, say: [greeted ? '' : hello, T.demoPick], choices: situationChoices(lang), after: [sayIt], onPick: (i) => pickSituation(situationAt(i)) }
+        ? {
+            key: 'situation',
+            lang,
+            say: [greeted ? '' : hello, T.demoPick],
+            choices: situationChoices(lang),
+            after: [sayIt],
+            onPick: (i) => pickSituation(situationAt(i)),
+          }
       : asking
-        ? { key: 'form', lang, say: [greeted ? '' : hello, T.kioskForm], choices: formChoices, after: [T.kioskFormSub, sayIt], onPick: (i) => pick(choices[i]) }
+        ? {
+            key: 'form',
+            lang,
+            say: [greeted ? '' : hello, T.kioskForm],
+            choices: formChoices,
+            after: [T.kioskFormSub, sayIt],
+            onPick: (i) => {
+              const chosen = choices[i]
+              if (!chosen) return
+              // In a bank's own picker, the published form is still the whole-screen form-first
+              // journey. The complaint workflow is the kiosk's own route, not a bank form.
+              if (chosen.id === WORKFLOW.id) return pick(chosen)
+              handOver(chosen.id)
+            },
+          }
         : stage === 'thread' && form && !id
           ? {
               key: `here-${form.id}-${scenario?.id ?? scenario}`,
