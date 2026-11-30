@@ -1,4 +1,4 @@
-# The agent deployment: assisa-form-first-u9bh.arcada.app
+# The form-first screen: assisa-form-first
 
 **Authority:** the live deployment and its downloadable source listing
 (`/assisa-source-code.txt`). Read in full on 2026-11-15, 24 chunks. Where anything in this repo
@@ -19,7 +19,19 @@ this repo already has (`apps/landing` = `assisa-site`, `apps/staff-app` = `assis
 | Form | read by a service from an upload | one hand-drawn Meridian form, 37 fields |
 | Persistence | server + local drafts | one `localStorage` key |
 
-## What was reproduced, and where it lives now
+## Where it is, and how a visitor gets there
+
+The screen is `apps/form-first`, at `/try` (the form) and `/staff` (the staff desk). In the product a
+visitor reaches it from the kiosk: `/try` on the staff app opens the kiosk's own welcome, then "What
+did you come for?" — the tiles, the bank's published forms, the upload box. Picking the Meridian form
+hands over to this screen (`?form=bank`), where the form has the whole screen: her caption above, the
+dock below, Assisa's cursor on the paper. That is `apps/staff-app/src/features/guest/formFirst.ts`,
+and it is what makes the picking screens the kiosk's and everything after them this app's.
+
+It is reproduced in its own app because it is its own app: Tailwind and the drawn form, not the
+staff app's stylesheet and the reading of an upload.
+
+## What was reproduced, and where
 
 The deployment's worth reproducing was **one thing: the A4 form** — the Meridian Trust Personal
 Account Opening Form, drawn from the paper and filled in as Assisa asks its questions.
