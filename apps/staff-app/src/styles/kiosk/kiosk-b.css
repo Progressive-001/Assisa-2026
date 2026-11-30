@@ -1666,3 +1666,50 @@ button.kb-me:hover .kb-chg {
   line-height: 1.4;
   color: var(--cust-text-secondary);
 }
+
+/* ── Form-first: the form is the screen ────────────────────────────────────────
+   Agreed redesign, stage one (features/kiosk/formFirst.ts, off unless asked for).
+
+   The customer sees the bank's form, full size. The conversation panel is still there and still
+   owns the microphone, the typing box and the turn-taking — but its scrollback is hidden, and the
+   one line she is saying now is drawn as a caption above it. Nothing about voice changes.
+
+   Ordered after the width rules above so it wins at every size, including the 720px rule that
+   otherwise puts the paper in a column beside the chat. */
+.kb-body.is-form-first {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+/* The paper takes the whole screen. */
+.kb-body.is-form-first .kb-form {
+  display: flex;
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  order: 1;
+  border-left: 0;
+  border-top: 0;
+  animation: none;
+}
+/* Her words: one line, above the controls, over a soft fade so the page reads through it. */
+.kb-ff-caption {
+  order: 2;
+  margin: 0;
+  padding: 18px clamp(16px, 3vw, 40px) 0;
+  font-size: clamp(17px, 1.5vw, 21px);
+  line-height: 1.4;
+  color: var(--cust-text);
+  background: linear-gradient(to top, var(--cust-canvas) 72%, transparent);
+}
+/* The conversation itself: no history on screen. Its input row keeps its place at the bottom. */
+.kb-body.is-form-first .kb-thread {
+  order: 3;
+}
+.kb-body.is-form-first .kb-thread .chat {
+  background: transparent;
+}
+.kb-body.is-form-first .kb-thread .chat-stream,
+.kb-body.is-form-first .kb-thread .chat-list,
+.kb-body.is-form-first .kb-thread .chat-lead {
+  display: none;
+}

@@ -39,6 +39,7 @@ import { DetailsButton, DetailStrip, SituationCard } from '../molecules/DemoSitu
 import YourDetails from '../molecules/YourDetails'
 import PointTag from '../atoms/PointTag'
 import KioskForm from '../molecules/KioskForm'
+import { useFormFirst } from '../../features/kiosk/formFirst'
 import KioskRating from '../molecules/KioskRating'
 import KioskMenu from '../molecules/KioskMenu'
 import { KioskHelp, KioskSending, KioskUnsent } from '../molecules/KioskSend'
@@ -262,6 +263,11 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   }, [lastMessageNow])
   const sayForMe = useCallback((text: string) => setOutbox((o) => ({ text, id: (o?.id ?? 0) + 1, at: lastMessage.current })), [])
   // All the made-up details, opened from the small button in the typing row.
+  // Form-first (features/kiosk/formFirst.ts): the bank's form is the screen and her words are a
+  // caption under it, rather than a scrollback. Off unless the deployment or the address asks for it.
+  // The conversation panel itself is untouched — it still owns the microphone, the typing box and
+  // the turn-taking — it is only restyled, so voice cannot break because of a layout change.
+  const formFirst = useFormFirst()
   const [detailsOpen, setDetailsOpen] = useState(false)
   // Back from the bank's side: the messages up to here were already heard.
   const [seenUpTo, setSeenUpTo] = useState(0)
@@ -816,6 +822,17 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   }
   if (form && !picking) thread.push(say('here', [{ text: T.kioskFormHere, sub: formWhere }], !id, preview))
 
+  // Form-first: the last complete sentence she said, as one caption line. It is read from the
+  // request's own chat, so nothing new is stored and the conversation itself is unchanged.
+  const lastHers = (() => {
+    for (let i = (request?.chat.length ?? 0) - 1; i >= 0; i -= 1) {
+      const said = request?.chat[i]
+      if (said?.from === 'assistant' && said.text.trim()) return said.text.trim()
+    }
+    return ''
+  })()
+  const caption = lastHers
+
   // Whose turn it is, under the thread: Assisa reading, listening for their answer, or theirs to tap.
   const turn: LiveState = reader.speaking ? 'speaking' : reader.listening ? (reader.hearing ? 'hearing' : 'listening') : 'waiting'
   const turnLabel = turn === 'speaking' ? T.liveSpeaking : turn === 'hearing' ? T.liveHearing : turn === 'listening' ? T.kioskListening : asking || picking || stage === 'staff' ? T.kioskYourTurn : T.kioskStarting
@@ -913,7 +930,9 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
         {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} spent={spentOut ? { backAt: run.backAt, onNext: () => demo?.onGetStarted() } : undefined} />}
 
         {stage === 'thread' && !away && !helping && (
-          <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
+          <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}${formFirst && form ? ' is-form-first' : ''}`}>
+            {/* Form-first: what she is saying, in one line, for anyone who cannot hear her well. */}
+            {formFirst && <p className="kb-ff-caption" aria-live="polite">{caption}</p>}
             <div className="kb-thread">
               {request ? (
                 <ChatPanel request={request} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot ?? sendFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={setHeard} />
