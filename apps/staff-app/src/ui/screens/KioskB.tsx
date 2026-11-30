@@ -40,6 +40,8 @@ import YourDetails from '../molecules/YourDetails'
 import PointTag from '../atoms/PointTag'
 import KioskForm from '../molecules/KioskForm'
 import { useFormFirst } from '../../features/kiosk/formFirst'
+import { quickReplies } from '../../features/assistant/agent'
+import { useConfirmOnSheet } from '../../features/kiosk/confirmOnSheet'
 import KioskRating from '../molecules/KioskRating'
 import KioskMenu from '../molecules/KioskMenu'
 import { KioskHelp, KioskSending, KioskUnsent } from '../molecules/KioskSend'
@@ -143,7 +145,7 @@ export type KioskDemo = { onGetStarted: (played?: string) => void; selfPlaying?:
 const TURN_S = 14
 
 export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void; onNext: (lang: Language) => void; demo?: KioskDemo }) {
-  const { session, forms, requests, startKiosk, wipe, patch, setValue, say: sayTo, saving, retrySave } = useStore()
+  const { session, forms, requests, startKiosk, wipe, patch, setValue, say: sayTo, saving, retrySave, converse } = useStore()
   const [stage, setStage] = useState<Stage>('welcome')
   const [lang, setLang] = useState<Language>('en')
   const [form, setForm] = useState<Workflow>()
@@ -268,6 +270,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   // The conversation panel itself is untouched — it still owns the microphone, the typing box and
   // the turn-taking — it is only restyled, so voice cannot break because of a layout change.
   const formFirst = useFormFirst()
+  // Its own switch: the form sheet asks "Is this correct?" instead of the hidden read-back card.
+  const confirmOnSheet = useConfirmOnSheet()
   const [detailsOpen, setDetailsOpen] = useState(false)
   // Back from the bank's side: the messages up to here were already heard.
   const [seenUpTo, setSeenUpTo] = useState(0)
@@ -931,6 +935,19 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
 
         {stage === 'thread' && !away && !helping && (
           <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}${formFirst && form ? ' is-form-first' : ''}`}>
+            {/* The read-back, drawn on the sheet: the hidden card cannot ask, and "only a plain yes
+                confirms" is a standing rule — so the form itself asks, in the same words the card
+                used, and the answer goes down the same path. */}
+            {formFirst && confirmOnSheet && request && (request.phase === 'readback' || request.phase === 'correct') && (
+              <div className="kb-ff-confirm">
+                <p>{request.phase === 'correct' ? T.cardAnythingElse : T.cardIsCorrect}</p>
+                <div className="kb-ff-yes">
+                  {quickReplies(request).map((r) => (
+                    <button key={r} type="button" className="btn btn-primary" onClick={() => converse(request.id, r)}>{r}</button>
+                  ))}
+                </div>
+              </div>
+            )}
             {/* Form-first: what she is saying, in one line, for anyone who cannot hear her well. */}
             {formFirst && <p className="kb-ff-caption" aria-live="polite">{caption}</p>}
             <div className="kb-thread">
