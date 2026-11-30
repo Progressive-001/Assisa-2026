@@ -1,0 +1,271 @@
+@import "tailwindcss";
+@import "@fontsource/bricolage-grotesque/700.css";
+@import "@fontsource/caveat/600.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-sans/700.css";
+@import "@fontsource/ibm-plex-sans-condensed/400.css";
+@import "@fontsource/ibm-plex-sans-condensed/500.css";
+@import "@fontsource/ibm-plex-sans-condensed/600.css";
+@import "@fontsource/ibm-plex-sans-condensed/700.css";
+
+:root,
+[data-theme="light"] {
+  /* Customer (light, accessible) — Assisa Design System v0.1 Hybrid Linear */
+  --desk: #f6f7f9;
+  --desk-rgb: 246, 247, 249;
+  --pill: #ffffff;
+  --pill-line: #d8dde3;
+  --ui-text: #101418;
+  --ui-dim: #3f4750;
+  --ui-accent: #5a6b00;
+  --ui-accent-line: #7a8f00;
+  --ui-accent-tint: rgba(200, 214, 0, 0.16);
+  --ui-accent-tint-strong: rgba(200, 214, 0, 0.26);
+  --ui-send-bg: #08090a;
+  --ui-send-fg: #e4f222;
+  --ui-focus: #0b5fff;
+  --progress-track: #dfe4ea;
+  --progress-fill: #7a8f00;
+  --tag-bg: #eef1f4;
+
+  /* Assisa Brand Accents & Status */
+  --assisa-lime: #e4f222;
+  --assisa-lime-ink: #08090a;
+  --assisa-green: #27a644;
+  --assisa-red: #eb5757;
+  --assisa-teal: #02b8cc;
+  --assisa-amber: #e8a13a;
+
+  /* Bank Form Paper & Ballpoint Ink (unchanged authentic paper form) */
+  --paper: #FCFBF7;
+  --print: #1F2937;
+  --faint: #5B6472;
+  --line: #8B95A3;
+  --ink: #1F3FB0;
+  --paper-shadow: 0 12px 36px rgba(16, 20, 24, 0.10), 0 2px 8px rgba(16, 20, 24, 0.06);
+  --pill-shadow: 0 8px 28px rgba(16, 20, 24, 0.10), 0 1px 4px rgba(16, 20, 24, 0.06);
+}
+
+[data-theme="dark"] {
+  /* Staff / Dark Surface — Assisa Design System v0.1 Hybrid Linear */
+  --desk: #08090a;
+  --desk-rgb: 8, 9, 10;
+  --pill: #0f1011;
+  --pill-elevated: #161718;
+  --pill-line: #23252a;
+  --pill-hover: #383b3f;
+  --ui-text: #ffffff;
+  --ui-body: #d0d6e0;
+  --ui-dim: #8a8f98;
+  --ui-muted: #62666d;
+  --ui-accent: #e4f222;
+  --ui-accent-line: #e4f222;
+  --ui-accent-tint: rgba(228, 242, 34, 0.16);
+  --ui-accent-tint-strong: rgba(228, 242, 34, 0.26);
+  --ui-send-bg: #ffffff;
+  --ui-send-fg: #08090a;
+  --ui-focus: #0b5fff;
+  --progress-track: #23252a;
+  --progress-fill: #e4f222;
+  --tag-bg: #161718;
+
+  /* Assisa Brand Accents & Status */
+  --assisa-lime: #e4f222;
+  --assisa-lime-ink: #08090a;
+  --assisa-green: #27a644;
+  --assisa-red: #eb5757;
+  --assisa-teal: #02b8cc;
+  --assisa-amber: #e8a13a;
+
+  /* Bank Form Paper stays light in dark mode */
+  --paper: #F3F0E8;
+  --print: #1F2937;
+  --faint: #5B6472;
+  --line: #8B95A3;
+  --ink: #1F3FB0;
+  --paper-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.35);
+  --pill-shadow: 0 10px 32px rgba(0, 0, 0, 0.55), 0 1px 4px rgba(0, 0, 0, 0.40);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--desk);
+  color: var(--ui-text);
+  font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.font-assisa-pill {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-weight: 700;
+}
+
+.font-hand {
+  font-family: "Caveat", cursive;
+  font-weight: 600;
+}
+
+.font-form {
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+}
+
+.font-form-condensed {
+  font-family: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+}
+
+/* Handwriting left-to-right clip-path reveal (0.95s) */
+@keyframes assisa-handwrite-reveal {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    clip-path: inset(0 0% 0 0);
+  }
+}
+
+.animate-handwrite {
+  animation: assisa-handwrite-reveal 0.95s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
+}
+
+/* Single digit cell pop-in (staggered 70ms per character) */
+@keyframes assisa-cell-appear {
+  0% {
+    opacity: 0;
+    transform: translateY(2px) scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-cell-char {
+  opacity: 0;
+  animation: assisa-cell-appear 0.16s ease-out forwards;
+}
+
+/* Tick mark SVG stroke-dashoffset draw (0.35s) */
+@keyframes assisa-tick-draw {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-tick-draw {
+  stroke-dasharray: 36;
+  stroke-dashoffset: 36;
+  animation: assisa-tick-draw 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Signature SVG stroke-dashoffset draw (1.5s) */
+@keyframes assisa-signature-draw {
+  0% {
+    stroke-dashoffset: 620;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-signature-draw {
+  stroke-dasharray: 620;
+  stroke-dashoffset: 620;
+  animation: assisa-signature-draw 1.5s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+/* 5-bar voice glyph subtle motion */
+@keyframes assisa-voice-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.voice-bar {
+  transform-origin: center;
+  animation: assisa-voice-bar 1.1s ease-in-out infinite;
+}
+
+/* Expanding click ring for Assisa cursor on tick boxes */
+@keyframes assisa-click-ring {
+  0% {
+    transform: translate(-50%, -50%) scale(0.25);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.15);
+    opacity: 0;
+  }
+}
+
+.animate-click-ring {
+  animation: assisa-click-ring 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Top & bottom soft fade of screen desk colour behind floating controls */
+.floating-fade-top {
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--desk-rgb), 0.98) 0%,
+    rgba(var(--desk-rgb), 0.92) 56%,
+    rgba(var(--desk-rgb), 0.52) 80%,
+    rgba(var(--desk-rgb), 0) 100%
+  );
+}
+
+.floating-fade-bottom {
+  background: linear-gradient(
+    to top,
+    rgba(var(--desk-rgb), 0.99) 0%,
+    rgba(var(--desk-rgb), 0.96) 64%,
+    rgba(var(--desk-rgb), 0.72) 84%,
+    rgba(var(--desk-rgb), 0) 100%
+  );
+}
+
+/* Respect reduced motion globally */
+@media (prefers-reduced-motion: reduce) {
+  .animate-handwrite,
+  .animate-cell-char,
+  .animate-tick-draw,
+  .animate-signature-draw,
+  .voice-bar,
+  .animate-click-ring {
+    animation: none !important;
+    clip-path: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+.reduced-motion .animate-handwrite,
+.reduced-motion .animate-cell-char,
+.reduced-motion .animate-tick-draw,
+.reduced-motion .animate-signature-draw,
+.reduced-motion .voice-bar,
+.reduced-motion .animate-click-ring {
+  animation: none !important;
+  clip-path: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+/* Subtle custom scrollbar for phone read-back / reduced-motion stage */
+.stage-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 149, 163, 0.4) transparent;
+}

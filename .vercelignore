@@ -10,5 +10,6 @@ apps/staff-app/.vercel/output
 **/.env*
 !**/.env.example
 apps/landing/dist
+apps/form-first/dist
 apps/film/out
 apps/film/public/pictures

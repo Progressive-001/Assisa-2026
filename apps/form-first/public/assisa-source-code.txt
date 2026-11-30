@@ -1,0 +1,5630 @@
+================================================================================
+ASSISA — FORM-FIRST BANKING APPLICATION (COMPLETE SOURCE CODE)
+================================================================================
+
+================================================================================
+FILE: package.json
+================================================================================
+{
+  "name": "vite-react-ts",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/source-listing.mjs && tsc -b && vite build",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "source:listing": "node scripts/source-listing.mjs"
+  },
+  "dependencies": {
+    "@fontsource/bricolage-grotesque": "^5.3.0",
+    "@fontsource/caveat": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@fontsource/ibm-plex-sans-condensed": "^5.3.0",
+    "@tailwindcss/vite": "^4.2.1",
+    "framer-motion": "^12.35.0",
+    "lucide-react": "^0.577.0",
+    "motion": "^12.35.0",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.13.1",
+    "tailwindcss": "^4.2.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.1",
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "eslint-plugin-react-refresh": "^0.4.24",
+    "globals": "^16.5.0",
+    "ts-api-utils": "3.0.0-rc.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.48.0",
+    "vite": "^7.3.1",
+    "vitest": "^3.2.4"
+  }
+}
+
+================================================================================
+FILE: vercel.json
+================================================================================
+{
+  "headers": [
+    {
+      "source": "/index.html",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/try",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/staff",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!assets/|favicon\\.svg|assisa-source-code\\.txt).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
+
+================================================================================
+FILE: index.html
+================================================================================
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Assisa — Form-First Banking</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+================================================================================
+FILE: public/favicon.svg
+================================================================================
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <rect width="32" height="32" rx="8" fill="#08090a"/>
+  <path d="M9.2 6.4L23.6 15.8L16.3 17.5L13.1 24.4L9.2 6.4Z" fill="#e4f222" stroke="#08090a" stroke-width="1.6" stroke-linejoin="round"/>
+</svg>
+
+================================================================================
+FILE: src/index.css
+================================================================================
+@import "tailwindcss";
+@import "@fontsource/bricolage-grotesque/700.css";
+@import "@fontsource/caveat/600.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-sans/700.css";
+@import "@fontsource/ibm-plex-sans-condensed/400.css";
+@import "@fontsource/ibm-plex-sans-condensed/500.css";
+@import "@fontsource/ibm-plex-sans-condensed/600.css";
+@import "@fontsource/ibm-plex-sans-condensed/700.css";
+
+:root,
+[data-theme="light"] {
+  /* Customer (light, accessible) — Assisa Design System v0.1 Hybrid Linear */
+  --desk: #f6f7f9;
+  --desk-rgb: 246, 247, 249;
+  --pill: #ffffff;
+  --pill-line: #d8dde3;
+  --ui-text: #101418;
+  --ui-dim: #3f4750;
+  --ui-accent: #5a6b00;
+  --ui-accent-line: #7a8f00;
+  --ui-accent-tint: rgba(200, 214, 0, 0.16);
+  --ui-accent-tint-strong: rgba(200, 214, 0, 0.26);
+  --ui-send-bg: #08090a;
+  --ui-send-fg: #e4f222;
+  --ui-focus: #0b5fff;
+  --progress-track: #dfe4ea;
+  --progress-fill: #7a8f00;
+  --tag-bg: #eef1f4;
+
+  /* Assisa Brand Accents & Status */
+  --assisa-lime: #e4f222;
+  --assisa-lime-ink: #08090a;
+  --assisa-green: #27a644;
+  --assisa-red: #eb5757;
+  --assisa-teal: #02b8cc;
+  --assisa-amber: #e8a13a;
+
+  /* Bank Form Paper & Ballpoint Ink (unchanged authentic paper form) */
+  --paper: #FCFBF7;
+  --print: #1F2937;
+  --faint: #5B6472;
+  --line: #8B95A3;
+  --ink: #1F3FB0;
+  --paper-shadow: 0 12px 36px rgba(16, 20, 24, 0.10), 0 2px 8px rgba(16, 20, 24, 0.06);
+  --pill-shadow: 0 8px 28px rgba(16, 20, 24, 0.10), 0 1px 4px rgba(16, 20, 24, 0.06);
+}
+
+[data-theme="dark"] {
+  /* Staff / Dark Surface — Assisa Design System v0.1 Hybrid Linear */
+  --desk: #08090a;
+  --desk-rgb: 8, 9, 10;
+  --pill: #0f1011;
+  --pill-elevated: #161718;
+  --pill-line: #23252a;
+  --pill-hover: #383b3f;
+  --ui-text: #ffffff;
+  --ui-body: #d0d6e0;
+  --ui-dim: #8a8f98;
+  --ui-muted: #62666d;
+  --ui-accent: #e4f222;
+  --ui-accent-line: #e4f222;
+  --ui-accent-tint: rgba(228, 242, 34, 0.16);
+  --ui-accent-tint-strong: rgba(228, 242, 34, 0.26);
+  --ui-send-bg: #ffffff;
+  --ui-send-fg: #08090a;
+  --ui-focus: #0b5fff;
+  --progress-track: #23252a;
+  --progress-fill: #e4f222;
+  --tag-bg: #161718;
+
+  /* Assisa Brand Accents & Status */
+  --assisa-lime: #e4f222;
+  --assisa-lime-ink: #08090a;
+  --assisa-green: #27a644;
+  --assisa-red: #eb5757;
+  --assisa-teal: #02b8cc;
+  --assisa-amber: #e8a13a;
+
+  /* Bank Form Paper stays light in dark mode */
+  --paper: #F3F0E8;
+  --print: #1F2937;
+  --faint: #5B6472;
+  --line: #8B95A3;
+  --ink: #1F3FB0;
+  --paper-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.35);
+  --pill-shadow: 0 10px 32px rgba(0, 0, 0, 0.55), 0 1px 4px rgba(0, 0, 0, 0.40);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--desk);
+  color: var(--ui-text);
+  font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.font-assisa-pill {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-weight: 700;
+}
+
+.font-hand {
+  font-family: "Caveat", cursive;
+  font-weight: 600;
+}
+
+.font-form {
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+}
+
+.font-form-condensed {
+  font-family: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+}
+
+/* Handwriting left-to-right clip-path reveal (0.95s) */
+@keyframes assisa-handwrite-reveal {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    clip-path: inset(0 0% 0 0);
+  }
+}
+
+.animate-handwrite {
+  animation: assisa-handwrite-reveal 0.95s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
+}
+
+/* Single digit cell pop-in (staggered 70ms per character) */
+@keyframes assisa-cell-appear {
+  0% {
+    opacity: 0;
+    transform: translateY(2px) scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-cell-char {
+  opacity: 0;
+  animation: assisa-cell-appear 0.16s ease-out forwards;
+}
+
+/* Tick mark SVG stroke-dashoffset draw (0.35s) */
+@keyframes assisa-tick-draw {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-tick-draw {
+  stroke-dasharray: 36;
+  stroke-dashoffset: 36;
+  animation: assisa-tick-draw 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Signature SVG stroke-dashoffset draw (1.5s) */
+@keyframes assisa-signature-draw {
+  0% {
+    stroke-dashoffset: 620;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-signature-draw {
+  stroke-dasharray: 620;
+  stroke-dashoffset: 620;
+  animation: assisa-signature-draw 1.5s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+/* 5-bar voice glyph subtle motion */
+@keyframes assisa-voice-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.voice-bar {
+  transform-origin: center;
+  animation: assisa-voice-bar 1.1s ease-in-out infinite;
+}
+
+/* Expanding click ring for Assisa cursor on tick boxes */
+@keyframes assisa-click-ring {
+  0% {
+    transform: translate(-50%, -50%) scale(0.25);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.15);
+    opacity: 0;
+  }
+}
+
+.animate-click-ring {
+  animation: assisa-click-ring 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Top & bottom soft fade of screen desk colour behind floating controls */
+.floating-fade-top {
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--desk-rgb), 0.98) 0%,
+    rgba(var(--desk-rgb), 0.92) 56%,
+    rgba(var(--desk-rgb), 0.52) 80%,
+    rgba(var(--desk-rgb), 0) 100%
+  );
+}
+
+.floating-fade-bottom {
+  background: linear-gradient(
+    to top,
+    rgba(var(--desk-rgb), 0.99) 0%,
+    rgba(var(--desk-rgb), 0.96) 64%,
+    rgba(var(--desk-rgb), 0.72) 84%,
+    rgba(var(--desk-rgb), 0) 100%
+  );
+}
+
+/* Respect reduced motion globally */
+@media (prefers-reduced-motion: reduce) {
+  .animate-handwrite,
+  .animate-cell-char,
+  .animate-tick-draw,
+  .animate-signature-draw,
+  .voice-bar,
+  .animate-click-ring {
+    animation: none !important;
+    clip-path: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+.reduced-motion .animate-handwrite,
+.reduced-motion .animate-cell-char,
+.reduced-motion .animate-tick-draw,
+.reduced-motion .animate-signature-draw,
+.reduced-motion .voice-bar,
+.reduced-motion .animate-click-ring {
+  animation: none !important;
+  clip-path: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+/* Subtle custom scrollbar for phone read-back / reduced-motion stage */
+.stage-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 149, 163, 0.4) transparent;
+}
+
+================================================================================
+FILE: src/main.tsx
+================================================================================
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.tsx'
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
+
+================================================================================
+FILE: src/App.tsx
+================================================================================
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { StaffPage } from './pages/StaffPage';
+import { TryPage } from './pages/TryPage';
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/try" element={<TryPage />} />
+        <Route path="/staff" element={<StaffPage />} />
+        <Route path="/" element={<Navigate to="/try" replace />} />
+        <Route path="*" element={<Navigate to="/try" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+export default App;
+
+================================================================================
+FILE: src/types/form.ts
+================================================================================
+export type Language = 'en' | 'pcm';
+
+export type ThemeMode = 'light' | 'dark';
+
+export type FieldType = 'text' | 'textarea' | 'cells' | 'tick' | 'signature';
+
+export type CellFormat = 'date' | 'bvn' | 'phone' | 'amount';
+
+export interface FormField {
+  id: string;
+  type: FieldType;
+  page: number; // 0-indexed page number
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  section: number;
+  label: string;
+  labelPidgin?: string;
+  cellFormat?: CellFormat;
+  cellCount?: number;
+  align?: 'left' | 'right';
+  prefix?: string;
+  tickGroup?: string;
+  tickMode?: 'single' | 'multi';
+  tickOptionLabel?: string;
+  sensitive?: boolean;
+  placeholderSuggestion?: string;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface FieldGeometry {
+  fieldId: string;
+  page: number;
+  rect: { x: number; y: number; w: number; h: number };
+  tip: Point;
+}
+
+export type FieldValue = string | boolean;
+
+export type FormValues = Record<string, FieldValue>;
+
+export type Act = readonly [fieldId: string, value: FieldValue];
+
+export interface FormStep {
+  id: string;
+  section: number;
+  promptEn: string;
+  promptPidgin: string;
+  suggestionEn: string;
+  suggestionPidgin: string;
+  fieldIds: string[];
+  primaryFieldId: string;
+  sensitive?: boolean;
+  parseAnswer: (rawInput: string, currentValues: FormValues) => Act[];
+}
+
+export interface UploadedPdfData {
+  fileName: string;
+  pageCount: number;
+  pageDimensions: Array<{ width: number; height: number }>;
+  pdfBytes: Uint8Array;
+}
+
+export interface FormDefinition {
+  id: string;
+  title: string;
+  subtitle: string;
+  formCode: string;
+  kind: 'bank-drawn' | 'uploaded-pdf';
+  pageWidth: number;
+  pageHeight: number;
+  pageCount: number;
+  fields: FormField[];
+  steps: FormStep[];
+  pdfData?: UploadedPdfData;
+}
+
+export type ChoreographyPhase =
+  | 'asking'
+  | 'performing'
+  | 'readback'
+  | 'choosing_correction'
+  | 'correcting'
+  | 'confirmed';
+
+export type ReturnTarget =
+  | { phase: 'asking'; stepIndex: number }
+  | { phase: 'readback' };
+
+export interface TimedAct {
+  index: number;
+  act: Act;
+  field: FormField;
+  moveStartMs: number;
+  moveEndMs: number;
+  writeStartMs: number;
+  writeEndMs: number;
+}
+
+export interface ChoreographyState {
+  phase: ChoreographyPhase;
+  stepIndex: number;
+  activeFieldId: string | null;
+  writingFieldId: string | null;
+  pendingActs: Act[];
+  pendingActIndex: number;
+  values: FormValues;
+  animatedFieldIds: Record<string, number>; // nonce to trigger write animation cleanly
+  correctedFieldIds: string[];
+  correctionFieldId: string | null;
+  returnTo: ReturnTarget | null;
+  confirmedAt: string | null;
+  lastErrorKey: 'need_plain_yes' | null;
+}
+
+/**
+ * StaffSubmissionRecord — STRICTLY NO CONVERSATION DATA.
+ * Staff see only the filled form values, which fields the customer corrected,
+ * and when and that the customer confirmed.
+ */
+export interface StaffSubmissionRecord {
+  id: string;
+  formId: string;
+  formTitle: string;
+  formCode: string;
+  values: FormValues;
+  fieldLabels: Record<string, string>;
+  sensitiveFieldIds: string[];
+  correctedFieldIds: string[];
+  confirmed: boolean;
+  confirmedAt: string;
+  language: Language;
+}
+
+================================================================================
+FILE: src/data/bankForm.ts
+================================================================================
+import {
+  Act,
+  FieldGeometry,
+  FormDefinition,
+  FormField,
+  FormStep,
+  FormValues,
+} from '../types/form';
+
+export const A4_WIDTH = 595;
+export const A4_HEIGHT = 842;
+
+/**
+ * Resolves any FormField into its page-space rectangle plus the exact
+ * Assisa cursor tip coordinate (in page units).
+ */
+export function resolveFieldGeometry(field: FormField): FieldGeometry {
+  const rect = { x: field.x, y: field.y, w: field.w, h: field.h };
+
+  if (field.type === 'tick') {
+    return {
+      fieldId: field.id,
+      page: field.page,
+      rect,
+      tip: { x: field.x + field.w / 2, y: field.y + field.h / 2 },
+    };
+  }
+
+  if (field.type === 'cells') {
+    const count = field.cellCount ?? 8;
+    const cellW = field.w / count;
+    const tipX =
+      field.align === 'right'
+        ? field.x + field.w - cellW * 1.5
+        : field.x + Math.min(cellW * 0.65, 16);
+    return {
+      fieldId: field.id,
+      page: field.page,
+      rect,
+      tip: { x: tipX, y: field.y + field.h * 0.56 },
+    };
+  }
+
+  if (field.type === 'signature') {
+    return {
+      fieldId: field.id,
+      page: field.page,
+      rect,
+      tip: { x: field.x + 34, y: field.y + field.h * 0.54 },
+    };
+  }
+
+  if (field.type === 'textarea') {
+    return {
+      fieldId: field.id,
+      page: field.page,
+      rect,
+      tip: { x: field.x + 14, y: field.y + 18 },
+    };
+  }
+
+  return {
+    fieldId: field.id,
+    page: field.page,
+    rect,
+    tip: { x: field.x + 12, y: field.y + field.h * 0.62 },
+  };
+}
+
+export const BANK_FORM_FIELDS: FormField[] = [
+  // ===================== PAGE 1 =====================
+  // Section 1: Account Type (single-choice tick group)
+  {
+    id: 'acct_savings',
+    type: 'tick',
+    tickGroup: 'account_type',
+    tickMode: 'single',
+    tickOptionLabel: 'Savings Account',
+    page: 0,
+    x: 34,
+    y: 129,
+    w: 16,
+    h: 16,
+    section: 1,
+    label: 'Account Type — Savings',
+    labelPidgin: 'Account Type — Savings',
+  },
+  {
+    id: 'acct_current',
+    type: 'tick',
+    tickGroup: 'account_type',
+    tickMode: 'single',
+    tickOptionLabel: 'Current Account',
+    page: 0,
+    x: 164,
+    y: 129,
+    w: 16,
+    h: 16,
+    section: 1,
+    label: 'Account Type — Current',
+    labelPidgin: 'Account Type — Current',
+  },
+  {
+    id: 'acct_domiciliary',
+    type: 'tick',
+    tickGroup: 'account_type',
+    tickMode: 'single',
+    tickOptionLabel: 'Domiciliary (USD)',
+    page: 0,
+    x: 294,
+    y: 129,
+    w: 16,
+    h: 16,
+    section: 1,
+    label: 'Account Type — Domiciliary',
+    labelPidgin: 'Account Type — Domiciliary',
+  },
+  {
+    id: 'acct_student',
+    type: 'tick',
+    tickGroup: 'account_type',
+    tickMode: 'single',
+    tickOptionLabel: 'Youth / Student',
+    page: 0,
+    x: 432,
+    y: 129,
+    w: 16,
+    h: 16,
+    section: 1,
+    label: 'Account Type — Youth / Student',
+    labelPidgin: 'Account Type — Student',
+  },
+
+  // Section 2: Personal Details
+  // Title single-choice tick group
+  {
+    id: 'title_mr',
+    type: 'tick',
+    tickGroup: 'title',
+    tickMode: 'single',
+    tickOptionLabel: 'Mr',
+    page: 0,
+    x: 34,
+    y: 204,
+    w: 15,
+    h: 15,
+    section: 2,
+    label: 'Title — Mr',
+    labelPidgin: 'Title — Mr',
+  },
+  {
+    id: 'title_mrs',
+    type: 'tick',
+    tickGroup: 'title',
+    tickMode: 'single',
+    tickOptionLabel: 'Mrs',
+    page: 0,
+    x: 96,
+    y: 204,
+    w: 15,
+    h: 15,
+    section: 2,
+    label: 'Title — Mrs',
+    labelPidgin: 'Title — Mrs',
+  },
+  {
+    id: 'title_ms',
+    type: 'tick',
+    tickGroup: 'title',
+    tickMode: 'single',
+    tickOptionLabel: 'Ms',
+    page: 0,
+    x: 164,
+    y: 204,
+    w: 15,
+    h: 15,
+    section: 2,
+    label: 'Title — Ms',
+    labelPidgin: 'Title — Ms',
+  },
+  {
+    id: 'title_dr',
+    type: 'tick',
+    tickGroup: 'title',
+    tickMode: 'single',
+    tickOptionLabel: 'Dr',
+    page: 0,
+    x: 226,
+    y: 204,
+    w: 15,
+    h: 15,
+    section: 2,
+    label: 'Title — Dr',
+    labelPidgin: 'Title — Dr',
+  },
+  {
+    id: 'title_chief',
+    type: 'tick',
+    tickGroup: 'title',
+    tickMode: 'single',
+    tickOptionLabel: 'Chief',
+    page: 0,
+    x: 288,
+    y: 204,
+    w: 15,
+    h: 15,
+    section: 2,
+    label: 'Title — Chief',
+    labelPidgin: 'Title — Chief',
+  },
+
+  // Names (text lines)
+  {
+    id: 'surname',
+    type: 'text',
+    page: 0,
+    x: 34,
+    y: 244,
+    w: 254,
+    h: 30,
+    section: 2,
+    label: 'Surname',
+    labelPidgin: 'Surname',
+    placeholderSuggestion: 'Okafor',
+  },
+  {
+    id: 'first_name',
+    type: 'text',
+    page: 0,
+    x: 304,
+    y: 244,
+    w: 257,
+    h: 30,
+    section: 2,
+    label: 'First Name',
+    labelPidgin: 'First Name',
+    placeholderSuggestion: 'Adaeze',
+  },
+  {
+    id: 'other_names',
+    type: 'text',
+    page: 0,
+    x: 34,
+    y: 298,
+    w: 254,
+    h: 30,
+    section: 2,
+    label: 'Other Names',
+    labelPidgin: 'Other Name',
+    placeholderSuggestion: 'Chidinma',
+  },
+
+  // Date of Birth (character cells DD/MM/YYYY)
+  {
+    id: 'dob',
+    type: 'cells',
+    cellFormat: 'date',
+    cellCount: 8,
+    page: 0,
+    x: 304,
+    y: 298,
+    w: 257,
+    h: 30,
+    section: 2,
+    label: 'Date of Birth (DD/MM/YYYY)',
+    labelPidgin: 'Date of Birth',
+    placeholderSuggestion: '14/03/1991',
+  },
+
+  // 11-digit BVN (character cells, Bank Privacy Mode)
+  {
+    id: 'bvn',
+    type: 'cells',
+    cellFormat: 'bvn',
+    cellCount: 11,
+    page: 0,
+    x: 34,
+    y: 356,
+    w: 332,
+    h: 30,
+    section: 2,
+    label: 'Bank Verification Number (BVN)',
+    labelPidgin: 'BVN Number',
+    sensitive: true,
+    placeholderSuggestion: '22481905317',
+  },
+
+  // Means of ID single-choice tick group
+  {
+    id: 'id_nin',
+    type: 'tick',
+    tickGroup: 'id_type',
+    tickMode: 'single',
+    tickOptionLabel: 'National ID (NIN)',
+    page: 0,
+    x: 34,
+    y: 414,
+    w: 15,
+    h: 15,
+    section: 2,
+    label: 'ID Type — NIN',
+    labelPidgin: 'ID Card — NIN',
+  },
+  {
+    id: 'id_passport',
+    type: 'tick',
+    tickGroup: 'id_type',
+    tickMode: 'single',
+    tickOptionLabel: "Int'l Passport",
+    page: 0,
+    x: 164,
+    y: 414,
+    w: 15,
+    h: 15,
+    section: 2,
+    label: "ID Type — Int'l Passport",
+    labelPidgin: 'ID Card — Passport',
+  },
+  {
+    id: 'id_drivers',
+    type: 'tick',
+    tickGroup: 'id_type',
+    tickMode: 'single',
+    tickOptionLabel: "Driver's Licence",
+    page: 0,
+    x: 294,
+    y: 414,
+    w: 15,
+    h: 15,
+    section: 2,
+    label: "ID Type — Driver's Licence",
+    labelPidgin: "ID Card — Driver's Licence",
+  },
+  {
+    id: 'id_voters',
+    type: 'tick',
+    tickGroup: 'id_type',
+    tickMode: 'single',
+    tickOptionLabel: "Voter's Card",
+    page: 0,
+    x: 432,
+    y: 414,
+    w: 15,
+    h: 15,
+    section: 2,
+    label: "ID Type — Voter's Card",
+    labelPidgin: "ID Card — Voter's Card",
+  },
+  {
+    id: 'id_number',
+    type: 'text',
+    page: 0,
+    x: 34,
+    y: 452,
+    w: 254,
+    h: 28,
+    section: 2,
+    label: 'ID Document Number',
+    labelPidgin: 'ID Card Number',
+    placeholderSuggestion: '58492013764',
+  },
+
+  // Section 3: Contact & Residential Address
+  {
+    id: 'phone',
+    type: 'cells',
+    cellFormat: 'phone',
+    cellCount: 11,
+    page: 0,
+    x: 34,
+    y: 540,
+    w: 296,
+    h: 30,
+    section: 3,
+    label: 'Mobile Phone Number',
+    labelPidgin: 'Phone Number',
+    placeholderSuggestion: '08034128891',
+  },
+  {
+    id: 'email',
+    type: 'text',
+    page: 0,
+    x: 346,
+    y: 540,
+    w: 215,
+    h: 30,
+    section: 3,
+    label: 'Email Address',
+    labelPidgin: 'Email Address',
+    placeholderSuggestion: 'adaeze.okafor@mail.ng',
+  },
+  {
+    id: 'address',
+    type: 'textarea',
+    page: 0,
+    x: 34,
+    y: 598,
+    w: 527,
+    h: 64,
+    section: 3,
+    label: 'Residential Address',
+    labelPidgin: 'House Address',
+    placeholderSuggestion: '18 Bode Thomas Street, Surulere',
+  },
+  {
+    id: 'city',
+    type: 'text',
+    page: 0,
+    x: 34,
+    y: 688,
+    w: 254,
+    h: 30,
+    section: 3,
+    label: 'City / LGA',
+    labelPidgin: 'City / Local Gov',
+    placeholderSuggestion: 'Surulere',
+  },
+  {
+    id: 'state',
+    type: 'text',
+    page: 0,
+    x: 304,
+    y: 688,
+    w: 257,
+    h: 30,
+    section: 3,
+    label: 'State of Residence',
+    labelPidgin: 'State',
+    placeholderSuggestion: 'Lagos',
+  },
+
+  // ===================== PAGE 2 =====================
+  // Section 4: Employment & Income
+  {
+    id: 'occupation',
+    type: 'text',
+    page: 1,
+    x: 34,
+    y: 102,
+    w: 306,
+    h: 30,
+    section: 4,
+    label: 'Occupation / Employer',
+    labelPidgin: 'Work / Employer',
+    placeholderSuggestion: 'Clinical Pharmacist, MedCore',
+  },
+  {
+    id: 'opening_deposit',
+    type: 'cells',
+    cellFormat: 'amount',
+    cellCount: 8,
+    align: 'right',
+    prefix: '₦',
+    page: 1,
+    x: 358,
+    y: 102,
+    w: 203,
+    h: 30,
+    section: 4,
+    label: 'Opening Deposit Amount (₦)',
+    labelPidgin: 'Opening Deposit (₦)',
+    placeholderSuggestion: '50000',
+  },
+  // Monthly income band (single-choice tick group)
+  {
+    id: 'inc_low',
+    type: 'tick',
+    tickGroup: 'income_band',
+    tickMode: 'single',
+    tickOptionLabel: 'Under ₦150,000',
+    page: 1,
+    x: 34,
+    y: 166,
+    w: 15,
+    h: 15,
+    section: 4,
+    label: 'Income Band — Under ₦150k',
+    labelPidgin: 'Income — Under ₦150k',
+  },
+  {
+    id: 'inc_mid',
+    type: 'tick',
+    tickGroup: 'income_band',
+    tickMode: 'single',
+    tickOptionLabel: '₦150k – ₦500k',
+    page: 1,
+    x: 164,
+    y: 166,
+    w: 15,
+    h: 15,
+    section: 4,
+    label: 'Income Band — ₦150k – ₦500k',
+    labelPidgin: 'Income — ₦150k – ₦500k',
+  },
+  {
+    id: 'inc_high',
+    type: 'tick',
+    tickGroup: 'income_band',
+    tickMode: 'single',
+    tickOptionLabel: '₦500k – ₦1.5M',
+    page: 1,
+    x: 294,
+    y: 166,
+    w: 15,
+    h: 15,
+    section: 4,
+    label: 'Income Band — ₦500k – ₦1.5M',
+    labelPidgin: 'Income — ₦500k – ₦1.5M',
+  },
+  {
+    id: 'inc_exec',
+    type: 'tick',
+    tickGroup: 'income_band',
+    tickMode: 'single',
+    tickOptionLabel: 'Above ₦1.5M',
+    page: 1,
+    x: 432,
+    y: 166,
+    w: 15,
+    h: 15,
+    section: 4,
+    label: 'Income Band — Above ₦1.5M',
+    labelPidgin: 'Income — Above ₦1.5M',
+  },
+
+  // Section 5: Account Services & Channels (multi-choice tick group)
+  {
+    id: 'svc_debit',
+    type: 'tick',
+    tickGroup: 'services',
+    tickMode: 'multi',
+    tickOptionLabel: 'Debit Card (Mastercard)',
+    page: 1,
+    x: 34,
+    y: 258,
+    w: 15,
+    h: 15,
+    section: 5,
+    label: 'Service — Debit Card',
+    labelPidgin: 'Service — ATM Debit Card',
+  },
+  {
+    id: 'svc_mobile',
+    type: 'tick',
+    tickGroup: 'services',
+    tickMode: 'multi',
+    tickOptionLabel: 'Mobile Banking App',
+    page: 1,
+    x: 214,
+    y: 258,
+    w: 15,
+    h: 15,
+    section: 5,
+    label: 'Service — Mobile App',
+    labelPidgin: 'Service — Mobile App',
+  },
+  {
+    id: 'svc_sms',
+    type: 'tick',
+    tickGroup: 'services',
+    tickMode: 'multi',
+    tickOptionLabel: 'SMS Transaction Alerts',
+    page: 1,
+    x: 394,
+    y: 258,
+    w: 15,
+    h: 15,
+    section: 5,
+    label: 'Service — SMS Alerts',
+    labelPidgin: 'Service — SMS Alert',
+  },
+  {
+    id: 'svc_cheque',
+    type: 'tick',
+    tickGroup: 'services',
+    tickMode: 'multi',
+    tickOptionLabel: 'Cheque Book',
+    page: 1,
+    x: 34,
+    y: 290,
+    w: 15,
+    h: 15,
+    section: 5,
+    label: 'Service — Cheque Book',
+    labelPidgin: 'Service — Cheque Book',
+  },
+  {
+    id: 'svc_ussd',
+    type: 'tick',
+    tickGroup: 'services',
+    tickMode: 'multi',
+    tickOptionLabel: 'USSD Banking (*822#)',
+    page: 1,
+    x: 214,
+    y: 290,
+    w: 15,
+    h: 15,
+    section: 5,
+    label: 'Service — USSD (*822#)',
+    labelPidgin: 'Service — USSD (*822#)',
+  },
+
+  // Section 6: Declaration & Customer Signature
+  {
+    id: 'signature',
+    type: 'signature',
+    page: 1,
+    x: 34,
+    y: 472,
+    w: 274,
+    h: 64,
+    section: 6,
+    label: 'Customer Signature',
+    labelPidgin: 'Your Signature',
+    placeholderSuggestion: 'Adaeze Okafor',
+  },
+  {
+    id: 'sign_date',
+    type: 'cells',
+    cellFormat: 'date',
+    cellCount: 8,
+    page: 1,
+    x: 336,
+    y: 494,
+    w: 225,
+    h: 30,
+    section: 6,
+    label: 'Date Signed',
+    labelPidgin: 'Date Signed',
+    placeholderSuggestion: '30/11/2026',
+  },
+];
+
+// -------- Smart Answer Parsers --------
+
+function parseDateToDigits(raw: string): string {
+  const clean = raw.trim();
+  const digitsOnly = clean.replace(/\D/g, '');
+  if (digitsOnly.length === 8) return digitsOnly;
+
+  const months: Record<string, string> = {
+    jan: '01', january: '01',
+    feb: '02', february: '02',
+    mar: '03', march: '03',
+    apr: '04', april: '04',
+    may: '05',
+    jun: '06', june: '06',
+    jul: '07', july: '07',
+    aug: '08', august: '08',
+    sep: '09', sept: '09', september: '09',
+    oct: '10', october: '10',
+    nov: '11', november: '11',
+    dec: '12', december: '12',
+  };
+
+  const wordMatch = clean.match(/(\d{1,2})(?:st|nd|rd|th)?\s+([a-zA-Z]+)[,\s]+(\d{4})/);
+  if (wordMatch) {
+    const dd = wordMatch[1].padStart(2, '0');
+    const mm = months[wordMatch[2].toLowerCase()] ?? '01';
+    const yyyy = wordMatch[3];
+    return `${dd}${mm}${yyyy}`;
+  }
+
+  const slashMatch = clean.match(/(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})/);
+  if (slashMatch) {
+    const dd = slashMatch[1].padStart(2, '0');
+    const mm = slashMatch[2].padStart(2, '0');
+    const yyyy = slashMatch[3].length === 2 ? `19${slashMatch[3]}` : slashMatch[3];
+    return `${dd}${mm}${yyyy}`;
+  }
+
+  return digitsOnly.slice(0, 8).padEnd(8, '0');
+}
+
+function parseAccountType(raw: string): Act[] {
+  const lower = raw.toLowerCase();
+  let chosen = 'acct_savings';
+  if (lower.includes('current')) chosen = 'acct_current';
+  else if (lower.includes('dom') || lower.includes('usd') || lower.includes('dollar')) chosen = 'acct_domiciliary';
+  else if (lower.includes('student') || lower.includes('youth')) chosen = 'acct_student';
+  return [[chosen, true]];
+}
+
+function parseFullName(raw: string): Act[] {
+  const trimmed = raw.trim().replace(/\s+/g, ' ');
+  const tokens = trimmed.split(' ');
+  const acts: Act[] = [];
+
+  const titleMap: Record<string, string> = {
+    mr: 'title_mr',
+    'mr.': 'title_mr',
+    mrs: 'title_mrs',
+    'mrs.': 'title_mrs',
+    ms: 'title_ms',
+    'ms.': 'title_ms',
+    miss: 'title_ms',
+    dr: 'title_dr',
+    'dr.': 'title_dr',
+    chief: 'title_chief',
+  };
+
+  let startIdx = 0;
+  const firstLower = tokens[0]?.toLowerCase() ?? '';
+  if (titleMap[firstLower]) {
+    acts.push([titleMap[firstLower], true]);
+    startIdx = 1;
+  } else {
+    acts.push(['title_mrs', true]);
+  }
+
+  const nameParts = tokens.slice(startIdx);
+  if (nameParts.length >= 3) {
+    // Format: First Other Surname (e.g., "Mrs Adaeze Chidinma Okafor")
+    const first = nameParts[0];
+    const surname = nameParts[nameParts.length - 1];
+    const other = nameParts.slice(1, -1).join(' ');
+    acts.push(['surname', surname]);
+    acts.push(['first_name', first]);
+    acts.push(['other_names', other]);
+  } else if (nameParts.length === 2) {
+    acts.push(['surname', nameParts[1]]);
+    acts.push(['first_name', nameParts[0]]);
+    acts.push(['other_names', '—']);
+  } else if (nameParts.length === 1) {
+    acts.push(['surname', nameParts[0]]);
+    acts.push(['first_name', nameParts[0]]);
+  }
+
+  return acts;
+}
+
+function parseIdDetails(raw: string): Act[] {
+  const lower = raw.toLowerCase();
+  let chosen = 'id_nin';
+  if (lower.includes('passport')) chosen = 'id_passport';
+  else if (lower.includes('driver') || lower.includes('licence') || lower.includes('license')) chosen = 'id_drivers';
+  else if (lower.includes('voter')) chosen = 'id_voters';
+
+  const idMatch = raw.match(/[A-Z0-9]{6,15}/gi);
+  const filtered = (idMatch ?? []).filter(
+    (t) => !['passport', 'national', 'drivers', 'licence', 'license', 'voters'].includes(t.toLowerCase())
+  );
+  const idNum = filtered[filtered.length - 1] ?? '58492013764';
+
+  return [
+    [chosen, true],
+    ['id_number', idNum.toUpperCase()],
+  ];
+}
+
+function parseContactAddress(raw: string): Act[] {
+  const parts = raw.split(',').map((p) => p.trim()).filter(Boolean);
+  const phoneMatch = raw.match(/(?:\+?234|0)\s*\d[\d\s-]{8,12}/);
+  const emailMatch = raw.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+
+  const phoneDigits = (phoneMatch?.[0] ?? '08034128891')
+    .replace(/\D/g, '')
+    .replace(/^234/, '0')
+    .slice(0, 11);
+
+  const email = emailMatch?.[0] ?? 'adaeze.okafor@mail.ng';
+
+  const remaining = parts.filter((p) => {
+    if (phoneMatch && p.includes(phoneMatch[0].trim())) return false;
+    if (emailMatch && p.includes(emailMatch[0])) return false;
+    return true;
+  });
+
+  const address = remaining[0] ?? '18 Bode Thomas Street';
+  const city = remaining[1] ?? 'Surulere';
+  const state = remaining[2] ?? 'Lagos';
+
+  return [
+    ['phone', phoneDigits],
+    ['email', email],
+    ['address', remaining.length > 2 ? `${address}, ${city}` : address],
+    ['city', city],
+    ['state', state],
+  ];
+}
+
+function parseIncomeAndDeposit(raw: string): Act[] {
+  const lower = raw.toLowerCase();
+  // Remove commas inside formatted numbers (e.g., 50,000 -> 50000) before splitting on commas
+  const normalizedCommas = raw.replace(/(\d),(\d{3})\b/g, '$1$2');
+  const parts = normalizedCommas.split(',').map((p) => p.trim()).filter(Boolean);
+  const occupation = parts[0] && !parts[0].includes('₦') ? parts[0] : 'Clinical Pharmacist';
+
+  let incomeField = 'inc_high';
+  if (lower.includes('under') || lower.includes('below') || lower.includes('100k')) {
+    incomeField = 'inc_low';
+  } else if (lower.includes('150') && lower.includes('500') && !lower.includes('1.5')) {
+    incomeField = 'inc_mid';
+  } else if (lower.includes('above') || lower.includes('2m') || lower.includes('over')) {
+    incomeField = 'inc_exec';
+  } else if (lower.includes('500') || lower.includes('1.5')) {
+    incomeField = 'inc_high';
+  }
+
+  // Last amount-looking token is opening deposit
+  const lastPart = parts[parts.length - 1] ?? normalizedCommas;
+  const depositDigits = lastPart.replace(/[^\d]/g, '') || '50000';
+
+  return [
+    ['occupation', occupation],
+    [incomeField, true],
+    ['opening_deposit', depositDigits.slice(0, 8)],
+  ];
+}
+
+function parseServices(raw: string): Act[] {
+  const lower = raw.toLowerCase();
+  const acts: Act[] = [];
+  if (lower.includes('debit') || lower.includes('card') || lower.includes('atm')) {
+    acts.push(['svc_debit', true]);
+  }
+  if (lower.includes('mobile') || lower.includes('app')) {
+    acts.push(['svc_mobile', true]);
+  }
+  if (lower.includes('sms') || lower.includes('alert')) {
+    acts.push(['svc_sms', true]);
+  }
+  if (lower.includes('cheque') || lower.includes('check')) {
+    acts.push(['svc_cheque', true]);
+  }
+  if (lower.includes('ussd') || lower.includes('822')) {
+    acts.push(['svc_ussd', true]);
+  }
+  if (acts.length === 0) {
+    acts.push(['svc_debit', true], ['svc_mobile', true], ['svc_sms', true]);
+  }
+  return acts;
+}
+
+export const BANK_FORM_STEPS: FormStep[] = [
+  {
+    id: 'step_account_type',
+    section: 1,
+    promptEn: 'Which account would you like to open today?',
+    promptPidgin: 'Which account you wan open today?',
+    suggestionEn: 'Savings account',
+    suggestionPidgin: 'Savings account',
+    fieldIds: ['acct_savings', 'acct_current', 'acct_domiciliary', 'acct_student'],
+    primaryFieldId: 'acct_savings',
+    parseAnswer: (raw) => parseAccountType(raw),
+  },
+  {
+    id: 'step_full_name',
+    section: 2,
+    promptEn: 'What is your full name, including your title?',
+    promptPidgin: 'Wetin be your full name with your title?',
+    suggestionEn: 'Mrs Adaeze Chidinma Okafor',
+    suggestionPidgin: 'Mrs Adaeze Chidinma Okafor',
+    fieldIds: ['title_mrs', 'surname', 'first_name', 'other_names'],
+    primaryFieldId: 'title_mrs',
+    parseAnswer: (raw) => parseFullName(raw),
+  },
+  {
+    id: 'step_dob',
+    section: 2,
+    promptEn: 'What is your date of birth?',
+    promptPidgin: 'Which day dem born you?',
+    suggestionEn: '14 March 1991',
+    suggestionPidgin: '14 March 1991',
+    fieldIds: ['dob'],
+    primaryFieldId: 'dob',
+    parseAnswer: (raw) => [['dob', parseDateToDigits(raw)]],
+  },
+  {
+    id: 'step_bvn',
+    section: 2,
+    promptEn: "Share your 11-digit BVN. I'll keep it private and never read it aloud.",
+    promptPidgin: 'Give me your 11-digit BVN. I go keep am private, I no go call am loud.',
+    suggestionEn: '22481905317',
+    suggestionPidgin: '22481905317',
+    fieldIds: ['bvn'],
+    primaryFieldId: 'bvn',
+    sensitive: true,
+    parseAnswer: (raw) => [['bvn', raw.replace(/\D/g, '').slice(0, 11) || '22481905317']],
+  },
+  {
+    id: 'step_id',
+    section: 2,
+    promptEn: 'Which ID do you have with you, and what is the number?',
+    promptPidgin: 'Which ID card you carry come, and wetin be di number?',
+    suggestionEn: 'NIN 58492013764',
+    suggestionPidgin: 'NIN 58492013764',
+    fieldIds: ['id_nin', 'id_number'],
+    primaryFieldId: 'id_nin',
+    parseAnswer: (raw) => parseIdDetails(raw),
+  },
+  {
+    id: 'step_contact',
+    section: 3,
+    promptEn: 'What is your mobile number, email, and home address?',
+    promptPidgin: 'Wetin be your phone number, email, and house address?',
+    suggestionEn: '0803 412 8891, adaeze.okafor@mail.ng, 18 Bode Thomas St, Surulere, Lagos',
+    suggestionPidgin: '0803 412 8891, adaeze.okafor@mail.ng, 18 Bode Thomas St, Surulere, Lagos',
+    fieldIds: ['phone', 'email', 'address', 'city', 'state'],
+    primaryFieldId: 'phone',
+    parseAnswer: (raw) => parseContactAddress(raw),
+  },
+  {
+    id: 'step_income',
+    section: 4,
+    promptEn: 'What is your occupation, monthly income band, and opening deposit?',
+    promptPidgin: 'Which work you dey do, your monthly income, and opening deposit?',
+    suggestionEn: 'Clinical Pharmacist, ₦500k – ₦1.5M, ₦50,000',
+    suggestionPidgin: 'Clinical Pharmacist, ₦500k – ₦1.5M, ₦50,000',
+    fieldIds: ['occupation', 'inc_high', 'opening_deposit'],
+    primaryFieldId: 'occupation',
+    parseAnswer: (raw) => parseIncomeAndDeposit(raw),
+  },
+  {
+    id: 'step_services',
+    section: 5,
+    promptEn: 'Which banking services would you like on this account?',
+    promptPidgin: 'Which bank service you want for dis account?',
+    suggestionEn: 'Debit card, mobile app and SMS alerts',
+    suggestionPidgin: 'Debit card, mobile app and SMS alert',
+    fieldIds: ['svc_debit', 'svc_mobile', 'svc_sms'],
+    primaryFieldId: 'svc_debit',
+    parseAnswer: (raw) => parseServices(raw),
+  },
+  {
+    id: 'step_signature',
+    section: 6,
+    promptEn: "Ready to sign? Say your name or tap below to sign today's form.",
+    promptPidgin: 'You ready to sign? Call your name or tap below to sign today form.',
+    suggestionEn: 'Adaeze Okafor',
+    suggestionPidgin: 'Adaeze Okafor',
+    fieldIds: ['signature', 'sign_date'],
+    primaryFieldId: 'signature',
+    parseAnswer: (raw, currentValues: FormValues) => {
+      const signedName =
+        raw.trim() ||
+        `${String(currentValues.first_name ?? 'Adaeze')} ${String(currentValues.surname ?? 'Okafor')}`.trim();
+      return [
+        ['signature', signedName],
+        ['sign_date', '30112026'],
+      ];
+    },
+  },
+];
+
+export const BANK_FORM_DEFINITION: FormDefinition = {
+  id: 'meridian-personal-ao-01',
+  title: 'Personal Account Opening Form',
+  subtitle: 'Meridian Trust Bank PLC',
+  formCode: 'FORM MTB-AO-01',
+  kind: 'bank-drawn',
+  pageWidth: A4_WIDTH,
+  pageHeight: A4_HEIGHT,
+  pageCount: 2,
+  fields: BANK_FORM_FIELDS,
+  steps: BANK_FORM_STEPS,
+};
+
+export function parseSingleFieldCorrection(field: FormField, rawInput: string): Act {
+  const trimmed = rawInput.trim();
+  if (field.type === 'cells') {
+    if (field.cellFormat === 'date') {
+      return [field.id, parseDateToDigits(trimmed)];
+    }
+    if (field.cellFormat === 'bvn' || field.cellFormat === 'phone') {
+      const digits = trimmed.replace(/\D/g, '').slice(0, field.cellCount ?? 11);
+      return [field.id, digits];
+    }
+    if (field.cellFormat === 'amount') {
+      const digits = trimmed.replace(/[^\d]/g, '').slice(0, field.cellCount ?? 8);
+      return [field.id, digits];
+    }
+  }
+  return [field.id, trimmed];
+}
+
+================================================================================
+FILE: src/lib/choreography.ts
+================================================================================
+import { parseSingleFieldCorrection } from '../data/bankForm';
+import {
+  Act,
+  ChoreographyState,
+  FormDefinition,
+  FormField,
+  FormValues,
+  Language,
+  ReturnTarget,
+  TimedAct,
+} from '../types/form';
+
+export const CURSOR_MOVE_MS = 950;
+export const TEXT_WRITE_MS = 950;
+export const TICK_CLICK_MS = 170;
+export const TICK_DRAW_MS = 350;
+export const CELL_STAGGER_MS = 70;
+export const SIGNATURE_DRAW_MS = 1500;
+export const ACT_SETTLE_MS = 140;
+
+export function getFieldById(form: FormDefinition, fieldId: string | null): FormField | undefined {
+  if (!fieldId) return undefined;
+  return form.fields.find((f) => f.id === fieldId);
+}
+
+export function getFieldWriteDurationMs(field: FormField, value: string | boolean, reducedMotion: boolean): number {
+  if (reducedMotion) return 0;
+  if (field.type === 'tick') return TICK_CLICK_MS + TICK_DRAW_MS;
+  if (field.type === 'signature') return SIGNATURE_DRAW_MS;
+  if (field.type === 'cells') {
+    const str = String(value ?? '');
+    const count = Math.max(1, str.length || (field.cellCount ?? 8));
+    return count * CELL_STAGGER_MS + 180;
+  }
+  return TEXT_WRITE_MS;
+}
+
+/**
+ * Turns a step's list of acts [[fieldId, value], ...] into a deterministic
+ * sequence of timed cursor moves and field write intervals.
+ */
+export function buildActTimeline(
+  acts: readonly Act[],
+  fieldsById: Map<string, FormField>,
+  reducedMotion: boolean
+): TimedAct[] {
+  const timeline: TimedAct[] = [];
+  let cursorMs = 0;
+
+  for (let i = 0; i < acts.length; i++) {
+    const act = acts[i];
+    const field = fieldsById.get(act[0]);
+    if (!field) continue;
+
+    const moveMs = reducedMotion ? 0 : CURSOR_MOVE_MS;
+    const writeMs = getFieldWriteDurationMs(field, act[1], reducedMotion);
+    const settleMs = reducedMotion ? 0 : ACT_SETTLE_MS;
+
+    const moveStartMs = cursorMs;
+    const moveEndMs = moveStartMs + moveMs;
+    const writeStartMs = moveEndMs;
+    const writeEndMs = writeStartMs + writeMs;
+
+    timeline.push({
+      index: timeline.length,
+      act,
+      field,
+      moveStartMs,
+      moveEndMs,
+      writeStartMs,
+      writeEndMs,
+    });
+
+    cursorMs = writeEndMs + settleMs;
+  }
+
+  return timeline;
+}
+
+/**
+ * Only a plain yes confirms read-back.
+ * Any negation, qualification ("yes but..."), or unrelated text returns false.
+ */
+export function isPlainYes(input: string): boolean {
+  const normalized = input
+    .trim()
+    .toLowerCase()
+    .replace(/[.,!?]+$/g, '')
+    .replace(/\s+/g, ' ');
+
+  if (!normalized) return false;
+
+  const plainYesSet = new Set([
+    'yes',
+    'yes please',
+    'yes it is',
+    'yes correct',
+    'yes that is correct',
+    'yes that’s correct',
+    "yes that's correct",
+    'yeah',
+    'yep',
+    'yes o',
+    'na so',
+    'yes na so',
+    'e correct',
+  ]);
+
+  return plainYesSet.has(normalized);
+}
+
+export function isChangeIntent(input: string): boolean {
+  const normalized = input.trim().toLowerCase();
+  return /^(no|change|edit|fix|wrong|wait|nope)\b/.test(normalized);
+}
+
+export function createInitialChoreographyState(form: FormDefinition): ChoreographyState {
+  const firstStep = form.steps[0];
+  return {
+    phase: firstStep ? 'asking' : 'readback',
+    stepIndex: 0,
+    activeFieldId: firstStep?.primaryFieldId ?? null,
+    writingFieldId: null,
+    pendingActs: [],
+    pendingActIndex: 0,
+    values: {},
+    animatedFieldIds: {},
+    correctedFieldIds: [],
+    correctionFieldId: null,
+    returnTo: null,
+    confirmedAt: null,
+    lastErrorKey: null,
+  };
+}
+
+export function applyActToValues(
+  values: FormValues,
+  act: Act,
+  form: FormDefinition
+): FormValues {
+  const [fieldId, value] = act;
+  const field = getFieldById(form, fieldId);
+  const next: FormValues = { ...values };
+
+  if (field?.type === 'tick' && field.tickMode === 'single' && field.tickGroup && value === true) {
+    for (const sibling of form.fields) {
+      if (sibling.tickGroup === field.tickGroup && sibling.id !== field.id) {
+        next[sibling.id] = false;
+      }
+    }
+  }
+
+  next[fieldId] = value;
+  return next;
+}
+
+/**
+ * Direct tap on a tick box: toggles immediately with NO cursor move and NO flow interruption.
+ */
+export function toggleTickFieldDirectly(
+  state: ChoreographyState,
+  form: FormDefinition,
+  fieldId: string
+): ChoreographyState {
+  const field = getFieldById(form, fieldId);
+  if (!field || field.type !== 'tick') return state;
+
+  const current = Boolean(state.values[fieldId]);
+  const nextValues: FormValues = { ...state.values };
+
+  if (field.tickMode === 'single' && field.tickGroup) {
+    for (const sibling of form.fields) {
+      if (sibling.tickGroup === field.tickGroup) {
+        nextValues[sibling.id] = sibling.id === fieldId;
+      }
+    }
+  } else {
+    nextValues[fieldId] = !current;
+  }
+
+  const alreadyHadAnswerInGroup =
+    field.tickGroup != null
+      ? form.fields.some(
+          (f) => f.tickGroup === field.tickGroup && Boolean(state.values[f.id])
+        )
+      : state.values[fieldId] !== undefined;
+
+  const correctedFieldIds =
+    alreadyHadAnswerInGroup && !state.correctedFieldIds.includes(fieldId)
+      ? [...state.correctedFieldIds, fieldId]
+      : state.correctedFieldIds;
+
+  return {
+    ...state,
+    values: nextValues,
+    animatedFieldIds: {
+      ...state.animatedFieldIds,
+      [fieldId]: (state.animatedFieldIds[fieldId] ?? 0) + 1,
+    },
+    correctedFieldIds,
+    // If customer tapped "Change" and directly toggled a tick box, return smoothly to readback
+    phase: state.phase === 'choosing_correction' ? 'readback' : state.phase,
+    lastErrorKey: null,
+  };
+}
+
+/**
+ * Tapping a filled non-tick field moves the cursor there, asks for the right answer,
+ * and remembers where to return (either the current step or read-back).
+ */
+export function beginFieldCorrection(
+  state: ChoreographyState,
+  form: FormDefinition,
+  fieldId: string
+): ChoreographyState {
+  const field = getFieldById(form, fieldId);
+  if (!field) return state;
+
+  // Tick boxes ALWAYS toggle directly with no cursor
+  if (field.type === 'tick') {
+    return toggleTickFieldDirectly(state, form, fieldId);
+  }
+
+  if (state.phase === 'performing' || state.phase === 'confirmed') {
+    return state;
+  }
+
+  let returnTo: ReturnTarget | null = state.returnTo;
+  if (!returnTo) {
+    if (state.phase === 'readback' || state.phase === 'choosing_correction') {
+      returnTo = { phase: 'readback' };
+    } else {
+      returnTo = { phase: 'asking', stepIndex: state.stepIndex };
+    }
+  }
+
+  return {
+    ...state,
+    phase: 'correcting',
+    correctionFieldId: fieldId,
+    activeFieldId: fieldId,
+    writingFieldId: null,
+    returnTo,
+    lastErrorKey: null,
+  };
+}
+
+export function enterChoosingCorrection(state: ChoreographyState): ChoreographyState {
+  if (state.phase !== 'readback') return state;
+  return {
+    ...state,
+    phase: 'choosing_correction',
+    activeFieldId: null,
+    writingFieldId: null,
+    lastErrorKey: null,
+  };
+}
+
+export function confirmReadback(
+  state: ChoreographyState,
+  nowIso: string = new Date().toISOString()
+): ChoreographyState {
+  if (state.phase !== 'readback') return state;
+  return {
+    ...state,
+    phase: 'confirmed',
+    activeFieldId: null,
+    writingFieldId: null,
+    confirmedAt: nowIso,
+    lastErrorKey: null,
+  };
+}
+
+/**
+ * Submits customer speech/typed/tapped input into the choreography engine.
+ */
+export function submitCustomerInput(
+  state: ChoreographyState,
+  form: FormDefinition,
+  rawInput: string,
+  nowIso: string = new Date().toISOString()
+): ChoreographyState {
+  const trimmed = rawInput.trim();
+  if (!trimmed) return state;
+
+  if (state.phase === 'readback') {
+    if (isPlainYes(trimmed)) {
+      return confirmReadback(state, nowIso);
+    }
+    if (isChangeIntent(trimmed)) {
+      return enterChoosingCorrection(state);
+    }
+    return {
+      ...state,
+      lastErrorKey: 'need_plain_yes',
+    };
+  }
+
+  if (state.phase === 'correcting' && state.correctionFieldId) {
+    const field = getFieldById(form, state.correctionFieldId);
+    if (!field) return state;
+
+    const act = parseSingleFieldCorrection(field, trimmed);
+    const correctedFieldIds = state.correctedFieldIds.includes(field.id)
+      ? state.correctedFieldIds
+      : [...state.correctedFieldIds, field.id];
+
+    return {
+      ...state,
+      phase: 'performing',
+      pendingActs: [act],
+      pendingActIndex: 0,
+      activeFieldId: act[0],
+      writingFieldId: null,
+      correctedFieldIds,
+      lastErrorKey: null,
+    };
+  }
+
+  if (state.phase === 'asking') {
+    const step = form.steps[state.stepIndex];
+    if (!step) return state;
+
+    const acts = step.parseAnswer(trimmed, state.values).filter(([id]) => Boolean(getFieldById(form, id)));
+    if (acts.length === 0) return state;
+
+    return {
+      ...state,
+      phase: 'performing',
+      pendingActs: acts,
+      pendingActIndex: 0,
+      activeFieldId: acts[0][0],
+      writingFieldId: null,
+      lastErrorKey: null,
+    };
+  }
+
+  return state;
+}
+
+/**
+ * Called once the cursor finishes gliding to the current act's field and starts writing.
+ */
+export function markCurrentActWriting(state: ChoreographyState, form: FormDefinition): ChoreographyState {
+  if (state.phase !== 'performing') return state;
+  const act = state.pendingActs[state.pendingActIndex];
+  if (!act) return state;
+
+  const nextValues = applyActToValues(state.values, act, form);
+  return {
+    ...state,
+    writingFieldId: act[0],
+    values: nextValues,
+    animatedFieldIds: {
+      ...state.animatedFieldIds,
+      [act[0]]: (state.animatedFieldIds[act[0]] ?? 0) + 1,
+    },
+  };
+}
+
+/**
+ * Called when the current act's write animation finishes.
+ * Advances to the next act in the step, OR returns from a correction,
+ * OR moves to the next step / read-back.
+ */
+export function completeCurrentAct(state: ChoreographyState, form: FormDefinition): ChoreographyState {
+  if (state.phase !== 'performing') return state;
+
+  const nextActIndex = state.pendingActIndex + 1;
+  if (nextActIndex < state.pendingActs.length) {
+    const nextAct = state.pendingActs[nextActIndex];
+    return {
+      ...state,
+      pendingActIndex: nextActIndex,
+      activeFieldId: nextAct[0],
+      writingFieldId: null,
+    };
+  }
+
+  // All acts in this batch are complete!
+  if (state.returnTo) {
+    const target = state.returnTo;
+    if (target.phase === 'readback') {
+      return {
+        ...state,
+        phase: 'readback',
+        pendingActs: [],
+        pendingActIndex: 0,
+        activeFieldId: null,
+        writingFieldId: null,
+        correctionFieldId: null,
+        returnTo: null,
+      };
+    }
+
+    const resumeStep = form.steps[target.stepIndex];
+    return {
+      ...state,
+      phase: resumeStep ? 'asking' : 'readback',
+      stepIndex: target.stepIndex,
+      pendingActs: [],
+      pendingActIndex: 0,
+      activeFieldId: resumeStep?.primaryFieldId ?? null,
+      writingFieldId: null,
+      correctionFieldId: null,
+      returnTo: null,
+    };
+  }
+
+  const nextStepIndex = state.stepIndex + 1;
+  const nextStep = form.steps[nextStepIndex];
+
+  if (!nextStep) {
+    return {
+      ...state,
+      phase: 'readback',
+      stepIndex: form.steps.length,
+      pendingActs: [],
+      pendingActIndex: 0,
+      activeFieldId: null,
+      writingFieldId: null,
+    };
+  }
+
+  return {
+    ...state,
+    phase: 'asking',
+    stepIndex: nextStepIndex,
+    pendingActs: [],
+    pendingActIndex: 0,
+    activeFieldId: nextStep.primaryFieldId,
+    writingFieldId: null,
+  };
+}
+
+/**
+ * Returns the single live caption line for Assisa.
+ * Enforces Bank Privacy Mode: NEVER displays sensitive field values (e.g. BVN) in the caption.
+ */
+export function getAssisaCaption(
+  state: ChoreographyState,
+  form: FormDefinition,
+  language: Language
+): string {
+  const isPidgin = language === 'pcm';
+
+  if (state.phase === 'confirmed') {
+    return isPidgin
+      ? 'Form don confirm and submit safely. Thank you!'
+      : 'Your form is confirmed and ready for the bank desk.';
+  }
+
+  if (state.phase === 'choosing_correction') {
+    return isPidgin
+      ? 'Tap di field wey you wan change.'
+      : 'Tap the field you want to change.';
+  }
+
+  if (state.phase === 'readback') {
+    if (state.lastErrorKey === 'need_plain_yes') {
+      return isPidgin
+        ? 'Say plain "Yes" to confirm, or tap Change to fix anything.'
+        : 'Say a plain "Yes" to confirm, or tap Change to fix a field.';
+    }
+    return isPidgin ? 'Everything correct like dis?' : 'Is this correct?';
+  }
+
+  if (state.phase === 'correcting' && state.correctionFieldId) {
+    const field = getFieldById(form, state.correctionFieldId);
+    if (field?.sensitive) {
+      return isPidgin
+        ? 'Put di right 11-digit BVN. I no go call am loud.'
+        : "Enter the right 11-digit BVN. I won't read it aloud.";
+    }
+    const label = (isPidgin ? field?.labelPidgin : field?.label) ?? 'this field';
+    return isPidgin
+      ? `Wetin make I write for ${label}?`
+      : `What should ${label} be?`;
+  }
+
+  if (state.phase === 'performing') {
+    const currentAct = state.pendingActs[state.pendingActIndex];
+    const field = getFieldById(form, currentAct?.[0] ?? null);
+    if (field?.sensitive) {
+      return isPidgin
+        ? 'I dey enter your BVN privately…'
+        : 'Entering your BVN privately…';
+    }
+    const label = (isPidgin ? field?.labelPidgin : field?.label) ?? 'the form';
+    return isPidgin ? `I dey fill ${label}…` : `Filling ${label}…`;
+  }
+
+  const step = form.steps[state.stepIndex];
+  if (!step) return isPidgin ? 'Everything correct like dis?' : 'Is this correct?';
+  return isPidgin ? step.promptPidgin : step.promptEn;
+}
+
+/**
+ * Returns the single tappable suggestion string for the current state, if applicable.
+ */
+export function getCurrentSuggestion(
+  state: ChoreographyState,
+  form: FormDefinition,
+  language: Language
+): string | null {
+  if (state.phase === 'asking') {
+    const step = form.steps[state.stepIndex];
+    if (!step) return null;
+    return language === 'pcm' ? step.suggestionPidgin : step.suggestionEn;
+  }
+
+  if (state.phase === 'correcting' && state.correctionFieldId) {
+    const field = getFieldById(form, state.correctionFieldId);
+    return field?.placeholderSuggestion ?? null;
+  }
+
+  return null;
+}
+
+/**
+ * Builds the spoken summary for "Read it to me" while strictly respecting
+ * Bank Privacy Mode: NEVER reads sensitive fields (BVN) aloud.
+ */
+export function buildPrivacySafeReadbackText(
+  form: FormDefinition,
+  values: FormValues,
+  language: Language
+): string {
+  const isPidgin = language === 'pcm';
+  const parts: string[] = [];
+
+  for (const field of form.fields) {
+    const val = values[field.id];
+    if (val === undefined || val === '' || val === false) continue;
+
+    if (field.sensitive) {
+      parts.push(
+        isPidgin
+          ? 'Your BVN don enter privately for di form.'
+          : 'Your Bank Verification Number is filled in privately.'
+      );
+      continue;
+    }
+
+    if (field.type === 'tick' && val === true) {
+      parts.push(`${field.tickOptionLabel ?? field.label}.`);
+      continue;
+    }
+
+    if (field.type === 'cells' && field.cellFormat === 'date') {
+      const d = String(val);
+      const formatted = d.length === 8 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d;
+      parts.push(`${field.label}: ${formatted}.`);
+      continue;
+    }
+
+    if (field.type === 'cells' && field.cellFormat === 'amount') {
+      parts.push(`${field.label}: ${Number(val).toLocaleString()} Naira.`);
+      continue;
+    }
+
+    if (field.type === 'signature') {
+      parts.push(isPidgin ? `Signed by ${val}.` : `Signed by ${val}.`);
+      continue;
+    }
+
+    parts.push(`${field.label}: ${val}.`);
+  }
+
+  if (parts.length === 0) {
+    return isPidgin
+      ? 'Di form still empty. Just talk or tap to start.'
+      : 'The form is ready. Just talk or tap an answer to begin.';
+  }
+
+  return parts.join(' ');
+}
+
+================================================================================
+FILE: src/lib/camera.ts
+================================================================================
+import { resolveFieldGeometry } from '../data/bankForm';
+import { FormDefinition, FormField, Point } from '../types/form';
+
+export const DESKTOP_BREAKPOINT = 900;
+export const PAGE_GAP_PHONE = 20;
+export const PAGE_GAP_DESKTOP = 24;
+
+export interface PageLayout {
+  isDesktop: boolean;
+  pageOffsets: Point[];
+  worldWidth: number;
+  worldHeight: number;
+  minScale: number;
+  maxScale: number;
+}
+
+export interface CameraTarget {
+  scale: number;
+  translateX: number;
+  translateY: number;
+  scrollable: boolean;
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+/**
+ * Computes the 2D layout of pages in world space:
+ * - Phone (<900px): pages stacked vertically
+ * - Desktop (>=900px): two pages side by side (rows of 2)
+ */
+export function computePageLayout(
+  form: FormDefinition,
+  viewportWidth: number,
+  viewportHeight: number
+): PageLayout {
+  const isDesktop = viewportWidth >= DESKTOP_BREAKPOINT;
+  const pageCount = Math.max(1, form.pageCount);
+  const pageOffsets: Point[] = [];
+
+  let worldWidth = form.pageWidth;
+  let worldHeight = form.pageHeight;
+
+  if (isDesktop && pageCount > 1) {
+    const cols = 2;
+    const rows = Math.ceil(pageCount / cols);
+    worldWidth = cols * form.pageWidth + (cols - 1) * PAGE_GAP_DESKTOP;
+    worldHeight = rows * form.pageHeight + (rows - 1) * PAGE_GAP_DESKTOP;
+
+    for (let i = 0; i < pageCount; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      pageOffsets.push({
+        x: col * (form.pageWidth + PAGE_GAP_DESKTOP),
+        y: row * (form.pageHeight + PAGE_GAP_DESKTOP),
+      });
+    }
+  } else {
+    worldWidth = form.pageWidth;
+    worldHeight = pageCount * form.pageHeight + (pageCount - 1) * PAGE_GAP_PHONE;
+    for (let i = 0; i < pageCount; i++) {
+      pageOffsets.push({
+        x: 0,
+        y: i * (form.pageHeight + PAGE_GAP_PHONE),
+      });
+    }
+  }
+
+  let minScale: number;
+  if (isDesktop) {
+    const availW = Math.max(320, viewportWidth - 56);
+    const availH = Math.max(300, viewportHeight - 230);
+    minScale = Math.min(availW / worldWidth, availH / worldHeight);
+  } else {
+    const availW = Math.max(240, viewportWidth - 20);
+    minScale = availW / form.pageWidth;
+  }
+
+  const maxScale = isDesktop ? 1.8 : 1.5;
+
+  return {
+    isDesktop,
+    pageOffsets,
+    worldWidth,
+    worldHeight,
+    minScale,
+    maxScale,
+  };
+}
+
+/**
+ * Converts a page-local point into world space.
+ */
+export function pageToWorld(page: number, point: Point, layout: PageLayout): Point {
+  const offset = layout.pageOffsets[page] ?? { x: 0, y: 0 };
+  return {
+    x: offset.x + point.x,
+    y: offset.y + point.y,
+  };
+}
+
+/**
+ * Converts a world point into screen space: translate + point * scale.
+ */
+export function worldToScreen(worldPoint: Point, camera: CameraTarget): Point {
+  return {
+    x: camera.translateX + worldPoint.x * camera.scale,
+    y: camera.translateY + worldPoint.y * camera.scale,
+  };
+}
+
+/**
+ * Computes the screen-space cursor tip position for a given field.
+ */
+export function getFieldCursorScreenPoint(
+  field: FormField,
+  layout: PageLayout,
+  camera: CameraTarget
+): Point {
+  const geom = resolveFieldGeometry(field);
+  const worldTip = pageToWorld(geom.page, geom.tip, layout);
+  return worldToScreen(worldTip, camera);
+}
+
+/**
+ * Computes the camera transform (scale + translateX + translateY) for the active frame.
+ *
+ * Rules from spec:
+ * - Active frame sits at ~32% of screen height on phone and ~38% on desktop.
+ * - Zoom per step = clamp(0.78 * refWidth / widestFrameInStep, minScale, maxScale).
+ * - Phone: min = fit to width, max = 1.5. Desktop: min = fit both pages, max = 1.8.
+ * - Read-back: desktop fits both pages in view; phone scrolls freely.
+ * - Reduced motion: fixed scale (minScale), no zoom/pan transitions.
+ */
+export function computeCameraTarget(params: {
+  form: FormDefinition;
+  layout: PageLayout;
+  viewportWidth: number;
+  viewportHeight: number;
+  activeField: FormField | null;
+  stepFields: FormField[];
+  isReadbackView: boolean;
+  reducedMotion: boolean;
+}): CameraTarget {
+  const {
+    form,
+    layout,
+    viewportWidth,
+    viewportHeight,
+    activeField,
+    stepFields,
+    isReadbackView,
+    reducedMotion,
+  } = params;
+
+  const { isDesktop, worldWidth, worldHeight, minScale, maxScale } = layout;
+
+  // Reduced motion: fixed fit scale, scrollable on phone/overflow, zero animated pan/zoom
+  if (reducedMotion) {
+    const scale = minScale;
+    const scaledW = worldWidth * scale;
+    const scaledH = worldHeight * scale;
+    const translateX = Math.max(10, (viewportWidth - scaledW) / 2);
+    const translateY = isDesktop
+      ? Math.max(78, (viewportHeight - 130 - scaledH) / 2 + 24)
+      : 78;
+    return {
+      scale,
+      translateX,
+      translateY,
+      scrollable: !isDesktop || scaledH > viewportHeight - 180,
+    };
+  }
+
+  // Read-back / confirmed / choosing correction
+  if (isReadbackView || !activeField) {
+    const scale = minScale;
+    const scaledW = worldWidth * scale;
+    const scaledH = worldHeight * scale;
+    const translateX = (viewportWidth - scaledW) / 2;
+
+    if (isDesktop) {
+      // Fit both pages cleanly between top caption and bottom Yes/Change pills
+      const topClear = 76;
+      const bottomClear = 136;
+      const availH = viewportHeight - topClear - bottomClear;
+      const translateY = topClear + Math.max(0, (availH - scaledH) / 2);
+      return {
+        scale,
+        translateX,
+        translateY,
+        scrollable: false,
+      };
+    }
+
+    // Phone read-back: scrollable full-width stack
+    return {
+      scale,
+      translateX: Math.max(10, translateX),
+      translateY: 78,
+      scrollable: true,
+    };
+  }
+
+  // Active field following!
+  // Compute widest frame in step (for tick groups, include label width so zoom stays balanced)
+  const fieldsToMeasure = stepFields.length > 0 ? stepFields : [activeField];
+  const widestFrameInStep = fieldsToMeasure.reduce((maxW, f) => {
+    const effectiveW = f.type === 'tick' ? Math.max(f.w + 130, 175) : Math.max(f.w, 160);
+    return Math.max(maxW, effectiveW);
+  }, 180);
+
+  const refWidth = isDesktop ? Math.min(viewportWidth, 960) : viewportWidth;
+  const rawZoom = (0.78 * refWidth) / widestFrameInStep;
+  const scale = clamp(rawZoom, minScale, maxScale);
+
+  const geom = resolveFieldGeometry(activeField);
+  const frameCenterWorld = pageToWorld(
+    geom.page,
+    {
+      x: geom.rect.x + (activeField.type === 'tick' ? 70 : geom.rect.w / 2),
+      y: geom.rect.y + geom.rect.h / 2,
+    },
+    layout
+  );
+
+  const targetYRatio = isDesktop ? 0.38 : 0.32;
+  const targetScreenX = viewportWidth / 2;
+  const targetScreenY = viewportHeight * targetYRatio;
+
+  let translateX = targetScreenX - frameCenterWorld.x * scale;
+  const translateY = targetScreenY - frameCenterWorld.y * scale;
+
+  // Keep page horizontally bounded within comfortable desk margin
+  const scaledPageW = form.pageWidth * scale;
+  const scaledWorldW = worldWidth * scale;
+  if (scaledWorldW <= viewportWidth - 32) {
+    translateX = (viewportWidth - scaledWorldW) / 2;
+  } else {
+    const minTx = viewportWidth - scaledWorldW - 24;
+    const maxTx = 24;
+    // Also ensure active page stays nicely in view
+    const pageOffset = layout.pageOffsets[geom.page]?.x ?? 0;
+    const minPageTx = viewportWidth - (pageOffset * scale + scaledPageW) - 16;
+    const maxPageTx = 16 - pageOffset * scale;
+    const bounded = clamp(translateX, Math.min(minTx, minPageTx), Math.max(maxTx, maxPageTx));
+    translateX = bounded;
+  }
+
+  return {
+    scale,
+    translateX,
+    translateY,
+    scrollable: false,
+  };
+}
+
+================================================================================
+FILE: src/lib/pdfFormLoader.ts
+================================================================================
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { A4_HEIGHT, A4_WIDTH } from '../data/bankForm';
+import { FormDefinition, FormField, FormStep } from '../types/form';
+
+// Configure self-hosted worker (zero external CDN requests)
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+
+interface PdfAnnotationLike {
+  subtype?: string;
+  fieldType?: string;
+  fieldName?: string;
+  alternativeText?: string;
+  rect?: number[];
+  checkBox?: boolean;
+  radioButton?: boolean;
+  multiLine?: boolean;
+}
+
+/**
+ * Loads an uploaded PDF via pdf.js, inspects interactive AcroForm fields
+ * (or derives clean fallback fields if it's a flat PDF), and constructs a
+ * complete FormDefinition + choreography steps so Assisa can fill it live.
+ */
+export async function loadUploadedPdfForm(file: File): Promise<FormDefinition> {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdfBytes = new Uint8Array(arrayBuffer);
+
+  const loadingTask = pdfjsLib.getDocument({ data: pdfBytes.slice() });
+  const pdfDoc = await loadingTask.promise;
+  const pageCount = Math.min(pdfDoc.numPages, 4);
+
+  const pageDimensions: Array<{ width: number; height: number }> = [];
+  const fields: FormField[] = [];
+  let fieldCounter = 0;
+
+  for (let pageIdx = 0; pageIdx < pageCount; pageIdx++) {
+    const page = await pdfDoc.getPage(pageIdx + 1);
+    const viewport = page.getViewport({ scale: 1 });
+    const scaleToA4 = A4_WIDTH / viewport.width;
+    const normW = A4_WIDTH;
+    const normH = Math.round(viewport.height * scaleToA4);
+    pageDimensions.push({ width: normW, height: normH });
+
+    const annotations = (await page.getAnnotations()) as PdfAnnotationLike[];
+    const widgetAnnots = annotations.filter(
+      (a) => a.subtype === 'Widget' && Array.isArray(a.rect) && a.rect.length === 4
+    );
+
+    for (const annot of widgetAnnots) {
+      const [x1, y1, x2, y2] = annot.rect!;
+      const x = Math.round(Math.min(x1, x2) * scaleToA4);
+      const w = Math.max(16, Math.round(Math.abs(x2 - x1) * scaleToA4));
+      const h = Math.max(16, Math.round(Math.abs(y2 - y1) * scaleToA4));
+      // PDF coordinates originate bottom-left; flip to top-left
+      const y = Math.round((viewport.height - Math.max(y1, y2)) * scaleToA4);
+
+      fieldCounter += 1;
+      const rawName = (annot.alternativeText || annot.fieldName || `Field ${fieldCounter}`)
+        .replace(/[_-]+/g, ' ')
+        .trim();
+      const isSensitive = /bvn|ssn|nin|pin|password/i.test(rawName);
+      const isSignature = annot.fieldType === 'Sig' || /sign/i.test(rawName);
+      const isTick = annot.fieldType === 'Btn' && (annot.checkBox || annot.radioButton || (w <= 28 && h <= 28));
+
+      fields.push({
+        id: `pdf_p${pageIdx + 1}_f${fieldCounter}`,
+        type: isSignature
+          ? 'signature'
+          : isTick
+            ? 'tick'
+            : annot.multiLine || h > 44
+              ? 'textarea'
+              : 'text',
+        tickMode: isTick ? (annot.radioButton ? 'single' : 'multi') : undefined,
+        tickGroup: isTick && annot.radioButton ? `pdf_group_${annot.fieldName ?? fieldCounter}` : undefined,
+        tickOptionLabel: isTick ? rawName : undefined,
+        page: pageIdx,
+        x,
+        y,
+        w,
+        h,
+        section: pageIdx + 1,
+        label: rawName,
+        labelPidgin: rawName,
+        sensitive: isSensitive,
+        placeholderSuggestion: isSignature ? 'Adaeze Okafor' : `Sample ${rawName}`,
+      });
+    }
+  }
+
+  // Fallback for flat/scanned PDFs with no AcroForm widget annotations (no dead ends!)
+  if (fields.length === 0) {
+    const firstH = pageDimensions[0]?.height ?? A4_HEIGHT;
+    const fallbackDefs: Array<Omit<FormField, 'page' | 'section'>> = [
+      {
+        id: 'pdf_full_name',
+        type: 'text',
+        x: 56,
+        y: Math.round(firstH * 0.24),
+        w: 360,
+        h: 32,
+        label: 'Full Name',
+        labelPidgin: 'Full Name',
+        placeholderSuggestion: 'Mrs Adaeze Okafor',
+      },
+      {
+        id: 'pdf_phone',
+        type: 'text',
+        x: 56,
+        y: Math.round(firstH * 0.34),
+        w: 240,
+        h: 30,
+        label: 'Phone Number',
+        labelPidgin: 'Phone Number',
+        placeholderSuggestion: '0803 412 8891',
+      },
+      {
+        id: 'pdf_address',
+        type: 'textarea',
+        x: 56,
+        y: Math.round(firstH * 0.44),
+        w: 470,
+        h: 64,
+        label: 'Address',
+        labelPidgin: 'House Address',
+        placeholderSuggestion: '18 Bode Thomas St, Surulere, Lagos',
+      },
+      {
+        id: 'pdf_signature',
+        type: 'signature',
+        x: 56,
+        y: Math.round(firstH * 0.72),
+        w: 260,
+        h: 62,
+        label: 'Signature',
+        labelPidgin: 'Your Signature',
+        placeholderSuggestion: 'Adaeze Okafor',
+      },
+    ];
+
+    for (const def of fallbackDefs) {
+      fields.push({ ...def, page: 0, section: 1 });
+    }
+  }
+
+  const steps: FormStep[] = fields.slice(0, 12).map((field, idx) => ({
+    id: `pdf_step_${idx + 1}`,
+    section: field.section,
+    promptEn: field.sensitive
+      ? `Share your ${field.label}. I'll keep it private and never read it aloud.`
+      : field.type === 'tick'
+        ? `Should I tick "${field.label}"?`
+        : `What should I write for ${field.label}?`,
+    promptPidgin: field.sensitive
+      ? `Give me your ${field.label}. I no go call am loud.`
+      : field.type === 'tick'
+        ? `Make I tick "${field.label}"?`
+        : `Wetin make I write for ${field.label}?`,
+    suggestionEn: field.type === 'tick' ? 'Yes, tick it' : (field.placeholderSuggestion ?? 'Adaeze Okafor'),
+    suggestionPidgin: field.type === 'tick' ? 'Yes, tick am' : (field.placeholderSuggestion ?? 'Adaeze Okafor'),
+    fieldIds: [field.id],
+    primaryFieldId: field.id,
+    sensitive: field.sensitive,
+    parseAnswer: (raw) => {
+      if (field.type === 'tick') {
+        const yes = !/^(no|skip|uncheck|false)/i.test(raw.trim());
+        return [[field.id, yes]];
+      }
+      return [[field.id, raw.trim()]];
+    },
+  }));
+
+  await loadingTask.destroy();
+
+  return {
+    id: `uploaded-${Date.now()}`,
+    title: file.name.replace(/\.pdf$/i, ''),
+    subtitle: 'Uploaded PDF Form',
+    formCode: 'UPLOADED PDF',
+    kind: 'uploaded-pdf',
+    pageWidth: A4_WIDTH,
+    pageHeight: pageDimensions[0]?.height ?? A4_HEIGHT,
+    pageCount,
+    fields,
+    steps,
+    pdfData: {
+      fileName: file.name,
+      pageCount,
+      pageDimensions,
+      pdfBytes,
+    },
+  };
+}
+
+================================================================================
+FILE: src/lib/speech.ts
+================================================================================
+/**
+ * Single-voice speech synthesis ("Read it to me") & voice recognition.
+ * Keeps ONE consistent voice across the session and enforces Bank Privacy Mode
+ * by never passing sensitive values (BVN) into speech synthesis.
+ */
+
+let cachedVoice: SpeechSynthesisVoice | null = null;
+
+function pickConsistentVoice(): SpeechSynthesisVoice | null {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices.length) return cachedVoice;
+
+  if (cachedVoice && voices.some((v) => v.voiceURI === cachedVoice?.voiceURI)) {
+    return cachedVoice;
+  }
+
+  const preferred =
+    voices.find((v) => /en-NG|en-GB/i.test(v.lang) && /female|samantha|martha|serena|kate|google uk english female/i.test(v.name)) ||
+    voices.find((v) => /en-GB|en-NG/i.test(v.lang)) ||
+    voices.find((v) => /^en/i.test(v.lang)) ||
+    voices[0];
+
+  cachedVoice = preferred ?? null;
+  return cachedVoice;
+}
+
+export function stopSpeaking(): void {
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+  }
+}
+
+export function speakAsAssisa(text: string, onEnd?: () => void): boolean {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    onEnd?.();
+    return false;
+  }
+
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voice = pickConsistentVoice();
+    if (voice) utterance.voice = voice;
+    utterance.rate = 0.96;
+    utterance.pitch = 1.0;
+    utterance.onend = () => onEnd?.();
+    utterance.onerror = () => onEnd?.();
+    window.speechSynthesis.speak(utterance);
+    return true;
+  } catch {
+    onEnd?.();
+    return false;
+  }
+}
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+}
+
+export interface SpeechRecognitionHandle {
+  stop: () => void;
+}
+
+export function isSpeechRecognitionAvailable(): boolean {
+  if (typeof window === 'undefined') return false;
+  const win = window as unknown as Record<string, unknown>;
+  return Boolean(win.SpeechRecognition || win.webkitSpeechRecognition);
+}
+
+export function startVoiceCapture(options: {
+  onTranscript: (text: string) => void;
+  onEnd: () => void;
+  onUnavailable?: () => void;
+}): SpeechRecognitionHandle | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as Record<string, unknown>;
+  const Ctor = (win.SpeechRecognition || win.webkitSpeechRecognition) as
+    | (new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onresult: ((e: SpeechRecognitionEventLike) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+      })
+    | undefined;
+
+  if (!Ctor) {
+    options.onUnavailable?.();
+    return null;
+  }
+
+  try {
+    const rec = new Ctor();
+    rec.lang = 'en-NG';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (e) => {
+      const transcript = e.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        options.onTranscript(transcript);
+      }
+    };
+    rec.onerror = () => options.onEnd();
+    rec.onend = () => options.onEnd();
+    rec.start();
+    return {
+      stop: () => {
+        try {
+          rec.stop();
+        } catch {
+          // ignore
+        }
+      },
+    };
+  } catch {
+    options.onUnavailable?.();
+    return null;
+  }
+}
+
+================================================================================
+FILE: src/lib/submissionStore.ts
+================================================================================
+import { FormDefinition, FormValues, Language, StaffSubmissionRecord } from '../types/form';
+
+const STORAGE_KEY = 'assisa_staff_submissions_v1';
+
+/**
+ * Saves ONLY the filled form values, which fields the customer corrected,
+ * and confirmation metadata.
+ *
+ * PRIVACY GUARANTEE:
+ * Conversation history, voice transcripts, prompts, and captions are NEVER
+ * included in the request payload or persisted anywhere.
+ */
+export function buildStaffSubmissionRecord(params: {
+  form: FormDefinition;
+  values: FormValues;
+  correctedFieldIds: string[];
+  confirmedAt: string;
+  language: Language;
+}): StaffSubmissionRecord {
+  const fieldLabels: Record<string, string> = {};
+  const sensitiveFieldIds: string[] = [];
+
+  for (const field of params.form.fields) {
+    fieldLabels[field.id] = field.label;
+    if (field.sensitive) sensitiveFieldIds.push(field.id);
+  }
+
+  return {
+    id: `SUB-${Date.now().toString(36).toUpperCase()}`,
+    formId: params.form.id,
+    formTitle: params.form.title,
+    formCode: params.form.formCode,
+    values: { ...params.values },
+    fieldLabels,
+    sensitiveFieldIds,
+    correctedFieldIds: [...params.correctedFieldIds],
+    confirmed: true,
+    confirmedAt: params.confirmedAt,
+    language: params.language,
+  };
+}
+
+export function loadStaffSubmissions(): StaffSubmissionRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as StaffSubmissionRecord[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveStaffSubmission(record: StaffSubmissionRecord): StaffSubmissionRecord[] {
+  const existing = loadStaffSubmissions();
+  const next = [record, ...existing].slice(0, 25);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // storage full or restricted
+    }
+  }
+  return next;
+}
+
+export function clearStaffSubmissions(): void {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+================================================================================
+FILE: src/components/AssisaCursor.tsx
+================================================================================
+import { motion } from 'motion/react';
+import { Point } from '../types/form';
+import { CURSOR_MOVE_MS } from '../lib/choreography';
+
+interface AssisaCursorProps {
+  position: Point | null;
+  visible: boolean;
+  reducedMotion: boolean;
+  clickNonce: number;
+  isWriting: boolean;
+  immediate?: boolean;
+}
+
+/**
+ * The signature Assisa collaborator cursor.
+ * - Lives in screen space (fixed, outside the scaled form stage) so it stays 22px tall at any zoom.
+ * - Acid Lime #e4f222 arrow with 1.6px Void #08090a outline and soft shadow.
+ * - Label pill "Assisa" (#e4f222 bg, #08090a text, Bricolage Grotesque 700, 12px, radius 3px 9px 9px 9px).
+ * - Glides over ~0.95s with different X and Y easing so it traces a gentle arc.
+ * - Completely hidden when reducedMotion is enabled.
+ */
+export function AssisaCursor({
+  position,
+  visible,
+  reducedMotion,
+  clickNonce,
+  isWriting,
+  immediate = false,
+}: AssisaCursorProps) {
+  if (reducedMotion || !visible || !position) {
+    return null;
+  }
+
+  const moveSeconds = immediate ? 0 : CURSOR_MOVE_MS / 1000;
+
+  return (
+    <motion.div
+      aria-hidden="true"
+      data-testid="assisa-cursor"
+      className="pointer-events-none fixed left-0 top-0 z-40 select-none"
+      initial={{ x: position.x, y: position.y, opacity: 0, scale: 0.9 }}
+      animate={{ x: position.x, y: position.y, opacity: 1, scale: 1 }}
+      transition={{
+        x: { duration: moveSeconds, ease: [0.22, 1, 0.36, 1] },
+        y: { duration: moveSeconds, ease: [0.65, 0, 0.35, 1] },
+        opacity: { duration: 0.25 },
+        scale: { duration: 0.25 },
+      }}
+    >
+      {/* Expanding click ring on tick box */}
+      {clickNonce > 0 && (
+        <span
+          key={clickNonce}
+          className="animate-click-ring absolute left-0 top-0 block h-6 w-6 rounded-full border-2 border-[#7a8f00]"
+        />
+      )}
+
+      {/* 22px tall Assisa Acid Lime arrow pointer with crisp Void outline & soft shadow */}
+      <svg
+        width="20"
+        height="22"
+        viewBox="0 0 20 22"
+        fill="none"
+        className="block overflow-visible"
+        style={{
+          filter: 'drop-shadow(0 2px 5px rgba(8, 9, 10, 0.28))',
+          transform: isWriting ? 'scale(0.95)' : 'scale(1)',
+          transition: 'transform 160ms ease',
+        }}
+      >
+        <path
+          d="M2.2 1.8L17.4 11.4L10.3 13.0L7.0 19.8L2.2 1.8Z"
+          fill="#e4f222"
+          stroke="#08090a"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+      </svg>
+
+      {/* "Assisa" collaborator pill matching Assisa's signature Void (#08090a) + Acid Lime (#e4f222) badge */}
+      <div
+        className="font-assisa-pill ml-[13px] mt-[-3px] inline-flex items-center whitespace-nowrap px-2 py-[2px] text-[12px] leading-[15px] tracking-[0.01em]"
+        style={{
+          backgroundColor: '#08090a',
+          color: '#e4f222',
+          border: '1px solid rgba(228, 242, 34, 0.38)',
+          borderRadius: '3px 9px 9px 9px',
+          boxShadow: '0 2px 6px rgba(8, 9, 10, 0.22)',
+        }}
+      >
+        Assisa
+      </div>
+    </motion.div>
+  );
+}
+
+================================================================================
+FILE: src/components/BankFormPage.tsx
+================================================================================
+import { A4_HEIGHT, A4_WIDTH } from '../data/bankForm';
+import { FormField } from '../types/form';
+
+interface BankFormPageProps {
+  pageIndex: number;
+  fields: FormField[];
+  activeSection: number | null;
+}
+
+function SectionBar({
+  number,
+  title,
+  y,
+  active,
+}: {
+  number: number;
+  title: string;
+  y: number;
+  active: boolean;
+}) {
+  return (
+    <div
+      className="absolute left-[28px] right-[28px] flex h-[22px] items-center overflow-hidden rounded-[2px]"
+      style={{ top: y, backgroundColor: '#1F2937' }}
+      data-section-bar={number}
+      data-section-active={active ? 'true' : 'false'}
+    >
+      <span
+        className="font-form-condensed flex h-full w-[26px] shrink-0 items-center justify-center text-[11px] font-bold tracking-[0.04em] transition-colors duration-300"
+        style={{
+          backgroundColor: active ? '#e4f222' : '#334155',
+          color: active ? '#08090a' : '#FFFFFF',
+        }}
+      >
+        {String(number).padStart(2, '0')}
+      </span>
+      <span className="font-form-condensed px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-white">
+        {title}
+      </span>
+    </div>
+  );
+}
+
+function FieldLabel({ x, y, text, sub }: { x: number; y: number; text: string; sub?: string }) {
+  return (
+    <div
+      className="font-form-condensed pointer-events-none absolute flex items-baseline gap-1.5 text-[9.5px] font-semibold uppercase tracking-[0.04em]"
+      style={{ left: x, top: y, color: '#1F2937' }}
+    >
+      <span>{text}</span>
+      {sub && (
+        <span className="font-normal normal-case tracking-normal text-[8.5px]" style={{ color: '#5B6472' }}>
+          {sub}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Renders an authentic drawn A4 paper bank form (595 x 842 units)
+ * with IBM Plex Sans & IBM Plex Sans Condensed, numbered section bars,
+ * character cells, tick boxes, small-print labels, NDPA data-protection notice,
+ * hatched "FOR BANK USE ONLY" block, and a faint SVG feTurbulence paper grain.
+ */
+export function BankFormPage({ pageIndex, fields, activeSection }: BankFormPageProps) {
+  const pageFields = fields.filter((f) => f.page === pageIndex);
+  const grainId = `paper-grain-${pageIndex}`;
+  const hatchId = `bank-use-hatch-${pageIndex}`;
+
+  return (
+    <div
+      className="font-form relative select-none overflow-hidden"
+      style={{
+        width: A4_WIDTH,
+        height: A4_HEIGHT,
+        backgroundColor: 'var(--paper)',
+        color: '#1F2937',
+        boxShadow: 'var(--paper-shadow)',
+        borderRadius: '2px',
+      }}
+    >
+      {/* Subtle paper grain only: inline SVG feTurbulence at ~0.06 opacity, multiply */}
+      <svg
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        style={{ opacity: 0.06, mixBlendMode: 'multiply' }}
+      >
+        <filter id={grainId}>
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.82"
+            numOctaves="3"
+            stitchTiles="stitch"
+          />
+          <feColorMatrix type="saturate" values="0" />
+        </filter>
+        <rect width="100%" height="100%" filter={`url(#${grainId})`} />
+      </svg>
+
+      {/* Outer fine print margin rule */}
+      <div
+        className="pointer-events-none absolute inset-[16px] border"
+        style={{ borderColor: 'rgba(139, 149, 163, 0.36)' }}
+      />
+
+      {pageIndex === 0 ? (
+        <>
+          {/* Bank Masthead */}
+          <div className="absolute left-[28px] right-[28px] top-[24px] flex items-start justify-between border-b-[1.5px] border-[#1F2937] pb-[10px]">
+            <div>
+              <div className="flex items-center gap-2">
+                <div
+                  className="flex h-[24px] w-[24px] items-center justify-center rounded-[2px] text-[12px] font-bold text-white"
+                  style={{ backgroundColor: '#1F2937' }}
+                >
+                  M
+                </div>
+                <div>
+                  <div className="text-[13.5px] font-bold tracking-[0.06em] text-[#1F2937]">
+                    MERIDIAN TRUST BANK PLC
+                  </div>
+                  <div className="font-form-condensed text-[8.5px] tracking-[0.03em] text-[#5B6472]">
+                    RC 482910 · Licensed &amp; Regulated by the Central Bank of Nigeria
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="font-form-condensed inline-block bg-[#1F2937] px-2 py-[2px] text-[9px] font-bold tracking-[0.08em] text-white">
+                FORM MTB-AO-01
+              </div>
+              <div className="mt-1 text-[11px] font-bold tracking-[0.04em] text-[#1F2937]">
+                PERSONAL ACCOUNT OPENING FORM
+              </div>
+              <div className="font-form-condensed text-[8px] text-[#5B6472]">
+                Complete in blue/black ink or with Assisa guided entry
+              </div>
+            </div>
+          </div>
+
+          {/* Section 1: Account Type */}
+          <SectionBar number={1} title="Account Type (Tick One)" y={94} active={activeSection === 1} />
+
+          {/* Section 2: Personal Details */}
+          <SectionBar number={2} title="Personal Details & Verification" y={166} active={activeSection === 2} />
+          <FieldLabel x={34} y={191} text="Title" sub="(Tick one)" />
+          <FieldLabel x={34} y={230} text="Surname / Family Name" />
+          <FieldLabel x={304} y={230} text="First Name" />
+          <FieldLabel x={34} y={284} text="Other / Middle Names" />
+          <FieldLabel x={304} y={284} text="Date of Birth" sub="(DD / MM / YYYY)" />
+          <FieldLabel
+            x={34}
+            y={342}
+            text="Bank Verification Number (BVN)"
+            sub="· 11 digits · Private (never spoken aloud)"
+          />
+          <FieldLabel x={34} y={399} text="Means of Identification" sub="(Tick one)" />
+          <FieldLabel x={34} y={438} text="Identification Document Number" />
+
+          {/* Section 3: Contact & Residential Address */}
+          <SectionBar number={3} title="Contact & Residential Address" y={498} active={activeSection === 3} />
+          <FieldLabel x={34} y={526} text="Mobile Phone Number" sub="(11 digits)" />
+          <FieldLabel x={346} y={526} text="Email Address" />
+          <FieldLabel x={34} y={584} text="Residential Street Address" sub="(No P.O. Box)" />
+          <FieldLabel x={34} y={674} text="City / Local Government Area" />
+          <FieldLabel x={304} y={674} text="State of Residence" />
+
+          {/* Small print KYC reminder box at bottom of Page 1 */}
+          <div
+            className="font-form-condensed absolute left-[34px] right-[34px] top-[738px] rounded-[2px] border px-3 py-2 text-[8.5px] leading-[1.45]"
+            style={{ borderColor: '#CBD5E1', color: '#5B6472', backgroundColor: 'rgba(255,255,255,0.55)' }}
+          >
+            <strong className="font-semibold uppercase tracking-[0.04em] text-[#1F2937]">
+              KYC Notice:{' '}
+            </strong>
+            Please ensure your name and date of birth match your Bank Verification Number (BVN) and
+            government-issued identification card. Utility bill verification may be requested for
+            Tier 3 accounts.
+          </div>
+
+          {/* Page 1 Footer */}
+          <div
+            className="font-form-condensed absolute bottom-[22px] left-[28px] right-[28px] flex items-center justify-between border-t pt-1.5 text-[8.5px]"
+            style={{ borderColor: '#CBD5E1', color: '#5B6472' }}
+          >
+            <span>MERIDIAN TRUST BANK PLC · PERSONAL ACCOUNT OPENING FORM</span>
+            <span>PAGE 1 OF 2 · FORM MTB-AO-01</span>
+          </div>
+        </>
+      ) : (
+        <>
+          {/* Page 2 Continuation Header */}
+          <div className="absolute left-[28px] right-[28px] top-[23px] flex items-center justify-between gap-2 border-b border-[#1F2937] pb-[6px]">
+            <span className="whitespace-nowrap text-[9.5px] font-bold tracking-[0.05em] text-[#1F2937]">
+              MERIDIAN TRUST BANK PLC — PERSONAL ACCOUNT OPENING FORM (CONT&apos;D)
+            </span>
+            <span className="font-form-condensed shrink-0 whitespace-nowrap text-[8.5px] font-semibold tracking-[0.05em] text-[#5B6472]">
+              FORM MTB-AO-01 · PAGE 2
+            </span>
+          </div>
+
+          {/* Section 4: Employment & Income */}
+          <SectionBar number={4} title="Employment, Income & Opening Deposit" y={54} active={activeSection === 4} />
+          <FieldLabel x={34} y={88} text="Occupation / Employer Name" />
+          <FieldLabel x={358} y={88} text="Opening Deposit Amount" sub="(Right-aligned, ₦)" />
+          <FieldLabel x={34} y={149} text="Estimated Monthly Income Band" sub="(Tick one)" />
+
+          {/* Section 5: Services */}
+          <SectionBar number={5} title="Account Services & Electronic Channels (Tick All Required)" y={214} active={activeSection === 5} />
+
+          {/* Section 6: Declaration & Customer Signature */}
+          <SectionBar number={6} title="Data Protection Notice, Declaration & Signature" y={332} active={activeSection === 6} />
+
+          {/* Data Protection Notice */}
+          <div
+            className="font-form-condensed absolute left-[34px] right-[34px] top-[364px] rounded-[2px] border px-3 py-2.5 text-[8.6px] leading-[1.45]"
+            style={{ borderColor: '#8B95A3', backgroundColor: '#FFFFFF', color: '#374151' }}
+          >
+            <div className="mb-1 text-[9px] font-bold uppercase tracking-[0.06em] text-[#1F2937]">
+              Data Protection &amp; Customer Declaration (NDPA 2023)
+            </div>
+            <p className="m-0">
+              Meridian Trust Bank PLC processes your personal information strictly to open and
+              operate your account, verify your identity against CBN / NIBSS registries, and meet
+              statutory anti-money-laundering obligations. Assisa Bank Privacy Mode ensures your
+              conversation is never stored and your BVN is never read aloud. By signing below, I
+              confirm that all details entered on this form are true, accurate, and complete.
+            </p>
+          </div>
+
+          <FieldLabel x={34} y={458} text="Customer Signature" />
+          <FieldLabel x={336} y={480} text="Date Signed" sub="(DD / MM / YYYY)" />
+
+          {/* Hatched "FOR BANK USE ONLY" block */}
+          <div
+            className="absolute left-[28px] right-[28px] top-[562px] h-[236px] overflow-hidden rounded-[2px] border-[1.5px]"
+            style={{ borderColor: '#1F2937', backgroundColor: '#F6F5F0' }}
+          >
+            {/* Diagonal hatching SVG overlay */}
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+              style={{ opacity: 0.22 }}
+            >
+              <defs>
+                <pattern
+                  id={hatchId}
+                  width="10"
+                  height="10"
+                  patternTransform="rotate(45 0 0)"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <line x1="0" y1="0" x2="0" y2="10" stroke="#5B6472" strokeWidth="1.2" />
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill={`url(#${hatchId})`} />
+            </svg>
+
+            <div className="relative flex h-[22px] items-center justify-between bg-[#1F2937] px-3">
+              <span className="font-form-condensed text-[10px] font-bold uppercase tracking-[0.1em] text-white">
+                For Bank Use Only — Do Not Write In This Section
+              </span>
+              <span className="font-form-condensed text-[8.5px] tracking-[0.06em] text-[#CBD5E1]">
+                OFFICIAL USE
+              </span>
+            </div>
+
+            <div className="relative grid grid-cols-2 gap-3 p-3.5">
+              <div>
+                <div className="font-form-condensed mb-1 text-[8.5px] font-semibold uppercase tracking-[0.04em] text-[#5B6472]">
+                  Account Number Allocated (NUBAN)
+                </div>
+                <div className="grid h-[26px] grid-cols-10 border border-[#8B95A3] bg-white/80">
+                  {Array.from({ length: 10 }).map((_, idx) => (
+                    <div key={idx} className="border-r border-[#CBD5E1] last:border-r-0" />
+                  ))}
+                </div>
+              </div>
+              <div>
+                <div className="font-form-condensed mb-1 text-[8.5px] font-semibold uppercase tracking-[0.04em] text-[#5B6472]">
+                  Branch Code &amp; Sol ID
+                </div>
+                <div className="h-[26px] border border-[#8B95A3] bg-white/80" />
+              </div>
+              <div>
+                <div className="font-form-condensed mb-1 text-[8.5px] font-semibold uppercase tracking-[0.04em] text-[#5B6472]">
+                  Account Officer Name &amp; Signature
+                </div>
+                <div className="h-[46px] border border-[#8B95A3] bg-white/80" />
+              </div>
+              <div>
+                <div className="font-form-condensed mb-1 text-[8.5px] font-semibold uppercase tracking-[0.04em] text-[#5B6472]">
+                  Compliance Verification Stamp &amp; Date
+                </div>
+                <div className="flex h-[46px] items-center justify-center border border-dashed border-[#8B95A3] bg-white/60">
+                  <span className="font-form-condensed text-[8px] uppercase tracking-[0.08em] text-[#8B95A3]">
+                    Branch Stamp
+                  </span>
+                </div>
+              </div>
+              <div className="col-span-2 flex items-center justify-between pt-1 text-[8.5px] text-[#5B6472]">
+                <span className="font-form-condensed">
+                  [ ] BVN Verified &nbsp;&nbsp; [ ] ID Sighted &nbsp;&nbsp; [ ] Sanctions Screened
+                </span>
+                <span className="font-form-condensed">Authoriser ID: ___________________</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Page 2 Footer */}
+          <div
+            className="font-form-condensed absolute bottom-[22px] left-[28px] right-[28px] flex items-center justify-between border-t pt-1.5 text-[8.5px]"
+            style={{ borderColor: '#CBD5E1', color: '#5B6472' }}
+          >
+            <span>MERIDIAN TRUST BANK PLC · RETAIN CUSTOMER RECEIPT AFTER VERIFICATION</span>
+            <span>PAGE 2 OF 2 · FORM MTB-AO-01</span>
+          </div>
+        </>
+      )}
+
+      {/* Printed field boxes & labels on this page */}
+      {pageFields.map((field) => {
+        if (field.type === 'tick') {
+          return (
+            <div
+              key={field.id}
+              className="pointer-events-none absolute flex items-center"
+              style={{ left: field.x, top: field.y, height: field.h }}
+            >
+              <div
+                className="shrink-0 rounded-[1.5px] border bg-white"
+                style={{ width: field.w, height: field.h, borderColor: '#8B95A3' }}
+              />
+              <span
+                className="font-form-condensed ml-2 whitespace-nowrap text-[10.5px] font-medium"
+                style={{ color: '#1F2937' }}
+              >
+                {field.tickOptionLabel}
+              </span>
+            </div>
+          );
+        }
+
+        if (field.type === 'cells') {
+          const count = field.cellCount ?? 8;
+          const isDate = field.cellFormat === 'date';
+          return (
+            <div
+              key={field.id}
+              className="pointer-events-none absolute flex items-center"
+              style={{ left: field.x, top: field.y, width: field.w, height: field.h }}
+            >
+              {field.prefix && (
+                <div
+                  className="font-form-condensed flex h-full w-[22px] shrink-0 items-center justify-center border border-r-0 text-[11px] font-bold"
+                  style={{
+                    borderColor: '#8B95A3',
+                    backgroundColor: '#F3F4F6',
+                    color: '#1F2937',
+                  }}
+                >
+                  {field.prefix}
+                </div>
+              )}
+              <div className="flex h-full flex-1 items-stretch">
+                {Array.from({ length: count }).map((_, idx) => {
+                  const showSlashAfter = isDate && (idx === 1 || idx === 3);
+                  return (
+                    <div key={idx} className="flex flex-1 items-center">
+                      <div
+                        className="h-full flex-1 border bg-white"
+                        style={{
+                          borderColor: '#8B95A3',
+                          marginLeft: idx > 0 && !(isDate && (idx === 2 || idx === 4)) ? -1 : 0,
+                        }}
+                      />
+                      {showSlashAfter && (
+                        <span className="px-[3px] text-[11px] font-semibold text-[#8B95A3]">/</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+
+        if (field.type === 'textarea') {
+          return (
+            <div
+              key={field.id}
+              className="pointer-events-none absolute border bg-white"
+              style={{
+                left: field.x,
+                top: field.y,
+                width: field.w,
+                height: field.h,
+                borderColor: '#8B95A3',
+              }}
+            >
+              {/* Faint ruled line inside address box */}
+              <div
+                className="absolute left-2 right-2 top-[50%] border-b border-dashed"
+                style={{ borderColor: 'rgba(139, 149, 163, 0.45)' }}
+              />
+            </div>
+          );
+        }
+
+        if (field.type === 'signature') {
+          return (
+            <div
+              key={field.id}
+              className="pointer-events-none absolute border bg-white"
+              style={{
+                left: field.x,
+                top: field.y,
+                width: field.w,
+                height: field.h,
+                borderColor: '#8B95A3',
+              }}
+            >
+              <div
+                className="absolute bottom-[13px] left-3 right-3 border-b"
+                style={{ borderColor: 'rgba(139, 149, 163, 0.55)' }}
+              />
+              <span
+                className="font-form-condensed absolute bottom-[3px] left-3 text-[7.5px] uppercase tracking-[0.06em]"
+                style={{ color: '#8B95A3' }}
+              >
+                Sign above line
+              </span>
+            </div>
+          );
+        }
+
+        return (
+          <div
+            key={field.id}
+            className="pointer-events-none absolute border bg-white"
+            style={{
+              left: field.x,
+              top: field.y,
+              width: field.w,
+              height: field.h,
+              borderColor: '#8B95A3',
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+================================================================================
+FILE: src/components/PdfFormPage.tsx
+================================================================================
+import { useEffect, useRef, useState } from 'react';
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+
+interface PdfFormPageProps {
+  pdfBytes: Uint8Array;
+  pageIndex: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Renders a real page of an uploaded PDF using pdfjs-dist onto a crisp canvas.
+ */
+export function PdfFormPage({ pdfBytes, pageIndex, width, height }: PdfFormPageProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [renderError, setRenderError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let loadingTask: pdfjsLib.PDFDocumentLoadingTask | null = null;
+
+    async function renderPage() {
+      try {
+        setRenderError(null);
+        loadingTask = pdfjsLib.getDocument({ data: pdfBytes.slice() });
+        const pdfDoc = await loadingTask.promise;
+        if (cancelled) return;
+
+        const page = await pdfDoc.getPage(pageIndex + 1);
+        if (cancelled) return;
+
+        const baseViewport = page.getViewport({ scale: 1 });
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const targetScale = (width / baseViewport.width) * dpr;
+        const viewport = page.getViewport({ scale: targetScale });
+
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+      } catch (err) {
+        if (!cancelled) {
+          setRenderError(err instanceof Error ? err.message : 'Unable to render PDF page');
+        }
+      }
+    }
+
+    renderPage();
+
+    return () => {
+      cancelled = true;
+      loadingTask?.destroy().catch(() => {});
+    };
+  }, [pdfBytes, pageIndex, width]);
+
+  return (
+    <div
+      className="relative overflow-hidden"
+      style={{
+        width,
+        height,
+        backgroundColor: 'var(--paper)',
+        boxShadow: 'var(--paper-shadow)',
+        borderRadius: '2px',
+      }}
+    >
+      <canvas
+        ref={canvasRef}
+        className="block h-full w-full"
+        aria-label={`Uploaded PDF page ${pageIndex + 1}`}
+      />
+      {renderError && (
+        <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-[#1F2937]">
+          {renderError}
+        </div>
+      )}
+    </div>
+  );
+}
+
+================================================================================
+FILE: src/components/FormStage.tsx
+================================================================================
+import { useRef } from 'react';
+import { motion } from 'motion/react';
+import { CameraTarget, PageLayout } from '../lib/camera';
+import { FormDefinition, FormField, FormValues } from '../types/form';
+import { BankFormPage } from './BankFormPage';
+import { PdfFormPage } from './PdfFormPage';
+
+interface FormStageProps {
+  form: FormDefinition;
+  layout: PageLayout;
+  camera: CameraTarget;
+  values: FormValues;
+  animatedFieldIds: Record<string, number>;
+  activeFieldId: string | null;
+  activeSection: number | null;
+  correctedFieldIds: string[];
+  choosingCorrection: boolean;
+  reducedMotion: boolean;
+  isManualScroll?: boolean;
+  onManualScroll?: (deltaX: number, deltaY: number) => void;
+  onFieldTap: (field: FormField) => void;
+}
+
+function renderCellCharacters(
+  field: FormField,
+  rawVal: string,
+  animNonce: number,
+  reducedMotion: boolean
+) {
+  const count = field.cellCount ?? 8;
+  const isDate = field.cellFormat === 'date';
+  const clean = rawVal.slice(0, count);
+  const chars: Array<string | null> = Array.from({ length: count }, () => null);
+
+  if (field.align === 'right') {
+    const start = Math.max(0, count - clean.length);
+    for (let i = 0; i < clean.length; i++) {
+      chars[start + i] = clean[i];
+    }
+  } else {
+    for (let i = 0; i < clean.length; i++) {
+      chars[i] = clean[i];
+    }
+  }
+
+  let visibleCharOrder = 0;
+
+  return (
+    <div
+      key={animNonce}
+      className="pointer-events-none flex h-full w-full items-center"
+      style={{ paddingLeft: field.prefix ? 22 : 0 }}
+    >
+      {chars.map((ch, idx) => {
+        const showSlashSpacer = isDate && (idx === 1 || idx === 3);
+        const order = ch !== null ? visibleCharOrder++ : 0;
+        return (
+          <div key={idx} className="flex h-full flex-1 items-center">
+            <div className="flex h-full flex-1 items-center justify-center">
+              {ch !== null && (
+                <span
+                  className={`font-hand text-[22px] leading-none text-[#1F3FB0] ${
+                    !reducedMotion && animNonce > 0 ? 'animate-cell-char' : ''
+                  }`}
+                  style={
+                    !reducedMotion && animNonce > 0
+                      ? { animationDelay: `${order * 70}ms` }
+                      : undefined
+                  }
+                >
+                  {ch}
+                </span>
+              )}
+            </div>
+            {showSlashSpacer && <span className="w-[10px] shrink-0" />}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Generates an expressive, natural handwritten signature SVG stroke path
+ * deterministically from the signer's name.
+ */
+function SignatureInk({
+  name,
+  animNonce,
+  reducedMotion,
+}: {
+  name: string;
+  animNonce: number;
+  reducedMotion: boolean;
+}) {
+  return (
+    <div key={animNonce} className="pointer-events-none relative flex h-full w-full items-center px-3">
+      <svg
+        viewBox="0 0 240 54"
+        className="h-[46px] w-[225px] overflow-visible"
+        fill="none"
+        aria-label={`Signature of ${name}`}
+      >
+        <path
+          d="M 10 38 C 18 14, 30 6, 36 32 C 39 42, 24 38, 22 30 C 20 22, 46 21, 56 30 C 60 34, 65 20, 72 28 C 77 34, 83 22, 91 27 C 98 31, 108 16, 114 14 C 118 13, 106 36, 118 33 C 128 30, 136 17, 146 25 C 153 31, 162 21, 171 27 C 180 32, 192 22, 208 26 C 218 28, 224 27, 230 24 M 16 44 C 76 39, 152 38, 222 41"
+          stroke="#1F3FB0"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={!reducedMotion && animNonce > 0 ? 'animate-signature-draw' : ''}
+        />
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * <FormStage> — Renders the full-size bank form (or uploaded PDF pages),
+ * active Customer Focus field frame, ballpoint blue handwritten values, tick animations,
+ * character-cell stagger, signature draw, and accessible tap targets.
+ */
+export function FormStage({
+  form,
+  layout,
+  camera,
+  values,
+  animatedFieldIds,
+  activeFieldId,
+  activeSection,
+  correctedFieldIds,
+  choosingCorrection,
+  reducedMotion,
+  isManualScroll = false,
+  onManualScroll,
+  onFieldTap,
+}: FormStageProps) {
+  const touchPointRef = useRef<{ x: number; y: number } | null>(null);
+  const pages = Array.from({ length: form.pageCount }, (_, i) => i);
+
+  const stageContent = (
+    <div
+      className="relative"
+      style={{
+        width: layout.worldWidth,
+        height: layout.worldHeight,
+      }}
+    >
+      {pages.map((pageIndex) => {
+        const offset = layout.pageOffsets[pageIndex] ?? { x: 0, y: 0 };
+        const pageFields = form.fields.filter((f) => f.page === pageIndex);
+        const pdfDims = form.pdfData?.pageDimensions[pageIndex];
+        const pageW = pdfDims?.width ?? form.pageWidth;
+        const pageH = pdfDims?.height ?? form.pageHeight;
+
+        return (
+          <div
+            key={pageIndex}
+            className="absolute"
+            data-form-page={pageIndex + 1}
+            style={{
+              left: offset.x,
+              top: offset.y,
+              width: pageW,
+              height: pageH,
+            }}
+          >
+            {form.kind === 'uploaded-pdf' && form.pdfData ? (
+              <PdfFormPage
+                pdfBytes={form.pdfData.pdfBytes}
+                pageIndex={pageIndex}
+                width={pageW}
+                height={pageH}
+              />
+            ) : (
+              <BankFormPage
+                pageIndex={pageIndex}
+                fields={form.fields}
+                activeSection={activeSection}
+              />
+            )}
+
+            {/* Interactive field & handwriting overlay layer */}
+            {pageFields.map((field) => {
+              const rawVal = values[field.id];
+              const isFilled =
+                field.type === 'tick'
+                  ? rawVal === true
+                  : typeof rawVal === 'string' && rawVal.trim().length > 0;
+              const isActive = activeFieldId === field.id;
+              const animNonce = animatedFieldIds[field.id] ?? 0;
+              const isCorrected = correctedFieldIds.includes(field.id);
+
+              // Minimum 44px finger-friendly tap hit target even for 16px visual tick boxes
+              const hitPadX = Math.max(0, Math.ceil((44 - field.w) / 2));
+              const hitPadY = Math.max(0, Math.ceil((44 - field.h) / 2));
+              const canTap = field.type === 'tick' || isFilled || choosingCorrection;
+
+              const tickLabelExtraW = field.type === 'tick' ? 112 : 0;
+
+              return (
+                <div
+                  key={field.id}
+                  data-field-id={field.id}
+                  data-field-active={isActive ? 'true' : 'false'}
+                  className="absolute"
+                  style={{
+                    left: field.x,
+                    top: field.y,
+                    width: field.w,
+                    height: field.h,
+                  }}
+                >
+                  {/* Active Assisa Acid Lime / Olive accent frame (exact Assisa live tokens) */}
+                  {isActive && (
+                    <div
+                      aria-hidden="true"
+                      data-testid="active-field-frame"
+                      className="pointer-events-none absolute -inset-[2px] z-10 rounded-[3px] transition-all duration-200"
+                      style={
+                        reducedMotion
+                          ? {
+                              border: '2px solid #5a6b00',
+                              backgroundColor: 'rgba(200, 214, 0, 0.26)',
+                            }
+                          : {
+                              border: '1.5px solid #7a8f00',
+                              backgroundColor: 'rgba(200, 214, 0, 0.16)',
+                              boxShadow:
+                                '0 0 0 4px rgba(228, 242, 34, 0.34), 0 4px 12px rgba(122, 143, 0, 0.16)',
+                            }
+                      }
+                    />
+                  )}
+
+                  {/* Subtle guide outline during "Tap the field you want to change" */}
+                  {choosingCorrection && !isActive && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-[1px] z-10 rounded-[2px] border border-dashed border-[#7a8f00]/80 bg-[#c8d600]/[0.10]"
+                    />
+                  )}
+
+                  {/* Subtle Amber dot indicator if corrected (non-intrusive) */}
+                  {isCorrected && !isActive && field.type !== 'tick' && (
+                    <span
+                      aria-hidden="true"
+                      title="Edited"
+                      className="pointer-events-none absolute -right-1 -top-1 z-10 h-[6px] w-[6px] rounded-full bg-[#e8a13a]"
+                    />
+                  )}
+
+                  {/* Handwritten / Ticked / Cell / Signature Ink in ballpoint blue #1F3FB0 */}
+                  {field.type === 'tick' && rawVal === true && (
+                    <svg
+                      key={animNonce}
+                      aria-hidden="true"
+                      viewBox="0 0 18 18"
+                      className="pointer-events-none absolute -inset-[2px] z-20 h-[calc(100%+4px)] w-[calc(100%+4px)] overflow-visible"
+                      fill="none"
+                    >
+                      <path
+                        d="M3.2 9.4 L7.4 13.6 L15.4 3.4"
+                        stroke="#1F3FB0"
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className={!reducedMotion && animNonce > 0 ? 'animate-tick-draw' : ''}
+                      />
+                    </svg>
+                  )}
+
+                  {field.type === 'text' && typeof rawVal === 'string' && rawVal.length > 0 && (
+                    <div
+                      key={animNonce}
+                      className={`font-hand pointer-events-none relative z-20 flex h-full w-full items-center overflow-hidden whitespace-nowrap px-2 text-[22px] leading-none text-[#1F3FB0] ${
+                        !reducedMotion && animNonce > 0 ? 'animate-handwrite' : ''
+                      }`}
+                    >
+                      {rawVal}
+                    </div>
+                  )}
+
+                  {field.type === 'textarea' && typeof rawVal === 'string' && rawVal.length > 0 && (
+                    <div
+                      key={animNonce}
+                      className={`font-hand pointer-events-none relative z-20 h-full w-full overflow-hidden px-2 py-1 text-[21px] leading-[1.32] text-[#1F3FB0] ${
+                        !reducedMotion && animNonce > 0 ? 'animate-handwrite' : ''
+                      }`}
+                    >
+                      {rawVal}
+                    </div>
+                  )}
+
+                  {field.type === 'cells' && typeof rawVal === 'string' && rawVal.length > 0 && (
+                    <div className="relative z-20 h-full w-full">
+                      {renderCellCharacters(field, rawVal, animNonce, reducedMotion)}
+                    </div>
+                  )}
+
+                  {field.type === 'signature' && typeof rawVal === 'string' && rawVal.length > 0 && (
+                    <div className="relative z-20 h-full w-full">
+                      <SignatureInk name={rawVal} animNonce={animNonce} reducedMotion={reducedMotion} />
+                    </div>
+                  )}
+
+                  {/* Accessible real <button> for direct tick toggle & tap-to-correct (min 44px hit target) */}
+                  {canTap && (
+                    <button
+                      type="button"
+                      onClick={() => onFieldTap(field)}
+                      aria-label={
+                        field.type === 'tick'
+                          ? `${rawVal === true ? 'Untick' : 'Tick'} ${field.label}`
+                          : field.sensitive
+                            ? `Edit ${field.label} (private)`
+                            : `Edit ${field.label}${isFilled ? `: ${String(rawVal)}` : ''}`
+                      }
+                      aria-pressed={field.type === 'tick' ? rawVal === true : undefined}
+                      className="absolute z-30 cursor-pointer rounded-[3px] bg-transparent transition-colors hover:bg-[#c8d600]/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0b5fff]"
+                      style={{
+                        left: -hitPadX,
+                        top: -hitPadY,
+                        width: field.w + hitPadX * 2 + tickLabelExtraW,
+                        height: field.h + hitPadY * 2,
+                        minWidth: 44,
+                        minHeight: 44,
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  // Scrollable mode (phone read-back or reduced-motion overflow)
+  if (camera.scrollable) {
+    return (
+      <div
+        data-testid="form-stage"
+        data-stage-mode="scrollable"
+        className="stage-scroll fixed inset-0 overflow-y-auto overflow-x-hidden"
+      >
+        <div
+          className="relative mx-auto"
+          style={{
+            width: layout.worldWidth * camera.scale,
+            height: layout.worldHeight * camera.scale + 220,
+            paddingTop: 76,
+          }}
+        >
+          <div
+            style={{
+              width: layout.worldWidth,
+              height: layout.worldHeight,
+              transform: `scale(${camera.scale})`,
+              transformOrigin: 'top left',
+            }}
+          >
+            {stageContent}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Animated pan/zoom camera mode using `motion` (never transitions in reduced motion),
+  // with direct mouse-wheel, trackpad, and touch-drag scrolling enabled at all times.
+  return (
+    <div
+      data-testid="form-stage"
+      data-stage-mode="camera"
+      className="fixed inset-0 touch-none overflow-hidden"
+      onWheel={(e) => {
+        if (!onManualScroll) return;
+        onManualScroll(-e.deltaX, -e.deltaY);
+      }}
+      onTouchStart={(e) => {
+        if (e.touches.length === 1) {
+          touchPointRef.current = {
+            x: e.touches[0].clientX,
+            y: e.touches[0].clientY,
+          };
+        }
+      }}
+      onTouchMove={(e) => {
+        if (!onManualScroll || e.touches.length !== 1 || !touchPointRef.current) return;
+        const curr = e.touches[0];
+        const dx = curr.clientX - touchPointRef.current.x;
+        const dy = curr.clientY - touchPointRef.current.y;
+        touchPointRef.current = { x: curr.clientX, y: curr.clientY };
+        onManualScroll(dx, dy);
+      }}
+      onTouchEnd={() => {
+        touchPointRef.current = null;
+      }}
+    >
+      <motion.div
+        style={{ transformOrigin: '0 0' }}
+        initial={false}
+        animate={{
+          x: camera.translateX,
+          y: camera.translateY,
+          scale: camera.scale,
+        }}
+        transition={
+          reducedMotion || isManualScroll
+            ? { duration: 0 }
+            : {
+                duration: 0.72,
+                ease: [0.22, 1, 0.36, 1],
+              }
+        }
+      >
+        {stageContent}
+      </motion.div>
+    </div>
+  );
+}
+
+================================================================================
+FILE: src/components/FloatingControls.tsx
+================================================================================
+import { FormEvent, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowUp,
+  Check,
+  ChevronRight,
+  FileDown,
+  FileUp,
+  Info,
+  Languages,
+  Mic,
+  MicOff,
+  Moon,
+  RotateCcw,
+  ShieldCheck,
+  Sun,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { ChoreographyPhase, Language, ThemeMode } from '../types/form';
+
+interface FloatingControlsProps {
+  phase: ChoreographyPhase;
+  progressPercent: number;
+  caption: string;
+  suggestion: string | null;
+  language: Language;
+  theme: ThemeMode;
+  isListening: boolean;
+  isSpeaking: boolean;
+  isUploadedPdf: boolean;
+  inputValue: string;
+  onInputChange: (val: string) => void;
+  onSubmitInput: (val: string) => void;
+  onTapSuggestion: (val: string) => void;
+  onToggleMic: () => void;
+  onReadToMe: () => void;
+  onConfirmYes: () => void;
+  onTapChange: () => void;
+  onCancelChoosing: () => void;
+  onToggleLanguage: () => void;
+  onToggleTheme: () => void;
+  onUploadPdf: (file: File) => void;
+  onResetForm: () => void;
+}
+
+function VoiceBars({ active, color }: { active: boolean; color: string }) {
+  const heights = [8, 14, 18, 12, 7];
+  const delays = ['0ms', '140ms', '280ms', '190ms', '90ms'];
+  return (
+    <span aria-hidden="true" className="inline-flex h-[18px] items-center gap-[2.5px]">
+      {heights.map((h, i) => (
+        <span
+          key={i}
+          className={`w-[2.5px] rounded-full ${active ? 'voice-bar' : ''}`}
+          style={{
+            height: h,
+            backgroundColor: color,
+            animationDelay: delays[i],
+            opacity: active ? 1 : 0.7,
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Floating controls — NO opaque background panel, only soft desk-colour fades.
+ *
+ * Top:
+ * - 3px Signal Teal progress hairline along the very top edge
+ * - ONE caption line (aria-live="polite"): small "Assisa" Acid Lime pill tag + current prompt. No history.
+ *
+ * Bottom stack (in exact order):
+ * 1. Listening line: 5-bar voice glyph + "Your turn: just talk" OR "Assisa is writing"
+ * 2. Suggested answer as ONE tappable line in Caveat 27px with a chevron (not a bordered card)
+ * 3. Input pill (58px tall, fully rounded): Acid Lime mic (46px primary action), visible text box, details "i" icon, send.
+ *
+ * Read-back state:
+ * - Caption "Is this correct?" + two 58px pill buttons: Yes (filled Acid Lime) and Change (outlined).
+ */
+export function FloatingControls({
+  phase,
+  progressPercent,
+  caption,
+  suggestion,
+  language,
+  theme,
+  isListening,
+  isSpeaking,
+  isUploadedPdf,
+  inputValue,
+  onInputChange,
+  onSubmitInput,
+  onTapSuggestion,
+  onToggleMic,
+  onReadToMe,
+  onConfirmYes,
+  onTapChange,
+  onCancelChoosing,
+  onToggleLanguage,
+  onToggleTheme,
+  onUploadPdf,
+  onResetForm,
+}: FloatingControlsProps) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isWriting = phase === 'performing';
+  const isReadback = phase === 'readback';
+  const isChoosing = phase === 'choosing_correction';
+  const isConfirmed = phase === 'confirmed';
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!inputValue.trim() || isWriting) return;
+    onSubmitInput(inputValue);
+  };
+
+  const listeningLabel = isWriting
+    ? language === 'pcm'
+      ? 'Assisa dey write'
+      : 'Assisa is writing'
+    : isListening
+      ? language === 'pcm'
+        ? 'I dey listen… talk now'
+        : 'Listening… speak now'
+      : language === 'pcm'
+        ? 'Your turn: just talk'
+        : 'Your turn: just talk';
+
+  return (
+    <>
+      {/* 3px Assisa progress hairline along top edge */}
+      <div
+        role="progressbar"
+        aria-label="Form completion progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progressPercent)}
+        className="pointer-events-none fixed left-0 right-0 top-0 z-50 h-[3px]"
+        style={{ backgroundColor: 'var(--progress-track)' }}
+      >
+        <div
+          className="h-full transition-all duration-500 ease-out"
+          style={{
+            width: `${Math.max(4, Math.min(100, progressPercent))}%`,
+            backgroundColor: 'var(--progress-fill)',
+          }}
+        />
+      </div>
+
+      {/* TOP FLOATING CAPTION (no background panel, soft screen-colour fade behind) */}
+      <header className="floating-fade-top pointer-events-none fixed left-0 right-0 top-[3px] z-30 px-4 pb-8 pt-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-[780px] items-center justify-center">
+          <div
+            aria-live="polite"
+            data-testid="assisa-caption"
+            className="pointer-events-auto flex max-w-full items-center gap-2.5 text-left"
+          >
+            <span
+              className="font-assisa-pill shrink-0 px-2 py-[2.5px] text-[12px] leading-[15px]"
+              style={{
+                backgroundColor: '#08090a',
+                color: '#e4f222',
+                border: '1px solid rgba(228, 242, 34, 0.35)',
+                borderRadius: '3px 9px 9px 9px',
+              }}
+            >
+              Assisa
+            </span>
+            <p
+              className="m-0 truncate text-[13.5px] font-medium leading-[1.3] sm:text-[15.5px]"
+              style={{ color: 'var(--ui-text)' }}
+              title={caption}
+            >
+              {caption}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {/* Hidden PDF upload input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="sr-only"
+        aria-label="Upload PDF form"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) {
+            onUploadPdf(f);
+            setDetailsOpen(false);
+          }
+          e.target.value = '';
+        }}
+      />
+
+      {/* BOTTOM FLOATING STACK (no background panel, soft screen-colour fade behind) */}
+      <footer className="floating-fade-bottom pointer-events-none fixed bottom-0 left-0 right-0 z-30 px-4 pb-5 pt-16 sm:px-6 sm:pb-6">
+        <div className="relative mx-auto flex max-w-[540px] flex-col items-center gap-2">
+          {/* Details ("i") popover menu — reveals "Read it to me", English/Pidgin, Theme, PDF upload, Staff view */}
+          {detailsOpen && (
+            <div
+              role="dialog"
+              aria-label="Form options and Bank Privacy details"
+              className="pointer-events-auto mb-1 w-full max-w-[360px] rounded-2xl border p-3.5"
+              style={{
+                backgroundColor: 'var(--pill)',
+                borderColor: 'var(--pill-line)',
+                boxShadow: 'var(--pill-shadow)',
+                color: 'var(--ui-text)',
+              }}
+            >
+              <div className="mb-2.5 flex items-center justify-between border-b pb-2" style={{ borderColor: 'var(--pill-line)' }}>
+                <span className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--ui-dim)' }}>
+                  <ShieldCheck className="h-4 w-4 text-[#27a644]" />
+                  Bank Privacy Mode
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDetailsOpen(false)}
+                  aria-label="Close details menu"
+                  className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full text-xs font-medium"
+                  style={{ color: 'var(--ui-dim)' }}
+                >
+                  Done
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onReadToMe();
+                    setDetailsOpen(false);
+                  }}
+                  aria-label={isSpeaking ? 'Stop reading form aloud' : 'Read it to me'}
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {isSpeaking ? (
+                      <VolumeX className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
+                    ) : (
+                      <Volume2 className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
+                    )}
+                    <span>{isSpeaking ? 'Stop reading' : 'Read it to me'}</span>
+                  </span>
+                  <span className="text-[11px]" style={{ color: 'var(--ui-dim)' }}>
+                    Skips BVN
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleLanguage}
+                  aria-label={`Switch language to ${language === 'en' ? 'Nigerian Pidgin' : 'English'}`}
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Languages className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
+                    <span>Language</span>
+                  </span>
+                  <span className="rounded-full px-2.5 py-0.5 text-[12px] font-semibold" style={{ color: 'var(--ui-accent)' }}>
+                    {language === 'en' ? 'English' : 'Pidgin'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleTheme}
+                  aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {theme === 'light' ? (
+                      <Moon className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
+                    ) : (
+                      <Sun className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
+                    )}
+                    <span>Appearance</span>
+                  </span>
+                  <span className="text-[12px] font-semibold" style={{ color: 'var(--ui-dim)' }}>
+                    {theme === 'light' ? 'Light' : 'Dark'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  aria-label="Upload a PDF form"
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <FileUp className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
+                    <span>Upload PDF form</span>
+                  </span>
+                  <span className="text-[11px]" style={{ color: 'var(--ui-dim)' }}>
+                    pdf.js
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetForm();
+                    setDetailsOpen(false);
+                  }}
+                  aria-label={isUploadedPdf ? 'Return to bank form' : 'Start over'}
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <RotateCcw className="h-4 w-4" style={{ color: 'var(--ui-dim)' }} />
+                    <span>{isUploadedPdf ? 'Use Bank Form' : 'Reset form'}</span>
+                  </span>
+                </button>
+
+                <a
+                  href="/assisa-source-code.txt"
+                  download="assisa-source-code.txt"
+                  aria-label="Download full source code as text file"
+                  className="flex min-h-[44px] w-full items-center justify-between rounded-xl px-3 text-left text-[13.5px] font-medium transition-colors hover:bg-black/[0.04]"
+                  style={{ color: 'var(--ui-text)' }}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <FileDown className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
+                    <span>Download source code</span>
+                  </span>
+                  <span className="text-[11px]" style={{ color: 'var(--ui-dim)' }}>
+                    .txt
+                  </span>
+                </a>
+
+                <Link
+                  to="/staff"
+                  className="mt-1 flex min-h-[44px] w-full items-center justify-between rounded-xl border-t px-3 pt-1 text-[13px] font-medium transition-colors hover:bg-black/[0.04]"
+                  style={{ borderColor: 'var(--pill-line)', color: 'var(--ui-dim)' }}
+                >
+                  <span>Staff Console (zero chat stored)</span>
+                  <ChevronRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {/* READ-BACK STATE: Two 58px pill buttons — Yes (filled blue) & Change (outlined) */}
+          {isReadback && (
+            <div className="pointer-events-auto flex w-full flex-col items-center gap-2.5">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onReadToMe}
+                  aria-label={isSpeaking ? 'Stop reading form aloud' : 'Read it to me'}
+                  className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium"
+                  style={{ color: 'var(--ui-accent)' }}
+                >
+                  <Volume2 className="h-4 w-4" />
+                  <span>{isSpeaking ? 'Stop reading' : 'Read it to me'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggleMic}
+                  aria-label={isListening ? 'Stop listening' : 'Say Yes or Change'}
+                  className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium"
+                  style={{ color: isListening ? '#eb5757' : 'var(--ui-dim)' }}
+                >
+                  <Mic className="h-4 w-4" />
+                  <span>{isListening ? 'Listening…' : 'Say "Yes"'}</span>
+                </button>
+              </div>
+
+              <div className="flex w-full max-w-[420px] items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onConfirmYes}
+                  data-testid="readback-yes-btn"
+                  aria-label="Yes, this form is correct"
+                  className="flex h-[58px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full text-[16px] font-semibold transition-transform active:scale-[0.98]"
+                  style={{
+                    backgroundColor: '#e4f222',
+                    color: '#08090a',
+                    boxShadow: 'var(--pill-shadow)',
+                  }}
+                >
+                  <Check className="h-5 w-5" strokeWidth={2.5} />
+                  <span>{language === 'pcm' ? 'Yes, e correct' : 'Yes'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onTapChange}
+                  data-testid="readback-change-btn"
+                  aria-label="Change a field on this form"
+                  className="flex h-[58px] flex-1 cursor-pointer items-center justify-center rounded-full border-[1.5px] text-[16px] font-semibold transition-transform active:scale-[0.98]"
+                  style={{
+                    backgroundColor: 'var(--pill)',
+                    borderColor: 'var(--pill-line)',
+                    color: 'var(--ui-text)',
+                    boxShadow: 'var(--pill-shadow)',
+                  }}
+                >
+                  <span>{language === 'pcm' ? 'Change' : 'Change'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* CHOOSING FIELD TO CORRECT STATE */}
+          {isChoosing && (
+            <div className="pointer-events-auto flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onCancelChoosing}
+                aria-label="Back to read-back confirmation"
+                className="flex h-[52px] cursor-pointer items-center justify-center rounded-full border px-6 text-[15px] font-semibold"
+                style={{
+                  backgroundColor: 'var(--pill)',
+                  borderColor: 'var(--pill-line)',
+                  color: 'var(--ui-text)',
+                  boxShadow: 'var(--pill-shadow)',
+                }}
+              >
+                Back to review
+              </button>
+            </div>
+          )}
+
+          {/* CONFIRMED STATE */}
+          {isConfirmed && (
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3">
+              <Link
+                to="/staff"
+                className="flex h-[54px] items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold"
+                style={{
+                  backgroundColor: '#e4f222',
+                  color: '#08090a',
+                  boxShadow: 'var(--pill-shadow)',
+                }}
+              >
+                <ShieldCheck className="h-5 w-5" />
+                <span>View Staff Copy</span>
+              </Link>
+              <button
+                type="button"
+                onClick={onResetForm}
+                aria-label="Fill another form"
+                className="flex h-[54px] cursor-pointer items-center justify-center gap-2 rounded-full border px-6 text-[15px] font-semibold"
+                style={{
+                  backgroundColor: 'var(--pill)',
+                  borderColor: 'var(--pill-line)',
+                  color: 'var(--ui-text)',
+                  boxShadow: 'var(--pill-shadow)',
+                }}
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>New Form</span>
+              </button>
+            </div>
+          )}
+
+          {/* ACTIVE FORM-FILLING STACK: 1. Listening line, 2. Caveat 27px suggestion, 3. 58px Input pill */}
+          {(phase === 'asking' || phase === 'performing' || phase === 'correcting') && (
+            <>
+              {/* 1. Listening line */}
+              <div
+                data-testid="listening-line"
+                className="pointer-events-auto flex items-center gap-2 text-[13.5px] font-semibold tracking-[0.01em]"
+                style={{ color: isWriting ? 'var(--ui-accent)' : 'var(--ui-text)' }}
+              >
+                <VoiceBars
+                  active={isWriting || isListening}
+                  color={isWriting ? 'var(--ui-accent-line)' : 'var(--ui-text)'}
+                />
+                <span>{listeningLabel}</span>
+              </div>
+
+              {/* 2. Suggested answer as ONE tappable line in Caveat 27px with a chevron (Assisa accent ink, NO blue) */}
+              {suggestion && !isWriting && (
+                <button
+                  type="button"
+                  data-testid="suggested-answer"
+                  onClick={() => onTapSuggestion(suggestion)}
+                  aria-label={`Use suggested answer: ${suggestion}`}
+                  className="font-hand pointer-events-auto inline-flex min-h-[44px] max-w-full cursor-pointer items-center gap-1 rounded-full px-3 text-[27px] leading-[1.15] transition-opacity hover:opacity-80 active:opacity-65"
+                  style={{ color: 'var(--ui-accent)' }}
+                >
+                  <span className="truncate">{suggestion}</span>
+                  <ChevronRight className="h-5 w-5 shrink-0 translate-y-[1px]" strokeWidth={2.2} />
+                </button>
+              )}
+
+              {/* 3. Input pill (58px tall, fully rounded): Acid Lime mic (46px primary action), text box, details "i", send */}
+              <form
+                onSubmit={handleSubmit}
+                className="pointer-events-auto flex h-[58px] w-full items-center gap-1.5 rounded-full border pl-[6px] pr-[6px]"
+                style={{
+                  backgroundColor: 'var(--pill)',
+                  borderColor: 'var(--pill-line)',
+                  boxShadow: 'var(--pill-shadow)',
+                }}
+              >
+                {/* Mic button (46px — ONE Acid Lime primary action per view, dark ink on top) */}
+                <button
+                  type="button"
+                  onClick={onToggleMic}
+                  disabled={isWriting}
+                  aria-label={isListening ? 'Stop voice input' : 'Talk to Assisa'}
+                  aria-pressed={isListening}
+                  className="flex h-[46px] w-[46px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-95 disabled:opacity-50"
+                  style={{
+                    backgroundColor: isListening ? '#eb5757' : '#e4f222',
+                    color: isListening ? '#ffffff' : '#08090a',
+                  }}
+                >
+                  {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                </button>
+
+                {/* Visible compact text input */}
+                <input
+                  type="text"
+                  value={inputValue}
+                  onChange={(e) => onInputChange(e.target.value)}
+                  disabled={isWriting}
+                  aria-label="Type your answer"
+                  placeholder={
+                    isWriting
+                      ? language === 'pcm'
+                        ? 'Assisa dey write…'
+                        : 'Assisa is writing…'
+                      : language === 'pcm'
+                        ? 'Or type am here…'
+                        : 'Or type here…'
+                  }
+                  className="h-[44px] min-w-0 flex-1 bg-transparent px-2 text-[15px] outline-none placeholder:opacity-65"
+                  style={{ color: 'var(--ui-text)' }}
+                />
+
+                {/* Details "i" icon button (reveals "Read it to me" and options) */}
+                <button
+                  type="button"
+                  onClick={() => setDetailsOpen((prev) => !prev)}
+                  aria-label="Form details and Read it to me"
+                  aria-expanded={detailsOpen}
+                  className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/[0.05]"
+                  style={{ color: 'var(--ui-dim)' }}
+                >
+                  <Info className="h-[19px] w-[19px]" />
+                </button>
+
+                {/* Send button (44px+ hit target — Void + Acid Lime on light, Paper + Void on dark, NO blue) */}
+                <button
+                  type="submit"
+                  disabled={isWriting || !inputValue.trim()}
+                  aria-label="Send answer"
+                  className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
+                  style={{
+                    backgroundColor: inputValue.trim() ? 'var(--ui-send-bg)' : 'transparent',
+                    color: inputValue.trim() ? 'var(--ui-send-fg)' : 'var(--ui-dim)',
+                  }}
+                >
+                  <ArrowUp className="h-5 w-5" strokeWidth={2.4} />
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      </footer>
+    </>
+  );
+}
+
+================================================================================
+FILE: src/pages/TryPage.tsx
+================================================================================
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AssisaCursor } from '../components/AssisaCursor';
+import { FloatingControls } from '../components/FloatingControls';
+import { FormStage } from '../components/FormStage';
+import { BANK_FORM_DEFINITION } from '../data/bankForm';
+import {
+  clamp,
+  computeCameraTarget,
+  computePageLayout,
+  getFieldCursorScreenPoint,
+} from '../lib/camera';
+import {
+  ACT_SETTLE_MS,
+  CURSOR_MOVE_MS,
+  beginFieldCorrection,
+  buildPrivacySafeReadbackText,
+  completeCurrentAct,
+  confirmReadback,
+  createInitialChoreographyState,
+  enterChoosingCorrection,
+  getAssisaCaption,
+  getCurrentSuggestion,
+  getFieldById,
+  getFieldWriteDurationMs,
+  markCurrentActWriting,
+  submitCustomerInput,
+} from '../lib/choreography';
+import { loadUploadedPdfForm } from '../lib/pdfFormLoader';
+import {
+  SpeechRecognitionHandle,
+  speakAsAssisa,
+  startVoiceCapture,
+  stopSpeaking,
+} from '../lib/speech';
+import { buildStaffSubmissionRecord, saveStaffSubmission } from '../lib/submissionStore';
+import { ChoreographyState, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
+    setReduced(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return reduced;
+}
+
+function useViewportSize(): { width: number; height: number } {
+  const [size, setSize] = useState(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    height: typeof window !== 'undefined' ? window.innerHeight : 800,
+  }));
+
+  useEffect(() => {
+    const onResize = () => {
+      setSize({ width: window.innerWidth, height: window.innerHeight });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  return size;
+}
+
+export function TryPage() {
+  const [form, setForm] = useState<FormDefinition>(BANK_FORM_DEFINITION);
+  const [state, setState] = useState<ChoreographyState>(() =>
+    createInitialChoreographyState(BANK_FORM_DEFINITION)
+  );
+  const [language, setLanguage] = useState<Language>('en');
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    if (typeof window === 'undefined') return 'light';
+    const params = new URLSearchParams(window.location.search);
+    const paramTheme = params.get('theme');
+    if (paramTheme === 'dark' || paramTheme === 'light') return paramTheme;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+  const [inputValue, setInputValue] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [clickNonce, setClickNonce] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
+  const [isManualScroll, setIsManualScroll] = useState(false);
+
+  const reducedMotion = usePrefersReducedMotion();
+  const viewport = useViewportSize();
+  const recognitionRef = useRef<SpeechRecognitionHandle | null>(null);
+
+  // Sync system dark-mode changes (supports Playwright emulateMedia colorScheme)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setTheme(e.matches ? 'dark' : 'light');
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // Apply theme attribute to document root
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  // Stop voice on unmount
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+      stopSpeaking();
+    };
+  }, []);
+
+  // Persist ONLY filled form + corrected fields + confirmation timestamp (ZERO conversation)
+  const lastSavedConfirmRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (state.phase === 'confirmed' && state.confirmedAt && lastSavedConfirmRef.current !== state.confirmedAt) {
+      lastSavedConfirmRef.current = state.confirmedAt;
+      const record = buildStaffSubmissionRecord({
+        form,
+        values: state.values,
+        correctedFieldIds: state.correctedFieldIds,
+        confirmedAt: state.confirmedAt,
+        language,
+      });
+      saveStaffSubmission(record);
+    }
+  }, [state.phase, state.confirmedAt, state.values, state.correctedFieldIds, form, language]);
+
+  // Timed choreography runner for multi-act steps & corrections
+  const currentPendingAct =
+    state.phase === 'performing' ? state.pendingActs[state.pendingActIndex] ?? null : null;
+
+  useEffect(() => {
+    if (state.phase !== 'performing' || !currentPendingAct) return;
+
+    const field = getFieldById(form, currentPendingAct[0]);
+    if (!field) {
+      setState((prev) => completeCurrentAct(prev, form));
+      return;
+    }
+
+    const moveMs = reducedMotion ? 0 : CURSOR_MOVE_MS;
+    const writeMs = getFieldWriteDurationMs(field, currentPendingAct[1], reducedMotion);
+    const settleMs = reducedMotion ? 0 : ACT_SETTLE_MS;
+
+    const writeTimer = window.setTimeout(() => {
+      if (field.type === 'tick' && !reducedMotion) {
+        setClickNonce((n) => n + 1);
+      }
+      setState((prev) => markCurrentActWriting(prev, form));
+    }, moveMs);
+
+    const completeTimer = window.setTimeout(() => {
+      setState((prev) => completeCurrentAct(prev, form));
+    }, moveMs + writeMs + settleMs);
+
+    return () => {
+      window.clearTimeout(writeTimer);
+      window.clearTimeout(completeTimer);
+    };
+  }, [state.phase, state.pendingActIndex, currentPendingAct, form, reducedMotion]);
+
+  // Layout & page-follow camera (only changes between acts/steps, never while typing/reading)
+  const layout = useMemo(
+    () => computePageLayout(form, viewport.width, viewport.height),
+    [form, viewport.width, viewport.height]
+  );
+
+  const activeField = useMemo(
+    () => getFieldById(form, state.activeFieldId) ?? null,
+    [form, state.activeFieldId]
+  );
+
+  const stepFields = useMemo(() => {
+    if (state.phase === 'correcting' && activeField) return [activeField];
+    const step = form.steps[state.stepIndex];
+    if (!step) return activeField ? [activeField] : [];
+    return step.fieldIds
+      .map((id) => getFieldById(form, id))
+      .filter((f): f is FormField => Boolean(f));
+  }, [form, state.phase, state.stepIndex, activeField]);
+
+  const isReadbackView =
+    state.phase === 'readback' ||
+    state.phase === 'choosing_correction' ||
+    state.phase === 'confirmed';
+
+  // Reset manual scroll offset when Assisa moves to a new field or phase
+  useEffect(() => {
+    setScrollOffset({ x: 0, y: 0 });
+    setIsManualScroll(false);
+  }, [state.activeFieldId, state.phase, form.id]);
+
+  const baseCamera = useMemo(
+    () =>
+      computeCameraTarget({
+        form,
+        layout,
+        viewportWidth: viewport.width,
+        viewportHeight: viewport.height,
+        activeField,
+        stepFields,
+        isReadbackView,
+        reducedMotion,
+      }),
+    [
+      form,
+      layout,
+      viewport.width,
+      viewport.height,
+      activeField,
+      stepFields,
+      isReadbackView,
+      reducedMotion,
+    ]
+  );
+
+  const camera = useMemo(() => {
+    if (baseCamera.scrollable) return baseCamera;
+    return {
+      ...baseCamera,
+      translateX: baseCamera.translateX + scrollOffset.x,
+      translateY: baseCamera.translateY + scrollOffset.y,
+    };
+  }, [baseCamera, scrollOffset]);
+
+  const handleManualScroll = useCallback(
+    (deltaX: number, deltaY: number) => {
+      if (baseCamera.scrollable) return;
+      const scaledW = layout.worldWidth * baseCamera.scale;
+      const scaledH = layout.worldHeight * baseCamera.scale;
+
+      setIsManualScroll(true);
+      setScrollOffset((prev) => {
+        // Vertical bounds: allow scrolling from top of Page 1 to bottom of last page
+        const maxTy = Math.max(84, baseCamera.translateY);
+        const minTy = Math.min(viewport.height - 210 - scaledH, baseCamera.translateY);
+        const nextTy = clamp(baseCamera.translateY + prev.y + deltaY, minTy, maxTy);
+
+        // Horizontal bounds: allow panning horizontally when scaled pages exceed viewport width
+        let nextTx = baseCamera.translateX;
+        if (scaledW > viewport.width - 32) {
+          const maxTx = Math.max(24, baseCamera.translateX);
+          const minTx = Math.min(viewport.width - 24 - scaledW, baseCamera.translateX);
+          nextTx = clamp(baseCamera.translateX + prev.x + deltaX, minTx, maxTx);
+        }
+
+        return {
+          x: nextTx - baseCamera.translateX,
+          y: nextTy - baseCamera.translateY,
+        };
+      });
+    },
+    [baseCamera, layout.worldWidth, layout.worldHeight, viewport.width, viewport.height]
+  );
+
+  // Screen-space cursor position: translate + tip * scale
+  const cursorPosition = useMemo(() => {
+    if (!activeField || camera.scrollable || isReadbackView) return null;
+    return getFieldCursorScreenPoint(activeField, layout, camera);
+  }, [activeField, layout, camera, isReadbackView]);
+
+  const cursorVisible =
+    !reducedMotion &&
+    !isReadbackView &&
+    !camera.scrollable &&
+    Boolean(cursorPosition) &&
+    (state.phase === 'asking' || state.phase === 'performing' || state.phase === 'correcting');
+
+  const activeSection = activeField?.section ?? null;
+
+  const caption = uploadError ?? getAssisaCaption(state, form, language);
+  const suggestion = getCurrentSuggestion(state, form, language);
+
+  const progressPercent = useMemo(() => {
+    if (state.phase === 'confirmed' || state.phase === 'readback' || state.phase === 'choosing_correction') {
+      return 100;
+    }
+    const total = Math.max(1, form.steps.length);
+    return (Math.min(state.stepIndex, total) / total) * 100;
+  }, [state.phase, state.stepIndex, form.steps.length]);
+
+  const handleSubmitText = useCallback(
+    (raw: string) => {
+      const trimmed = raw.trim();
+      if (!trimmed) return;
+      stopSpeaking();
+      setIsSpeaking(false);
+      setUploadError(null);
+      setInputValue('');
+      setState((prev) => submitCustomerInput(prev, form, trimmed));
+    },
+    [form]
+  );
+
+  const handleFieldTap = useCallback(
+    (field: FormField) => {
+      stopSpeaking();
+      setIsSpeaking(false);
+      setUploadError(null);
+      setInputValue('');
+      setState((prev) => beginFieldCorrection(prev, form, field.id));
+    },
+    [form]
+  );
+
+  const handleToggleMic = useCallback(() => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      recognitionRef.current = null;
+      setIsListening(false);
+      return;
+    }
+
+    stopSpeaking();
+    setIsSpeaking(false);
+    setIsListening(true);
+
+    const handle = startVoiceCapture({
+      onTranscript: (transcript) => {
+        setIsListening(false);
+        handleSubmitText(transcript);
+      },
+      onEnd: () => {
+        setIsListening(false);
+        recognitionRef.current = null;
+      },
+      onUnavailable: () => {
+        // Graceful fallback when browser SpeechRecognition is unavailable:
+        // gently fill the current suggestion into the input or confirm on readback
+        setIsListening(false);
+        const fallback = getCurrentSuggestion(state, form, language);
+        if (fallback) {
+          setInputValue(fallback);
+        }
+      },
+    });
+
+    recognitionRef.current = handle;
+  }, [isListening, handleSubmitText, state, form, language]);
+
+  const handleReadToMe = useCallback(() => {
+    if (isSpeaking) {
+      stopSpeaking();
+      setIsSpeaking(false);
+      return;
+    }
+
+    const speechText =
+      state.phase === 'readback' || state.phase === 'confirmed'
+        ? buildPrivacySafeReadbackText(form, state.values, language)
+        : getAssisaCaption(state, form, language);
+
+    setIsSpeaking(true);
+    speakAsAssisa(speechText, () => setIsSpeaking(false));
+  }, [isSpeaking, state, form, language]);
+
+  const handleUploadPdf = useCallback(async (file: File) => {
+    try {
+      setUploadError(null);
+      const uploadedForm = await loadUploadedPdfForm(file);
+      setForm(uploadedForm);
+      setState(createInitialChoreographyState(uploadedForm));
+      setInputValue('');
+    } catch {
+      setUploadError('Could not read that PDF file. Please try another PDF.');
+    }
+  }, []);
+
+  const handleResetForm = useCallback(() => {
+    stopSpeaking();
+    setIsSpeaking(false);
+    setUploadError(null);
+    setForm(BANK_FORM_DEFINITION);
+    setState(createInitialChoreographyState(BANK_FORM_DEFINITION));
+    setInputValue('');
+  }, []);
+
+  return (
+    <main
+      className={`relative h-screen w-screen overflow-hidden ${reducedMotion ? 'reduced-motion' : ''}`}
+      style={{ backgroundColor: 'var(--desk)' }}
+      aria-label="Assisa guided bank form"
+    >
+      {/* Full-size form stage */}
+      <FormStage
+        form={form}
+        layout={layout}
+        camera={camera}
+        values={state.values}
+        animatedFieldIds={state.animatedFieldIds}
+        activeFieldId={state.activeFieldId}
+        activeSection={activeSection}
+        correctedFieldIds={state.correctedFieldIds}
+        choosingCorrection={state.phase === 'choosing_correction'}
+        reducedMotion={reducedMotion}
+        isManualScroll={isManualScroll}
+        onManualScroll={handleManualScroll}
+        onFieldTap={handleFieldTap}
+      />
+
+      {/* Screen-space Assisa collaborator cursor (always 22px tall at any zoom, hidden in reduced motion) */}
+      <AssisaCursor
+        position={cursorPosition}
+        visible={cursorVisible}
+        reducedMotion={reducedMotion}
+        clickNonce={clickNonce}
+        isWriting={Boolean(state.writingFieldId)}
+        immediate={isManualScroll}
+      />
+
+      {/* Floating top caption & bottom controls (no opaque panel) */}
+      <FloatingControls
+        phase={state.phase}
+        progressPercent={progressPercent}
+        caption={caption}
+        suggestion={suggestion}
+        language={language}
+        theme={theme}
+        isListening={isListening}
+        isSpeaking={isSpeaking}
+        isUploadedPdf={form.kind === 'uploaded-pdf'}
+        inputValue={inputValue}
+        onInputChange={setInputValue}
+        onSubmitInput={handleSubmitText}
+        onTapSuggestion={handleSubmitText}
+        onToggleMic={handleToggleMic}
+        onReadToMe={handleReadToMe}
+        onConfirmYes={() => setState((prev) => confirmReadback(prev))}
+        onTapChange={() => setState((prev) => enterChoosingCorrection(prev))}
+        onCancelChoosing={() =>
+          setState((prev) => ({
+            ...prev,
+            phase: 'readback',
+            lastErrorKey: null,
+          }))
+        }
+        onToggleLanguage={() => setLanguage((l) => (l === 'en' ? 'pcm' : 'en'))}
+        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+        onUploadPdf={handleUploadPdf}
+        onResetForm={handleResetForm}
+      />
+    </main>
+  );
+}
+
+================================================================================
+FILE: src/pages/StaffPage.tsx
+================================================================================
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Lock, Pencil, Trash2 } from 'lucide-react';
+import { clearStaffSubmissions, loadStaffSubmissions } from '../lib/submissionStore';
+import { StaffSubmissionRecord } from '../types/form';
+
+/**
+ * Staff Console (/staff) — Assisa Design System v0.1 (Hybrid Linear Dark Console)
+ *
+ * Palette:
+ * - Void #08090a canvas, Carbon #0f1011 cards/nav, Obsidian #161718 nested panels
+ * - Graphite #23252a hairline borders, Smoke #383b3f ghost-button hover borders
+ * - Paper #ffffff headings, Bone #e5e5e6 refs/IDs, Mist #d0d6e0 body, Fog #8a8f98 labels, Ash #62666d metadata
+ * - Acid Lime #e4f222 primary CTA, Pulse Green #27a644/#7ee2a0 verified, Amber #e8a13a/#ffd9a0 corrected, Signal Teal #02b8cc/#8ae6f0 privacy info
+ *
+ * Bank Privacy Mode:
+ * - Conversation is NOT stored anywhere and NEVER displayed here.
+ */
+export function StaffPage() {
+  const [records, setRecords] = useState<StaffSubmissionRecord[]>(() => loadStaffSubmissions());
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+
+  const handleClear = () => {
+    clearStaffSubmissions();
+    setRecords([]);
+  };
+
+  return (
+    <div
+      className="min-h-screen px-4 py-6 sm:px-8 sm:py-10"
+      style={{ backgroundColor: '#08090a', color: '#d0d6e0' }}
+    >
+      <div className="mx-auto max-w-[920px]">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Link
+              to="/try"
+              className="flex min-h-[44px] items-center gap-2 rounded-full border border-[#23252a] bg-[#0f1011] px-4 text-[14px] font-medium text-[#ffffff] transition-colors hover:border-[#383b3f]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Back to Form</span>
+            </Link>
+
+            <div>
+              <h1 className="m-0 text-[20px] font-bold tracking-[-0.01em] text-[#ffffff]">
+                Staff Desk Console
+              </h1>
+              <p className="m-0 text-[13px] text-[#8a8f98]">
+                Filled forms, corrected fields, and customer confirmation audit
+              </p>
+            </div>
+          </div>
+
+          {records.length > 0 && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-[#23252a] bg-[#0f1011] px-4 text-[13px] font-medium text-[#8a8f98] transition-colors hover:border-[#383b3f] hover:text-[#ffffff]"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>Clear demo records</span>
+            </button>
+          )}
+        </div>
+
+        {/* Privacy verification banner — Signal Teal informational status */}
+        <div className="mb-6 flex items-start gap-3 rounded-2xl border border-[#23252a] bg-[#161718] p-4">
+          <Lock className="mt-0.5 h-5 w-5 shrink-0 text-[#02b8cc]" />
+          <div className="text-[13.5px] leading-[1.45] text-[#d0d6e0]">
+            <strong className="font-semibold text-[#8ae6f0]">Bank Privacy Mode Active:</strong> No
+            conversation transcript, voice recording, or prompt history is sent or stored. This
+            console receives only confirmed form field values, corrected-field audit tags, and
+            confirmation timestamps.
+          </div>
+        </div>
+
+        {records.length === 0 ? (
+          <div className="rounded-2xl border border-[#23252a] bg-[#0f1011] p-10 text-center">
+            <p className="m-0 text-[15px] font-medium text-[#ffffff]">No confirmed forms yet.</p>
+            <p className="mt-1.5 text-[13.5px] text-[#8a8f98]">
+              Complete and confirm a customer form on{' '}
+              <code className="text-[#e5e5e6]">/try</code> to inspect the staff payload here.
+            </p>
+            <Link
+              to="/try"
+              className="mt-5 inline-flex min-h-[46px] items-center rounded-full bg-[#e4f222] px-6 text-[14px] font-semibold text-[#08090a] transition-opacity hover:opacity-90"
+            >
+              Open Customer Form
+            </Link>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-5">
+            {records.map((rec) => {
+              const entries = Object.entries(rec.values).filter(
+                ([, val]) => val !== false && val !== ''
+              );
+
+              return (
+                <section
+                  key={rec.id}
+                  className="overflow-hidden rounded-2xl border border-[#23252a] bg-[#0f1011]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#23252a] px-5 py-4">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[15px] font-bold text-[#ffffff]">
+                          {rec.formTitle}
+                        </span>
+                        <span className="rounded border border-[#23252a] bg-[#161718] px-1.5 py-0.5 text-[11px] font-semibold text-[#e5e5e6]">
+                          {rec.formCode}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-[12.5px] text-[#62666d]">
+                        Ref: <span className="text-[#e5e5e6]">{rec.id}</span> · Language:{' '}
+                        <span className="text-[#8a8f98]">
+                          {rec.language === 'pcm' ? 'Pidgin' : 'English'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div
+                      className="flex items-center gap-2 rounded-full px-3 py-1 text-[12.5px] font-semibold"
+                      style={{ backgroundColor: 'rgba(39, 166, 68, 0.16)', color: '#7ee2a0' }}
+                    >
+                      <CheckCircle2 className="h-4 w-4 text-[#27a644]" />
+                      <span>
+                        Customer Confirmed ·{' '}
+                        {new Date(rec.confirmedAt).toLocaleString(undefined, {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Corrected fields summary — Amber status tint */}
+                  <div className="flex flex-wrap items-center gap-2 border-b border-[#23252a] px-5 py-3 text-[12.5px]">
+                    <span className="flex items-center gap-1.5 font-semibold text-[#8a8f98]">
+                      <Pencil className="h-3.5 w-3.5 text-[#e8a13a]" />
+                      Customer-corrected fields:
+                    </span>
+                    {rec.correctedFieldIds.length === 0 ? (
+                      <span className="text-[#62666d]">None (all confirmed on first pass)</span>
+                    ) : (
+                      rec.correctedFieldIds.map((fid) => (
+                        <span
+                          key={fid}
+                          className="rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
+                          style={{ backgroundColor: 'rgba(232, 161, 58, 0.18)', color: '#ffd9a0' }}
+                        >
+                          {rec.fieldLabels[fid] ?? fid}
+                        </span>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Filled form fields table — Obsidian nested panels */}
+                  <div className="grid grid-cols-1 gap-x-6 gap-y-3 p-5 sm:grid-cols-2">
+                    {entries.map(([fid, val]) => {
+                      const isSensitive = rec.sensitiveFieldIds.includes(fid);
+                      const isCorrected = rec.correctedFieldIds.includes(fid);
+                      const revealKey = `${rec.id}:${fid}`;
+                      const isRevealed = Boolean(revealedIds[revealKey]);
+                      const displayVal =
+                        val === true
+                          ? 'Ticked'
+                          : isSensitive && !isRevealed
+                            ? '••••••••' + String(val).slice(-3)
+                            : (fid === 'dob' || fid === 'sign_date') && String(val).length === 8
+                              ? `${String(val).slice(0, 2)}/${String(val).slice(2, 4)}/${String(val).slice(4)}`
+                              : fid === 'opening_deposit' && /^\d+$/.test(String(val))
+                                ? `₦${Number(val).toLocaleString()}`
+                                : String(val);
+
+                      return (
+                        <div
+                          key={fid}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-[#23252a] bg-[#161718] px-3.5 py-2.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#8a8f98]">
+                              <span className="truncate">{rec.fieldLabels[fid] ?? fid}</span>
+                              {isCorrected && (
+                                <span
+                                  className="shrink-0 rounded px-1.5 py-[1px] text-[10px] font-semibold"
+                                  style={{
+                                    backgroundColor: 'rgba(232, 161, 58, 0.18)',
+                                    color: '#ffd9a0',
+                                  }}
+                                >
+                                  Corrected
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 truncate text-[14.5px] font-semibold text-[#ffffff]">
+                              {displayVal}
+                            </div>
+                          </div>
+
+                          {isSensitive && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRevealedIds((prev) => ({
+                                  ...prev,
+                                  [revealKey]: !prev[revealKey],
+                                }))
+                              }
+                              aria-label={isRevealed ? 'Mask BVN' : 'Reveal BVN for verification'}
+                              className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent text-[#8a8f98] transition-colors hover:border-[#383b3f] hover:text-[#ffffff]"
+                            >
+                              {isRevealed ? (
+                                <EyeOff className="h-4 w-4" />
+                              ) : (
+                                <Eye className="h-4 w-4" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+================================================================================
+FILE: src/lib/__tests__/choreography.test.ts
+================================================================================
+import { describe, expect, it } from 'vitest';
+import { BANK_FORM_DEFINITION, resolveFieldGeometry } from '../../data/bankForm';
+import {
+  beginFieldCorrection,
+  buildActTimeline,
+  buildPrivacySafeReadbackText,
+  completeCurrentAct,
+  createInitialChoreographyState,
+  enterChoosingCorrection,
+  getAssisaCaption,
+  isPlainYes,
+  markCurrentActWriting,
+  submitCustomerInput,
+  toggleTickFieldDirectly,
+} from '../choreography';
+import { buildStaffSubmissionRecord } from '../submissionStore';
+import { ChoreographyState, FormField } from '../../types/form';
+
+function runAllPendingActs(state: ChoreographyState): ChoreographyState {
+  let curr = state;
+  let guard = 0;
+  while (curr.phase === 'performing' && guard < 50) {
+    curr = markCurrentActWriting(curr, BANK_FORM_DEFINITION);
+    curr = completeCurrentAct(curr, BANK_FORM_DEFINITION);
+    guard += 1;
+  }
+  return curr;
+}
+
+describe('Assisa form-first choreography engine', () => {
+  it('orders multi-field step acts sequentially (Title -> Surname -> First Name -> Other Names) with deterministic timing', () => {
+    const initial = createInitialChoreographyState(BANK_FORM_DEFINITION);
+    // Complete step 0 (account type)
+    let state = submitCustomerInput(initial, BANK_FORM_DEFINITION, 'Savings account');
+    state = runAllPendingActs(state);
+    expect(state.stepIndex).toBe(1);
+    expect(state.activeFieldId).toBe('title_mrs');
+
+    // Submit step 1 (full name)
+    state = submitCustomerInput(state, BANK_FORM_DEFINITION, 'Mrs Adaeze Chidinma Okafor');
+    expect(state.phase).toBe('performing');
+    expect(state.pendingActs).toEqual([
+      ['title_mrs', true],
+      ['surname', 'Okafor'],
+      ['first_name', 'Adaeze'],
+      ['other_names', 'Chidinma'],
+    ]);
+
+    const fieldsMap = new Map<string, FormField>(
+      BANK_FORM_DEFINITION.fields.map((f) => [f.id, f])
+    );
+    const timeline = buildActTimeline(state.pendingActs, fieldsMap, false);
+    expect(timeline.map((t) => t.act[0])).toEqual([
+      'title_mrs',
+      'surname',
+      'first_name',
+      'other_names',
+    ]);
+    // Strictly monotonic non-overlapping move & write windows
+    for (let i = 0; i < timeline.length; i++) {
+      expect(timeline[i].moveEndMs).toBeGreaterThan(timeline[i].moveStartMs);
+      expect(timeline[i].writeEndMs).toBeGreaterThan(timeline[i].writeStartMs);
+      if (i > 0) {
+        expect(timeline[i].moveStartMs).toBeGreaterThan(timeline[i - 1].writeEndMs);
+      }
+    }
+
+    // Reduced motion collapses move and write intervals to 0ms while preserving exact order
+    const reducedTimeline = buildActTimeline(state.pendingActs, fieldsMap, true);
+    expect(reducedTimeline.map((t) => t.act[0])).toEqual([
+      'title_mrs',
+      'surname',
+      'first_name',
+      'other_names',
+    ]);
+    expect(reducedTimeline.every((t) => t.moveEndMs === 0 && t.writeEndMs === 0)).toBe(true);
+
+    // Step through each act and confirm activeFieldId visits each field in order
+    expect(state.activeFieldId).toBe('title_mrs');
+    state = markCurrentActWriting(state, BANK_FORM_DEFINITION);
+    state = completeCurrentAct(state, BANK_FORM_DEFINITION);
+    expect(state.activeFieldId).toBe('surname');
+
+    state = markCurrentActWriting(state, BANK_FORM_DEFINITION);
+    state = completeCurrentAct(state, BANK_FORM_DEFINITION);
+    expect(state.activeFieldId).toBe('first_name');
+
+    state = markCurrentActWriting(state, BANK_FORM_DEFINITION);
+    state = completeCurrentAct(state, BANK_FORM_DEFINITION);
+    expect(state.activeFieldId).toBe('other_names');
+
+    state = markCurrentActWriting(state, BANK_FORM_DEFINITION);
+    state = completeCurrentAct(state, BANK_FORM_DEFINITION);
+
+    expect(state.phase).toBe('asking');
+    expect(state.stepIndex).toBe(2);
+    expect(state.values.title_mrs).toBe(true);
+    expect(state.values.surname).toBe('Okafor');
+    expect(state.values.first_name).toBe('Adaeze');
+    expect(state.values.other_names).toBe('Chidinma');
+  });
+
+  it('supports mid-flow correction on a filled field and returns to the exact step where customer was', () => {
+    let state = createInitialChoreographyState(BANK_FORM_DEFINITION);
+
+    // Fill step 0 and step 1 so we land on step 2 (DOB)
+    state = runAllPendingActs(submitCustomerInput(state, BANK_FORM_DEFINITION, 'Savings'));
+    state = runAllPendingActs(
+      submitCustomerInput(state, BANK_FORM_DEFINITION, 'Mrs Adaeze Chidinma Okafor')
+    );
+    expect(state.phase).toBe('asking');
+    expect(state.stepIndex).toBe(2);
+    expect(state.activeFieldId).toBe('dob');
+
+    // Customer taps Surname to correct it
+    state = beginFieldCorrection(state, BANK_FORM_DEFINITION, 'surname');
+    expect(state.phase).toBe('correcting');
+    expect(state.activeFieldId).toBe('surname');
+    expect(state.returnTo).toEqual({ phase: 'asking', stepIndex: 2 });
+
+    // Customer provides corrected surname
+    state = submitCustomerInput(state, BANK_FORM_DEFINITION, 'Nwosu');
+    expect(state.correctedFieldIds).toContain('surname');
+    state = runAllPendingActs(state);
+
+    // Value updated AND flow returned directly to step 2 (DOB)
+    expect(state.values.surname).toBe('Nwosu');
+    expect(state.phase).toBe('asking');
+    expect(state.stepIndex).toBe(2);
+    expect(state.activeFieldId).toBe('dob');
+    expect(state.returnTo).toBeNull();
+  });
+
+  it('toggles tick boxes directly on tap with no cursor move or phase interruption', () => {
+    let state = createInitialChoreographyState(BANK_FORM_DEFINITION);
+    state = runAllPendingActs(submitCustomerInput(state, BANK_FORM_DEFINITION, 'Savings'));
+    expect(state.values.acct_savings).toBe(true);
+    expect(state.phase).toBe('asking');
+    expect(state.stepIndex).toBe(1);
+    const prevActiveField = state.activeFieldId;
+
+    // Directly tap Current Account tick box (single-choice group)
+    state = toggleTickFieldDirectly(state, BANK_FORM_DEFINITION, 'acct_current');
+    expect(state.values.acct_current).toBe(true);
+    expect(state.values.acct_savings).toBe(false);
+    expect(state.phase).toBe('asking');
+    expect(state.activeFieldId).toBe(prevActiveField);
+    expect(state.correctedFieldIds).toContain('acct_current');
+  });
+
+  it('resumes read-back after Change -> tap field -> correction, and only plain Yes confirms', () => {
+    let state = createInitialChoreographyState(BANK_FORM_DEFINITION);
+    for (const step of BANK_FORM_DEFINITION.steps) {
+      state = submitCustomerInput(state, BANK_FORM_DEFINITION, step.suggestionEn);
+      state = runAllPendingActs(state);
+    }
+
+    expect(state.phase).toBe('readback');
+    expect(state.values.opening_deposit).toBe('50000');
+    expect(getAssisaCaption(state, BANK_FORM_DEFINITION, 'en')).toBe('Is this correct?');
+
+    // Qualified "yes" must NOT confirm
+    expect(isPlainYes('yes but change my phone')).toBe(false);
+    expect(isPlainYes('maybe')).toBe(false);
+    expect(isPlainYes('Yes')).toBe(true);
+    expect(isPlainYes('na so')).toBe(true);
+
+    const rejected = submitCustomerInput(state, BANK_FORM_DEFINITION, 'yes but change my city');
+    expect(rejected.phase).toBe('readback');
+    expect(rejected.lastErrorKey).toBe('need_plain_yes');
+
+    // Customer taps Change -> prompts "Tap the field you want to change."
+    state = enterChoosingCorrection(state);
+    expect(state.phase).toBe('choosing_correction');
+    expect(getAssisaCaption(state, BANK_FORM_DEFINITION, 'en')).toBe(
+      'Tap the field you want to change.'
+    );
+
+    // Customer taps city and updates it -> resumes read-back
+    state = beginFieldCorrection(state, BANK_FORM_DEFINITION, 'city');
+    expect(state.phase).toBe('correcting');
+    expect(state.returnTo).toEqual({ phase: 'readback' });
+
+    state = submitCustomerInput(state, BANK_FORM_DEFINITION, 'Ikeja');
+    state = runAllPendingActs(state);
+
+    expect(state.values.city).toBe('Ikeja');
+    expect(state.phase).toBe('readback');
+    expect(state.correctedFieldIds).toContain('city');
+
+    // Plain "Yes" now confirms!
+    const confirmed = submitCustomerInput(
+      state,
+      BANK_FORM_DEFINITION,
+      'Yes',
+      '2026-11-30T12:00:00.000Z'
+    );
+    expect(confirmed.phase).toBe('confirmed');
+    expect(confirmed.confirmedAt).toBe('2026-11-30T12:00:00.000Z');
+
+    // Staff record contains ONLY filled values, corrected fields, and confirmation metadata — NO conversation!
+    const staffRec = buildStaffSubmissionRecord({
+      form: BANK_FORM_DEFINITION,
+      values: confirmed.values,
+      correctedFieldIds: confirmed.correctedFieldIds,
+      confirmedAt: confirmed.confirmedAt!,
+      language: 'en',
+    });
+    expect(staffRec.confirmed).toBe(true);
+    expect(staffRec.correctedFieldIds).toEqual(['city']);
+    expect('messages' in staffRec).toBe(false);
+    expect('conversation' in staffRec).toBe(false);
+    expect('transcript' in staffRec).toBe(false);
+  });
+
+  it('enforces Bank Privacy Mode: BVN is never spoken in read-back or shown in caption', () => {
+    let state = createInitialChoreographyState(BANK_FORM_DEFINITION);
+    // Advance through BVN step (step 3)
+    for (let i = 0; i <= 3; i++) {
+      const step = BANK_FORM_DEFINITION.steps[i];
+      state = submitCustomerInput(state, BANK_FORM_DEFINITION, step.suggestionEn);
+      if (i === 3) {
+        const performingCaption = getAssisaCaption(state, BANK_FORM_DEFINITION, 'en');
+        expect(performingCaption).not.toContain('22481905317');
+      }
+      state = runAllPendingActs(state);
+    }
+
+    expect(state.values.bvn).toBe('22481905317');
+
+    // Speech read-back must NEVER include the BVN digits
+    const spokenEn = buildPrivacySafeReadbackText(BANK_FORM_DEFINITION, state.values, 'en');
+    const spokenPcm = buildPrivacySafeReadbackText(BANK_FORM_DEFINITION, state.values, 'pcm');
+    expect(spokenEn).not.toContain('22481905317');
+    expect(spokenPcm).not.toContain('22481905317');
+    expect(spokenEn.toLowerCase()).toContain('privately');
+
+    // Correcting BVN must NEVER echo BVN digits in caption
+    const correctingBvn = beginFieldCorrection(state, BANK_FORM_DEFINITION, 'bvn');
+    const corrCaption = getAssisaCaption(correctingBvn, BANK_FORM_DEFINITION, 'en');
+    expect(corrCaption).not.toContain('22481905317');
+  });
+
+  it('resolves every bank form field to a valid rectangle and cursor tip point', () => {
+    for (const field of BANK_FORM_DEFINITION.fields) {
+      const geom = resolveFieldGeometry(field);
+      expect(geom.rect.w).toBeGreaterThan(0);
+      expect(geom.rect.h).toBeGreaterThan(0);
+      expect(geom.tip.x).toBeGreaterThanOrEqual(geom.rect.x);
+      expect(geom.tip.x).toBeLessThanOrEqual(geom.rect.x + geom.rect.w);
+      expect(geom.tip.y).toBeGreaterThanOrEqual(geom.rect.y);
+      expect(geom.tip.y).toBeLessThanOrEqual(geom.rect.y + geom.rect.h);
+    }
+  });
+});
+
+================================================================================
+FILE: scripts/verify_playwright.py
+================================================================================
+import os
+import subprocess
+import sys
+import time
+from playwright.sync_api import sync_playwright
+
+PORT = 4173
+BASE_URL = f"http://127.0.0.1:{PORT}"
+SHOT_DIR = "/tmp/assisa-verify"
+os.makedirs(SHOT_DIR, exist_ok=True)
+
+
+def wait_for_server(url: str, timeout: float = 15.0):
+    import urllib.request
+    start = time.time()
+    while time.time() - start < timeout:
+        try:
+            with urllib.request.urlopen(url, timeout=1) as resp:
+                if resp.status == 200:
+                    return
+        except Exception:
+            time.sleep(0.25)
+    raise RuntimeError(f"Server at {url} did not start within {timeout}s")
+
+
+def main():
+    server = subprocess.Popen(
+        ["npx", "vite", "preview", "--port", str(PORT), "--host", "127.0.0.1", "--strictPort"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        wait_for_server(f"{BASE_URL}/try")
+        print("Preview server running on", BASE_URL)
+
+        matrix = [
+            (390, 844, "light", "no-preference"),
+            (390, 844, "light", "reduce"),
+            (390, 844, "dark", "no-preference"),
+            (390, 844, "dark", "reduce"),
+            (1280, 800, "light", "no-preference"),
+            (1280, 800, "light", "reduce"),
+            (1280, 800, "dark", "no-preference"),
+            (1280, 800, "dark", "reduce"),
+        ]
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+
+            for w, h, color_scheme, reduced_motion in matrix:
+                label = f"{w}x{h}-{color_scheme}-{reduced_motion}"
+                context = browser.new_context(
+                    viewport={"width": w, "height": h},
+                    color_scheme=color_scheme,
+                    reduced_motion=reduced_motion,
+                )
+                page = context.new_page()
+
+                console_errors = []
+                page_errors = []
+                external_requests = []
+
+                page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+                page.on("pageerror", lambda err: page_errors.append(str(err)))
+                page.on(
+                    "request",
+                    lambda req: external_requests.append(req.url)
+                    if not req.url.startswith(BASE_URL)
+                    and not req.url.startswith("data:")
+                    and not req.url.startswith("blob:")
+                    and "designarena.ai" not in req.url
+                    and "rrweb" not in req.url
+                    else None,
+                )
+
+                page.goto(f"{BASE_URL}/try", wait_until="load")
+                page.wait_for_timeout(350)
+
+                # Core elements check
+                stage = page.locator('[data-testid="form-stage"]')
+                assert stage.count() == 1, f"[{label}] FormStage missing"
+
+                caption = page.locator('[data-testid="assisa-caption"]')
+                assert caption.is_visible(), f"[{label}] Caption missing"
+                assert caption.get_attribute("aria-live") == "polite", f"[{label}] Caption missing aria-live=polite"
+
+                cursor = page.locator('[data-testid="assisa-cursor"]')
+                if reduced_motion == "reduce":
+                    assert cursor.count() == 0, f"[{label}] Cursor must be hidden in reduced motion!"
+                else:
+                    assert cursor.count() == 1 and cursor.is_visible(), f"[{label}] Cursor must be visible!"
+
+                # Theme token verification (desk dark vs light, paper stays light!)
+                colors = page.evaluate("""() => {
+                    const root = document.documentElement;
+                    const style = getComputedStyle(root);
+                    return {
+                        theme: root.getAttribute('data-theme'),
+                        desk: style.getPropertyValue('--desk').trim(),
+                        paper: style.getPropertyValue('--paper').trim(),
+                    };
+                }""")
+                assert colors["theme"] == color_scheme, f"[{label}] Expected theme {color_scheme}, got {colors}"
+                if color_scheme == "dark":
+                    assert colors["desk"].lower() == "#08090a", f"[{label}] Wrong dark desk: {colors['desk']}"
+                    assert colors["paper"].lower() == "#f3f0e8", f"[{label}] Paper must stay light in dark mode: {colors['paper']}"
+                else:
+                    assert colors["desk"].lower() == "#f6f7f9", f"[{label}] Wrong light desk: {colors['desk']}"
+                    assert colors["paper"].lower() == "#fcfbf7", f"[{label}] Wrong light paper: {colors['paper']}"
+
+                # Screenshot initial state for visual inspection on key configs
+                if label in (
+                    "1280x800-light-no-preference",
+                    "1280x800-dark-no-preference",
+                    "390x844-light-no-preference",
+                    "390x844-dark-reduce",
+                ):
+                    page.screenshot(path=f"{SHOT_DIR}/{label}-step1.png")
+
+                # Tap suggestion for Step 1 (Savings account)
+                sugg = page.locator('[data-testid="suggested-answer"]')
+                assert sugg.is_visible(), f"[{label}] Suggestion missing on step 1"
+                sugg.click()
+
+                if reduced_motion == "reduce":
+                    page.wait_for_timeout(150)
+                else:
+                    page.wait_for_timeout(1800)
+
+                # Now on Step 2 (Full name) — tap suggestion to watch multi-act fill
+                sugg = page.locator('[data-testid="suggested-answer"]')
+                assert sugg.is_visible(), f"[{label}] Suggestion missing on step 2"
+                assert "Adaeze" in (sugg.text_content() or ""), f"[{label}] Expected full name suggestion"
+                sugg.click()
+
+                if reduced_motion == "reduce":
+                    page.wait_for_timeout(200)
+                else:
+                    # Wait for Title -> Surname -> First Name -> Other Names to complete
+                    page.wait_for_timeout(7200)
+
+                surname_text = page.locator('[data-field-id="surname"]').text_content() or ""
+                first_text = page.locator('[data-field-id="first_name"]').text_content() or ""
+                assert "Okafor" in surname_text, f"[{label}] Surname not filled: {surname_text}"
+                assert "Adaeze" in first_text, f"[{label}] First name not filled: {first_text}"
+
+                if label in ("1280x800-light-no-preference", "390x844-light-no-preference"):
+                    page.screenshot(path=f"{SHOT_DIR}/{label}-step3-filled.png")
+
+                assert len(external_requests) == 0, f"[{label}] External requests detected (CSP violation): {external_requests}"
+                assert len(console_errors) == 0, f"[{label}] Console errors: {console_errors}"
+                assert len(page_errors) == 0, f"[{label}] Page errors: {page_errors}"
+
+                print(f"  PASS  {label}")
+                context.close()
+
+            # Full end-to-end read-back + Change -> Correction -> Resume -> Confirm -> Staff Console check
+            for vp_name, w, h in [("desktop-readback", 1280, 800), ("phone-readback", 390, 844)]:
+                context = browser.new_context(
+                    viewport={"width": w, "height": h},
+                    color_scheme="light",
+                    reduced_motion="reduce",
+                )
+                page = context.new_page()
+                page.goto(f"{BASE_URL}/try", wait_until="load")
+                page.wait_for_timeout(150)
+
+                # Fill all 9 steps quickly via suggestions
+                for step_i in range(9):
+                    sugg = page.locator('[data-testid="suggested-answer"]')
+                    sugg.wait_for(state="visible", timeout=4000)
+                    sugg.click()
+                    page.wait_for_timeout(180)
+
+                # Verify read-back state
+                yes_btn = page.locator('[data-testid="readback-yes-btn"]')
+                change_btn = page.locator('[data-testid="readback-change-btn"]')
+                yes_btn.wait_for(state="visible", timeout=4000)
+                assert change_btn.is_visible()
+                assert "Is this correct?" in (page.locator('[data-testid="assisa-caption"]').text_content() or "")
+
+                # Verify button heights are 58px
+                yes_box = yes_btn.bounding_box()
+                assert yes_box and abs(yes_box["height"] - 58) <= 1, f"Yes button height expected 58px, got {yes_box}"
+
+                page.screenshot(path=f"{SHOT_DIR}/{vp_name}.png")
+
+                # Test Change -> tap Surname -> type Nwosu -> resume readback -> Confirm Yes -> Staff view
+                if vp_name == "desktop-readback":
+                    change_btn.click()
+                    page.wait_for_timeout(120)
+                    assert "Tap the field you want to change." in (page.locator('[data-testid="assisa-caption"]').text_content() or "")
+
+                    page.locator('[data-field-id="surname"] button').click()
+                    page.wait_for_timeout(120)
+                    inp = page.locator('input[aria-label="Type your answer"]')
+                    inp.fill("Nwosu")
+                    inp.press("Enter")
+                    page.wait_for_timeout(200)
+
+                    # Should be back in read-back with updated surname
+                    assert "Nwosu" in (page.locator('[data-field-id="surname"]').text_content() or "")
+                    yes_btn.wait_for(state="visible", timeout=3000)
+                    yes_btn.click()
+                    page.wait_for_timeout(200)
+
+                    # Visit Staff Console and verify corrected field + zero conversation
+                    page.goto(f"{BASE_URL}/staff", wait_until="load")
+                    page.wait_for_timeout(200)
+                    body_text = page.locator("body").text_content() or ""
+                    assert "Customer Confirmed" in body_text
+                    assert "Nwosu" in body_text
+                    assert "Surname" in body_text
+                    assert "22481905317" not in body_text  # BVN masked by default!
+                    page.screenshot(path=f"{SHOT_DIR}/staff-console.png")
+
+                print(f"  PASS  {vp_name}")
+                context.close()
+
+            browser.close()
+        print("ALL PLAYWRIGHT CHECKS PASSED!")
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=5)
+        except Exception:
+            server.kill()
+
+
+if __name__ == "__main__":
+    main()

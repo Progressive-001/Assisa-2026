@@ -1,0 +1,452 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AssisaCursor } from '../components/AssisaCursor';
+import { FloatingControls } from '../components/FloatingControls';
+import { FormStage } from '../components/FormStage';
+import { BANK_FORM_DEFINITION } from '../data/bankForm';
+import {
+  clamp,
+  computeCameraTarget,
+  computePageLayout,
+  getFieldCursorScreenPoint,
+} from '../lib/camera';
+import {
+  ACT_SETTLE_MS,
+  CURSOR_MOVE_MS,
+  beginFieldCorrection,
+  buildPrivacySafeReadbackText,
+  completeCurrentAct,
+  confirmReadback,
+  createInitialChoreographyState,
+  enterChoosingCorrection,
+  getAssisaCaption,
+  getCurrentSuggestion,
+  getFieldById,
+  getFieldWriteDurationMs,
+  markCurrentActWriting,
+  submitCustomerInput,
+} from '../lib/choreography';
+import { loadUploadedPdfForm } from '../lib/pdfFormLoader';
+import {
+  SpeechRecognitionHandle,
+  speakAsAssisa,
+  startVoiceCapture,
+  stopSpeaking,
+} from '../lib/speech';
+import { buildStaffSubmissionRecord, saveStaffSubmission } from '../lib/submissionStore';
+import { ChoreographyState, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
+    setReduced(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return reduced;
+}
+
+function useViewportSize(): { width: number; height: number } {
+  const [size, setSize] = useState(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    height: typeof window !== 'undefined' ? window.innerHeight : 800,
+  }));
+
+  useEffect(() => {
+    const onResize = () => {
+      setSize({ width: window.innerWidth, height: window.innerHeight });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  return size;
+}
+
+export function TryPage() {
+  const [form, setForm] = useState<FormDefinition>(BANK_FORM_DEFINITION);
+  const [state, setState] = useState<ChoreographyState>(() =>
+    createInitialChoreographyState(BANK_FORM_DEFINITION)
+  );
+  const [language, setLanguage] = useState<Language>('en');
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    if (typeof window === 'undefined') return 'light';
+    const params = new URLSearchParams(window.location.search);
+    const paramTheme = params.get('theme');
+    if (paramTheme === 'dark' || paramTheme === 'light') return paramTheme;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+  const [inputValue, setInputValue] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [clickNonce, setClickNonce] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
+  const [isManualScroll, setIsManualScroll] = useState(false);
+
+  const reducedMotion = usePrefersReducedMotion();
+  const viewport = useViewportSize();
+  const recognitionRef = useRef<SpeechRecognitionHandle | null>(null);
+
+  // Sync system dark-mode changes (supports Playwright emulateMedia colorScheme)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setTheme(e.matches ? 'dark' : 'light');
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // Apply theme attribute to document root
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  // Stop voice on unmount
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+      stopSpeaking();
+    };
+  }, []);
+
+  // Persist ONLY filled form + corrected fields + confirmation timestamp (ZERO conversation)
+  const lastSavedConfirmRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (state.phase === 'confirmed' && state.confirmedAt && lastSavedConfirmRef.current !== state.confirmedAt) {
+      lastSavedConfirmRef.current = state.confirmedAt;
+      const record = buildStaffSubmissionRecord({
+        form,
+        values: state.values,
+        correctedFieldIds: state.correctedFieldIds,
+        confirmedAt: state.confirmedAt,
+        language,
+      });
+      saveStaffSubmission(record);
+    }
+  }, [state.phase, state.confirmedAt, state.values, state.correctedFieldIds, form, language]);
+
+  // Timed choreography runner for multi-act steps & corrections
+  const currentPendingAct =
+    state.phase === 'performing' ? state.pendingActs[state.pendingActIndex] ?? null : null;
+
+  useEffect(() => {
+    if (state.phase !== 'performing' || !currentPendingAct) return;
+
+    const field = getFieldById(form, currentPendingAct[0]);
+    if (!field) {
+      setState((prev) => completeCurrentAct(prev, form));
+      return;
+    }
+
+    const moveMs = reducedMotion ? 0 : CURSOR_MOVE_MS;
+    const writeMs = getFieldWriteDurationMs(field, currentPendingAct[1], reducedMotion);
+    const settleMs = reducedMotion ? 0 : ACT_SETTLE_MS;
+
+    const writeTimer = window.setTimeout(() => {
+      if (field.type === 'tick' && !reducedMotion) {
+        setClickNonce((n) => n + 1);
+      }
+      setState((prev) => markCurrentActWriting(prev, form));
+    }, moveMs);
+
+    const completeTimer = window.setTimeout(() => {
+      setState((prev) => completeCurrentAct(prev, form));
+    }, moveMs + writeMs + settleMs);
+
+    return () => {
+      window.clearTimeout(writeTimer);
+      window.clearTimeout(completeTimer);
+    };
+  }, [state.phase, state.pendingActIndex, currentPendingAct, form, reducedMotion]);
+
+  // Layout & page-follow camera (only changes between acts/steps, never while typing/reading)
+  const layout = useMemo(
+    () => computePageLayout(form, viewport.width, viewport.height),
+    [form, viewport.width, viewport.height]
+  );
+
+  const activeField = useMemo(
+    () => getFieldById(form, state.activeFieldId) ?? null,
+    [form, state.activeFieldId]
+  );
+
+  const stepFields = useMemo(() => {
+    if (state.phase === 'correcting' && activeField) return [activeField];
+    const step = form.steps[state.stepIndex];
+    if (!step) return activeField ? [activeField] : [];
+    return step.fieldIds
+      .map((id) => getFieldById(form, id))
+      .filter((f): f is FormField => Boolean(f));
+  }, [form, state.phase, state.stepIndex, activeField]);
+
+  const isReadbackView =
+    state.phase === 'readback' ||
+    state.phase === 'choosing_correction' ||
+    state.phase === 'confirmed';
+
+  // Reset manual scroll offset when Assisa moves to a new field or phase
+  useEffect(() => {
+    setScrollOffset({ x: 0, y: 0 });
+    setIsManualScroll(false);
+  }, [state.activeFieldId, state.phase, form.id]);
+
+  const baseCamera = useMemo(
+    () =>
+      computeCameraTarget({
+        form,
+        layout,
+        viewportWidth: viewport.width,
+        viewportHeight: viewport.height,
+        activeField,
+        stepFields,
+        isReadbackView,
+        reducedMotion,
+      }),
+    [
+      form,
+      layout,
+      viewport.width,
+      viewport.height,
+      activeField,
+      stepFields,
+      isReadbackView,
+      reducedMotion,
+    ]
+  );
+
+  const camera = useMemo(() => {
+    if (baseCamera.scrollable) return baseCamera;
+    return {
+      ...baseCamera,
+      translateX: baseCamera.translateX + scrollOffset.x,
+      translateY: baseCamera.translateY + scrollOffset.y,
+    };
+  }, [baseCamera, scrollOffset]);
+
+  const handleManualScroll = useCallback(
+    (deltaX: number, deltaY: number) => {
+      if (baseCamera.scrollable) return;
+      const scaledW = layout.worldWidth * baseCamera.scale;
+      const scaledH = layout.worldHeight * baseCamera.scale;
+
+      setIsManualScroll(true);
+      setScrollOffset((prev) => {
+        // Vertical bounds: allow scrolling from top of Page 1 to bottom of last page
+        const maxTy = Math.max(84, baseCamera.translateY);
+        const minTy = Math.min(viewport.height - 210 - scaledH, baseCamera.translateY);
+        const nextTy = clamp(baseCamera.translateY + prev.y + deltaY, minTy, maxTy);
+
+        // Horizontal bounds: allow panning horizontally when scaled pages exceed viewport width
+        let nextTx = baseCamera.translateX;
+        if (scaledW > viewport.width - 32) {
+          const maxTx = Math.max(24, baseCamera.translateX);
+          const minTx = Math.min(viewport.width - 24 - scaledW, baseCamera.translateX);
+          nextTx = clamp(baseCamera.translateX + prev.x + deltaX, minTx, maxTx);
+        }
+
+        return {
+          x: nextTx - baseCamera.translateX,
+          y: nextTy - baseCamera.translateY,
+        };
+      });
+    },
+    [baseCamera, layout.worldWidth, layout.worldHeight, viewport.width, viewport.height]
+  );
+
+  // Screen-space cursor position: translate + tip * scale
+  const cursorPosition = useMemo(() => {
+    if (!activeField || camera.scrollable || isReadbackView) return null;
+    return getFieldCursorScreenPoint(activeField, layout, camera);
+  }, [activeField, layout, camera, isReadbackView]);
+
+  const cursorVisible =
+    !reducedMotion &&
+    !isReadbackView &&
+    !camera.scrollable &&
+    Boolean(cursorPosition) &&
+    (state.phase === 'asking' || state.phase === 'performing' || state.phase === 'correcting');
+
+  const activeSection = activeField?.section ?? null;
+
+  const caption = uploadError ?? getAssisaCaption(state, form, language);
+  const suggestion = getCurrentSuggestion(state, form, language);
+
+  const progressPercent = useMemo(() => {
+    if (state.phase === 'confirmed' || state.phase === 'readback' || state.phase === 'choosing_correction') {
+      return 100;
+    }
+    const total = Math.max(1, form.steps.length);
+    return (Math.min(state.stepIndex, total) / total) * 100;
+  }, [state.phase, state.stepIndex, form.steps.length]);
+
+  const handleSubmitText = useCallback(
+    (raw: string) => {
+      const trimmed = raw.trim();
+      if (!trimmed) return;
+      stopSpeaking();
+      setIsSpeaking(false);
+      setUploadError(null);
+      setInputValue('');
+      setState((prev) => submitCustomerInput(prev, form, trimmed));
+    },
+    [form]
+  );
+
+  const handleFieldTap = useCallback(
+    (field: FormField) => {
+      stopSpeaking();
+      setIsSpeaking(false);
+      setUploadError(null);
+      setInputValue('');
+      setState((prev) => beginFieldCorrection(prev, form, field.id));
+    },
+    [form]
+  );
+
+  const handleToggleMic = useCallback(() => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      recognitionRef.current = null;
+      setIsListening(false);
+      return;
+    }
+
+    stopSpeaking();
+    setIsSpeaking(false);
+    setIsListening(true);
+
+    const handle = startVoiceCapture({
+      onTranscript: (transcript) => {
+        setIsListening(false);
+        handleSubmitText(transcript);
+      },
+      onEnd: () => {
+        setIsListening(false);
+        recognitionRef.current = null;
+      },
+      onUnavailable: () => {
+        // Graceful fallback when browser SpeechRecognition is unavailable:
+        // gently fill the current suggestion into the input or confirm on readback
+        setIsListening(false);
+        const fallback = getCurrentSuggestion(state, form, language);
+        if (fallback) {
+          setInputValue(fallback);
+        }
+      },
+    });
+
+    recognitionRef.current = handle;
+  }, [isListening, handleSubmitText, state, form, language]);
+
+  const handleReadToMe = useCallback(() => {
+    if (isSpeaking) {
+      stopSpeaking();
+      setIsSpeaking(false);
+      return;
+    }
+
+    const speechText =
+      state.phase === 'readback' || state.phase === 'confirmed'
+        ? buildPrivacySafeReadbackText(form, state.values, language)
+        : getAssisaCaption(state, form, language);
+
+    setIsSpeaking(true);
+    speakAsAssisa(speechText, () => setIsSpeaking(false));
+  }, [isSpeaking, state, form, language]);
+
+  const handleUploadPdf = useCallback(async (file: File) => {
+    try {
+      setUploadError(null);
+      const uploadedForm = await loadUploadedPdfForm(file);
+      setForm(uploadedForm);
+      setState(createInitialChoreographyState(uploadedForm));
+      setInputValue('');
+    } catch {
+      setUploadError('Could not read that PDF file. Please try another PDF.');
+    }
+  }, []);
+
+  const handleResetForm = useCallback(() => {
+    stopSpeaking();
+    setIsSpeaking(false);
+    setUploadError(null);
+    setForm(BANK_FORM_DEFINITION);
+    setState(createInitialChoreographyState(BANK_FORM_DEFINITION));
+    setInputValue('');
+  }, []);
+
+  return (
+    <main
+      className={`relative h-screen w-screen overflow-hidden ${reducedMotion ? 'reduced-motion' : ''}`}
+      style={{ backgroundColor: 'var(--desk)' }}
+      aria-label="Assisa guided bank form"
+    >
+      {/* Full-size form stage */}
+      <FormStage
+        form={form}
+        layout={layout}
+        camera={camera}
+        values={state.values}
+        animatedFieldIds={state.animatedFieldIds}
+        activeFieldId={state.activeFieldId}
+        activeSection={activeSection}
+        correctedFieldIds={state.correctedFieldIds}
+        choosingCorrection={state.phase === 'choosing_correction'}
+        reducedMotion={reducedMotion}
+        isManualScroll={isManualScroll}
+        onManualScroll={handleManualScroll}
+        onFieldTap={handleFieldTap}
+      />
+
+      {/* Screen-space Assisa collaborator cursor (always 22px tall at any zoom, hidden in reduced motion) */}
+      <AssisaCursor
+        position={cursorPosition}
+        visible={cursorVisible}
+        reducedMotion={reducedMotion}
+        clickNonce={clickNonce}
+        isWriting={Boolean(state.writingFieldId)}
+        immediate={isManualScroll}
+      />
+
+      {/* Floating top caption & bottom controls (no opaque panel) */}
+      <FloatingControls
+        phase={state.phase}
+        progressPercent={progressPercent}
+        caption={caption}
+        suggestion={suggestion}
+        language={language}
+        theme={theme}
+        isListening={isListening}
+        isSpeaking={isSpeaking}
+        isUploadedPdf={form.kind === 'uploaded-pdf'}
+        inputValue={inputValue}
+        onInputChange={setInputValue}
+        onSubmitInput={handleSubmitText}
+        onTapSuggestion={handleSubmitText}
+        onToggleMic={handleToggleMic}
+        onReadToMe={handleReadToMe}
+        onConfirmYes={() => setState((prev) => confirmReadback(prev))}
+        onTapChange={() => setState((prev) => enterChoosingCorrection(prev))}
+        onCancelChoosing={() =>
+          setState((prev) => ({
+            ...prev,
+            phase: 'readback',
+            lastErrorKey: null,
+          }))
+        }
+        onToggleLanguage={() => setLanguage((l) => (l === 'en' ? 'pcm' : 'en'))}
+        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+        onUploadPdf={handleUploadPdf}
+        onResetForm={handleResetForm}
+      />
+    </main>
+  );
+}
