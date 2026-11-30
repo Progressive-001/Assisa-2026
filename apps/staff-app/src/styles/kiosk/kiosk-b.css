@@ -1670,48 +1670,141 @@ button.kb-me:hover .kb-chg {
 /* ── Form-first: the form is the screen ────────────────────────────────────────
    Agreed redesign, stage one (features/kiosk/formFirst.ts, off unless asked for).
 
-   The customer sees the bank's form, full size. The conversation panel is still there and still
-   owns the microphone, the typing box and the turn-taking — but its scrollback is hidden, and the
-   one line she is saying now is drawn as a caption above it. Nothing about voice changes.
+   The customer sees the bank's form, full size, and nothing of the conversation except the one line
+   she is saying now. The chat panel still owns the microphone, the typing box and the turn-taking:
+   it is not rewritten, only stripped back to what a person needs to answer her.
+
+   This block replaces an earlier attempt that hid `.chat-scroll` and left everything else — the
+   avatar row, the quick answers, the "microphone do no dey work" line — on screen, with the form
+   nowhere at all. What it got wrong: `is-form-first` was only applied when the kiosk had already
+   picked a form (`form &&`), and the form is only picked early when there is exactly one to choose
+   from. In the demo, and for any customer who picks after the welcome, it was never applied.
 
    Ordered after the width rules above so it wins at every size, including the 720px rule that
    otherwise puts the paper in a column beside the chat. */
+
+/* One screen: the paper, with a strip of controls under it. Nothing beside it. */
 .kb-body.is-form-first {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0;
+  background: #eceae4;
 }
-/* The paper takes the whole screen. */
+
+/* The paper, full size and first. */
 .kb-body.is-form-first .kb-form {
+  order: 1;
   display: flex;
   position: relative;
   inset: auto;
   z-index: auto;
-  order: 1;
   border-left: 0;
   border-top: 0;
   animation: none;
 }
-/* Her words: one line, above the controls, over a soft fade so the page reads through it. */
-.kb-ff-caption {
-  order: 2;
+/* Its head repeats what the form already says on the sheet, and it takes a line the page needs. */
+.kb-body.is-form-first .kb-form-head {
+  display: none;
+}
+.kb-body.is-form-first .kb-form-page {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  overflow: auto;
+}
+
+/* The conversation, stripped to the row that answers her. */
+.kb-body.is-form-first .kb-thread {
+  order: 3;
+  position: relative;
+  flex: none;
+  background: var(--cust-canvas);
+  border-top: 1px solid var(--cust-border);
+}
+/* What she just said: one line, above the controls. (Also drawn by the screen as a caption when
+   the request is being made; the lead line inside the thread covers the moment before that.) */
+.kb-body.is-form-first .kb-thread .chat-head,
+.kb-body.is-form-first .kb-thread .chat-scroll,
+.kb-body.is-form-first .kb-thread .chat-list,
+.kb-body.is-form-first .kb-thread .chat-lead,
+.kb-body.is-form-first .kb-thread .live-status {
+  display: none;
+}
+.kb-body.is-form-first .kb-thread .chat {
+  display: flex;
+  flex: none;
+  height: auto;
+  min-height: 0;
+  background: transparent;
+}
+.kb-body.is-form-first .kb-thread .chat-foot {
+  flex: none;
+  padding: 10px clamp(12px, 2vw, 24px);
+  border-top: 0;
+  background: transparent;
+}
+/* Her one line, in the thread, when the screen has no caption of its own. */
+.kb-body.is-form-first .kb-ff-lead {
   margin: 0;
-  padding: 18px clamp(16px, 3vw, 40px) 0;
+  padding: 14px clamp(16px, 3vw, 40px) 0;
   font-size: clamp(17px, 1.5vw, 21px);
   line-height: 1.4;
   color: var(--cust-text);
-  background: linear-gradient(to top, var(--cust-canvas) 72%, transparent);
+  background: var(--cust-canvas);
 }
-/* The conversation itself: no history on screen. Its input row keeps its place at the bottom. */
-.kb-body.is-form-first .kb-thread {
-  order: 3;
+
+/* The microphone not working is worth a line; it is not a red alarm over the paper. */
+.kb-body.is-form-first .kb-thread .chat-error {
+  margin: 0 0 8px;
+  font-size: 14px;
 }
-.kb-body.is-form-first .kb-thread .chat {
-  background: transparent;
+
+/* Quick answers: the same finger-sized targets, in one row above the box. */
+.kb-body.is-form-first .kb-thread .replies {
+  padding: 0 0 8px;
 }
-.kb-body.is-form-first .kb-thread .chat-stream,
-.kb-body.is-form-first .kb-thread .chat-list,
-.kb-body.is-form-first .kb-thread .chat-lead {
-  display: none;
+
+/* On a phone the sheet is the whole screen, and the controls sit under it, never over it: the field
+   being filled must not be behind the box they type in. */
+@media (width <= 720px) {
+  .kb-body.is-form-first {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .kb-body.is-form-first .kb-form-page {
+    padding-bottom: 8px;
+  }
+  .kb-body.is-form-first .kb-thread .chat-foot {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+}
+
+/* The width rules at 959px and 720px hide the paper until the visitor turns to it, and give it the
+   page as an overlay when they do. Both are the wrong way round here: the paper is the screen, and
+   it is never an overlay over the conversation — the controls sit under it, in the flow. These come
+   last so they win at every width, including the ones that would otherwise hide it. */
+.kb-body.is-form-first .kb-form,
+.kb-body.is-form-first.is-form-open .kb-form,
+.kb-body.is-form-first.is-pinned .kb-form {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  display: flex;
+  animation: none;
+}
+.kb-body.is-form-first {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Her words as a caption above the controls, when the screen draws one (KioskB.tsx). */
+.kb-ff-caption {
+  order: 2;
+  margin: 0;
+  padding: 14px clamp(16px, 3vw, 40px);
+  font-size: clamp(17px, 1.5vw, 21px);
+  line-height: 1.4;
+  color: var(--cust-text);
+  background: var(--cust-canvas);
+  border-top: 1px solid var(--cust-border);
 }
 
 /* ── The read-back on the sheet (stage three) ──────────────────────────────────

@@ -9,7 +9,12 @@
 // How it is set:
 //   VITE_FORM_FIRST=1   the form-first layout, everywhere
 //   VITE_FORM_FIRST=0   today's layout, everywhere
-//   (left out)          today's layout
+//   (left out)          the form-first layout
+//
+// It defaults to ON. It did not, at first, and that was a mistake worth recording: the design that
+// ships by default is the one most people will ever see, so a flag that defaults to the old screen
+// means the new one is only ever seen by someone who knows to ask for it. The old layout is still
+// one `?form=0` — or one deployment setting — away, which is what the switch is for.
 //
 // A visitor can also choose it for their own visit in the demo, by adding `?form=1` (or `?form=0`)
 // to the address — no deploy, so it can be looked at on the real thing, on a real phone, now.
@@ -28,7 +33,7 @@ function fromText(value: string | null | undefined): boolean | undefined {
 
 /** The deployment's setting, from VITE_FORM_FIRST. */
 export function formFirstFromEnv(env: Record<string, unknown> = import.meta.env): FormFirst {
-  return fromText(typeof env.VITE_FORM_FIRST === 'string' ? env.VITE_FORM_FIRST : undefined) ?? false
+  return fromText(typeof env.VITE_FORM_FIRST === 'string' ? env.VITE_FORM_FIRST : undefined) ?? true
 }
 
 /** The address's own choice (`?form=1`), if it made one. */

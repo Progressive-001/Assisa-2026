@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from 'react-dom'
 import { useStore } from '../../app/store'
 import { WORKFLOW } from '../../data/workflow'
+import { formOf } from '../../data/forms'
 import { callName, partOfDay } from '../../features/assistant/agent'
 import { bankConnected } from '../../features/bank/connected'
 import { kioskEnding } from '../../features/case/investigateHere'
@@ -934,7 +935,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
         {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} spent={spentOut ? { backAt: run.backAt, onNext: () => demo?.onGetStarted() } : undefined} />}
 
         {stage === 'thread' && !away && !helping && (
-          <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}${formFirst && form ? ' is-form-first' : ''}`}>
+          <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}${formFirst ? ' is-form-first' : ''}`}>
             {/* The read-back, drawn on the sheet: the hidden card cannot ask, and "only a plain yes
                 confirms" is a standing rule — so the form itself asks, in the same words the card
                 used, and the answer goes down the same path. */}
@@ -962,7 +963,10 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
                 </>
               )}
             </div>
-            {form && (
+            {/* In form-first the paper is the screen from the first question, so it is shown as soon
+                as there is a request to show: the request knows its form (workflowId). Otherwise the
+                paper appears when the kiosk has picked one. */}
+            {(form || (formFirst && request)) && (
               <aside className="kb-form" aria-label={T.kioskYourForm}>
                 <header className="kb-form-head">
                   <span>
@@ -977,7 +981,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
                   )}
                 </header>
                 <div className="kb-form-page">
-                  <KioskForm form={form} request={request} written={wide ? undefined : turned?.keys} shown={wide || paperUp} pen={formFirst} />
+                  <KioskForm form={form ?? formOf(request!)} request={request} written={wide ? undefined : turned?.keys} shown={wide || paperUp} pen={formFirst} />
                 </div>
               </aside>
             )}
