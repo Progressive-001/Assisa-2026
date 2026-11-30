@@ -60,6 +60,15 @@ async function publishedForms(deps: DemoFormsDeps): Promise<Workflow[]> {
     .map((r) => r.form)
 }
 
+/** The form the demo offers with this id — the same list the tiles are built from, so anything a
+ *  visitor can pick is anything this can answer for. A visitor's own upload is not here (it is held
+ *  for them alone, guestForms.ts), so it is looked for there by its caller. */
+export async function findDemoForm(deps: DemoFormsDeps, id: string): Promise<Workflow | undefined> {
+  const forms = await publishedForms(deps)
+  const offered = forms.length ? forms : EXAMPLE_FORMS
+  return offered.find((f) => f.id === id)
+}
+
 export async function handleDemoForms(deps: DemoFormsDeps, req: IncomingMessage, res: ServerResponse, url: string): Promise<void> {
   const route = url.match(ROUTE)
   if (!route) return json(res, 404, { error: 'Not found' })

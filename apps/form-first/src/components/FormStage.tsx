@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { CameraTarget, PageLayout } from '../lib/camera';
 import { FormDefinition, FormField, FormValues } from '../types/form';
 import { BankFormPage } from './BankFormPage';
+import { DrawnFormPage } from './DrawnFormPage';
 import { PdfFormPage } from './PdfFormPage';
 
 interface FormStageProps {
@@ -167,6 +168,15 @@ export function FormStage({
             {form.kind === 'uploaded-pdf' && form.pdfData ? (
               <PdfFormPage
                 pdfBytes={form.pdfData.pdfBytes}
+                pageIndex={pageIndex}
+                width={pageW}
+                height={pageH}
+              />
+            ) : form.drawings ? (
+              /* A form read elsewhere (a bank's published form, or the visitor's own upload): its
+                 own pages, as the reading kept them. */
+              <DrawnFormPage
+                drawing={form.drawings[pageIndex]}
                 pageIndex={pageIndex}
                 width={pageW}
                 height={pageH}

@@ -10,7 +10,7 @@ import { publishedForms } from '../../features/forms/formsApi'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
-import { drawnByFormFirst, formFirstHref } from '../../features/guest/formFirst'
+import { formFirstHref } from '../../features/guest/formFirst'
 import { keepSpent } from '../../features/guest/spent'
 import { bankDone, bankNeed, cameForChoicesWithUpload, type BankNeed, demoFacts, madeUpDetails, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import type { OwnForm } from '../../features/guest/demoForms'
@@ -233,11 +233,11 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   const askForOwnForm = () => setOpenOwnForm((n) => n + 1)
   /**
    * The form is chosen: the visitor goes to the screen that gives it the whole screen (the form-first
-   * app: its camera, its cursor, its nine steps). Where that screen is not configured, or the form is
-   * one it cannot draw, the kiosk fills the form itself, as it always did.
+   * app: its camera, its cursor, its nine steps), whichever form it is — the bank's example, a
+   * published one, or their own upload, just read. It is asked for there by id.
    */
-  const handOver = () => {
-    const href = formFirstHref()
+  const handOver = (formId: string) => {
+    const href = formFirstHref(formId)
     if (href) window.location.assign(href)
   }
   const bankForms = useMemo(() => {
@@ -245,8 +245,9 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     return uploadedForm && !forms.some((f) => f.id === uploadedForm.form.id) ? [uploadedForm.form, ...forms] : forms
   }, [demo, demoForms.forms, uploadedForm])
   const tookOwnForm = (own: OwnForm) => {
-    // Their own form, read by the kiosk (this is the path used where the form-first screen is not
-    // configured, or when the handover did not take them there).
+    // Their own form, read here (a PDF, a Word document or photos), then drawn on the screen that
+    // gives it the whole page — their own pages, with the answers in their own boxes.
+    handOver(own.form.id)
     setUploadedForm(own)
     // Straight into it: they uploaded the form to try it, not to look at a tile.
     setScenario(null)
@@ -414,8 +415,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   }
   /** The demo: one of the bank's own forms, with made-up details to answer with. */
   const pickBankForm = (f: Workflow) => {
-    // The form the form-first screen draws: it goes there, at its own size.
-    if (demo && drawnByFormFirst(f.id)) return handOver()
+    // Any form the demo offers: it is drawn on the screen that gives it the whole page.
+    if (demo) return handOver(f.id)
     setScenario(null)
     pick(f)
   }

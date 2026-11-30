@@ -25,6 +25,7 @@ import {
   markCurrentActWriting,
   submitCustomerInput,
 } from '../lib/choreography';
+import { fromHandedForm } from '../lib/handedForm';
 import { loadUploadedPdfForm } from '../lib/pdfFormLoader';
 import {
   SpeechRecognitionHandle,
@@ -72,7 +73,10 @@ function useViewportSize(): { width: number; height: number } {
 
 export function TryPage() {
   // The kiosk (apps/staff-app, /try) is where a form is chosen: "What did you come for?" offers the
-  // bank's own forms, and picking the Meridian one lands here, where it has the whole screen.
+  // bank's own forms, the other example, a published form, and the visitor's own upload — and any of
+  // them lands here, where it has the whole screen. `?form=<id>` names it and the kiosk serves its
+  // definition (features/guest/formFirstForm.ts there translates it; this app draws it). No `?form`,
+  // or the drawn Meridian form's own id: the bank form drawn in this app, as it always was.
   const [form, setForm] = useState<FormDefinition>(BANK_FORM_DEFINITION);
   const [state, setState] = useState<ChoreographyState>(() =>
     createInitialChoreographyState(BANK_FORM_DEFINITION)
@@ -363,6 +367,34 @@ export function TryPage() {
     setIsSpeaking(true);
     speakAsAssisa(speechText, () => setIsSpeaking(false));
   }, [isSpeaking, state, form, language]);
+
+  // A form chosen in the kiosk arrives by name in the address (it is served by the kiosk, on this
+  // same origin: see apps/staff-app/vite-plugin-form-first.ts). Until it is here, the drawn bank form
+  // is what is on screen; if it never arrives, the bank form is still a whole, fillable form.
+  const askedFor = useRef(
+    typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''
+  );
+  useEffect(() => {
+    const id = askedFor.current;
+    if (!id || id === 'bank' || id === BANK_FORM_DEFINITION.id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/demo/forms/${encodeURIComponent(id)}/form-first`);
+        if (!res.ok) throw new Error(String(res.status));
+        const handed = fromHandedForm(await res.json());
+        if (cancelled || !handed) return;
+        setForm(handed);
+        setState(createInitialChoreographyState(handed));
+        setInputValue('');
+      } catch {
+        // The kiosk could not describe it: the drawn bank form stays, so nothing is a dead end.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleUploadPdf = useCallback(async (file: File) => {
     try {

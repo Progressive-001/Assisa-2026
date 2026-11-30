@@ -507,6 +507,16 @@ export interface UploadedPdfData {
   pdfBytes: Uint8Array;
 }
 
+/** A page of a form that is not the drawn bank form: the page as a picture.
+ *
+ *  The app's own upload takes a PDF and draws its pages with pdf.js (pdfFormLoader.ts). A form that
+ *  was read somewhere else — the kiosk's reading of a bank's published form, or of a visitor's own
+ *  upload — arrives as the picture of each page instead: an SVG the reading served, or an image of
+ *  the page. Both are fitted to the page's box, which is where the answers are written. */
+export type PageDrawing =
+  | { kind: 'svg'; svg: string }
+  | { kind: 'image'; url: string };
+
 export interface FormDefinition {
   id: string;
   title: string;
@@ -519,6 +529,8 @@ export interface FormDefinition {
   fields: FormField[];
   steps: FormStep[];
   pdfData?: UploadedPdfData;
+  /** The pages as pictures, when the form did not come from this app's own PDF upload. */
+  drawings?: PageDrawing[];
 }
 
 export type ChoreographyPhase =
@@ -2139,6 +2151,105 @@ export function buildPrivacySafeReadbackText(
 }
 
 ================================================================================
+FILE: src/lib/handedForm.ts
+================================================================================
+import { Act, FormDefinition, FormStep } from '../types/form';
+
+/** A step as it arrives from the kiosk: the one part that cannot travel as JSON is its parser. */
+interface WireStep {
+  id: string;
+  section: number;
+  promptEn: string;
+  promptPidgin: string;
+  suggestionEn: string;
+  suggestionPidgin: string;
+  fieldIds: string[];
+  primaryFieldId: string;
+  sensitive?: boolean;
+  answer?:
+    | { kind: 'text' }
+    | { kind: 'choice'; multi: boolean; options: { label: string; fieldId: string }[] };
+}
+
+/** A form as it arrives from the kiosk (apps/staff-app/server/formFirst.ts). */
+type WireForm = Omit<FormDefinition, 'steps'> & { steps: WireStep[] };
+
+/**
+ * The answer a step's words become on the paper.
+ *
+ * A choice is ticked: the option the visitor named (in a sentence or on its own), or, for a plain
+ * "yes", the option the kiosk offered first. Everything else is written exactly as it was said. This
+ * is the same reading the kiosk does of an answer it asks beside the paper, so the two screens agree
+ * about what "yes" and "debit card and SMS alerts" put on the form.
+ */
+/** Words that belong to no option in particular ("and", "the", "please"), so a sentence is matched on
+ *  the words that do. */
+const PLAIN = new Set(['and', 'the', 'a', 'an', 'or', 'my', 'me', 'i', 'would', 'like', 'want', 'with', 'too', 'also', 'both', 'please', 'yes']);
+
+/** The options a sentence names: "debit card and SMS alerts" names two. */
+function optionsSaid(said: string, options: { label: string }[]): string[] {
+  const text = ` ${said.replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()} `;
+  const named = options.filter((o) => text.includes(` ${o.label.toLowerCase()} `));
+  if (named.length) return named.map((o) => o.label);
+  // A word of its own: "sms" for "SMS alerts", as long as only one option owns it.
+  const words = new Map<string, string[]>();
+  for (const o of options) {
+    for (const w of o.label.toLowerCase().split(/[^a-z0-9]+/)) {
+      if (w.length > 2 && !PLAIN.has(w)) words.set(w, [...(words.get(w) ?? []), o.label]);
+    }
+  }
+  return options
+    .filter((o) => o.label.toLowerCase().split(/[^a-z0-9]+/).some((w) => text.includes(` ${w} `) && words.get(w)?.length === 1))
+    .map((o) => o.label);
+}
+
+/**
+ * The answer a step's words become on the paper.
+ *
+ * A detail with tick boxes is answered by ticking them: one box for a choice (choosing another clears
+ * it), every option named for a group that allows more than one. Everything else is written exactly
+ * as it was said. This is the same reading the kiosk does of an answer it asks beside the paper, so
+ * the two screens agree about what "yes" and "debit card and SMS alerts" put on the form.
+ */
+function parseFor(step: WireStep): FormStep['parseAnswer'] {
+  const fieldId = step.primaryFieldId;
+  const answer: NonNullable<WireStep['answer']> = step.answer ?? { kind: 'text' };
+  return (rawInput: string): Act[] => {
+    if (answer.kind !== 'choice') return [[fieldId, rawInput]];
+    const said = rawInput.trim().toLowerCase();
+    const options = answer.options;
+    let chosen = optionsSaid(said, options);
+    if (!chosen.length && /^(yes|yeah|yep|sure|true|tick|na so|ehen)$/i.test(said) && options[0]) {
+      chosen = [options[0].label];
+    }
+    if (!chosen.length) return [];
+    // Include false acts for the options not chosen. That clears a previous radio selection when a
+    // visitor changes their mind, and makes a corrected "tick all that apply" answer exact too.
+    return options.map((option) => [option.fieldId, chosen.includes(option.label)] as Act);
+  };
+}
+
+/**
+ * A form handed over by the kiosk, ready for this app's choreography: every step gets its parser
+ * back. A form that arrives with nothing to ask or nothing to write in is refused, so the caller can
+ * keep the drawn bank form rather than show a screen with no questions.
+ */
+export function fromHandedForm(wire: unknown): FormDefinition | null {
+  if (!wire || typeof wire !== 'object') return null;
+  const form = wire as WireForm;
+  if (!Array.isArray(form.fields) || !form.fields.length) return null;
+  if (!Array.isArray(form.steps) || !form.steps.length) return null;
+  const steps: FormStep[] = form.steps.map((s) => ({ ...s, parseAnswer: parseFor(s) }));
+  return {
+    ...form,
+    // Drawn pages, not a PDF of its own: the screen draws them as pictures (DrawnFormPage).
+    kind: 'uploaded-pdf',
+    // Every field the notice asks about exists: a group's boxes are its options, not its own id.
+    steps,
+  } as FormDefinition;
+}
+
+================================================================================
 FILE: src/lib/camera.ts
 ================================================================================
 import { resolveFieldGeometry } from '../data/bankForm';
@@ -3460,6 +3571,7 @@ import { motion } from 'motion/react';
 import { CameraTarget, PageLayout } from '../lib/camera';
 import { FormDefinition, FormField, FormValues } from '../types/form';
 import { BankFormPage } from './BankFormPage';
+import { DrawnFormPage } from './DrawnFormPage';
 import { PdfFormPage } from './PdfFormPage';
 
 interface FormStageProps {
@@ -3624,6 +3736,15 @@ export function FormStage({
             {form.kind === 'uploaded-pdf' && form.pdfData ? (
               <PdfFormPage
                 pdfBytes={form.pdfData.pdfBytes}
+                pageIndex={pageIndex}
+                width={pageW}
+                height={pageH}
+              />
+            ) : form.drawings ? (
+              /* A form read elsewhere (a bank's published form, or the visitor's own upload): its
+                 own pages, as the reading kept them. */
+              <DrawnFormPage
+                drawing={form.drawings[pageIndex]}
                 pageIndex={pageIndex}
                 width={pageW}
                 height={pageH}
@@ -3874,6 +3995,60 @@ export function FormStage({
       >
         {stageContent}
       </motion.div>
+    </div>
+  );
+}
+
+================================================================================
+FILE: src/components/DrawnFormPage.tsx
+================================================================================
+import { PageDrawing } from '../types/form';
+
+interface DrawnFormPageProps {
+  drawing: PageDrawing | undefined;
+  pageIndex: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * One page of a form that was read somewhere else: the picture of the page the reading kept.
+ *
+ * The app's own upload (a PDF) is drawn by PdfFormPage, page by page, with pdf.js. A form handed
+ * over from the kiosk arrives already read, as its pages: an SVG the reading served, or an image of
+ * the visitor's page. Both fill the page's box exactly, and the answers are written over them.
+ *
+ * No page drawing at all is not an error: the paper is left blank, with the answers in their boxes,
+ * so a form is never a dead end.
+ */
+export function DrawnFormPage({ drawing, pageIndex, width, height }: DrawnFormPageProps) {
+  return (
+    <div
+      className="relative overflow-hidden"
+      style={{
+        width,
+        height,
+        backgroundColor: 'var(--paper)',
+        boxShadow: 'var(--paper-shadow)',
+        borderRadius: '2px',
+      }}
+    >
+      {drawing?.kind === 'svg' && (
+        <div
+          className="h-full w-full [&>svg]:block [&>svg]:h-full [&>svg]:w-full"
+          aria-label={`Form page ${pageIndex + 1}`}
+          // The reading's own drawing of the page: an SVG document, served as one.
+          dangerouslySetInnerHTML={{ __html: drawing.svg }}
+        />
+      )}
+      {drawing?.kind === 'image' && (
+        <img
+          src={drawing.url}
+          alt={`Form page ${pageIndex + 1}`}
+          className="block h-full w-full object-fill"
+          draggable={false}
+        />
+      )}
     </div>
   );
 }
@@ -4484,6 +4659,7 @@ import {
   markCurrentActWriting,
   submitCustomerInput,
 } from '../lib/choreography';
+import { fromHandedForm } from '../lib/handedForm';
 import { loadUploadedPdfForm } from '../lib/pdfFormLoader';
 import {
   SpeechRecognitionHandle,
@@ -4531,7 +4707,10 @@ function useViewportSize(): { width: number; height: number } {
 
 export function TryPage() {
   // The kiosk (apps/staff-app, /try) is where a form is chosen: "What did you come for?" offers the
-  // bank's own forms, and picking the Meridian one lands here, where it has the whole screen.
+  // bank's own forms, the other example, a published form, and the visitor's own upload — and any of
+  // them lands here, where it has the whole screen. `?form=<id>` names it and the kiosk serves its
+  // definition (features/guest/formFirstForm.ts there translates it; this app draws it). No `?form`,
+  // or the drawn Meridian form's own id: the bank form drawn in this app, as it always was.
   const [form, setForm] = useState<FormDefinition>(BANK_FORM_DEFINITION);
   const [state, setState] = useState<ChoreographyState>(() =>
     createInitialChoreographyState(BANK_FORM_DEFINITION)
@@ -4822,6 +5001,34 @@ export function TryPage() {
     setIsSpeaking(true);
     speakAsAssisa(speechText, () => setIsSpeaking(false));
   }, [isSpeaking, state, form, language]);
+
+  // A form chosen in the kiosk arrives by name in the address (it is served by the kiosk, on this
+  // same origin: see apps/staff-app/vite-plugin-form-first.ts). Until it is here, the drawn bank form
+  // is what is on screen; if it never arrives, the bank form is still a whole, fillable form.
+  const askedFor = useRef(
+    typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''
+  );
+  useEffect(() => {
+    const id = askedFor.current;
+    if (!id || id === 'bank' || id === BANK_FORM_DEFINITION.id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/demo/forms/${encodeURIComponent(id)}/form-first`);
+        if (!res.ok) throw new Error(String(res.status));
+        const handed = fromHandedForm(await res.json());
+        if (cancelled || !handed) return;
+        setForm(handed);
+        setState(createInitialChoreographyState(handed));
+        setInputValue('');
+      } catch {
+        // The kiosk could not describe it: the drawn bank form stays, so nothing is a dead end.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleUploadPdf = useCallback(async (file: File) => {
     try {
@@ -5403,6 +5610,98 @@ describe('Assisa form-first choreography engine', () => {
       expect(geom.tip.y).toBeGreaterThanOrEqual(geom.rect.y);
       expect(geom.tip.y).toBeLessThanOrEqual(geom.rect.y + geom.rect.h);
     }
+  });
+});
+
+================================================================================
+FILE: src/lib/__tests__/handedForm.test.ts
+================================================================================
+import { describe, expect, it } from 'vitest';
+import { fromHandedForm } from '../handedForm';
+
+function hand(answer: unknown) {
+  const form = fromHandedForm({
+    id: 'test-form',
+    title: 'Test form',
+    subtitle: 'Synthetic',
+    formCode: 'TEST',
+    kind: 'uploaded-pdf',
+    pageWidth: 595,
+    pageHeight: 842,
+    pageCount: 1,
+    fields: [
+      { id: 'card:Visa', type: 'tick', page: 0, x: 0, y: 0, w: 20, h: 20, section: 0, label: 'Visa' },
+      { id: 'card:Mastercard', type: 'tick', page: 0, x: 30, y: 0, w: 20, h: 20, section: 0, label: 'Mastercard' },
+      { id: 'services:SMS alerts', type: 'tick', page: 0, x: 0, y: 40, w: 20, h: 20, section: 1, label: 'SMS alerts' },
+      { id: 'services:Internet banking', type: 'tick', page: 0, x: 30, y: 40, w: 20, h: 20, section: 1, label: 'Internet banking' },
+      { id: 'services:Mobile app', type: 'tick', page: 0, x: 60, y: 40, w: 20, h: 20, section: 1, label: 'Mobile app' },
+    ],
+    steps: [
+      {
+        id: 'card-step', section: 0, promptEn: 'Which card?', promptPidgin: 'Which card?',
+        suggestionEn: 'Visa', suggestionPidgin: 'Visa', fieldIds: ['card:Visa', 'card:Mastercard'],
+        primaryFieldId: 'card:Visa', answer,
+      },
+      {
+        id: 'services-step', section: 1, promptEn: 'Which services?', promptPidgin: 'Which services?',
+        suggestionEn: 'SMS alerts', suggestionPidgin: 'SMS alerts',
+        fieldIds: ['services:SMS alerts', 'services:Internet banking', 'services:Mobile app'],
+        primaryFieldId: 'services:SMS alerts', answer: {
+          kind: 'choice', multi: true,
+          options: [
+            { label: 'SMS alerts', fieldId: 'services:SMS alerts' },
+            { label: 'Internet banking', fieldId: 'services:Internet banking' },
+            { label: 'Mobile app', fieldId: 'services:Mobile app' },
+          ],
+        },
+      },
+    ],
+  });
+  if (!form) throw new Error('expected a usable handed-over form');
+  return form;
+}
+
+describe('fromHandedForm answer parser', () => {
+  it('chooses one option and clears the unchosen radio options', () => {
+    const form = hand({
+      kind: 'choice', multi: false,
+      options: [
+        { label: 'Visa', fieldId: 'card:Visa' },
+        { label: 'Mastercard', fieldId: 'card:Mastercard' },
+      ],
+    });
+    expect(form.steps[0].parseAnswer('Mastercard', {})).toEqual([
+      ['card:Visa', false],
+      ['card:Mastercard', true],
+    ]);
+  });
+
+  it('maps a yes to the first radio option', () => {
+    const form = hand({
+      kind: 'choice', multi: false,
+      options: [
+        { label: 'Visa', fieldId: 'card:Visa' },
+        { label: 'Mastercard', fieldId: 'card:Mastercard' },
+      ],
+    });
+    expect(form.steps[0].parseAnswer('Yes', {})).toEqual([
+      ['card:Visa', true],
+      ['card:Mastercard', false],
+    ]);
+  });
+
+  it('ticks every named multi-select option and clears any previous choice', () => {
+    const form = hand({ kind: 'choice', multi: false, options: [] });
+    expect(form.steps[1].parseAnswer('SMS alerts and internet banking', {})).toEqual([
+      ['services:SMS alerts', true],
+      ['services:Internet banking', true],
+      ['services:Mobile app', false],
+    ]);
+  });
+
+  it('does not advance a choice step on words that name no option', () => {
+    const form = hand({ kind: 'choice', multi: false, options: [] });
+    expect(form.steps[1].parseAnswer('I am not sure', {})).toEqual([]);
   });
 });
 

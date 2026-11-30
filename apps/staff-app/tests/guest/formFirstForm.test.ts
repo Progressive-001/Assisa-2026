@@ -1,0 +1,150 @@
+// Every form the kiosk offers, in the form-first screen's own terms: the questions, the boxes, the
+// pages. This is the translation the handover depends on, so it is checked against real forms: the
+// drawn Meridian A4 form, the second example, and a form the way a visitor's own upload arrives (a
+// reading with boxes but no page pictures at all).
+import { describe, expect, it } from 'vitest'
+import { MERIDIAN_FORM, MERIDIAN_PAGES } from '../../src/data/meridianForm'
+import { SAMPLE_FORM, SAMPLE_PAGES } from '../../src/data/sampleForm'
+import { A4_HEIGHT, A4_WIDTH, formFirstDefinition } from '../../src/features/guest/formFirstForm'
+
+const svgs = (pages: { svg: string }[]) => pages.map((p) => ({ kind: 'svg' as const, svg: p.svg }))
+
+describe('a chosen form, as the form-first screen draws it', () => {
+  it('asks every detail the kiosk asks, in the same order', () => {
+    const screen = formFirstDefinition(MERIDIAN_FORM, svgs(MERIDIAN_PAGES))
+    const kiosk = MERIDIAN_FORM.fields.filter((f) => f.route !== 'staff-only' && f.key !== 'customerName')
+    expect(screen.steps).toHaveLength(kiosk.length)
+    expect(screen.steps.map((s) => s.id)).toEqual(kiosk.map((f) => `${f.key}-step`))
+    // A detail is one box, or — for a choice — one box per option (`key:option`), each at its own
+    // square. The details, in order, are the kiosk's details, in order.
+    expect([...new Set(screen.fields.map((f) => f.id.split(':')[0]))]).toEqual(kiosk.map((f) => f.key))
+    // The same words: the form's own question, then the Pidgin it was read into.
+    for (const [i, f] of kiosk.entries()) {
+      expect(screen.steps[i].promptEn).toBe(f.question ?? f.label)
+      expect(screen.steps[i].promptPidgin).toBe(f.pcm?.question ?? f.question ?? f.label)
+    }
+  })
+
+  it('draws every page, at A4', () => {
+    const screen = formFirstDefinition(MERIDIAN_FORM, svgs(MERIDIAN_PAGES))
+    expect(screen.drawings).toHaveLength(MERIDIAN_PAGES.length)
+    expect(screen.pageCount).toBe(MERIDIAN_PAGES.length)
+    expect(screen.pageWidth).toBe(A4_WIDTH)
+    expect(screen.pageHeight).toBe(A4_HEIGHT)
+    expect(screen.drawings?.[0].kind).toBe('svg')
+  })
+
+  it('puts each answer in the box the kiosk knows, on the page it is printed on', () => {
+    const screen = formFirstDefinition(MERIDIAN_FORM, svgs(MERIDIAN_PAGES))
+    for (const f of MERIDIAN_FORM.fields) {
+      const drawn = screen.fields.find((d) => d.id === f.key)
+      if (!drawn || !f.place) continue
+      const pageW = screen.pageWidth
+      const pageH = screen.pageHeight
+      expect(drawn.page).toBe(Math.max(0, Math.min(screen.pageCount - 1, f.place.page - 1)))
+      expect(drawn.x).toBe(Math.round(f.place.box.x * pageW))
+      expect(drawn.y).toBe(Math.round(f.place.box.y * pageH))
+      expect(drawn.w).toBe(Math.round(f.place.box.w * pageW))
+      expect(drawn.h).toBe(Math.round(f.place.box.h * pageH))
+    }
+  })
+
+  it('writes one letter to a cell, and ticks a choice', () => {
+    const screen = formFirstDefinition(MERIDIAN_FORM, svgs(MERIDIAN_PAGES))
+    const cells = screen.fields.filter((f) => f.type === 'cells')
+    expect(cells.length).toBeGreaterThan(0)
+    for (const c of cells) expect(c.cellCount).toBeGreaterThan(0)
+    const ticks = screen.fields.filter((f) => f.type === 'tick')
+    expect(ticks.length).toBeGreaterThan(0)
+    for (const t of ticks) expect(['single', 'multi']).toContain(t.tickMode)
+    // A date in cells is a date; a number in cells is an amount, written from the right.
+    const date = screen.fields.find((f) => f.id === 'dateOfBirth')
+    if (date?.type === 'cells') expect(date.cellFormat).toBe('date')
+  })
+
+  it('shows a suggestion for every question, and never a secret', () => {
+    const screen = formFirstDefinition(MERIDIAN_FORM, svgs(MERIDIAN_PAGES))
+    // Never empty: the dock's suggestion is the only way forward for a visitor who does not type.
+    for (const s of screen.steps) {
+      expect(s.suggestionEn.length).toBeGreaterThan(0)
+      expect(s.suggestionPidgin.length).toBeGreaterThan(0)
+    }
+    // The BVN is private: the step is marked, so the screen never reads it aloud.
+    const bvn = screen.steps.find((s) => /bvn/i.test(s.id))
+    if (bvn) expect(bvn.sensitive).toBe(true)
+  })
+
+  it('draws a tick box for every option, at its own box, and ticks the one named', () => {
+    const screen = formFirstDefinition(MERIDIAN_FORM, svgs(MERIDIAN_PAGES))
+    const group = MERIDIAN_FORM.fields.find((f) => f.place?.ticks && Object.keys(f.place.ticks).length)
+    expect(group).toBeTruthy()
+    const options = Object.keys(group!.place!.ticks!)
+    const drawn = screen.fields.filter((f) => f.tickGroup === group!.key)
+    expect(drawn.map((d) => d.id)).toEqual(options.map((o) => `${group!.key}:${o}`))
+    // Each is where the kiosk writes it, not all in the group's first box.
+    const boxes = drawn.map((d) => `${d.x},${d.y}`)
+    expect(new Set(boxes).size).toBe(boxes.length)
+    // And the step carries the same options, so the answer ticks the right square.
+    const step = screen.steps.find((s) => s.primaryFieldId.startsWith(`${group!.key}:`))!
+    expect(step.fieldIds).toEqual(options.map((o) => `${group!.key}:${o}`))
+    expect(step.primaryFieldId).toBe(`${group!.key}:${options[0]}`)
+    expect(step.answer).toEqual({
+      kind: 'choice',
+      multi: group!.kind !== 'choice',
+      options: options.map((o) => ({ label: o, fieldId: `${group!.key}:${o}` })),
+    })
+  })
+
+  it('lets more than one option be ticked where the form says so', () => {
+    // "E-banking services (tick all that apply)" is read as a text answer with boxes: any number of
+    // its squares may be ticked, so its step must not be a one-of-many choice.
+    const screen = formFirstDefinition(SAMPLE_FORM, svgs(SAMPLE_PAGES))
+    const multi = screen.steps.find((s) => /eBankingServices/i.test(s.primaryFieldId))
+    expect(multi).toBeTruthy()
+    expect(multi!.answer.kind).toBe('choice')
+    if (multi!.answer.kind === 'choice') {
+      expect(multi!.answer.multi).toBe(true)
+      expect(multi!.answer.options.length).toBeGreaterThan(1)
+      for (const option of multi!.answer.options) {
+        expect(screen.fields.find((f) => f.id === option.fieldId)?.tickMode).toBe('multi')
+      }
+    }
+    const single = screen.steps.find((s) => /typeOfAccount/i.test(s.primaryFieldId))
+    if (single?.answer.kind === 'choice') expect(single.answer.multi).toBe(false)
+  })
+
+  it('translates the second example too: it is not only the Meridian form', () => {
+    const screen = formFirstDefinition(SAMPLE_FORM, svgs(SAMPLE_PAGES))
+    const kiosk = SAMPLE_FORM.fields.filter((f) => f.route !== 'staff-only' && f.key !== 'customerName')
+    expect(screen.steps).toHaveLength(kiosk.length)
+    expect(screen.drawings).toHaveLength(SAMPLE_PAGES.length)
+    expect(screen.title).toBe(SAMPLE_FORM.name)
+  })
+
+  it('draws a visitor own upload: their pages, or blank paper if none were kept', () => {
+    // The reader keeps page pictures only for photos; a PDF's pages are not kept as images. The form
+    // is still drawn, and still asked, with the answers in their boxes.
+    const own = { ...SAMPLE_FORM, id: 'own-1234', name: 'My bank form' }
+    const blank = formFirstDefinition(own, [])
+    expect(blank.pageCount).toBe(Math.max(1, own.pages?.length ?? 1))
+    expect(blank.steps).toHaveLength(
+      own.fields.filter((f) => f.route !== 'staff-only' && f.key !== 'customerName').length
+    )
+    // And with their own page pictures, those are what is drawn.
+    const pictured = formFirstDefinition(own, [
+      { kind: 'image', url: '/api/demo/form/own-1234/pages/1' },
+    ])
+    expect(pictured.drawings).toEqual([{ kind: 'image', url: '/api/demo/form/own-1234/pages/1' }])
+    expect(pictured.kind).toBe('uploaded-pdf')
+  })
+
+  it('keeps every written answer inside the page it is drawn on', () => {
+    const screen = formFirstDefinition(SAMPLE_FORM, svgs(SAMPLE_PAGES))
+    for (const f of screen.fields) {
+      expect(f.page).toBeGreaterThanOrEqual(0)
+      expect(f.page).toBeLessThan(screen.pageCount)
+      expect(f.x).toBeGreaterThanOrEqual(0)
+      expect(f.x + f.w).toBeLessThanOrEqual(screen.pageWidth + 1)
+    }
+  })
+})

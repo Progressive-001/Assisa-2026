@@ -12,11 +12,15 @@
 // kiosk that hands over to it. That matters because a preview of this repository is a single address
 // per port, and a link between two ports would be a link between two hosts.
 //
-// The form-first app draws one form (the Meridian Trust account-opening form, its 37 boxes), so that
-// is what hands over: a form the bank published, or a visitor's own upload, keeps the kiosk's own fill
-// — which reads any form, and reads a PDF, a Word document or photos, where the form-first app reads a
-// PDF only. Its upload is also its own control, and a browser only opens a file picker from a press in
-// the same page, so handing an upload over would land a visitor on a screen with its picker shut.
+// **Every form hands over.** The bank's drawn example, the second example, a form a bank published,
+// and the visitor's own upload: whichever they pick, they land on that screen. It asks for the form
+// by id (`/api/demo/forms/:id/form-first`, server/formFirst.ts) and the kiosk answers with the form
+// already read — its questions, its boxes, its Pidgin, its pages — translated for the screen
+// (features/guest/formFirstForm.ts). Nothing is re-read, and no form is guessed at.
+//
+// An upload is read by the kiosk first (its reader takes a PDF, a Word document or photos), and is
+// then drawn on that screen like any other: the visitor's own pages, one above the other, with the
+// answers in their own boxes.
 
 /**
  * The form-first app's address. Unset: `/form-first/` — the same origin the visitor is already on,
@@ -28,13 +32,11 @@ export const FORM_FIRST_URL: string = import.meta.env.VITE_FORM_FIRST_URL
   ? String(import.meta.env.VITE_FORM_FIRST_URL).replace(/\/?$/, '/')
   : '/form-first/'
 
-/** The form the form-first app draws. */
-export const FORM_FIRST_FORM = 'meridian-personal-ao-01'
+/** The form the screen draws when it is given no other (apps/form-first: data/bankForm.ts). */
+export const FORM_FIRST_FORM = 'bank'
 
-/** Where that screen is. */
-export function formFirstHref(base: string = FORM_FIRST_URL): string {
-  return `${base.replace(/\/?$/, '/')}try?form=bank`
+/** Where that screen is, for the form the visitor chose. Every form goes there — the bank's examples,
+ *  a published one, the visitor's own upload — and the screen asks the kiosk for it by id. */
+export function formFirstHref(formId: string, base: string = FORM_FIRST_URL): string {
+  return `${base.replace(/\/?$/, '/')}try?form=${encodeURIComponent(formId)}`
 }
-
-/** A form the form-first app can draw (its own form, by id). */
-export const drawnByFormFirst = (formId: string) => formId === FORM_FIRST_FORM

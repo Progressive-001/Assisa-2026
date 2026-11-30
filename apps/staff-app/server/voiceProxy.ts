@@ -14,8 +14,9 @@ import { handleStaffAuth, staffAuthFromEnv, staffOf, type StaffAuth } from './st
 import { kioskKeyOf } from './staffSession.ts'
 import { demoActorOf, FIELD_KEYS, handleRequests, isRequestsPath, type Access, type FormKeys } from './requests.ts'
 import { handleForms, isFormsPath } from './forms.ts'
-import { handleDemoForms, isDemoFormsPath } from './demoForms.ts'
+import { findDemoForm, handleDemoForms, isDemoFormsPath } from './demoForms.ts'
 import { handleGuestForm, isDemoFormPath } from './guestForms.ts'
+import { handleFormFirst, isFormFirstPath } from './formFirst.ts'
 import { DEFAULT_FORM_MODEL } from './formReader.ts'
 import { formStoreFromEnv, memoryFormStore, type FormStore } from './formStore.ts'
 import { formUsageFromEnv, formUsageReport, memoryFormUsage, type FormUsageStore } from './formUsage.ts'
@@ -808,6 +809,13 @@ export function apiHandler(keys: VoiceKeys) {
       // `counters` is this handler's own store (below): the same counts the paid services use.
       const deps = { key: keys.openai, model: keys.formModel || DEFAULT_FORM_MODEL, mock: !!keys.mock, counters, dailyLimit: keys.guestDailyLimit ?? 500 }
       return void handleGuestForm(deps, req, res, url).catch(fail(res))
+    }
+    // The form the visitor chose, described for the form-first screen it is handed over to
+    // (formFirst.ts, features/guest/formFirstForm.ts). Any form the demo offers, or their own upload.
+    if (isFormFirstPath(url)) {
+      const exampleOnly = keys.demoForms ? keys.demoForms === 'example' : !!keys.staff
+      const deps = { store: formStore, exampleOnly }
+      return void handleFormFirst({ find: (id) => findDemoForm(deps, id) }, req, res, url).catch(fail(res))
     }
     // The forms "Try the demo" offers: the published ones, or the example (demoForms.ts). Public, read-only.
     if (isDemoFormsPath(url)) {

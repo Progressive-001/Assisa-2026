@@ -28,6 +28,7 @@ const files = [
   'src/types/form.ts',
   'src/data/bankForm.ts',
   'src/lib/choreography.ts',
+  'src/lib/handedForm.ts',
   'src/lib/camera.ts',
   'src/lib/pdfFormLoader.ts',
   'src/lib/speech.ts',
@@ -36,10 +37,12 @@ const files = [
   'src/components/BankFormPage.tsx',
   'src/components/PdfFormPage.tsx',
   'src/components/FormStage.tsx',
+  'src/components/DrawnFormPage.tsx',
   'src/components/FloatingControls.tsx',
   'src/pages/TryPage.tsx',
   'src/pages/StaffPage.tsx',
   'src/lib/__tests__/choreography.test.ts',
+  'src/lib/__tests__/handedForm.test.ts',
   'scripts/verify_playwright.py',
 ];
 
