@@ -1,8 +1,9 @@
 # `apps/form-first` — the form-first app
 
 The bank form *is* the screen. A drawn A4 Meridian Trust Bank account-opening form sits on the desk,
-and Assisa fills it in with you: nine questions, a ballpoint-blue cursor that moves to each box, a
-read-back. Answers stay in the active form session; this app does not save a staff copy or conversation.
+and Assisa fills it in with you: sixteen questions asked one at a time, a ballpoint-blue cursor
+that moves to each box, a read-back. Answers stay in the active form session; this app does not save
+a staff copy or conversation.
 
 This app is a **standalone reproduction** of the agent deployment
 `assisa-form-first-u9bh.arcada.app`. It is not part
@@ -30,8 +31,10 @@ The only route is `/try` (the form). `/` and unknown routes redirect to `/try`.
   it aloud, switch English ↔ Pidgin, switch light ↔ dark, upload a PDF form, or reset. The form data
   is not persisted for a staff console.
 
-Nine steps in order: account type, full name, date of birth, BVN (never spoken, never shown in a
-caption), ID, contact and address, occupation and income, services, signature and the fixed sign date
+Sixteen questions in order: account type, full name, date of birth, BVN, ID type, ID number, phone,
+email, street address, city/LGA, state, occupation, income band, opening deposit, services, and
+signature. Contact and income details are asked separately; each suggestion contains only the answer
+to the current question. The BVN is never shown in a caption or read back. The fixed sign date is
 `30/11/2026`. Every answer is parsed by a deterministic function in `src/data/bankForm.ts`; there is
 no model in the loop, so the same words always fill the same boxes.
 
@@ -41,7 +44,7 @@ no model in the loop, so the same words always fill the same boxes.
 src/
 ├── App.tsx                     form route and redirects
 ├── types/form.ts               field, step and choreography types
-├── data/bankForm.ts            the 37 fields with their exact coordinates, the 9 steps and their parsers
+├── data/bankForm.ts            the 37 fields with their exact coordinates, the 16 questions and parsers
 ├── lib/
 │   ├── choreography.ts         phases, timings, captions, privacy-safe read-back
 │   ├── camera.ts               page layout and the pan/zoom camera

@@ -498,6 +498,41 @@ export function getAssisaCaption(
 /**
  * Returns the single tappable suggestion string for the current state, if applicable.
  */
+export function getQuestionSpeechText(
+  state: ChoreographyState,
+  form: FormDefinition,
+  language: Language
+): string {
+  const prompt = getAssisaCaption(state, form, language);
+  if (state.phase !== 'asking') return prompt;
+
+  const step = form.steps[state.stepIndex];
+  if (!step) return prompt;
+
+  const optionGroups = new Set(
+    step.fieldIds
+      .map((fieldId) => getFieldById(form, fieldId))
+      .filter((field): field is FormField => field?.type === 'tick' && Boolean(field.tickGroup))
+      .map((field) => field.tickGroup as string)
+  );
+  if (!optionGroups.size) return prompt;
+
+  const options = form.fields
+    .filter((field) => field.type === 'tick' && field.tickGroup && optionGroups.has(field.tickGroup))
+    .map((field) => {
+      if (language === 'pcm' && field.labelPidgin?.includes('—')) {
+        return field.labelPidgin.split('—').slice(1).join('—').trim();
+      }
+      return field.tickOptionLabel ?? field.label;
+    });
+  if (!options.length) return prompt;
+
+  const optionsText = language === 'pcm'
+    ? `The options na ${options.join(', ')}.`
+    : `The options are ${options.join(', ')}.`;
+  return `${prompt} ${optionsText}`;
+}
+
 export function getCurrentSuggestion(
   state: ChoreographyState,
   form: FormDefinition,

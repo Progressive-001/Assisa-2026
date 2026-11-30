@@ -116,16 +116,18 @@ export function FloatingControls({
     onSubmitInput(inputValue);
   };
 
-  const listeningLabel = isWriting
+  const listeningLabel = isSpeaking
     ? language === 'pcm'
-      ? 'Assisa dey write'
-      : 'Assisa is writing'
-    : isListening
+      ? 'Assisa dey speak'
+      : 'Assisa is speaking'
+    : isWriting
       ? language === 'pcm'
-        ? 'I dey listen… talk now'
-        : 'Listening… speak now'
-      : language === 'pcm'
-        ? 'Your turn: just talk'
+        ? 'Assisa dey write'
+        : 'Assisa is writing'
+      : isListening
+        ? language === 'pcm'
+          ? 'I dey listen… talk now'
+          : 'Listening… speak now'
         : 'Your turn: just talk';
 
   return (
@@ -442,8 +444,8 @@ export function FloatingControls({
                 style={{ color: isWriting ? 'var(--ui-accent)' : 'var(--ui-text)' }}
               >
                 <VoiceBars
-                  active={isWriting || isListening}
-                  color={isWriting ? 'var(--ui-accent-line)' : 'var(--ui-text)'}
+                  active={isWriting || isListening || isSpeaking}
+                  color={isWriting || isSpeaking ? 'var(--ui-accent-line)' : 'var(--ui-text)'}
                 />
                 <span>{listeningLabel}</span>
               </div>

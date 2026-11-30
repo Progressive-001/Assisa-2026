@@ -55,6 +55,16 @@ def main():
                     reduced_motion=reduced_motion,
                 )
                 page = context.new_page()
+                page.add_init_script("""() => {
+                    window.__assisaSpoken = [];
+                    const synthesis = window.speechSynthesis;
+                    if (synthesis) {
+                        Object.defineProperty(synthesis, 'speak', {
+                            configurable: true,
+                            value: (utterance) => window.__assisaSpoken.push(utterance.text),
+                        });
+                    }
+                }""")
 
                 console_errors = []
                 page_errors = []
@@ -93,6 +103,14 @@ def main():
                 caption = page.locator('[data-testid="assisa-caption"]')
                 assert caption.is_visible(), f"[{label}] Caption missing"
                 assert caption.get_attribute("aria-live") == "polite", f"[{label}] Caption missing aria-live=polite"
+                if label == "390x844-light-no-preference":
+                    first_question = caption.locator("p").text_content() or ""
+                    assert first_question, f"[{label}] First form question is empty"
+                    page.wait_for_function(
+                        "(question) => window.__assisaSpoken?.includes(question)",
+                        arg=first_question,
+                        timeout=5000,
+                    )
 
                 cursor = page.locator('[data-testid="assisa-cursor"]')
                 if reduced_motion == "reduce":
@@ -175,15 +193,19 @@ def main():
                 page.goto(f"{BASE_URL}/try", wait_until="load")
                 page.wait_for_timeout(150)
 
-                # Fill all 9 steps quickly via suggestions
-                for step_i in range(9):
+                # Answer every single question in turn via its suggestion.
+                yes_btn = page.locator('[data-testid="readback-yes-btn"]')
+                for _ in range(30):
+                    if yes_btn.is_visible():
+                        break
                     sugg = page.locator('[data-testid="suggested-answer"]')
                     sugg.wait_for(state="visible", timeout=4000)
                     sugg.click()
                     page.wait_for_timeout(180)
+                else:
+                    raise AssertionError("Read-back did not appear after all individual questions")
 
                 # Verify read-back state
-                yes_btn = page.locator('[data-testid="readback-yes-btn"]')
                 change_btn = page.locator('[data-testid="readback-change-btn"]')
                 yes_btn.wait_for(state="visible", timeout=4000)
                 assert change_btn.is_visible()

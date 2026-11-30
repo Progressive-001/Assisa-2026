@@ -214,7 +214,7 @@ export function FormStage({
                   key={field.id}
                   data-field-id={field.id}
                   data-field-active={isActive ? 'true' : 'false'}
-                  className="absolute"
+                  className="absolute select-none"
                   style={{
                     left: field.x,
                     top: field.y,

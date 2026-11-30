@@ -8,6 +8,7 @@ import {
   createInitialChoreographyState,
   enterChoosingCorrection,
   getAssisaCaption,
+  getQuestionSpeechText,
   isPlainYes,
   markCurrentActWriting,
   submitCustomerInput,
@@ -27,6 +28,42 @@ function runAllPendingActs(state: ChoreographyState): ChoreographyState {
 }
 
 describe('Assisa form-first choreography engine', () => {
+  it('speaks the available choices after a question when the current step has options', () => {
+    const initial = createInitialChoreographyState(BANK_FORM_DEFINITION);
+    const accountQuestion = getQuestionSpeechText(initial, BANK_FORM_DEFINITION, 'en');
+    expect(accountQuestion).toContain('Which account would you like to open today?');
+    expect(accountQuestion).toContain('The options are Savings Account, Current Account, Domiciliary (USD), Youth / Student.');
+
+    const titleQuestion = getQuestionSpeechText(
+      { ...initial, stepIndex: 1 },
+      BANK_FORM_DEFINITION,
+      'en'
+    );
+    expect(titleQuestion).toContain('The options are Mr, Mrs, Ms, Dr, Chief.');
+
+    const idQuestion = getQuestionSpeechText(
+      { ...initial, stepIndex: 4 },
+      BANK_FORM_DEFINITION,
+      'pcm'
+    );
+    expect(idQuestion).toContain('The options na NIN, Passport, Driver\'s Licence, Voter\'s Card.');
+
+    const servicesQuestion = getQuestionSpeechText(
+      { ...initial, stepIndex: 14 },
+      BANK_FORM_DEFINITION,
+      'en'
+    );
+    expect(servicesQuestion).toContain('Cheque Book');
+    expect(servicesQuestion).toContain('USSD Banking (*822#)');
+
+    const phoneQuestion = getQuestionSpeechText(
+      { ...initial, stepIndex: 6 },
+      BANK_FORM_DEFINITION,
+      'en'
+    );
+    expect(phoneQuestion).toBe('What is your mobile phone number?');
+  });
+
   it('orders multi-field step acts sequentially (Title -> Surname -> First Name -> Other Names) with deterministic timing', () => {
     const initial = createInitialChoreographyState(BANK_FORM_DEFINITION);
     // Complete step 0 (account type)
@@ -97,6 +134,37 @@ describe('Assisa form-first choreography engine', () => {
     expect(state.values.surname).toBe('Okafor');
     expect(state.values.first_name).toBe('Adaeze');
     expect(state.values.other_names).toBe('Chidinma');
+  });
+
+  it('asks for phone, email, street address, city, and state separately and writes only one at a time', () => {
+    const contactFieldIds = ['phone', 'email', 'address', 'city', 'state'];
+    const contactSteps = BANK_FORM_DEFINITION.steps.filter((step) =>
+      contactFieldIds.includes(step.primaryFieldId)
+    );
+
+    expect(contactSteps.map((step) => step.primaryFieldId)).toEqual(contactFieldIds);
+    expect(contactSteps.every((step) => step.fieldIds.length === 1)).toBe(true);
+    expect(contactSteps.every((step) => !step.suggestionEn.includes(','))).toBe(true);
+
+    let state = createInitialChoreographyState(BANK_FORM_DEFINITION);
+    const firstContactStep = BANK_FORM_DEFINITION.steps.indexOf(contactSteps[0]);
+    for (let i = 0; i < firstContactStep; i++) {
+      state = runAllPendingActs(
+        submitCustomerInput(state, BANK_FORM_DEFINITION, BANK_FORM_DEFINITION.steps[i].suggestionEn)
+      );
+    }
+
+    for (let i = 0; i < contactSteps.length; i++) {
+      const step = contactSteps[i];
+      expect(state.stepIndex).toBe(firstContactStep + i);
+      expect(state.activeFieldId).toBe(step.primaryFieldId);
+      state = submitCustomerInput(state, BANK_FORM_DEFINITION, step.suggestionEn);
+      expect(state.pendingActs.map(([fieldId]) => fieldId)).toEqual([step.primaryFieldId]);
+      state = runAllPendingActs(state);
+    }
+
+    expect(state.stepIndex).toBe(firstContactStep + contactSteps.length);
+    expect(state.activeFieldId).toBe('occupation');
   });
 
   it('supports mid-flow correction on a filled field and returns to the exact step where customer was', () => {

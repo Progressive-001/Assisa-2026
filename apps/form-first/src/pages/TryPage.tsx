@@ -21,6 +21,7 @@ import {
   getAssisaCaption,
   getCurrentSuggestion,
   getFieldById,
+  getQuestionSpeechText,
   getFieldWriteDurationMs,
   markCurrentActWriting,
   submitCustomerInput,
@@ -76,6 +77,7 @@ export function TryPage() {
   // definition (features/guest/formFirstForm.ts there translates it; this app draws it). No `?form`,
   // or the drawn Meridian form's own id: the bank form drawn in this app, as it always was.
   const [form, setForm] = useState<FormDefinition>(BANK_FORM_DEFINITION);
+  const [handedFormSettled, setHandedFormSettled] = useState(false);
   const [state, setState] = useState<ChoreographyState>(() =>
     createInitialChoreographyState(BANK_FORM_DEFINITION)
   );
@@ -265,7 +267,27 @@ export function TryPage() {
   const activeSection = activeField?.section ?? null;
 
   const caption = uploadError ?? getAssisaCaption(state, form, language);
+  const spokenQuestion = getQuestionSpeechText(state, form, language);
   const suggestion = getCurrentSuggestion(state, form, language);
+
+  // Speak each open form question (and correction prompt) once, as the kiosk does. Do not read the
+  // temporary built-in form while a selected form is still being handed over from the kiosk.
+  useEffect(() => {
+    const isQuestionPhase = state.phase === 'asking' || state.phase === 'correcting';
+    if (!handedFormSettled || !isQuestionPhase || uploadError || !spokenQuestion.trim()) return;
+
+    let live = true;
+    setIsSpeaking(true);
+    speakAsAssisa(spokenQuestion, () => {
+      if (live) setIsSpeaking(false);
+    }, language);
+
+    return () => {
+      live = false;
+      stopSpeaking();
+      setIsSpeaking(false);
+    };
+  }, [handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, uploadError, language]);
 
   const progressPercent = useMemo(() => {
     if (state.phase === 'confirmed' || state.phase === 'readback' || state.phase === 'choosing_correction') {
@@ -282,6 +304,7 @@ export function TryPage() {
       stopSpeaking();
       setIsSpeaking(false);
       setUploadError(null);
+      window.getSelection()?.removeAllRanges();
       setInputValue('');
       setState((prev) => submitCustomerInput(prev, form, trimmed));
     },
@@ -344,7 +367,7 @@ export function TryPage() {
     const speechText =
       state.phase === 'readback' || state.phase === 'confirmed'
         ? buildPrivacySafeReadbackText(form, state.values, language)
-        : getAssisaCaption(state, form, language);
+        : getQuestionSpeechText(state, form, language);
 
     setIsSpeaking(true);
     // The spoken questions/captions use the same OpenAI voice service as the kiosk for every handed
@@ -361,19 +384,26 @@ export function TryPage() {
   );
   useEffect(() => {
     const id = askedFor.current;
-    if (!id || id === 'bank' || id === BANK_FORM_DEFINITION.id) return;
+    if (!id || id === 'bank' || id === BANK_FORM_DEFINITION.id) {
+      setHandedFormSettled(true);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
         const res = await fetch(`/api/demo/forms/${encodeURIComponent(id)}/form-first`);
         if (!res.ok) throw new Error(String(res.status));
         const handed = fromHandedForm(await res.json());
-        if (cancelled || !handed) return;
-        setForm(handed);
-        setState(createInitialChoreographyState(handed));
-        setInputValue('');
+        if (cancelled) return;
+        if (handed) {
+          setForm(handed);
+          setState(createInitialChoreographyState(handed));
+          setInputValue('');
+        }
       } catch {
         // The kiosk could not describe it: the drawn bank form stays, so nothing is a dead end.
+      } finally {
+        if (!cancelled) setHandedFormSettled(true);
       }
     })();
     return () => {
