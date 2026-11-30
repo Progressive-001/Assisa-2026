@@ -68,7 +68,7 @@ function VoiceBars({ active, color }: { active: boolean; color: string }) {
  *
  * Top:
  * - 3px Signal Teal progress hairline along the very top edge
- * - ONE caption line (aria-live="polite"): small "Assisa" Acid Lime pill tag + current prompt. No history.
+ * - ONE caption line (aria-live="polite"): small "Assisa pilot" Acid Lime pill tag + current prompt. No history.
  *
  * Bottom stack (in exact order):
  * 1. Listening line: 5-bar voice glyph + "Your turn: just talk" OR "Assisa is writing"
@@ -166,7 +166,7 @@ export function FloatingControls({
                 borderRadius: '3px 9px 9px 9px',
               }}
             >
-              Assisa
+              Assisa pilot
             </span>
             <p
               className="m-0 truncate text-[13.5px] font-medium leading-[1.3] sm:text-[15.5px]"
