@@ -21,6 +21,8 @@ import { SOLUTIONS } from './solutions.ts'
 export const SCREEN_FILES = {
   landing: 'LandingScreen',
   assisaAgent: 'AssisaAgentScreen',
+  conversation: 'ConversationScreen',
+  filing: 'FilingScreen',
   solutionsIndex: 'SolutionScreen',
   solution: 'SolutionScreen',
   security: 'SecurityScreen',
@@ -58,6 +60,20 @@ export const SITE_PAGES: SitePage[] = [
     screen: 'assisaAgent',
     title: 'Assisa Agent · Assisa',
     description: 'Our first product sits between your customers and your forms. Staff guide the request, customers explain it in their own words, and Assisa Agent turns it into the exact information your process requires, confirmed before it is sent.',
+  },
+  {
+    path: '/products/assisa-agent/conversation',
+    screen: 'conversation',
+    title: 'The conversation · Assisa Agent',
+    description:
+      'A customer talks. A form gets filled. How Assisa Agent turns what someone says in their own words into the institution’s own form — one question at a time, read back before it counts, with the source of every value kept.',
+  },
+  {
+    path: '/products/assisa-agent/filing',
+    screen: 'filing',
+    title: 'Filing & tracking · Assisa Agent',
+    description:
+      'A confirmed form is only half the job. The four handoff routes an institution can approve, and honest status: a request shows as Submitted only after your system acknowledges it.',
   },
   {
     path: '/solutions',

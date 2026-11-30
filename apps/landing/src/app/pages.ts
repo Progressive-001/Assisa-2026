@@ -40,6 +40,8 @@ function screen<P>(load: () => Promise<ComponentType<P>>): Screen<P> {
 const plain: Record<Exclude<ScreenName, 'solution'>, Screen<object>> = {
   landing: screen(() => import('../ui/screens/LandingScreen').then((m) => m.default)),
   assisaAgent: screen(() => import('../ui/screens/AssisaAgentScreen').then((m) => m.default)),
+  conversation: screen(() => import('../ui/screens/ConversationScreen').then((m) => m.default)),
+  filing: screen(() => import('../ui/screens/FilingScreen').then((m) => m.default)),
   solutionsIndex: screen(() => import('../ui/screens/SolutionScreen').then((m) => m.SolutionsIndexScreen)),
   security: screen(() => import('../ui/screens/SecurityScreen').then((m) => m.default)),
   pilot: screen(() => import('../ui/screens/PilotScreen').then((m) => m.default)),

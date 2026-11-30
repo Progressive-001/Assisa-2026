@@ -11,6 +11,8 @@ const COLUMNS = [
       { label: 'How it works', to: `${ASSISA_AGENT.to}#how` },
       { label: 'Live demo', to: '/#demo' },
       { label: 'Integrations', to: `${ASSISA_AGENT.to}#connect` },
+      { label: 'The conversation', to: `${ASSISA_AGENT.to}/conversation` },
+      { label: 'Filing & tracking', to: `${ASSISA_AGENT.to}/filing` },
       { label: 'Security', to: '/security' },
     ],
   },

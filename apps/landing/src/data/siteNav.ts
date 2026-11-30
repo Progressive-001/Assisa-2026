@@ -55,6 +55,8 @@ export const NAV: NavEntry[] = [
           { label: 'Voice, text & touch', desc: 'Customers take part their own way', to: `${AGENT}#inputs`, icon: 'wave' },
           { label: 'Manager dashboard', desc: 'Completion, accuracy and demand by branch', to: `${AGENT}#dashboard`, icon: 'chart' },
           { label: 'Integrations', desc: 'Connects the way your institution approves', to: `${AGENT}#connect`, icon: 'plug' },
+          { label: 'The conversation', desc: 'How spoken words become a filled form, with provenance', to: `${AGENT}/conversation`, icon: 'wave' },
+          { label: 'Filing & tracking', desc: 'Four approved routes in, and honest status out', to: `${AGENT}/filing`, icon: 'flag' },
         ],
       },
     ],
