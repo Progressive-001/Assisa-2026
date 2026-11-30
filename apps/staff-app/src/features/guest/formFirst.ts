@@ -40,3 +40,13 @@ export const FORM_FIRST_FORM = 'bank'
 export function formFirstHref(formId: string, base: string = FORM_FIRST_URL): string {
   return `${base.replace(/\/?$/, '/')}try?form=${encodeURIComponent(formId)}`
 }
+
+/**
+ * What a kiosk selection hands over. Real form tiles keep their own id; a situation/complaint tile
+ * has no form id in the form-first catalogue, so it opens the new default A4 form instead of staying
+ * in the kiosk chat. Passing no id (a made-up situation choice) does the same.
+ */
+export function formFirstSelectionHref(formId?: string, base: string = FORM_FIRST_URL): string {
+  const target = !formId || formId === 'txn-complaint' ? FORM_FIRST_FORM : formId
+  return formFirstHref(target, base)
+}

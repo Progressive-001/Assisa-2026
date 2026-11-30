@@ -10,7 +10,7 @@ import { publishedForms } from '../../features/forms/formsApi'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
-import { formFirstHref } from '../../features/guest/formFirst'
+import { formFirstSelectionHref } from '../../features/guest/formFirst'
 import { keepSpent } from '../../features/guest/spent'
 import { bankDone, bankNeed, cameForChoicesWithUpload, type BankNeed, demoFacts, madeUpDetails, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import type { OwnForm } from '../../features/guest/demoForms'
@@ -236,8 +236,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
    * app: its camera, its cursor, its nine steps), whichever form it is — the bank's example, a
    * published one, or their own upload, just read. It is asked for there by id.
    */
-  const handOver = (formId: string) => {
-    const href = formFirstHref(formId)
+  const handOver = (formId?: string) => {
+    const href = formFirstSelectionHref(formId)
     if (href) window.location.assign(href)
   }
   const bankForms = useMemo(() => {
@@ -408,10 +408,13 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
     setForm(f)
   }
   /** The demo, after "a money problem": a made-up situation, or their own words. */
-  const pickSituation = (s: Scenario | null) => {
+  const pickSituation = (_s: Scenario | null) => {
+    // Every situation choice goes to the same new full-screen form flow; never leave the visitor in
+    // the chat-plus-complaint-form layout. (A real form selection passes its own id instead.)
+    if (demo) return handOver()
     setGreeted(true)
     setExplained(undefined)
-    setScenario(s)
+    setScenario(_s)
   }
   /** The demo: one of the bank's own forms, with made-up details to answer with. */
   const pickBankForm = (f: Workflow) => {
@@ -607,10 +610,11 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
           choices: cameForChoicesWithUpload(lang, bankForms),
           after: [sayIt],
           onPick: (i) => {
-            if (i === 0) return pick(WORKFLOW)
-            // The last choice is the upload box: open the file picker, not a form. Their own form is
-            // read here, by the kiosk (server-side reading: a PDF, a Word document or photos), and
-            // filled in beside the conversation.
+            // The complaint/situation tile also hands over immediately to the new full-screen form.
+            // It has no form id in this picker, so the form-first screen uses its default A4 form.
+            if (i === 0) return pickBankForm(WORKFLOW)
+            // The last choice is the upload box: open the file picker; once read, it hands over by its
+            // own form id. A file picker cannot be reopened after navigation.
             if (i === bankForms.length + 1) return askForOwnForm()
             const f = bankForms[i - 1]
             if (f) pickBankForm(f)
@@ -635,9 +639,8 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
             onPick: (i) => {
               const chosen = choices[i]
               if (!chosen) return
-              // In a bank's own picker, the published form is still the whole-screen form-first
-              // journey. The complaint workflow is the kiosk's own route, not a bank form.
-              if (chosen.id === WORKFLOW.id) return pick(chosen)
+              // Every tile hands over. The complaint choice has no form-first id, so it opens the
+              // default A4 form; published forms keep their own ids.
               handOver(chosen.id)
             },
           }
@@ -738,7 +741,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   )
   const formTiles = (
     <div key="t-form" className="kb-tiles kb-tiles-form" role="group" aria-label={T.kioskForm}>
-      {choices.map((f, i) => tile(f.id, i, () => pick(f), <>
+      {choices.map((f, i) => tile(f.id, i, () => handOver(f.id), <>
         <span className="kb-glyph"><Svg>{f.id === WORKFLOW.id ? Icon.complaint : Icon.form}</Svg></span>
         <b>{f.name}</b>
       </>))}
@@ -748,7 +751,7 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   // uploaded, or an example of one).
   const cameForTiles = (
     <div key="t-form" className="kb-tiles kb-tiles-form" role="group" aria-label={T.kioskForm}>
-      {tile(WORKFLOW.id, 0, () => pick(WORKFLOW), <>
+      {tile(WORKFLOW.id, 0, () => pickBankForm(WORKFLOW), <>
         <span className="kb-glyph"><Svg>{Icon.complaint}</Svg></span>
         <span className="kd-own-text">
           <b>{T.demoMoneyTitle}</b>

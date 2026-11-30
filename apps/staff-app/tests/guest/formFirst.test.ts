@@ -3,7 +3,7 @@
 // second example, a published form, or the visitor's own upload — is then shown on that screen: at
 // its own size, with its camera, its cursor and its nine steps, instead of beside a conversation.
 import { describe, expect, it } from 'vitest'
-import { FORM_FIRST_FORM, FORM_FIRST_URL, formFirstHref } from '../../src/features/guest/formFirst'
+import { FORM_FIRST_FORM, FORM_FIRST_URL, formFirstHref, formFirstSelectionHref } from '../../src/features/guest/formFirst'
 
 describe('the form-first handover', () => {
   it('names the screen for the form the visitor chose, whichever form it is', () => {
@@ -22,6 +22,19 @@ describe('the form-first handover', () => {
     // origin the visitor is already on — the one address a preview of this repository has.
     expect(FORM_FIRST_URL).toBe('/form-first/')
     expect(formFirstHref('sample-account-opening-v1')).toBe('/form-first/try?form=sample-account-opening-v1')
+  })
+
+  it('hands every kiosk selection to the form-first screen', () => {
+    // The money-problem/complaint tile has no form-first form id, so it and situation choices use the
+    // newly created default A4 form. Actual form tiles keep and load their own form id.
+    expect(formFirstSelectionHref('txn-complaint', '/form-first/')).toBe('/form-first/try?form=bank')
+    expect(formFirstSelectionHref(undefined, '/form-first/')).toBe('/form-first/try?form=bank')
+    expect(formFirstSelectionHref('published-form-123', '/form-first/')).toBe(
+      '/form-first/try?form=published-form-123'
+    )
+    expect(formFirstSelectionHref('sample-account-opening-v1', '/form-first/')).toBe(
+      '/form-first/try?form=sample-account-opening-v1'
+    )
   })
 
   it('draws the bank form when no other is named', () => {
