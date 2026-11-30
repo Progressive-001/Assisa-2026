@@ -91,7 +91,11 @@ export default function RealForm({ request, form, live, hide = false, canEdit, o
               const text = inked(def)
               const state = live ? stateOf(def) : ''
               const ink: ReactNode[] = []
-              const chosen = place.ticks && v?.value && !v.skipped ? tickedFor(place.ticks, v.value) : []
+              // More than one may be ticked: a group read as `multi_choice` is a text answer with
+              // boxes to tick, so its answer stays in the customer's words and every option they
+              // named is ticked. A group read as `choice` is one square only.
+              const multi = def.kind !== 'choice'
+              const chosen = place.ticks && v?.value && !v.skipped ? tickedFor(place.ticks, v.value, multi) : []
               // "Others: Amex Gold": what was specified, in the space beside the option.
               const specified = v?.value && !v.skipped ? v.value.match(/^([^:]+):\s*(.+)$/) : null
               const writeIn = specified && place.writeIn?.[specified[1]]

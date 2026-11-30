@@ -39,6 +39,9 @@ function plain(def: FieldDef, text: string, cells: number): string {
     return cells === 6 && digits.length === 8 ? digits.slice(0, 4) + digits.slice(6) : digits
   }
   if (def.kind === 'phone' || def.kind === 'account') return text.replace(/\s/g, '')
+  // An amount: its figures only. The naira sign is printed beside the boxes on the form, and a
+  // thousands separator is not a character anyone writes in a box.
+  if (def.kind === 'money') return text.replace(/[^\d]/g, '')
   if (def.kind === 'email') return text.trim()
   return text
     .normalize('NFD')

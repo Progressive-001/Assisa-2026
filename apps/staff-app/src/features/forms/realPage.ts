@@ -44,11 +44,30 @@ export function writtenOnScreen(def: FieldDef, v: FieldValue | undefined, hide: 
 
 const sameWords = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `
 
-/** The options to tick for an answer: the one chosen, or every one named ("Savings and Current"). */
-export function tickedFor(ticks: Record<string, unknown>, value: string): string[] {
+/** Words too common on a form to tell one option from another on their own. */
+const PLAIN_WORDS = new Set(['card', 'app', 'account', 'banking', 'transaction', 'service', 'the', 'and', 'or', 'a', 'of', 'for', 'with'])
+
+/**
+ * The options to tick for an answer: the one chosen, or every one named ("Savings and Current").
+ *
+ * More than one may be ticked (`multi`): the answer is kept in the customer's own words, so an
+ * option is ticked when a word of its own is said — "Debit card, mobile app and SMS alerts" ticks the
+ * debit card, the mobile app and the SMS alerts, and a word that belongs to more than one option of
+ * the group decides nothing.
+ */
+export function tickedFor(ticks: Record<string, unknown>, value: string, multi = false): string[] {
   if (value in ticks) return [value]
   const said = sameWords(value)
-  return Object.keys(ticks).filter((o) => sameWords(o).trim() && said.includes(sameWords(o)))
+  const options = Object.keys(ticks)
+  const named = options.filter((o) => sameWords(o).trim() && said.includes(sameWords(o)))
+  if (!multi) return named
+  const words = (o: string) => new Set(sameWords(o).split(' ').filter((w) => w.length > 2 && !PLAIN_WORDS.has(w)))
+  const owners = new Map<string, string[]>()
+  for (const o of options) for (const w of words(o)) owners.set(w, [...(owners.get(w) ?? []), o])
+  const byOwnWord = options.filter((o) => [...words(o)].some((w) => owners.get(w)?.length === 1 && said.includes(` ${w} `)))
+  // Every option that was said, whether in a word of its own or by its whole name ("cheque book and
+  // ussd" ticks the cheque book and the USSD lines, not only the one named exactly).
+  return options.filter((o) => named.includes(o) || byOwnWord.includes(o))
 }
 
 /** A name split into the form's name boxes: first name first, surname last, the rest between. */

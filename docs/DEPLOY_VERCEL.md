@@ -1,14 +1,13 @@
 # Deploying to Vercel (test deployments)
 
-There are three Vercel projects from this one repository, each with its own free `…vercel.app` address:
+There are two Vercel projects from this one repository, each with its own free `…vercel.app` address:
 
 | Project | Folder | What it is |
 |---|---|---|
 | **assisa-site** | `apps/landing` | The public website. Static files only. |
 | **assisa-staff** | `apps/staff-app` | The staff console, the guest demo (`/try`) and the server parts (voice, listening, AI understanding, demo limits) as one Vercel Function. |
-| **assisa-form-first** | `apps/form-first` | The form-first app: the drawn A4 bank form, filled in conversation, and the staff copy (`/try`, `/staff`). Static files only; no function, no keys. |
 
-Every push to `main` redeploys all three. Every pull request gets its own preview address.
+Every push to `main` redeploys both. Every pull request gets its own preview address.
 
 ## How the staff app is built for Vercel
 
