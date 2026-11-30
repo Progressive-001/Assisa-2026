@@ -33,7 +33,9 @@ function draft(over: Record<string, unknown> = {}) {
 
 describe('a saved case file', () => {
   it('is accepted whole, and as a change', () => {
-    expect(checkNew(draft())).toEqual({ ok: true, value: draft() })
+    // A request no longer carries a conversation, so one sent is dropped rather than checked.
+    const { chat: _chat, ...withoutChat } = draft()
+    expect(checkNew(draft())).toEqual({ ok: true, value: withoutChat })
     expect(checkChange({ caseFile }).ok).toBe(true)
     expect(checkChange({ caseFile: { state: 'checking', checks: [], startedAt: at } }).ok).toBe(true)
     const approved = { ...caseFile, state: 'done', outcome: 'refunded', action: { ...caseFile.action, approvedBy: 'You, at the desk (demo)', ref: 'RFD-SBX-1', at } }
@@ -60,8 +62,10 @@ describe('a saved case file', () => {
     expect(checkChange({ caseFile: null }).ok).toBe(false)
   })
 
-  it('the case card’s mark in the conversation is true or false, nothing else', () => {
-    expect(checkChange({ chat: [{ id: 1, from: 'assistant', text: 'x', at, caseCard: true }] }).ok).toBe(true)
-    expect(checkChange({ chat: [{ id: 1, from: 'assistant', text: 'x', at, caseCard: 'yes' }] }).ok).toBe(false)
+  it('a change that is only a conversation has nothing to change, since none is saved', () => {
+    // The conversation is not part of a request any more (features/request/stored.ts): an old screen
+    // sending one is not failed, its save just carries nothing the server holds.
+    expect(checkChange({ chat: [{ id: 1, from: 'assistant', text: 'x', at, caseCard: true }] }).ok).toBe(false)
+    expect(checkChange({ chat: [{ id: 1, from: 'assistant', text: 'x', at }], narrative: 'Said this' }).ok).toBe(true)
   })
 })

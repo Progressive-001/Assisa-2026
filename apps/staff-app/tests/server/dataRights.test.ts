@@ -130,7 +130,9 @@ describe('a copy of everything held on a request', () => {
     // Everything: exactly what is stored, with every detail and the conversation.
     expect(doc.request).toEqual(await store.get(r.id))
     expect(doc.request.values).toMatchObject({ customerName: { value: NAME }, phone: { value: PHONE }, accountNumber: { value: ACCOUNT }, address: { value: ADDRESS } })
-    expect(doc.request.chat[0].text).toContain(NAME)
+    // The conversation is not held, so a subject-access document cannot contain it (stored.ts).
+    // What the customer said is here instead, as their own account: `narrative`, below.
+    expect(doc.request.chat).toBeUndefined()
     expect(doc.request.narrative).toBe('More of the story')
     expect(doc.history.map((e) => e.action)).toEqual(['created', 'changed', 'exported'])
   })

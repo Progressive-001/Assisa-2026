@@ -194,7 +194,7 @@ describe('a save from a screen while a refund is being approved', () => {
     return { store: wrapped, justBeforeTheNextWrite: (what: () => Promise<unknown>) => void (moment = what) }
   }
 
-  it('the kiosk’s save lands during the approval: the approval stands, and no chat or audit line is lost', async () => {
+  it('the kiosk’s save lands during the approval: the approval stands, and no audit line is lost', async () => {
     const racing = withMoment(memoryRequestStore())
     const api = await serve(racing.store)
     try {
@@ -210,9 +210,8 @@ describe('a save from a screen while a refund is being approved', () => {
       racing.justBeforeTheNextWrite(async () => {
         approved = (await (await call(`/api/cases/${r.id}/approve`, { method: 'POST', body: JSON.stringify({ channel: 'console' }) })).json()) as { ok?: boolean }
       })
-      const chat = [...seen.chat, { id: 2, from: 'assistant', text: 'Please take your reference to the desk.', at: Date.now() }]
       const audit = [...seen.audit, { at: Date.now(), actor: 'A. Johnson', action: 'Showed the reference' }]
-      const save = await call(`/api/requests/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { chat, audit, narrative: 'Typed at the kiosk' } }) })
+      const save = await call(`/api/requests/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { audit, narrative: 'Typed at the kiosk' } }) })
       expect(save.status).toBe(200)
       expect(approved.ok).toBe(true)
 
@@ -220,8 +219,7 @@ describe('a save from a screen while a refund is being approved', () => {
       // The approval was not undone…
       expect(now.caseFile).toMatchObject({ state: 'done', outcome: 'refunded', action: { approvedBy: 'A. Johnson' } })
       expect(now.audit.filter((a) => a.action === 'Approved the refund')).toHaveLength(1)
-      // …and the save was not lost either.
-      expect(now.chat.map((m) => m.text)).toEqual(['Thank you for confirming.', 'Please take your reference to the desk.'])
+      // …and the save was not lost either. (No conversation: it is never written down.)
       expect(now.audit.map((a) => a.action)).toContain('Showed the reference')
       expect(now.narrative).toBe('Typed at the kiosk')
       // Each write has its own revision, in order, in the request's history.
@@ -239,25 +237,22 @@ describe('a save from a screen while a refund is being approved', () => {
       const call = (path: string, init: RequestInit = {}) => fetch(`${api.base}/api/requests${path}`, { ...init, headers: AJ })
       const r = complaint({ status: 'draft', phase: 'story', confirmedVersion: null })
       await call('', { method: 'POST', body: JSON.stringify({ request: r }) })
-      // The desk adds a line to the conversation.
-      const desk = [...r.chat, { id: 2, from: 'assistant', text: 'A staff member is with you.', at: Date.now() }]
-      expect((await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { chat: desk }, was: { chat: stampOf(r.chat) } }) })).status).toBe(200)
-      // The kiosk, which hasn't seen it, saves its own line over what it thinks is there.
-      const kiosk = [...r.chat, { id: 2, from: 'customer', text: 'It was a transfer.', at: Date.now() }]
-      const stale = await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { chat: kiosk, narrative: 'It was a transfer.' }, was: { chat: stampOf(r.chat), narrative: stampOf(r.narrative) } }) })
+      // The desk adds to the customer's account of what happened.
+      expect((await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { narrative: 'A staff member is with you.' }, was: { narrative: stampOf(r.narrative) } }) })).status).toBe(200)
+      // The kiosk, which hasn't seen it, saves its own account over what it thinks is there.
+      const stale = await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { narrative: 'It was a transfer.' }, was: { narrative: stampOf(r.narrative) } }) })
       expect(stale.status).toBe(409)
       const told = (await stale.json()) as { stale: boolean; fields: string[]; request: Saved; error: string }
-      expect(told).toMatchObject({ stale: true, fields: ['chat'], error: 'This request was changed on another screen. Please try again' })
-      expect(told.request.chat.map((m) => m.text)).toEqual(['Thank you for confirming.', 'A staff member is with you.'])
-      // Nothing of the stale save was written, not even the part that was fine.
+      expect(told).toMatchObject({ stale: true, fields: ['narrative'], error: 'This request was changed on another screen. Please try again' })
+      expect(told.request.narrative).toBe('A staff member is with you.')
+      // Nothing of the stale save was written: the desk's version of the story stands.
       const kept = ((await (await call(`/${r.id}`)).json()) as { request: Saved }).request
-      expect(kept.narrative).toBe('')
+      expect(kept.narrative).toBe('A staff member is with you.')
       expect(kept.rev).toBe(2)
-      // Merged with what is there now and sent again: both lines are kept.
-      const merged = [...told.request.chat, kiosk[1]]
-      const again = await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { chat: merged, narrative: 'It was a transfer.' }, was: { chat: stampOf(told.request.chat), narrative: stampOf(told.request.narrative) } }) })
+      // Sent again from what the server has now: the kiosk's version lands, revision by revision.
+      const again = await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { narrative: 'It was a transfer.' }, was: { narrative: stampOf(told.request.narrative) } }) })
       expect(again.status).toBe(200)
-      expect(((await again.json()) as { request: Saved }).request.chat.map((m) => m.text)).toEqual(['Thank you for confirming.', 'A staff member is with you.', 'It was a transfer.'])
+      expect(((await again.json()) as { request: Saved }).request.narrative).toBe('It was a transfer.')
     } finally {
       api.server.close()
     }

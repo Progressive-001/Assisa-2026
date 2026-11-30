@@ -189,7 +189,8 @@ describe('the request page', () => {
     // The case panel further down points up to it instead of showing the buttons again.
     expect(html.match(/>Approve</g)).toHaveLength(1)
     expect(html).toContain('in the bar at the top')
-    expect(html).toContain('<details class="rq-fold"><summary><span>Conversation</span><span class="rq-fold-count">2</span>')
+    // No conversation fold: it is not kept (features/request/stored.ts), so there is none to fold.
+    expect(html).not.toContain('>Conversation<')
     expect(html).toContain('<span>Audit trail</span><span class="rq-fold-count">0</span>')
     expect(html).not.toContain('<details class="rq-fold" open')
   })

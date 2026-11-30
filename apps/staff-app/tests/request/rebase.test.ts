@@ -95,10 +95,12 @@ describe('a save that finds the request changed on another screen', () => {
     const after = { ...before, chat: [...before.chat, line(2, 'It was a transfer.', 30, 'customer')], phase: 'ask' }
     await changeRequest(STAFF, before.id, changeToSave(before, after))
     expect(sent).toHaveLength(2)
-    expect((sent[1].change.chat as { text: string }[]).map((m) => m.text)).toEqual(['Good morning.', 'A staff member is with you.', 'It was a transfer.'])
+    // The conversation is not part of a change any more (features/request/stored.ts): the merge that
+    // used to reconcile two screens' lines has nothing of it to reconcile, and never sends it.
+    expect(sent[1].change).not.toHaveProperty('chat')
     expect(sent[1].change.phase).toBe('ask')
     // The second try is made from what the server has now.
-    expect(sent[1].was).toEqual({ chat: stampOf(theirs.chat), phase: stampOf(theirs.phase) })
+    expect(sent[1].was).toEqual({ phase: stampOf(theirs.phase) })
   })
 
   it('gives up after a few tries, and says so (staff can try again)', async () => {

@@ -12,6 +12,7 @@ import { STATUS } from '../../lib/format'
 import type { AssistedRequest, IdentityState, Staff, Status } from '../../types'
 import { guestHeaders } from '../guest/guest'
 import { mergeAudit } from './mergeAudit'
+import { forStorage, fromStorage, withoutConversation } from './stored'
 import { sameValue, stampOf } from './stamp'
 
 /** Where the server keeps them: `shared` survives restarts; `memory` is lost when it restarts. */
@@ -63,7 +64,9 @@ async function call<T>(staff: Staff, path: string, init: RequestInit = {}): Prom
 /** What is saved of a request: everything but the message Assisa is still reading. */
 export function savedForm(r: AssistedRequest): Record<string, unknown> {
   const { pending: _pending, ...rest } = r
-  return JSON.parse(JSON.stringify(rest)) as Record<string, unknown>
+  // The conversation is never part of what is written down (features/request/stored.ts), and the
+  // same function is what a save is compared against, so leaving it out keeps both in step.
+  return JSON.parse(JSON.stringify(forStorage(rest as Record<string, unknown>))) as Record<string, unknown>
 }
 
 /** The requests the server has in the very version the customer confirmed (`onServer`: each as the
@@ -138,7 +141,7 @@ const SERVER_MERGED = new Set(['audit', 'identity'])
 /** What a save sends as a change: the parts that differ, never the case file (only the server
  *  writes it, server/cases.ts; a new request may still carry the one it started with). */
 export function changeToSave(before: Record<string, unknown>, after: Record<string, unknown>): Record<string, unknown> {
-  const change = changeBetween(before, after)
+  const change = withoutConversation(changeBetween(before, after))
   for (const key of SERVER_ONLY) delete change[key]
   madeFrom.set(change, before)
   return change
@@ -199,9 +202,10 @@ export type Listed = { requests: AssistedRequest[]; storage: Storage; next?: str
 
 /** The newest requests this person may see (their branch's; a manager's: every branch's), or the
  *  page that starts at `from`. */
-export const loadRequests = (staff: Staff, page: { limit?: number; from?: string } = {}) => {
+export const loadRequests = async (staff: Staff, page: { limit?: number; from?: string } = {}): Promise<Listed> => {
   const query = new URLSearchParams({ ...(page.limit ? { limit: String(page.limit) } : {}), ...(page.from ? { from: page.from } : {}) }).toString()
-  return call<Listed>(staff, query ? `?${query}` : '')
+  const got = await call<Listed>(staff, query ? `?${query}` : '')
+  return { ...got, requests: got.requests.map((r) => fromStorage(r as unknown as Record<string, unknown>) as unknown as AssistedRequest) }
 }
 
 /** The newest page, read again: which requests on screen, missing from it, are gone from the

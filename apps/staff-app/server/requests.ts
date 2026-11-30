@@ -240,7 +240,6 @@ const FIELDS: Record<string, Check> = {
   status: oneOf(...STATUSES),
   phase: oneOf('greet', 'name', 'identity', 'other', 'story', 'ask', 'staff', 'readback', 'correct', 'confirmed', 'closed'),
   asking: orNull(shape({ key: text(40), mode: oneOf('ask', 'check'), tries: number, fix: flag, resume: oneOf('story', 'name'), unsure: flag, prefill: text(200), misses: number }, ['key', 'mode'])),
-  chat: list(1000, shape({ id: number, from: oneOf('assistant', 'customer'), text: text(4000), at: number, readback: flag, caseCard: flag }, ['id', 'from', 'text', 'at'])),
   otherService: text(400),
   staffChecks: list(50, shape({ key: text(40), said: text(400), at: number }, ['key', 'at'])),
   notice: orNull(shape({ choice: oneOf('voice-or-text', 'text-touch', 'staff-assisted'), at: number }, ['choice', 'at'])),
@@ -277,7 +276,7 @@ const FIELDS: Record<string, Check> = {
    *  by the server, never by a screen. */
   makers: list(200, text(200)),
 }
-const REQUIRED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'status', 'phase', 'asking', 'chat', 'notice', 'identity', 'narrative', 'quarantined', 'values', 'version', 'confirmedVersion', 'handoff', 'idempotencyKey', 'audit']
+const REQUIRED = ['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'status', 'phase', 'asking', 'notice', 'identity', 'narrative', 'quarantined', 'values', 'version', 'confirmedVersion', 'handoff', 'idempotencyKey', 'audit']
 /** Set when the request is started, never changed after. */
 const FIXED = new Set(['id', 'workflowId', 'branch', 'staffName', 'createdAt', 'idempotencyKey', 'example', 'channel'])
 /** May be cleared by a change (sent as null). The others that allow null keep it as a value. */
@@ -285,30 +284,44 @@ const CLEARABLE = new Set(['otherService', 'staffChecks', 'unclearHeard', 'refer
 
 type Checked<T> = { ok: true; value: T } | { ok: false; error: string }
 
+/**
+ * The conversation is not saved (features/request/stored.ts). A screen opened before this change
+ * still sends one; it is dropped here rather than rejected, so a kiosk left running on an old
+ * bundle keeps saving the form, and the conversation is simply not written down. An empty change
+ * afterwards is reported the way it always was ("Nothing to change"), never as a lost save.
+ */
+function dropConversation(body: Record<string, unknown>): Record<string, unknown> {
+  if (!('chat' in body)) return body
+  const { chat: _chat, ...rest } = body
+  return rest
+}
+
 /** What a request may hold, with the details of its own form. */
 const fieldsFor = (keys: Set<string>): Record<string, Check> => (keys === FIELD_KEYS ? FIELDS : { ...FIELDS, values: valuesOf(keys) })
 
 /** A whole new request. `keys`: its form's details (the complaint form's by default). */
 export function checkNew(body: unknown, keys: Set<string> = FIELD_KEYS): Checked<SavedRequest> {
   if (!plain(body)) return { ok: false, error: 'The request must be an object' }
-  const wrong = shape(fieldsFor(keys), REQUIRED)(body, 'request')
-  return wrong ? { ok: false, error: wrong } : { ok: true, value: body as SavedRequest }
+  const request = dropConversation(body as Record<string, unknown>)
+  const wrong = shape(fieldsFor(keys), REQUIRED)(request, 'request')
+  return wrong ? { ok: false, error: wrong } : { ok: true, value: request as SavedRequest }
 }
 
 /** A change to a request: only the parts that changed (null clears an optional one). */
 export function checkChange(body: unknown, details: Set<string> = FIELD_KEYS): Checked<Record<string, unknown>> {
   if (!plain(body)) return { ok: false, error: 'The change must be an object' }
+  const changed = dropConversation(body as Record<string, unknown>)
   const fields = fieldsFor(details)
-  const keys = Object.keys(body)
+  const keys = Object.keys(changed)
   if (!keys.length) return { ok: false, error: 'Nothing to change' }
   for (const key of keys) {
     if (!(key in fields)) return { ok: false, error: `Unknown field: change.${key}` }
     if (FIXED.has(key)) return { ok: false, error: `change.${key} can’t be changed` }
-    if (body[key] === null && CLEARABLE.has(key)) continue
-    const wrong = fields[key](body[key], `change.${key}`)
+    if (changed[key] === null && CLEARABLE.has(key)) continue
+    const wrong = fields[key](changed[key], `change.${key}`)
     if (wrong) return { ok: false, error: wrong }
   }
-  return { ok: true, value: body }
+  return { ok: true, value: changed }
 }
 
 /** Only the server writes these: a save from a screen never changes them, whatever it sends. */

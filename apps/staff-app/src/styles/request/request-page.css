@@ -772,3 +772,23 @@
     animation: none;
   }
 }
+
+/*
+ * What the customer said, in their own words (RequestDetailScreen).
+ *
+ * It is the one place on this page written in someone else's voice, so it reads as a quote and not
+ * as another field: a quiet rule down its left side, the form's own serif-free type at a size meant
+ * for reading a paragraph, and no box — this is what they told a person, not an answer in a box.
+ * Long accounts wrap rather than scroll: staff should never have to scroll sideways to hear someone.
+ */
+.rq-told {
+  margin: 0;
+  padding: 2px 0 2px 16px;
+  border-left: 3px solid var(--cust-border, #dcdfe6);
+  color: var(--cust-text, #16181d);
+  font-size: 15.5px;
+  line-height: 1.6;
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

@@ -175,6 +175,18 @@ export default function RequestDetailScreen({ id }: { id: string }) {
               </section>
             )}
 
+            {/* What the customer said, in their own words. It used to be reachable only by reading
+                the whole conversation, which is no longer kept (features/request/stored.ts) — and a
+                complaint settled from boxes alone reads as if nobody was listened to. The story is
+                kept for exactly this, with the details that belong in boxes already taken out of it
+                and any secret replaced as it was heard. */}
+            {request.narrative && (
+              <section className="rq-section" aria-labelledby="rq-told">
+                <h2 id="rq-told">What the customer said</h2>
+                <blockquote className="rq-told">{request.narrative}</blockquote>
+              </section>
+            )}
+
             <section className="rq-section" aria-labelledby="rq-details">
               <h2 id="rq-details">Details</h2>
               <FieldList request={request} />
@@ -182,23 +194,10 @@ export default function RequestDetailScreen({ id }: { id: string }) {
 
             {/* The record, folded away: the case and what to do come first. */}
             <div className="rq-folds">
-              {request.chat.length > 0 && (
-                <details className="rq-fold">
-                  <summary>
-                    <span>Conversation</span>
-                    <span className="rq-fold-count">{request.chat.length}</span>
-                  </summary>
-                  <p className="small muted">As the customer saw it. Sensitive numbers were removed first.</p>
-                  <ol className="transcript">
-                    {request.chat.map((m) => (
-                      <li key={m.id} className={`t-${m.from}`}>
-                        <b>{m.from === 'assistant' ? 'Assisa' : 'Customer'}</b>
-                        <span>{m.text}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-              )}
+              {/* The conversation is not kept (features/request/stored.ts), so there is none to fold
+                  away. What staff need of it is on the form: the customer's own account is `narrative`
+                  below, and every answer is in the right box. An empty fold labelled "Conversation"
+                  would say something was lost; there is nothing to say. */}
               <details className="rq-fold">
                 <summary>
                   <span>Audit trail</span>

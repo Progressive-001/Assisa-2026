@@ -32,6 +32,7 @@
 
 import { upstashFromEnv } from './counters.ts'
 import { seedRequests } from '../src/data/seed.ts'
+import { withoutConversation } from '../src/features/request/stored.ts'
 
 /** A request as stored: the console's request record (see AssistedRequest in src/types.ts). */
 export type SavedRequest = Record<string, unknown> & { id: string; branch: string; createdAt: number; status: string }
@@ -212,7 +213,8 @@ export function memoryRequestStore(examples: SavedRequest[] = [], options: Store
     }
     return gone
   }
-  const copy = <T>(v: T): T => structuredClone(v)
+  /** A record as it may leave storage: never with a conversation (see `withoutConversation`). */
+  const copy = <T>(v: T): T => withoutConversation(structuredClone(v)) as T
   return {
     kind: 'memory',
     retentionDays,
@@ -348,7 +350,7 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
         }
         const [saved] = await call([['MGET', ...page.map((r) => requestKey(r.id))]])
         for (const row of Array.isArray(saved) ? saved : []) {
-          const r = parse<SavedRequest>(row)
+          const r = withoutConversation(parse<SavedRequest>(row))
           if (r && typeof r.id === 'string' && (branch === undefined || r.branch === branch)) requests.push(r)
         }
         const last = page[page.length - 1].at
@@ -363,7 +365,7 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
     },
     async get(id) {
       const [row] = await call([['GET', requestKey(id)]])
-      return parse<SavedRequest>(row)
+      return withoutConversation(parse<SavedRequest>(row))
     },
     async put(request, entry, expect) {
       if (expect !== undefined) {

@@ -78,7 +78,10 @@ describe('saved requests (kept in memory)', () => {
     // As sent, with what the server adds: its revision (1 for a new one; it goes up with every save),
     // who made it (whoever is signed in), and on each audit line who saved it and when.
     const audit = r.audit.map((line) => ({ ...line, by: 'A. Johnson', saved: expect.any(Number) }))
-    expect(((await (await call(`/${r.id}`)).json()) as { request: unknown }).request).toEqual({ ...r, audit, makers: ['aj'], rev: 1 })
+    // The conversation is never written down (features/request/stored.ts): it comes back empty, and
+    // everything else comes back exactly as sent, with what the server adds.
+    const { chat: _chat, ...withoutChat } = r
+    expect(((await (await call(`/${r.id}`)).json()) as { request: unknown }).request).toEqual({ ...withoutChat, audit, makers: ['aj'], rev: 1 })
     expect(created.headers.get('cache-control')).toBe('no-store')
   })
 
@@ -124,7 +127,9 @@ describe('saved requests (kept in memory)', () => {
     const raw = await (await call(`/${r.id}/audit`)).text()
     for (const secret of [NAME, PHONE, ACCOUNT, AMOUNT, '0800 555 0123', '9876543210', 'Changed words', 'A reason', 'My name is']) expect(raw).not.toContain(secret)
     const { entries } = JSON.parse(raw) as { entries: { fields?: string[] }[] }
-    expect(entries[1].fields).toEqual(expect.arrayContaining(['values.customerName', 'values.phone', 'values.accountNumber', 'chat', 'narrative', 'reason']))
+    // The conversation is not a field of a request any more, so a change can't name it.
+    expect(entries[1].fields).toEqual(expect.arrayContaining(['values.customerName', 'values.phone', 'values.accountNumber', 'narrative', 'reason']))
+    expect(entries[1].fields).not.toContain('chat')
   })
 
   it('a draft can be discarded; the record of it stays', async () => {
@@ -181,7 +186,8 @@ describe('what a saved request may hold', () => {
   it('wrong kinds of value, and missing parts, are refused', () => {
     expect(checkNew(draft({ status: 'approved' })).ok).toBe(false)
     expect(checkNew(draft({ id: 'not an id' })).ok).toBe(false)
-    expect(checkNew(draft({ chat: 'hello' })).ok).toBe(false)
+    // The conversation is not a part of a request any more: it is dropped, not checked (stored.ts).
+    expect(checkNew(draft({ chat: 'hello' })).ok).toBe(true)
     expect(checkNew(draft({ narrative: 'x'.repeat(20001) })).ok).toBe(false)
     const { values: _values, ...noValues } = draft()
     expect(checkNew(noValues)).toEqual({ ok: false, error: 'request.values is missing' })

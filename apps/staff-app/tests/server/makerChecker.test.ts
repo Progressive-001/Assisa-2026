@@ -216,9 +216,9 @@ describe('maker-checker, with staff accounts', () => {
       expect((await call('three', 'PATCH', `/requests/${r.id}`, { change: { values, version: 4 } })).status).toBe(200)
       expect((await saved(r.id)).makers).toEqual([EMAIL.one, EMAIL.three])
       expect(await approve('three', r.id)).toMatchObject({ ok: false, refusal: 'same-person' })
-      // B. Two only adds a line to the conversation and prints a copy: still free to approve.
-      const chat = [...(made.chat as unknown[]), { id: 2, from: 'assistant', text: 'One moment, please.', at: Date.now() }]
-      expect((await call('two', 'PATCH', `/requests/${r.id}`, { change: { chat, audit: [{ at: Date.now(), actor: 'B. Two', action: 'Reprinted the form' }] } })).status).toBe(200)
+      // B. Two only prints a copy: still free to approve. (A line added to the conversation was the
+      // case this used to test; a conversation is no longer saved, so it is a print now.)
+      expect((await call('two', 'PATCH', `/requests/${r.id}`, { change: { audit: [{ at: Date.now(), actor: 'B. Two', action: 'Reprinted the form' }] } })).status).toBe(200)
       expect((await saved(r.id)).makers).toEqual([EMAIL.one, EMAIL.three])
       expect(await approve('two', r.id)).toMatchObject({ ok: true, caseFile: { state: 'done' } })
     })
