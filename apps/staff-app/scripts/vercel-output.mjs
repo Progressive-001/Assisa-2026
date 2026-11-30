@@ -20,14 +20,13 @@ cpSync('dist', `${OUT}/static`, { recursive: true })
 
 // 1b. The form-first screen (apps/form-first) beside it, at /form-first: the kiosk hands a form over
 //     to that screen on the same address (vite-plugin-form-first.ts, features/guest/formFirst.ts).
-//     Its own build must exist; without it the kiosk still fills every form itself, so a missing one
-//     is a warning about the handover, not a broken deployment.
+//     `build:vercel` builds it first. Fail the deployment rather than silently shipping a staff app
+//     whose /form-first route falls through to the wrong application shell.
 const FORM_FIRST = '../form-first/dist'
-if (existsSync(`${FORM_FIRST}/index.html`)) {
-  cpSync(FORM_FIRST, `${OUT}/static/form-first`, { recursive: true })
-} else {
-  console.warn("form-first: apps/form-first/dist is missing — run `npm run build:form-first`.")
+if (!existsSync(`${FORM_FIRST}/index.html`)) {
+  throw new Error('form-first build is missing; run `npm run build:form-first` before packaging Vercel output.')
 }
+cpSync(FORM_FIRST, `${OUT}/static/form-first`, { recursive: true })
 
 // 2. The API: server/vercel.ts and everything it uses, in one file (Node's own modules stay outside).
 await build({
@@ -84,6 +83,10 @@ writeFileSync(
         { src: '^/manifest\\.webmanifest$', headers: { 'Content-Type': 'application/manifest+json' }, continue: true },
         { src: '^/api/(.*)$', dest: '/api?__path=$1' },
         { handle: 'filesystem' },
+        // The form-first app is a second SPA mounted under /form-first. Once real assets have been
+        // served by the filesystem, route its deep links (/form-first/try and /form-first/staff) to
+        // its own index—not the staff app's index.html.
+        { src: '^/form-first(?:/.*)?$', dest: '/form-first/index.html' },
         // The app's own pages (/try, /requests…) are all index.html.
         { src: '/(.*)', dest: '/index.html' },
       ],
