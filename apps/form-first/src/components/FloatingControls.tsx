@@ -354,7 +354,7 @@ export function FloatingControls({
                   onClick={onReadToMe}
                   aria-label={isSpeaking ? 'Stop reading form aloud' : 'Read it to me'}
                   className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium"
-                  style={{ color: 'var(--ui-accent)' }}
+                  style={{ color: 'var(--ui-accent)', backgroundColor: 'var(--pill)', border: '1px solid var(--ui-accent)', appearance: 'none' }}
                 >
                   <Volume2 className="h-4 w-4" />
                   <span>{isSpeaking ? 'Stop reading' : 'Read it to me'}</span>
@@ -364,7 +364,7 @@ export function FloatingControls({
                   onClick={onToggleMic}
                   aria-label={isListening ? 'Stop listening' : 'Say Yes or Change'}
                   className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium"
-                  style={{ color: isListening ? '#eb5757' : 'var(--ui-dim)' }}
+                  style={{ color: isListening ? '#eb5757' : 'var(--ui-text)', backgroundColor: 'var(--pill)', border: '1px solid var(--ui-text)', appearance: 'none' }}
                 >
                   <Mic className="h-4 w-4" />
                   <span>{isListening ? 'Listening…' : 'Say "Yes"'}</span>
@@ -396,7 +396,7 @@ export function FloatingControls({
                   className="flex h-[58px] flex-1 cursor-pointer items-center justify-center rounded-full border-[1.5px] text-[16px] font-semibold transition-transform active:scale-[0.98]"
                   style={{
                     backgroundColor: 'var(--pill)',
-                    borderColor: 'var(--pill-line)',
+                    border: '1.5px solid var(--pill-line)',
                     color: 'var(--ui-text)',
                     boxShadow: 'var(--pill-shadow)',
                   }}
@@ -417,7 +417,7 @@ export function FloatingControls({
                 className="flex h-[52px] cursor-pointer items-center justify-center rounded-full border px-6 text-[15px] font-semibold"
                 style={{
                   backgroundColor: 'var(--pill)',
-                  borderColor: 'var(--pill-line)',
+                  border: '1px solid var(--pill-line)',
                   color: 'var(--ui-text)',
                   boxShadow: 'var(--pill-shadow)',
                 }}
@@ -437,7 +437,7 @@ export function FloatingControls({
                 className="flex h-[54px] cursor-pointer items-center justify-center gap-2 rounded-full border px-6 text-[15px] font-semibold"
                 style={{
                   backgroundColor: 'var(--pill)',
-                  borderColor: 'var(--pill-line)',
+                  border: '1px solid var(--pill-line)',
                   color: 'var(--ui-text)',
                   boxShadow: 'var(--pill-shadow)',
                 }}
@@ -472,7 +472,7 @@ export function FloatingControls({
                   onClick={() => onTapSuggestion(suggestion)}
                   aria-label={`Use suggested answer: ${suggestion}`}
                   className="font-hand pointer-events-auto inline-flex min-h-[44px] max-w-full cursor-pointer items-center gap-1 rounded-full px-3 text-[27px] leading-[1.15] transition-opacity hover:opacity-80 active:opacity-65"
-                  style={{ color: 'var(--ui-accent)' }}
+                  style={{ color: 'var(--ui-accent)', backgroundColor: 'transparent', border: 0, appearance: 'none' }}
                 >
                   <span className="truncate">{suggestion}</span>
                   <ChevronRight className="h-5 w-5 shrink-0 translate-y-[1px]" strokeWidth={2.2} />
@@ -492,10 +492,11 @@ export function FloatingControls({
                   disabled={isWriting || isUnderstanding}
                   aria-label={isListening ? 'Stop voice input' : 'Talk to Assisa'}
                   aria-pressed={isListening}
-                  className="flex h-[46px] w-[46px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-95 disabled:opacity-50"
+                  className="flex h-[46px] w-[46px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-95"
                   style={{
                     backgroundColor: isListening ? '#eb5757' : '#e4f222',
                     color: isListening ? '#ffffff' : '#08090a',
+                    opacity: 1,
                   }}
                 >
                   {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
@@ -517,8 +518,8 @@ export function FloatingControls({
                         ? 'Or type am here…'
                         : 'Or type here…'
                   }
-                  className="h-[44px] min-w-0 flex-1 bg-transparent px-2 text-[15px] outline-none placeholder:opacity-65"
-                  style={{ color: 'var(--ui-text)' }}
+                  className="h-[44px] min-w-0 flex-1 bg-transparent px-2 text-[15px] outline-none"
+                  style={{ color: 'var(--ui-text)', opacity: 1, WebkitTextFillColor: 'var(--ui-text)' }}
                 />
 
                 {/* Details "i" icon button (reveals "Read it to me" and options) */}
@@ -528,7 +529,7 @@ export function FloatingControls({
                   aria-label="Form details and Read it to me"
                   aria-expanded={detailsOpen}
                   className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/[0.05]"
-                  style={{ color: 'var(--ui-dim)' }}
+                  style={{ color: 'var(--ui-text)', backgroundColor: 'transparent', border: 0, appearance: 'none' }}
                 >
                   <Info className="h-[19px] w-[19px]" />
                 </button>
@@ -538,10 +539,13 @@ export function FloatingControls({
                   type="submit"
                   disabled={isWriting || isUnderstanding || !inputValue.trim()}
                   aria-label="Send answer"
-                  className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
+                  className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity disabled:cursor-not-allowed"
                   style={{
                     backgroundColor: inputValue.trim() ? 'var(--ui-send-bg)' : 'transparent',
-                    color: inputValue.trim() ? 'var(--ui-send-fg)' : 'var(--ui-dim)',
+                    color: inputValue.trim() ? 'var(--ui-send-fg)' : 'var(--ui-text)',
+                    opacity: 1,
+                    border: 0,
+                    appearance: 'none',
                   }}
                 >
                   <ArrowUp className="h-5 w-5" strokeWidth={2.4} />

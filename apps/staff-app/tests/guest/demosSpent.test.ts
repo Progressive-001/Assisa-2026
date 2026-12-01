@@ -199,9 +199,13 @@ describe('the website’s walkthrough is not a visitor’s demo', () => {
     expect(html).not.toContain('kd-spent')
   })
 
-  it('the website says so when it mounts the screen', () => {
+  it('keeps the /try welcome and form picker before handing the choice to the silent form screen', () => {
     const site = readFileSync(new URL('../../../landing/src/ui/organisms/kiosk/KioskReal.tsx', import.meta.url), 'utf8')
-    expect(site).toMatch(/demo=\{\{[^}]*selfPlaying: true[^}]*\}\}/)
+    expect(site).toContain('<KioskB')
+    expect(site).toContain('selfPlaying: true')
+    expect(site).toContain('onOpenForm=')
+    expect(site).toContain('<TryPage')
+    expect(site).toContain('localOnly')
     const hook = readFileSync(new URL('../../src/features/guest/useKioskDemo.ts', import.meta.url), 'utf8')
     // Nothing is noted as spent, and nothing remembered is read, unless it counts.
     expect(hook).toMatch(/const counts = on && spends/)

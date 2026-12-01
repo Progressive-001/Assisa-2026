@@ -118,21 +118,21 @@ function drawPage(sections: Section[], n: number, of: number): string {
   // The bank's heading.
   out.push(`<rect x="${M}" y="64" width="62" height="62" rx="10" fill="${INK}"/><text x="${M + 31}" y="107" font-size="34" font-weight="700" fill="#fff" text-anchor="middle">S</text>`)
   text(M + 80, 92, 'SANDBOX BANK PLC', 30, 700)
-  text(M + 80, 122, 'Account Opening Form · Individual', 21, 400, '#3a4560')
-  text(W - M, 92, `Page ${n} of ${of}`, 17, 400, '#5c6680')
+  text(M + 80, 122, 'Account Opening Form · Individual', 21, 400, INK)
+  text(W - M, 92, `Page ${n} of ${of}`, 17, 400, INK)
   out[out.length - 1] = out[out.length - 1].replace('<text ', '<text text-anchor="end" ')
   text(W - M, 120, 'SYNTHETIC: NOT A REAL BANK FORM', 15, 700, '#b0412e')
   out[out.length - 1] = out[out.length - 1].replace('<text ', '<text text-anchor="end" ')
-  if (n === 1) text(M, 178, 'Please write clearly in CAPITAL LETTERS and tick (✓) the boxes that apply.', 18, 400, '#3a4560')
+  if (n === 1) text(M, 178, 'Please write clearly in CAPITAL LETTERS and tick (✓) the boxes that apply.', 18, 400, INK)
   out.push(`<line x1="${M}" y1="${n === 1 ? 198 : 150}" x2="${W - M}" y2="${n === 1 ? 198 : 150}" stroke="${INK}" stroke-width="3"/>`)
   let y = n === 1 ? 226 : 178
   sections.forEach((s, si) => {
     const letter = 'ABCDEFGH'[(n === 1 ? 0 : 3) + si]
-    out.push(`<rect x="${M}" y="${y}" width="${W - 2 * M}" height="40" fill="${s.official ? '#e7e9ee' : INK}"/>`)
-    text(M + 14, y + 27, `${letter}. ${s.title.toUpperCase()}`, 19, 700, s.official ? INK : '#fff')
+    out.push(`<rect x="${M}" y="${y}" width="${W - 2 * M}" height="40" fill="${INK}"/>`)
+    text(M + 14, y + 27, `${letter}. ${s.title.toUpperCase()}`, 19, 700, '#fff')
     y += 58
     if (s.note) {
-      text(M, y + 4, s.note, 18, 400, '#3a4560')
+      text(M, y + 4, s.note, 18, 400, INK)
       y += 26
     }
     let col = 0
@@ -144,7 +144,7 @@ function drawPage(sections: Section[], n: number, of: number): string {
           y += 86
           col = 0
         }
-        text(M, y + 4, fld.label.toUpperCase() + (fld.required ? '' : '  (optional)') + (fld.kind === 'multi_choice' ? '  (tick all that apply)' : ''), 16, 700, '#3a4560')
+        text(M, y + 4, fld.label.toUpperCase() + (fld.required ? '' : '  (optional)') + (fld.kind === 'multi_choice' ? '  (tick all that apply)' : ''), 16, 700, INK)
         let x = M
         fld.option_boxes = []
         for (const o of fld.options) {
@@ -160,9 +160,9 @@ function drawPage(sections: Section[], n: number, of: number): string {
       const w = item.span === 'full' ? W - 2 * M : COL
       const x = item.span === 'full' ? M : M + col * (COL + GAP)
       const h = item.tall ? 150 : 44
-      text(x, y + 4, fld.label.toUpperCase() + (fld.required || fld.who_fills !== 'customer' ? '' : '  (optional)'), 16, 700, '#3a4560')
-      rect(x, y + 14, w, h, s.official ? '#9aa1ae' : INK, s.official ? '#f4f5f7' : 'none')
-      if (fld.kind === 'photo') text(x + w / 2 - 70, y + 14 + h / 2 + 6, 'Affix photograph', 17, 400, '#8a91a0')
+      text(x, y + 4, fld.label.toUpperCase() + (fld.required || fld.who_fills !== 'customer' ? '' : '  (optional)'), 16, 700, INK)
+      rect(x, y + 14, w, h, INK, s.official ? '#fff' : 'none')
+      if (fld.kind === 'photo') text(x + w / 2 - 70, y + 14 + h / 2 + 6, 'Affix photograph', 17, 400, INK)
       fld.box = frac(x, y + 14, w, h)
       if (item.span === 'full' || col === 1) {
         y += h + 40
@@ -172,7 +172,7 @@ function drawPage(sections: Section[], n: number, of: number): string {
     if (col) y += 84
     y += 14
   })
-  out.push(`<text x="${W / 2}" y="${H - 50}" font-size="15" fill="#8a91a0" text-anchor="middle">Sandbox Bank Plc · synthetic form for the Assisa demo · RC 000000</text>`)
+  out.push(`<text x="${W / 2}" y="${H - 50}" font-size="15" fill="${INK}" text-anchor="middle">Sandbox Bank Plc · synthetic form for the Assisa demo · RC 000000</text>`)
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Arial, Helvetica, sans-serif"><rect width="${W}" height="${H}" fill="#fff"/>${out.join('')}</svg>`
 }
 
@@ -222,4 +222,17 @@ export const SAMPLE_PIDGIN: Record<string, { question: string; simpler: string; 
   nextOfKinsFullName: { question: 'Who be your next of kin? Please tell me the person full name.', simpler: 'Who the bank go contact if anything happen to you? Please, the person full name.', ask_for: null },
   relationshipNextOfKin: { question: 'Wetin your next of kin be to you?', simpler: 'The person na your husband, wife, pikin, papa, mama, brother or sister?', ask_for: null },
   nextOfKinsPhoneNumber: { question: 'Wetin be your next of kin phone number?', simpler: 'Which phone number the bank fit use reach your next of kin?', ask_for: null },
+}
+
+/** A copy of the bundled sample with its already-authored Pidgin wording attached for form-first. */
+export function sampleFormWithPidgin(): Workflow {
+  return {
+    ...SAMPLE_FORM,
+    fields: SAMPLE_FORM.fields.map((field) => {
+      const wording = SAMPLE_PIDGIN[field.key]
+      return wording
+        ? { ...field, pcm: { ...field.pcm, question: wording.question, simpler: wording.simpler, askFor: wording.ask_for ?? undefined } }
+        : field
+    }),
+  }
 }

@@ -2,7 +2,6 @@
    screen share its host document without changing the kiosk when the screen unmounts. */
 @import "tailwindcss/theme.css";
 @import "tailwindcss/utilities.css";
-@source "./";
 @import "@fontsource/bricolage-grotesque/700.css";
 @import "@fontsource/caveat/600.css";
 @import "@fontsource/ibm-plex-sans/400.css";
@@ -13,6 +12,7 @@
 @import "@fontsource/ibm-plex-sans-condensed/500.css";
 @import "@fontsource/ibm-plex-sans-condensed/600.css";
 @import "@fontsource/ibm-plex-sans-condensed/700.css";
+@source "./";
 
 #assisa-form-first,
 #assisa-form-first[data-theme="light"] {
@@ -93,6 +93,14 @@
   --pill-shadow: 0 10px 32px rgba(0, 0, 0, 0.55), 0 1px 4px rgba(0, 0, 0, 0.40);
 }
 
+#assisa-form-first.form-first-embedded {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: translateZ(0);
+}
+
 #assisa-form-first {
   position: relative;
   width: 100vw;
@@ -123,6 +131,13 @@
   font: inherit;
 }
 
+/* This tree omits Tailwind preflight; reset native button faces so the browser cannot paint them gray. */
+#assisa-form-first button {
+  appearance: none;
+  background-color: transparent;
+  border: 0;
+}
+
 /* Tailwind preflight is intentionally not loaded in the kiosk tree, so remove the browser's
    default inset text-field border explicitly. The pill is the input's only visible container. */
 #assisa-form-first input[type="text"] {
@@ -135,6 +150,13 @@
 
 #assisa-form-first input[type="text"]:focus-visible {
   outline: none;
+}
+
+/* Keep the active writing prompt legible; native placeholder defaults otherwise mute it to gray. */
+#assisa-form-first input[aria-label="Type your answer"]::placeholder {
+  color: var(--ui-text);
+  opacity: 1;
+  font-weight: 600;
 }
 
 #assisa-form-first .form-input-pill {

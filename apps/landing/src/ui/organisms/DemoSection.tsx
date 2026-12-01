@@ -73,7 +73,7 @@ export default function DemoSection() {
       <div className="wrap">
         <SectionHead
           title="Watch Assisa Agent fill the form."
-          lede="The real demo, playing itself: a made-up complaint becomes a customer-checked bank form, and you step behind the counter to approve it. English first, then Pidgin."
+          lede="Start at the kiosk welcome, choose English or Pidgin, then pick the bank’s sample form or upload your own. The stage show follows the sample account-opening form as Assisa asks, fills it, and reads her answers back."
         />
         <div className="demo-stage" ref={stage}>
           {Demo ? <Demo first={fit} /> : <StageWait onFit={onFit} />}

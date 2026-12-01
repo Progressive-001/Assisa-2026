@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import '../index.css';
 import { AssisaCursor } from '../components/AssisaCursor';
 import { FloatingControls } from '../components/FloatingControls';
@@ -50,19 +50,29 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-function useViewportSize(): { width: number; height: number } {
+function useViewportSize(rootRef: RefObject<HTMLElement | null>, embedded: boolean): { width: number; height: number } {
   const [size, setSize] = useState(() => ({
     width: typeof window !== 'undefined' ? window.innerWidth : 1280,
     height: typeof window !== 'undefined' ? window.innerHeight : 800,
   }));
 
   useEffect(() => {
-    const onResize = () => {
-      setSize({ width: window.innerWidth, height: window.innerHeight });
+    const update = () => {
+      const root = embedded ? rootRef.current : null;
+      setSize({
+        width: root?.clientWidth || window.innerWidth,
+        height: root?.clientHeight || window.innerHeight,
+      });
     };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+    update();
+    window.addEventListener('resize', update);
+    const observer = embedded && rootRef.current ? new ResizeObserver(update) : null;
+    if (rootRef.current) observer?.observe(rootRef.current);
+    return () => {
+      window.removeEventListener('resize', update);
+      observer?.disconnect();
+    };
+  }, [embedded, rootRef]);
 
   return size;
 }
@@ -72,11 +82,21 @@ export interface TryPageProps {
   formId?: string;
   /** The kiosk can hand an uploaded form directly across in the same React tree. */
   initialForm?: unknown;
+  /** Keep the visitor's language choice when the kiosk hands the form over. */
+  initialLanguage?: Language;
+  /** Fit inside an embedded stage instead of taking over the browser viewport. */
+  embedded?: boolean;
+  /** Keep the automatic landing-page walkthrough silent; it supplies its own audio bed. */
+  silent?: boolean;
+  /** Keep both A4 pages visible while the embedded landing walkthrough fills the form. */
+  fitWholeForm?: boolean;
+  /** A bundled practice run: answer locally and do not call the hosted understanding service. */
+  localOnly?: boolean;
   /** Returning to the kiosk is a state change, not a browser navigation. */
   onExit?: () => void;
 }
 
-export function TryPage({ formId: selectedFormId, initialForm: handedFormData, onExit }: TryPageProps = {}) {
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, onExit }: TryPageProps = {}) {
   const requestedFormId = useMemo(
     () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
     [selectedFormId]
@@ -104,7 +124,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, o
   const [state, setState] = useState<ChoreographyState>(() =>
     createInitialChoreographyState(initialHandedForm ?? BANK_FORM_DEFINITION)
   );
-  const [language, setLanguage] = useState<Language>('en');
+  const [language, setLanguage] = useState<Language>(initialLanguage);
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'light';
     const params = new URLSearchParams(window.location.search);
@@ -122,8 +142,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, o
   const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
   const [isManualScroll, setIsManualScroll] = useState(false);
 
+  const rootRef = useRef<HTMLElement | null>(null);
   const reducedMotion = usePrefersReducedMotion();
-  const viewport = useViewportSize();
+  const viewport = useViewportSize(rootRef, embedded);
   const recognitionRef = useRef<SpeechRecognitionHandle | null>(null);
 
   // Sync system dark-mode changes (supports Playwright emulateMedia colorScheme)
@@ -219,6 +240,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, o
         stepFields,
         isReadbackView,
         reducedMotion,
+        fitWholeForm,
       }),
     [
       form,
@@ -229,6 +251,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, o
       stepFields,
       isReadbackView,
       reducedMotion,
+      fitWholeForm,
     ]
   );
 
@@ -294,7 +317,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, o
   // temporary built-in form while a selected form is still being handed over from the kiosk.
   useEffect(() => {
     const isQuestionPhase = state.phase === 'asking' || state.phase === 'correcting';
-    if (!handedFormSettled || !isQuestionPhase || uploadError || !spokenQuestion.trim()) return;
+    if (silent || !handedFormSettled || !isQuestionPhase || uploadError || !spokenQuestion.trim()) return;
 
     let live = true;
     setVoiceError(null);
@@ -316,7 +339,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, o
       stopSpeaking();
       setIsSpeaking(false);
     };
-  }, [handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, uploadError, language]);
+  }, [silent, handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, uploadError, language]);
 
   const progressPercent = useMemo(() => {
     if (state.phase === 'confirmed' || state.phase === 'readback' || state.phase === 'choosing_correction') {
@@ -339,7 +362,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, o
       setInputValue('');
       try {
         const currentStep = state.phase === 'asking' ? form.steps[state.stepIndex] : undefined;
-        const interpreted = currentStep
+        const interpreted = currentStep && !localOnly
           ? await understandFormAnswer(trimmed, form, currentStep, language)
           : trimmed;
         setState((prev) => submitCustomerInput(prev, form, interpreted));
@@ -347,7 +370,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, o
         setIsUnderstanding(false);
       }
     },
-    [form, isUnderstanding, language, state]
+    [form, isUnderstanding, language, localOnly, state]
   );
 
   const handleFieldTap = useCallback(
@@ -484,16 +507,18 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, o
     stopSpeaking();
     setIsSpeaking(false);
     setUploadError(null);
-    setForm(BANK_FORM_DEFINITION);
-    setState(createInitialChoreographyState(BANK_FORM_DEFINITION));
+    const resetTo = initialHandedForm ?? BANK_FORM_DEFINITION;
+    setForm(resetTo);
+    setState(createInitialChoreographyState(resetTo));
     setInputValue('');
-  }, []);
+  }, [initialHandedForm]);
 
   return (
     <main
+      ref={rootRef}
       id="assisa-form-first"
       data-theme={theme}
-      className={`relative h-screen w-screen overflow-hidden ${reducedMotion ? 'reduced-motion' : ''}`}
+      className={`relative h-screen w-screen overflow-hidden ${embedded ? 'form-first-embedded' : ''} ${reducedMotion ? 'reduced-motion' : ''}`}
       style={{ backgroundColor: 'var(--desk)' }}
       aria-label="Assisa guided bank form"
     >

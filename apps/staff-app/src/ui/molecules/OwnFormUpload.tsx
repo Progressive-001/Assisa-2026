@@ -145,6 +145,7 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
         accept={ACCEPT}
         multiple
         hidden
+        style={{ display: 'none' }}
         onChange={(e) => {
           const chosen = [...(e.target.files ?? [])]
           e.target.value = ''

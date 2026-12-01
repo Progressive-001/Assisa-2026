@@ -56,7 +56,7 @@ export default function StageBar({
 }) {
   return (
     <div className="kiosk-stage-bar">
-      <p className="kiosk-stage-note">Assisa Agent · the demo itself, with made-up details</p>
+      <p className="kiosk-stage-note">Sandbox Bank · sample account-opening form</p>
       <div className="kiosk-stage-controls">
         <button type="button" className="kiosk-ctl" onClick={onSound} aria-pressed={sound} title={sound ? 'Turn the sound off' : 'Turn the sound on'}>
           {sound ? <SoundOnIcon /> : <SoundOffIcon />}

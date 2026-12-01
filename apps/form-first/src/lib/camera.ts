@@ -142,6 +142,8 @@ export function computeCameraTarget(params: {
   stepFields: FormField[];
   isReadbackView: boolean;
   reducedMotion: boolean;
+  /** Keep the complete two-page form visible while an embedded walkthrough fills it. */
+  fitWholeForm?: boolean;
 }): CameraTarget {
   const {
     form,
@@ -152,9 +154,27 @@ export function computeCameraTarget(params: {
     stepFields,
     isReadbackView,
     reducedMotion,
+    fitWholeForm = false,
   } = params;
 
   const { isDesktop, worldWidth, worldHeight, minScale, maxScale } = layout;
+
+  // The landing stage is a smaller window than /try. Keep its complete A4 spread in view while the
+  // scripted conversation fills it; the active field remains highlighted and the cursor still tracks it.
+  if (fitWholeForm && isDesktop) {
+    const scale = minScale;
+    const scaledW = worldWidth * scale;
+    const scaledH = worldHeight * scale;
+    const topClear = 76;
+    const bottomClear = 136;
+    const availableH = viewportHeight - topClear - bottomClear;
+    return {
+      scale,
+      translateX: (viewportWidth - scaledW) / 2,
+      translateY: topClear + Math.max(0, (availableH - scaledH) / 2),
+      scrollable: false,
+    };
+  }
 
   // Reduced motion: fixed fit scale, scrollable on phone/overflow, zero animated pan/zoom
   if (reducedMotion) {
