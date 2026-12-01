@@ -31,18 +31,6 @@ const reallyClick = (el: HTMLElement) => {
   el.click()
 }
 
-const textOf = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()
-
-/** A live lookup so each scripted beat targets the current TryPage control, not stale markup. */
-function reader(root: () => HTMLElement | null) {
-  return {
-    button(text: RegExp) {
-      return [...(root()?.querySelectorAll<HTMLElement>('button, a[href], [role="button"]') ?? [])]
-        .find((el) => text.test(textOf(el))) ?? null
-    },
-  }
-}
-
 /**
  * Full screen: the demo on a screen of its own.
  *
@@ -178,7 +166,6 @@ export default function KioskStage({ first }: { first?: FirstFit }) {
     async (act: Act<State>) => {
       const pidgin = visit.current++ % 2 === 1
       const root = () => kiosk.current?.root() ?? null
-      const play = reader(root)
 
       const press = async (
         find: () => HTMLElement | null,
@@ -210,14 +197,20 @@ export default function KioskStage({ first }: { first?: FirstFit }) {
         await bump()
         await act.wait(1400)
 
-        // The visitor's first choice is the language on the same /try welcome screen.
-        if (pidgin) await press(() => play.button(/^Pidgin$/), 'language-pcm', 500)
-        await press(() => play.button(/^Start in (English|Pidgin)$/), 'start', 1100)
+        // Choose each language on the real /try welcome screen, in order: English, then Pidgin.
+        // The welcome's start wording is translated ("Make we start for Pidgin"), so target its
+        // actual Start control instead of assuming both languages share English copy.
+        await press(
+          () => root()?.querySelector<HTMLElement>(`.kb-lang[lang="${pidgin ? 'pcm' : 'en'}"]`) ?? null,
+          pidgin ? 'language-pcm' : 'language-en',
+          500,
+        )
+        await press(() => root()?.querySelector<HTMLElement>('.kb-welcome .kb-start') ?? null, 'start', 1100)
 
-        // Use /try's real form picker. The sample account-opening form is bundled for the landing
-        // stage, and Upload your own form remains available when a visitor pauses the show.
+        // Use /try's real form picker and its first bank form. This is the bundled sample account
+        // opening form; Upload your own form remains available when a visitor pauses the show.
         act.mark('form-choice')
-        await press(() => play.button(/Account opening/), 'account-opening', 1400, 80)
+        await press(() => root()?.querySelector<HTMLElement>('.kd-bankform') ?? null, 'first-bank-form', 1400, 80)
 
         act.mark('form-fills')
         cue('filling')
@@ -234,9 +227,9 @@ export default function KioskStage({ first }: { first?: FirstFit }) {
               'confirm-form',
               1500,
             )
-            // The next visit starts where /try does: back at the welcome, then language and form.
+            // Let the confirmation sit; the next script pass returns to the /try welcome and starts
+            // the next language in sequence.
             await act.wait(1200)
-            kiosk.current?.restart()
             await bump()
             act.mark('done')
             cue('loop')
