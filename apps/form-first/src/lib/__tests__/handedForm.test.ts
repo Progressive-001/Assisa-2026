@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromHandedForm } from '../handedForm';
+import { fromHandedForm, fromStoredHandoff, FORM_FIRST_HANDOFF_PREFIX } from '../handedForm';
 
 function hand(answer: unknown) {
   const form = fromHandedForm({
@@ -42,6 +42,33 @@ function hand(answer: unknown) {
   if (!form) throw new Error('expected a usable handed-over form');
   return form;
 }
+
+describe('the same-tab uploaded-form handoff', () => {
+  it('restores the selected form immediately with its page image, question, and exact target field', () => {
+    const wire = {
+      id: 'demo-form-a1b2', title: 'My application', subtitle: 'Uploaded', formCode: 'DEMO',
+      kind: 'uploaded-pdf', pageWidth: 595, pageHeight: 842, pageCount: 1,
+      drawings: [{ kind: 'image', url: 'data:image/jpeg;base64,cGFnZQ==' }],
+      fields: [{ id: 'employer', type: 'text', page: 0, x: 120, y: 240, w: 260, h: 32, section: 0, label: 'Employer' }],
+      steps: [{
+        id: 'employer-step', section: 0, promptEn: 'What is the name of your employer?',
+        promptPidgin: 'Wetin be your employer name?', suggestionEn: 'Acme Ltd', suggestionPidgin: 'Acme Ltd',
+        fieldIds: ['employer'], primaryFieldId: 'employer', answer: { kind: 'text' },
+      }],
+    };
+    const stored = new Map([[`${FORM_FIRST_HANDOFF_PREFIX}demo-form-a1b2`, JSON.stringify(wire)]]);
+    const form = fromStoredHandoff('demo-form-a1b2', { getItem: (key) => stored.get(key) ?? null });
+    expect(form?.id).toBe('demo-form-a1b2');
+    expect(form?.drawings?.[0]).toEqual({ kind: 'image', url: 'data:image/jpeg;base64,cGFnZQ==' });
+    expect(form?.steps[0].promptEn).toBe('What is the name of your employer?');
+    expect(form?.fields[0]).toMatchObject({ x: 120, y: 240, w: 260, h: 32 });
+  });
+
+  it('rejects a stored form whose id does not match the requested upload', () => {
+    const stored = new Map([[`${FORM_FIRST_HANDOFF_PREFIX}requested`, JSON.stringify({ ...hand({ kind: 'text' }), id: 'other' })]]);
+    expect(fromStoredHandoff('requested', { getItem: (key) => stored.get(key) ?? null })).toBeNull();
+  });
+});
 
 describe('fromHandedForm answer parser', () => {
   it('chooses one option and clears the unchosen radio options', () => {

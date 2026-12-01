@@ -10,7 +10,9 @@ import { publishedForms } from '../../features/forms/formsApi'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
-import { formFirstSelectionHref } from '../../features/guest/formFirst'
+import { formFirstDefinition } from '../../features/guest/formFirstForm'
+import { SAMPLE_PAGES } from '../../data/sampleForm'
+import { formFirstSelectionHref, saveFormFirstHandoff } from '../../features/guest/formFirst'
 import { keepSpent } from '../../features/guest/spent'
 import { bankDone, bankNeed, cameForChoicesWithUpload, type BankNeed, demoFacts, madeUpDetails, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import type { OwnForm } from '../../features/guest/demoForms'
@@ -142,7 +144,7 @@ export type KioskDemo = { onGetStarted: (played?: string) => void; selfPlaying?:
 /** The demo turns to the bank's side by itself after this long, once a refund waits for a person. */
 const TURN_S = 14
 
-export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void; onNext: (lang: Language) => void; demo?: KioskDemo }) {
+export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave: () => void; onNext: (lang: Language) => void; demo?: KioskDemo; onOpenForm?: (formId?: string, initialForm?: unknown) => void }) {
   const { session, forms, requests, startKiosk, wipe, patch, setValue, say: sayTo, saving, retrySave } = useStore()
   const [stage, setStage] = useState<Stage>('welcome')
   const [lang, setLang] = useState<Language>('en')
@@ -239,15 +241,26 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
    * app: its camera, its cursor, its nine steps), whichever form it is — the bank's example, a
    * published one, or their own upload, just read. It is asked for there by id.
    */
-  const handOver = (formId?: string) => {
+  const handOver = (formId?: string, initialForm?: unknown) => {
+    if (onOpenForm) {
+      onOpenForm(formId, initialForm)
+      return
+    }
     const href = formFirstSelectionHref(formId)
     if (href) window.location.assign(href)
   }
   const bankForms = demo ? demoForms.forms : []
-  const tookOwnForm = (own: OwnForm) => {
-    // Their own form, read here (a PDF, a Word document or photos), hands over directly and is never
-    // retained in this kiosk's shared picker state.
-    handOver(own.form.id)
+  const tookOwnForm = (own: OwnForm, pages: Array<{ type: string; data: string; preview?: string }>) => {
+    // Hand the read form and its exact pages to the next screen in this tab. Do not depend on a
+    // serverless instance remembering the upload between requests.
+    // This screen is mounted in the same React tree, so give it the already-read form and exact page
+    // images directly. No storage round-trip or second network request before the visitor sees it.
+    const directForm = formFirstDefinition(
+      own.form,
+      pages.map((page) => ({ kind: 'image' as const, url: `data:${page.type};base64,${page.data}` }))
+    )
+    if (!onOpenForm) saveFormFirstHandoff(own.form, pages)
+    handOver(own.form.id, directForm)
     // Straight into it: they uploaded the form to try it, not to look at a tile.
     setScenario(null)
     pick(own.form)
@@ -417,8 +430,15 @@ export default function KioskB({ onLeave, onNext, demo }: { onLeave: () => void;
   }
   /** The demo's synthetic example form, filled with made-up details to answer with. */
   const pickBankForm = (f: Workflow) => {
-    // Any form the demo offers: it is drawn on the screen that gives it the whole page.
-    if (demo) return handOver(f.id)
+    // The demo's selectable example is already in this bundle. Hand it over with its actual page
+    // drawings rather than making the visitor wait for a second server lookup.
+    if (demo) {
+      if (f.id === 'sample-account-opening-v1') {
+        const drawings = SAMPLE_PAGES.map((page) => ({ kind: 'svg' as const, svg: page.svg }))
+        return handOver(f.id, formFirstDefinition(f, drawings))
+      }
+      return handOver(f.id)
+    }
     setScenario(null)
     pick(f)
   }

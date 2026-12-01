@@ -1,5 +1,5 @@
 import { parseSingleFieldCorrection } from '../data/bankForm';
-import {
+import type {
   Act,
   ChoreographyState,
   FormDefinition,

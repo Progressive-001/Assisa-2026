@@ -1,7 +1,7 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { A4_HEIGHT, A4_WIDTH } from '../data/bankForm';
-import { FormDefinition, FormField, FormStep } from '../types/form';
+import type { FormDefinition, FormField, FormStep } from '../types/form';
 
 // Configure self-hosted worker (zero external CDN requests)
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;

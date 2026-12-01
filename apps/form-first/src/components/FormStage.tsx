@@ -1,7 +1,7 @@
 import { lazy, Suspense, useRef } from 'react';
 import { motion } from 'motion/react';
-import { CameraTarget, PageLayout } from '../lib/camera';
-import { FormDefinition, FormField, FormValues } from '../types/form';
+import type { CameraTarget, PageLayout } from '../lib/camera';
+import type { FormDefinition, FormField, FormValues } from '../types/form';
 import { BankFormPage } from './BankFormPage';
 import { DrawnFormPage } from './DrawnFormPage';
 const PdfFormPage = lazy(() => import('./PdfFormPage').then((module) => ({ default: module.PdfFormPage })));

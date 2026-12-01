@@ -1,5 +1,5 @@
 import { A4_HEIGHT, A4_WIDTH } from '../data/bankForm';
-import { FormField } from '../types/form';
+import type { FormField } from '../types/form';
 
 interface BankFormPageProps {
   pageIndex: number;

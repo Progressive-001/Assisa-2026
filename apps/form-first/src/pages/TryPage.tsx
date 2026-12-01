@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import '../index.css';
 import { AssisaCursor } from '../components/AssisaCursor';
 import { FloatingControls } from '../components/FloatingControls';
 import { FormStage } from '../components/FormStage';
@@ -26,10 +27,10 @@ import {
   markCurrentActWriting,
   submitCustomerInput,
 } from '../lib/choreography';
-import { fromHandedForm } from '../lib/handedForm';
+import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/handedForm';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
-import { SpeechRecognitionHandle, startVoiceCapture, understandFormAnswer } from '../lib/voiceEngine';
-import { ChoreographyState, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
+import { startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
+import type { ChoreographyState, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => {
@@ -66,16 +67,42 @@ function useViewportSize(): { width: number; height: number } {
   return size;
 }
 
-export function TryPage() {
+export interface TryPageProps {
+  /** Set when this screen is mounted directly inside the kiosk React tree. */
+  formId?: string;
+  /** The kiosk can hand an uploaded form directly across in the same React tree. */
+  initialForm?: unknown;
+  /** Returning to the kiosk is a state change, not a browser navigation. */
+  onExit?: () => void;
+}
+
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, onExit }: TryPageProps = {}) {
+  const requestedFormId = useMemo(
+    () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
+    [selectedFormId]
+  );
+  // Own uploads are handed across in session storage before navigating away from the kiosk. This is
+  // synchronous on purpose: do not flash the default A4 form or start its questions while the real
+  // uploaded form is being retrieved.
+  const initialHandedForm = useMemo(() => {
+    if (!requestedFormId || requestedFormId === 'bank') return null;
+    const direct = fromHandedForm(handedFormData);
+    if (direct?.id === requestedFormId) return direct;
+    return fromStoredHandoff(requestedFormId);
+  }, [requestedFormId, handedFormData]);
+
   // The kiosk (apps/staff-app, /try) is where a form is chosen: "What did you come for?" offers the
   // bank's own forms, the other example, a published form, and the visitor's own upload — and any of
   // them lands here, where it has the whole screen. `?form=<id>` names it and the kiosk serves its
   // definition (features/guest/formFirstForm.ts there translates it; this app draws it). No `?form`,
   // or the drawn Meridian form's own id: the bank form drawn in this app, as it always was.
-  const [form, setForm] = useState<FormDefinition>(BANK_FORM_DEFINITION);
-  const [handedFormSettled, setHandedFormSettled] = useState(false);
+  const [form, setForm] = useState<FormDefinition>(() => initialHandedForm ?? BANK_FORM_DEFINITION);
+  const [handedFormSettled, setHandedFormSettled] = useState(
+    () => !requestedFormId || requestedFormId === 'bank' || requestedFormId === BANK_FORM_DEFINITION.id || Boolean(initialHandedForm)
+  );
+  const [handoffError, setHandoffError] = useState<string | null>(null);
   const [state, setState] = useState<ChoreographyState>(() =>
-    createInitialChoreographyState(BANK_FORM_DEFINITION)
+    createInitialChoreographyState(initialHandedForm ?? BANK_FORM_DEFINITION)
   );
   const [language, setLanguage] = useState<Language>('en');
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -107,11 +134,6 @@ export function TryPage() {
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
-
-  // Apply theme attribute to document root
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
 
   // Stop voice on unmount
   useEffect(() => {
@@ -409,15 +431,14 @@ export function TryPage() {
   // A form chosen in the kiosk arrives by name in the address (it is served by the kiosk, on this
   // same origin: see apps/staff-app/vite-plugin-form-first.ts). Until it is here, the drawn bank form
   // is what is on screen; if it never arrives, the bank form is still a whole, fillable form.
-  const askedFor = useRef(
-    typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''
-  );
   useEffect(() => {
-    const id = askedFor.current;
-    if (!id || id === 'bank' || id === BANK_FORM_DEFINITION.id) {
+    const id = requestedFormId;
+    if (!id || id === 'bank' || id === BANK_FORM_DEFINITION.id || initialHandedForm?.id === id) {
+      if (initialHandedForm?.id === id) clearStoredHandoff(id);
       setHandedFormSettled(true);
       return;
     }
+    setHandoffError(null);
     let cancelled = false;
     (async () => {
       try {
@@ -426,12 +447,16 @@ export function TryPage() {
         const handed = fromHandedForm(await res.json());
         if (cancelled) return;
         if (handed) {
+          setHandoffError(null);
           setForm(handed);
           setState(createInitialChoreographyState(handed));
           setInputValue('');
+        } else {
+          setHandoffError('The form service returned incomplete details. Please return to the welcome screen and try again.');
         }
       } catch {
-        // The kiosk could not describe it: the drawn bank form stays, so nothing is a dead end.
+        // Do not quietly present the default A4 form as though it were the visitor's upload.
+        if (!cancelled) setHandoffError('I could not open the form you chose. Please return to the welcome screen and try again.');
       } finally {
         if (!cancelled) setHandedFormSettled(true);
       }
@@ -439,7 +464,7 @@ export function TryPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [requestedFormId, initialHandedForm]);
 
   const handleUploadPdf = useCallback(async (file: File) => {
     try {
@@ -466,6 +491,8 @@ export function TryPage() {
 
   return (
     <main
+      id="assisa-form-first"
+      data-theme={theme}
       className={`relative h-screen w-screen overflow-hidden ${reducedMotion ? 'reduced-motion' : ''}`}
       style={{ backgroundColor: 'var(--desk)' }}
       aria-label="Assisa guided bank form"
@@ -486,6 +513,24 @@ export function TryPage() {
         onManualScroll={handleManualScroll}
         onFieldTap={handleFieldTap}
       />
+
+      {requestedFormId && requestedFormId !== 'bank' && (!handedFormSettled || handoffError) && (
+        <section
+          className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 px-6 text-center"
+          style={{ backgroundColor: 'var(--desk)', color: 'var(--ui-text)' }}
+          role={handoffError ? 'alert' : 'status'}
+          aria-live="polite"
+        >
+          <p className="m-0 max-w-md text-lg font-medium">
+            {handoffError ?? 'Opening the form you selected…'}
+          </p>
+          {handoffError && (
+            <a href="/try" className="rounded-full bg-[#e4f222] px-5 py-3 font-semibold text-[#08090a]">
+              Back to welcome
+            </a>
+          )}
+        </section>
+      )}
 
       {/* Screen-space Assisa collaborator cursor (always 22px tall at any zoom, hidden in reduced motion) */}
       <AssisaCursor
@@ -530,6 +575,15 @@ export function TryPage() {
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
         onUploadPdf={handleUploadPdf}
         onResetForm={handleResetForm}
+        onExit={() => {
+          recognitionRef.current?.stop();
+          stopSpeaking();
+          setIsListening(false);
+          setIsSpeaking(false);
+          if (!onExit) return false;
+          onExit();
+          return true;
+        }}
       />
     </main>
   );

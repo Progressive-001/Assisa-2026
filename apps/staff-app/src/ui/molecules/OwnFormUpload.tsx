@@ -18,7 +18,7 @@ import { OwnFormError, readOwnForm, type OwnForm } from '../../features/guest/de
 const STEPS = ['Opening your form', 'Finding the lines, boxes and tick squares', 'Working out each question', 'Ready']
 const MAX_BYTES = 4 * 1024 * 1024
 
-export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang: Language; open?: number; onRead: (own: OwnForm) => void; onSkip: () => void }) {
+export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang: Language; open?: number; onRead: (own: OwnForm, pages: Array<{ type: string; data: string; preview?: string }>) => void; onSkip: () => void }) {
   const T = linesFor(lang)
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
@@ -60,7 +60,9 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
       setBusy((b) => (b ? { ...b, step: 2 } : b))
       const own = await readOwnForm(ready.files)
       setBusy((b) => (b ? { ...b, step: 3 } : b))
-      onRead(own)
+      // Keep the exact pages in the same-tab handover before we leave the kiosk. The server's
+      // temporary upload cache may not be shared between serverless invocations.
+      onRead(own, ready.files.map(({ type, data, preview }) => ({ type, data, preview })))
     } catch (e) {
       setBusy(null)
       // Out of readings for today: say so plainly, and offer the example instead of a dead end.

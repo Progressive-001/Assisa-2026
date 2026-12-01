@@ -1,4 +1,4 @@
-import { PageDrawing } from '../types/form';
+import type { PageDrawing } from '../types/form';
 
 interface DrawnFormPageProps {
   drawing: PageDrawing | undefined;

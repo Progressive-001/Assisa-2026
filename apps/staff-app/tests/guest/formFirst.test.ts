@@ -3,9 +3,46 @@
 // second example, a published form, or the visitor's own upload — is then shown on that screen: at
 // its own size, with its camera, its cursor and its nine steps, instead of beside a conversation.
 import { describe, expect, it } from 'vitest'
-import { FORM_FIRST_FORM, FORM_FIRST_URL, formFirstHref, formFirstSelectionHref } from '../../src/features/guest/formFirst'
+import { FORM_FIRST_FORM, FORM_FIRST_HANDOFF_PREFIX, FORM_FIRST_URL, formFirstHandoffKey, formFirstHref, formFirstSelectionHref, saveFormFirstHandoff } from '../../src/features/guest/formFirst'
+import { SAMPLE_FORM } from '../../src/data/sampleForm'
 
 describe('the form-first handover', () => {
+  it('stores the just-read upload and its real page in this tab before navigation', () => {
+    const values = new Map<string, string>()
+    const storage = {
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => { values.delete(key) },
+    }
+    const id = 'demo-form-abc123'
+    const form = { ...SAMPLE_FORM, id, name: 'My uploaded application' }
+    expect(saveFormFirstHandoff(form, [{ type: 'image/jpeg', data: 'ZnVsbA==', preview: 'data:image/jpeg;base64,dGh1bWI=' }], storage)).toBe(true)
+    expect(formFirstHandoffKey(id)).toBe(`${FORM_FIRST_HANDOFF_PREFIX}${id}`)
+    const handoff = JSON.parse(values.get(formFirstHandoffKey(id))!)
+    expect(handoff.id).toBe(id)
+    expect(handoff.title).toBe('My uploaded application')
+    expect(handoff.drawings[0].url).toBe('data:image/jpeg;base64,ZnVsbA==')
+    expect(handoff.steps[0].promptEn).toBe(form.fields.find((field) => field.route !== 'staff-only' && field.key !== 'customerName')?.question)
+  })
+
+  it('falls back to the prepared page preview if full images exceed tab storage', () => {
+    const values = new Map<string, string>()
+    const storage = {
+      setItem: (key: string, value: string) => {
+        if (value.includes('data:image/jpeg;base64,full')) throw new Error('quota')
+        values.set(key, value)
+      },
+      removeItem: (key: string) => { values.delete(key) },
+    }
+    const id = 'demo-form-preview'
+    expect(saveFormFirstHandoff(
+      { ...SAMPLE_FORM, id },
+      [{ type: 'image/jpeg', data: 'full', preview: 'data:image/jpeg;base64,thumb' }],
+      storage,
+    )).toBe(true)
+    const handoff = JSON.parse(values.get(formFirstHandoffKey(id))!)
+    expect(handoff.drawings[0].url).toBe('data:image/jpeg;base64,thumb')
+  })
+
   it('names the screen for the form the visitor chose, whichever form it is', () => {
     expect(formFirstHref('meridian-personal-ao-01', '/form-first/')).toBe(
       '/form-first/try?form=meridian-personal-ao-01'
