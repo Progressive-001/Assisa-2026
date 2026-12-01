@@ -6,8 +6,11 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { setGuest } from '../../../../../staff-app/src/features/guest/guest'
 import { setKiosk, setSelfPlaying } from '../../../../../staff-app/src/features/kiosk/kiosk'
 import { setVoiceSettings } from '../../../../../staff-app/src/features/voice/settings'
+import { SAMPLE_FORM } from '../../../../../staff-app/src/data/sampleForm'
+import { WORKFLOW } from '../../../../../staff-app/src/data/workflow'
 import KioskB from '../../../../../staff-app/src/ui/screens/KioskB'
 import { TryPage } from '../../../../../form-first/src/pages/TryPage'
+import { accountOpeningForm, transactionComplaintForm } from './stageForms'
 import { DemoStore } from './DemoStore'
 import '../../../styles/home/kiosk-real.css'
 
@@ -22,7 +25,7 @@ export type KioskHandle = {
 
 type ChosenForm = { formId?: string; initialForm?: unknown; language?: 'en' | 'pcm' }
 
-const screenFormId = (id?: string) => (!id || id === 'txn-complaint' ? 'bank' : id)
+const screenFormId = (id?: string) => id || 'bank'
 
 const KioskReal = forwardRef<KioskHandle>(function KioskReal(_props, ref) {
   const [visit, setVisit] = useState(0)
@@ -44,6 +47,18 @@ const KioskReal = forwardRef<KioskHandle>(function KioskReal(_props, ref) {
   const restart = useCallback(() => {
     setChosen(null)
     setVisit((n) => n + 1)
+  }, [])
+
+  const openForm = useCallback((formId?: string, initialForm?: unknown, language?: 'en' | 'pcm') => {
+    if (formId === WORKFLOW.id) {
+      setChosen({ formId, initialForm: transactionComplaintForm(), language })
+      return
+    }
+    if (formId === SAMPLE_FORM.id) {
+      setChosen({ formId, initialForm: accountOpeningForm(), language })
+      return
+    }
+    setChosen({ formId, initialForm, language })
   }, [])
 
   useImperativeHandle(ref, () => ({
@@ -79,7 +94,7 @@ const KioskReal = forwardRef<KioskHandle>(function KioskReal(_props, ref) {
           demo={{ onGetStarted: () => {}, selfPlaying: true }}
           onNext={restart}
           onLeave={restart}
-          onOpenForm={(formId, initialForm, language) => setChosen({ formId, initialForm, language })}
+          onOpenForm={openForm}
         />
       </DemoStore>
     </div>

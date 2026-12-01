@@ -199,6 +199,7 @@ export const SAMPLE_FORM: Workflow = read.form
 /** The sample form's questions in Nigerian Pidgin, as the Pidgin step writes them (server/formPidgin.ts):
  *  practice mode uses these instead of calling the service. The form's own words stay as printed. */
 export const SAMPLE_PIDGIN: Record<string, { question: string; simpler: string; ask_for: string | null }> = {
+  customerName: { question: 'Please, wetin be your full name with your title?', simpler: 'Wetin be your full name? Include your title, like Mr, Mrs or Dr.', ask_for: null },
   dateOfBirth: { question: 'Wetin be your date of birth?', simpler: 'When dem born you? Tell me the day, the month and the year.', ask_for: null },
   gender: { question: 'You be male or female?', simpler: 'Na male or female?', ask_for: null },
   maritalStatus: { question: 'Wetin be your marital status? If you no want talk am, no wahala.', simpler: 'You be single, or you don marry? You fit skip this one.', ask_for: null },

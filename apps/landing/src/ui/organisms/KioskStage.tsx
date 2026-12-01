@@ -1,8 +1,8 @@
 // "Watch it fill the form": the form-first screen, played on the landing page.
 //
-// KioskReal begins with /try's real welcome and form picker. Choosing Sandbox Bank's sample opens
-// the same TryPage used after a visitor's form handoff; the script follows its suggestions, confirms
-// the read-back, then returns to the welcome. English and Pidgin alternate by visit.
+// KioskReal begins with /try's real welcome and form picker. The script uses both real form choices:
+// Money wahala (transaction complaint) and Sandbox Bank's account-opening sample. It completes both
+// in English, then both in Pidgin, on the same TryPage used after a visitor's form handoff.
 //
 // Stageshow draws the cursor and makes each press on a real control. Pause gives the visitor control;
 // sound is the local score, off until the visitor asks for it. While playing, the screen is inert and
@@ -159,12 +159,15 @@ export default function KioskStage({ first }: { first?: FirstFit }) {
     await new Promise<void>((done) => requestAnimationFrame(() => done()))
   }, [])
 
-  /** How many visits the stage has played: the language alternates with it, visit by visit. */
+  /** Visits run both forms in English, then both forms in Pidgin, before the sequence repeats. */
   const visit = useRef(0)
 
   const script = useCallback(
     async (act: Act<State>) => {
-      const pidgin = visit.current++ % 2 === 1
+      // Count completed demos, not stage attempts: a cancelled first frame must not skip the first form.
+      const visitNumber = visit.current % 4
+      const pidgin = Math.floor(visitNumber / 2) % 2 === 1
+      const formIndex = visitNumber % 2
       const root = () => kiosk.current?.root() ?? null
 
       const press = async (
@@ -207,10 +210,15 @@ export default function KioskStage({ first }: { first?: FirstFit }) {
         )
         await press(() => root()?.querySelector<HTMLElement>('.kb-welcome .kb-start') ?? null, 'start', 1100)
 
-        // Use /try's real form picker and its first bank form. This is the bundled sample account
-        // opening form; Upload your own form remains available when a visitor pauses the show.
-        act.mark('form-choice')
-        await press(() => root()?.querySelector<HTMLElement>('.kd-bankform') ?? null, 'first-bank-form', 1400, 80)
+        // Use both form choices in /try's real picker: the first tile is Money wahala; the second is
+        // Sandbox Bank's account-opening form. Each demo pass begins at the first question on its form.
+        act.mark(formIndex === 0 ? 'transaction-complaint' : 'account-opening')
+        await press(
+          () => root()?.querySelectorAll<HTMLElement>('.kb-tiles-form .kb-tile')[formIndex] ?? null,
+          formIndex === 0 ? 'transaction-complaint' : 'account-opening',
+          1400,
+          80,
+        )
 
         act.mark('form-fills')
         cue('filling')
@@ -227,6 +235,7 @@ export default function KioskStage({ first }: { first?: FirstFit }) {
               'confirm-form',
               1500,
             )
+            visit.current = (visit.current + 1) % 4
             // Let the confirmation sit; the next script pass returns to the /try welcome and starts
             // the next language in sequence.
             await act.wait(1200)
@@ -346,7 +355,7 @@ export default function KioskStage({ first }: { first?: FirstFit }) {
     <div ref={shellRef} className={`kiosk-stage${full.open ? ' is-full' : ''}`} data-fullscreen={full.native ? 'native' : undefined}>
       {selfPlaying && (
         <p className="sr-only">
-          This demo plays by itself: choose English or Pidgin, pick a form from Sandbox Bank or upload one, then watch Assisa fill the sample account-opening form and read the answers back. Pause to choose a form yourself.
+          This demo plays by itself: choose English or Pidgin, then watch Assisa fill the transaction complaint and account-opening forms from the beginning. Pause to choose a form yourself.
         </p>
       )}
       {/* Playing by itself, the screen is the script's alone: not focusable, not pressable, not read out. */}

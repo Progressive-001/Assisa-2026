@@ -127,8 +127,9 @@ describe('a chosen form, as the form-first screen draws it', () => {
     expect(screen.title).toBe(SAMPLE_FORM.name)
   })
 
-  it('hands the bundled sample form to the Pidgin walkthrough with its authored wording', () => {
-    const screen = formFirstDefinition(sampleFormWithPidgin(), svgs(SAMPLE_PAGES))
+  it('hands the bundled sample form to the Pidgin walkthrough with its authored wording from the first field', () => {
+    const screen = formFirstDefinition(sampleFormWithPidgin(), svgs(SAMPLE_PAGES), undefined, { includeCustomerName: true })
+    expect(screen.steps.find((step) => step.id === 'customerName-step')?.promptPidgin).toBe('Please, wetin be your full name with your title?')
     expect(screen.steps.find((step) => step.id === 'dateOfBirth-step')?.promptPidgin).toBe('Wetin be your date of birth?')
   })
 
