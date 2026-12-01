@@ -14,7 +14,9 @@ const REAL = [
   'Shoprite', 'Spar', 'Justrite', 'Bukka Hut', 'Chicken Republic', 'Ebeano', 'Hubmart', 'Jumia', 'Konga', 'MRS',
   'MTN', 'Airtel', 'Glo', '9mobile', 'DStv', 'GOtv', 'IKEDC', 'EKEDC', 'Ikeja Electric', 'Eko Electricity',
 ]
-const realIn = (text: string) => REAL.filter((name) => new RegExp(`(^|[^A-Za-z])${name}([^A-Za-z]|$)`, 'i').test(text))
+// Names that are also everyday words match only as written: "MRS" is the fuel company, "Mrs" is a title.
+const AS_WRITTEN = ['MRS']
+const realIn = (text: string) => REAL.filter((name) => new RegExp(`(^|[^A-Za-z])${name}([^A-Za-z]|$)`, AS_WRITTEN.includes(name) ? '' : 'i').test(text))
 
 // The demo's data, as written: the pretend bank, the demo's situations and forms, the staff demo's cases.
 const DATA = [
@@ -32,6 +34,8 @@ describe('no real company names in the pretend bank', () => {
   it('catches a real name (the check itself works)', () => {
     expect(realIn("toBank: 'GTBank'")).toEqual(['GTBank'])
     expect(realIn('SHOPRITE LEKKI')).toEqual(['Shoprite'])
+    expect(realIn('MRS FILLING STATION')).toEqual(['MRS'])
+    expect(realIn('your title, like Mr, Mrs or Dr')).toEqual([])
     expect(realIn('Sandbox Bank · Lagoon Bank · Harmattan Bank')).toEqual([])
   })
 
