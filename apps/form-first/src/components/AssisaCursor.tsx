@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { Point } from '../types/form';
+import type { Point } from '../types/form';
 import { CURSOR_MOVE_MS } from '../lib/choreography';
 
 interface AssisaCursorProps {

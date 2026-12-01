@@ -1,4 +1,30 @@
-import { Act, FormDefinition, FormStep } from '../types/form';
+import type { Act, FormDefinition, FormStep } from '../types/form';
+
+/** Must match the kiosk's session-only form-first handover key in staff-app/features/guest/formFirst. */
+export const FORM_FIRST_HANDOFF_PREFIX = 'assisa.form-first.handoff.v1:';
+
+export function fromStoredHandoff(
+  formId: string,
+  storage?: Pick<Storage, 'getItem'>,
+): FormDefinition | null {
+  try {
+    const raw = (storage ?? window.sessionStorage).getItem(`${FORM_FIRST_HANDOFF_PREFIX}${formId}`);
+    if (!raw) return null;
+    const form = fromHandedForm(JSON.parse(raw));
+    return form?.id === formId ? form : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remove the one-navigation handoff after TryPage has initialized from it. */
+export function clearStoredHandoff(formId: string): void {
+  try {
+    window.sessionStorage.removeItem(`${FORM_FIRST_HANDOFF_PREFIX}${formId}`);
+  } catch {
+    // Storage may be blocked; this screen still works from its in-memory copy.
+  }
+}
 
 /** A step as it arrives from the kiosk: the one part that cannot travel as JSON is its parser. */
 interface WireStep {

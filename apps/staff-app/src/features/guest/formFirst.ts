@@ -22,6 +22,49 @@
 // then drawn on that screen like any other: the visitor's own pages, one above the other, with the
 // answers in their own boxes.
 
+import type { Workflow } from '../../types.ts'
+import { formFirstDefinition, type PageDrawing } from './formFirstForm.ts'
+
+/** Same-tab handover storage: serverless memory is not a safe place to keep a visitor's upload
+ *  between the upload request and the next page request. The blank-form definition and page pictures
+ *  live only in this browser tab's session storage, and are cleared when the tab closes. */
+export const FORM_FIRST_HANDOFF_PREFIX = 'assisa.form-first.handoff.v1:'
+
+export function formFirstHandoffKey(formId: string): string {
+  return `${FORM_FIRST_HANDOFF_PREFIX}${formId}`
+}
+
+/** Save the form the visitor just uploaded before navigating away from the kiosk. Use full prepared
+ *  page images when browser storage can hold them; fall back to the already-made small previews if
+ *  it cannot. No customer's answers are included. */
+export function saveFormFirstHandoff(
+  form: Workflow,
+  pages: Array<{ type: string; data: string; preview?: string }>,
+  storage?: Pick<Storage, 'setItem' | 'removeItem'>,
+): boolean {
+  const drawings = (usePreviews: boolean): PageDrawing[] => pages.map((page) => ({
+    kind: 'image',
+    url: usePreviews && page.preview ? page.preview : `data:${page.type};base64,${page.data}`,
+  }))
+  const key = formFirstHandoffKey(form.id)
+  let target: Pick<Storage, 'setItem' | 'removeItem'> | undefined
+  try {
+    target = storage ?? window.sessionStorage
+    target.setItem(key, JSON.stringify(formFirstDefinition(form, drawings(false))))
+    return true
+  } catch {
+    try {
+      target?.removeItem(key)
+      if (!target || !pages.length || pages.some((page) => !page.preview)) return false
+      target.setItem(key, JSON.stringify(formFirstDefinition(form, drawings(true))))
+      return true
+    } catch {
+      try { target?.removeItem(key) } catch { /* storage may be blocked */ }
+      return false
+    }
+  }
+}
+
 /**
  * The form-first app's address. Unset: `/form-first/` — the same origin the visitor is already on,
  * which is the one address a preview has. It is never `http://localhost:5176/`, because that is the

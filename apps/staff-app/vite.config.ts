@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv } from 'vite'
 import { keysFromEnv, voiceProxy } from './server/voiceProxy.ts'
 import { listeningRuntime } from './server/listeningRuntime.ts'
@@ -29,7 +30,7 @@ export default defineConfig(({ mode }) => {
   return {
     // The last one mounts the form-first screen (apps/form-first) at /form-first, so the kiosk hands a
     // form over to it on the same address — in dev, and in a build.
-    plugins: [react(), voiceProxy(keysFromEnv(env)), listeningRuntime(), formFirstMount()],
+    plugins: [react(), tailwindcss(), voiceProxy(keysFromEnv(env)), listeningRuntime(), formFirstMount()],
     // The code and the styles are both written out for those browsers (prefixes added where Safari needs them).
     // `base: './'` keeps every asset reference relative, so the same build is served at / (its own
     // project) and at /staff/ (inside the landing site's deployment).

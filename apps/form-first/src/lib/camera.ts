@@ -1,5 +1,5 @@
 import { resolveFieldGeometry } from '../data/bankForm';
-import { FormDefinition, FormField, Point } from '../types/form';
+import type { FormDefinition, FormField, Point } from '../types/form';
 
 export const DESKTOP_BREAKPOINT = 900;
 export const PAGE_GAP_PHONE = 20;

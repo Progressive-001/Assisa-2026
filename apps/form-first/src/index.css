@@ -1,4 +1,8 @@
-@import "tailwindcss";
+/* Utilities only: the staff app owns the page reset. Keeping this CSS reset out lets the form
+   screen share its host document without changing the kiosk when the screen unmounts. */
+@import "tailwindcss/theme.css";
+@import "tailwindcss/utilities.css";
+@source "./";
 @import "@fontsource/bricolage-grotesque/700.css";
 @import "@fontsource/caveat/600.css";
 @import "@fontsource/ibm-plex-sans/400.css";
@@ -10,8 +14,8 @@
 @import "@fontsource/ibm-plex-sans-condensed/600.css";
 @import "@fontsource/ibm-plex-sans-condensed/700.css";
 
-:root,
-[data-theme="light"] {
+#assisa-form-first,
+#assisa-form-first[data-theme="light"] {
   /* Customer (light, accessible) — Assisa Design System v0.1 Hybrid Linear */
   --desk: #f6f7f9;
   --desk-rgb: 246, 247, 249;
@@ -48,7 +52,7 @@
   --pill-shadow: 0 8px 28px rgba(16, 20, 24, 0.10), 0 1px 4px rgba(16, 20, 24, 0.06);
 }
 
-[data-theme="dark"] {
+#assisa-form-first[data-theme="dark"] {
   /* Staff / Dark Surface — Assisa Design System v0.1 Hybrid Linear */
   --desk: #08090a;
   --desk-rgb: 8, 9, 10;
@@ -89,17 +93,59 @@
   --pill-shadow: 0 10px 32px rgba(0, 0, 0, 0.55), 0 1px 4px rgba(0, 0, 0, 0.40);
 }
 
-html,
-body,
-#root {
-  height: 100%;
+#assisa-form-first {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   margin: 0;
   padding: 0;
+  overflow: hidden;
   background-color: var(--desk);
   color: var(--ui-text);
   font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  box-sizing: border-box;
+}
+
+#assisa-form-first *,
+#assisa-form-first *::before,
+#assisa-form-first *::after {
+  box-sizing: inherit;
+}
+
+#assisa-form-first button,
+#assisa-form-first input,
+#assisa-form-first select,
+#assisa-form-first textarea {
+  color: inherit;
+  font: inherit;
+}
+
+/* Tailwind preflight is intentionally not loaded in the kiosk tree, so remove the browser's
+   default inset text-field border explicitly. The pill is the input's only visible container. */
+#assisa-form-first input[type="text"] {
+  appearance: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#assisa-form-first input[type="text"]:focus-visible {
+  outline: none;
+}
+
+#assisa-form-first .form-input-pill {
+  border-color: var(--pill-line);
+  box-shadow: var(--pill-shadow);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+#assisa-form-first .form-input-pill:focus-within {
+  border-color: var(--ui-accent-line);
+  box-shadow: var(--pill-shadow), 0 0 0 2px var(--ui-accent-tint);
 }
 
 .font-assisa-pill {

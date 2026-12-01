@@ -2,7 +2,7 @@ import { askTwice, wordsWaitMs } from '../../../staff-app/src/features/voice/stt
 import { canRecord, recordAnswer } from '../../../staff-app/src/features/voice/stt/micRecorder';
 import { ListeningUnavailable, transcribeCloud } from '../../../staff-app/src/features/voice/stt/cloudStt';
 import { setGuest } from '../../../staff-app/src/features/guest/guest';
-import { FormDefinition, FormStep, Language } from '../types/form';
+import type { FormDefinition, FormStep, Language } from '../types/form';
 
 export interface SpeechRecognitionHandle {
   stop: () => void;

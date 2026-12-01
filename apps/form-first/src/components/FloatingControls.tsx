@@ -1,4 +1,4 @@
-import { FormEvent, useRef, useState } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   ArrowUp,
   Check,
@@ -15,7 +15,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { ChoreographyPhase, Language, ThemeMode } from '../types/form';
+import type { ChoreographyPhase, Language, ThemeMode } from '../types/form';
 
 interface FloatingControlsProps {
   phase: ChoreographyPhase;
@@ -42,6 +42,7 @@ interface FloatingControlsProps {
   onToggleTheme: () => void;
   onUploadPdf: (file: File) => void;
   onResetForm: () => void;
+  onExit?: () => boolean;
 }
 
 function VoiceBars({ active, color }: { active: boolean; color: string }) {
@@ -105,8 +106,10 @@ export function FloatingControls({
   onToggleTheme,
   onUploadPdf,
   onResetForm,
+  onExit,
 }: FloatingControlsProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const isWriting = phase === 'performing';
@@ -327,12 +330,15 @@ export function FloatingControls({
 
                 <a
                   href="/try"
-                  aria-label="Exit to kiosk welcome"
-                  onClick={() => setDetailsOpen(false)}
+                  aria-label={leaving ? 'Returning to kiosk welcome' : 'Exit to kiosk welcome'}
+                  onClick={(event) => {
+                    setLeaving(true);
+                    if (onExit?.()) event.preventDefault();
+                  }}
                   className="mt-1 flex min-h-[44px] w-full items-center justify-between rounded-xl border-t px-3 pt-1 text-[13px] font-medium transition-colors hover:bg-black/[0.04]"
                   style={{ borderColor: 'var(--pill-line)', color: 'var(--ui-dim)' }}
                 >
-                  <span>Exit</span>
+                  <span aria-live="polite">{leaving ? 'Returning…' : 'Exit'}</span>
                   <ChevronRight className="h-4 w-4" />
                 </a>
               </div>
@@ -476,12 +482,8 @@ export function FloatingControls({
               {/* 3. Input pill (58px tall, fully rounded): Acid Lime mic (46px primary action), text box, details "i", send */}
               <form
                 onSubmit={handleSubmit}
-                className="pointer-events-auto flex h-[58px] w-full items-center gap-1.5 rounded-full border pl-[6px] pr-[6px]"
-                style={{
-                  backgroundColor: 'var(--pill)',
-                  borderColor: 'var(--pill-line)',
-                  boxShadow: 'var(--pill-shadow)',
-                }}
+                className="form-input-pill pointer-events-auto flex h-[58px] w-full items-center gap-1.5 rounded-full border pl-[6px] pr-[6px]"
+                style={{ backgroundColor: 'var(--pill)' }}
               >
                 {/* Mic button (46px — ONE Acid Lime primary action per view, dark ink on top) */}
                 <button
