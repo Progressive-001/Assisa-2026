@@ -153,10 +153,16 @@ const pageOf = (place: Place | undefined, pageCount: number) =>
  * the visitor's own pages, each fitted to the page's own size, which is where `place` puts the
  * answers.
  */
+export interface FormFirstDefinitionOptions {
+  /** Include the customer's name question when no kiosk conversation has already greeted them. */
+  includeCustomerName?: boolean
+}
+
 export function formFirstDefinition(
   form: Workflow,
   pages: PageDrawing[] = [],
-  pageSize?: { w: number; h: number }
+  pageSize?: { w: number; h: number },
+  options: FormFirstDefinitionOptions = {},
 ): ScreenForm {
   const pageW = Math.round(pageSize?.w ?? A4_WIDTH)
   const pageH = Math.round(pageSize?.h ?? A4_HEIGHT)
@@ -168,7 +174,7 @@ export function formFirstDefinition(
   // Asked in the order the kiosk asks it, in the kiosk's own words — the form's own question first,
   // then its simple words, then the Pidgin the form was read into.
   form.fields
-    .filter((f) => f.route !== 'staff-only' && f.key !== 'customerName')
+    .filter((f) => f.route !== 'staff-only' && (options.includeCustomerName || f.key !== 'customerName'))
     .forEach((f, i) => {
       const place = f.place
       const page = pageOf(place, pageCount)

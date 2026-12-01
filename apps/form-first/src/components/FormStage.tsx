@@ -328,7 +328,7 @@ export function FormStage({
                             : `Edit ${field.label}${isFilled ? `: ${String(rawVal)}` : ''}`
                       }
                       aria-pressed={field.type === 'tick' ? rawVal === true : undefined}
-                      className="absolute z-30 cursor-pointer rounded-[3px] bg-transparent transition-colors hover:bg-[#c8d600]/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0b5fff]"
+                      className="absolute z-30 cursor-pointer rounded-[3px] border-0 bg-transparent transition-colors hover:bg-[#c8d600]/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0b5fff]"
                       style={{
                         left: -hitPadX,
                         top: -hitPadY,

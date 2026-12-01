@@ -4,7 +4,7 @@
 // reading with boxes but no page pictures at all).
 import { describe, expect, it } from 'vitest'
 import { MERIDIAN_FORM, MERIDIAN_PAGES } from '../../src/data/meridianForm'
-import { SAMPLE_FORM, SAMPLE_PAGES } from '../../src/data/sampleForm'
+import { SAMPLE_FORM, SAMPLE_PAGES, sampleFormWithPidgin } from '../../src/data/sampleForm'
 import { A4_HEIGHT, A4_WIDTH, formFirstDefinition } from '../../src/features/guest/formFirstForm'
 
 const svgs = (pages: { svg: string }[]) => pages.map((p) => ({ kind: 'svg' as const, svg: p.svg }))
@@ -23,6 +23,12 @@ describe('a chosen form, as the form-first screen draws it', () => {
       expect(screen.steps[i].promptEn).toBe(f.question ?? f.label)
       expect(screen.steps[i].promptPidgin).toBe(f.pcm?.question ?? f.question ?? f.label)
     }
+  })
+
+  it('can ask the name too when the form-first screen starts without a kiosk greeting', () => {
+    const screen = formFirstDefinition(SAMPLE_FORM, svgs(SAMPLE_PAGES), undefined, { includeCustomerName: true })
+    expect(screen.steps[0]?.id).toBe('customerName-step')
+    expect(screen.fields.some((field) => field.id === 'customerName')).toBe(true)
   })
 
   it('draws every page, at A4', () => {
@@ -119,6 +125,12 @@ describe('a chosen form, as the form-first screen draws it', () => {
     expect(screen.steps).toHaveLength(kiosk.length)
     expect(screen.drawings).toHaveLength(SAMPLE_PAGES.length)
     expect(screen.title).toBe(SAMPLE_FORM.name)
+  })
+
+  it('hands the bundled sample form to the Pidgin walkthrough with its authored wording from the first field', () => {
+    const screen = formFirstDefinition(sampleFormWithPidgin(), svgs(SAMPLE_PAGES), undefined, { includeCustomerName: true })
+    expect(screen.steps.find((step) => step.id === 'customerName-step')?.promptPidgin).toBe('Please, wetin be your full name with your title?')
+    expect(screen.steps.find((step) => step.id === 'dateOfBirth-step')?.promptPidgin).toBe('Wetin be your date of birth?')
   })
 
   it('draws a visitor own upload: their pages, or blank paper if none were kept', () => {

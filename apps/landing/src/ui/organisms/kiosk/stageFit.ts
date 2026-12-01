@@ -39,14 +39,15 @@ export function useScreenRoom(shell: RefObject<HTMLDivElement | null>, on: boole
       // strip under the stage. Both tops move with the page as it scrolls, so their difference is the
       // same wherever the visitor is.
       const below = (bar?.getBoundingClientRect().height ?? 0) + (hint?.getBoundingClientRect().height ?? 0) + 18
-      // The site's header is sticky: scrolled to this section, it covers the top of the window, so the
-      // room is what is left under it once the strip below the stage has been taken off. The heading
-      // above the stage is deliberately not taken off: it scrolls away as the visitor comes down to
-      // the demo, and counting it would cost the demo a third of the screen it could have had. Sized
-      // this way, the whole walkthrough is on screen at once — all of the conversation, all of the form
-      // — and the visitor never scrolls while it plays.
+      // Fit the stage into the screen that is actually left from its current top. The section heading
+      // may still be visible when the stage loads; subtracting only the sticky header made the lower
+      // part of the welcome/form disappear below the fold. In full screen the header is gone, so use
+      // the stage's own top rather than the page header.
       const header = document.querySelector<HTMLElement>('header')?.offsetHeight ?? 0
-      setRoom(Math.max(360, window.innerHeight - header - below - 12))
+      const stageTop = el.querySelector<HTMLElement>('.kiosk-stage-screen')?.getBoundingClientRect().top
+        ?? el.getBoundingClientRect().top
+      const top = on ? Math.max(0, stageTop) : Math.max(header, stageTop)
+      setRoom(Math.max(360, window.innerHeight - top - below - 12))
     }
     measure()
     // Again once the fonts are in: a heading set in the real face is taller than its fallback, and the
@@ -57,10 +58,14 @@ export function useScreenRoom(shell: RefObject<HTMLDivElement | null>, on: boole
     if (head) ro.observe(head)
     window.addEventListener('resize', measure)
     window.addEventListener('orientationchange', measure)
+    // The section is lazy-loaded before it necessarily reaches the viewport; re-fit as the visitor
+    // scrolls it into place so the placeholder and the demo use the room the visitor can actually see.
+    window.addEventListener('scroll', measure, { passive: true })
     return () => {
       ro.disconnect()
       window.removeEventListener('resize', measure)
       window.removeEventListener('orientationchange', measure)
+      window.removeEventListener('scroll', measure)
     }
   }, [shell, on])
   return room

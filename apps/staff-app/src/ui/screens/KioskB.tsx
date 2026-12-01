@@ -11,7 +11,7 @@ import type { DemoFacts } from '../../features/guest/feedback'
 import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
 import { formFirstDefinition } from '../../features/guest/formFirstForm'
-import { SAMPLE_PAGES } from '../../data/sampleForm'
+import { SAMPLE_FORM, SAMPLE_PAGES, sampleFormWithPidgin } from '../../data/sampleForm'
 import { formFirstSelectionHref, saveFormFirstHandoff } from '../../features/guest/formFirst'
 import { keepSpent } from '../../features/guest/spent'
 import { bankDone, bankNeed, cameForChoicesWithUpload, type BankNeed, demoFacts, madeUpDetails, situationAt, situationChoices } from '../../features/guest/kioskDemo'
@@ -144,7 +144,7 @@ export type KioskDemo = { onGetStarted: (played?: string) => void; selfPlaying?:
 /** The demo turns to the bank's side by itself after this long, once a refund waits for a person. */
 const TURN_S = 14
 
-export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave: () => void; onNext: (lang: Language) => void; demo?: KioskDemo; onOpenForm?: (formId?: string, initialForm?: unknown) => void }) {
+export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave: () => void; onNext: (lang: Language) => void; demo?: KioskDemo; onOpenForm?: (formId?: string, initialForm?: unknown, language?: Language) => void }) {
   const { session, forms, requests, startKiosk, wipe, patch, setValue, say: sayTo, saving, retrySave } = useStore()
   const [stage, setStage] = useState<Stage>('welcome')
   const [lang, setLang] = useState<Language>('en')
@@ -224,14 +224,16 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
   // forms are private, and a visitor's upload goes straight to their own form-first session.
   const demoForms = useDemoForms()
   useEffect(() => {
-    if (demo) loadDemoForms()
-  }, [demo])
-  // Warm the cache for the single public example while the visitor is choosing, so its handover is fast.
+    // The landing-page stage supplies the synthetic example in its bundle. It must not depend on the
+    // /try API being present on the marketing site; the visitor-driven /try demo still loads its forms.
+    if (demo && !demo.selfPlaying) loadDemoForms()
+  }, [demo?.selfPlaying, !!demo])
+  // Warm the cache for visitor-driven /try only. The landing stage hands its bundled form directly.
   useEffect(() => {
-    const form = demo ? demoForms.forms[0] : undefined
+    const form = demo && !demo.selfPlaying ? demoForms.forms[0] : undefined
     if (!form) return
     void fetch(`/api/demo/forms/${encodeURIComponent(form.id)}/form-first`).catch(() => undefined)
-  }, [demo, demoForms.forms])
+  }, [demo?.selfPlaying, !!demo, demoForms.forms])
   // The upload box's own file picker, opened from here: when a visitor says "upload my own form"
   // (or the box is out of reach), the box opens the chooser itself.
   const [openOwnForm, setOpenOwnForm] = useState(0)
@@ -243,13 +245,13 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
    */
   const handOver = (formId?: string, initialForm?: unknown) => {
     if (onOpenForm) {
-      onOpenForm(formId, initialForm)
+      onOpenForm(formId, initialForm, lang)
       return
     }
     const href = formFirstSelectionHref(formId)
     if (href) window.location.assign(href)
   }
-  const bankForms = demo ? demoForms.forms : []
+  const bankForms = demo ? (demo.selfPlaying ? [SAMPLE_FORM] : demoForms.forms) : []
   const tookOwnForm = (own: OwnForm, pages: Array<{ type: string; data: string; preview?: string }>) => {
     // Hand the read form and its exact pages to the next screen in this tab. Do not depend on a
     // serverless instance remembering the upload between requests.
@@ -421,8 +423,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
   }
   /** The demo, after "a money problem": a made-up situation, or their own words. */
   const pickSituation = (_s: Scenario | null) => {
-    // Every situation choice goes to the same new full-screen form flow; never leave the visitor in
-    // the chat-plus-complaint-form layout. (A real form selection passes its own id instead.)
+    // Every visitor's situation choice opens the full-screen form-first flow.
     if (demo) return handOver()
     setGreeted(true)
     setExplained(undefined)
@@ -435,7 +436,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
     if (demo) {
       if (f.id === 'sample-account-opening-v1') {
         const drawings = SAMPLE_PAGES.map((page) => ({ kind: 'svg' as const, svg: page.svg }))
-        return handOver(f.id, formFirstDefinition(f, drawings))
+        return handOver(f.id, formFirstDefinition(sampleFormWithPidgin(), drawings))
       }
       return handOver(f.id)
     }
