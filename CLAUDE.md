@@ -16,11 +16,17 @@ npm workspaces; React 19, TypeScript, Vite, Vitest. Hosted on Vercel from `main`
 | `docs` | Public docs: `PROJECT_CONTEXT.md`, `DEPLOY_VERCEL.md`, `voice/` |
 | `docs/private` | PRDs, plans, specs, audits, handovers. Git-ignored: never commit |
 
+## How work is split between models
+
+1. **Plan with Opus**, the strongest model: read what is needed, decide the approach, and write short steps with the files and the checks for each.
+2. **Build with a lower model**: Sonnet for code, Haiku for mechanical work (renames, moves, formatting). Hand it the plan as one focused agent (`model: "sonnet"` or `"haiku"`), one agent at a time.
+3. **Verify with Opus** before anything reaches the owner: read the whole diff against the plan, run the checks below, and judge the code against these rules (clear, small, tested, CSS format, plain words, no paid calls, no secrets). Fix or send back what falls short. Never report work as done until this pass is complete.
+
 ## Standing rules
 
 **Cost**
 - No paid API calls (OpenAI, Gemini or any other metered service) in tests or checks. Listening is paid too. Only the owner spends credit, so never run `voice:record` or `voice:compare` without being asked.
-- Small, achievable tasks and short replies. One agent at most, only when a task really needs it; never agents in parallel.
+- Small, achievable tasks and short replies. One agent at a time; never agents in parallel.
 - Skip `.claude/`, `node_modules/` and `dist/` in every search. `.claude/` may hold full copies of the project.
 
 **Safety**
