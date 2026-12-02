@@ -11,6 +11,7 @@ import { StoreProvider } from '../../src/app/store/StoreProvider'
 import { setGuest, setGuestDemo } from '../../src/features/guest/guest'
 import { demosLeft, forgetSpent, noteDemoStarted, spentDemos } from '../../src/features/guest/spent'
 import { linesFor } from '../../src/features/language/lines'
+import { formFirstFacts } from '../../src/features/guest/formFirstEnd'
 import KioskDemo from '../../src/ui/screens/KioskDemo'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -28,6 +29,12 @@ vi.mock('../../../form-first/src/pages/TryPage', async () => {
         h('button', { key: 'out', onClick: () => props.onExit?.() }, 'leave the form'),
       ]),
   }
+})
+
+// The facts that go with the feedback are made by this function: it is watched, and does its own work.
+vi.mock('../../src/features/guest/formFirstEnd', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/features/guest/formFirstEnd')>()
+  return { ...actual, formFirstFacts: vi.fn(actual.formFirstFacts) }
 })
 
 const T = linesFor('en')
@@ -175,5 +182,29 @@ describe('a form that made no request (the drawn example) also ends with "Demo c
     expect(screen.getByTestId('form-screen').getAttribute('data-can-fill-another')).toBe('true')
     await click(screen.getByRole('button', { name: 'write the first answer' }))
     expect(screen.getByTestId('form-screen').getAttribute('data-can-fill-another')).toBe('false')
+  })
+})
+
+describe('the seconds in the feedback are for one form only', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('a second form (New Form) is timed from when it began, not from the first hand-over', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 2, 10, 0, 0) })
+    const facts = vi.mocked(formFirstFacts)
+    facts.mockClear()
+    open()
+    await startAForm()
+    await click(screen.getByRole('button', { name: 'write the first answer' }))
+    vi.setSystemTime(new Date(2026, 11, 2, 10, 5, 0))
+    await click(screen.getByRole('button', { name: 'say yes to the drawn form' }))
+    expect(facts.mock.calls[0][0].endedAt - facts.mock.calls[0][0].startedAt).toBe(300_000)
+    expect(await screen.findByText('Demo complete')).toBeTruthy()
+    // A minute passes on the ending, then New Form, and the second form takes forty seconds.
+    vi.setSystemTime(new Date(2026, 11, 2, 10, 6, 0))
+    await click(screen.getByRole('button', { name: 'new form' }))
+    vi.setSystemTime(new Date(2026, 11, 2, 10, 6, 40))
+    await click(screen.getByRole('button', { name: 'say yes to the drawn form' }))
+    const second = facts.mock.calls[1][0]
+    expect(second.endedAt - second.startedAt).toBe(40_000)
   })
 })

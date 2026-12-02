@@ -22,14 +22,15 @@ import { Finish } from './KioskB'
 export default function DemoFormEnd({ request, lang, facts, onDone }: { request: AssistedRequest; lang: Language; /** How the demo went, in counts. Without it no feedback is asked. */ facts?: DemoFacts; onDone: () => void }) {
   const T = linesFor(lang)
   const [side, setSide] = useState<'customer' | 'bank'>('customer')
-  // The feedback opens by itself a moment after the ending (once), and stays as a button for anyone who skipped.
-  const feedback = useFeedbackFlow({ facts, lang, active: side === 'customer' })
   const current = closingFor(request, lang, bankConnected())
   // One calm line while Assisa is looking into it, then the final line once: once it is final it is
   // kept, so what the customer reads never flips.
   const [final, setFinal] = useState<ReturnType<typeof closingFor>>()
   if (current.settled && !final) setFinal(current)
   const ending = final ?? current
+  // The feedback opens by itself a moment after the reference is on screen (not while Assisa is still
+  // looking into it, when the reference is hidden), once, and stays as a button for anyone who skipped.
+  const feedback = useFeedbackFlow({ facts, lang, active: side === 'customer' && ending.settled })
   // What the bank's side is for: Assisa's case (once she has finished looking into it), or the form to print.
   const need = bankNeed(request)
   const form = formById(request.workflowId)

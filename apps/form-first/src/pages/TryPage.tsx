@@ -796,22 +796,38 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     };
   }, [requestedFormId, initialHandedForm]);
 
+  // A finished form with no demo left to give cannot start another, whichever control asks: it is "Done".
+  const leaveWhenSpent = useCallback(() => {
+    if (stateRef.current.phase !== 'confirmed' || canFillAnother) return false;
+    if (!onExit) window.location.assign('/try');
+    else onExit();
+    return true;
+  }, [canFillAnother, onExit]);
+
   const handleUploadPdf = useCallback(async (file: File) => {
+    if (leaveWhenSpent()) return;
     try {
       setUploadError(null);
       // Keep the PDF.js bundle off the first form load; import it only when a visitor uploads a PDF.
       const { loadUploadedPdfForm } = await import('../lib/pdfFormLoader');
       const uploadedForm = await loadUploadedPdfForm(file);
+      // A new form after a finished one is counted at its first answer, and the ending clears.
+      const afterFinished = stateRef.current.phase === 'confirmed';
       setForm(uploadedForm);
       setRevealed(false);
       setState(createInitialChoreographyState(uploadedForm));
       setInputValue('');
+      if (afterFinished) {
+        startedSent.current = false;
+        onNewForm?.();
+      }
     } catch {
       setUploadError('Could not read that PDF file. Please try another PDF.');
     }
-  }, [setRevealed]);
+  }, [setRevealed, onNewForm, leaveWhenSpent]);
 
   const handleResetForm = useCallback(() => {
+    if (leaveWhenSpent()) return;
     stopSpeaking();
     setIsSpeaking(false);
     setUploadError(null);
@@ -830,7 +846,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       startedSent.current = false;
       onNewForm?.();
     }
-  }, [initialHandedForm, setRevealed, onNewForm]);
+  }, [initialHandedForm, setRevealed, onNewForm, leaveWhenSpent]);
 
   const stageEl = (
     <FormStage

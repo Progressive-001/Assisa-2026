@@ -66,7 +66,7 @@ export function DemoComplete({ finished, caseFile, details, messages, taken, pla
   return (
     <div className="ge-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="ge-card ge-result" role="dialog" aria-modal="true" aria-labelledby="ge-title">
-        <button type="button" className="fb-close" onClick={onClose} aria-label="Close" title="Close">×</button>
+        <button ref={closeRef} type="button" className="fb-close" onClick={onClose} aria-label="Close" title="Close">×</button>
         <div className="ge-badge-row">
           <span className="ge-avatar">
             <GuestAvatar size={64} />
@@ -117,8 +117,18 @@ export function DemoComplete({ finished, caseFile, details, messages, taken, pla
  *  after the ending (then `lead` says why it matters, and `skipLabel` gives a clear way to close it). */
 export function FeedbackDialog({ children, sent, onClose, lead, skipLabel }: { children: ReactNode; sent: boolean; onClose: () => void; lead?: string; skipLabel?: string }) {
   useScrollLock()
-  const closeRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => closeRef.current?.focus({ preventScroll: true }), [])
+  // Focus goes to the heading when the pop-up opens (so a screen reader announces it, and nothing is
+  // pressed by accident mid-reading), and comes back to what had it when the pop-up closes, however it
+  // closes (Skip, ×, Escape or Done).
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    const before = document.activeElement
+    return () => {
+      if (before instanceof HTMLElement && before !== document.body && before.isConnected) before.focus({ preventScroll: true })
+    }
+  }, [])
+  // Again when the thanks replaces the questions: the heading that had focus is gone.
+  useEffect(() => headingRef.current?.focus({ preventScroll: true }), [sent])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -127,18 +137,18 @@ export function FeedbackDialog({ children, sent, onClose, lead, skipLabel }: { c
   return (
     <div className="ge-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`ge-card fb-dialog${sent ? ' is-sent' : ''}`} role="dialog" aria-modal="true" aria-label="Your feedback">
-        <button ref={closeRef} type="button" className="fb-close" onClick={onClose} aria-label="Close" title="Close">×</button>
+        <button type="button" className="fb-close" onClick={onClose} aria-label="Close" title="Close">×</button>
         {sent ? (
           <div className="fb-done" role="status">
             <span className="fb-done-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5 10.2 16.5 18 8.5" /></svg></span>
-            <h2>Thank you for your feedback.</h2>
+            <h2 ref={headingRef} tabIndex={-1}>Thank you for your feedback.</h2>
             <p>It goes straight to the Assisa team, and helps us decide what to improve next.</p>
             <button type="button" className="primary fb-done-btn" onClick={onClose}>Done</button>
           </div>
         ) : (
           <>
             {lead && <p className="fb-lead">{lead}</p>}
-            <h2>How was Assisa for you?</h2>
+            <h2 ref={headingRef} tabIndex={-1}>How was Assisa for you?</h2>
             {children}
             {skipLabel && <button type="button" className="secondary fb-skip" onClick={onClose}>{skipLabel}</button>}
           </>

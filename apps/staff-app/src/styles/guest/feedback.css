@@ -133,6 +133,9 @@
 .fb-dialog h2 {
   padding-right: 32px;
 }
+.fb-dialog h2:focus {
+  outline: none;
+}
 /* When the pop-up opens by itself: why it matters, then a clear way to skip it */
 .fb-lead {
   margin: 0;

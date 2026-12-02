@@ -68,7 +68,11 @@ export default function KioskDemo() {
   // form, once for each form. A form that failed to open, or was left before any answer, spends nothing.
   const formStarted = useCallback(() => noteDemoStarted(), [])
   // "New Form" after a finished form (the drawn example, which made no request): a fresh form, no ending.
-  const newForm = useCallback(() => setEnded(undefined), [])
+  const newForm = useCallback(() => {
+    setEnded(undefined)
+    // The next form's time (and the feedback's seconds) start now, not at the first form's hand-over.
+    startedAt.current = Date.now()
+  }, [])
 
   const next = useCallback(() => {
     setVisit((n) => n + 1)

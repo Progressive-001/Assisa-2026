@@ -11,7 +11,7 @@ import type { DemoFacts } from '../../src/features/guest/feedback'
 import { confirmedFromScreen, formFirstFacts, type ScreenResult } from '../../src/features/guest/formFirstEnd'
 import { setGuest, setGuestDemo } from '../../src/features/guest/guest'
 import { linesFor } from '../../src/features/language/lines'
-import type { AssistedRequest } from '../../src/types'
+import type { AssistedRequest, CaseFile } from '../../src/types'
 import DemoFormEnd from '../../src/ui/screens/DemoFormEnd'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -64,7 +64,9 @@ describe('the last screen of a form: Demo complete, and Give feedback', () => {
     id: 'AR-FORM9', workflowId: 'txn-complaint', branch: 'Demo', staffName: 'Guest demo', createdAt: 1_000, status: 'draft', phase: 'greet', asking: null, chat: [], notice: null,
     identity: { state: 'not-checked' }, narrative: '', quarantined: 0, values: {}, version: 0, confirmedVersion: null, handoff: 'print', channel: 'kiosk', idempotencyKey: 'k9', audit: [],
   })
-  const request = confirmedFromScreen(blank(), COMPLAINT_FORM, result)
+  const logged: CaseFile = { state: 'staff', checks: [], startedAt: 1, doneAt: 2, outcome: 'with-staff', ticket: 'CMP-SBX-000003', reason: 'The fraud team checks the sign-in and device' }
+  // Assisa has finished looking into it: the reference is on screen (the feedback waits for that).
+  const request = { ...confirmedFromScreen(blank(), COMPLAINT_FORM, result), caseFile: logged }
   const facts: DemoFacts = formFirstFacts({ result, situation: 'ATM took my money', startedAt: 0, endedAt: 120_000 })
   const posted: Array<{ url: string; body: Record<string, unknown> }> = []
   const done = vi.fn()
@@ -183,6 +185,56 @@ describe('the last screen of a form: Demo complete, and Give feedback', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Give feedback' }))
       })
       expect(screen.getByRole('dialog', { name: 'Your feedback' })).toBeTruthy()
+    })
+
+    it('waits for the reference: not while Assisa is still looking into it, then about two seconds after it shows', async () => {
+      const checking: CaseFile = { state: 'checking', checks: [], startedAt: 1 }
+      const drawn = (caseFile: CaseFile) =>
+        createElement(StoreProvider, { guest: true, kiosk: true } as ComponentProps<typeof StoreProvider>, createElement(DemoFormEnd, { request: { ...request, caseFile }, lang: 'en', facts, onDone: done }))
+      const { rerender } = render(drawn(checking))
+      await tick(8000)
+      expect(screen.queryByRole('dialog')).toBeNull()
+      rerender(drawn(logged))
+      await tick(1500)
+      expect(screen.queryByRole('dialog')).toBeNull()
+      await tick(600)
+      expect(screen.getByRole('dialog', { name: 'Your feedback' })).toBeTruthy()
+    })
+
+    it('opens with the heading focused (not ×), and Skip gives focus back to what had it', async () => {
+      render(draw())
+      const done = screen.getByRole('button', { name: T.kioskDone })
+      done.focus()
+      await tick(2100)
+      const dialog = screen.getByRole('dialog', { name: 'Your feedback' })
+      expect(document.activeElement).toBe(within(dialog).getByRole('heading', { name: 'How was Assisa for you?' }))
+      await act(async () => {
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Skip' }))
+      })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(done)
+    })
+
+    it('× and Escape give focus back too', async () => {
+      render(draw())
+      const more = screen.getByRole('button', { name: 'Give feedback' })
+      more.focus()
+      await act(async () => {
+        fireEvent.click(more)
+      })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      })
+      expect(document.activeElement).toBe(more)
+      await act(async () => {
+        fireEvent.click(more)
+      })
+      expect(screen.getByRole('dialog', { name: 'Your feedback' })).toBeTruthy()
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'Escape' })
+      })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(more)
     })
 
     it('does not open at all with no facts to send', async () => {

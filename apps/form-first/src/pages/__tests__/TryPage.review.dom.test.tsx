@@ -16,6 +16,11 @@ vi.mock('../../lib/voiceEngine', async (importOriginal) => ({
   },
 }));
 
+// Uploading a PDF reads it with pdf.js; here the upload simply gives the practice form.
+vi.mock('../../lib/pdfFormLoader', async () => ({
+  loadUploadedPdfForm: async () => (await import('../../lib/__tests__/practiceForm')).PRACTICE_WIRE,
+}));
+
 vi.setConfig({ testTimeout: 60_000 });
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -274,3 +279,62 @@ describe('a form started is told once, at its first answer', () => {
   });
 });
 
+describe('the details menu after a finished form', () => {
+  // The details menu is opened first and left open (it stays while the answers go in), so it is still
+  // there when the form is confirmed.
+  const finish = async (user: ReturnType<typeof typist>, props: Partial<TryPageProps>) => {
+    open({ initialForm: TWO_PAGES, onConfirmed: () => undefined, ...props });
+    await wait(100);
+    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await toBvn(user);
+    await user.click(screen.getByTestId('give-to-staff'));
+    await wait(500);
+    await answer(user, 'I am a woman');
+    await answer(user, 'SMS and card please');
+    await user.click(screen.getByTestId('readback-yes-btn'));
+    await wait(500);
+  };
+  const openDetails = async () => {
+    expect(screen.getByRole('dialog', { name: /Form options/ })).toBeTruthy();
+  };
+
+  it('"Reset form" starts another form when one is left, and counts it again', async () => {
+    const started = vi.fn();
+    const onNewForm = vi.fn();
+    const user = typist();
+    await finish(user, { onFormStarted: started, onNewForm });
+    await openDetails();
+    await user.click(screen.getByLabelText(/Start over|Return to bank form/));
+    await wait(200);
+    expect(onNewForm).toHaveBeenCalledTimes(1);
+    await answer(user, '5 june 1990');
+    expect(started).toHaveBeenCalledTimes(2);
+  });
+
+  it('"Reset form" with no demo left does not start another form: it is Done', async () => {
+    const onNewForm = vi.fn();
+    const onExit = vi.fn();
+    const user = typist();
+    await finish(user, { canFillAnother: false, onNewForm, onExit });
+    await openDetails();
+    await user.click(screen.getByLabelText(/Start over|Return to bank form/));
+    await wait(200);
+    expect(onNewForm).not.toHaveBeenCalled();
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('"Upload PDF" after a finished form clears the ending and counts the new form at its first answer', async () => {
+    const started = vi.fn();
+    const onNewForm = vi.fn();
+    const user = typist();
+    await finish(user, { onFormStarted: started, onNewForm });
+    expect(started).toHaveBeenCalledTimes(1);
+    await openDetails();
+    const input = screen.getByLabelText('Upload PDF form', { selector: 'input' }) as HTMLInputElement;
+    await user.upload(input, new File(['%PDF-1.4'], 'form.pdf', { type: 'application/pdf' }));
+    await wait(300);
+    expect(onNewForm).toHaveBeenCalledTimes(1);
+    await answer(user, '5 june 1990');
+    expect(started).toHaveBeenCalledTimes(2);
+  });
+});

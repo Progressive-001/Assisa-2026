@@ -74,28 +74,79 @@ export function fitInk(text: string, boxW: number, boxH: number, options: InkOpt
   return { fontSize: options.min, wrap: linesAt(text, options.min, boxW, options, measure) > 1 || options.alwaysWrap };
 }
 
-let canvas: CanvasRenderingContext2D | null | undefined;
+// One canvas context, made once. Under jsdom (no canvas) it is looked for once, without asking jsdom
+// for a canvas it would only complain about, and the estimate above is used for good.
+let context: CanvasRenderingContext2D | null | undefined;
+// The real-font measures already made, by font. A font is "ready" once the probe saw it; a font that was
+// not ready is tried again only after the page's fonts finish loading, never on every render.
+const measures = new Map<string, InkMeasure | null>();
+let watchingFonts = false;
+
+function canvasContext(): CanvasRenderingContext2D | null {
+  if (context !== undefined) return context;
+  context = null;
+  try {
+    if (typeof document === 'undefined' || /jsdom/i.test(navigator.userAgent)) return null;
+    context = document.createElement('canvas').getContext('2d');
+  } catch {
+    context = null;
+  }
+  return context;
+}
+
+/** Makes the "not ready" answers forgotten when fonts finish loading, so the next measure looks again. */
+function watchFonts() {
+  if (watchingFonts) return;
+  watchingFonts = true;
+  try {
+    document.fonts?.addEventListener?.('loadingdone', () => {
+      for (const [key, value] of measures) if (value === null) measures.delete(key);
+    });
+  } catch {
+    /* no font events: a font that was not ready is looked at again after a reload */
+  }
+}
 
 /** A measure that uses the real handwriting font on a canvas, when the browser has the font ready.
- *  Otherwise nothing: the estimate above is used. */
+ *  Otherwise nothing: the estimate above is used. The answer is kept, so a box on the page costs one
+ *  look at the font, not three measurements on every keystroke. */
 export function realFontMeasure(family = 'Caveat', weight = 600): InkMeasure | undefined {
-  if (typeof document === 'undefined') return undefined;
+  const key = `${weight} ${family}`;
+  const kept = measures.get(key);
+  if (kept !== undefined) return kept ?? undefined;
+  const ctx = canvasContext();
+  if (!ctx) {
+    measures.set(key, null);
+    return undefined;
+  }
+  watchFonts();
   try {
-    if (canvas === undefined) canvas = document.createElement('canvas').getContext('2d');
-    const ctx = canvas;
-    if (!ctx) return undefined;
     // Is the font really there? With it missing, the browser measures in the fallback font, which says
     // nothing about the handwriting: the two measures are then the same, and the estimate is used.
     const probe = 'Mmwiloq0123';
     ctx.font = `${weight} 40px monospace`;
     const fallback = ctx.measureText(probe).width;
     ctx.font = `${weight} 40px ${family}, monospace`;
-    if (!(ctx.measureText(probe).width > 0) || ctx.measureText(probe).width === fallback) return undefined;
-    return (text, size) => {
+    const real = ctx.measureText(probe).width;
+    if (!(real > 0) || real === fallback) {
+      measures.set(key, null);
+      return undefined;
+    }
+    const measure: InkMeasure = (text, size) => {
       ctx.font = `${weight} ${size}px ${family}, monospace`;
       return ctx.measureText(text).width;
     };
+    measures.set(key, measure);
+    return measure;
   } catch {
+    measures.set(key, null);
     return undefined;
   }
+}
+
+/** For tests: forget what was looked at. */
+export function resetRealFontMeasure() {
+  context = undefined;
+  watchingFonts = false;
+  measures.clear();
 }
