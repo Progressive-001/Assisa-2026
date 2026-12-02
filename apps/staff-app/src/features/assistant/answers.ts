@@ -261,7 +261,22 @@ export const isOtherPersonName = (def: Pick<FieldDef, 'kind' | 'label'>): boolea
 
 /** How a name is introduced in English and Pidgin: "na Ada Eze", "her name is Ada Eze", "he na Ada Eze",
  *  "dem call am Ada Eze", "it's Ada Eze". Only the name is written. */
-const NAME_LEAD = /^\s*(?:(?:(?:his|her|their|him|im|e|di|the)\s+name\s+(?:is|na|be)|(?:he|she|him|im|e|it)\s+(?:is|na|be)|it'?s|dem\s+(?:dey\s+)?call\s+(?:am|im|him|her)|na)\s+)/i
+const NAME_LEAD = /^\s*(?:(?:(?:my|our|his|her|their|him|im|e|di|the)\s+name\s+(?:is|na|be)|(?:he|she|him|im|e|it)\s+(?:is|na|be)|it'?s|dem\s+(?:dey\s+)?call\s+(?:am|im|him|her)|na)\s+)/i
+
+/** Words that are never a person's name on their own: who they are to the customer, pronouns, and the
+ *  little Pidgin and English words of an answer ("na my brother", "he is dead", "na nobody", "Na wa o"). */
+const NOT_NAME_WORDS = new Set([
+  'brother', 'brothers', 'sister', 'sisters', 'mother', 'mom', 'mum', 'mummy', 'mama', 'father', 'dad', 'daddy', 'papa', 'wife', 'husband', 'son', 'daughter', 'child', 'children', 'kids',
+  'uncle', 'aunt', 'aunty', 'auntie', 'cousin', 'nephew', 'niece', 'friend', 'boss', 'partner', 'parent', 'parents', 'sibling', 'relative', 'family', 'spouse', 'fiance', 'fiancee', 'girlfriend', 'boyfriend', 'guardian', 'grandmother', 'grandfather', 'grandma', 'grandpa',
+  'dead', 'late', 'died', 'alive', 'nobody', 'nothing', 'none', 'noone', 'someone', 'somebody', 'anybody', 'anyone', 'nil', 'nah', 'nope', 'wa', 'o', 'oh', 'ooo', 'sha', 'sef', 'ni', 'abi', 'jare', 'nau',
+  'my', 'our', 'his', 'her', 'their', 'him', 'she', 'he', 'it', 'they', 'them', 'me', 'i', 'you', 'we', 'im', 'e', 'dem', 'am', 'na', 'is', 'be', 'the', 'a', 'an', 'of', 'no', 'yes', 'not',
+])
+
+/** Is every word of this a relation, a pronoun or a little word, so that no name is in it at all? */
+export function onlyNonNameWords(text: string): boolean {
+  const words = text.toLowerCase().replace(/[’‘]/g, "'").split(/[^\p{L}']+/u).filter(Boolean)
+  return words.length > 0 && words.every((w) => NOT_NAME_WORDS.has(w))
+}
 
 export function parseAnswer(def: FieldDef, text: string): string | undefined {
   if (def.kind === 'money') return amountIn(text, true)?.value
@@ -279,7 +294,7 @@ export function parseAnswer(def: FieldDef, text: string): string | undefined {
   // Another person's name on the form: written as said ("Mrs Ada Eze"), but never a sentence.
   if (isOtherPersonName(def)) {
     const name = freeText(text.replace(NAME_LEAD, ''), 300)
-    return name && !notAName(name.replace(/^(?:my|our)\s+\p{L}+,?\s+/iu, '')) ? name : undefined
+    return name && !onlyNonNameWords(name) && !notAName(name.replace(/^(?:my|our)\s+\p{L}+,?\s+/iu, '')) ? name : undefined
   }
   if (def.kind === 'text' || def.kind === 'longtext') return freeText(text, def.kind === 'longtext' ? 2000 : 300)
   return undefined

@@ -56,6 +56,18 @@ const isoToSlashes = (iso: string) => {
   return `${d}/${m}/${y}`
 }
 
+const MONTH = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?'
+const DAY_MONTH = `\\d{1,2}(?:st|nd|rd|th)?(?:\\s+of)?\\s+${MONTH}`
+const MONTH_DAY = `${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?`
+
+/** "28 11 2026" (or, as the whole answer, "28 11 26"): a day, a month and a year with only spaces
+ *  between them. Nothing when the numbers cannot be a calendar day. */
+function spacedDate(text: string): { words: string; slashes: string } | undefined {
+  const m = text.match(/\b(\d{1,2})\s+(\d{1,2})\s+(\d{4})\b/) ?? text.trim().replace(/[.!]+$/, '').match(/^(\d{1,2})\s+(\d{1,2})\s+(\d{2})$/)
+  if (!m || Number(m[1]) < 1 || Number(m[1]) > 31 || Number(m[2]) < 1 || Number(m[2]) > 12) return undefined
+  return { words: m[0], slashes: `${m[1]}/${m[2]}/${m[3]}` }
+}
+
 /** A box that holds a date of birth: it needs its year, and a day and month alone are not enough. */
 const BIRTH = /\b(birth|born|dob)\b/i
 
@@ -77,15 +89,22 @@ function dateIn(text: string, box: ScreenBox): ScreenReading | null {
     said = said.replace(compact[0], slashes)
     rewrites.set(slashes, compact[0])
   }
+  // Numbers with only spaces between them ("28 11 2026") are a date too, read day first.
+  const spaced = spacedDate(said)
+  if (spaced) {
+    said = said.replace(spaced.words, spaced.slashes)
+    rewrites.set(spaced.slashes, spaced.words)
+  }
   // A year of two digits after a month ("5 june 90") is only taken in a date of birth, where it is
   // the latest such year not in the future; elsewhere "28 november 20" is a date and an amount.
-  const short = birth ? said.match(/\b(\d{1,2}(?:st|nd|rd|th)?(?:\s+of)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?),?\s+(\d{2})\s*$/i) : null
+  // Also "June 5 90", and a full stop after it ("5 june 90.").
+  const short = birth ? said.match(new RegExp(`\\b(${DAY_MONTH}|${MONTH_DAY}),?\\s+(\\d{2})[.!\\s]*$`, 'i')) : null
   if (short) {
     const guess = 2000 + Number(short[2])
     const year = guess > new Date().getFullYear() ? guess - 100 : guess
     const longer = `${short[1]} ${year}`
     said = said.replace(short[0], longer)
-    rewrites.set(longer, short[0])
+    rewrites.set(longer, short[0].replace(/[.!\s]+$/, ''))
   }
   const found = date(said)
   if (!found || found.confidence < 0.5) return null
@@ -101,10 +120,21 @@ function dateIn(text: string, box: ScreenBox): ScreenReading | null {
   return { value: box.cellCount === 6 ? digits.slice(0, 4) + digits.slice(6) : digits, unsure, used }
 }
 
+/** What was said with its date taken out, so that no part of a date is read as an amount: "28 11 2026",
+ *  and "28 november" (with its two-digit year when an amount follows: "28 nov 26 5000"). */
+function withoutDate(text: string): string {
+  const spaced = spacedDate(text)
+  if (spaced) return text.replace(spaced.words, ' ')
+  const named = namedDay(text)?.heard
+  if (!named) return text
+  const at = text.indexOf(named) + named.length
+  const year = text.slice(at).match(/^,?\s+\d{2}(?=\s+\d)/)
+  return text.slice(0, text.indexOf(named)) + ' ' + text.slice(at + (year ? year[0].length : 0))
+}
+
 /** Naira, as digits. The words of a date ("28 november") are never an amount, so they are set aside. */
 function moneyIn(text: string, box: ScreenBox): ScreenReading | null {
-  const day = namedDay(text)?.heard
-  const found = amountIn(day ? text.replace(day, ' ') : text, true)
+  const found = amountIn(withoutDate(text), true)
   if (!found) return null
   const value = box.type === 'cells' ? String(Math.round(Number(found.value))) : found.value
   return { value, unsure: found.confidence < LOW_CONFIDENCE, used: found.heard }

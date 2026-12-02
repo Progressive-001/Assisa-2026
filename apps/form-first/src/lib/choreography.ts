@@ -279,7 +279,11 @@ export function isOfferYes(input: string): boolean {
     .replace(/[.,!?]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  return /^(?:(?:yes|yeah|yep|yup)(?: o)? )?(?:ok|okay|sure|alright|fine|continue|carry on|go on|go ahead|proceed|let's go|lets go|oya|oya now|make we go|make we continue|make we go on|make we carry on|e dey|na so|na so o)(?: please| o| now)?$/.test(text);
+  // Agreeing words, in any run of them ("ok, carry on", "alright go ahead", "oya make we go", "ok na"):
+  // at least one word that agrees, and only little fillers after it. Any other word is an answer.
+  const AGREE =
+    "yes|yeah|yep|yup|ok|okay|sure|alright|fine|continue|carry on|carry go|go on|go ahead|proceed|let's go|lets go|oya|make we go|make we continue|make we go on|make we carry on|e dey|na so";
+  return new RegExp(`^(?:${AGREE})(?: (?:${AGREE}|please|o|now|na))*$`).test(text);
 }
 
 /**

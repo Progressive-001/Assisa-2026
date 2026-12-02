@@ -33,7 +33,7 @@ import {
   slotOf,
   speechPlan,
 } from '../lib/choreography';
-import { REVEAL_S, isGovIdBox, maskedDigits, typeItCaption } from '../lib/privateBox';
+import { REVEAL_S, boxName, isGovIdBox, maskedDigits, typeItCaption } from '../lib/privateBox';
 import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/handedForm';
 import { screenAnswer, type AnswerGuard } from '../lib/secrets';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
@@ -498,8 +498,12 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       setIsSpeaking(false);
       setUploadError(null);
       setRefusal(null);
-      setInputValue('');
-      setFocusNonce((n) => n + 1);
+      // A tick is toggled, not answered: what is typed stays, and focus is left where it is. Only a
+      // box that takes typed text sends the customer to the typing box.
+      if (field.type === 'text' || field.type === 'textarea' || field.type === 'cells') {
+        setInputValue('');
+        setFocusNonce((n) => n + 1);
+      }
       setState((prev) => beginFieldCorrection(prev, form, field.id));
     },
     [form]
@@ -702,6 +706,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         suggestion={suggestion}
         suggestionLabel={privateNow && suggestion && /^[\d\s]{8,}$/.test(suggestion) ? maskedDigits(suggestion) : undefined}
         inputMasked={inputMasked}
+        maskedName={boxName(inputBox ?? undefined, 'en')}
         focusNonce={focusNonce}
         onGiveToStaff={privateNow ? () => {
           stopSpeaking();
