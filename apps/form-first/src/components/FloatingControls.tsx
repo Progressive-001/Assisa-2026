@@ -467,8 +467,8 @@ export function FloatingControls({
                     ? 'Bank Privacy Mode'
                     : deviceVoice
                     ? language === 'pcm'
-                      ? 'Your voice dey stay for this device. Na only the words of your answer dem fit send make e understand am; dem no keep the talk.'
-                      : 'Your voice stays on this device. Only the words of your answer may be sent to be understood; the conversation is never kept.'
+                      ? 'Your voice dey stay for this device. If this device no fit understand am, dem go send am go OpenAI instead. Na only the words of your answer dem fit send make e understand am; dem no keep the talk.'
+                      : "Your voice stays on this device. If this device can't understand it, it's sent to OpenAI instead. Only the words of your answer may be sent to be understood; the conversation is never kept."
                     : language === 'pcm'
                       ? 'Dem send your voice go OpenAI make e understand am. Dem keep only the form answers, dem no keep the talk.'
                       : 'Your voice is sent to OpenAI to be understood. Only the form’s answers are kept, never the conversation.'}

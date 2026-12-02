@@ -281,9 +281,13 @@ describe('listenWhere: unknown means on the device', () => {
       setServerPrivacy({ bank, demoOpen: true })
       expect(listenWhere()).not.toBe('auto')
     }
-    const { readFileSync } = await import('node:fs')
-    const source = readFileSync('src/ui/screens/KioskFormFirst.tsx', 'utf8')
-    expect(source).toMatch(/heard === 'auto' \? 'on-device' : heard/)
+    // Even with a guest marker that should not be there, the screen is given on-device, never 'auto' (which would
+    // let the kiosk reach the cloud or Hugging Face).
+    setGuest(true)
+    draw()
+    await settle()
+    expect(given.length).toBeGreaterThan(0)
+    for (const props of given) expect(props.listen).toBe('on-device')
   })
 })
 

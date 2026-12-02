@@ -1,7 +1,9 @@
 // Listening on this tablet (lib/onDeviceListening.ts): the model is fake, nothing reaches any network.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { autoWaitMs, onDeviceWaitMs } from '../../../../staff-app/src/features/voice/stt/onDevice';
 import {
   NoListening,
+  TookTooLong,
   provideOnDeviceListening,
   READY_WAIT_MS,
   resetOnDeviceListening,
@@ -143,6 +145,36 @@ describe('transcribeOnDevice', () => {
     });
     await expect(transcribeOnDevice(audio())).rejects.toThrow('could not read the sound');
     expect(tooSlowNow()).toBe(false);
+  });
+});
+
+describe('the public demo (remote) is not the bank', () => {
+  it('asks for no model here, and the bank loaders never ask for the remote source (exact arguments)', async () => {
+    const { client } = model('ready');
+    await transcribeOnDevice(audio(), true);
+    expect(client.loadWhisper).not.toHaveBeenCalled();
+    await transcribeOnDevice(audio());
+    await startOnDeviceForm();
+    expect((client.loadWhisper as ReturnType<typeof vi.fn>).mock.calls.every((call) => call.length === 2 && call[0] === true && call[1] === true)).toBe(true);
+  });
+
+  it('waits the short time, says it was too slow at once, and does not count toward "too slow twice"', async () => {
+    model('ready', () => new Promise<string>(() => undefined));
+    const lost = expect(transcribeOnDevice(audio(), true)).rejects.toBeInstanceOf(TookTooLong);
+    await vi.advanceTimersByTimeAsync(autoWaitMs(16_000) + 10);
+    await lost;
+    expect(tooSlowNow()).toBe(false);
+    expect(autoWaitMs(16_000)).toBeLessThan(onDeviceWaitMs(16_000));
+  });
+
+  it('the bank keeps the long wait: nothing at the short one', async () => {
+    model('ready', () => new Promise<string>(() => undefined));
+    let settled = false;
+    const lost = transcribeOnDevice(audio()).catch((e) => (settled = true, e));
+    await vi.advanceTimersByTimeAsync(autoWaitMs(16_000) + 10);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(onDeviceWaitMs(16_000));
+    expect(await lost).toBeInstanceOf(TookTooLong);
   });
 });
 

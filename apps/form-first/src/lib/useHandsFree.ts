@@ -87,8 +87,9 @@ export interface HandsFreeOptions<Ctx> {
   /** The screen asked for hands-free (the kiosk). Off, nothing here ever opens the microphone. */
   enabled: boolean;
   /** Where recordings are turned into words: 'cloud' (default) or 'on-device' (Bank Privacy Mode: this
-   *  tablet only; if it cannot, listening pauses for good and the customer types). */
-  listen?: ListenMode;
+   *  tablet only; if it cannot, listening pauses for good and the customer types). A function is read when each
+   *  recording ENDS (the public demo, whose mode can change while one is open). */
+  listen?: ListenMode | (() => ListenMode);
   /** The public demo, "on-device if capable": a recording the device cannot hear goes to the cloud, and this tells the
    *  screen to listen there from now on (see `startVoiceCapture`). Absent for the bank's kiosk. */
   onDeviceFailed?: () => void;

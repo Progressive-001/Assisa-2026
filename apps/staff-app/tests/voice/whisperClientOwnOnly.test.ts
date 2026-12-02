@@ -115,14 +115,15 @@ describe('the public demo asks for the model from Hugging Face only, and never f
     expect(client.whisperStatus.get().state).toBe('idle')
   })
 
-  it('no bank code asks for the remote source: only the demo check does', async () => {
+  // The form screen's loaders (prepareOnDevice, startOnDeviceForm, transcribeOnDevice) and the demo's check are
+  // tested by what they DO, with a fake client: form-first/src/lib/__tests__/onDeviceListening.test.ts and
+  // autoListening.test.ts. useVoice.ts is a very large hook that cannot be driven here without a real microphone and
+  // the paid voice services, so for it alone the source is read: it never gives `loadWhisper` a third (remote) argument.
+  it("the staff app's own voice hook never asks for the remote source", async () => {
     const { readFileSync } = await import('node:fs')
-    const bank = ['../../src/features/voice/useVoice.ts', '../../../form-first/src/lib/onDeviceListening.ts']
-    for (const file of bank) {
-      expect(readFileSync(new URL(file, import.meta.url), 'utf8'), file).not.toMatch(/loadWhisper\(false, false, true\)/)
-    }
-    const demo = readFileSync(new URL('../../../form-first/src/lib/autoListening.ts', import.meta.url), 'utf8')
-    expect(demo).toMatch(/loadWhisper\(false, false, true\)/)
-    expect(demo).not.toMatch(/loadWhisper\(true/)
+    const source = readFileSync(new URL('../../src/features/voice/useVoice.ts', import.meta.url), 'utf8')
+    const calls = [...source.matchAll(/loadWhisper\(([^)]*)\)/g)].map((m) => m[1].split(',').length)
+    expect(calls.length).toBeGreaterThan(0)
+    for (const count of calls) expect(count).toBeLessThanOrEqual(2)
   })
 })

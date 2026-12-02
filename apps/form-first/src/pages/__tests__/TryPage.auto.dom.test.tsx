@@ -8,10 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { practiceReader, PRACTICE_WIRE } from '../../lib/__tests__/practiceForm';
 import { resetAutoListening } from '../../lib/autoListening';
 import { provideOnDeviceListening, resetOnDeviceListening, type OnDeviceClient } from '../../lib/onDeviceListening';
+import { FloatingControls } from '../../components/FloatingControls';
 import { TryPage, type TryPageProps } from '../TryPage';
 
 type Capture = {
-  listen?: string;
+  listen?: string | (() => string);
   onDeviceFailed?: () => void;
   onTranscript: (text: string) => void;
   onEnd: () => void;
@@ -60,9 +61,11 @@ function fakeModel(initial: 'idle' | 'loading' | 'ready' | 'error') {
   return { client, set: (state: typeof status.state) => client.whisperStatus.set({ state } as { state: 'error'; message: string }) };
 }
 
-const DEVICE_LINE = 'Your voice stays on this device. Only the words of your answer may be sent to be understood; the conversation is never kept.';
+const DEVICE_LINE =
+  "Your voice stays on this device. If this device can't understand it, it's sent to OpenAI instead. Only the words of your answer may be sent to be understood; the conversation is never kept.";
 const CLOUD_LINE = 'Your voice is sent to OpenAI to be understood. Only the form’s answers are kept, never the conversation.';
-const DEVICE_LINE_PCM = 'Your voice dey stay for this device; dem dey understand am for here.';
+const DEVICE_LINE_PCM =
+  'Your voice dey stay for this device. If this device no fit understand am, dem go send am go OpenAI instead. Na only the words of your answer dem fit send make e understand am; dem no keep the talk.';
 const CLOUD_LINE_PCM = 'Dem send your voice go OpenAI make e understand am. Dem keep only the form answers, dem no keep the talk.';
 
 const fetchMock = vi.fn();
@@ -120,6 +123,8 @@ const heard = async (c: Capture, text: string) => {
   });
   await wait(4000);
 };
+/** Where this recording would go, asked as the engine asks it: when the recording ends. */
+const routeOf = (c: Capture) => (typeof c.listen === 'function' ? c.listen() : c.listen);
 const note = () => screen.getByTestId('privacy-note').textContent;
 const openMenu = async (user: ReturnType<typeof typist>) => {
   await user.click(screen.getByLabelText('Form details and Read it to me'));
@@ -135,7 +140,7 @@ describe('the cloud first, then the device if it proves capable', () => {
     const user = typist();
     open();
     await wait(100);
-    expect(current().listen).toBe('cloud');
+    expect(routeOf(current())).toBe('cloud');
     await openMenu(user);
     expect(note()).toBe(CLOUD_LINE);
   });
@@ -166,17 +171,56 @@ describe('the cloud first, then the device if it proves capable', () => {
     expect(note()).toBe(DEVICE_LINE);
     expect(document.body.textContent).not.toContain('Bank Privacy');
     await heard(current(), '7 june 1990');
-    expect(current().listen).toBe('on-device');
+    expect(routeOf(current())).toBe('on-device');
     expect(current().onDeviceFailed).toBeTypeOf('function');
   });
 
-  it('says it in Pidgin too, and the cloud line in Pidgin', async () => {
+  it('a recording already open when the decision lands goes where the menu says, decided when it ends', async () => {
+    const model = fakeModel('loading');
+    provideOnDeviceListening(async () => model.client);
+    withGpu(true);
+    withMemory(8);
+    const user = typist();
+    open();
+    await wait(200);
+    await openMenu(user);
+    // This capture was opened while the cloud listened.
+    const opened = current();
+    expect(note()).toBe(CLOUD_LINE);
+    expect(routeOf(opened)).toBe('cloud');
+    await act(async () => model.set('ready'));
+    await wait(200);
+    // The menu now says the voice stays here, and so does the route of the SAME open recording.
+    expect(note()).toBe(DEVICE_LINE);
+    expect(routeOf(opened)).toBe('on-device');
+    await act(async () => current().onDeviceFailed?.());
+    await wait(100);
+    expect(note()).toBe(CLOUD_LINE);
+    expect(routeOf(opened)).toBe('cloud');
+  });
+
+  it('says the cloud line in Pidgin (the model is English only, so it is never the device in Pidgin)', async () => {
     const user = typist();
     open({ initialLanguage: 'pcm' });
     await wait(200);
     await openMenu(user);
     expect(note()).toBe(CLOUD_LINE_PCM);
-    expect(DEVICE_LINE_PCM).toContain('device');
+  });
+
+  it('the menu can say the device line in Pidgin and in English, as drawn', async () => {
+    const noop = () => undefined;
+    for (const [language, line] of [['pcm', DEVICE_LINE_PCM], ['en', DEVICE_LINE]] as const) {
+      const props = {
+        phase: 'asking', progressPercent: 0, caption: '', suggestion: null, deviceVoice: true, language, theme: 'light',
+        isListening: false, isSpeaking: false, isUnderstanding: false, voiceError: null, isUploadedPdf: false, inputValue: '',
+        onInputChange: noop, onSubmitInput: noop, onTapSuggestion: noop, onToggleMic: noop, onReadToMe: noop, onConfirmYes: noop,
+        onTapChange: noop, onCancelChoosing: noop, onToggleLanguage: noop, onToggleTheme: noop, onUploadPdf: noop, onResetForm: noop,
+      } as unknown as React.ComponentProps<typeof FloatingControls>;
+      const view = render(<FloatingControls {...props} />);
+      await typist().click(screen.getByLabelText('Form details and Read it to me'));
+      expect(note()).toBe(line);
+      view.unmount();
+    }
   });
 });
 
@@ -190,7 +234,7 @@ describe('a device that is not capable stays in the cloud', () => {
     open();
     await wait(300);
     expect(model.client.loadWhisper).not.toHaveBeenCalled();
-    expect(current().listen).toBe('cloud');
+    expect(routeOf(current())).toBe('cloud');
     await openMenu(user);
     expect(note()).toBe(CLOUD_LINE);
   });
@@ -203,20 +247,51 @@ describe('a device that is not capable stays in the cloud', () => {
     open();
     await wait(300);
     expect(model.client.loadWhisper).not.toHaveBeenCalled();
-    expect(current().listen).toBe('cloud');
+    expect(routeOf(current())).toBe('cloud');
   });
 
-  it('a model that is not ready in time: the cloud, and the model is stopped', async () => {
+  it('a model that is not ready in time: the cloud meanwhile, the download goes on, and the device takes over once it is ready and proved', async () => {
+    const model = fakeModel('loading');
+    provideOnDeviceListening(async () => model.client);
+    withGpu(true);
+    withMemory(8);
+    const user = typist();
+    open();
+    await wait(26_000);
+    expect(model.client.stopWhisper).not.toHaveBeenCalled();
+    expect(routeOf(current())).toBe('cloud');
+    await openMenu(user);
+    expect(note()).toBe(CLOUD_LINE);
+    await act(async () => model.set('ready'));
+    await wait(200);
+    expect(routeOf(current())).toBe('on-device');
+    expect(note()).toBe(DEVICE_LINE);
+  });
+
+  it('a model that fails after the wait: the cloud, and the model is stopped', async () => {
     const model = fakeModel('loading');
     provideOnDeviceListening(async () => model.client);
     withGpu(true);
     withMemory(8);
     open();
     await wait(26_000);
-    expect(model.client.stopWhisper).toHaveBeenCalled();
-    await act(async () => model.set('ready'));
+    await act(async () => model.set('error'));
     await wait(200);
-    expect(current().listen).toBe('cloud');
+    expect(model.client.stopWhisper).toHaveBeenCalled();
+    expect(routeOf(current())).toBe('cloud');
+  });
+
+  it('a slow connection or data saver: no model is asked for, and the cloud listens', async () => {
+    const model = fakeModel('ready');
+    provideOnDeviceListening(async () => model.client);
+    withGpu(true);
+    withMemory(8);
+    Object.defineProperty(window.navigator, 'connection', { configurable: true, value: { saveData: true, effectiveType: '4g', downlink: 50 } });
+    open();
+    await wait(300);
+    Object.defineProperty(window.navigator, 'connection', { configurable: true, value: undefined });
+    expect(model.client.loadWhisper).not.toHaveBeenCalled();
+    expect(routeOf(current())).toBe('cloud');
   });
 
   it('in Pidgin the model (English only) is not even downloaded, and the cloud listens', async () => {
@@ -227,7 +302,7 @@ describe('a device that is not capable stays in the cloud', () => {
     open({ initialLanguage: 'pcm' });
     await wait(300);
     expect(model.client.loadWhisper).not.toHaveBeenCalled();
-    expect(current().listen).toBe('cloud');
+    expect(routeOf(current())).toBe('cloud');
   });
 });
 
@@ -246,7 +321,7 @@ describe('on the device, then it fails: the cloud for the rest of the visit', ()
     await wait(100);
     expect(note()).toBe(CLOUD_LINE);
     await heard(current(), '7 june 1990');
-    expect(current().listen).toBe('cloud');
+    expect(routeOf(current())).toBe('cloud');
   });
 });
 
@@ -260,7 +335,7 @@ describe('understanding is unchanged', () => {
     await wait(300);
     // The first question was opened before the check finished; the next one is on the device.
     await heard(current(), '7 june 1990');
-    expect(current().listen).toBe('on-device');
+    expect(routeOf(current())).toBe('on-device');
     await heard(current(), 'my birthday is a long time ago');
     expect(urls().some((u) => u.includes('/api/understand'))).toBe(true);
   });

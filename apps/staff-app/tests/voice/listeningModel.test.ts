@@ -2,8 +2,9 @@
 // first, else Hugging Face once, every file checked against its pin; nothing usable and listening
 // stays off. All fetches here are stand-ins: nothing is downloaded.
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { cacheKeyFor, HF_MODEL, NOT_AVAILABLE, OWN_MODEL, PINNED, pinnedFile, pinnedFileOf, pinnedReader, sourcesFor, type Deps, type PinnedFile } from '../../src/features/voice/stt/listeningModel'
+import { cacheKeyFor, HF_MODEL, NOT_AVAILABLE, OWN_MODEL, PINNED, REVISION, pinnedFile, pinnedFileOf, pinnedReader, sourcesFor, type Deps, type PinnedFile } from '../../src/features/voice/stt/listeningModel'
 import { LISTENING_POLICY, LISTENING_WORKER, MODEL_HOSTS } from '../../scripts/listening-policy.mjs'
 
 const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
@@ -41,6 +42,18 @@ describe('the listening model: where it comes from', () => {
     expect(HF_MODEL).toMatch(/^https:\/\/huggingface\.co\/Xenova\/whisper-base\.en\/resolve\/[^/]+\/$/)
   })
 
+  it('pins the model to one exact commit, and every remote address and the tablet copy name it', () => {
+    expect(REVISION).toMatch(/^[0-9a-f]{40}$/)
+    expect(HF_MODEL).toBe(`https://huggingface.co/Xenova/whisper-base.en/resolve/${REVISION}/`)
+    for (const p of PINNED) {
+      expect(sourcesFor(p.path, false, true)).toEqual([`${HF_MODEL}${p.path}`])
+      expect(sourcesFor(p.path)[1]).toBe(`${HF_MODEL}${p.path}`)
+      expect(cacheKeyFor(p)).toContain(`/resolve/${REVISION}/`)
+    }
+    // The fetch script reads the same file.
+    expect(readFileSync(new URL('../../scripts/fetch-listening-model.mjs', import.meta.url), 'utf8')).toContain('encodeURIComponent(PINS.revision)')
+  })
+
   it('pins every file the model needs, with its size and SHA-256', () => {
     expect(PINNED.map((p) => p.path)).toEqual(expect.arrayContaining(['config.json', 'tokenizer.json', 'preprocessor_config.json', 'onnx/encoder_model_quantized.onnx', 'onnx/decoder_model_merged_quantized.onnx']))
     for (const p of PINNED) {
@@ -51,7 +64,7 @@ describe('the listening model: where it comes from', () => {
 
   it('knows which pinned file the library is asking for, by path or address', () => {
     expect(pinnedFileOf('/models/Xenova/whisper-base.en/config.json')?.path).toBe('config.json')
-    expect(pinnedFileOf('https://huggingface.co/Xenova/whisper-base.en/resolve/main/onnx/encoder_model_quantized.onnx')?.path).toBe('onnx/encoder_model_quantized.onnx')
+    expect(pinnedFileOf('https://huggingface.co/Xenova/whisper-base.en/resolve/95bf40a508535962c6483ead40270b2e32267508/onnx/encoder_model_quantized.onnx')?.path).toBe('onnx/encoder_model_quantized.onnx')
     expect(pinnedFileOf('/models/Xenova/whisper-base.en/onnx/encoder_model.onnx')).toBeUndefined()
     expect(pinnedFileOf('/models/Other/model/config.json')).toBeUndefined()
   })

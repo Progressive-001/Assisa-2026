@@ -108,6 +108,14 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const auto = useAutoListening(autoListen && !silent && !localOnly, language);
   const listenNow: ListenMode = listen === 'auto' ? auto.where : listen;
   const deviceVoice = autoListen && listenNow === 'on-device';
+  // Where a recording goes is decided when it ENDS, from what the menu says at that moment, so a decision that
+  // lands while one is open decides where it goes and the words and the route always agree. (The bank's kiosk
+  // is not 'auto': it passes its mode as it always did.)
+  const listenNowRef = useRef<ListenMode>(listenNow);
+  useLayoutEffect(() => {
+    listenNowRef.current = listenNow;
+  }, [listenNow]);
+  const listenAtEnd = useCallback((): ListenMode => listenNowRef.current, []);
   const [tapListeningOff, setTapListeningOff] = useState(false);
   // The voice service did not answer: one calm line is shown, and the reason goes to the console only.
   const [voiceUnavailable, setVoiceUnavailable] = useState(false);
@@ -566,7 +574,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const modelUnknown = onDevice && !silent && deviceModel === 'idle';
   const hf = useHandsFree<{ at: ChoreographyState; form: FormDefinition }>({
     enabled: handsFree && !silent && !modelMissing && !modelUnknown,
-    listen: listenNow,
+    listen: autoListen ? listenAtEnd : listenNow,
     onDeviceFailed: autoListen ? fellBackToCloud : undefined,
     // One recorder at a time: never while a tap-to-talk recording is open (it would be a second one).
     eligible: questionOpen && handedFormSettled && !handoffError && !uploadError && !isUnderstanding && !typedOnly && !isListening,
@@ -680,7 +688,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
 
     recognitionRef.current = startVoiceCapture({
       expect,
-      listen: listenNow,
+      listen: autoListen ? listenAtEnd : listenNow,
       onDeviceFailed: autoListen ? fellBackToCloud : undefined,
       onSpeechStart: () => {
         noteActivity();
@@ -703,7 +711,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       },
       onUnavailable: (reason) => setVoiceError(reason),
     });
-  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, isListening, language, listenNow, autoListen, micRefused, noteActivity, state]);
+  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, isListening, language, listenNow, listenAtEnd, autoListen, micRefused, noteActivity, state]);
 
   const handleReadToMe = useCallback(() => {
     if (isSpeaking) {

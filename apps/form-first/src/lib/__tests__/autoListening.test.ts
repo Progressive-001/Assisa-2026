@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTO_LOAD_MS,
+  AUTO_MIN_DOWNLINK,
   AUTO_PROOF_MS,
   autoPhase,
   autoWhere,
@@ -26,7 +27,8 @@ function fakeClient(initial: State = 'idle', transcribe: OnDeviceClient['transcr
   };
   const client: OnDeviceClient = {
     loadWhisper: vi.fn(),
-    stopWhisper: vi.fn(),
+    // As the real client does: stopping puts the status back to "idle".
+    stopWhisper: vi.fn(() => set('idle')),
     transcribe: vi.fn(transcribe),
     whisperStatus: {
       get: () => status,
@@ -90,7 +92,7 @@ describe('until it is decided, and when it cannot', () => {
     expect(await decideAutoListening(envFor(b.client, { memoryGb: () => 4 }))).toBe('on-device');
   });
 
-  it('a model that is not ready in 25 s: the cloud, and the thread is stopped so nothing keeps downloading', async () => {
+  it('a model that is not ready in 25 s: the cloud meanwhile, and the download is NOT stopped half-way', async () => {
     const { client } = fakeClient('loading');
     const decided = decideAutoListening(envFor(client));
     await vi.advanceTimersByTimeAsync(AUTO_LOAD_MS - 1);
@@ -99,8 +101,62 @@ describe('until it is decided, and when it cannot', () => {
     await vi.advanceTimersByTimeAsync(2);
     expect(await decided).toBe('cloud');
     expect(autoWhy()).toBe('slow-load');
+    expect(client.stopWhisper).not.toHaveBeenCalled();
+    expect(client.transcribe).not.toHaveBeenCalled();
+  });
+
+  it('a model that was only slow, and is ready later: it is proved then, and the visit moves to the device', async () => {
+    const { client, set } = fakeClient('loading');
+    const told = vi.fn();
+    const decided = decideAutoListening(envFor(client));
+    await vi.advanceTimersByTimeAsync(AUTO_LOAD_MS + 10);
+    await decided;
+    subscribeAuto(told);
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(autoWhere()).toBe('cloud');
+    set('ready');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(client.transcribe).toHaveBeenCalledTimes(1);
+    expect(autoWhere()).toBe('on-device');
+    expect(autoWhy()).toBeNull();
+    expect(told).toHaveBeenCalled();
+    expect(client.stopWhisper).not.toHaveBeenCalled();
+  });
+
+  it('a model ready late whose proof is slow: stays in the cloud and the thread is stopped', async () => {
+    const { client, set } = fakeClient('loading', () => new Promise((resolve) => setTimeout(() => resolve(''), AUTO_PROOF_MS + 500)));
+    const decided = decideAutoListening(envFor(client));
+    await vi.advanceTimersByTimeAsync(AUTO_LOAD_MS + 10);
+    await decided;
+    set('ready');
+    await vi.advanceTimersByTimeAsync(AUTO_PROOF_MS + 600);
+    expect(autoWhere()).toBe('cloud');
+    expect(autoWhy()).toBe('slow-proof');
+    expect(client.stopWhisper).toHaveBeenCalled();
+  });
+
+  it('a model that errors after the 25 s: stays in the cloud and the thread is stopped', async () => {
+    const { client, set } = fakeClient('loading');
+    const decided = decideAutoListening(envFor(client));
+    await vi.advanceTimersByTimeAsync(AUTO_LOAD_MS + 10);
+    await decided;
+    set('error');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(autoWhere()).toBe('cloud');
     expect(client.stopWhisper).toHaveBeenCalled();
     expect(client.transcribe).not.toHaveBeenCalled();
+  });
+
+  it('a late proof from an earlier visit does not settle a new one', async () => {
+    const { client, set } = fakeClient('loading');
+    const decided = decideAutoListening(envFor(client));
+    await vi.advanceTimersByTimeAsync(AUTO_LOAD_MS + 10);
+    await decided;
+    resetAutoListening();
+    set('ready');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(autoPhase()).toBe('idle');
+    expect(autoWhere()).toBe('cloud');
   });
 
   it('a model that fails to load: the cloud', async () => {
@@ -109,8 +165,18 @@ describe('until it is decided, and when it cannot', () => {
     await vi.advanceTimersByTimeAsync(3_000);
     set('error');
     expect(await decided).toBe('cloud');
+    // Even though stopping the real client puts its status back to "idle": the reason is read first.
     expect(autoWhy()).toBe('failed');
     expect(client.stopWhisper).toHaveBeenCalled();
+  });
+
+  it('a model whose status is already an error when the wait ends is "failed", not "slow-load"', async () => {
+    const { client, set } = fakeClient('loading');
+    const decided = decideAutoListening(envFor(client));
+    await vi.advanceTimersByTimeAsync(AUTO_LOAD_MS - 100);
+    set('error');
+    expect(await decided).toBe('cloud');
+    expect(autoWhy()).toBe('failed');
   });
 
   it('a proof that takes 2 s or more: the cloud', async () => {
@@ -140,6 +206,31 @@ describe('until it is decided, and when it cannot', () => {
   it('no listening handed over at all (the standalone app): the cloud', async () => {
     expect(await decideAutoListening(envFor(fakeClient().client, { client: async () => { throw new Error('none'); } }))).toBe('cloud');
     expect(autoWhy()).toBe('failed');
+  });
+});
+
+describe('the visitor data: nothing is downloaded over a slow or metered connection', () => {
+  const cases: Array<[string, { saveData?: boolean; effectiveType?: string; downlink?: number }]> = [
+    ['data saver on', { saveData: true, effectiveType: '4g', downlink: 50 }],
+    ['slow-2g', { effectiveType: 'slow-2g' }],
+    ['2g', { effectiveType: '2g' }],
+    ['3g', { effectiveType: '3g', downlink: 8 }],
+    ['under 5 Mbit/s', { effectiveType: '4g', downlink: AUTO_MIN_DOWNLINK - 0.1 }],
+  ];
+  it.each(cases)('%s: the cloud, no download, no thread', async (_name, connection) => {
+    const { client } = fakeClient('ready');
+    expect(await decideAutoListening(envFor(client, { connection: () => connection }))).toBe('cloud');
+    expect(autoWhy()).toBe('slow-network');
+    expect(client.loadWhisper).not.toHaveBeenCalled();
+    expect(client.transcribe).not.toHaveBeenCalled();
+  });
+
+  it('a good connection, or a browser that does not say, is let through', async () => {
+    const a = fakeClient('ready');
+    expect(await decideAutoListening(envFor(a.client, { connection: () => ({ saveData: false, effectiveType: '4g', downlink: AUTO_MIN_DOWNLINK }) }))).toBe('on-device');
+    resetAutoListening();
+    const b = fakeClient('ready');
+    expect(await decideAutoListening(envFor(b.client, { connection: () => undefined }))).toBe('on-device');
   });
 });
 

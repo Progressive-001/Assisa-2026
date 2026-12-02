@@ -15,7 +15,7 @@
 // film), this mode simply has no listening and the screen turns to typing.
 
 import type { Language } from '../types/form';
-import { cleanTranscript, onDeviceWaitMs, slowOnDevice, type SlowCount } from '../../../staff-app/src/features/voice/stt/onDevice';
+import { autoWaitMs, cleanTranscript, onDeviceWaitMs, slowOnDevice, type SlowCount } from '../../../staff-app/src/features/voice/stt/onDevice';
 
 export type ListenMode = 'cloud' | 'on-device';
 
@@ -179,7 +179,9 @@ async function ready(remote: boolean): Promise<void> {
  * Any other failure is an ordinary miss: the customer is asked again.
  */
 export async function transcribeOnDevice(audio: Float32Array, remote = false): Promise<string> {
-  if (slow.tooSlow) throw new NoListening('slow');
+  // The public demo (`remote`) is not the bank's: it waits only a short while, and its first slow answer is a
+  // `TookTooLong` that the caller sends to the cloud at once. The two-in-a-row count is the bank's alone.
+  if (!remote && slow.tooSlow) throw new NoListening('slow');
   try {
     await ready(remote);
   } catch (error) {
@@ -188,14 +190,14 @@ export async function transcribeOnDevice(audio: Float32Array, remote = false): P
   const { transcribe } = await onDeviceClient();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new TookTooLong()), onDeviceWaitMs(audio.length));
+    timer = setTimeout(() => reject(new TookTooLong()), remote ? autoWaitMs(audio.length) : onDeviceWaitMs(audio.length));
   });
   try {
     const words = await Promise.race([transcribe(audio), late]);
-    slow = slowOnDevice(slow, false);
+    if (!remote) slow = slowOnDevice(slow, false);
     return cleanTranscript(words);
   } catch (error) {
-    if (error instanceof TookTooLong) {
+    if (!remote && error instanceof TookTooLong) {
       slow = slowOnDevice(slow, true);
       if (slow.tooSlow) throw new NoListening('slow');
     }

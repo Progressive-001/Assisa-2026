@@ -98,7 +98,7 @@ describe('a file in flight', () => {
 describe('the public demo ("on-device if capable") loads from Hugging Face, not from our own server', () => {
   it('names Hugging Face only, at the pinned revision, and never /models/', () => {
     expect(sourcesFor('config.json', false, true)).toEqual([`${HF_MODEL}config.json`])
-    expect(HF_MODEL).toBe('https://huggingface.co/Xenova/whisper-base.en/resolve/main/')
+    expect(HF_MODEL).toMatch(/^https:\/\/huggingface\.co\/Xenova\/whisper-base\.en\/resolve\/[0-9a-f]{40}\/$/)
     expect(sourcesFor('config.json', false, true).some((u) => u.includes('/models/'))).toBe(false)
   })
 
