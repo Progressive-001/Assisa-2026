@@ -8,10 +8,17 @@ import { clip, mix, resetNoise } from './room';
 
 class FakeTrack {
   stopped = false;
+  ended: Array<() => void> = [];
   stop() {
     this.stopped = true;
   }
-  addEventListener() {}
+  addEventListener(type: string, fn: () => void) {
+    if (type === 'ended') this.ended.push(fn);
+  }
+  /** The phone took the microphone back, or it was unplugged. */
+  lose() {
+    this.ended.forEach((fn) => fn());
+  }
 }
 type FakeNode = { onaudioprocess: ((e: { inputBuffer: { getChannelData: () => Float32Array } }) => void) | null; disconnected: boolean };
 class FakeContext {
@@ -178,6 +185,24 @@ describe('one microphone for the form', () => {
     getUserMedia.mockRejectedValueOnce(new DOMException('no', 'NotAllowedError'));
     const first = await begin({ mic });
     expect(first.h.onDenied).toHaveBeenCalledTimes(1);
+    await begin({ mic });
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+  });
+
+  it('taken away while a recording listens: that recording ends cleanly, sends nothing, and the next one asks again', async () => {
+    const mic = createMicSession();
+    const { h } = await begin({ mic });
+    play(hiss(0.5));
+    tracks[0].lose();
+    await settle();
+    expect(h.onEnd).toHaveBeenCalledTimes(1);
+    expect(h.onUnavailable).toHaveBeenCalledTimes(1);
+    expect(h.onDenied).not.toHaveBeenCalled();
+    expect(h.onSilence).not.toHaveBeenCalled();
+    expect(h.onTranscript).not.toHaveBeenCalled();
+    expect(sent).not.toHaveBeenCalled();
+    expect(contexts.every((c) => c.closed)).toBe(true);
+    // The session was marked: the next recording opens a fresh microphone.
     await begin({ mic });
     expect(getUserMedia).toHaveBeenCalledTimes(2);
   });

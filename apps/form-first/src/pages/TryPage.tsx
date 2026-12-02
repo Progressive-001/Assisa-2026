@@ -44,7 +44,7 @@ import { REVEAL_S, boxName, isGovIdBox, isTypedOnlyBox, maskedDigits, typeItCapt
 import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/handedForm';
 import { screenAnswer, type AnswerGuard } from '../lib/secrets';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
-import { handsFreeLine, typeThisOneLine, useHandsFree } from '../lib/useHandsFree';
+import { answerProgress, handsFreeLine, typeThisOneLine, useHandsFree } from '../lib/useHandsFree';
 import { applyResolved, confirmedForm, drainQueued, resolveAnswer } from '../lib/understanding';
 import { askUnderstandingService, startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
 import type { AnswerHow, AnswerUnderstander, ChoreographyState, ConfirmedForm, FormDefinition, FormField, FormStep, Language, ThemeMode } from '../types/form';
@@ -688,15 +688,21 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const listenField = answeringField ?? inputBox ?? (listenStep ? getFieldById(form, listenStep.primaryFieldId) ?? null : null);
   const typedOnly = inputMasked || isTypedOnlyBox(listenField, listenStep) || Boolean(listenStep?.fieldIds.some((id) => getFieldById(form, id)?.sensitive));
   const questionOpen = state.phase === 'asking' || state.phase === 'correcting';
-  const filledBoxes = Object.values(state.values).filter((v) => v === true || (typeof v === 'string' && v.trim().length > 0)).length;
+  // Changes when an answer was accepted: any box written or changed (not just a new one), the step or
+  // the correction moved, a guess was put up for a yes, or a box was skipped or left for staff. Only a
+  // fingerprint of the boxes is kept, never the words.
+  const progressKey = answerProgress(state, form.id);
   const hf = useHandsFree<{ at: ChoreographyState; form: FormDefinition }>({
     enabled: handsFree && !silent,
     // One recorder at a time: never while a tap-to-talk recording is open (it would be a second one).
     eligible: questionOpen && handedFormSettled && !handoffError && !uploadError && !isUnderstanding && !typedOnly && !isListening,
     questionKey: `${form.id}|${slotOf(state, form)}`,
-    // An answer was accepted when the form moved on or a box was filled; until then, listens that
-    // were not answers are counted.
-    progressKey: `${form.id}|${state.stepIndex}|${state.correctionFieldId ?? ''}|${filledBoxes}`,
+    // An answer was accepted when the form moved on or a box was written or changed; until then,
+    // listens that were not answers are counted.
+    progressKey,
+    // Between questions (Assisa writing an answer) the one microphone is kept. The read-back, choosing a
+    // box to correct, and the ending have no question: no microphone is held.
+    open: questionOpen || state.phase === 'performing',
     typedOnly,
     speaking: isSpeaking,
     typing: typed.length > 0,

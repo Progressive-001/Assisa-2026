@@ -2,7 +2,7 @@
 // Hands-free listening, with a fake recorder: nothing here opens a microphone or calls the cloud.
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AUTO_LISTEN_CAP, ECHO_TAIL_MS, HOLD_GRACE_MS, MISS_LIMIT, handsFreeLine, useHandsFree, type HandsFreeOptions } from '../useHandsFree';
+import { AUTO_LISTEN_CAP, ECHO_TAIL_MS, HOLD_GRACE_MS, MISS_LIMIT, answerProgress, handsFreeLine, useHandsFree, type HandsFreeOptions } from '../useHandsFree';
 
 type Capture = {
   hold?: () => boolean;
@@ -147,6 +147,15 @@ describe('while she speaks', () => {
     });
     expect(onAnswer).not.toHaveBeenCalled();
     expect(captures).toHaveLength(2); // listening opened again for the same question
+  });
+
+  it('a customer who cuts in with a short answer in her words is heard; a run of three of her words is not', () => {
+    open({ speaking: true, line: 'Is this a savings account or a current account?' });
+    const c = last();
+    act(() => c.onSpeechStart?.()); // began over her: the customer interrupts
+    expect(c.reject?.('savings account')).toBe(false);
+    expect(c.reject?.('savings')).toBe(false);
+    expect(c.reject?.('savings account or a current')).toBe(true);
   });
 
   it('a short answer in her own words, said after she finished, is the customer’s', () => {
@@ -353,15 +362,38 @@ describe('her voice still in the room', () => {
     vi.setSystemTime(Date.now() + 2_000);
     rerender({ ...base(), speaking: false, line });
     const c = last();
-    // Half a second after she stopped: a piece of her own sentence is hers, an answer is not.
+    // Half a second after she stopped: the end of her own sentence is hers, an answer is not.
     vi.setSystemTime(Date.now() + ECHO_TAIL_MS / 2);
     act(() => c.onSpeechStart?.());
-    expect(c.reject?.('date of birth')).toBe(true);
+    expect(c.reject?.('of birth please')).toBe(true);
     expect(c.reject?.('seventh of June 1990')).toBe(false);
     // Long after: the same words are not over her.
     vi.setSystemTime(Date.now() + 3_000);
     act(() => c.onSpeechStart?.());
-    expect(c.reject?.('date of birth')).toBe(false);
+    expect(c.reject?.('of birth please')).toBe(false);
+  });
+
+  it('in the echo tail, a real answer that uses words from her question is kept; only her last words are left out', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-01T10:00:00Z'));
+    const asked = 'Is this a savings account or a current account?';
+    const { rerender } = open({ speaking: true, line: asked });
+    vi.setSystemTime(Date.now() + 4_000);
+    rerender({ ...base(), speaking: false, line: asked });
+    const c = last();
+    const stoppedAt = Date.now();
+    for (const after of [300, 600]) {
+      vi.setSystemTime(stoppedAt + after);
+      act(() => c.onSpeechStart?.());
+      expect(c.reject?.('Savings account')).toBe(false);
+      expect(c.reject?.('It is a savings account')).toBe(false);
+      expect(c.reject?.('Current account')).toBe(false);
+    }
+    vi.setSystemTime(stoppedAt + 200);
+    act(() => c.onSpeechStart?.());
+    expect(c.reject?.('or a current account')).toBe(true);
+    // Her whole line played back is hers wherever it began.
+    expect(c.reject?.('is this a savings account or a current account')).toBe(true);
   });
 
   it('the hold lets go after her line should have ended, even if she never reports an end', () => {
@@ -376,7 +408,7 @@ describe('her voice still in the room', () => {
     expect(c.hold?.()).toBe(false);
     // A start just after that is still over her.
     act(() => c.onSpeechStart?.());
-    expect(c.reject?.('date of birth')).toBe(true);
+    expect(c.reject?.('of birth please')).toBe(true);
   });
 });
 
@@ -395,6 +427,56 @@ describe('room chatter cannot use up the listens', () => {
     rerender({ ...base(), progressKey: 'next' });
     await answered('chatter three');
     expect(result.current.pause).toBeNull();
+  });
+
+  it('an answer that was accepted is not the third miss: the next listen opens, and the count starts again', async () => {
+    const onPause = vi.fn();
+    const { result, rerender } = open({ onPause });
+    await answered('chatter one');
+    await answered('chatter two');
+    expect(captures).toHaveLength(3);
+    // The third was a real answer: the box changed in the same render that the next listen is due.
+    await act(async () => {
+      last().onHeard?.();
+      last().onTranscript('seventh of June');
+      last().onEnd();
+      rerender({ ...base(), onPause, progressKey: 'box written' });
+    });
+    expect(result.current.pause).toBeNull();
+    expect(onPause).not.toHaveBeenCalled();
+    expect(captures).toHaveLength(4);
+    // And two more misses after it are still only two.
+    await answered('chatter four');
+    await answered('chatter five');
+    expect(result.current.pause).toBeNull();
+  });
+
+  it('a third listen that was not accepted still pauses, when the next one would open', async () => {
+    const onPause = vi.fn();
+    const { result } = open({ onPause });
+    for (let i = 0; i < MISS_LIMIT; i++) await answered(`so then he said ${i}`);
+    expect(result.current.pause).toBe('silence');
+    expect(onPause).toHaveBeenCalledTimes(1);
+    expect(captures).toHaveLength(MISS_LIMIT);
+  });
+
+  it('a capture that finishes after the question moved on cannot slip past the cap', async () => {
+    const onPause = vi.fn();
+    const { result, rerender } = open({ onPause });
+    for (let i = 0; i < AUTO_LISTEN_CAP; i++) {
+      const c = last();
+      // The question moves on while this one is still being written: its end is no longer live.
+      await act(async () => {
+        c.onHeard?.();
+        rerender({ ...base(), onPause, questionKey: `q${i + 2}`, progressKey: `p${i}`, readContext: () => `q${i + 2}` });
+      });
+      if (result.current.pause) break;
+    }
+    expect(result.current.pause).toBe('cap');
+    expect(onPause).toHaveBeenCalledWith('cap');
+    const opened = captures.length;
+    rerender({ ...base(), onPause, questionKey: 'later', progressKey: 'later' });
+    expect(captures).toHaveLength(opened);
   });
 
   it('every paid request counts toward the cap, a second try included', async () => {
@@ -429,6 +511,23 @@ describe('one microphone for the form', () => {
     expect(sessions[0].release).toHaveBeenCalledTimes(1);
     act(() => result.current.toggle());
     expect(sessions).toHaveLength(2);
+  });
+
+  it('is let go of when no question is open (the read-back, choosing a box, the ending), and opened again for the next', () => {
+    const { rerender } = open({ open: true });
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].release).not.toHaveBeenCalled();
+    // Busy being written or understood for a moment: still the same question, the microphone stays.
+    rerender({ ...base(), open: true, eligible: false });
+    expect(sessions[0].release).not.toHaveBeenCalled();
+    // No question open: the shared stream is let go of.
+    rerender({ ...base(), open: false, eligible: false });
+    expect(sessions[0].release).toHaveBeenCalledTimes(1);
+    expect(last().stopped).toBe(true);
+    // A box was chosen: a question is open again, with one new stream.
+    rerender({ ...base(), open: true, questionKey: 'fix:box' });
+    expect(sessions).toHaveLength(2);
+    expect(sessions[1].release).not.toHaveBeenCalled();
   });
 
   it('is stopped when listening pauses, when the screen shuts it, and when the customer leaves', async () => {
@@ -474,6 +573,18 @@ describe('the page goes out of sight', () => {
     expect(captures).toHaveLength(2);
   });
 
+  it('pageshow does not bring back a page that is still hidden', () => {
+    open();
+    act(() => show('hidden'));
+    expect(captures).toHaveLength(1);
+    act(() => {
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    expect(captures).toHaveLength(1);
+    act(() => show('visible'));
+    expect(captures).toHaveLength(2);
+  });
+
   it('pagehide does the same', () => {
     open();
     const c = last();
@@ -482,5 +593,19 @@ describe('the page goes out of sight', () => {
     });
     expect(c.stopped).toBe(true);
     expect(sessions[0].release).toHaveBeenCalled();
+  });
+});
+
+describe('what counts as an answer accepted for the form', () => {
+  const state = (over: Record<string, unknown> = {}) =>
+    ({ stepIndex: 2, correctionFieldId: null, values: { a: 'x', b: true }, check: null, resumeOffer: false, skippedStepIds: [], forStaffFieldIds: [], ...over }) as never;
+  it('changes when a box is written or changed, the step moves, or a guess is put up', () => {
+    const before = answerProgress(state(), 'f');
+    expect(answerProgress(state(), 'f')).toBe(before);
+    expect(answerProgress(state({ values: { a: 'x', b: true, c: 'new' } }), 'f')).not.toBe(before);
+    expect(answerProgress(state({ values: { a: 'changed', b: true } }), 'f')).not.toBe(before);
+    expect(answerProgress(state({ stepIndex: 3 }), 'f')).not.toBe(before);
+    expect(answerProgress(state({ check: { shown: '05/06/1990', acts: [], correctionFieldId: null } }), 'f')).not.toBe(before);
+    expect(answerProgress(state({ forStaffFieldIds: ['bvn'] }), 'f')).not.toBe(before);
   });
 });
