@@ -12,7 +12,7 @@ import {
 } from '../lib/camera';
 import {
   ACT_SETTLE_MS,
-  CURSOR_MOVE_MS,
+  actMoveMs,
   beginFieldCorrection,
   buildPrivacySafeReadbackText,
   canTapAnyBox,
@@ -25,15 +25,21 @@ import {
   getFieldById,
   getQuestionSpeechText,
   getFieldWriteDurationMs,
+  giveToStaff,
+  isFieldFilled,
   isSkipIntent,
   markCurrentActWriting,
-  submitGuardedInput,
+  openBoxOfStep,
+  slotOf,
+  speechPlan,
 } from '../lib/choreography';
+import { REVEAL_S, boxName, isGovIdBox, maskedDigits, typeItCaption } from '../lib/privateBox';
 import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/handedForm';
 import { screenAnswer, type AnswerGuard } from '../lib/secrets';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
-import { startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
-import type { ChoreographyState, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
+import { applyResolved, confirmedForm, drainQueued, resolveAnswer } from '../lib/understanding';
+import { askUnderstandingService, startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
+import type { AnswerUnderstander, ChoreographyState, ConfirmedForm, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => {
@@ -99,11 +105,22 @@ export interface TryPageProps {
    *  nothing is written, kept or sent, and `line` is the one kind line shown. Without it, a plain
    *  built-in check is used. */
   guard?: AnswerGuard;
+  /** The kiosk's own reader of an answer: dates, amounts, phone numbers, emails, names and ticks, in
+   *  English and Pidgin. Without it, an answer is written as it was said (today's behaviour). With
+   *  it, a sentence is never written into a short box: the reader first, then the hosted service
+   *  (not in a practice run), then the question again in simpler words. */
+  understand?: AnswerUnderstander;
+  /** Called once, when the customer says yes to the read-back: the boxes as they stand, which were
+   *  corrected, and when. Never the conversation. Without it, the screen ends as it always did. */
+  onConfirmed?: (result: ConfirmedForm) => void;
+  /** The last line once confirmed, for a kiosk that knows whether the form really went anywhere.
+   *  With `onConfirmed` and no line, the screen claims nothing beyond "confirmed". */
+  confirmedLine?: string;
   /** Returning to the kiosk is a state change, not a browser navigation. */
   onExit?: () => void;
 }
 
-export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, onExit }: TryPageProps = {}) {
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, confirmedLine, onExit }: TryPageProps = {}) {
   const requestedFormId = useMemo(
     () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
     [selectedFormId]
@@ -148,6 +165,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const [uploadError, setUploadError] = useState<string | null>(null);
   // The kind line shown when an answer was a secret and was left out. Nothing was written or sent.
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Counts the boxes the customer tapped on the form: the typing box takes focus for each.
+  const [focusNonce, setFocusNonce] = useState(0);
   const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
   const [isManualScroll, setIsManualScroll] = useState(false);
 
@@ -186,7 +205,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       return;
     }
 
-    const moveMs = reducedMotion ? 0 : CURSOR_MOVE_MS;
+    // The cursor goes to a group of tick boxes once; the next box of the same group is a short hop.
+    const previousAct = state.pendingActIndex > 0 ? state.pendingActs[state.pendingActIndex - 1] : undefined;
+    const moveMs = actMoveMs(previousAct ? getFieldById(form, previousAct[0]) : undefined, field, reducedMotion);
     const writeMs = getFieldWriteDurationMs(field, currentPendingAct[1], reducedMotion);
     const settleMs = reducedMotion ? 0 : ACT_SETTLE_MS;
 
@@ -205,7 +226,14 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       window.clearTimeout(writeTimer);
       window.clearTimeout(completeTimer);
     };
-  }, [state.phase, state.pendingActIndex, currentPendingAct, form, reducedMotion]);
+  }, [state.phase, state.pendingActIndex, state.pendingActs, currentPendingAct, form, reducedMotion]);
+
+  // An answer that came in while Assisa was writing goes to the question it was given for, now that
+  // she has finished.
+  useEffect(() => {
+    if (state.phase === 'performing' || state.queued.length === 0) return;
+    setState((prev) => drainQueued(prev, form));
+  }, [state.phase, state.queued, form]);
 
   // Layout & page-follow camera (only changes between acts/steps, never while typing/reading)
   const layout = useMemo(
@@ -318,9 +346,52 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
 
   const activeSection = activeField?.section ?? null;
 
-  const caption = uploadError ?? refusal ?? getAssisaCaption(state, form, language);
-  const spokenQuestion = getQuestionSpeechText(state, form, language);
+  // Once confirmed, the line is the kiosk's own. With a kiosk that hears about the confirmation but
+  // gave no line, it only says what is true: the form is confirmed.
+  const closing = confirmedLine ?? (onConfirmed ? (language === 'pcm' ? 'Your form don confirm.' : 'Your form is confirmed.') : undefined);
+  const caption = uploadError ?? refusal ?? getAssisaCaption(state, form, language, closing);
+  // What is said aloud, and by which voice: a line with any of the customer's answers in it stays on the
+  // device; the guess check says only its fixed part ("Is that right?") and shows the value in the caption.
+  const speech = useMemo(() => speechPlan(state, form, language), [state, form, language]);
+  const spokenQuestion = speech.text;
+  const speakInCloud = speech.cloud;
   const suggestion = getCurrentSuggestion(state, form, language);
+
+  // The box being answered right now, and whether it is a BVN or NIN (typed, masked, never said).
+  const answeringField = useMemo(() => {
+    if (state.phase === 'correcting') return getFieldById(form, state.correctionFieldId) ?? null;
+    const step = form.steps[state.stepIndex];
+    if ((state.phase === 'asking' && !state.resumeOffer) && step) return openBoxOfStep(state, form, step) ?? null;
+    return null;
+  }, [state, form]);
+  const privateNow = isGovIdBox(answeringField);
+  // What is typed is masked for a BVN or NIN, also at the offer to carry on from it: the digits
+  // typed there go to that box, so they are dots too.
+  const inputBox = useMemo(() => {
+    if (state.phase === 'correcting') return getFieldById(form, state.correctionFieldId) ?? null;
+    const step = form.steps[state.stepIndex];
+    return state.phase === 'asking' && step ? openBoxOfStep(state, form, step) ?? null : null;
+  }, [state, form]);
+  const inputMasked = isGovIdBox(inputBox);
+
+  // A BVN or NIN is masked on the form; the customer can see it for a few seconds, then it hides again.
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => {
+    if (!revealed) return;
+    const timer = window.setTimeout(() => setRevealed(false), REVEAL_S * 1000);
+    return () => window.clearTimeout(timer);
+  }, [revealed]);
+  const govIdFields = useMemo(() => form.fields.filter((f) => isGovIdBox(f)), [form]);
+  const hasGovIdValue = govIdFields.some((f) => isFieldFilled(f, state.values));
+  const revealNow = revealed && state.phase !== 'confirmed';
+  const revealedFieldIds = useMemo(
+    () => (revealNow ? govIdFields.map((f) => f.id) : []),
+    [revealNow, govIdFields]
+  );
+
+  // The kiosk's reader is for the form the kiosk handed over. If the visitor switches to another form
+  // on this screen (an upload), it does not apply to that form's boxes.
+  const reader = understand && form.id === requestedFormId ? understand : undefined;
 
   // Speak each open form question (and correction prompt) once, as the kiosk does. Do not read the
   // temporary built-in form while a selected form is still being handed over from the kiosk.
@@ -337,7 +408,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         if (live) setIsSpeaking(false);
       },
       language,
-      true,
+      speakInCloud,
       (reason) => {
         if (live) setVoiceError(`OpenAI voice unavailable. ${reason}`);
       }
@@ -348,7 +419,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       stopSpeaking();
       setIsSpeaking(false);
     };
-  }, [silent, handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, uploadError, language]);
+  }, [silent, handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, speakInCloud, uploadError, language]);
 
   const progressPercent = useMemo(() => {
     if (state.phase === 'confirmed' || state.phase === 'readback' || state.phase === 'choosing_correction') {
@@ -378,18 +449,48 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       setUploadError(null);
       window.getSelection()?.removeAllRanges();
       try {
+        if (reader) {
+          // The kiosk's reader first; the hosted service only if it found nothing (never in a
+          // practice run, never for a private box); then, for a short box, the question again. See
+          // lib/understanding.ts. The answer is tied to the question on the screen as it is now.
+          const resolved = await resolveAnswer(state, form, trimmed, language, {
+            understand: reader,
+            remote: localOnly
+              ? undefined
+              : (said, target) => (target.step ? askUnderstandingService(said, form, target.step, language) : Promise.resolve(null)),
+          });
+          setState((prev) => applyResolved(prev, form, trimmed, resolved));
+          return;
+        }
         // A skip, or a yes to the offer to carry on, is not an answer to understand.
         const currentStep = state.phase === 'asking' && !state.resumeOffer && !isSkipIntent(trimmed) ? form.steps[state.stepIndex] : undefined;
         const interpreted = currentStep && !localOnly
           ? await understandFormAnswer(trimmed, form, currentStep, language)
           : trimmed;
-        setState((prev) => submitGuardedInput(prev, form, interpreted, language, guard).state);
+        // Tied to the question that was on the screen when it was given, like every other answer.
+        const resolved = { kind: 'plain' as const, slot: slotOf(state, form) };
+        setState((prev) => applyResolved(prev, form, interpreted, resolved));
       } finally {
         setIsUnderstanding(false);
       }
     },
-    [form, guard, isUnderstanding, language, localOnly, state]
+    [form, guard, isUnderstanding, language, localOnly, reader, state]
   );
+
+  // The customer said yes to the read-back: tell the kiosk once, with the boxes as they stand and
+  // which were corrected. Never the words they said.
+  const confirmedSent = useRef(false);
+  useEffect(() => {
+    if (state.phase !== 'confirmed') {
+      confirmedSent.current = false;
+      return;
+    }
+    if (confirmedSent.current || !onConfirmed) return;
+    confirmedSent.current = true;
+    // The language in use now, not only the one the visitor started in.
+    const result = confirmedForm(state, form, language);
+    if (result) onConfirmed(result);
+  }, [state, form, language, onConfirmed]);
 
   const handleFieldTap = useCallback(
     (field: FormField) => {
@@ -397,7 +498,12 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       setIsSpeaking(false);
       setUploadError(null);
       setRefusal(null);
-      setInputValue('');
+      // A tick is toggled, not answered: what is typed stays, and focus is left where it is. Only a
+      // box that takes typed text sends the customer to the typing box.
+      if (field.type === 'text' || field.type === 'textarea' || field.type === 'cells') {
+        setInputValue('');
+        setFocusNonce((n) => n + 1);
+      }
       setState((prev) => beginFieldCorrection(prev, form, field.id));
     },
     [form]
@@ -410,9 +516,10 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     }
 
     const step = form.steps[state.stepIndex];
-    const field = step ? getFieldById(form, step.primaryFieldId) : null;
-    if (step?.sensitive || field?.sensitive || field?.id === 'id_number') {
-      setVoiceError('For your privacy, please type this sensitive number instead of saying it aloud.');
+    const field = answeringField ?? (step ? getFieldById(form, step.primaryFieldId) : null);
+    // Listening is in the cloud: a private box is typed, never said. The line names the box itself.
+    if (field && (field.sensitive || (step?.sensitive && field.id === step.primaryFieldId) || field.id === 'id_number')) {
+      setVoiceError(typeItCaption(field, language));
       return;
     }
 
@@ -442,7 +549,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       },
       onUnavailable: (reason) => setVoiceError(reason),
     });
-  }, [form, handleSubmitText, isListening, state]);
+  }, [answeringField, form, handleSubmitText, isListening, language, state]);
 
   const handleReadToMe = useCallback(() => {
     if (isSpeaking) {
@@ -460,7 +567,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     setIsSpeaking(true);
     // A read-back contains customer answers, so keep that strictly on the device. Questions use
     // the shared OpenAI voice service, and failures are shown rather than switching voices silently.
-    const containsCustomerAnswers = state.phase === 'readback' || state.phase === 'confirmed';
+    const containsCustomerAnswers = state.phase === 'readback' || state.phase === 'confirmed' || !speech.cloud;
     speakAsAssisa(
       speechText,
       () => setIsSpeaking(false),
@@ -468,7 +575,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       !containsCustomerAnswers,
       (reason) => setVoiceError(`OpenAI voice unavailable. ${reason}`)
     );
-  }, [isSpeaking, state, form, language]);
+  }, [isSpeaking, state, form, language, speech.cloud]);
 
   // A form chosen in the kiosk arrives by name in the address (it is served by the kiosk, on this
   // same origin: see apps/staff-app/vite-plugin-form-first.ts). Until it is here, the drawn bank form
@@ -515,22 +622,24 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       const { loadUploadedPdfForm } = await import('../lib/pdfFormLoader');
       const uploadedForm = await loadUploadedPdfForm(file);
       setForm(uploadedForm);
+      setRevealed(false);
       setState(createInitialChoreographyState(uploadedForm));
       setInputValue('');
     } catch {
       setUploadError('Could not read that PDF file. Please try another PDF.');
     }
-  }, []);
+  }, [setRevealed]);
 
   const handleResetForm = useCallback(() => {
     stopSpeaking();
     setIsSpeaking(false);
     setUploadError(null);
     const resetTo = initialHandedForm ?? BANK_FORM_DEFINITION;
+    setRevealed(false);
     setForm(resetTo);
     setState(createInitialChoreographyState(resetTo));
     setInputValue('');
-  }, [initialHandedForm]);
+  }, [initialHandedForm, setRevealed]);
 
   return (
     <main
@@ -553,6 +662,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         correctedFieldIds={state.correctedFieldIds}
         choosingCorrection={state.phase === 'choosing_correction'}
         canTapAny={canTapAnyBox(state.phase)}
+        revealedFieldIds={revealedFieldIds}
         reducedMotion={reducedMotion}
         isManualScroll={isManualScroll}
         onManualScroll={handleManualScroll}
@@ -594,6 +704,17 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         progressPercent={progressPercent}
         caption={caption}
         suggestion={suggestion}
+        suggestionLabel={privateNow && suggestion && /^[\d\s]{8,}$/.test(suggestion) ? maskedDigits(suggestion) : undefined}
+        inputMasked={inputMasked}
+        maskedName={boxName(inputBox ?? undefined, 'en')}
+        focusNonce={focusNonce}
+        onGiveToStaff={privateNow ? () => {
+          stopSpeaking();
+          setIsSpeaking(false);
+          setInputValue('');
+          setState((prev) => giveToStaff(prev, form));
+        } : undefined}
+        reveal={hasGovIdValue && state.phase !== 'confirmed' ? { shown: revealNow, seconds: REVEAL_S, onToggle: () => setRevealed((on) => !on) } : undefined}
         language={language}
         theme={theme}
         isListening={isListening}

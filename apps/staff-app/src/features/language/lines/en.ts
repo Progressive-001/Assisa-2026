@@ -634,6 +634,10 @@ export const EN = {
   /** The last screen, when nothing needs their ID: she has already said they can go. */
   kioskCaseCanGo: 'Your complaint is logged. You don’t need to wait at the desk.',
   kioskCaseSaidCanGo: 'Your ticket number is on the screen.',
+  /** The end of a form filled in on the form screen: one calm line, and never a trip back to a queue. */
+  kioskLooking: (v: { ref: string }) => `We’re looking into it. Your reference is ${v.ref}.`,
+  kioskAllSet: (v: { ref: string }) => `You’re all set. No need to queue: the bank has your form, and you’ll get updates by SMS. Your reference is ${v.ref}.`,
+  kioskShowId: 'One last thing: show your ID to any staff member nearby. No need to join the queue; they’ll find your form by your reference.',
   kioskSoundOn: 'Sound on',
   kioskSoundOff: 'Sound off',
   kioskSoundOnTip: 'Assisa reads the screen aloud. Tap to turn the sound off.',
@@ -684,6 +688,11 @@ export const EN = {
   demoToBankAlone: 'Assisa has done her checks. See them the way the bank’s staff see them.',
   demoToBankForm: 'Your form is waiting at the desk. In this demo, you’re the staff member.',
   demoToBankGo: 'See what the bank sees',
+  // After a form filled in on the form screen: honest about where it went.
+  demoNotSent: 'Your form is confirmed on this screen only. Nothing was sent: this demo could not make a request for the bank.',
+  demoMadeUpBank: 'This is a made-up bank. Nothing you entered was sent to a real one.',
+  demoPrintCopy: 'Print a copy',
+  demoNewForm: 'New form',
   demoTurning: (v: { seconds: number }) => `Turning in ${v.seconds} s`,
   demoFinishNow: 'Finish the demo',
   /** Back from the bank's side, when the desk printed the form (no case). */

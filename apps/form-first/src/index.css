@@ -332,6 +332,19 @@
   stroke-dashoffset: 0 !important;
 }
 
+/* A BVN or NIN is typed into a plain text input (a password input would offer to save it in a shared
+   kiosk's browser). The box holds only bullets: the digits live in the page's state, never in the box. */
+.masked-input {
+  -webkit-text-security: disc;
+}
+
+@supports not (-webkit-text-security: disc) {
+  .masked-input {
+    -webkit-text-fill-color: transparent !important;
+    text-shadow: 0 0 7px var(--ui-text);
+  }
+}
+
 /* Subtle custom scrollbar for phone read-back / reduced-motion stage */
 .stage-scroll {
   scrollbar-width: thin;

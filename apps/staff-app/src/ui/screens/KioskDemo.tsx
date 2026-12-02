@@ -1,9 +1,14 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { useStore } from '../../app/store'
 import { formFirstChoice } from '../../features/guest/formFirst'
+import { closingFor, type ScreenResult } from '../../features/guest/formFirstEnd'
 import { checkFormFirstAnswer } from '../../features/guest/formFirstGuard'
+import { understandFor } from '../../features/guest/formFirstUnderstand'
+import { formFilled, workflowFor } from '../../features/guest/formFirstWorkflow'
 import { exitUrl } from '../../features/guest/site'
 import type { Language } from '../../features/language/lines'
 import { setVoiceSettings } from '../../features/voice/settings'
+import DemoFormEnd from './DemoFormEnd'
 import DemoOnboarding from './DemoOnboarding'
 import KioskB from './KioskB'
 
@@ -31,6 +36,16 @@ export default function KioskDemo() {
   const [initialForm, setInitialForm] = useState<unknown>()
   // The language the visitor chose on the welcome, kept for the form screen.
   const [formLanguage, setFormLanguage] = useState<Language>('en')
+  const { startKiosk, wipe, requests } = useStore()
+  // The form was confirmed: the request the staff side shows (its id), or nothing if none could be made;
+  // and the language the visitor was using when they said yes.
+  const [ended, setEnded] = useState<{ id?: string; language: Language }>()
+  // What the form screen asks the kiosk to read, for the form the visitor chose.
+  // (The drawn bank form is not one the kiosk holds: it keeps the screen's own way of answering.)
+  const understand = useMemo(() => {
+    const held = workflowFor(formId)
+    return held ? understandFor(held) : undefined
+  }, [formId])
 
   const next = useCallback(() => {
     setVisit((n) => n + 1)
@@ -40,11 +55,36 @@ export default function KioskDemo() {
     setFormId(null)
     setInitialForm(undefined)
     setFormLanguage('en')
+    setEnded(undefined)
     setVisit((n) => n + 1)
     setVoiceSettings({ sound: true })
   }, [])
 
+  /** The customer said yes on the form screen: the demo makes the request the way a kiosk does, and the
+   *  staff side shows it. The request is for the form that was actually filled in (the visitor may have
+   *  switched form on the screen), never for the one first chosen. A form the demo has no request for
+   *  (the drawn example, an upload on that screen) makes none, and the screen says nothing was sent. */
+  const confirmed = (result: ScreenResult) => {
+    const language = result.language ?? formLanguage
+    const form = formFilled(result, formId)
+    const id = form ? startKiosk({ formId: form.id, language, choice: 'text-touch', filled: result }) : undefined
+    setEnded({ id, language })
+  }
+
   if (stage !== 'kiosk') return <DemoOnboarding stage={stage} played={played} onDone={() => setStage('thanks')} />
+  const made = ended?.id ? requests.find((r) => r.id === ended.id) : undefined
+  if (formId && made) {
+    return (
+      <DemoFormEnd
+        request={made}
+        lang={ended?.language ?? formLanguage}
+        onDone={() => {
+          wipe(made.id)
+          returnToWelcome()
+        }}
+      />
+    )
+  }
   if (formId) {
     return (
       <Suspense fallback={
@@ -70,6 +110,9 @@ export default function KioskDemo() {
           initialForm={initialForm}
           initialLanguage={formLanguage}
           guard={checkFormFirstAnswer}
+          understand={understand}
+          onConfirmed={confirmed}
+          confirmedLine={ended && !ended.id ? closingFor(undefined, ended.language).line : undefined}
           onExit={returnToWelcome}
         />
       </Suspense>
@@ -87,9 +130,9 @@ export default function KioskDemo() {
       onNext={next}
       onLeave={() => window.location.assign(exitUrl())}
       onOpenForm={(selectedFormId, handedForm, language) => {
-        // This choice has no form-first definition; the old URL handoff translated it to the screen's
-        // drawn A4 bank form. Preserve that mapping in the in-tree handoff too, and keep the visitor's
-        // language: a Pidgin visitor goes on in Pidgin.
+        // The complaint is handed over as its own drawn form (with the chosen situation's details); a
+        // choice with no form of its own opens the screen's drawn A4 bank form. The visitor's language
+        // is kept: a Pidgin visitor goes on in Pidgin.
         const choice = formFirstChoice(selectedFormId, handedForm, language)
         setInitialForm(choice.initialForm)
         setFormLanguage(choice.language)

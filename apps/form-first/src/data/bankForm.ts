@@ -247,6 +247,8 @@ export const BANK_FORM_FIELDS: FormField[] = [
     section: 2,
     label: 'Other Names',
     labelPidgin: 'Other Name',
+    // The form does not need other names: a customer with only two names leaves it empty.
+    required: false,
     placeholderSuggestion: 'Chidinma',
   },
 

@@ -1,8 +1,10 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowUp,
   Check,
   ChevronRight,
+  Eye,
+  EyeOff,
   FileUp,
   Info,
   Languages,
@@ -17,11 +19,26 @@ import {
 } from 'lucide-react';
 import type { ChoreographyPhase, Language, ThemeMode } from '../types/form';
 
+/** A BVN or NIN is eleven digits. */
+const MASKED_LENGTH = 11;
+
 interface FloatingControlsProps {
   phase: ChoreographyPhase;
   progressPercent: number;
   caption: string;
   suggestion: string | null;
+  /** What the suggestion button shows, when it must not show the answer itself (a masked BVN). */
+  suggestionLabel?: string;
+  /** The box being answered is a BVN or NIN: what is typed is masked as it is typed. */
+  inputMasked?: boolean;
+  /** What the masked box is called aloud ("BVN" or "NIN"). */
+  maskedName?: string;
+  /** Give the private box (BVN or NIN) to staff instead of entering it. */
+  onGiveToStaff?: () => void;
+  /** Show a BVN or NIN in full for a short time, or hide it again. */
+  reveal?: { shown: boolean; seconds: number; onToggle: () => void };
+  /** Changes when the customer taps a box on the form to answer it: the typing box takes focus. */
+  focusNonce?: number;
   language: Language;
   theme: ThemeMode;
   isListening: boolean;
@@ -86,6 +103,12 @@ export function FloatingControls({
   progressPercent,
   caption,
   suggestion,
+  suggestionLabel,
+  inputMasked = false,
+  maskedName = 'BVN',
+  onGiveToStaff,
+  reveal,
+  focusNonce = 0,
   language,
   theme,
   isListening,
@@ -111,17 +134,88 @@ export function FloatingControls({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  // The typing box keeps focus from one answer to the next, so a typist never has to click it again.
+  // It is given up only when the customer deliberately goes to something else (a button, the menu).
+  const wantsInput = useRef(false);
 
   const isWriting = phase === 'performing';
   const isReadback = phase === 'readback';
   const isChoosing = phase === 'choosing_correction';
   const isConfirmed = phase === 'confirmed';
 
+  const isActiveStack = phase === 'asking' || phase === 'performing' || phase === 'correcting';
+
+  // After an answer is sent, while Assisa writes, and when the next question opens: if nothing else
+  // has focus (it fell to the page when a button went inactive), it goes back to the typing box.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input || !wantsInput.current) return;
+    const active = document.activeElement;
+    if (!active || active === document.body) input.focus({ preventScroll: true });
+  }, [phase, isWriting, isUnderstanding, caption]);
+
+  // A box tapped on the form is the next thing the customer answers: type there at once.
+  useEffect(() => {
+    if (!focusNonce || !isActiveStack) return;
+    wantsInput.current = true;
+    inputRef.current?.focus({ preventScroll: true });
+  }, [focusNonce, isActiveStack]);
+
+  // The box stays open to typing while Assisa writes, so nothing typed is lost; only sending waits.
+  // Enter while she writes is remembered, and what is in the box goes the moment she has finished.
+  const sendWhenFree = useRef(false);
+  const busy = isWriting || isUnderstanding;
+  useEffect(() => {
+    if (!sendWhenFree.current) return;
+    if (!isActiveStack) {
+      sendWhenFree.current = false;
+      return;
+    }
+    if (busy) return;
+    sendWhenFree.current = false;
+    if (inputValue.trim()) onSubmitInput(inputValue);
+  }, [busy, isActiveStack, inputValue, onSubmitInput]);
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!inputValue.trim() || isWriting || isUnderstanding) return;
+    if (!inputValue.trim()) return;
+    // Sending is the customer using the typing box: it keeps focus for the next answer.
+    wantsInput.current = true;
+    inputRef.current?.focus({ preventScroll: true });
+    if (busy) {
+      sendWhenFree.current = true;
+      return;
+    }
     onSubmitInput(inputValue);
   };
+
+  // A BVN or NIN: the real digits live in React state only. The box itself holds bullets, so nothing
+  // reads the digits out or lets them be selected and copied; typing and pasting go to the state.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input || !inputMasked) return;
+    const set = (digits: string) => onInputChange(digits.slice(0, MASKED_LENGTH));
+    const onBefore = (event: Event) => {
+      const e = event as InputEvent;
+      const current = inputValue;
+      const type = e.inputType ?? '';
+      if (type.startsWith('insert')) {
+        e.preventDefault();
+        const said = e.data ?? e.dataTransfer?.getData('text/plain') ?? '';
+        set(current + said.replace(/\D/g, ''));
+      } else if (type.startsWith('delete')) {
+        e.preventDefault();
+        const whole = input.selectionStart === 0 && input.selectionEnd === current.length && current.length > 0;
+        set(whole || type.includes('Word') ? '' : current.slice(0, -1));
+      }
+    };
+    input.addEventListener('beforeinput', onBefore);
+    return () => {
+      input.removeEventListener('beforeinput', onBefore);
+    };
+  }, [inputMasked, inputValue, onInputChange]);
+  const shownValue = inputMasked ? '•'.repeat(inputValue.length) : inputValue;
 
   const listeningLabel = isSpeaking
     ? language === 'pcm'
@@ -140,6 +234,29 @@ export function FloatingControls({
             ? 'I dey listen… talk now'
             : 'Listening… speak now'
           : 'Your turn: just talk';
+
+  const revealButton = reveal ? (
+    <button
+      type="button"
+      data-testid="reveal-private"
+      onClick={reveal.onToggle}
+      title={
+        reveal.shown
+          ? language === 'pcm' ? 'Hide am again' : 'Hide it again'
+          : language === 'pcm' ? `Show am for ${reveal.seconds} seconds` : `Show it for ${reveal.seconds} seconds`
+      }
+      aria-label={
+        reveal.shown
+          ? language === 'pcm' ? 'Hide di number again' : 'Hide the number again'
+          : language === 'pcm' ? `Show di number for ${reveal.seconds} seconds` : `Show the number for ${reveal.seconds} seconds`
+      }
+      aria-pressed={reveal.shown}
+      className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full border"
+      style={{ color: 'var(--ui-text)', backgroundColor: 'var(--pill)', borderColor: 'var(--pill-line)', appearance: 'none' }}
+    >
+      {reveal.shown ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+    </button>
+  ) : null;
 
   return (
     <>
@@ -260,7 +377,7 @@ export function FloatingControls({
                     <span>{isSpeaking ? 'Stop reading' : 'Read it to me'}</span>
                   </span>
                   <span className="text-[11px]" style={{ color: 'var(--ui-dim)' }}>
-                    Skips BVN
+                    Private numbers: last 4 only
                   </span>
                 </button>
 
@@ -359,6 +476,7 @@ export function FloatingControls({
                   <Volume2 className="h-4 w-4" />
                   <span>{isSpeaking ? 'Stop reading' : 'Read it to me'}</span>
                 </button>
+                {revealButton}
                 <button
                   type="button"
                   onClick={onToggleMic}
@@ -464,17 +582,42 @@ export function FloatingControls({
                 <span className="max-w-[min(80vw,520px)] text-balance">{voiceError ?? listeningLabel}</span>
               </div>
 
+              {/* A private number (BVN or NIN): see it for a moment, or give it to staff instead */}
+              {(reveal || onGiveToStaff) && !isWriting && (
+                <div data-testid="private-actions" className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
+                  {revealButton}
+                  {onGiveToStaff && (
+                    <button
+                      type="button"
+                      data-testid="give-to-staff"
+                      onClick={onGiveToStaff}
+                      className="flex min-h-[44px] cursor-pointer items-center rounded-full border px-4 text-[13.5px] font-medium"
+                      style={{ color: 'var(--ui-text)', backgroundColor: 'var(--pill)', borderColor: 'var(--pill-line)', appearance: 'none' }}
+                    >
+                      {language === 'pcm' ? 'I go give staff instead' : 'I’ll give it to staff instead'}
+                    </button>
+                  )}
+                </div>
+              )}
+
               {/* 2. Suggested answer as ONE tappable line in Caveat 27px with a chevron (Assisa accent ink, NO blue) */}
               {suggestion && !isWriting && !isUnderstanding && (
                 <button
                   type="button"
                   data-testid="suggested-answer"
-                  onClick={() => onTapSuggestion(suggestion)}
-                  aria-label={`Use suggested answer: ${suggestion}`}
+                  // A tap never moves focus off the typing box (so Enter after it is the typed answer, not
+                  // this button); a button reached with Tab is still pressed by Enter.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    wantsInput.current = true;
+                    inputRef.current?.focus({ preventScroll: true });
+                    onTapSuggestion(suggestion);
+                  }}
+                  aria-label={`Use suggested answer: ${suggestionLabel ?? suggestion}`}
                   className="font-hand pointer-events-auto inline-flex min-h-[44px] max-w-full cursor-pointer items-center gap-1 rounded-full px-3 text-[27px] leading-[1.15] transition-opacity hover:opacity-80 active:opacity-65"
                   style={{ color: 'var(--ui-accent)', backgroundColor: 'transparent', border: 0, appearance: 'none' }}
                 >
-                  <span className="truncate">{suggestion}</span>
+                  <span className="truncate">{suggestionLabel ?? suggestion}</span>
                   <ChevronRight className="h-5 w-5 shrink-0 translate-y-[1px]" strokeWidth={2.2} />
                 </button>
               )}
@@ -504,11 +647,59 @@ export function FloatingControls({
 
                 {/* Visible compact text input */}
                 <input
+                  ref={inputRef}
                   type="text"
-                  value={inputValue}
-                  onChange={(e) => onInputChange(e.target.value)}
-                  disabled={isWriting || isUnderstanding}
-                  aria-label="Type your answer"
+                  inputMode={inputMasked ? 'numeric' : undefined}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize={inputMasked ? 'off' : undefined}
+                  spellCheck={false}
+                  data-lpignore="true"
+                  data-1p-ignore="true"
+                  data-form-type="other"
+                  data-masked={inputMasked ? 'true' : undefined}
+                  value={shownValue}
+                  onChange={(e) => {
+                    if (!inputMasked) {
+                      onInputChange(e.target.value);
+                      return;
+                    }
+                    // Where beforeinput is not available (an autofill, an old browser): keep the digits
+                    // typed after the bullets that were already there; no digit is ever read from the box.
+                    const kept = (e.target.value.match(/•/g) ?? []).length;
+                    const typed = e.target.value.replace(/•/g, '').replace(/\D/g, '');
+                    onInputChange((inputValue.slice(0, kept) + typed).slice(0, MASKED_LENGTH));
+                  }}
+                  onPaste={(e) => {
+                    if (!inputMasked) return;
+                    e.preventDefault();
+                    onInputChange((inputValue + e.clipboardData.getData('text').replace(/\D/g, '')).slice(0, MASKED_LENGTH));
+                  }}
+                  onCopy={(e) => {
+                    if (!inputMasked) return;
+                    e.preventDefault();
+                    e.clipboardData.setData('text/plain', '');
+                  }}
+                  onCut={(e) => {
+                    if (!inputMasked) return;
+                    e.preventDefault();
+                    e.clipboardData.setData('text/plain', '');
+                  }}
+                  onDragStart={(e) => {
+                    if (inputMasked) e.preventDefault();
+                  }}
+                  onFocus={() => {
+                    wantsInput.current = true;
+                  }}
+                  onBlur={(e) => {
+                    // Focus moved to another control on purpose: leave it there. (It falls to nothing
+                    // when a button goes inactive: that is not a choice.)
+                    if (e.relatedTarget) wantsInput.current = false;
+                  }}
+                  // Never read-only or disabled while Assisa writes: what is typed ahead is kept, and
+                  // sent when she has finished.
+                  aria-busy={busy}
+                  aria-label={inputMasked ? `${maskedName}, ${MASKED_LENGTH} digits` : 'Type your answer'}
                   placeholder={
                     isWriting
                       ? language === 'pcm'
@@ -518,9 +709,15 @@ export function FloatingControls({
                         ? 'Or type am here…'
                         : 'Or type here…'
                   }
-                  className="h-[44px] min-w-0 flex-1 bg-transparent px-2 text-[15px] outline-none"
+                  className={`h-[44px] min-w-0 flex-1 bg-transparent px-2 text-[15px] outline-none${inputMasked ? ' masked-input' : ''}`}
                   style={{ color: 'var(--ui-text)', opacity: 1, WebkitTextFillColor: 'var(--ui-text)' }}
                 />
+
+                {inputMasked && (
+                  <span data-testid="masked-count" role="status" aria-live="polite" className="sr-only">
+                    {inputValue.length === 0 ? '' : `${inputValue.length} of ${MASKED_LENGTH} digits entered`}
+                  </span>
+                )}
 
                 {/* Details "i" icon button (reveals "Read it to me" and options) */}
                 <button
@@ -537,7 +734,7 @@ export function FloatingControls({
                 {/* Send button (44px+ hit target — Void + Acid Lime on light, Paper + Void on dark, NO blue) */}
                 <button
                   type="submit"
-                  disabled={isWriting || isUnderstanding || !inputValue.trim()}
+                  disabled={!inputValue.trim()}
                   aria-label="Send answer"
                   className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity disabled:cursor-not-allowed"
                   style={{

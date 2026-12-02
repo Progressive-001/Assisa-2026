@@ -98,11 +98,14 @@ export function formFirstSelectionHref(formId?: string, base: string = FORM_FIRS
 /**
  * What the kiosk keeps when a visitor picks a form: the form's id for the screen, the form it already
  * holds (an upload it just read), and the visitor's language, so the screen goes on in the language
- * they chose on the welcome. The complaint tile and a situation choice open the drawn bank form.
+ * they chose on the welcome. A complaint with no form of its own handed over, and a choice with no
+ * id, open the drawn bank form.
  */
 export function formFirstChoice(formId?: string, handedForm?: unknown, language?: Language) {
   return {
-    formId: !formId || formId === 'txn-complaint' ? FORM_FIRST_FORM : formId,
+    // The complaint opens its own form when the kiosk hands it over (a chosen situation); with none
+    // handed over, a complaint tile or no id at all opens the drawn bank form.
+    formId: !formId || (formId === 'txn-complaint' && !handedForm) ? FORM_FIRST_FORM : formId,
     initialForm: handedForm,
     language: language ?? ('en' as Language),
   }

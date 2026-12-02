@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useStore } from '../../app/store'
 import { needsDesk, urgentForStaff } from '../../features/case/caseRules'
+import { confirmationNote } from '../../features/guest/formFirstEnd'
 import { bankDone, type BankNeed } from '../../features/guest/kioskDemo'
 import { firstName } from '../../features/kiosk/desk'
 import { opaqueRef } from '../../features/request/fields'
@@ -56,6 +57,8 @@ export default function DemoBankView({ request, need, formName, onBack }: { requ
           : 'I couldn’t look into this one in the bank’s systems, so the form comes to you. Check the ID, then it’s ready to print for them to sign.'
   const second = need === 'approve' ? (decided ? 'The refund, decided' : 'Approve the refund Assisa prepared') : need === 'case' ? 'What Assisa checked, and found' : 'The form, ready to print for them to sign'
   const recent = [...request.audit].reverse()
+  // What the customer did on their side: when they said yes, and which boxes they corrected first.
+  const confirmation = confirmationNote(request)
 
   return (
     <section className="kd-bank" aria-labelledby="kd-bank-title">
@@ -87,7 +90,13 @@ export default function DemoBankView({ request, need, formName, onBack }: { requ
             <h1 id="kd-bank-title" ref={title} tabIndex={-1}>
               You’re the bank’s staff member now
             </h1>
-            <p className="kd-lede">{name} filled in {formName ? `the “${formName}” form` : 'a complaint'} at the kiosk on their own{noDesk ? '. It’s in your queue: they didn’t need to come to the desk.' : ', and has walked over to your desk.'}</p>
+            <p className="kd-lede">{name} filled in {formName ? `the “${formName}” form` : 'a complaint'} at the kiosk on their own{noDesk ? '. It’s in your queue: they didn’t need to come to the desk.' : ', and is nearby to show you their ID. They don’t need to queue.'}</p>
+            {confirmation.at !== undefined && (
+              <p className="kd-note">
+                Confirmed by {name} at {formatTime(confirmation.at)}.{' '}
+                {confirmation.corrected.length ? `Boxes they corrected: ${confirmation.corrected.join(', ')}.` : 'They corrected nothing.'}
+              </p>
+            )}
             <p className="kd-assisa" aria-live="polite">
               <span className="kd-a" aria-hidden="true">A</span>
               <span>

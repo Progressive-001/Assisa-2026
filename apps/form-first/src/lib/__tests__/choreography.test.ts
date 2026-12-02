@@ -287,7 +287,9 @@ describe('Assisa form-first choreography engine', () => {
     const spokenPcm = buildPrivacySafeReadbackText(BANK_FORM_DEFINITION, state.values, 'pcm');
     expect(spokenEn).not.toContain('22481905317');
     expect(spokenPcm).not.toContain('22481905317');
-    expect(spokenEn.toLowerCase()).toContain('privately');
+    // Read back as "ending 5317", never the whole number, and named by what it is.
+    expect(spokenEn).toContain('Your BVN is filled in, ending 5317.');
+    expect(spokenPcm).toContain('Your BVN don enter, e end for 5317.');
 
     // Correcting BVN must NEVER echo BVN digits in caption
     const correctingBvn = beginFieldCorrection(state, BANK_FORM_DEFINITION, 'bvn');

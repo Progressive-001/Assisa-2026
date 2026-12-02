@@ -22,6 +22,7 @@ import { lines, speaking, type Language } from '../../features/language/lines'
 import type { DemoAnswer } from '../../features/resolve/investigate'
 import { applyCase, applyDecision, caseStopped, decisionToTell, sayDecision, startCase, type DecisionsSeen } from '../../features/case/caseOps'
 import { investigatesHere } from '../../features/case/investigateHere'
+import { confirmedFromScreen } from '../../features/guest/formFirstEnd'
 import { bankConnected } from '../../features/bank/connected'
 import { DEMO_APPROVER, unverifiedAtKiosk } from '../../features/case/caseRules'
 import { caseNow, decideCase, investigateOnServer, type DecisionResult } from '../../features/case/casesApi'
@@ -682,7 +683,7 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
   /** Forms wiped from the kiosk: off the tablet as soon as the server has them. */
   const wiped = useRef(new Set<string>())
 
-  const startKiosk = useCallback<Store['startKiosk']>(({ formId, language, choice, staff, met }) => {
+  const startKiosk = useCallback<Store['startKiosk']>(({ formId, language, choice, staff, met, filled }) => {
     if (!session) return undefined
     const form = formById(formId)
     if (form === MISSING_FORM) return undefined
@@ -714,8 +715,10 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
       audit: [{ at: now, actor: 'Kiosk', action: 'Started at the kiosk', detail: `${form.id === 'txn-complaint' ? 'Transaction complaint' : form.name}${staff ? `, for ${staff}` : ''}${language === 'pcm' ? ', in Pidgin' : ''}` }],
     }
     // The customer already chose the form on the kiosk's screens: Assisa greets them and asks their name.
+    // (A form filled in on the form screen has no conversation: it arrives with its answers and its
+    // confirmation, and goes on as any confirmed form does.)
     own.current.add(id)
-    setRequests((all) => [speaking(language, () => applyTurn(blank, kioskStart(choice, form, met))), ...all])
+    setRequests((all) => [filled ? confirmedFromScreen(blank, form, filled, choice) : speaking(language, () => applyTurn(blank, kioskStart(choice, form, met))), ...all])
     return id
   }, [session])
 

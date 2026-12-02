@@ -81,29 +81,30 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
 
 const guestHeaders = { 'Content-Type': 'application/json', 'X-Assisa-Guest': '1' };
 
-/** Ask the product's understanding service to interpret a non-sensitive single-field answer.
- *  The deterministic step parser remains the safety net if the service is unavailable. */
-export async function understandFormAnswer(
+/** Ask the product's understanding service to interpret a non-sensitive single-field answer, and
+ *  give back what it made of it: nothing when it could not be asked, is a practice stand-in, or
+ *  did not understand. A sensitive answer, and a box of letter cells, are never sent. */
+export async function askUnderstandingService(
   raw: string,
   form: FormDefinition,
   step: FormStep,
   language: Language,
   signal?: AbortSignal
-): Promise<string> {
+): Promise<string | null> {
   const answer = raw.trim();
-  if (!answer || step.sensitive || /bvn|id_number|accountnumber/i.test(step.primaryFieldId)) return answer;
+  if (!answer || step.sensitive || /bvn|id_number|accountnumber/i.test(step.primaryFieldId)) return null;
   const fields = step.fieldIds.map((id) => form.fields.find((field) => field.id === id)).filter(Boolean);
-  if (!fields.length || fields.some((field) => field?.sensitive || field?.type === 'cells')) return answer;
+  if (!fields.length || fields.some((field) => field?.sensitive || field?.type === 'cells')) return null;
   const tickFields = fields.filter((field) => field?.type === 'tick');
   const isSingleTextField = fields.length === 1 && tickFields.length === 0;
   const isSingleChoiceGroup = tickFields.length === fields.length && tickFields.length > 0 &&
     tickFields.every((field) => field?.tickMode === 'single' && field.tickGroup === tickFields[0]?.tickGroup);
   // The shared interpretation contract returns one value per single-choice field. Keep multi-select
   // and mixed name/title answers on the local parser so no selected option or name is lost.
-  if (!isSingleTextField && !isSingleChoiceGroup) return answer;
+  if (!isSingleTextField && !isSingleChoiceGroup) return null;
 
   const primary = fields[0];
-  if (!primary) return answer;
+  if (!primary) return null;
   const optionGroups = new Set(tickFields.map((field) => field?.tickGroup).filter(Boolean));
   const options = optionGroups.size
     ? form.fields
@@ -129,17 +130,30 @@ export async function understandFormAnswer(
       body: JSON.stringify({ context, text: answer }),
       signal: signal ?? AbortSignal.timeout(12_000),
     });
-    if (!response.ok) return answer;
+    if (!response.ok) return null;
     const result = (await response.json()) as {
       mock?: boolean;
       ai?: { intent?: string; details?: Array<{ field?: string; value?: string }> } | null;
     };
-    if (result.mock || !result.ai || !['answer', 'correction'].includes(result.ai.intent ?? '')) return answer;
+    if (result.mock || !result.ai || !['answer', 'correction'].includes(result.ai.intent ?? '')) return null;
     const interpreted = result.ai.details?.find((detail) => detail.field === 'answer')?.value?.trim();
-    if (!interpreted) return answer;
-    if (options && !options.some((option) => option.toLowerCase() === interpreted.toLowerCase())) return answer;
+    if (!interpreted) return null;
+    if (options && !options.some((option) => option.toLowerCase() === interpreted.toLowerCase())) return null;
     return interpreted;
   } catch {
-    return answer;
+    return null;
   }
+}
+
+/** The same, for the screen without a kiosk reader: what the service made of the answer, or the
+ *  answer as it was. The deterministic step parser remains the safety net if the service is
+ *  unavailable. */
+export async function understandFormAnswer(
+  raw: string,
+  form: FormDefinition,
+  step: FormStep,
+  language: Language,
+  signal?: AbortSignal
+): Promise<string> {
+  return (await askUnderstandingService(raw, form, step, language, signal)) ?? raw.trim();
 }

@@ -1,0 +1,91 @@
+// Private boxes: a BVN or NIN, a phone number, an account number, an email, a home address.
+//
+// Every private box is named by what it really is, in its own caption: a phone box never says "BVN".
+// A BVN or a NIN is handled the strictest way: it is typed (masked as it is typed and on the form),
+// checked here on the device (exactly 11 digits), never sent to the understanding service, never
+// spoken by the cloud voice or heard by cloud listening, and read back only as "ending 1234". The
+// customer can always give it to staff instead.
+
+import type { FormField, Language } from '../types/form';
+
+export type PrivateKind = 'bvn' | 'nin' | 'phone' | 'account' | 'email' | 'address' | 'other';
+
+/** How long a BVN or NIN stays in full once the customer asks to see it, in seconds (the same as the
+ *  kiosk's "Show my details", apps/staff-app/src/features/kiosk/reveal.ts). */
+export const REVEAL_S = 20;
+
+/** The exact length of a BVN or a NIN. */
+export const GOV_ID_DIGITS = 11;
+
+/** What a private box is, or null when the box is not private. */
+export function privateKind(field: FormField): PrivateKind | null {
+  if (!field.sensitive || field.type === 'tick') return null;
+  const words = `${field.id} ${field.label}`;
+  if (/\bbvn\b|bank verification/i.test(words)) return 'bvn';
+  if (/\bnin\b|national (?:id|identity)/i.test(words)) return 'nin';
+  if (field.kind === 'phone' || /phone|mobile/i.test(words)) return 'phone';
+  if (field.kind === 'account' || /account/i.test(words)) return 'account';
+  if (field.kind === 'email' || /e-?mail/i.test(words)) return 'email';
+  if (field.kind === 'address' || /address/i.test(words)) return 'address';
+  return 'other';
+}
+
+/** A BVN or a NIN: the box that is typed, masked and checked here. */
+export function isGovIdBox(field: FormField | undefined | null): boolean {
+  if (!field) return false;
+  const kind = privateKind(field);
+  return kind === 'bvn' || kind === 'nin';
+}
+
+/** The box's name as a person says it ("BVN", "phone number"), never a question and never a different box's. */
+export function boxName(field: FormField | undefined, language: Language): string {
+  if (!field) return language === 'pcm' ? 'dis box' : 'this box';
+  const kind = privateKind(field);
+  if (kind === 'bvn') return 'BVN';
+  if (kind === 'nin') return 'NIN';
+  const own = language === 'pcm' && field.labelPidgin && !/\?/.test(field.labelPidgin) ? field.labelPidgin : field.label;
+  return (field.groupLabel ?? own).trim();
+}
+
+/** An 11-digit BVN or NIN from what was typed, or null when it is not exactly 11 digits. */
+export function govIdDigits(raw: string): string | null {
+  const digits = raw.replace(/\D/g, '');
+  return digits.length === GOV_ID_DIGITS ? digits : null;
+}
+
+export const lastFour = (value: string): string => value.replace(/\D/g, '').slice(-4);
+
+/** "•••••••5317": all but the last four digits hidden. */
+export function maskedDigits(value: string): string {
+  const digits = value.replace(/\D/g, '');
+  return `${'•'.repeat(Math.max(0, digits.length - 4))}${digits.slice(-4)}`;
+}
+
+/** The caption on a BVN or NIN box: typed, never said aloud. */
+export function typeItCaption(field: FormField, language: Language): string {
+  const name = boxName(field, language);
+  return language === 'pcm'
+    ? `Type your ${name}; I no go call am loud.`
+    : `Type your ${name}; I won’t say it out loud.`;
+}
+
+/** An answer in a BVN or NIN box that was not 11 digits. */
+export function notElevenCaption(field: FormField, language: Language): string {
+  const name = boxName(field, language);
+  return language === 'pcm'
+    ? `Dat one no be ${GOV_ID_DIGITS} digits. Type your ${GOV_ID_DIGITS}-digit ${name} again; I no go call am loud.`
+    : `That isn’t ${GOV_ID_DIGITS} digits. Type your ${GOV_ID_DIGITS}-digit ${name} again; I won’t say it out loud.`;
+}
+
+/** What the read-back says for a private box: never the whole number or the whole address. */
+export function privateReadback(field: FormField, value: string, language: Language): string {
+  const kind = privateKind(field);
+  const name = boxName(field, language);
+  const digitsLeft = kind === 'bvn' || kind === 'nin' || kind === 'phone' || kind === 'account';
+  if (digitsLeft && lastFour(value).length === 4) {
+    return language === 'pcm'
+      ? `Your ${name} don enter, e end for ${lastFour(value)}.`
+      : `Your ${name} is filled in, ending ${lastFour(value)}.`;
+  }
+  return language === 'pcm' ? `Your ${name} don enter privately.` : `Your ${name} is filled in privately.`;
+}

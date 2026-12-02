@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef } from 'react';
 import { motion } from 'motion/react';
 import type { CameraTarget, PageLayout } from '../lib/camera';
+import { isGovIdBox, maskedDigits } from '../lib/privateBox';
 import type { FormDefinition, FormField, FormValues } from '../types/form';
 import { BankFormPage } from './BankFormPage';
 import { DrawnFormPage } from './DrawnFormPage';
@@ -18,6 +19,8 @@ interface FormStageProps {
   choosingCorrection: boolean;
   /** Any box, filled or empty, can be tapped to answer it there. */
   canTapAny?: boolean;
+  /** A BVN or NIN box is shown masked (•••••••1234) unless the customer asked to see it for a moment. */
+  revealedFieldIds?: string[];
   reducedMotion: boolean;
   isManualScroll?: boolean;
   onManualScroll?: (deltaX: number, deltaY: number) => void;
@@ -133,6 +136,7 @@ export function FormStage({
   correctedFieldIds,
   choosingCorrection,
   canTapAny = false,
+  revealedFieldIds = [],
   reducedMotion,
   isManualScroll = false,
   onManualScroll,
@@ -196,7 +200,12 @@ export function FormStage({
 
             {/* Interactive field & handwriting overlay layer */}
             {pageFields.map((field) => {
-              const rawVal = values[field.id];
+              const stored = values[field.id];
+              // A BVN or NIN is drawn masked on the form, whatever is stored.
+              const rawVal =
+                typeof stored === 'string' && isGovIdBox(field) && !revealedFieldIds.includes(field.id)
+                  ? maskedDigits(stored)
+                  : stored;
               const isFilled =
                 field.type === 'tick'
                   ? rawVal === true

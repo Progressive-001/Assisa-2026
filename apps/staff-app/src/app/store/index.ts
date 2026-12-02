@@ -6,6 +6,7 @@ import type { Storage } from '../../features/request/saved'
 import type { FormRecord } from '../../features/forms/formsApi'
 import type { DemoAnswer } from '../../features/resolve/investigate'
 import type { DecisionResult } from '../../features/case/casesApi'
+import type { ScreenResult } from '../../features/guest/formFirstEnd'
 
 // Requests are saved through the API (server/requests.ts, PRD v1.2 §19). In the browser they live
 // in memory only: nothing about a request is written to localStorage or any cache, and the screen is
@@ -58,7 +59,16 @@ export type Store = {
   /** The kiosk: a customer's form, with what they chose on the kiosk's screens. Its id, or nothing.
    *  `staff`: who it goes to, known at the start only when one staff member is on duty (otherwise the
    *  customer chooses at the end, set with `patch`). `met`: Assisa already introduced herself. */
-  startKiosk: (choice: { formId?: string; language: 'en' | 'pcm'; choice: 'voice-or-text' | 'text-touch'; staff?: string; met?: boolean }) => string | undefined
+  startKiosk: (choice: {
+    formId?: string
+    language: 'en' | 'pcm'
+    choice: 'voice-or-text' | 'text-touch'
+    staff?: string
+    met?: boolean
+    /** A form already filled in and confirmed on the form screen: the request holds its details and
+     *  the confirmation, and no conversation (there was none). */
+    filled?: ScreenResult
+  }) => string | undefined
   /** The kiosk: the customer finished or walked away; their form leaves the tablet. */
   wipe: (id: string) => void
   patch: (id: string, change: Partial<AssistedRequest>, audit?: { action: string; detail?: string; actor?: string }) => void

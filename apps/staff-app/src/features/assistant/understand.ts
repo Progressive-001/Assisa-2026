@@ -463,16 +463,27 @@ function realDay(year: number, month: number, day: number): Date | undefined {
 /** A day and a month said outright: "6th of September 2025", "October 16", "31/02". Not yet checked
  *  against the calendar. A year said out loud is kept exactly; spoken years are read too ("twenty
  *  twenty-five", "two thousand and twenty-five"). */
-function namedDay(text: string): { day: number; month: number; year?: number; heard: string } | undefined {
+export function namedDay(text: string, today: Date = new Date()): { day: number; month: number; year?: number; heard: string } | undefined {
   const said = spokenYears(text)
-  let m = said.match(/\b(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?\s+(\d{4}))?\b/i)
+  let m = said.match(/\b(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?\s+((?:19|20)\d{2}))?\b/i)
   if (m) return { day: Number(m[1]), month: MONTHS.indexOf(m[2].toLowerCase().slice(0, 3)), year: m[3] ? Number(m[3]) : undefined, heard: m[0] }
   // Month first: "October 16", "Oct 16th", "September 6, 2025".
-  m = said.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/i)
+  m = said.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+((?:19|20)\d{2}))?\b/i)
   if (m) return { day: Number(m[2]), month: MONTHS.indexOf(m[1].toLowerCase().slice(0, 3)), year: m[3] ? Number(m[3]) : undefined, heard: m[0] }
+  // "14-03-1991", "14.03.91": three parts with a dash or a dot (two parts could be anything: "2-3 days").
+  m = text.match(/\b(\d{1,2})[-.](\d{1,2})[-.](\d{4}|\d{2})\b/)
+  if (m) return { day: Number(m[1]), month: Number(m[2]) - 1, year: fullYear(m[3], today), heard: m[0] }
   m = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/)
-  if (m) return { day: Number(m[1]), month: Number(m[2]) - 1, year: m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : undefined, heard: m[0] }
+  if (m) return { day: Number(m[1]), month: Number(m[2]) - 1, year: m[3] ? fullYear(m[3], today) : undefined, heard: m[0] }
   return undefined
+}
+
+/** A year as it is written: four digits as they are; two digits as the latest year that is not in the
+ *  future ("90" is 1990, "26" is 2026), so a date of birth is never read as 2090. */
+function fullYear(written: string, today: Date): number {
+  if (written.length >= 4) return Number(written)
+  const guess = 2000 + Number(written)
+  return guess > today.getFullYear() ? guess - 100 : guess
 }
 
 /** Words that make a count rough: "about three days ago". */
@@ -544,7 +555,7 @@ export function date(text: string, today = new Date()): Guess | undefined {
     // A bare weekday is ambiguous, so it is flagged for a check.
     return { value: iso(day(offset)), confidence: m[1] ? 0.78 : 0.7, heard: m[0] }
   }
-  const named = namedDay(text)
+  const named = namedDay(text, today)
   return named ? explicit(named, today) : undefined
 }
 
@@ -626,7 +637,7 @@ function explicit(named: { day: number; month: number; year?: number; heard: str
  * February became 3 March on the form): Assisa says so kindly and asks again instead.
  */
 export function impossibleDate(text: string, today = new Date()): string | undefined {
-  const named = namedDay(text)
+  const named = namedDay(text, today)
   if (!named || named.month < 0 || named.month > 11 || named.day < 1) return undefined
   const years = named.year ? [named.year] : [today.getFullYear(), today.getFullYear() - 1]
   if (named.day <= 31 && years.some((y) => realDay(y, named.month, named.day))) return undefined

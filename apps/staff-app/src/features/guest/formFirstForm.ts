@@ -52,6 +52,9 @@ export type ScreenField = {
   required?: boolean
   /** For a tick box: the name of the whole detail it belongs to ("Gender"), not just its option. */
   groupLabel?: string
+  /** What the form says the detail is (date, phone, money, account, email, name, choice, text…): a
+   *  short answer is never written as a whole sentence. */
+  kind?: string
   placeholderSuggestion?: string
 }
 
@@ -67,6 +70,9 @@ export type ScreenStep = {
   sensitive?: boolean
   /** The detail's own name as printed ("Date of birth"), for the line that offers to carry on. */
   label?: string
+  /** The same question in simpler words, asked again when an answer was not understood. */
+  simplerEn?: string
+  simplerPidgin?: string
   /** What the answer is written as. The screen turns this into the step's own parser
    *  (`parseAnswer`), which is the one part of a step that cannot travel as JSON. For a choice, each
    *  option's own tick box, so the answer ticks the square the option is printed beside. */
@@ -96,6 +102,15 @@ export const A4_HEIGHT = 842
 
 type Box = { x: number; y: number; w: number; h: number }
 
+/** The span of a row of letter cells: the first cell's left edge to the last cell's right edge, at the
+ *  row's own top and height. Falls back to the whole box when the cells are not usable. */
+export function cellSpan(cells: Box[], box: Box): Box {
+  if (!cells.length) return box
+  const left = Math.min(...cells.map((c) => c.x))
+  const right = Math.max(...cells.map((c) => c.x + c.w))
+  return right > left ? { x: left, y: box.y, w: right - left, h: box.h } : box
+}
+
 /** A `place` box (fractions of the page, from its top left) in the screen's points. */
 const at = (b: Box, w: number, h: number) => ({
   x: Math.round(b.x * w),
@@ -115,7 +130,9 @@ function typeOf(f: FieldDef, place: Place | undefined): FieldType {
 function cellFormatOf(f: FieldDef): CellFormat | undefined {
   if (f.kind === 'date') return 'date'
   if (f.kind === 'phone') return 'phone'
-  if (f.kind === 'account') return 'amount'
+  // An account number is plain digits, not naira; an amount is naira.
+  if (f.kind === 'account') return 'bvn'
+  if (f.kind === 'money') return 'amount'
   return undefined
 }
 
@@ -127,25 +144,37 @@ function cellFormatOf(f: FieldDef): CellFormat | undefined {
  */
 function suggestionOf(f: FieldDef, step: number): string {
   if (f.options?.length) return f.options[0]
-  if (f.kind === 'date') return '14 March 1991'
+  // A date of birth is a long time ago; any other date (a transaction's) is a day or two back.
+  if (f.kind === 'date') return /birth|dob|born/i.test(`${f.key} ${f.label}`) ? '14 March 1991' : 'Yesterday'
   if (f.kind === 'phone') return '0803 412 8891'
   if (f.kind === 'email') return 'adaeze.okafor@mail.ng'
   if (f.kind === 'money') return '₦50,000'
   if (f.kind === 'account') return '0123456789'
   if (f.kind === 'address') return '18 Bode Thomas St, Surulere, Lagos'
   if (f.kind === 'reference') return `MTB-${String(step + 1).padStart(4, '0')}`
+  if (f.kind === 'longtext') return 'Money left my account yesterday, but I did not make the payment.'
   // A question with no shape of its own: answer it in its own words, never with a "Yes" that would be
   // written into a box meant for a place or a name.
   const words = `${f.key} ${f.label}`.toLowerCase()
   if (/state|origin|place|city|town|lga/.test(words)) return 'Lagos'
-  if (/date|dob|born/.test(words)) return '14 March 1991'
+  if (/date|dob|born/.test(words)) return /dob|born|birth/.test(words) ? '14 March 1991' : 'Yesterday'
   if (/name/.test(words)) return 'Adaeze Okafor'
   if (/relationship|kin/.test(words)) return 'Sister'
   if (/occupation|job|work|employ/.test(words)) return 'Clinical Pharmacist'
   if (/gender|sex/.test(words)) return 'Female'
   if (/marital/.test(words)) return 'Single'
   if (/pin|password/.test(words)) return '••••'
-  return `Answer ${step + 1}`
+  // Never a placeholder ("Answer 12"): a believable place, which suits the boxes left (a branch, a town).
+  return 'Ikeja, Lagos'
+}
+
+/** A long answer ("What happened, in the customer's words") is asked as a real question; the form
+ *  keeps its own label on the paper. */
+function storyQuestion(f: FieldDef): { en: string; pcm: string } | undefined {
+  if (f.kind !== 'longtext') return undefined
+  return f.key === 'description'
+    ? { en: 'Tell me what happened, in your own words.', pcm: 'Tell me wetin happen, for your own words.' }
+    : { en: 'Tell me about this, in your own words.', pcm: 'Tell me about am, for your own words.' }
 }
 
 /** The page of a detail (counted from 0), inside the pages the form actually has. */
@@ -165,6 +194,9 @@ export interface FormFirstDefinitionOptions {
   /** Ask the name in the parts the form prints (surname, first name, other names), each written in its
    *  own box, instead of as one full name. Only for a name whose parts the reading found. */
   nameInParts?: boolean
+  /** What to offer as the tap-to-answer, by the detail's key, in place of the form's made-up ones: a
+   *  chosen situation's own details. Each is what a visitor would say (a date as they say it). */
+  suggestions?: Record<string, { en: string; pcm?: string }>
 }
 
 /** The parts of a name as a form prints them, and how each is asked. Other names may be left empty. */
@@ -209,6 +241,7 @@ export function formFirstDefinition(
             label: words.label,
             labelPidgin: words.label,
             required: words.required,
+            kind: 'name',
             placeholderSuggestion: words.en,
           })
           steps.push({
@@ -257,17 +290,19 @@ export function formFirstDefinition(
             sensitive,
             required: f.required,
             groupLabel: f.label,
+            kind: f.kind,
             placeholderSuggestion: f.question,
           })
         })
       } else if (type === 'cells' && place?.cells?.length) {
-        // The whole row (`box`), not its first cell: the screen divides the box into `cellCount`
-        // equal cells, one letter each. `cells[0]` is a single cell of it.
+        // The row of cells only, from the first cell's left edge to the last cell's right edge: the
+        // screen divides this into `cellCount` equal cells, one letter each. Not `box`, which can also
+        // hold a printed sign before the cells (₦) and would push every letter onto the cell lines.
         fields.push({
           id,
           type: 'cells',
           page,
-          ...at(place.box, pageW, pageH),
+          ...at(cellSpan(place.cells, place.box), pageW, pageH),
           section: i,
           label: f.label,
           labelPidgin: f.pcm?.question,
@@ -275,6 +310,7 @@ export function formFirstDefinition(
           cellCount: Math.max(1, Math.min(24, place.cells.length)),
           sensitive,
           required: f.required,
+          kind: f.kind,
           placeholderSuggestion: f.question,
         })
       } else {
@@ -288,17 +324,21 @@ export function formFirstDefinition(
           labelPidgin: f.pcm?.question,
           sensitive,
           required: f.required,
+          kind: f.key === 'customerName' ? 'name' : f.kind,
           placeholderSuggestion: f.question,
         })
       }
+      const offered = options.suggestions?.[f.key]
 
       steps.push({
         id: `${id}-step`,
         section: i,
-        promptEn: f.question ?? f.label,
-        promptPidgin: f.pcm?.question ?? f.question ?? f.label,
-        suggestionEn: tickOptions[0] ?? suggestionOf(f, i),
-        suggestionPidgin: tickOptions[0] ?? suggestionOf(f, i),
+        promptEn: f.question ?? storyQuestion(f)?.en ?? f.label,
+        promptPidgin: f.pcm?.question ?? (f.question ? undefined : storyQuestion(f)?.pcm) ?? f.question ?? f.label,
+        suggestionEn: offered?.en ?? tickOptions[0] ?? suggestionOf(f, i),
+        suggestionPidgin: offered?.pcm ?? offered?.en ?? tickOptions[0] ?? suggestionOf(f, i),
+        simplerEn: f.simpler,
+        simplerPidgin: f.pcm?.simpler,
         fieldIds: tickFieldIds.length ? tickFieldIds : [id],
         primaryFieldId: tickOptions.length ? `${id}:${tickOptions[0]}` : id,
         sensitive: f.spoken === 'omit',

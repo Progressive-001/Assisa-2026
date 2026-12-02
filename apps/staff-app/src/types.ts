@@ -92,6 +92,8 @@ export type Workflow = {
   /** The real form's pages, kept as images (their size in pixels), in order. Absent: the form is
    *  shown in Assisa's own layout (a Word document, or the built-in complaint form). */
   pages?: { w: number; h: number }[]
+  /** The form says to write in CAPITAL LETTERS: the customer's names are written that way on it. */
+  capitalLetters?: boolean
 }
 
 export type FieldValue = {

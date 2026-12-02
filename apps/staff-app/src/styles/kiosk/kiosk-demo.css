@@ -197,6 +197,14 @@ a.kb-tool {
 .kb-tiles.kd-sits {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* Choosing a situation is a question on its own, like "What did you come for?": the question and all
+   the situations (and "Use my own words") sit in the middle of the screen, none of them cut off. */
+.kb-body.is-picking .kb-stream {
+  overflow-y: auto;
+}
+.kb-body.is-picking .kb-col {
+  justify-content: center;
+}
 .kb-tile.kd-sit {
   min-height: 112px;
   align-content: space-between;
