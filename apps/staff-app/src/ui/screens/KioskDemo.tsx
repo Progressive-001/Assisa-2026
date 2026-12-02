@@ -1,14 +1,17 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../../app/store'
 import { formFirstChoice } from '../../features/guest/formFirst'
-import { closingFor, noticeChoiceOf, type ScreenResult } from '../../features/guest/formFirstEnd'
+import { closingFor, formFirstFacts, noticeChoiceOf, type ScreenResult } from '../../features/guest/formFirstEnd'
 import { checkFormFirstAnswer } from '../../features/guest/formFirstGuard'
 import { understandFor } from '../../features/guest/formFirstUnderstand'
 import { formFilled, workflowFor } from '../../features/guest/formFirstWorkflow'
 import { exitUrl } from '../../features/guest/site'
+import { demosLeft, noteDemoStarted, spentDemos, watchSpent } from '../../features/guest/spent'
+import type { DemoFacts } from '../../features/guest/feedback'
 import type { Language } from '../../features/language/lines'
 import { bankPrivacyMode } from '../../features/privacy/bankMode'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
+import DemoEndedNote from '../molecules/DemoEndedNote'
 import DemoFormEnd from './DemoFormEnd'
 import DemoOnboarding from './DemoOnboarding'
 import KioskB from './KioskB'
@@ -30,6 +33,11 @@ export default function KioskDemo() {
     void loadFormFirstScreen().catch(() => undefined)
   }, [])
 
+  // Redraw when the allowance changes (a demo spent at the first answer, or in another tab): whether
+  // "New Form" can start another depends on it.
+  const [, setSpentSeen] = useState(0)
+  useEffect(() => watchSpent(() => setSpentSeen((n) => n + 1)), [])
+
   const [visit, setVisit] = useState(0)
   const [stage, setStage] = useState<'kiosk' | 'onboarding' | 'thanks'>('kiosk')
   const [played, setPlayed] = useState<string>()
@@ -42,13 +50,29 @@ export default function KioskDemo() {
   const { sound } = useVoiceSettings()
   // The form was confirmed: the request the staff side shows (its id), or nothing if none could be made;
   // and the language the visitor was using when they said yes.
-  const [ended, setEnded] = useState<{ id?: string; language: Language }>()
+  const [ended, setEnded] = useState<{ id?: string; language: Language; facts: DemoFacts }>()
+  // What the visitor chose (a situation's title, "Own words", or the form's title) and when the form was
+  // handed over: the only things the feedback carries besides counts. Never a word they said.
+  const situation = useRef('')
+  const startedAt = useRef(0)
+  // A second tap on the same tile opens nothing more. (The demo itself is spent at the first answer.)
+  const handedOver = useRef(false)
   // What the form screen asks the kiosk to read, for the form the visitor chose.
   // (The drawn bank form is not one the kiosk holds: it keeps the screen's own way of answering.)
   const understand = useMemo(() => {
     const held = workflowFor(formId)
     return held ? understandFor(held) : undefined
   }, [formId])
+
+  // One demo is one form started: the form screen says so at the customer's first answer written to the
+  // form, once for each form. A form that failed to open, or was left before any answer, spends nothing.
+  const formStarted = useCallback(() => noteDemoStarted(), [])
+  // "New Form" after a finished form (the drawn example, which made no request): a fresh form, no ending.
+  const newForm = useCallback(() => {
+    setEnded(undefined)
+    // The next form's time (and the feedback's seconds) start now, not at the first form's hand-over.
+    startedAt.current = Date.now()
+  }, [])
 
   const next = useCallback(() => {
     setVisit((n) => n + 1)
@@ -59,6 +83,7 @@ export default function KioskDemo() {
     setInitialForm(undefined)
     setFormLanguage('en')
     setEnded(undefined)
+    handedOver.current = false
     setVisit((n) => n + 1)
     setVoiceSettings({ sound: true })
   }, [])
@@ -71,7 +96,8 @@ export default function KioskDemo() {
     const language = result.language ?? formLanguage
     const form = formFilled(result, formId)
     const id = form ? startKiosk({ formId: form.id, language, choice: noticeChoiceOf(result), filled: result }) : undefined
-    setEnded({ id, language })
+    const facts = formFirstFacts({ result, situation: situation.current, startedAt: startedAt.current, endedAt: Date.now() })
+    setEnded({ id, language, facts })
   }
 
   if (stage !== 'kiosk') return <DemoOnboarding stage={stage} played={played} onDone={() => setStage('thanks')} />
@@ -81,6 +107,7 @@ export default function KioskDemo() {
       <DemoFormEnd
         request={made}
         lang={ended?.language ?? formLanguage}
+        facts={ended?.facts}
         onDone={() => {
           wipe(made.id)
           returnToWelcome()
@@ -90,38 +117,45 @@ export default function KioskDemo() {
   }
   if (formId) {
     return (
-      <Suspense fallback={
-        <div
-          role="status"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 100,
-            display: 'grid',
-            placeItems: 'center',
-            background: '#08090a',
-            color: '#ffffff',
-            font: '500 16px/1.5 "IBM Plex Sans", system-ui, sans-serif',
-          }}
-        >
-          Opening your form…
-        </div>
-      }>
-        <FormFirstScreen
-          key={formId}
-          formId={formId}
-          initialForm={initialForm}
-          initialLanguage={formLanguage}
-          guard={checkFormFirstAnswer}
-          understand={understand}
-          onConfirmed={confirmed}
-          voiceOn={sound}
-          onVoiceOnChange={(on) => setVoiceSettings({ sound: on })}
-          privacyMode={bankPrivacyMode()}
-          confirmedLine={ended && !ended.id ? closingFor(undefined, ended.language).line : undefined}
-          onExit={returnToWelcome}
-        />
-      </Suspense>
+      <>
+        <Suspense fallback={
+          <div
+            role="status"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 100,
+              display: 'grid',
+              placeItems: 'center',
+              background: '#08090a',
+              color: '#ffffff',
+              font: '500 16px/1.5 "IBM Plex Sans", system-ui, sans-serif',
+            }}
+          >
+            Opening your form…
+          </div>
+        }>
+          <FormFirstScreen
+            key={formId}
+            formId={formId}
+            initialForm={initialForm}
+            initialLanguage={formLanguage}
+            guard={checkFormFirstAnswer}
+            understand={understand}
+            onConfirmed={confirmed}
+            onFormStarted={formStarted}
+            onNewForm={newForm}
+            canFillAnother={demosLeft(spentDemos()) > 0}
+            voiceOn={sound}
+            onVoiceOnChange={(on) => setVoiceSettings({ sound: on })}
+            privacyMode={bankPrivacyMode()}
+            confirmedLine={ended && !ended.id ? closingFor(undefined, ended.language).line : undefined}
+            onExit={returnToWelcome}
+          />
+        </Suspense>
+        {/* A form that made no request ends here too: "Demo complete", and the feedback. */}
+        {ended && !ended.id && <DemoEndedNote facts={ended.facts} lang={ended.language} />}
+      </>
     )
   }
   return (
@@ -135,7 +169,14 @@ export default function KioskDemo() {
       }}
       onNext={next}
       onLeave={() => window.location.assign(exitUrl())}
-      onOpenForm={(selectedFormId, handedForm, language) => {
+      onOpenForm={(selectedFormId, handedForm, language, named) => {
+        // Nothing is spent here: a demo is spent at the first answer. If none is left (another tab spent
+        // the last), no form opens: the welcome shows it, which is before a form, never in the middle of one.
+        if (handedOver.current) return
+        if (demosLeft(spentDemos()) === 0) return returnToWelcome()
+        handedOver.current = true
+        situation.current = named ?? ''
+        startedAt.current = Date.now()
         // The complaint is handed over as its own drawn form (with the chosen situation's details); a
         // choice with no form of its own opens the screen's drawn A4 bank form. The visitor's language
         // is kept: a Pidgin visitor goes on in Pidgin.

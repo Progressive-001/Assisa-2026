@@ -1375,3 +1375,53 @@ a.kb-tool {
     transition: none !important;
   }
 }
+
+/* The end of a form on the form screen: "Demo complete" in the bar, and the thanks once feedback is sent. */
+.kd-complete {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--kb-ink);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+.kd-thanked {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 68px;
+  padding: 0 8px;
+  color: var(--cust-text-secondary);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* The end of a form that made no request (the drawn example): the same "Demo complete" and feedback, over the form screen */
+.kd-ended {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 96px;
+  z-index: 35;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 16px;
+  pointer-events: none;
+}
+.kd-ended > * {
+  pointer-events: auto;
+}
+.kd-ended .kd-complete {
+  margin-left: 0;
+}
+.kd-ended .kd-thanked {
+  min-height: 34px;
+  font-size: 15px;
+}

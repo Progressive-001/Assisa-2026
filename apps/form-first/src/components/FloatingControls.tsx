@@ -70,6 +70,8 @@ interface FloatingControlsProps {
   onToggleTheme: () => void;
   onUploadPdf: (file: File) => void;
   onResetForm: () => void;
+  /** After a finished form, another can be started. When false the button says Done and leaves. */
+  canFillAnother?: boolean;
   onExit?: () => boolean;
 }
 
@@ -144,6 +146,7 @@ export function FloatingControls({
   onToggleTheme,
   onUploadPdf,
   onResetForm,
+  canFillAnother = true,
   onExit,
 }: FloatingControlsProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -642,8 +645,8 @@ export function FloatingControls({
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={onResetForm}
-                aria-label="Fill another form"
+                onClick={canFillAnother ? onResetForm : () => { if (!onExit?.()) window.location.assign('/try'); }}
+                aria-label={canFillAnother ? 'Fill another form' : 'Done'}
                 className="flex h-[54px] cursor-pointer items-center justify-center gap-2 rounded-full border px-6 text-[15px] font-semibold"
                 style={{
                   backgroundColor: 'var(--pill)',
@@ -652,8 +655,8 @@ export function FloatingControls({
                   boxShadow: 'var(--pill-shadow)',
                 }}
               >
-                <RotateCcw className="h-4 w-4" />
-                <span>New Form</span>
+                {canFillAnother ? <RotateCcw className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+                <span>{canFillAnother ? 'New Form' : 'Done'}</span>
               </button>
             </div>
           )}

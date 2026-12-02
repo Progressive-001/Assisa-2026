@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef } from 'react';
 import { motion } from 'motion/react';
-import type { CameraTarget, PageLayout } from '../lib/camera';
+import { STAGE_BOTTOM_CLEAR, type CameraTarget, type PageLayout } from '../lib/camera';
+import { AREA_INK, TEXT_INK, fitInk, realFontMeasure } from '../lib/ink';
 import { isGovIdBox, maskedDigits } from '../lib/privateBox';
 import type { FormDefinition, FormField, FormValues } from '../types/form';
 import { BankFormPage } from './BankFormPage';
@@ -22,6 +23,13 @@ interface FormStageProps {
   /** A BVN or NIN box is shown masked (•••••••1234) unless the customer asked to see it for a moment. */
   revealedFieldIds?: string[];
   reducedMotion: boolean;
+  /** Reading back: only this page (0-based) is drawn, at the layout's readable size. */
+  onlyPage?: number | null;
+  /** Room kept above the page when it scrolls (the caption, and the page controls when shown). */
+  topInset?: number;
+  /** Room kept below the page when it scrolls: the controls' height (the Yes and Change stack is about
+   *  134 px), so the foot of the page can be scrolled fully into view above them. */
+  bottomInset?: number;
   isManualScroll?: boolean;
   onManualScroll?: (deltaX: number, deltaY: number) => void;
   onFieldTap: (field: FormField) => void;
@@ -138,12 +146,15 @@ export function FormStage({
   canTapAny = false,
   revealedFieldIds = [],
   reducedMotion,
+  onlyPage = null,
+  topInset = 76,
+  bottomInset = STAGE_BOTTOM_CLEAR,
   isManualScroll = false,
   onManualScroll,
   onFieldTap,
 }: FormStageProps) {
   const touchPointRef = useRef<{ x: number; y: number } | null>(null);
-  const pages = Array.from({ length: form.pageCount }, (_, i) => i);
+  const pages = Array.from({ length: form.pageCount }, (_, i) => i).filter((i) => onlyPage === null || i === onlyPage);
 
   const stageContent = (
     <div
@@ -293,27 +304,44 @@ export function FormStage({
                     </svg>
                   )}
 
-                  {field.type === 'text' && typeof rawVal === 'string' && rawVal.length > 0 && (
-                    <div
-                      key={animNonce}
-                      className={`font-hand pointer-events-none relative z-20 flex h-full w-full items-center overflow-hidden whitespace-nowrap px-2 text-[22px] leading-none text-[#1F3FB0] ${
-                        !reducedMotion && animNonce > 0 ? 'animate-handwrite' : ''
-                      }`}
-                    >
-                      {rawVal}
-                    </div>
-                  )}
+                  {field.type === 'text' && typeof rawVal === 'string' && rawVal.length > 0 && (() => {
+                    const ink = fitInk(rawVal, field.w, field.h, TEXT_INK, realFontMeasure());
+                    return (
+                      <div
+                        key={animNonce}
+                        data-ink-size={ink.fontSize}
+                        className={`font-hand pointer-events-none relative z-20 flex h-full w-full items-center overflow-hidden px-2 text-[#1F3FB0] ${
+                          !reducedMotion && animNonce > 0 ? 'animate-handwrite' : ''
+                        }`}
+                        style={{
+                          fontSize: ink.fontSize,
+                          lineHeight: ink.wrap ? TEXT_INK.lineHeight : 1,
+                          whiteSpace: ink.wrap ? 'normal' : 'nowrap',
+                          // One long word (an email) breaks at the box's edge instead of running past it.
+                          overflowWrap: 'anywhere',
+                          wordBreak: 'break-word',
+                        }}
+                      >
+                        {rawVal}
+                      </div>
+                    );
+                  })()}
 
-                  {field.type === 'textarea' && typeof rawVal === 'string' && rawVal.length > 0 && (
-                    <div
-                      key={animNonce}
-                      className={`font-hand pointer-events-none relative z-20 h-full w-full overflow-hidden px-2 py-1 text-[21px] leading-[1.32] text-[#1F3FB0] ${
-                        !reducedMotion && animNonce > 0 ? 'animate-handwrite' : ''
-                      }`}
-                    >
-                      {rawVal}
-                    </div>
-                  )}
+                  {field.type === 'textarea' && typeof rawVal === 'string' && rawVal.length > 0 && (() => {
+                    const ink = fitInk(rawVal, field.w, field.h, AREA_INK, realFontMeasure());
+                    return (
+                      <div
+                        key={animNonce}
+                        data-ink-size={ink.fontSize}
+                        className={`font-hand pointer-events-none relative z-20 h-full w-full overflow-hidden px-2 py-1 text-[#1F3FB0] ${
+                          !reducedMotion && animNonce > 0 ? 'animate-handwrite' : ''
+                        }`}
+                        style={{ fontSize: ink.fontSize, lineHeight: AREA_INK.lineHeight, overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+                      >
+                        {rawVal}
+                      </div>
+                    );
+                  })()}
 
                   {field.type === 'cells' && typeof rawVal === 'string' && rawVal.length > 0 && (
                     <div className="relative z-20 h-full w-full">
@@ -366,14 +394,19 @@ export function FormStage({
       <div
         data-testid="form-stage"
         data-stage-mode="scrollable"
+        data-stage-page={onlyPage === null ? undefined : onlyPage + 1}
+        data-stage-scale={camera.scale.toFixed(3)}
+        key={onlyPage === null ? 'all' : `page-${onlyPage}`}
         className="stage-scroll fixed inset-0 overflow-y-auto overflow-x-hidden"
       >
         <div
           className="relative mx-auto"
           style={{
             width: layout.worldWidth * camera.scale,
-            height: layout.worldHeight * camera.scale + 220,
-            paddingTop: 76,
+            // The room above (the caption and page controls), the page, and the room below (the controls).
+            height: topInset + layout.worldHeight * camera.scale + bottomInset,
+            boxSizing: 'border-box',
+            paddingTop: topInset,
           }}
         >
           <div

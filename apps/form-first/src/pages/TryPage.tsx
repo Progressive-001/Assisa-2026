@@ -3,11 +3,15 @@ import '../index.css';
 import { AssisaCursor } from '../components/AssisaCursor';
 import { FloatingControls } from '../components/FloatingControls';
 import { FormStage } from '../components/FormStage';
+import { ReviewPager } from '../components/ReviewPager';
 import { BANK_FORM_DEFINITION } from '../data/bankForm';
 import {
   clamp,
+  REVIEW_TOP_CLEAR,
+  STAGE_BOTTOM_CLEAR,
   computeCameraTarget,
   computePageLayout,
+  computeReviewLayout,
   getFieldCursorScreenPoint,
 } from '../lib/camera';
 import {
@@ -34,6 +38,8 @@ import {
   slotOf,
   speechPlan,
 } from '../lib/choreography';
+import { fieldScreenRect, cursorTagSpot, printedWordZones } from '../lib/cursorTag';
+import { TEXT_INK, fitInk, inkWidth, realFontMeasure } from '../lib/ink';
 import { REVEAL_S, boxName, isGovIdBox, maskedDigits, typeItCaption } from '../lib/privateBox';
 import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/handedForm';
 import { screenAnswer, type AnswerGuard } from '../lib/secrets';
@@ -114,6 +120,15 @@ export interface TryPageProps {
   /** Called once, when the customer says yes to the read-back: the boxes as they stand, which were
    *  corrected, and when. Never the conversation. Without it, the screen ends as it always did. */
   onConfirmed?: (result: ConfirmedForm) => void;
+  /** Called once for each form, when its first answer is written (never for a form that failed to open,
+   *  or one left before any answer). "New Form" after a finished form is a new form: it calls again at
+   *  its first answer. The kiosk counts a demo here. */
+  onFormStarted?: () => void;
+  /** Called when "New Form" starts another form after a finished one. */
+  onNewForm?: () => void;
+  /** After a finished form, "New Form" starts another. Set false when the kiosk has none to give: the
+   *  button then says "Done" and leaves. Default true. */
+  canFillAnother?: boolean;
   /** The last line once confirmed, for a kiosk that knows whether the form really went anywhere.
    *  With `onConfirmed` and no line, the screen claims nothing beyond "confirmed". */
   confirmedLine?: string;
@@ -129,7 +144,7 @@ export interface TryPageProps {
   privacyMode?: boolean;
 }
 
-export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false }: TryPageProps = {}) {
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false }: TryPageProps = {}) {
   const requestedFormId = useMemo(
     () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
     [selectedFormId]
@@ -182,6 +197,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const [focusNonce, setFocusNonce] = useState(0);
   const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
   const [isManualScroll, setIsManualScroll] = useState(false);
+  // "Is this correct?": the page being read (from 0), and whether both pages are shown small instead.
+  const [reviewPage, setReviewPage] = useState(0);
+  const [reviewWhole, setReviewWhole] = useState(false);
 
   const rootRef = useRef<HTMLElement | null>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -248,10 +266,38 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     setState((prev) => drainQueued(prev, form));
   }, [state.phase, state.queued, form]);
 
+  const isReadbackView =
+    state.phase === 'readback' ||
+    state.phase === 'choosing_correction' ||
+    state.phase === 'confirmed';
+  // At "Is this correct?" the page is read at a readable size, one at a time. The landing film (embedded
+  // or fitting the whole form) keeps its whole-form view.
+  const reviewing = isReadbackView && !embedded && !fitWholeForm;
+  // The read-back opens on page 1, whole-form off. After "Change" (a box tapped there), it opens again on
+  // the page of the box that was changed (set when the box was tapped).
+  const [seenPhase, setSeenPhase] = useState(state.phase);
+  const [returningToPage, setReturningToPage] = useState(false);
+  if (seenPhase !== state.phase) {
+    setSeenPhase(state.phase);
+    if (state.phase === 'readback') {
+      if (returningToPage) setReturningToPage(false);
+      else if (seenPhase !== 'choosing_correction') {
+        setReviewPage(0);
+        setReviewWhole(false);
+      }
+    }
+  }
+  const readablePage = reviewing && !reviewWhole;
+  const showPager = reviewing && form.pageCount > 1;
+  const shownReviewPage = Math.min(reviewPage, Math.max(0, form.pageCount - 1));
+
   // Layout & page-follow camera (only changes between acts/steps, never while typing/reading)
   const layout = useMemo(
-    () => computePageLayout(form, viewport.width, viewport.height),
-    [form, viewport.width, viewport.height]
+    () =>
+      readablePage
+        ? computeReviewLayout(form, viewport.width, shownReviewPage)
+        : computePageLayout(form, viewport.width, viewport.height),
+    [form, viewport.width, viewport.height, readablePage, shownReviewPage]
   );
 
   const activeField = useMemo(
@@ -267,11 +313,6 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       .map((id) => getFieldById(form, id))
       .filter((f): f is FormField => Boolean(f));
   }, [form, state.phase, state.stepIndex, activeField]);
-
-  const isReadbackView =
-    state.phase === 'readback' ||
-    state.phase === 'choosing_correction' ||
-    state.phase === 'confirmed';
 
   // Reset manual scroll offset when Assisa moves to a new field or phase
   useEffect(() => {
@@ -291,6 +332,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         isReadbackView,
         reducedMotion,
         fitWholeForm,
+        readablePage,
+        reviewBar: showPager,
+        embedded,
       }),
     [
       form,
@@ -302,6 +346,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       isReadbackView,
       reducedMotion,
       fitWholeForm,
+      readablePage,
+      showPager,
+      embedded,
     ]
   );
 
@@ -349,6 +396,33 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     if (!activeField || camera.scrollable || isReadbackView) return null;
     return getFieldCursorScreenPoint(activeField, layout, camera);
   }, [activeField, layout, camera, isReadbackView]);
+
+  // Where the "Assisa pilot" tag sits beside the pointer: inside the box, in its empty part to the right
+  // of the pointer, or below the box once it has writing; never over the label row or an option's words.
+  const cursorTag = useMemo(() => {
+    if (!cursorPosition || !activeField) return undefined;
+    const box = fieldScreenRect(activeField, layout, camera);
+    const written = state.values[activeField.id];
+    let writing = 0;
+    if (typeof written === 'string' && written.length > 0) {
+      if (activeField.type === 'text') {
+        const options = TEXT_INK;
+        const fit = fitInk(written, activeField.w, activeField.h, options, realFontMeasure());
+        writing = fit.wrap ? box.w : (inkWidth(written, fit.fontSize, options, realFontMeasure()) + 8) * camera.scale;
+      } else {
+        // A paragraph, cells and a signature fill their box's width as far as the tag is concerned.
+        writing = box.w;
+      }
+    }
+    return cursorTagSpot({
+      tip: cursorPosition,
+      box,
+      tick: activeField.type === 'tick',
+      inkWidth: writing,
+      avoid: printedWordZones(form.fields, activeField.page, layout, camera),
+      viewport,
+    });
+  }, [activeField, cursorPosition, layout, camera, form.fields, state.values, viewport]);
 
   const cursorVisible =
     !reducedMotion &&
@@ -468,6 +542,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const chainRef = useRef<Promise<void>>(Promise.resolve());
   // How the answers were really given, for the kiosk (never what was said).
   const howRef = useRef({ voice: false, text: false });
+  // How many answers were given (typed, said or tapped from a suggestion): a count, never the words.
+  const answersRef = useRef(0);
 
   const answerAt = useCallback(
     async (trimmed: string, at: ChoreographyState) => {
@@ -517,6 +593,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       }
       setRefusal(null);
       howRef.current[via] = true;
+      answersRef.current += 1;
       setVoiceError(null);
       setUploadError(null);
       window.getSelection()?.removeAllRanges();
@@ -549,9 +626,18 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     confirmedSent.current = true;
     // The language in use now, not only the one the visitor started in.
     const how: AnswerHow = howRef.current.voice && howRef.current.text ? 'both' : howRef.current.voice ? 'voice' : 'text';
-    const result = confirmedForm(state, form, language, how);
+    const result = confirmedForm(state, form, language, how, answersRef.current);
     if (result) onConfirmed(result);
   }, [state, form, language, onConfirmed]);
+
+  // One demo is one form started: the kiosk is told once, at the first answer written to the form.
+  const startedSent = useRef(false);
+  const anyAnswerWritten = Object.values(state.values).some((v) => v === true || (typeof v === 'string' && v.trim().length > 0));
+  useEffect(() => {
+    if (startedSent.current || !anyAnswerWritten) return;
+    startedSent.current = true;
+    onFormStarted?.();
+  }, [anyAnswerWritten, onFormStarted]);
 
   const handleFieldTap = useCallback(
     (field: FormField) => {
@@ -559,6 +645,12 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       setIsSpeaking(false);
       setUploadError(null);
       setRefusal(null);
+      // A box changed at the read-back: when it is done, the read-back is on that box's page.
+      const fromReadback = stateRef.current.phase === 'readback' || stateRef.current.phase === 'choosing_correction';
+      if (fromReadback && field.type !== 'tick') {
+        setReviewPage(field.page);
+        setReturningToPage(true);
+      }
       // Touching a box is giving an answer by touch: it counts with the typed ones.
       howRef.current.text = true;
       // A tick is toggled, not answered: what is typed stays, and focus is left where it is. Only a
@@ -704,63 +796,168 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     };
   }, [requestedFormId, initialHandedForm]);
 
+  // A finished form with no demo left to give cannot start another, whichever control asks: it is "Done".
+  const leaveWhenSpent = useCallback(() => {
+    if (stateRef.current.phase !== 'confirmed' || canFillAnother) return false;
+    if (!onExit) window.location.assign('/try');
+    else onExit();
+    return true;
+  }, [canFillAnother, onExit]);
+
   const handleUploadPdf = useCallback(async (file: File) => {
+    if (leaveWhenSpent()) return;
     try {
       setUploadError(null);
       // Keep the PDF.js bundle off the first form load; import it only when a visitor uploads a PDF.
       const { loadUploadedPdfForm } = await import('../lib/pdfFormLoader');
       const uploadedForm = await loadUploadedPdfForm(file);
+      // A new form after a finished one is counted at its first answer, and the ending clears.
+      const afterFinished = stateRef.current.phase === 'confirmed';
       setForm(uploadedForm);
       setRevealed(false);
       setState(createInitialChoreographyState(uploadedForm));
       setInputValue('');
+      if (afterFinished) {
+        startedSent.current = false;
+        onNewForm?.();
+      }
     } catch {
       setUploadError('Could not read that PDF file. Please try another PDF.');
     }
-  }, [setRevealed]);
+  }, [setRevealed, onNewForm, leaveWhenSpent]);
 
   const handleResetForm = useCallback(() => {
+    if (leaveWhenSpent()) return;
     stopSpeaking();
     setIsSpeaking(false);
     setUploadError(null);
     const resetTo = initialHandedForm ?? BANK_FORM_DEFINITION;
     setRevealed(false);
     setForm(resetTo);
+    setReviewPage(0);
+    setReviewWhole(false);
     setState(createInitialChoreographyState(resetTo));
     setInputValue('');
     howRef.current = { voice: false, text: false };
-  }, [initialHandedForm, setRevealed]);
+    answersRef.current = 0;
+    // "New Form" after a finished form is a new form, counted at its first answer. Starting over in the
+    // middle of one is the same form: it was counted already.
+    if (stateRef.current.phase === 'confirmed') {
+      startedSent.current = false;
+      onNewForm?.();
+    }
+  }, [initialHandedForm, setRevealed, onNewForm, leaveWhenSpent]);
 
-  return (
-    <main
-      ref={rootRef}
-      id="assisa-form-first"
-      data-theme={theme}
-      className={`relative h-screen w-screen overflow-hidden ${embedded ? 'form-first-embedded' : ''} ${reducedMotion ? 'reduced-motion' : ''}`}
-      style={{ backgroundColor: 'var(--desk)' }}
-      aria-label="Assisa guided bank form"
-    >
-      {/* Full-size form stage */}
-      <FormStage
-        form={form}
-        layout={layout}
-        camera={camera}
-        values={state.values}
-        animatedFieldIds={state.animatedFieldIds}
-        activeFieldId={state.activeFieldId}
-        activeSection={activeSection}
-        correctedFieldIds={state.correctedFieldIds}
-        choosingCorrection={state.phase === 'choosing_correction'}
-        canTapAny={canTapAnyBox(state.phase)}
-        revealedFieldIds={revealedFieldIds}
-        reducedMotion={reducedMotion}
-        isManualScroll={isManualScroll}
-        onManualScroll={handleManualScroll}
-        onFieldTap={handleFieldTap}
+  const stageEl = (
+    <FormStage
+      key="stage"
+      form={form}
+      layout={layout}
+      camera={camera}
+      values={state.values}
+      animatedFieldIds={state.animatedFieldIds}
+      activeFieldId={state.activeFieldId}
+      activeSection={activeSection}
+      correctedFieldIds={state.correctedFieldIds}
+      choosingCorrection={state.phase === 'choosing_correction'}
+      canTapAny={canTapAnyBox(state.phase)}
+      revealedFieldIds={revealedFieldIds}
+      reducedMotion={reducedMotion}
+      onlyPage={readablePage ? shownReviewPage : null}
+      topInset={showPager ? REVIEW_TOP_CLEAR : 76}
+      bottomInset={STAGE_BOTTOM_CLEAR}
+      isManualScroll={isManualScroll}
+      onManualScroll={handleManualScroll}
+      onFieldTap={handleFieldTap}
+    />
+  );
+
+  const pagerEl = showPager ? (
+      <ReviewPager
+        key="pager"
+        language={language}
+        page={shownReviewPage}
+        pageCount={form.pageCount}
+        whole={reviewWhole}
+        onPrevious={() => setReviewPage(Math.max(0, shownReviewPage - 1))}
+        onNext={() => setReviewPage(Math.min(form.pageCount - 1, shownReviewPage + 1))}
+        onToggleWhole={() => setReviewWhole((on) => !on)}
       />
+  ) : null;
 
-      {requestedFormId && requestedFormId !== 'bank' && (!handedFormSettled || handoffError) && (
+  const controlsEl = (
+    <FloatingControls
+      key="controls"
+      canFillAnother={canFillAnother}
+      phase={state.phase}
+      progressPercent={progressPercent}
+      caption={caption}
+      suggestion={suggestion}
+      suggestionLabel={privateNow && suggestion && /^[\d\s]{8,}$/.test(suggestion) ? maskedDigits(suggestion) : undefined}
+      inputMasked={inputMasked}
+      maskedName={boxName(inputBox ?? undefined, 'en')}
+      focusNonce={focusNonce}
+      voiceOn={voiceOn}
+      onToggleVoice={handleToggleVoice}
+      voiceNotice={
+        silent
+          ? null
+          : !voiceOn || voiceUnavailable
+            ? language === 'pcm'
+              ? 'Voice no dey now. Read am for the form.'
+              : 'Voice is off right now. Read along on the form.'
+            : null
+      }
+      privacyMode={privacyMode}
+      onGiveToStaff={privateNow ? () => {
+        stopSpeaking();
+        setIsSpeaking(false);
+        setInputValue('');
+        setState((prev) => giveToStaff(prev, form));
+      } : undefined}
+      reveal={hasGovIdValue && state.phase !== 'confirmed' ? { shown: revealNow, seconds: REVEAL_S, onToggle: () => setRevealed((on) => !on) } : undefined}
+      language={language}
+      theme={theme}
+      isListening={isListening}
+      isSpeaking={isSpeaking}
+      isUnderstanding={isUnderstanding}
+      voiceError={voiceError}
+      isUploadedPdf={form.kind === 'uploaded-pdf'}
+      inputValue={typed}
+      onInputChange={setInputValue}
+      onSubmitInput={handleSubmitText}
+      onTapSuggestion={handleSubmitText}
+      onToggleMic={handleToggleMic}
+      onReadToMe={handleReadToMe}
+      onConfirmYes={() => setState((prev) => confirmReadback(prev, new Date().toISOString(), form))}
+      onTapChange={() => setState((prev) => enterChoosingCorrection(prev))}
+      onCancelChoosing={() =>
+        setState((prev) => ({
+          ...prev,
+          phase: 'readback',
+          lastErrorKey: null,
+        }))
+      }
+      onToggleLanguage={() => setLanguage((l) => (l === 'en' ? 'pcm' : 'en'))}
+      onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+      onUploadPdf={handleUploadPdf}
+      onResetForm={handleResetForm}
+      onExit={() => {
+        recognitionRef.current?.stop();
+        stopSpeaking();
+        setIsListening(false);
+        setIsSpeaking(false);
+        if (!onExit) return false;
+        onExit();
+        return true;
+      }}
+    />
+  );
+
+  const handoffEl =
+    requestedFormId && requestedFormId !== 'bank' && (!handedFormSettled || handoffError) ? (
         <section
+          key="handoff"
           className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 px-6 text-center"
           style={{ backgroundColor: 'var(--desk)', color: 'var(--ui-text)' }}
           role={handoffError ? 'alert' : 'status'}
@@ -775,84 +972,35 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
             </a>
           )}
         </section>
-      )}
+    ) : null;
 
-      {/* Screen-space Assisa collaborator cursor (always 22px tall at any zoom, hidden in reduced motion) */}
-      <AssisaCursor
-        position={cursorPosition}
-        visible={cursorVisible}
-        reducedMotion={reducedMotion}
-        clickNonce={clickNonce}
-        isWriting={Boolean(state.writingFieldId)}
-        centerInSmallBox={activeField?.type === 'tick'}
-        immediate={isManualScroll}
-      />
+  const cursorEl = (
+    <AssisaCursor
+      key="cursor"
+      position={cursorPosition}
+      visible={cursorVisible}
+      reducedMotion={reducedMotion}
+      clickNonce={clickNonce}
+      isWriting={Boolean(state.writingFieldId)}
+      centerInSmallBox={activeField?.type === 'tick'}
+      immediate={isManualScroll}
+      tag={cursorTag}
+    />
+  );
 
-      {/* Floating top caption & bottom controls (no opaque panel) */}
-      <FloatingControls
-        phase={state.phase}
-        progressPercent={progressPercent}
-        caption={caption}
-        suggestion={suggestion}
-        suggestionLabel={privateNow && suggestion && /^[\d\s]{8,}$/.test(suggestion) ? maskedDigits(suggestion) : undefined}
-        inputMasked={inputMasked}
-        maskedName={boxName(inputBox ?? undefined, 'en')}
-        focusNonce={focusNonce}
-        voiceOn={voiceOn}
-        onToggleVoice={handleToggleVoice}
-        voiceNotice={
-          silent
-            ? null
-            : !voiceOn || voiceUnavailable
-              ? language === 'pcm'
-                ? 'Voice no dey now. Read am for the form.'
-                : 'Voice is off right now. Read along on the form.'
-              : null
-        }
-        privacyMode={privacyMode}
-        onGiveToStaff={privateNow ? () => {
-          stopSpeaking();
-          setIsSpeaking(false);
-          setInputValue('');
-          setState((prev) => giveToStaff(prev, form));
-        } : undefined}
-        reveal={hasGovIdValue && state.phase !== 'confirmed' ? { shown: revealNow, seconds: REVEAL_S, onToggle: () => setRevealed((on) => !on) } : undefined}
-        language={language}
-        theme={theme}
-        isListening={isListening}
-        isSpeaking={isSpeaking}
-        isUnderstanding={isUnderstanding}
-        voiceError={voiceError}
-        isUploadedPdf={form.kind === 'uploaded-pdf'}
-        inputValue={typed}
-        onInputChange={setInputValue}
-        onSubmitInput={handleSubmitText}
-        onTapSuggestion={handleSubmitText}
-        onToggleMic={handleToggleMic}
-        onReadToMe={handleReadToMe}
-        onConfirmYes={() => setState((prev) => confirmReadback(prev, new Date().toISOString(), form))}
-        onTapChange={() => setState((prev) => enterChoosingCorrection(prev))}
-        onCancelChoosing={() =>
-          setState((prev) => ({
-            ...prev,
-            phase: 'readback',
-            lastErrorKey: null,
-          }))
-        }
-        onToggleLanguage={() => setLanguage((l) => (l === 'en' ? 'pcm' : 'en'))}
-        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-        onUploadPdf={handleUploadPdf}
-        onResetForm={handleResetForm}
-        onExit={() => {
-          recognitionRef.current?.stop();
-          stopSpeaking();
-          setIsListening(false);
-          setIsSpeaking(false);
-          if (!onExit) return false;
-          onExit();
-          return true;
-        }}
-      />
+  return (
+    <main
+      ref={rootRef}
+      id="assisa-form-first"
+      data-theme={theme}
+      className={`relative h-screen w-screen overflow-hidden ${embedded ? 'form-first-embedded' : ''} ${reducedMotion ? 'reduced-motion' : ''}`}
+      style={{ backgroundColor: 'var(--desk)' }}
+      aria-label="Assisa guided bank form"
+    >
+      {/* In the read-back, the page controls and Yes/Change come first in the tab order, then the boxes. */}
+      {reviewing
+        ? [pagerEl, controlsEl, stageEl, handoffEl, cursorEl]
+        : [stageEl, handoffEl, cursorEl, pagerEl, controlsEl]}
     </main>
   );
 }

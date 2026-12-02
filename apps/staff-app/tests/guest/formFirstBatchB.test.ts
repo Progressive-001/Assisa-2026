@@ -296,6 +296,6 @@ describe('choosing a situation is a question on its own', () => {
     expect(kiosk).toMatch(/\{formBeside && \(\s*<aside className="kb-form"/)
     expect(css).toMatch(/\.kb-body\.is-picking \.kb-col \{\s*justify-content: center;\s*\}/)
     // Tapping a situation hands over to the form screen.
-    expect(kiosk).toContain('if (demo) return handOver(WORKFLOW.id, complaintHandover(_s))')
+    expect(kiosk).toContain("if (demo) return handOver(WORKFLOW.id, complaintHandover(_s), _s ? _s.title : 'Own words')")
   })
 })

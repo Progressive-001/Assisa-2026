@@ -354,7 +354,8 @@ export function confirmedForm(
   state: ChoreographyState,
   form: FormDefinition,
   language: Language = 'en',
-  how: AnswerHow = 'text'
+  how: AnswerHow = 'text',
+  answers = 0
 ): ConfirmedForm | null {
   if (state.phase !== 'confirmed') return null;
   const values: ConfirmedForm['values'] = {};
@@ -370,6 +371,7 @@ export function confirmedForm(
     correctedFieldIds: state.correctedFieldIds.filter((id) => id in values),
     forStaffFieldIds: [...state.forStaffFieldIds],
     how,
+    answers,
     confirmedAt: state.confirmedAt ?? new Date().toISOString(),
   };
 }

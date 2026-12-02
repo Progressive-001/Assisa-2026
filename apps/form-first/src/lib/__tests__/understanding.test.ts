@@ -222,7 +222,7 @@ describe('what the screen reports when the customer confirms', () => {
     state = await say(state, '6 june 1990');
     expect(state.phase).toBe('readback');
     state = confirmReadback(state, '2026-12-02T09:30:00.000Z', form);
-    const result = confirmedForm(state, form, 'pcm');
+    const result = confirmedForm(state, form, 'pcm', 'text', 6);
     expect(result).toEqual({
       formId: 'mini',
       language: 'pcm',
@@ -236,6 +236,7 @@ describe('what the screen reports when the customer confirms', () => {
       },
       correctedFieldIds: ['dateOfBirth'],
       how: 'text',
+      answers: 6,
       confirmedAt: '2026-12-02T09:30:00.000Z',
     });
     // No conversation: none of the sentences that were said is there (an address is a box's own words).
@@ -243,7 +244,7 @@ describe('what the screen reports when the customer confirms', () => {
     expect(text).not.toContain('birthday');
     expect(text).not.toContain('I lose');
     expect(text).not.toContain('my number is');
-    expect(Object.keys(result ?? {}).sort()).toEqual(['confirmedAt', 'correctedFieldIds', 'forStaffFieldIds', 'formId', 'how', 'language', 'values']);
+    expect(Object.keys(result ?? {}).sort()).toEqual(['answers', 'confirmedAt', 'correctedFieldIds', 'forStaffFieldIds', 'formId', 'how', 'language', 'values']);
   });
 
   it('is nothing before the customer says yes', async () => {
