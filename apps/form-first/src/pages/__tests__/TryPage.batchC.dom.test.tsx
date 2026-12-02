@@ -2,6 +2,7 @@
 // Batch C1, drawn for real (jsdom): a BVN or NIN never appears in the page, however it is typed, pasted,
 // selected, left or typed ahead; Assisa's voice can be turned off; the notices are calm; a spoken answer
 // is held, not dropped; no suggestion line without a suggestion; and with no props it is the screen it was.
+import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -320,6 +321,30 @@ describe('a BVN is never in the page, however it is given', () => {
     // 55 224 8 1905 -> 11 digits: 5522481905 and one more: it ends in the typed digits, once each.
     expect(box('bvn').slice(-4)).toBe('9053');
   });
+
+  it('during a composition the digits are never in the box, its attribute or the markup, at any step', async () => {
+    const user = typist();
+    open();
+    await wait(100);
+    await toBvn(user);
+    const input = typingBox();
+    await user.click(input);
+    fireEvent.compositionStart(input);
+    const steps = ['2', '22', '224', '2248', '22481', '224819', '2248190', '22481905'];
+    for (const text of steps) {
+      fireEvent(input, new InputEvent('beforeinput', { inputType: 'insertCompositionText', data: text, isComposing: true, bubbles: true }));
+      fireEvent.compositionUpdate(input, { data: text });
+      expectNoBvn(`update ${text}`, '22481905');
+      fireEvent.change(input, { target: { value: text } });
+      expectNoBvn(`change ${text}`, '22481905');
+      expect(/\d/.test(input.value), `value at ${text}`).toBe(false);
+      expect(/\d/.test(input.getAttribute('value') ?? ''), `attribute at ${text}`).toBe(false);
+    }
+    fireEvent.compositionEnd(input, { data: '22481905' });
+    expect(count()).toBe('8 of 11 digits entered');
+    expect(input.value).toBe('•'.repeat(8));
+    expectNoBvn('after the composition', '22481905');
+  });
 });
 
 describe('Assisa’s voice can be turned off', () => {
@@ -368,6 +393,25 @@ describe('Assisa’s voice can be turned off', () => {
   });
 });
 
+describe('"Read it to me" while the voice is off', () => {
+  it('turns the voice on and the question is spoken once, not twice', async () => {
+    const user = typist();
+    const Muted = () => {
+      const [on, setOn] = React.useState(false);
+      return <TryPage formId="practice" initialForm={PRACTICE_WIRE} localOnly understand={practiceReader} voiceOn={on} onVoiceOnChange={setOn} />;
+    };
+    render(<Muted />);
+    await wait(300);
+    expect(tts()).toHaveLength(0);
+    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText('Read it to me'));
+    await wait(500);
+    expect(tts()).toHaveLength(1);
+    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    expect(screen.getByTestId('voice-toggle').getAttribute('title')).toBe('Turn Assisa’s voice off');
+  });
+});
+
 describe('the notices are calm', () => {
   it('a voice service that does not answer is one grey line, not an alarm, and the reason goes to the console', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
@@ -390,7 +434,7 @@ describe('the notices are calm', () => {
     const { unmount } = open();
     await wait(100);
     await user.click(screen.getByLabelText('Form details and Read it to me'));
-    expect(screen.getByTestId('privacy-note').textContent).toBe('Your voice is sent to OpenAI to be understood; nothing is kept.');
+    expect(screen.getByTestId('privacy-note').textContent).toBe('Your voice is sent to OpenAI to be understood. Only the form’s answers are kept, never the conversation.');
     expect(document.body.textContent).not.toContain('Bank Privacy Mode');
     unmount();
     open({ privacyMode: true });
@@ -429,6 +473,73 @@ describe('a spoken answer that arrives while another is being understood', () =>
     release?.();
     await wait(6000);
     expect(box('dateOfBirth')).toBe('05/06/1990');
+  });
+});
+
+describe('a spoken answer belongs to the question on the screen when it comes', () => {
+  it('mic on at the first question, the first typed, then spoken: it goes to the second, not the first', async () => {
+    const user = typist();
+    open();
+    await wait(100);
+    await user.click(screen.getByLabelText('Talk to Assisa'));
+    expect(listening).toHaveLength(1);
+    await answer(user, '5 june 1990');
+    expect(box('dateOfBirth')).toBe('05/06/1990');
+    await act(async () => {
+      listening[0].onTranscript('8 june 1990');
+    });
+    await wait(4000);
+    // The first box is not written over: the spoken date is for the second question.
+    expect(box('dateOfBirth')).toBe('05/06/1990');
+    expect(box('txnDate')).toBe('08/06/1990');
+  });
+});
+
+describe('a refused recording still counts as given by voice', () => {
+  const finish = async (user: ReturnType<typeof typist>) => {
+    await toBvn(user);
+    await user.click(screen.getByTestId('give-to-staff'));
+    await wait(500);
+    await answer(user, 'I am a woman');
+    await answer(user, 'SMS and card please');
+    await user.click(screen.getByTestId('readback-yes-btn'));
+    await wait(300);
+  };
+
+  it('a spoken PIN is refused, and the rest typed is "both"', async () => {
+    const done = vi.fn<(r: ConfirmedForm) => void>();
+    const user = typist();
+    open({ onConfirmed: done });
+    await wait(100);
+    await user.click(screen.getByLabelText('Talk to Assisa'));
+    await act(async () => {
+      listening[0].onTranscript('my pin na 4821');
+    });
+    await wait(300);
+    expect(box('dateOfBirth')).toBe('');
+    await answer(user, '5 june 1990');
+    await finish(user);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done.mock.calls[0][0].how).toBe('both');
+  });
+
+  it('starting over forgets it: the next form is "text"', async () => {
+    const done = vi.fn<(r: ConfirmedForm) => void>();
+    const user = typist();
+    open({ onConfirmed: done });
+    await wait(100);
+    await user.click(screen.getByLabelText('Talk to Assisa'));
+    await act(async () => {
+      listening[0].onTranscript('5 june 1990');
+    });
+    await wait(300);
+    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText(/Start over|Return to bank form/));
+    await wait(500);
+    await answer(user, '5 june 1990');
+    await finish(user);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done.mock.calls[0][0].how).toBe('text');
   });
 });
 

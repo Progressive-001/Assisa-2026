@@ -520,9 +520,11 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       setVoiceError(null);
       setUploadError(null);
       window.getSelection()?.removeAllRanges();
-      // Held behind the answer in flight, if there is one, with the question as it is on the screen now.
+      // Held behind the answer in flight, if there is one. A spoken answer comes from a callback made when
+      // the microphone was switched on, so it is tied to the question on the screen now, never the one
+      // it had then. A typed or tapped one is tied to the screen it was given on, unless it is held.
       const held = understandingRef.current > 0;
-      const at = held ? stateRef.current : state;
+      const at = held || via === 'voice' ? stateRef.current : state;
       understandingRef.current += 1;
       setIsUnderstanding(true);
       const turn = (held ? chainRef.current.then(() => answerAt(trimmed, at)) : answerAt(trimmed, at)).then(() => {
@@ -601,6 +603,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     recognitionRef.current = startVoiceCapture({
       expect,
       onTranscript: (transcript) => {
+        // A recording was sent: the answer was given by voice, even if it is refused or not understood.
+        howRef.current.voice = true;
         window.getSelection()?.removeAllRanges();
         void handleSubmitText(transcript, 'voice');
       },
@@ -622,6 +626,10 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     if (!voiceOn) {
       setLocalVoiceOn(true);
       onVoiceOnChange?.(true);
+      // On a question the voice effect speaks it once the voice is on: asking here too would be a
+      // second request, the first one cancelled.
+      const questionPhase = state.phase === 'asking' || state.phase === 'correcting';
+      if (!silent && handedFormSettled && questionPhase && !uploadError && speech.text.trim()) return;
     }
 
     const speechText =
@@ -644,7 +652,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         setVoiceUnavailable(true);
       }
     );
-  }, [isSpeaking, state, form, language, speech.cloud, voiceOn, onVoiceOnChange]);
+  }, [isSpeaking, state, form, language, speech.cloud, speech.text, voiceOn, onVoiceOnChange, silent, handedFormSettled, uploadError]);
 
   // Turn Assisa's voice off or on. Off, what she was saying stops at once; she goes on listening.
   const handleToggleVoice = useCallback(() => {
@@ -720,6 +728,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     setForm(resetTo);
     setState(createInitialChoreographyState(resetTo));
     setInputValue('');
+    howRef.current = { voice: false, text: false };
   }, [initialHandedForm, setRevealed]);
 
   return (

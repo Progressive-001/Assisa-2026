@@ -109,7 +109,7 @@ Paths are from the repository root. S = `apps/staff-app`, F = `apps/form-first`.
 | --- | --- | --- |
 | Handover, the forms, suggestions | `S/tests/guest/formFirst.test.ts`, `formFirstForm.test.ts`, `complaintHandover.test.ts`, `formFirstBatchB.test.ts` | `cd apps/staff-app && npx vitest run tests/guest` |
 | Reading answers, names | `S/tests/guest/formFirstUnderstand.test.ts`, `formFirstRound2.test.ts`, `formFirstRound3.test.ts`; `S/tests/assistant/names.test.ts`, `real-names.test.ts` | `cd apps/staff-app && npx vitest run tests/guest tests/assistant` |
-| Guard | `S/tests/guest/formFirstGuard.test.ts`, `F/src/lib/__tests__/secrets.test.ts` | `npx vitest run tests/guest/formFirstGuard.test.ts` |
+| Guard | `S/tests/guest/formFirstGuard.test.ts`; form-first: `F/src/lib/__tests__/secrets.test.ts` | `cd apps/staff-app && npx vitest run tests/guest/formFirstGuard.test.ts`; `cd apps/form-first && npx vitest run src/lib/__tests__/secrets.test.ts` |
 | Ending, staff side | `S/tests/guest/formFirstEnd.test.ts`, `formFirstScreens.test.ts` | `cd apps/staff-app && npx vitest run tests/guest/formFirstEnd.test.ts tests/guest/formFirstScreens.test.ts` |
 | Feedback | `S/tests/server/feedback.test.ts` | `cd apps/staff-app && npx vitest run tests/server/feedback.test.ts` |
 | Choreography, understanding, BVN digits, cursor tag | `F/src/lib/__tests__/*.test.ts` | `cd apps/form-first && npx vitest run src/lib` |

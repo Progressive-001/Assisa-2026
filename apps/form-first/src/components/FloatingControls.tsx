@@ -236,8 +236,9 @@ export function FloatingControls({
   };
   // An Android keyboard composes the digits it is typing: every step arrives as a longer text of the
   // same word ("2", "22", "224"), and none can be stopped. Nothing is counted until the composition
-  // ends; the final digits are then put in once, where the selection was when it began.
-  const composeRef = useRef<{ from: string; start: number; end: number } | null>(null);
+  // ends; the final digits are then put in once, where the selection was when it began. At every step
+  // the digits are taken out of the box at once (kept in a ref, never in the page) and bullets put back.
+  const composeRef = useRef<{ from: string; start: number; end: number; latest: string } | null>(null);
   const [composingText, setComposingText] = useState<string | null>(null);
   useEffect(() => {
     const input = inputRef.current;
@@ -262,8 +263,17 @@ export function FloatingControls({
     return () => {
       input.removeEventListener('beforeinput', onBefore);
       composeRef.current = null;
+      setComposingText(null);
     };
   }, [inputMasked, applyDigits]);
+  // One step of a composition: remember the digits, show only bullets, now and in the page.
+  const scrubStep = (input: HTMLInputElement, text: string) => {
+    if (!composeRef.current) return;
+    composeRef.current.latest = text.replace(/•/g, '').replace(/\D/g, '');
+    const bullets = '•'.repeat(input.value.length);
+    input.value = bullets;
+    setComposingText(bullets);
+  };
   const shownValue = inputMasked ? (composingText ?? '•'.repeat(inputValue.length)) : inputValue;
 
   const listeningLabel = isSpeaking
@@ -422,8 +432,8 @@ export function FloatingControls({
                   {privacyMode
                     ? 'Bank Privacy Mode'
                     : language === 'pcm'
-                      ? 'Dem send your voice go OpenAI make e understand am; dem no keep anything.'
-                      : 'Your voice is sent to OpenAI to be understood; nothing is kept.'}
+                      ? 'Dem send your voice go OpenAI make e understand am. Dem keep only the form answers, dem no keep the talk.'
+                      : 'Your voice is sent to OpenAI to be understood. Only the form’s answers are kept, never the conversation.'}
                 </span>
                 <button
                   type="button"
@@ -759,7 +769,7 @@ export function FloatingControls({
                     }
                     // A composition is settled when it ends: until then the box shows what the keyboard put.
                     if (composeRef.current) {
-                      setComposingText(e.target.value);
+                      scrubStep(e.target, e.target.value);
                       return;
                     }
                     // Where beforeinput is not available (an autofill, an old browser): keep the digits
@@ -773,8 +783,11 @@ export function FloatingControls({
                   onCompositionStart={(e) => {
                     if (!inputMasked) return;
                     const [start, end] = selectionOf(e.currentTarget);
-                    composeRef.current = { from: digitsRef.current, start, end };
-                    setComposingText(e.currentTarget.value);
+                    composeRef.current = { from: digitsRef.current, start, end, latest: '' };
+                    scrubStep(e.currentTarget, '');
+                  }}
+                  onCompositionUpdate={(e) => {
+                    if (inputMasked) scrubStep(e.currentTarget, e.data ?? e.currentTarget.value);
                   }}
                   onCompositionEnd={(e) => {
                     const base = composeRef.current;
@@ -782,7 +795,7 @@ export function FloatingControls({
                     setComposingText(null);
                     if (!inputMasked || !base) return;
                     // Only the final text of the composition counts: never each step on the way.
-                    const finalText = e.data ?? e.currentTarget.value.replace(/•/g, '');
+                    const finalText = e.data ?? base.latest;
                     applyDigits(spliceDigits(base.from, base.start, base.end, finalText, MASKED_LENGTH));
                     // Whatever the keyboard left in the box is bullets again at once.
                     e.currentTarget.value = '•'.repeat(digitsRef.current.length);
