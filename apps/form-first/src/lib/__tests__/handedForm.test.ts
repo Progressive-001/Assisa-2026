@@ -85,7 +85,7 @@ describe('fromHandedForm answer parser', () => {
     ]);
   });
 
-  it('maps a yes to the first radio option', () => {
+  it('ticks nothing for a plain yes to a question that has no Yes box', () => {
     const form = hand({
       kind: 'choice', multi: false,
       options: [
@@ -93,9 +93,21 @@ describe('fromHandedForm answer parser', () => {
         { label: 'Mastercard', fieldId: 'card:Mastercard' },
       ],
     });
+    // "Visa or Mastercard?" is not answered by "yes": Assisa never picks for the customer.
+    expect(form.steps[0].parseAnswer('Yes', {})).toEqual([]);
+  });
+
+  it('ticks the Yes box for a plain yes to a yes or no question', () => {
+    const form = hand({
+      kind: 'choice', multi: false,
+      options: [
+        { label: 'No', fieldId: 'card:Visa' },
+        { label: 'Yes', fieldId: 'card:Mastercard' },
+      ],
+    });
     expect(form.steps[0].parseAnswer('Yes', {})).toEqual([
-      ['card:Visa', true],
-      ['card:Mastercard', false],
+      ['card:Visa', false],
+      ['card:Mastercard', true],
     ]);
   });
 

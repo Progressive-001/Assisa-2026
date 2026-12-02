@@ -48,6 +48,10 @@ export type ScreenField = {
   tickMode?: 'single' | 'multi'
   tickOptionLabel?: string
   sensitive?: boolean
+  /** The form says this detail must be filled in. */
+  required?: boolean
+  /** For a tick box: the name of the whole detail it belongs to ("Gender"), not just its option. */
+  groupLabel?: string
   placeholderSuggestion?: string
 }
 
@@ -61,6 +65,8 @@ export type ScreenStep = {
   fieldIds: string[]
   primaryFieldId: string
   sensitive?: boolean
+  /** The detail's own name as printed ("Date of birth"), for the line that offers to carry on. */
+  label?: string
   /** What the answer is written as. The screen turns this into the step's own parser
    *  (`parseAnswer`), which is the one part of a step that cannot travel as JSON. For a choice, each
    *  option's own tick box, so the answer ticks the square the option is printed beside. */
@@ -156,7 +162,17 @@ const pageOf = (place: Place | undefined, pageCount: number) =>
 export interface FormFirstDefinitionOptions {
   /** Include the customer's name question when no kiosk conversation has already greeted them. */
   includeCustomerName?: boolean
+  /** Ask the name in the parts the form prints (surname, first name, other names), each written in its
+   *  own box, instead of as one full name. Only for a name whose parts the reading found. */
+  nameInParts?: boolean
 }
+
+/** The parts of a name as a form prints them, and how each is asked. Other names may be left empty. */
+const NAME_PARTS = {
+  surname: { label: 'Surname', en: 'What is your surname?', pcm: 'Wetin be your surname?', suggestion: 'Okafor', required: true },
+  first: { label: 'First name', en: 'What is your first name?', pcm: 'Wetin be your first name?', suggestion: 'Adaeze', required: true },
+  other: { label: 'Other names', en: 'Do you have other names? It’s fine to skip this one.', pcm: 'You get other names? If you no get, no wahala.', suggestion: 'Chidinma', required: false },
+} as const
 
 export function formFirstDefinition(
   form: Workflow,
@@ -177,6 +193,39 @@ export function formFirstDefinition(
     .filter((f) => f.route !== 'staff-only' && (options.includeCustomerName || f.key !== 'customerName'))
     .forEach((f, i) => {
       const place = f.place
+      // The name printed in parts (surname, first name, other names): each part is asked, in the order
+      // the form prints them, and written in its own box. One question for all three would leave the
+      // form's first boxes unasked.
+      if (f.key === 'customerName' && options.nameInParts && place?.parts && place.parts.length > 1) {
+        for (const { part, box: partBox } of place.parts) {
+          const words = NAME_PARTS[part]
+          const partId = `${f.key}:${part}`
+          fields.push({
+            id: partId,
+            type: 'text',
+            page: pageOf(place, pageCount),
+            ...at(partBox, pageW, pageH),
+            section: i,
+            label: words.label,
+            labelPidgin: words.label,
+            required: words.required,
+            placeholderSuggestion: words.en,
+          })
+          steps.push({
+            id: `${partId}-step`,
+            section: i,
+            promptEn: words.en,
+            promptPidgin: words.pcm,
+            suggestionEn: words.suggestion,
+            suggestionPidgin: words.suggestion,
+            fieldIds: [partId],
+            primaryFieldId: partId,
+            label: words.label,
+            answer: { kind: 'text' },
+          })
+        }
+        return
+      }
       const page = pageOf(place, pageCount)
       const type = typeOf(f, place)
       const sensitive = f.spoken === 'omit' || f.shown === 'masked'
@@ -206,6 +255,8 @@ export function formFirstDefinition(
             tickMode: f.kind === 'choice' ? 'single' : 'multi',
             tickOptionLabel: option,
             sensitive,
+            required: f.required,
+            groupLabel: f.label,
             placeholderSuggestion: f.question,
           })
         })
@@ -223,6 +274,7 @@ export function formFirstDefinition(
           cellFormat: cellFormatOf(f),
           cellCount: Math.max(1, Math.min(24, place.cells.length)),
           sensitive,
+          required: f.required,
           placeholderSuggestion: f.question,
         })
       } else {
@@ -235,6 +287,7 @@ export function formFirstDefinition(
           label: f.label,
           labelPidgin: f.pcm?.question,
           sensitive,
+          required: f.required,
           placeholderSuggestion: f.question,
         })
       }
@@ -249,6 +302,7 @@ export function formFirstDefinition(
         fieldIds: tickFieldIds.length ? tickFieldIds : [id],
         primaryFieldId: tickOptions.length ? `${id}:${tickOptions[0]}` : id,
         sensitive: f.spoken === 'omit',
+        label: f.label,
         // A detail with tick boxes is answered by ticking them — one for a choice (a radio group),
         // any number for a group the form says "tick all that apply" (read as a text answer with
         // boxes, so "debit card and SMS alerts" ticks two). Only a detail with no boxes is written.

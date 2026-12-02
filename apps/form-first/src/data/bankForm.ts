@@ -673,12 +673,14 @@ function parseDateToDigits(raw: string): string {
 }
 
 function parseAccountType(raw: string): Act[] {
+  // Only the account the customer named: a word that names none ticks nothing.
   const lower = raw.toLowerCase();
-  let chosen = 'acct_savings';
-  if (lower.includes('current')) chosen = 'acct_current';
+  let chosen: string | null = null;
+  if (lower.includes('saving')) chosen = 'acct_savings';
+  else if (lower.includes('current')) chosen = 'acct_current';
   else if (lower.includes('dom') || lower.includes('usd') || lower.includes('dollar')) chosen = 'acct_domiciliary';
   else if (lower.includes('student') || lower.includes('youth')) chosen = 'acct_student';
-  return [[chosen, true]];
+  return chosen ? [[chosen, true]] : [];
 }
 
 function parseFullName(raw: string): Act[] {
@@ -704,9 +706,8 @@ function parseFullName(raw: string): Act[] {
   if (titleMap[firstLower]) {
     acts.push([titleMap[firstLower], true]);
     startIdx = 1;
-  } else {
-    acts.push(['title_mrs', true]);
   }
+  // No title said: none is ticked. The customer chooses their own.
 
   const nameParts = tokens.slice(startIdx);
   if (nameParts.length >= 3) {
@@ -720,7 +721,6 @@ function parseFullName(raw: string): Act[] {
   } else if (nameParts.length === 2) {
     acts.push(['surname', nameParts[1]]);
     acts.push(['first_name', nameParts[0]]);
-    acts.push(['other_names', '—']);
   } else if (nameParts.length === 1) {
     acts.push(['surname', nameParts[0]]);
     acts.push(['first_name', nameParts[0]]);
@@ -731,11 +731,12 @@ function parseFullName(raw: string): Act[] {
 
 function parseIdType(raw: string): Act[] {
   const lower = raw.toLowerCase();
-  let chosen = 'id_nin';
-  if (lower.includes('passport')) chosen = 'id_passport';
+  let chosen: string | null = null;
+  if (/\bnin\b|national/.test(lower)) chosen = 'id_nin';
+  else if (lower.includes('passport')) chosen = 'id_passport';
   else if (lower.includes('driver') || lower.includes('licence') || lower.includes('license')) chosen = 'id_drivers';
   else if (lower.includes('voter')) chosen = 'id_voters';
-  return [[chosen, true]];
+  return chosen ? [[chosen, true]] : [];
 }
 
 function parseIdNumber(raw: string): Act[] {
@@ -763,7 +764,7 @@ function parseEmail(raw: string): Act[] {
 
 function parseIncomeBand(raw: string): Act[] {
   const lower = raw.toLowerCase();
-  let incomeField = 'inc_high';
+  let incomeField: string | null = null;
   if (lower.includes('under') || lower.includes('below') || lower.includes('100k')) {
     incomeField = 'inc_low';
   } else if (lower.includes('150') && lower.includes('500') && !lower.includes('1.5')) {
@@ -773,12 +774,12 @@ function parseIncomeBand(raw: string): Act[] {
   } else if (lower.includes('500') || lower.includes('1.5')) {
     incomeField = 'inc_high';
   }
-  return [[incomeField, true]];
+  return incomeField ? [[incomeField, true]] : [];
 }
 
 function parseOpeningDeposit(raw: string): Act[] {
-  const digits = raw.replace(/[^\d]/g, '').slice(0, 8) || '50000';
-  return [['opening_deposit', digits]];
+  const digits = raw.replace(/[^\d]/g, '').slice(0, 8);
+  return digits ? [['opening_deposit', digits]] : [];
 }
 
 function parseServices(raw: string): Act[] {
@@ -798,9 +799,6 @@ function parseServices(raw: string): Act[] {
   }
   if (lower.includes('ussd') || lower.includes('822')) {
     acts.push(['svc_ussd', true]);
-  }
-  if (acts.length === 0) {
-    acts.push(['svc_debit', true], ['svc_mobile', true], ['svc_sms', true]);
   }
   return acts;
 }
@@ -849,7 +847,10 @@ export const BANK_FORM_STEPS: FormStep[] = [
     fieldIds: ['bvn'],
     primaryFieldId: 'bvn',
     sensitive: true,
-    parseAnswer: (raw) => [['bvn', raw.replace(/\D/g, '').slice(0, 11) || '22481905317']],
+    parseAnswer: (raw) => {
+      const digits = raw.replace(/\D/g, '').slice(0, 11);
+      return digits ? [['bvn', digits]] : [];
+    },
   },
   {
     id: 'step_id_type',
