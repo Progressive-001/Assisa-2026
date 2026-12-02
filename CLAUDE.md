@@ -18,9 +18,15 @@ npm workspaces; React 19, TypeScript, Vite, Vitest. Hosted on Vercel from `main`
 
 ## How work is split between models
 
-1. **Plan with Opus**, the strongest model: read what is needed, decide the approach, and write short steps with the files and the checks for each.
-2. **Build with a lower model**: Sonnet for code, Haiku for mechanical work (renames, moves, formatting). Hand it the plan as one focused agent (`model: "sonnet"` or `"haiku"`), one agent at a time.
-3. **Verify with Opus** before anything reaches the owner: read the whole diff against the plan, run the checks below, and judge the code against these rules (clear, small, tested, CSS format, plain words, no paid calls, no secrets). Fix or send back what falls short. Never report work as done until this pass is complete.
+1. **Plan with Opus, reviewed by Fable.** Opus reads what is needed, decides the approach, and writes short steps with the files and the checks for each. A Fable agent (`model: "fable"`) then reviews the plan for gaps and risks before anything is built.
+2. **Build with a lower model**: Sonnet for code, Haiku for mechanical work (renames, moves, formatting). Hand it the plan as one focused agent (`model: "sonnet"` or `"haiku"`).
+3. **Verify with Opus and Fable** before anything reaches the owner.
+   - Opus reads the whole diff against the plan, runs the checks below, and tries the change in the browser in practice mode.
+   - A Fable agent separately reviews the diff for bugs and quality. Give it the code and the plan, not Opus's conclusions.
+   - Both judge against these rules: clear, small, tested, CSS format, plain words, no paid calls, no secrets.
+   - Fix or send back what falls short. Never report work as done until both passes are complete.
+
+One agent at a time: the reviews run between the steps, never in parallel.
 
 ## Standing rules
 
