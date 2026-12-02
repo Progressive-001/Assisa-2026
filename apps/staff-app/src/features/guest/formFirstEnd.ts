@@ -8,14 +8,21 @@
 import { formById } from '../../data/forms.ts'
 import { addAudit, withValue } from '../request/requestOps.ts'
 import { needsDesk } from '../case/caseRules.ts'
-import { kioskEnding } from '../case/investigateHere.ts'
+import { investigatesHere, kioskEnding } from '../case/investigateHere.ts'
+import { isOtherPersonName } from '../assistant/answers.ts'
 import { linesFor, type Language } from '../language/lines'
 import type { AssistedRequest, FieldDef, Workflow } from '../../types.ts'
 
 /** What the form screen reports once the customer has confirmed (apps/form-first: ConfirmedForm). */
 export type ScreenResult = {
+  /** The form that was actually filled in (the visitor may have switched form on the screen). */
+  formId?: string
+  /** The language in use when the customer said yes. */
+  language?: Language
   values: Record<string, string | boolean>
   correctedFieldIds: string[]
+  /** Private boxes (a BVN, a NIN) the customer gave to staff instead of entering. */
+  forStaffFieldIds?: string[]
   confirmedAt: string
 }
 
@@ -24,12 +31,14 @@ const keyOfBox = (id: string) => id.split(':')[0]
 
 const NAME_ORDER = ['first', 'other', 'surname'] as const
 
-/** "05/06/1990" or "05061990" (or "050690") as the form keeps a date: 1990-06-05. Left as it is if it is not one. */
-export function isoFromWritten(written: string): string {
+/** "05/06/1990" or "05061990" (or "050690") as the form keeps a date: 1990-06-05. Left as it is if it is not one.
+ *  A two-digit year is the latest year that is not in the future: "90" is 1990, never 2090. */
+export function isoFromWritten(written: string, today: Date = new Date()): string {
   const text = written.trim()
   const m = text.match(/^(\d{2})[/.-](\d{2})[/.-](\d{4})$/) ?? text.match(/^(\d{2})(\d{2})(\d{4})$/) ?? text.match(/^(\d{2})(\d{2})(\d{2})$/)
   if (!m) return text
-  const year = m[3].length === 2 ? `20${m[3]}` : m[3]
+  const short = 2000 + Number(m[3])
+  const year = m[3].length === 2 ? String(short > today.getFullYear() ? short - 100 : short) : m[3]
   const d = new Date(Number(year), Number(m[2]) - 1, Number(m[1]))
   return d.getFullYear() === Number(year) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[1]) ? `${year}-${m[2]}-${m[1]}` : text
 }
@@ -57,7 +66,15 @@ export function answersFor(form: Workflow, values: ScreenResult['values']): Reco
   return out
 }
 
+/** A name as screens show it: "Musa Bello", never "MUSA BELLO". Capitals belong on the paper form
+ *  only; a name that was typed in its own mix of capitals is left as it is. */
+export function displayName(name: string): string {
+  if (name !== name.toUpperCase() || name === name.toLowerCase()) return name
+  return name.toLowerCase().replace(/\p{L}+/gu, (word) => word[0].toUpperCase() + word.slice(1))
+}
+
 function formatted(def: FieldDef, value: string): string {
+  if (def.key === 'customerName' || isOtherPersonName(def)) return displayName(value)
   if (def.kind === 'date') return isoFromWritten(value)
   if (def.kind === 'phone') {
     const digits = value.replace(/\D/g, '')
@@ -76,6 +93,7 @@ function formatted(def: FieldDef, value: string): string {
 export function confirmedFromScreen(blank: AssistedRequest, form: Workflow, result: ScreenResult, choice: 'voice-or-text' | 'text-touch' = 'text-touch'): AssistedRequest {
   const answers = answersFor(form, result.values)
   const corrected = new Set(result.correctedFieldIds.map(keyOfBox))
+  const forStaff = new Set((result.forStaffFieldIds ?? []).map(keyOfBox))
   const confirmedAt = Date.parse(result.confirmedAt)
   const at = Number.isFinite(confirmedAt) ? confirmedAt : Date.now()
   let r: AssistedRequest = { ...blank, notice: { choice, at: blank.createdAt }, phase: 'confirmed', asking: null }
@@ -83,7 +101,10 @@ export function confirmedFromScreen(blank: AssistedRequest, form: Workflow, resu
     if (def.route === 'staff-only') continue
     const value = answers[def.key]
     if (value) r = withValue(r, def.key, { value, source: 'customer', ...(corrected.has(def.key) ? { corrected: true } : {}) }, 'Customer')
-    else if (def.required === false) r = withValue(r, def.key, { value: '', source: 'customer', skipped: true }, 'Customer')
+    else if (def.required === false || forStaff.has(def.key)) r = withValue(r, def.key, { value: '', source: 'customer', skipped: true }, 'Customer')
+  }
+  for (const def of form.fields) {
+    if (forStaff.has(def.key) && !answers[def.key]) r = addAudit(r, 'Customer', `Left ${def.label} for staff`, 'The customer chose to give it to staff instead of entering it')
   }
   for (const def of form.fields) {
     if (corrected.has(def.key) && answers[def.key]) r = addAudit(r, 'Customer', `Corrected ${def.label}`, 'Changed after it was first written on the form')
@@ -105,15 +126,24 @@ export function confirmationNote(request: AssistedRequest): { corrected: string[
   return { corrected, at: request.audit.find((e) => e.action === 'Confirmed the read-back')?.at }
 }
 
-/** What the customer's last screen says: their reference or ticket, the one closing line, and the
- *  desk only when their ID is needed. With no request there is nothing to refer to, and nothing is
- *  said to have been sent. */
+/**
+ * What the customer's last screen says: their reference or ticket, and one calm line. The customer is
+ * never sent back to queue at the desk.
+ *  - Until Assisa has finished looking into it (the case is `checking`), only "We're looking into it",
+ *    with the reference. Nothing else, and no instruction.
+ *  - Then the final line, once: "You're all set", with the reference; and, only when their ID is truly
+ *    needed, the one thing to do (show it to any staff member nearby, no queue).
+ * With no request there is nothing to refer to, and nothing is said to have been sent.
+ */
 export function closingFor(request: AssistedRequest | undefined, lang: Language, bankConnected = false) {
   const T = linesFor(lang)
-  if (!request) return { sent: false as const, line: T.demoNotSent, reference: undefined, ticket: undefined, looked: false, canGo: false }
+  if (!request) return { sent: false as const, settled: true, line: T.demoNotSent, idNote: undefined, reference: undefined, ticket: undefined, looked: false, canGo: false }
   const looked = kioskEnding(request, { guest: true, bankConnected }) === 'case'
-  const canGo = looked && !needsDesk(request.caseFile)
   const ticket = looked ? request.caseFile?.ticket : undefined
-  const line = ticket ? (canGo ? T.kioskCaseCanGo : T.kioskCaseReady) : T.kioskReady
-  return { sent: true as const, line, reference: request.id, ticket, looked, canGo }
+  const reference = ticket ?? request.id
+  // The case is being looked into, or is about to be: say only that, so the line never flips.
+  const looking = request.caseFile ? request.caseFile.state === 'checking' : investigatesHere(request, { guest: true, bankConnected })
+  if (looking) return { sent: true as const, settled: false, line: T.kioskLooking({ ref: reference }), idNote: undefined, reference: request.id, ticket: undefined, looked: false, canGo: true }
+  const canGo = looked && !needsDesk(request.caseFile)
+  return { sent: true as const, settled: true, line: T.kioskAllSet({ ref: reference }), idNote: canGo ? undefined : T.kioskShowId, reference: request.id, ticket, looked, canGo }
 }

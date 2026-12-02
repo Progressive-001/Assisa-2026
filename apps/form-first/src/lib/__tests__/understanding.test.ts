@@ -4,6 +4,7 @@
 // letter cells or a tick. The reader here is a stand-in with the same shape as the kiosk's.
 import { describe, expect, it } from 'vitest';
 import {
+  beginFieldCorrection,
   completeCurrentAct,
   confirmReadback,
   createInitialChoreographyState,
@@ -50,8 +51,10 @@ const form = (() => {
 const reader: AnswerUnderstander = (field, text) => {
   const said = text.toLowerCase();
   if (field.kind === 'date') {
-    if (/5 june 1990/.test(said)) return { value: '05/06/1990' };
+    const june = said.match(/\b(\d{1,2}) june 1990/);
+    if (june) return { value: `${june[1].padStart(2, '0')}/06/1990` };
     if (/\bmonday\b/.test(said)) return { value: '05/06/1990', unsure: true };
+    if (/\btuesday\b/.test(said)) return { value: '06/06/1990', unsure: true };
     return null;
   }
   if (field.kind === 'money') {
@@ -192,13 +195,15 @@ describe('a guess is checked once', () => {
     expect(again.values.dateOfBirth).toBeUndefined();
   });
 
-  it('a corrected box is checked the same way', async () => {
+  it('a corrected box is checked the same way, and is marked corrected because its value changed', async () => {
     let state = await say(start(), '5 june 1990');
-    state = { ...state, phase: 'correcting', correctionFieldId: 'dateOfBirth', activeFieldId: 'dateOfBirth', returnTo: { phase: 'asking', stepIndex: 1 } };
-    state = await say(state, 'it was monday');
+    state = beginFieldCorrection(state, form, 'dateOfBirth');
+    state = await say(state, 'it was tuesday');
     expect(state.check?.correctionFieldId).toBe('dateOfBirth');
+    expect(state.correctedFieldIds).toEqual([]);
     state = await say(state, 'yes');
-    expect(state.correctedFieldIds).toContain('dateOfBirth');
+    expect(state.values.dateOfBirth).toBe('06/06/1990');
+    expect(state.correctedFieldIds).toEqual(['dateOfBirth']);
   });
 });
 
@@ -212,12 +217,18 @@ describe('what the screen reports when the customer confirms', () => {
 
   it('holds the boxes, the corrected ones and the time, and nothing anyone said', async () => {
     let state = await finished();
-    state = { ...state, correctedFieldIds: ['dateOfBirth'] };
+    // A real correction: the date of birth is tapped and given again, differently.
+    state = beginFieldCorrection(state, form, 'dateOfBirth');
+    state = await say(state, '6 june 1990');
+    expect(state.phase).toBe('readback');
     state = confirmReadback(state, '2026-12-02T09:30:00.000Z', form);
-    const result = confirmedForm(state, form);
+    const result = confirmedForm(state, form, 'pcm');
     expect(result).toEqual({
+      formId: 'mini',
+      language: 'pcm',
+      forStaffFieldIds: [],
       values: {
-        dateOfBirth: '05/06/1990',
+        dateOfBirth: '06/06/1990',
         amount: '5000',
         address: 'I stay for 12 Allen Avenue, Ikeja',
         phone: '08031234567',
@@ -231,7 +242,7 @@ describe('what the screen reports when the customer confirms', () => {
     expect(text).not.toContain('birthday');
     expect(text).not.toContain('I lose');
     expect(text).not.toContain('my number is');
-    expect(Object.keys(result ?? {}).sort()).toEqual(['confirmedAt', 'correctedFieldIds', 'values']);
+    expect(Object.keys(result ?? {}).sort()).toEqual(['confirmedAt', 'correctedFieldIds', 'forStaffFieldIds', 'formId', 'language', 'values']);
   });
 
   it('is nothing before the customer says yes', async () => {

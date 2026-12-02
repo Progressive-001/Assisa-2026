@@ -180,6 +180,8 @@ export type SaidName = {
   spelled: string[]
 }
 
+/** Nigerian Pidgin ways in to a name: "my name na Musa Bello", "na Musa", "I be Musa", "na me be Musa". */
+const PIDGIN_LEAD = /^\s*(?:(?:my\s+)?name\s+(?:na|be)|na\s+me\s+be|i\s+be|na)\s+/i
 const LEAD =
   /^.*?\b(my name is|my name's|name is|my full name is|name should be|should be|change (?:it|my name) to|is actually|it'?s spelt|it'?s spelled|it is spelt|it is spelled|spelt|spelled|spelling is|i spell it|i am|i'm|i’m|it's|it’s|it is|that's|that’s|that is|this is|call me)\s+/i
 const PART = String.raw`([\p{L}\p{M}'’-]+(?:\s+[\p{L}\p{M}'’-]+)?)`
@@ -227,6 +229,7 @@ export function readName(raw: string): SaidName | undefined {
   if (labelled.first || labelled.middle || labelled.surname) return { words: [], ...labelled, spelled }
 
   const rest = text
+    .replace(PIDGIN_LEAD, '')
     .replace(LEAD, '')
     .replace(LEAD, '') // "my name is … that's …"
     .replace(/[.!?]+$/g, '')

@@ -3,6 +3,8 @@ import {
   ArrowUp,
   Check,
   ChevronRight,
+  Eye,
+  EyeOff,
   FileUp,
   Info,
   Languages,
@@ -22,6 +24,14 @@ interface FloatingControlsProps {
   progressPercent: number;
   caption: string;
   suggestion: string | null;
+  /** What the suggestion button shows, when it must not show the answer itself (a masked BVN). */
+  suggestionLabel?: string;
+  /** The box being answered is a BVN or NIN: what is typed is masked as it is typed. */
+  inputMasked?: boolean;
+  /** Give the private box (BVN or NIN) to staff instead of entering it. */
+  onGiveToStaff?: () => void;
+  /** Show a BVN or NIN in full for a short time, or hide it again. */
+  reveal?: { shown: boolean; seconds: number; onToggle: () => void };
   language: Language;
   theme: ThemeMode;
   isListening: boolean;
@@ -86,6 +96,10 @@ export function FloatingControls({
   progressPercent,
   caption,
   suggestion,
+  suggestionLabel,
+  inputMasked = false,
+  onGiveToStaff,
+  reveal,
   language,
   theme,
   isListening,
@@ -140,6 +154,29 @@ export function FloatingControls({
             ? 'I dey listen… talk now'
             : 'Listening… speak now'
           : 'Your turn: just talk';
+
+  const revealButton = reveal ? (
+    <button
+      type="button"
+      data-testid="reveal-private"
+      onClick={reveal.onToggle}
+      title={
+        reveal.shown
+          ? language === 'pcm' ? 'Hide am again' : 'Hide it again'
+          : language === 'pcm' ? `Show am for ${reveal.seconds} seconds` : `Show it for ${reveal.seconds} seconds`
+      }
+      aria-label={
+        reveal.shown
+          ? language === 'pcm' ? 'Hide di number again' : 'Hide the number again'
+          : language === 'pcm' ? `Show di number for ${reveal.seconds} seconds` : `Show the number for ${reveal.seconds} seconds`
+      }
+      aria-pressed={reveal.shown}
+      className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full border"
+      style={{ color: 'var(--ui-text)', backgroundColor: 'var(--pill)', borderColor: 'var(--pill-line)', appearance: 'none' }}
+    >
+      {reveal.shown ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+    </button>
+  ) : null;
 
   return (
     <>
@@ -260,7 +297,7 @@ export function FloatingControls({
                     <span>{isSpeaking ? 'Stop reading' : 'Read it to me'}</span>
                   </span>
                   <span className="text-[11px]" style={{ color: 'var(--ui-dim)' }}>
-                    Skips BVN
+                    Private numbers: last 4 only
                   </span>
                 </button>
 
@@ -359,6 +396,7 @@ export function FloatingControls({
                   <Volume2 className="h-4 w-4" />
                   <span>{isSpeaking ? 'Stop reading' : 'Read it to me'}</span>
                 </button>
+                {revealButton}
                 <button
                   type="button"
                   onClick={onToggleMic}
@@ -464,17 +502,35 @@ export function FloatingControls({
                 <span className="max-w-[min(80vw,520px)] text-balance">{voiceError ?? listeningLabel}</span>
               </div>
 
+              {/* A private number (BVN or NIN): see it for a moment, or give it to staff instead */}
+              {(reveal || onGiveToStaff) && !isWriting && (
+                <div data-testid="private-actions" className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
+                  {revealButton}
+                  {onGiveToStaff && (
+                    <button
+                      type="button"
+                      data-testid="give-to-staff"
+                      onClick={onGiveToStaff}
+                      className="flex min-h-[44px] cursor-pointer items-center rounded-full border px-4 text-[13.5px] font-medium"
+                      style={{ color: 'var(--ui-text)', backgroundColor: 'var(--pill)', borderColor: 'var(--pill-line)', appearance: 'none' }}
+                    >
+                      {language === 'pcm' ? 'I go give staff instead' : 'I’ll give it to staff instead'}
+                    </button>
+                  )}
+                </div>
+              )}
+
               {/* 2. Suggested answer as ONE tappable line in Caveat 27px with a chevron (Assisa accent ink, NO blue) */}
               {suggestion && !isWriting && !isUnderstanding && (
                 <button
                   type="button"
                   data-testid="suggested-answer"
                   onClick={() => onTapSuggestion(suggestion)}
-                  aria-label={`Use suggested answer: ${suggestion}`}
+                  aria-label={`Use suggested answer: ${suggestionLabel ?? suggestion}`}
                   className="font-hand pointer-events-auto inline-flex min-h-[44px] max-w-full cursor-pointer items-center gap-1 rounded-full px-3 text-[27px] leading-[1.15] transition-opacity hover:opacity-80 active:opacity-65"
                   style={{ color: 'var(--ui-accent)', backgroundColor: 'transparent', border: 0, appearance: 'none' }}
                 >
-                  <span className="truncate">{suggestion}</span>
+                  <span className="truncate">{suggestionLabel ?? suggestion}</span>
                   <ChevronRight className="h-5 w-5 shrink-0 translate-y-[1px]" strokeWidth={2.2} />
                 </button>
               )}
@@ -504,7 +560,9 @@ export function FloatingControls({
 
                 {/* Visible compact text input */}
                 <input
-                  type="text"
+                  type={inputMasked ? 'password' : 'text'}
+                  inputMode={inputMasked ? 'numeric' : undefined}
+                  autoComplete={inputMasked ? 'off' : undefined}
                   value={inputValue}
                   onChange={(e) => onInputChange(e.target.value)}
                   disabled={isWriting || isUnderstanding}

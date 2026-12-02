@@ -135,25 +135,37 @@ function cellFormatOf(f: FieldDef): CellFormat | undefined {
  */
 function suggestionOf(f: FieldDef, step: number): string {
   if (f.options?.length) return f.options[0]
-  if (f.kind === 'date') return '14 March 1991'
+  // A date of birth is a long time ago; any other date (a transaction's) is a day or two back.
+  if (f.kind === 'date') return /birth|dob|born/i.test(`${f.key} ${f.label}`) ? '14 March 1991' : 'Yesterday'
   if (f.kind === 'phone') return '0803 412 8891'
   if (f.kind === 'email') return 'adaeze.okafor@mail.ng'
   if (f.kind === 'money') return '₦50,000'
   if (f.kind === 'account') return '0123456789'
   if (f.kind === 'address') return '18 Bode Thomas St, Surulere, Lagos'
   if (f.kind === 'reference') return `MTB-${String(step + 1).padStart(4, '0')}`
+  if (f.kind === 'longtext') return 'Money left my account yesterday, but I did not make the payment.'
   // A question with no shape of its own: answer it in its own words, never with a "Yes" that would be
   // written into a box meant for a place or a name.
   const words = `${f.key} ${f.label}`.toLowerCase()
   if (/state|origin|place|city|town|lga/.test(words)) return 'Lagos'
-  if (/date|dob|born/.test(words)) return '14 March 1991'
+  if (/date|dob|born/.test(words)) return /dob|born|birth/.test(words) ? '14 March 1991' : 'Yesterday'
   if (/name/.test(words)) return 'Adaeze Okafor'
   if (/relationship|kin/.test(words)) return 'Sister'
   if (/occupation|job|work|employ/.test(words)) return 'Clinical Pharmacist'
   if (/gender|sex/.test(words)) return 'Female'
   if (/marital/.test(words)) return 'Single'
   if (/pin|password/.test(words)) return '••••'
-  return `Answer ${step + 1}`
+  // Never a placeholder ("Answer 12"): a believable place, which suits the boxes left (a branch, a town).
+  return 'Ikeja, Lagos'
+}
+
+/** A long answer ("What happened, in the customer's words") is asked as a real question; the form
+ *  keeps its own label on the paper. */
+function storyQuestion(f: FieldDef): { en: string; pcm: string } | undefined {
+  if (f.kind !== 'longtext') return undefined
+  return f.key === 'description'
+    ? { en: 'Tell me what happened, in your own words.', pcm: 'Tell me wetin happen, for your own words.' }
+    : { en: 'Tell me about this, in your own words.', pcm: 'Tell me about am, for your own words.' }
 }
 
 /** The page of a detail (counted from 0), inside the pages the form actually has. */
@@ -311,8 +323,8 @@ export function formFirstDefinition(
       steps.push({
         id: `${id}-step`,
         section: i,
-        promptEn: f.question ?? f.label,
-        promptPidgin: f.pcm?.question ?? f.question ?? f.label,
+        promptEn: f.question ?? storyQuestion(f)?.en ?? f.label,
+        promptPidgin: f.pcm?.question ?? (f.question ? undefined : storyQuestion(f)?.pcm) ?? f.question ?? f.label,
         suggestionEn: offered?.en ?? tickOptions[0] ?? suggestionOf(f, i),
         suggestionPidgin: offered?.pcm ?? offered?.en ?? tickOptions[0] ?? suggestionOf(f, i),
         simplerEn: f.simpler,

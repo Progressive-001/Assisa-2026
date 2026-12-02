@@ -59,6 +59,9 @@ export type Act = readonly [fieldId: string, value: FieldValue];
 export interface Understood {
   value: string | boolean | string[] | null;
   unsure?: boolean;
+  /** The words of the answer this reading came from ("28 november"), so that the same words are not
+   *  read again for another box of the same question. */
+  used?: string;
 }
 
 /** The kiosk hands this to the screen: read what was said for this box, or nothing if it cannot. */
@@ -67,8 +70,15 @@ export type AnswerUnderstander = (field: FormField, text: string, language: Lang
 /** What the customer confirmed: the boxes as they stand, which were corrected, and when. Never the
  *  conversation: no words they said are in it. */
 export interface ConfirmedForm {
+  /** The form that was actually filled in (the visitor may have switched form on the screen). */
+  formId: string;
+  /** The language in use when the customer said yes (not only the one they started in). */
+  language: Language;
   values: Record<string, FieldValue>;
+  /** Boxes that already held an answer and were changed. Never a box answered for the first time. */
   correctedFieldIds: string[];
+  /** Private boxes (a BVN, a NIN) the customer chose to give to staff instead of entering. */
+  forStaffFieldIds: string[];
   confirmedAt: string;
 }
 
@@ -162,10 +172,15 @@ export interface ChoreographyState {
   /** After a box was answered out of order: stepIndex is the first unanswered one, and Assisa is
    *  offering to carry on from it. */
   resumeOffer: boolean;
+  /** Answers that came in while Assisa was writing, each tied to the question it was given for. They
+   *  are applied to that question once the writing is done, never to whichever one is open then. */
+  queued: QueuedAnswer[];
+  /** Private boxes the customer chose to give to staff instead of entering. */
+  forStaffFieldIds: string[];
   /** A guess waiting for the customer's yes: what Assisa heard, written only if they say yes. */
   check: PendingCheck | null;
   confirmedAt: string | null;
-  lastErrorKey: 'need_plain_yes' | 'required_missing' | 'not_understood' | null;
+  lastErrorKey: 'need_plain_yes' | 'required_missing' | 'not_understood' | 'guess_rejected' | null;
 }
 
 export interface PendingCheck {
@@ -175,4 +190,35 @@ export interface PendingCheck {
   shown: string;
   /** Set when the guess was for a box being corrected (not the box being asked). */
   correctionFieldId: string | null;
+}
+
+/** The box (and its step) a spoken or typed answer is for. */
+export interface AnswerTarget {
+  /** The box being answered (the first still empty one of a step that has several). */
+  field: FormField;
+  step: FormStep | undefined;
+  /** A box tapped to be corrected, not the question being asked. */
+  correcting: boolean;
+  /** The answer is to the offer to carry on, read as an answer for the step it offers. */
+  offered?: boolean;
+}
+
+/** What was understood, ready to be written. `unsure`: check it once first. */
+export interface AnswerReading {
+  acts: Act[];
+  shown: string;
+  unsure: boolean;
+}
+
+/** What the customer's answer turned out to be, before it is applied to the state. `slot` is the
+ *  question that was on the screen when it was given (see `slotOf`). */
+export type Resolved =
+  | { kind: 'plain'; slot: string }
+  | { kind: 'yes'; slot: string }
+  | { kind: 'rejected'; slot: string }
+  | { kind: 'read'; slot: string; target: AnswerTarget; reading: AnswerReading | null };
+
+export interface QueuedAnswer {
+  raw: string;
+  resolved: Resolved;
 }

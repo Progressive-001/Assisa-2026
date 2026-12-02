@@ -14,8 +14,8 @@
 
 import type { FieldDef, Workflow } from '../../types.ts'
 import { LOW_CONFIDENCE } from '../../data/workflow.ts'
-import { matchOption, nameFrom, parseAnswer, yesNo } from '../assistant/answers.ts'
-import { accountIn, amountIn, date, emailIn, phoneIn } from '../assistant/understand.ts'
+import { isOtherPersonName, matchOption, nameFrom, parseAnswer, yesNo } from '../assistant/answers.ts'
+import { accountIn, amountIn, date, emailIn, namedDay, phoneIn } from '../assistant/understand.ts'
 
 /** The part of a form-first box this needs to know (written out here, as formFirstForm.ts does, so
  *  neither app imports the other's source). */
@@ -30,8 +30,9 @@ export type ScreenBox = {
   tickOptionLabel?: string
 }
 
-/** What the box is given: its value as written, the options ticked, or nothing; `unsure` for a guess. */
-export type ScreenReading = { value: string | boolean | string[] | null; unsure?: boolean }
+/** What the box is given: its value as written, the options ticked, or nothing; `unsure` for a guess.
+ *  `used`: the words it was read from, so that the box beside it is not read from them again. */
+export type ScreenReading = { value: string | boolean | string[] | null; unsure?: boolean; used?: string }
 
 const KINDS = new Set(['choice', 'money', 'date', 'text', 'longtext', 'phone', 'account', 'email', 'address', 'reference'])
 
@@ -55,25 +56,37 @@ const isoToSlashes = (iso: string) => {
   return `${d}/${m}/${y}`
 }
 
-/** A date in the box's own format: DD/MM/YYYY written, or the digits in cells (DDMMYY in six). */
+/** A box that holds a date of birth: it needs its year, and a day and month alone are not enough. */
+const BIRTH = /\b(birth|born|dob)\b/i
+
+/**
+ * A date in the box's own format: DD/MM/YYYY written, or the digits in cells (DDMMYY in six). Dates
+ * are read day first ("5/6/90" is 5 June 1990). A day and month with no year is the most recent past
+ * one, and is checked with the customer; a date of birth with no year is not guessed at all.
+ */
 function dateIn(text: string, box: ScreenBox): ScreenReading | null {
   // "05061990" and "5/6/1990" are the same day as "5 June 1990".
   const said = text.replace(/\b(\d{2})(\d{2})(\d{4})\b/, '$1/$2/$3')
   const found = date(said)
   if (!found || found.confidence < 0.5) return null
-  const unsure = found.confidence < LOW_CONFIDENCE
+  const named = namedDay(said)
+  const noYear = !!named && named.heard === found.heard && named.year === undefined
+  if (noYear && BIRTH.test(`${box.id} ${box.label}`)) return null
+  const unsure = found.confidence < LOW_CONFIDENCE || noYear
   const written = isoToSlashes(found.value)
-  if (box.type !== 'cells') return { value: written, unsure }
+  const used = found.heard
+  if (box.type !== 'cells') return { value: written, unsure, used }
   const digits = written.replace(/\//g, '')
-  return { value: box.cellCount === 6 ? digits.slice(0, 4) + digits.slice(6) : digits, unsure }
+  return { value: box.cellCount === 6 ? digits.slice(0, 4) + digits.slice(6) : digits, unsure, used }
 }
 
-/** Naira, as digits. */
+/** Naira, as digits. The words of a date ("28 november") are never an amount, so they are set aside. */
 function moneyIn(text: string, box: ScreenBox): ScreenReading | null {
-  const found = amountIn(text, true)
+  const day = namedDay(text)?.heard
+  const found = amountIn(day ? text.replace(day, ' ') : text, true)
   if (!found) return null
   const value = box.type === 'cells' ? String(Math.round(Number(found.value))) : found.value
-  return { value, unsure: found.confidence < LOW_CONFIDENCE }
+  return { value, unsure: found.confidence < LOW_CONFIDENCE, used: found.heard }
 }
 
 /** A name, in capitals where the form says so. */
@@ -81,10 +94,6 @@ function nameWritten(form: Workflow | undefined, value: string | undefined): Scr
   if (!value) return null
   return { value: form?.capitalLetters ? value.toUpperCase() : value }
 }
-
-/** A person's name that is not the customer's ("Next of kin's name"). */
-const OTHER_NAME = /\bnames?\b/i
-const NOT_A_PERSON = /\b(employer|company|business|organi[sz]ation|school|institution|bank|branch|street|estate|road|town|city|state|country|account type|product)\b/i
 
 /** The options named in what was said: one for a single choice, every one named otherwise. */
 function ticksIn(def: FieldDef, text: string): ScreenReading | null {
@@ -135,7 +144,6 @@ export function understandFor(form: Workflow | undefined) {
     if (def.key === 'customerName') return nameWritten(form, nameFrom(text))
     const written = parseAnswer(def, text)
     if (written === undefined) return null
-    const isName = def.kind === 'text' && OTHER_NAME.test(def.label) && !NOT_A_PERSON.test(def.label)
-    return isName ? nameWritten(form, written) : { value: written }
+    return isOtherPersonName(def) ? nameWritten(form, written) : { value: written }
   }
 }

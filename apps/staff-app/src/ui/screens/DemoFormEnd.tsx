@@ -18,7 +18,12 @@ import { Finish } from './KioskB'
 export default function DemoFormEnd({ request, lang, onDone }: { request: AssistedRequest; lang: Language; onDone: () => void }) {
   const T = linesFor(lang)
   const [side, setSide] = useState<'customer' | 'bank'>('customer')
-  const ending = closingFor(request, lang, bankConnected())
+  const current = closingFor(request, lang, bankConnected())
+  // One calm line while Assisa is looking into it, then the final line once: once it is final it is
+  // kept, so what the customer reads never flips.
+  const [final, setFinal] = useState<ReturnType<typeof closingFor>>()
+  if (current.settled && !final) setFinal(current)
+  const ending = final ?? current
   // What the bank's side is for: Assisa's case (once she has finished looking into it), or the form to print.
   const need = bankNeed(request)
   const form = formById(request.workflowId)
@@ -51,6 +56,8 @@ export default function DemoFormEnd({ request, lang, onDone }: { request: Assist
           canGo={ending.canGo}
           lang={lang}
           line={ending.line}
+          idNote={ending.idNote}
+          noDeskTrip
           onDone={onDone}
           extra={
             <>

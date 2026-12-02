@@ -27,7 +27,10 @@ describe('a money problem opens the complaint form', () => {
   it('uses the form’s own details in the form’s own order, each in a box on a drawn page', () => {
     const handed = complaintHandover(SCENARIOS[0])
     expect(handed.steps.map((s) => s.id)).toEqual(WORKFLOW.fields.map((f) => `${f.key}-step`))
-    expect(handed.steps.map((s) => s.promptEn)).toEqual(WORKFLOW.fields.map((f) => f.question ?? f.label))
+    // Each is asked with its own question; the story is asked as a real question (its label stays on the form).
+    expect(handed.steps.map((s) => s.promptEn)).toEqual(WORKFLOW.fields.map((f) => f.question ?? (f.key === 'description' ? 'Tell me what happened, in your own words.' : f.label)))
+    expect(handed.steps.find((s) => s.id === 'description-step')?.promptPidgin).toBe('Tell me wetin happen, for your own words.')
+    expect(handed.fields.find((f) => f.id === 'description')?.label).toBe('What happened, in the customer\'s words')
     expect(handed.pageCount).toBe(2)
     expect(handed.drawings).toHaveLength(2)
     for (const field of handed.fields) {
@@ -103,8 +106,23 @@ describe('the chosen situation’s made-up details are the suggestions', () => {
   })
 
   it('offers the form’s usual made-up answers for “use my own words”', () => {
-    expect(complaintSuggestions(null)).toEqual({})
-    expect(suggestion('own', 'customerName')).toBeTruthy()
-    expect(suggestion('own', 'complaintType')).toBe('Unrecognised debit')
+    // Real values of each box's own kind, not placeholders.
+    const expected: Record<string, string> = {
+      customerName: 'Adaeze Okafor',
+      accountNumber: '0123456789',
+      phone: '0803 412 8891',
+      email: 'adaeze.okafor@example.com',
+      address: '18 Bode Thomas Street, Surulere, Lagos',
+      complaintType: 'Unrecognised debit',
+      txnDate: 'Yesterday',
+      amount: '₦50,000',
+      txnType: 'Transfer',
+      channel: 'Mobile app',
+      txnRef: 'SBX-0042',
+      description: 'Money left my account yesterday, but I did not make the payment.',
+      resolution: 'Refund or reverse it',
+    }
+    for (const [key, value] of Object.entries(expected)) expect(suggestion('own', key), key).toBe(value)
+    expect(Object.keys(expected).sort()).toEqual(WORKFLOW.fields.map((f) => f.key).sort())
   })
 })

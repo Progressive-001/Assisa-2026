@@ -24,7 +24,7 @@ const read = (form: typeof SAMPLE_FORM, screen: typeof sample, id: string, said:
 
 describe('dates, amounts, phones and emails come out in the box’s format', () => {
   it('"my birthday na 5 june 1990" is 05/06/1990 in a written box', () => {
-    expect(read(SAMPLE, sample, 'dateOfBirth', 'my birthday na 5 june 1990')).toEqual({ value: '05/06/1990', unsure: false })
+    expect(read(SAMPLE, sample, 'dateOfBirth', 'my birthday na 5 june 1990')).toMatchObject({ value: '05/06/1990', unsure: false })
     expect(read(SAMPLE, sample, 'dateOfBirth', '5/6/1990')?.value).toBe('05/06/1990')
     expect(read(SAMPLE, sample, 'dateOfBirth', '05061990')?.value).toBe('05/06/1990')
   })
@@ -38,7 +38,7 @@ describe('dates, amounts, phones and emails come out in the box’s format', () 
   })
 
   it('"I lose 5k" and "five thousand naira" are 5000 for an amount box', () => {
-    expect(read(COMPLAINT_FORM, complaint, 'amount', 'I lose 5k')).toEqual({ value: '5000', unsure: false })
+    expect(read(COMPLAINT_FORM, complaint, 'amount', 'I lose 5k')).toMatchObject({ value: '5000', unsure: false })
     expect(read(COMPLAINT_FORM, complaint, 'amount', 'five thousand naira')?.value).toBe('5000')
     expect(read(COMPLAINT_FORM, complaint, 'amount', '₦250,000')?.value).toBe('250000')
     expect(read(COMPLAINT_FORM, complaint, 'amount', 'one point five million')?.value).toBe('1500000')

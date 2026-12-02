@@ -12,7 +12,7 @@ import {
 } from '../lib/camera';
 import {
   ACT_SETTLE_MS,
-  CURSOR_MOVE_MS,
+  actMoveMs,
   beginFieldCorrection,
   buildPrivacySafeReadbackText,
   canTapAnyBox,
@@ -25,14 +25,19 @@ import {
   getFieldById,
   getQuestionSpeechText,
   getFieldWriteDurationMs,
+  giveToStaff,
+  isFieldFilled,
   isSkipIntent,
   markCurrentActWriting,
-  submitGuardedInput,
+  openBoxOfStep,
+  slotOf,
+  speechPlan,
 } from '../lib/choreography';
+import { REVEAL_S, isGovIdBox, maskedDigits, typeItCaption } from '../lib/privateBox';
 import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/handedForm';
 import { screenAnswer, type AnswerGuard } from '../lib/secrets';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
-import { applyResolved, confirmedForm, resolveAnswer } from '../lib/understanding';
+import { applyResolved, confirmedForm, drainQueued, resolveAnswer } from '../lib/understanding';
 import { askUnderstandingService, startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
 import type { AnswerUnderstander, ChoreographyState, ConfirmedForm, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
 
@@ -198,7 +203,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       return;
     }
 
-    const moveMs = reducedMotion ? 0 : CURSOR_MOVE_MS;
+    // The cursor goes to a group of tick boxes once; the next box of the same group is a short hop.
+    const previousAct = state.pendingActIndex > 0 ? state.pendingActs[state.pendingActIndex - 1] : undefined;
+    const moveMs = actMoveMs(previousAct ? getFieldById(form, previousAct[0]) : undefined, field, reducedMotion);
     const writeMs = getFieldWriteDurationMs(field, currentPendingAct[1], reducedMotion);
     const settleMs = reducedMotion ? 0 : ACT_SETTLE_MS;
 
@@ -217,7 +224,14 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       window.clearTimeout(writeTimer);
       window.clearTimeout(completeTimer);
     };
-  }, [state.phase, state.pendingActIndex, currentPendingAct, form, reducedMotion]);
+  }, [state.phase, state.pendingActIndex, state.pendingActs, currentPendingAct, form, reducedMotion]);
+
+  // An answer that came in while Assisa was writing goes to the question it was given for, now that
+  // she has finished.
+  useEffect(() => {
+    if (state.phase === 'performing' || state.queued.length === 0) return;
+    setState((prev) => drainQueued(prev, form));
+  }, [state.phase, state.queued, form]);
 
   // Layout & page-follow camera (only changes between acts/steps, never while typing/reading)
   const layout = useMemo(
@@ -334,8 +348,40 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   // gave no line, it only says what is true: the form is confirmed.
   const closing = confirmedLine ?? (onConfirmed ? (language === 'pcm' ? 'Your form don confirm.' : 'Your form is confirmed.') : undefined);
   const caption = uploadError ?? refusal ?? getAssisaCaption(state, form, language, closing);
-  const spokenQuestion = getQuestionSpeechText(state, form, language);
+  // What is said aloud, and by which voice: a line with any of the customer's answers in it stays on the
+  // device; the guess check says only its fixed part ("Is that right?") and shows the value in the caption.
+  const speech = useMemo(() => speechPlan(state, form, language), [state, form, language]);
+  const spokenQuestion = speech.text;
+  const speakInCloud = speech.cloud;
   const suggestion = getCurrentSuggestion(state, form, language);
+
+  // The box being answered right now, and whether it is a BVN or NIN (typed, masked, never said).
+  const answeringField = useMemo(() => {
+    if (state.phase === 'correcting') return getFieldById(form, state.correctionFieldId) ?? null;
+    const step = form.steps[state.stepIndex];
+    if ((state.phase === 'asking' && !state.resumeOffer) && step) return openBoxOfStep(state, form, step) ?? null;
+    return null;
+  }, [state, form]);
+  const privateNow = isGovIdBox(answeringField);
+
+  // A BVN or NIN is masked on the form; the customer can see it for a few seconds, then it hides again.
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => {
+    if (!revealed) return;
+    const timer = window.setTimeout(() => setRevealed(false), REVEAL_S * 1000);
+    return () => window.clearTimeout(timer);
+  }, [revealed]);
+  const govIdFields = useMemo(() => form.fields.filter((f) => isGovIdBox(f)), [form]);
+  const hasGovIdValue = govIdFields.some((f) => isFieldFilled(f, state.values));
+  const revealNow = revealed && state.phase !== 'confirmed';
+  const revealedFieldIds = useMemo(
+    () => (revealNow ? govIdFields.map((f) => f.id) : []),
+    [revealNow, govIdFields]
+  );
+
+  // The kiosk's reader is for the form the kiosk handed over. If the visitor switches to another form
+  // on this screen (an upload), it does not apply to that form's boxes.
+  const reader = understand && form.id === requestedFormId ? understand : undefined;
 
   // Speak each open form question (and correction prompt) once, as the kiosk does. Do not read the
   // temporary built-in form while a selected form is still being handed over from the kiosk.
@@ -352,7 +398,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         if (live) setIsSpeaking(false);
       },
       language,
-      true,
+      speakInCloud,
       (reason) => {
         if (live) setVoiceError(`OpenAI voice unavailable. ${reason}`);
       }
@@ -363,7 +409,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       stopSpeaking();
       setIsSpeaking(false);
     };
-  }, [silent, handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, uploadError, language]);
+  }, [silent, handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, speakInCloud, uploadError, language]);
 
   const progressPercent = useMemo(() => {
     if (state.phase === 'confirmed' || state.phase === 'readback' || state.phase === 'choosing_correction') {
@@ -393,11 +439,12 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       setUploadError(null);
       window.getSelection()?.removeAllRanges();
       try {
-        if (understand) {
+        if (reader) {
           // The kiosk's reader first; the hosted service only if it found nothing (never in a
-          // practice run); then, for a short box, the question again. See lib/understanding.ts.
+          // practice run, never for a private box); then, for a short box, the question again. See
+          // lib/understanding.ts. The answer is tied to the question on the screen as it is now.
           const resolved = await resolveAnswer(state, form, trimmed, language, {
-            understand,
+            understand: reader,
             remote: localOnly
               ? undefined
               : (said, target) => (target.step ? askUnderstandingService(said, form, target.step, language) : Promise.resolve(null)),
@@ -410,12 +457,14 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         const interpreted = currentStep && !localOnly
           ? await understandFormAnswer(trimmed, form, currentStep, language)
           : trimmed;
-        setState((prev) => submitGuardedInput(prev, form, interpreted, language, guard).state);
+        // Tied to the question that was on the screen when it was given, like every other answer.
+        const resolved = { kind: 'plain' as const, slot: slotOf(state, form) };
+        setState((prev) => applyResolved(prev, form, interpreted, resolved));
       } finally {
         setIsUnderstanding(false);
       }
     },
-    [form, guard, isUnderstanding, language, localOnly, state, understand]
+    [form, guard, isUnderstanding, language, localOnly, reader, state]
   );
 
   // The customer said yes to the read-back: tell the kiosk once, with the boxes as they stand and
@@ -428,9 +477,10 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     }
     if (confirmedSent.current || !onConfirmed) return;
     confirmedSent.current = true;
-    const result = confirmedForm(state, form);
+    // The language in use now, not only the one the visitor started in.
+    const result = confirmedForm(state, form, language);
     if (result) onConfirmed(result);
-  }, [state, form, onConfirmed]);
+  }, [state, form, language, onConfirmed]);
 
   const handleFieldTap = useCallback(
     (field: FormField) => {
@@ -451,9 +501,10 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     }
 
     const step = form.steps[state.stepIndex];
-    const field = step ? getFieldById(form, step.primaryFieldId) : null;
-    if (step?.sensitive || field?.sensitive || field?.id === 'id_number') {
-      setVoiceError('For your privacy, please type this sensitive number instead of saying it aloud.');
+    const field = answeringField ?? (step ? getFieldById(form, step.primaryFieldId) : null);
+    // Listening is in the cloud: a private box is typed, never said. The line names the box itself.
+    if (field && (field.sensitive || (step?.sensitive && field.id === step.primaryFieldId) || field.id === 'id_number')) {
+      setVoiceError(typeItCaption(field, language));
       return;
     }
 
@@ -483,7 +534,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       },
       onUnavailable: (reason) => setVoiceError(reason),
     });
-  }, [form, handleSubmitText, isListening, state]);
+  }, [answeringField, form, handleSubmitText, isListening, language, state]);
 
   const handleReadToMe = useCallback(() => {
     if (isSpeaking) {
@@ -501,7 +552,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     setIsSpeaking(true);
     // A read-back contains customer answers, so keep that strictly on the device. Questions use
     // the shared OpenAI voice service, and failures are shown rather than switching voices silently.
-    const containsCustomerAnswers = state.phase === 'readback' || state.phase === 'confirmed';
+    const containsCustomerAnswers = state.phase === 'readback' || state.phase === 'confirmed' || !speech.cloud;
     speakAsAssisa(
       speechText,
       () => setIsSpeaking(false),
@@ -509,7 +560,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       !containsCustomerAnswers,
       (reason) => setVoiceError(`OpenAI voice unavailable. ${reason}`)
     );
-  }, [isSpeaking, state, form, language]);
+  }, [isSpeaking, state, form, language, speech.cloud]);
 
   // A form chosen in the kiosk arrives by name in the address (it is served by the kiosk, on this
   // same origin: see apps/staff-app/vite-plugin-form-first.ts). Until it is here, the drawn bank form
@@ -556,22 +607,24 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       const { loadUploadedPdfForm } = await import('../lib/pdfFormLoader');
       const uploadedForm = await loadUploadedPdfForm(file);
       setForm(uploadedForm);
+      setRevealed(false);
       setState(createInitialChoreographyState(uploadedForm));
       setInputValue('');
     } catch {
       setUploadError('Could not read that PDF file. Please try another PDF.');
     }
-  }, []);
+  }, [setRevealed]);
 
   const handleResetForm = useCallback(() => {
     stopSpeaking();
     setIsSpeaking(false);
     setUploadError(null);
     const resetTo = initialHandedForm ?? BANK_FORM_DEFINITION;
+    setRevealed(false);
     setForm(resetTo);
     setState(createInitialChoreographyState(resetTo));
     setInputValue('');
-  }, [initialHandedForm]);
+  }, [initialHandedForm, setRevealed]);
 
   return (
     <main
@@ -594,6 +647,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         correctedFieldIds={state.correctedFieldIds}
         choosingCorrection={state.phase === 'choosing_correction'}
         canTapAny={canTapAnyBox(state.phase)}
+        revealedFieldIds={revealedFieldIds}
         reducedMotion={reducedMotion}
         isManualScroll={isManualScroll}
         onManualScroll={handleManualScroll}
@@ -635,6 +689,15 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         progressPercent={progressPercent}
         caption={caption}
         suggestion={suggestion}
+        suggestionLabel={privateNow && suggestion && /^[\d\s]{8,}$/.test(suggestion) ? maskedDigits(suggestion) : undefined}
+        inputMasked={privateNow}
+        onGiveToStaff={privateNow ? () => {
+          stopSpeaking();
+          setIsSpeaking(false);
+          setInputValue('');
+          setState((prev) => giveToStaff(prev, form));
+        } : undefined}
+        reveal={hasGovIdValue && state.phase !== 'confirmed' ? { shown: revealNow, seconds: REVEAL_S, onToggle: () => setRevealed((on) => !on) } : undefined}
         language={language}
         theme={theme}
         isListening={isListening}

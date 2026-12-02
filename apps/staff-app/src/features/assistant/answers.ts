@@ -34,6 +34,8 @@ export function present(def: FieldDef, value: string): { value: string; display:
 
 function masked(def: FieldDef, value: string, full: string): string {
   const digits = value.replace(/\D/g, '')
+  // A BVN or a NIN: all but its last four digits are hidden, wherever it is shown.
+  if (/\b(?:bvn|nin)\b|bank verification|national identi/i.test(def.label)) return `${'•'.repeat(Math.max(0, digits.length - 4))}${digits.slice(-4)}`
   if (def.kind === 'account') return `••••••${digits.slice(-4)}`
   if (def.kind === 'phone') return `••••${digits.slice(-4)}`
   if (def.kind === 'email' && value.includes('@')) {
@@ -253,6 +255,10 @@ export function nameFrom(text: string): string | undefined {
 const PERSON_NAME = /\bnames?\b/i
 const NOT_A_PERSON = /\b(employer|company|business|organi[sz]ation|school|institution|bank|branch|street|estate|road|town|city|state|country|account type|product)\b/i
 
+/** Is this detail another person's name ("Next of kin's name")? Not the customer's, not a business's. */
+export const isOtherPersonName = (def: Pick<FieldDef, 'kind' | 'label'>): boolean =>
+  def.kind === 'text' && PERSON_NAME.test(def.label) && !NOT_A_PERSON.test(def.label)
+
 export function parseAnswer(def: FieldDef, text: string): string | undefined {
   if (def.kind === 'money') return amountIn(text, true)?.value
   if (def.kind === 'date') {
@@ -267,7 +273,7 @@ export function parseAnswer(def: FieldDef, text: string): string | undefined {
   if (def.kind === 'reference') return referenceIn(text)
   if (def.key === 'customerName') return nameFrom(text)
   // Another person's name on the form: written as said ("Mrs Ada Eze"), but never a sentence.
-  if (def.kind === 'text' && PERSON_NAME.test(def.label) && !NOT_A_PERSON.test(def.label)) {
+  if (isOtherPersonName(def)) {
     const name = freeText(text, 300)
     return name && !notAName(name.replace(/^(?:my|our)\s+\p{L}+,?\s+/iu, '')) ? name : undefined
   }

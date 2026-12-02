@@ -10,7 +10,8 @@ import { COMPLAINT_FORM } from '../../src/data/complaintForm'
 import { registerForms } from '../../src/data/forms'
 import { SAMPLE_FORM } from '../../src/data/sampleForm'
 import { mayInvestigate } from '../../src/features/case/caseWords'
-import { answersFor, closingFor, confirmationNote, confirmedFromScreen, isoFromWritten, type ScreenResult } from '../../src/features/guest/formFirstEnd'
+import { answersFor, closingFor, confirmationNote, confirmedFromScreen, displayName, isoFromWritten, type ScreenResult } from '../../src/features/guest/formFirstEnd'
+import { firstName } from '../../src/features/kiosk/desk'
 import { setGuest, setGuestDemo } from '../../src/features/guest/guest'
 import { workflowFor } from '../../src/features/guest/formFirstWorkflow'
 import { bankNeed } from '../../src/features/guest/kioskDemo'
@@ -82,14 +83,15 @@ describe('what the customer confirmed becomes the request', () => {
     expect(answers.txnDate).toBe('2026-12-01')
     expect(answers.phone).toBe('0803 123 4567')
     expect(answers.amount).toBe('250000')
-    expect(answers.customerName).toBe('KEHINDE OGUNDEYI')
+    // Capitals belong on the paper form only: staff and the customer see a name in normal case.
+    expect(answers.customerName).toBe('Kehinde Ogundeyi')
   })
 
   it('writes a name asked in parts as the whole name, and a date written either way as a date', () => {
     const screen = workflowFor('sample-account-opening-v1')!
     expect(screen.id).toBe(SAMPLE_FORM.id)
     const answers = answersFor(SAMPLE_FORM, { 'customerName:surname': 'OKAFOR', 'customerName:first': 'ADAEZE', dateOfBirth: '05/06/1990', 'gender:Female': true, 'eBankingServices:SMS alerts': true, 'eBankingServices:Mobile app': true })
-    expect(answers.customerName).toBe('ADAEZE OKAFOR')
+    expect(answers.customerName).toBe('Adaeze Okafor')
     expect(answers.dateOfBirth).toBe('1990-06-05')
     expect(answers.gender).toBe('Female')
     expect(answers.eBankingServices).toBe('SMS alerts, Mobile app')
@@ -136,7 +138,7 @@ describe('what the customer confirmed becomes the request', () => {
       correctedFieldIds: ['dateOfBirth'],
       confirmedAt: CONFIRMED_AT,
     })
-    expect(r.values.customerName.value).toBe('ADAEZE OKAFOR')
+    expect(r.values.customerName.value).toBe('Adaeze Okafor')
     expect(r.values.dateOfBirth).toMatchObject({ value: '1990-06-05', corrected: true })
     expect(bankNeed(r)).toBe('form')
   })
@@ -155,47 +157,74 @@ describe('the customer’s last screen', () => {
     expect(closingFor(undefined, 'pcm').line).toBe(linesFor('pcm').demoNotSent)
   })
 
-  it('gives the reference, and the desk with the ID, for a form that has one', () => {
-    const ending = closingFor(complaint(), 'en')
-    expect(ending.sent).toBe(true)
-    expect(ending.reference).toBe('AR-FORM1')
-    expect(ending.ticket).toBeUndefined()
-    expect(ending.line).toBe(T.kioskReady)
-    expect(ending.canGo).toBe(false)
-  })
-
+  const checking: CaseFile = { state: 'checking', checks: [], startedAt: 1 }
   const logged: CaseFile = { state: 'staff', checks: [], startedAt: 1, doneAt: 2, outcome: 'with-staff', ticket: 'CMP-SBX-000003', reason: 'The fraud team checks the sign-in and device' }
   const refund: CaseFile = { state: 'approval', checks: [], startedAt: 1, outcome: 'refund-ready', ticket: 'CMP-SBX-000001', action: { kind: 'refund', amount: 250000, byAssisa: false } }
+  const QUEUE = /customer service desk|wait at the desk|go to the desk|go meet|join the queue to|with your ID\./i
 
-  it('shows the ticket, and the desk only when their ID is needed', () => {
+  it('says one calm "we’re looking into it" while the case is settling, with no desk and no ID', () => {
+    for (const request of [complaint(), { ...complaint(), caseFile: checking }]) {
+      const ending = closingFor(request, 'en')
+      expect(ending.settled).toBe(false)
+      expect(ending.line).toBe(T.kioskLooking({ ref: 'AR-FORM1' }))
+      expect(ending.line).toMatch(/looking into it/i)
+      expect(ending.line).toContain('AR-FORM1')
+      expect(ending.idNote).toBeUndefined()
+      expect(ending.line).not.toMatch(QUEUE)
+      expect(ending.line).not.toMatch(/staff now have/i)
+    }
+  })
+
+  it('then says the final line once: you are all set, no queue, updates by SMS, and the reference', () => {
     const goes = closingFor({ ...complaint(), caseFile: logged }, 'en')
+    expect(goes.settled).toBe(true)
     expect(goes.ticket).toBe('CMP-SBX-000003')
-    expect(goes.line).toBe(T.kioskCaseCanGo)
+    expect(goes.line).toBe("You’re all set. No need to queue: the bank has your form, and you’ll get updates by SMS. Your reference is CMP-SBX-000003.")
+    expect(goes.idNote).toBeUndefined()
     expect(goes.canGo).toBe(true)
+    expect(goes.line).not.toMatch(QUEUE)
+  })
+
+  it('asks for the ID only when it is truly needed, and never sends them to queue', () => {
     const needs = closingFor({ ...complaint(), caseFile: refund }, 'en')
+    expect(needs.settled).toBe(true)
     expect(needs.ticket).toBe('CMP-SBX-000001')
-    expect(needs.line).toBe(T.kioskCaseReady)
+    expect(needs.line).toBe(T.kioskAllSet({ ref: 'CMP-SBX-000001' }))
+    expect(needs.idNote).toBe('One last thing: show your ID to any staff member nearby. No need to join the queue; they’ll find your form by your reference.')
     expect(needs.canGo).toBe(false)
+    expect(`${needs.line} ${needs.idNote}`).not.toMatch(/customer service desk|wait at the desk|go to the desk/i)
+  })
+
+  it('says the same in Pidgin, in the same style', () => {
+    const P = linesFor('pcm')
+    expect(closingFor(complaint(), 'pcm').line).toBe(P.kioskLooking({ ref: 'AR-FORM1' }))
+    const final = closingFor({ ...complaint(), caseFile: refund }, 'pcm')
+    expect(final.line).toBe(P.kioskAllSet({ ref: 'CMP-SBX-000001' }))
+    expect(final.idNote).toBe(P.kioskShowId)
+    expect(`${final.line} ${final.idNote}`).not.toMatch(/customer service desk|go meet/i)
   })
 
   it('is drawn with the reference, the made-up bank, a printed copy and the way to the bank’s side', () => {
     const html = demo(createElement(DemoFormEnd, { request: { ...complaint(), caseFile: refund }, lang: 'en', onDone: () => {} }))
     expect(html).toContain('Your ticket number')
     expect(html).toContain('CMP-SBX-000001')
-    expect(html).toContain(T.kioskCaseReady)
+    expect(html).toContain(T.kioskAllSet({ ref: 'CMP-SBX-000001' }))
+    expect(html).toContain('show your ID to any staff member nearby')
+    expect(html).not.toContain('customer service desk')
     expect(html).toContain('This is a made-up bank')
     expect(html).toContain('Sandbox Bank')
     expect(html).toContain('Print a copy')
     expect(html).toContain('See what the bank sees')
-    expect(html).toContain('customer service desk')
     // No rating: the demo is never counted with a branch's visits.
     expect(html).not.toContain('kiosk-rating')
   })
 
-  it('with the reference only, until there is a case to see', () => {
+  it('shows only the reference and "looking into it" until there is a case to see, with no instruction', () => {
     const html = demo(createElement(DemoFormEnd, { request: complaint(), lang: 'en', onDone: () => {} }))
     expect(html).toContain('Your reference number')
     expect(html).toContain('AR-FORM1')
+    expect(html).toContain('We’re looking into it')
+    expect(html).not.toMatch(/show your ID|customer service desk|all set/)
     expect(html).toMatch(/<button[^>]*disabled[^>]*>See what the bank sees<\/button>/)
   })
 
@@ -206,14 +235,45 @@ describe('the customer’s last screen', () => {
   })
 })
 
+describe('what the staff side keeps of the form that was filled in', () => {
+  it('a two-digit year is never the future: a six-cell date of birth is 1990, not 2090', () => {
+    expect(isoFromWritten('050690', new Date(2026, 11, 2))).toBe('1990-06-05')
+    expect(isoFromWritten('050626', new Date(2026, 11, 2))).toBe('2026-06-05')
+    expect(isoFromWritten('050627', new Date(2026, 11, 2))).toBe('1927-06-05')
+    expect(isoFromWritten('05061990')).toBe('1990-06-05')
+  })
+
+  it('a name is in normal case on the staff side and the ending; capitals stay a paper-form thing', () => {
+    expect(displayName('MUSA BELLO')).toBe('Musa Bello')
+    expect(displayName("O'NEIL-ADA")).toBe("O'Neil-Ada")
+    expect(displayName('Musa Bello')).toBe('Musa Bello')
+    expect(displayName('McDonald')).toBe('McDonald')
+    const r = confirmedFromScreen(blank('txn-complaint'), COMPLAINT_FORM, { ...complaintResult, values: { ...complaintResult.values, customerName: 'MUSA BELLO' } })
+    expect(r.values.customerName.value).toBe('Musa Bello')
+    expect(firstName(r)).toBe('Musa')
+  })
+
+  it('a private box given to staff is left empty for staff, and is on the audit trail', () => {
+    const { accountNumber, ...rest } = complaintResult.values
+    expect(accountNumber).toBeDefined()
+    const r = confirmedFromScreen(blank('txn-complaint'), COMPLAINT_FORM, { ...complaintResult, values: rest, forStaffFieldIds: ['accountNumber'] })
+    expect(r.values.accountNumber).toMatchObject({ value: '', skipped: true })
+    expect(r.audit.map((e) => e.action)).toContain('Left Account number for staff')
+    // Without the choice, a box left empty is not on the trail.
+    const none = confirmedFromScreen(blank('txn-complaint'), COMPLAINT_FORM, { ...complaintResult, values: rest })
+    expect(none.audit.map((e) => e.action)).not.toContain('Left Account number for staff')
+  })
+})
+
 describe('the bank’s side', () => {
   it('shows the filled form, which boxes were corrected and when the customer confirmed', () => {
     const r = complaint()
     const html = demo(createElement(DemoBankView, { request: r, need: 'form', onBack: () => {} }))
     expect(html).toContain('Staff view')
     expect(html).toContain('Sandbox Bank')
-    expect(html).toContain('KEHINDE OGUNDEYI')
-    expect(html).toMatch(/Confirmed by KEHINDE at \d\d:\d\d\./)
+    expect(html).toContain('Kehinde Ogundeyi')
+    expect(html).not.toContain('KEHINDE')
+    expect(html).toMatch(/Confirmed by Kehinde at \d\d:\d\d\./)
     expect(html).toContain('Boxes they corrected: What happened, Amount.')
     expect(html).toContain('Back to the customer')
   })

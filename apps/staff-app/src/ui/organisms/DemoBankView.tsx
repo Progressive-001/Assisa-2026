@@ -90,7 +90,7 @@ export default function DemoBankView({ request, need, formName, onBack }: { requ
             <h1 id="kd-bank-title" ref={title} tabIndex={-1}>
               You’re the bank’s staff member now
             </h1>
-            <p className="kd-lede">{name} filled in {formName ? `the “${formName}” form` : 'a complaint'} at the kiosk on their own{noDesk ? '. It’s in your queue: they didn’t need to come to the desk.' : ', and has walked over to your desk.'}</p>
+            <p className="kd-lede">{name} filled in {formName ? `the “${formName}” form` : 'a complaint'} at the kiosk on their own{noDesk ? '. It’s in your queue: they didn’t need to come to the desk.' : ', and is nearby to show you their ID. They don’t need to queue.'}</p>
             {confirmation.at !== undefined && (
               <p className="kd-note">
                 Confirmed by {name} at {formatTime(confirmation.at)}.{' '}

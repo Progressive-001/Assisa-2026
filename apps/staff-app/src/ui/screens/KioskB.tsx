@@ -884,6 +884,9 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
   if (form && !picking) thread.push(say('here', [{ text: T.kioskFormHere, sub: formWhere }], !id, preview))
 
   // Whose turn it is, under the thread: Assisa reading, listening for their answer, or theirs to tap.
+  // Choosing a situation is a question on its own, like "What did you come for?": no form beside it
+  // (the form is on the form screen, once a situation is picked).
+  const formBeside = !!form && !picking
   const turn: LiveState = reader.speaking ? 'speaking' : reader.listening ? (reader.hearing ? 'hearing' : 'listening') : 'waiting'
   const turnLabel = turn === 'speaking' ? T.liveSpeaking : turn === 'hearing' ? T.liveHearing : turn === 'listening' ? T.kioskListening : asking || picking || stage === 'staff' ? T.kioskYourTurn : T.kioskStarting
   const dock = (
@@ -957,7 +960,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
                 onStartOver={stage === 'thread' ? startOver : undefined}
               />
             )}
-            {stage === 'thread' && form && !wide && (
+            {stage === 'thread' && form && !picking && !wide && (
               <button type="button" className={`kb-tool kb-form-tool${pinned ? ' is-on' : ''}${point === 'form' ? ' is-pointed' : ''}`} aria-pressed={pinned} onClick={() => showForm((p) => !p)} title={T.kioskFormTip} data-tip={point === 'form' ? undefined : T.kioskFormTip}>
                 <Svg>{Icon.form}</Svg>
                 <span>{T.kioskFormButton}</span>
@@ -980,7 +983,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
         {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} spent={spentOut ? { backAt: run.backAt, onNext: () => demo?.onGetStarted() } : undefined} />}
 
         {stage === 'thread' && !away && !helping && (
-          <div className={`kb-body${form ? ' has-form' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
+          <div className={`kb-body${formBeside ? ' has-form' : ''}${picking ? ' is-picking' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
             <div className="kb-thread">
               {request ? (
                 <ChatPanel request={request} layout={form && form.pages?.length ? 'paper' : 'thread'} lead={<div className="kb-col is-past">{thread}</div>} locked={!!demo && run.out} outbox={outbox} help={<>{detailsOpen && detailsTool ? <YourDetails request={request} lang={lang} /> : null}{demoHelp}</>} tool={demoTool ?? detailsTool} footer={demoFoot ?? sendFoot} seenUpTo={seenUpTo} onHerTurn={setHerTurn} onCustomerVoice={setHeard} />
@@ -993,7 +996,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
                 </>
               )}
             </div>
-            {form && (
+            {formBeside && (
               <aside className="kb-form" aria-label={T.kioskYourForm}>
                 <header className="kb-form-head">
                   <span>
@@ -1381,7 +1384,7 @@ function Dial({ left, total, big = false }: { left: number; total: number; big?:
 }
 
 /** The end: the thread is gone; only the reference, who to see, and "with your ID". Then a clean slate. */
-export function Finish({ request, looked, canGo, staff, lang, lit, line, extra, onDone, onRate }: { request: AssistedRequest; /** Assisa looked into it in the bank's own systems, and it has a ticket there. */ looked: boolean; /** Nothing needs their ID: they may go. */ canGo: boolean; staff?: string; lang: Language; lit?: number; /** The closing line, when the caller has already chosen it. */ line?: string; /** More to do on this screen (the demo's printed copy, and the bank's side). */ extra?: ReactNode; onDone: () => void; /** Without it there is no rating: the demo is never counted with a branch's visits. */ onRate?: (r: Rating) => void }) {
+export function Finish({ request, looked, canGo, staff, lang, lit, line, idNote, noDeskTrip, extra, onDone, onRate }: { request: AssistedRequest; /** Assisa looked into it in the bank's own systems, and it has a ticket there. */ looked: boolean; /** Nothing needs their ID: they may go. */ canGo: boolean; staff?: string; lang: Language; lit?: number; /** The closing line, when the caller has already chosen it. */ line?: string; /** With `noDeskTrip`: the one thing to do when their ID is needed (never a queue). */ idNote?: string; /** The form screen's ending: never send the customer to the desk; show `idNote` when there is one. */ noDeskTrip?: boolean; /** More to do on this screen (the demo's printed copy, and the bank's side). */ extra?: ReactNode; onDone: () => void; /** Without it there is no rating: the demo is never counted with a branch's visits. */ onRate?: (r: Rating) => void }) {
   const T = linesFor(lang)
   const ticket = looked ? request.caseFile?.ticket : undefined
   // The number stays until "Done"; only a screen left alone counts down and clears.
@@ -1398,7 +1401,18 @@ export function Finish({ request, looked, canGo, staff, lang, lit, line, extra, 
         <div className="kb-ref">
           <span className="kb-ref-label">{ticket ? T.kioskTicket : T.kioskReference}</span>
           <p className={`kb-ref-no${ticket ? ' is-ticket' : ''}`}>{ticket ?? request.id}</p>
-          {!canGo && (
+          {noDeskTrip && idNote && (
+          <div className="kb-goto">
+            <span className="kb-ini is-any" aria-hidden="true">★</span>
+            <p>
+              <span className="kb-id">
+                <Svg>{Icon.id}</Svg>
+                {idNote}
+              </span>
+            </p>
+          </div>
+          )}
+          {!canGo && !noDeskTrip && (
           <div className="kb-goto">
             <span className={`kb-ini${staff ? '' : ' is-any'}`} aria-hidden="true">{staff ? initials(staff) : '★'}</span>
             <p>

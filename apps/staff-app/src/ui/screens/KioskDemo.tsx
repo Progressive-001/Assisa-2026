@@ -4,7 +4,7 @@ import { formFirstChoice } from '../../features/guest/formFirst'
 import { closingFor, type ScreenResult } from '../../features/guest/formFirstEnd'
 import { checkFormFirstAnswer } from '../../features/guest/formFirstGuard'
 import { understandFor } from '../../features/guest/formFirstUnderstand'
-import { workflowFor } from '../../features/guest/formFirstWorkflow'
+import { formFilled, workflowFor } from '../../features/guest/formFirstWorkflow'
 import { exitUrl } from '../../features/guest/site'
 import type { Language } from '../../features/language/lines'
 import { setVoiceSettings } from '../../features/voice/settings'
@@ -37,8 +37,9 @@ export default function KioskDemo() {
   // The language the visitor chose on the welcome, kept for the form screen.
   const [formLanguage, setFormLanguage] = useState<Language>('en')
   const { startKiosk, wipe, requests } = useStore()
-  // The form was confirmed: the request the staff side shows (its id), or nothing if none could be made.
-  const [ended, setEnded] = useState<{ id?: string }>()
+  // The form was confirmed: the request the staff side shows (its id), or nothing if none could be made;
+  // and the language the visitor was using when they said yes.
+  const [ended, setEnded] = useState<{ id?: string; language: Language }>()
   // What the form screen asks the kiosk to read, for the form the visitor chose.
   // (The drawn bank form is not one the kiosk holds: it keeps the screen's own way of answering.)
   const understand = useMemo(() => {
@@ -60,12 +61,14 @@ export default function KioskDemo() {
   }, [])
 
   /** The customer said yes on the form screen: the demo makes the request the way a kiosk does, and the
-   *  staff side shows it. The form screen's own words never claim more than is true: with no request,
-   *  it says nothing was sent. */
+   *  staff side shows it. The request is for the form that was actually filled in (the visitor may have
+   *  switched form on the screen), never for the one first chosen. A form the demo has no request for
+   *  (the drawn example, an upload on that screen) makes none, and the screen says nothing was sent. */
   const confirmed = (result: ScreenResult) => {
-    const form = workflowFor(formId)
-    const id = form ? startKiosk({ formId: form.id, language: formLanguage, choice: 'text-touch', filled: result }) : undefined
-    setEnded({ id })
+    const language = result.language ?? formLanguage
+    const form = formFilled(result, formId)
+    const id = form ? startKiosk({ formId: form.id, language, choice: 'text-touch', filled: result }) : undefined
+    setEnded({ id, language })
   }
 
   if (stage !== 'kiosk') return <DemoOnboarding stage={stage} played={played} onDone={() => setStage('thanks')} />
@@ -74,7 +77,7 @@ export default function KioskDemo() {
     return (
       <DemoFormEnd
         request={made}
-        lang={formLanguage}
+        lang={ended?.language ?? formLanguage}
         onDone={() => {
           wipe(made.id)
           returnToWelcome()
@@ -109,7 +112,7 @@ export default function KioskDemo() {
           guard={checkFormFirstAnswer}
           understand={understand}
           onConfirmed={confirmed}
-          confirmedLine={ended && !ended.id ? closingFor(undefined, formLanguage).line : undefined}
+          confirmedLine={ended && !ended.id ? closingFor(undefined, ended.language).line : undefined}
           onExit={returnToWelcome}
         />
       </Suspense>

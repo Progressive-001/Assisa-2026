@@ -1,10 +1,20 @@
 import { parseSingleFieldCorrection } from '../data/bankForm';
 import { screenAnswer, type AnswerGuard } from './secrets';
+import {
+  boxName,
+  govIdDigits,
+  isGovIdBox,
+  notElevenCaption,
+  privateKind,
+  privateReadback,
+  typeItCaption,
+} from './privateBox';
 import type {
   Act,
   ChoreographyState,
   FormDefinition,
   FormField,
+  FieldValue,
   FormValues,
   Language,
   ChoreographyPhase,
@@ -20,6 +30,17 @@ export const TICK_DRAW_MS = 350;
 export const CELL_STAGGER_MS = 70;
 export const SIGNATURE_DRAW_MS = 1500;
 export const ACT_SETTLE_MS = 140;
+/** Moving from one box of a group of tick boxes to the next one in the same group: a short hop. The
+ *  cursor goes to the group once (a full move), then ticks only the boxes that were chosen. */
+export const TICK_HOP_MS = 260;
+
+/** How long the cursor takes to get to this act's box: a full move, or a short hop between two boxes
+ *  of the same tick group. */
+export function actMoveMs(previous: FormField | undefined, field: FormField, reducedMotion: boolean): number {
+  if (reducedMotion) return 0;
+  const sameGroup = previous?.type === 'tick' && field.type === 'tick' && !!field.tickGroup && previous.tickGroup === field.tickGroup;
+  return sameGroup ? TICK_HOP_MS : CURSOR_MOVE_MS;
+}
 
 export function getFieldById(form: FormDefinition, fieldId: string | null): FormField | undefined {
   if (!fieldId) return undefined;
@@ -38,13 +59,64 @@ export function stepIndexOfField(form: FormDefinition, fieldId: string | null): 
   return form.steps.findIndex((step) => step.fieldIds.includes(fieldId));
 }
 
-/** A step is answered once any of its boxes holds the customer's answer, or they chose to skip it. */
+/** The written (not ticked) boxes of a step. */
+function writtenBoxes(form: FormDefinition, step: FormStep): FormField[] {
+  return step.fieldIds
+    .map((id) => getFieldById(form, id))
+    .filter((f): f is FormField => Boolean(f) && f?.type !== 'tick');
+}
+
+/**
+ * A step is answered once any of its boxes holds the customer's answer, or they chose to skip it.
+ * A step that covers two or more written boxes (a date and an amount) is answered only when every box
+ * the form needs is filled: a box not yet said is asked on its own.
+ */
 export function isStepAnswered(state: ChoreographyState, form: FormDefinition, step: FormStep): boolean {
   if (state.skippedStepIds.includes(step.id)) return true;
+  const written = writtenBoxes(form, step);
+  if (written.length > 1) {
+    const needed = written.filter((f) => f.required !== false);
+    return (needed.length ? needed : written).every((f) => isFieldFilled(f, state.values));
+  }
   return step.fieldIds.some((id) => {
     const field = getFieldById(form, id);
     return field ? isFieldFilled(field, state.values) : false;
   });
+}
+
+/**
+ * The box to ask next in a step: its primary box, or - once some but not all of its written boxes are
+ * filled - the first written box still empty.
+ */
+export function openBoxOfStep(state: ChoreographyState, form: FormDefinition, step: FormStep): FormField | undefined {
+  const written = writtenBoxes(form, step);
+  if (written.length > 1 && written.some((f) => isFieldFilled(f, state.values))) {
+    return written.find((f) => !isFieldFilled(f, state.values)) ?? written[0];
+  }
+  return getFieldById(form, step.primaryFieldId);
+}
+
+/** A step of several written boxes of which some are filled: the rest is asked box by box. */
+export function isPartlyAnswered(state: ChoreographyState, form: FormDefinition, step: FormStep): boolean {
+  const written = writtenBoxes(form, step);
+  return written.length > 1 && written.some((f) => isFieldFilled(f, state.values)) && !isStepAnswered(state, form, step);
+}
+
+/** The question a step is on when the customer looks at the screen: the text that tells which
+ *  answer is meant by what they give, so an answer is never applied to a different one later. */
+export function slotOf(state: ChoreographyState, form: FormDefinition): string {
+  const stepId = form.steps[state.stepIndex]?.id ?? 'end';
+  const check = state.check ? ':check' : '';
+  switch (state.phase) {
+    case 'asking':
+      return `${state.resumeOffer ? 'offer' : 'ask'}:${stepId}${check}`;
+    case 'performing':
+      return `ask:${stepId}`;
+    case 'correcting':
+      return `fix:${state.correctionFieldId ?? ''}${check}`;
+    default:
+      return state.phase;
+  }
 }
 
 /**
@@ -70,11 +142,16 @@ export function getStepLabel(form: FormDefinition, step: FormStep): string {
  * The required details still empty, in form order, each named once (a group of tick boxes is one
  * detail). Only a box the form says is required is ever reported: optional boxes may stay empty.
  */
-export function missingRequiredLabels(form: FormDefinition, values: FormValues): string[] {
+export function missingRequiredLabels(
+  form: FormDefinition,
+  values: FormValues,
+  /** Private boxes the customer chose to give to staff: staff fill them, so they are not missing. */
+  forStaff: readonly string[] = []
+): string[] {
   const seen = new Set<string>();
   const missing: string[] = [];
   for (const field of form.fields) {
-    if (field.required !== true) continue;
+    if (field.required !== true || forStaff.includes(field.id)) continue;
     const key = field.tickGroup ?? field.id;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -131,7 +208,7 @@ export function buildActTimeline(
     const field = fieldsById.get(act[0]);
     if (!field) continue;
 
-    const moveMs = reducedMotion ? 0 : CURSOR_MOVE_MS;
+    const moveMs = actMoveMs(timeline[timeline.length - 1]?.field, field, reducedMotion);
     const writeMs = getFieldWriteDurationMs(field, act[1], reducedMotion);
     const settleMs = reducedMotion ? 0 : ACT_SETTLE_MS;
 
@@ -188,6 +265,35 @@ export function isPlainYes(input: string): boolean {
   return plainYesSet.has(normalized);
 }
 
+/**
+ * A yes to a guess Assisa wants checked ("I heard 05/06/1990. Is that right?"), the way people say it
+ * in English and Pidgin: "yes", "correct", "yes it is right", "na so", "e correct". Anything with a
+ * "no" or a "not" in it, or with a new answer in it, is not a yes.
+ */
+export function isCheckYes(input: string): boolean {
+  const text = input
+    .trim()
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/[.,!?]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text) return false;
+  return /^(?:(?:yes|yeah|yep|yup|ok|okay)(?: o)?(?: please)?(?: (?:it is|it's|that is|that's|e|na))?(?: (?:right|correct|so|o))?|(?:it is|it's|that is|that's|e|e dey) (?:right|correct)(?: o)?|(?:right|correct|exactly|na so|na am|na im)(?: o)?)$/.test(text);
+}
+
+/** A plain no to a guess: it is wrong, so nothing is written and the question is asked again. */
+export function isCheckNo(input: string): boolean {
+  const text = input
+    .trim()
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/[.,!?]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return /^(?:no|nope|nah|wrong|that's wrong|that is wrong|not right|not correct|it's wrong|it is wrong|incorrect|no be so|no be am|e no correct|e no right|na lie)(?: o)?$/.test(text);
+}
+
 export function isChangeIntent(input: string): boolean {
   const normalized = input.trim().toLowerCase();
   return /^(no|change|edit|fix|wrong|wait|nope)\b/.test(normalized);
@@ -209,6 +315,8 @@ export function createInitialChoreographyState(form: FormDefinition): Choreograp
     returnTo: null,
     skippedStepIds: [],
     resumeOffer: false,
+    queued: [],
+    forStaffFieldIds: [],
     check: null,
     confirmedAt: null,
     lastErrorKey: null,
@@ -260,15 +368,18 @@ export function toggleTickFieldDirectly(
     nextValues[fieldId] = !current;
   }
 
+  // A correction only when the group (or the box) already held an answer and this changes it: the
+  // first answer to a box, by tapping it, is not a correction.
   const alreadyHadAnswerInGroup =
     field.tickGroup != null
       ? form.fields.some(
           (f) => f.tickGroup === field.tickGroup && Boolean(state.values[f.id])
         )
       : state.values[fieldId] !== undefined;
+  const changed = field.tickMode === 'single' && field.tickGroup ? !current : true;
 
   const correctedFieldIds =
-    alreadyHadAnswerInGroup && !state.correctedFieldIds.includes(fieldId)
+    alreadyHadAnswerInGroup && changed && !state.correctedFieldIds.includes(fieldId)
       ? [...state.correctedFieldIds, fieldId]
       : state.correctedFieldIds;
 
@@ -304,7 +415,7 @@ function moveOnAfterTick(state: ChoreographyState, form: FormDefinition, fieldId
 }
 
 /** Walk down to the first unanswered step (from the top), or on to the read-back when none is left. */
-function goToFirstUnanswered(
+export function goToFirstUnanswered(
   state: ChoreographyState,
   form: FormDefinition,
   countAsAnswered: number,
@@ -332,7 +443,7 @@ function goToFirstUnanswered(
     stepIndex: next,
     pendingActs: [],
     pendingActIndex: 0,
-    activeFieldId: step.primaryFieldId,
+    activeFieldId: openBoxOfStep(state, form, step)?.id ?? step.primaryFieldId,
     writingFieldId: null,
     correctionFieldId: null,
     returnTo: null,
@@ -347,13 +458,15 @@ function goToFirstUnanswered(
 export function beginFieldCorrection(
   state: ChoreographyState,
   form: FormDefinition,
-  fieldId: string
+  fieldId: string,
+  /** An answer already given for this box (not a tap): a tick box is then answered, not toggled. */
+  asAnswer = false
 ): ChoreographyState {
   const field = getFieldById(form, fieldId);
   if (!field) return state;
 
   // Tick boxes ALWAYS toggle directly with no cursor
-  if (field.type === 'tick') {
+  if (field.type === 'tick' && !asAnswer) {
     return toggleTickFieldDirectly(state, form, fieldId);
   }
 
@@ -383,6 +496,50 @@ export function beginFieldCorrection(
   };
 }
 
+/**
+ * The boxes marked as corrected after this answer. A box is corrected only when it already held an
+ * answer and this one changes it: answering an empty box for the first time (by tapping it) is not a
+ * correction.
+ */
+export function correctedWith(state: ChoreographyState, fieldId: string, value: FieldValue): string[] {
+  if (state.correctedFieldIds.includes(fieldId)) return state.correctedFieldIds;
+  const before = state.values[fieldId];
+  const had = typeof before === 'string' ? before.trim().length > 0 : before === true;
+  return had && String(before) !== String(value) ? [...state.correctedFieldIds, fieldId] : state.correctedFieldIds;
+}
+
+/**
+ * "I'll give it to staff instead": the BVN or NIN box being asked (or tapped) is left empty for staff
+ * to fill, and the form goes on. Anything already in it is taken out.
+ */
+export function giveToStaff(state: ChoreographyState, form: FormDefinition): ChoreographyState {
+  const asked = form.steps[state.stepIndex];
+  const field =
+    state.phase === 'asking'
+      ? asked && openBoxOfStep(state, form, asked)
+      : state.phase === 'correcting'
+        ? getFieldById(form, state.correctionFieldId)
+        : undefined;
+  if (!field || !isGovIdBox(field)) return state;
+  const step = form.steps[stepIndexOfField(form, field.id)];
+  const values = { ...state.values };
+  delete values[field.id];
+  const left: ChoreographyState = {
+    ...state,
+    values,
+    skippedStepIds: step && !state.skippedStepIds.includes(step.id) ? [...state.skippedStepIds, step.id] : state.skippedStepIds,
+    forStaffFieldIds: state.forStaffFieldIds.includes(field.id) ? state.forStaffFieldIds : [...state.forStaffFieldIds, field.id],
+    correctedFieldIds: state.correctedFieldIds.filter((id) => id !== field.id),
+    check: null,
+    resumeOffer: false,
+    lastErrorKey: null,
+  };
+  if (state.phase === 'correcting' && state.returnTo?.phase === 'readback') {
+    return { ...left, phase: 'readback', activeFieldId: null, writingFieldId: null, correctionFieldId: null, returnTo: null };
+  }
+  return goToFirstUnanswered({ ...left, correctionFieldId: null, returnTo: null }, form, -1, false);
+}
+
 export function enterChoosingCorrection(state: ChoreographyState): ChoreographyState {
   if (state.phase !== 'readback') return state;
   return {
@@ -401,7 +558,7 @@ export function confirmReadback(
 ): ChoreographyState {
   if (state.phase !== 'readback') return state;
   // A required box left empty stays required: the form is not confirmed until it is filled.
-  if (form && missingRequiredLabels(form, state.values).length > 0) {
+  if (form && missingRequiredLabels(form, state.values, state.forStaffFieldIds).length > 0) {
     return { ...state, lastErrorKey: 'required_missing' };
   }
   return {
@@ -443,10 +600,15 @@ export function submitCustomerInput(
     const field = getFieldById(form, state.correctionFieldId);
     if (!field) return state;
 
-    const act = parseSingleFieldCorrection(field, trimmed);
-    const correctedFieldIds = state.correctedFieldIds.includes(field.id)
-      ? state.correctedFieldIds
-      : [...state.correctedFieldIds, field.id];
+    // A BVN or a NIN is exactly 11 digits, checked here: anything else is asked for again.
+    let act: Act;
+    if (isGovIdBox(field)) {
+      const digits = govIdDigits(trimmed);
+      if (!digits) return { ...state, lastErrorKey: 'not_understood' };
+      act = [field.id, digits];
+    } else {
+      act = parseSingleFieldCorrection(field, trimmed);
+    }
 
     return {
       ...state,
@@ -455,7 +617,7 @@ export function submitCustomerInput(
       pendingActIndex: 0,
       activeFieldId: act[0],
       writingFieldId: null,
-      correctedFieldIds,
+      correctedFieldIds: correctedWith(state, field.id, act[1]),
       lastErrorKey: null,
     };
   }
@@ -479,6 +641,24 @@ export function submitCustomerInput(
       );
     }
 
+    // A BVN or a NIN is exactly 11 digits, checked here on the device: anything else is asked again.
+    const openBox = openBoxOfStep(state, form, step);
+    const isOptional = step.fieldIds.every((id) => getFieldById(form, id)?.required === false);
+    if (openBox && isGovIdBox(openBox) && !(isOptional && isPlainNo(trimmed))) {
+      const digits = govIdDigits(trimmed);
+      if (!digits) return { ...state, lastErrorKey: 'not_understood' };
+      return {
+        ...state,
+        phase: 'performing',
+        pendingActs: [[openBox.id, digits]],
+        pendingActIndex: 0,
+        activeFieldId: openBox.id,
+        writingFieldId: null,
+        resumeOffer: false,
+        lastErrorKey: null,
+      };
+    }
+
     const acts = step.parseAnswer(trimmed, state.values).filter(([id]) => Boolean(getFieldById(form, id)));
 
     // A plain "no" to a box the form says is optional is also a skip, not text to write in it.
@@ -492,7 +672,8 @@ export function submitCustomerInput(
       );
     }
 
-    if (acts.length === 0) return state;
+    // Nothing could be read from it: say so (the caption asks again), never nothing.
+    if (acts.length === 0) return { ...state, lastErrorKey: 'not_understood' };
 
     return {
       ...state,
@@ -539,6 +720,9 @@ export function markCurrentActWriting(state: ChoreographyState, form: FormDefini
     ...state,
     writingFieldId: act[0],
     values: nextValues,
+    forStaffFieldIds: state.forStaffFieldIds.includes(act[0])
+      ? state.forStaffFieldIds.filter((id) => id !== act[0])
+      : state.forStaffFieldIds,
     animatedFieldIds: {
       ...state.animatedFieldIds,
       [act[0]]: (state.animatedFieldIds[act[0]] ?? 0) + 1,
@@ -586,11 +770,21 @@ export function completeCurrentAct(state: ChoreographyState, form: FormDefinitio
     // that was being asked, or one no step asks, simply goes on.
     const answeredIndex = stepIndexOfField(form, state.correctionFieldId);
     const outOfOrder = answeredIndex !== -1 && answeredIndex !== target.stepIndex;
-    return goToFirstUnanswered(state, form, answeredIndex === target.stepIndex ? target.stepIndex : -1, outOfOrder);
+    const askedStep = form.steps[target.stepIndex];
+    const several = askedStep ? writtenBoxes(form, askedStep).length > 1 : false;
+    return goToFirstUnanswered(
+      state,
+      form,
+      answeredIndex === target.stepIndex && !several ? target.stepIndex : -1,
+      outOfOrder
+    );
   }
 
-  // Walk down from the top: boxes already answered (or skipped) are not asked again.
-  return goToFirstUnanswered(state, form, state.stepIndex, false);
+  // Walk down from the top: boxes already answered (or skipped) are not asked again. A step of
+  // several written boxes that is only partly answered is asked again for the box still empty.
+  const answered = form.steps[state.stepIndex];
+  const several = answered ? writtenBoxes(form, answered).length > 1 : false;
+  return goToFirstUnanswered(state, form, several ? -1 : state.stepIndex, false);
 }
 
 /**
@@ -626,7 +820,7 @@ export function getAssisaCaption(
 
   if (state.phase === 'readback') {
     // A required box left empty: say which, in plain words, before anything else.
-    const missing = missingRequiredLabels(form, state.values);
+    const missing = missingRequiredLabels(form, state.values, state.forStaffFieldIds);
     if (missing.length > 0) {
       const shown = missing.slice(0, 3).join(', ');
       const more = missing.length > 3 ? ` and ${missing.length - 3} more` : '';
@@ -644,17 +838,16 @@ export function getAssisaCaption(
 
   if (state.phase === 'correcting' && state.correctionFieldId) {
     const field = getFieldById(form, state.correctionFieldId);
-    if (field?.sensitive) {
-      return isPidgin
-        ? 'Put di right 11-digit BVN. I no go call am loud.'
-        : "Enter the right 11-digit BVN. I won't read it aloud.";
+    // A BVN or a NIN: typed, never said aloud. Each other private box is named by its own name below.
+    if (field && isGovIdBox(field)) {
+      return state.lastErrorKey === 'not_understood' ? notElevenCaption(field, language) : typeItCaption(field, language);
     }
     // A box tapped before its turn (still empty): ask it with its own question.
     const tappedStep = form.steps[stepIndexOfField(form, state.correctionFieldId)];
     if (field && tappedStep && tappedStep.fieldIds.length === 1 && !isFieldFilled(field, state.values)) {
       return askedAgain(state, language, isPidgin ? tappedStep.promptPidgin : tappedStep.promptEn, tappedStep);
     }
-    const label = (isPidgin ? field?.labelPidgin : field?.label) ?? 'this field';
+    const label = boxName(field, language);
     return askedAgain(
       state,
       language,
@@ -675,25 +868,37 @@ export function getAssisaCaption(
   if (state.phase === 'performing') {
     const currentAct = state.pendingActs[state.pendingActIndex];
     const field = getFieldById(form, currentAct?.[0] ?? null);
-    if (field?.sensitive) {
-      return isPidgin
-        ? 'I dey enter your BVN privately…'
-        : 'Entering your BVN privately…';
+    if (field && privateKind(field)) {
+      const name = boxName(field, language);
+      return isPidgin ? `I dey enter your ${name} privately…` : `Entering your ${name} privately…`;
     }
-    const label = (isPidgin ? field?.labelPidgin : field?.label) ?? 'the form';
+    const label = field ? boxName(field, language) : isPidgin ? 'di form' : 'the form';
     return isPidgin ? `I dey fill ${label}…` : `Filling ${label}…`;
   }
 
   const step = form.steps[state.stepIndex];
   if (!step) return isPidgin ? 'Everything correct like dis?' : 'Is this correct?';
+
+  const open = openBoxOfStep(state, form, step);
+  // A BVN or a NIN: typed, never said aloud; and a clear line when what was typed is not 11 digits.
+  if (open && isGovIdBox(open)) {
+    return state.lastErrorKey === 'not_understood' ? notElevenCaption(open, language) : typeItCaption(open, language);
+  }
+  // A step of several boxes that is half answered: the box still empty is asked on its own.
+  if (open && isPartlyAnswered(state, form, step)) {
+    const name = boxName(open, language);
+    return askedAgain(state, language, isPidgin ? `Wetin be di ${name}?` : `And the ${name}?`, step);
+  }
   return askedAgain(state, language, isPidgin ? step.promptPidgin : step.promptEn, step);
 }
 
 /** An answer that was not understood: the same question again, in the step's simpler words when it
  *  has them, with a short kind line first. Nothing was written. */
 function askedAgain(state: ChoreographyState, language: Language, question: string, step?: FormStep): string {
-  if (state.lastErrorKey !== 'not_understood') return question;
   const isPidgin = language === 'pcm';
+  // A guess that was wrong: nothing was written, so the question is simply asked again.
+  if (state.lastErrorKey === 'guess_rejected') return `${isPidgin ? 'No wahala.' : 'No problem.'} ${question}`;
+  if (state.lastErrorKey !== 'not_understood') return question;
   const simpler = isPidgin ? step?.simplerPidgin ?? step?.simplerEn : step?.simplerEn;
   const sorry = isPidgin ? 'I no catch that one.' : 'I didn’t catch that.';
   return `${sorry} ${simpler ?? question}`;
@@ -707,11 +912,18 @@ export function getQuestionSpeechText(
   form: FormDefinition,
   language: Language
 ): string {
+  // A guess waiting for a yes: only the fixed part is said. What Assisa heard is the customer's own
+  // answer: it stays in the caption on the screen, never in a line sent to a voice service.
+  if ((state.phase === 'asking' || state.phase === 'correcting') && state.check) {
+    return language === 'pcm' ? 'Na so?' : 'Is that right?';
+  }
   const prompt = getAssisaCaption(state, form, language);
   if (state.phase !== 'asking' || state.resumeOffer) return prompt;
 
   const step = form.steps[state.stepIndex];
   if (!step) return prompt;
+  // Only the whole question lists the options of a group; a half-answered step is asked box by box.
+  if (isPartlyAnswered(state, form, step) || isGovIdBox(openBoxOfStep(state, form, step))) return prompt;
 
   const optionGroups = new Set(
     step.fieldIds
@@ -752,17 +964,19 @@ export function getCurrentSuggestion(
     if (!step) return null;
     // The offer to carry on is one tap: a plain yes.
     if (state.resumeOffer) return language === 'pcm' ? 'Yes o' : 'Yes';
+    // A half-answered step is asking for one box on its own: the step's sample belongs to the whole.
+    if (isPartlyAnswered(state, form, step)) return null;
     return language === 'pcm' ? step.suggestionPidgin : step.suggestionEn;
   }
 
   if (state.phase === 'correcting' && state.correctionFieldId) {
-    const field = getFieldById(form, state.correctionFieldId);
-    // A box tapped before its turn is suggested the same way its own question is.
+    // The sample belongs to the question of the box being answered, and to nothing else (a box's
+    // own placeholder is its question's words, never an answer).
     const tappedStep = form.steps[stepIndexOfField(form, state.correctionFieldId)];
-    if (field && tappedStep && tappedStep.fieldIds.length === 1 && !isFieldFilled(field, state.values)) {
+    if (tappedStep && tappedStep.fieldIds.length === 1 && tappedStep.fieldIds[0] === state.correctionFieldId) {
       return language === 'pcm' ? tappedStep.suggestionPidgin : tappedStep.suggestionEn;
     }
-    return field?.placeholderSuggestion ?? null;
+    return null;
   }
 
   return null;
@@ -784,12 +998,8 @@ export function buildPrivacySafeReadbackText(
     const val = values[field.id];
     if (val === undefined || val === '' || val === false) continue;
 
-    if (field.sensitive) {
-      parts.push(
-        isPidgin
-          ? 'Your BVN don enter privately for di form.'
-          : 'Your Bank Verification Number is filled in privately.'
-      );
+    if (field.sensitive && field.type !== 'tick') {
+      parts.push(privateReadback(field, String(val), language));
       continue;
     }
 
@@ -825,4 +1035,35 @@ export function buildPrivacySafeReadbackText(
   }
 
   return parts.join(' ');
+}
+
+/** The words the customer gave that are on the form now, so a spoken line can be checked for them. */
+function customerWords(state: ChoreographyState): string[] {
+  const words: string[] = [];
+  for (const value of Object.values(state.values)) {
+    if (typeof value === 'string' && value.trim().length >= 2) words.push(value.trim().toLowerCase());
+  }
+  if (state.check) {
+    words.push(state.check.shown.toLowerCase());
+    for (const [, value] of state.check.acts) if (typeof value === 'string' && value.trim().length >= 2) words.push(value.trim().toLowerCase());
+  }
+  for (const act of state.pendingActs) if (typeof act[1] === 'string' && act[1].trim().length >= 2) words.push(act[1].trim().toLowerCase());
+  return words;
+}
+
+/**
+ * What to say aloud for the question on the screen, and which voice may say it. A line that holds any
+ * of the customer's answers is spoken on the device only (`cloud: false`); every other line (a
+ * question, with no answer in it) may use the cloud voice. The guess check is split so that only its
+ * fixed part ("Is that right?") is ever said: the value stays in the caption.
+ */
+export function speechPlan(
+  state: ChoreographyState,
+  form: FormDefinition,
+  language: Language
+): { text: string; cloud: boolean } {
+  const text = getQuestionSpeechText(state, form, language);
+  const said = text.toLowerCase();
+  const holdsAnswer = customerWords(state).some((word) => said.includes(word));
+  return { text, cloud: !holdsAnswer };
 }
