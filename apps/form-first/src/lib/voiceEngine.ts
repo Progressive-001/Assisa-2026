@@ -13,6 +13,25 @@ type CaptureOptions = {
   onEnd: () => void;
   onUnavailable?: (reason: string) => void;
   expect?: string;
+  /** Hands-free listening. Without these, one tap records one answer, as it always did. */
+  /** True while Assisa is talking: the microphone stays open, but only a clear cut-in by the
+   *  customer starts an answer, and the wait for one starts when she stops. */
+  hold?: () => boolean;
+  /** The customer began to speak (a cut-in, if she was still talking). */
+  onSpeechStart?: () => void;
+  /** A recording is about to be sent to be written: a paid listen. */
+  onHeard?: () => void;
+  /** Nobody spoke within `waitMs`. */
+  onSilence?: () => void;
+  /** The microphone was refused, is missing, or did not open in time. */
+  onDenied?: () => void;
+  /** Words that are not the customer's (Assisa's own line, heard back): left out, not learned from. */
+  reject?: (text: string) => boolean;
+  onRejected?: () => void;
+  /** How long to wait for the customer to start speaking (ms). */
+  waitMs?: number;
+  /** Give up if the microphone has not opened by then (a phone can hang on its permission). */
+  openTimeoutMs?: number;
 };
 
 /** Use the staff app's focused microphone-turn detector and OpenAI transcription service. */
@@ -30,28 +49,73 @@ export async function transcribeFormAudio(audio: Float32Array, expect = 'general
 /** Record one answer with the same focus/silence engine used by the kiosk, then call OpenAI STT. */
 export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHandle | null {
   if (!canRecord) {
-    options.onUnavailable?.('Microphone recording is not available on this device. Please type your answer.');
+    if (options.onDenied) options.onDenied();
+    else options.onUnavailable?.('Microphone recording is not available on this device. Please type your answer.');
     options.onEnd();
     return null;
   }
 
+  const handsFree = Boolean(options.hold);
   let ended = false;
+  let stopped = false;
+  let opened = false;
+  let abandoned = false;
+  let openTimer: ReturnType<typeof setTimeout> | undefined;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    clearTimeout(openTimer);
+    options.onEnd();
+  };
   const patient = options.expect === 'name' || options.expect === 'email';
   const recording = recordAnswer({
-    sure: true,
+    // Tapped to speak: the voice at the screen is theirs. Hands-free: nobody tapped, so the voice
+    // Assisa has learned for this conversation is followed, and others are left out.
+    sure: !handsFree,
     silenceMs: patient ? 2_400 : 1_100,
     maxMs: patient ? 30_000 : 20_000,
+    ...(options.waitMs ? { waitMs: options.waitMs } : {}),
+    hold: options.hold,
+    onSpeechStart: options.onSpeechStart,
+    // Auto-gain stays off, as in the kiosk: loudness tells the customer apart from Assisa's own voice
+    // coming back through the speaker, and auto-gain would flatten that.
+    autoGain: false,
+    onOpen: () => {
+      opened = true;
+      clearTimeout(openTimer);
+      // It opened after it was given up on, or after listening was closed: close it again.
+      if (abandoned || stopped) recording.stop();
+    },
   });
+  if (options.openTimeoutMs) {
+    openTimer = setTimeout(() => {
+      if (opened || ended) return;
+      abandoned = true;
+      if (options.onDenied) options.onDenied();
+      else options.onUnavailable?.('The microphone did not open. Please type your answer.');
+      end();
+    }, options.openTimeoutMs);
+  }
   void recording.done
     .then(async (turn) => {
+      if (abandoned) return;
       if (!turn) {
-        options.onUnavailable?.('I did not hear an answer. Please try again or type it.');
+        if (options.onSilence) {
+          if (!stopped) options.onSilence();
+        } else {
+          options.onUnavailable?.('I did not hear an answer. Please try again or type it.');
+        }
         return;
       }
       try {
+        options.onHeard?.();
         const text = await transcribeFormAudio(turn.audio, options.expect);
         if (!text) {
           options.onUnavailable?.('No words were recognized. Please try again or type your answer.');
+          return;
+        }
+        if (options.reject?.(text)) {
+          options.onRejected?.();
           return;
         }
         turn.commit();
@@ -65,15 +129,15 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
       }
     })
     .catch(() => {
-      options.onUnavailable?.('Microphone access is blocked or recording failed. Allow access, or type your answer.');
+      if (abandoned) return;
+      if (options.onDenied) options.onDenied();
+      else options.onUnavailable?.('Microphone access is blocked or recording failed. Allow access, or type your answer.');
     })
-    .finally(() => {
-      ended = true;
-      options.onEnd();
-    });
+    .finally(end);
 
   return {
     stop: () => {
+      stopped = true;
       if (!ended) recording.stop();
     },
   };

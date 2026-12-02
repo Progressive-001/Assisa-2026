@@ -29,20 +29,25 @@ type Options = {
   hold?: () => boolean
   /** The customer tapped to speak: the voice at the screen is theirs (focus/turn.ts). */
   sure?: boolean
+  /** The microphone is open and listening (the customer allowed it). */
+  onOpen?: () => void
+  /** Let the browser level the voice too. Off for the kiosk (how loud a voice arrives tells near
+   *  from far); on for the form screen, where a phone's own levelling keeps a quiet voice heard. */
+  autoGain?: boolean
 }
 
 export const canRecord = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
-export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs = 20000, waitMs = 9000, hold, sure }: Options = {}): Recording {
+export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs = 20000, waitMs = 9000, hold, sure, onOpen, autoGain = false }: Options = {}): Recording {
   let finish: () => void = () => {}
   const done = new Promise<TurnResult | null>((resolve, reject) => {
     // The microphone is about to open: an iPhone records and plays together its own way (audioSession.ts).
     setSoundUse('listening')
     navigator.mediaDevices
-      // The browser's own echo cancellation and noise suppression first. Automatic gain is off: how
-      // loud a voice arrives tells near (the customer) from far (others), and turn.ts levels the
-      // speech itself before it is transcribed.
-      .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: false } })
+      // The browser's own echo cancellation and noise suppression first. Automatic gain is off by
+      // default: how loud a voice arrives tells near (the customer) from far (others), and turn.ts
+      // levels the speech itself before it is transcribed.
+      .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: autoGain } })
       .then((stream) => {
         const { ctx, source } = listenTo(stream)
         // Opened after the tap, once the customer allowed the microphone: a browser may start it
@@ -90,6 +95,7 @@ export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs
         }
         source.connect(node)
         node.connect(ctx.destination) // required for processing to run; it outputs silence
+        onOpen?.()
       })
       .catch((e) => {
         setSoundUse('speaking')

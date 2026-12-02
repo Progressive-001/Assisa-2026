@@ -40,13 +40,14 @@ import {
 } from '../lib/choreography';
 import { fieldScreenRect, cursorTagSpot, printedWordZones } from '../lib/cursorTag';
 import { TEXT_INK, fitInk, inkWidth, realFontMeasure } from '../lib/ink';
-import { REVEAL_S, boxName, isGovIdBox, maskedDigits, typeItCaption } from '../lib/privateBox';
+import { REVEAL_S, boxName, isGovIdBox, isTypedOnlyBox, maskedDigits, typeItCaption } from '../lib/privateBox';
 import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/handedForm';
 import { screenAnswer, type AnswerGuard } from '../lib/secrets';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
+import { handsFreeLine, typeThisOneLine, useHandsFree } from '../lib/useHandsFree';
 import { applyResolved, confirmedForm, drainQueued, resolveAnswer } from '../lib/understanding';
 import { askUnderstandingService, startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
-import type { AnswerHow, AnswerUnderstander, ChoreographyState, ConfirmedForm, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
+import type { AnswerHow, AnswerUnderstander, ChoreographyState, ConfirmedForm, FormDefinition, FormField, FormStep, Language, ThemeMode } from '../types/form';
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => {
@@ -142,9 +143,13 @@ export interface TryPageProps {
   onVoiceOnChange?: (on: boolean) => void;
   /** The app really is in Bank Privacy Mode. Otherwise the menu says plainly where the voice goes. */
   privacyMode?: boolean;
+  /** Hands-free conversation (the kiosk): after Assisa asks, listening opens by itself, the end of the
+   *  answer is heard and goes in with no tap, and the customer can talk over her. Without it (the
+   *  landing film, `/form-first/try`) the microphone only ever opens when it is tapped. */
+  handsFree?: boolean;
 }
 
-export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false }: TryPageProps = {}) {
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, handsFree = false }: TryPageProps = {}) {
   const requestedFormId = useMemo(
     () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
     [selectedFormId]
@@ -577,7 +582,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   );
 
   const handleSubmitText = useCallback(
-    async (raw: string, via: 'voice' | 'text' = 'text') => {
+    async (raw: string, via: 'voice' | 'text' = 'text', openedFor?: ChoreographyState) => {
       const trimmed = raw.trim();
       if (!trimmed) return;
       stopSpeaking();
@@ -601,7 +606,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       // the microphone was switched on, so it is tied to the question on the screen now, never the one
       // it had then. A typed or tapped one is tied to the screen it was given on, unless it is held.
       const held = understandingRef.current > 0;
-      const at = held || via === 'voice' ? stateRef.current : state;
+      // A hands-free answer is tied to the question it was recorded for, even if the screen has moved on.
+      const at = openedFor ?? (held || via === 'voice' ? stateRef.current : state);
       understandingRef.current += 1;
       setIsUnderstanding(true);
       const turn = (held ? chainRef.current.then(() => answerAt(trimmed, at)) : answerAt(trimmed, at)).then(() => {
@@ -664,7 +670,71 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     [form]
   );
 
+  // The kind of answer the open box takes, so listening knows what it is hearing.
+  const expectOf = useCallback((field: FormField | null | undefined, step: FormStep | undefined) =>
+    field?.id === 'email'
+      ? 'email'
+      : field?.cellFormat === 'phone'
+        ? 'phone'
+        : step?.id === 'step_full_name' || field?.type === 'signature' || /name/i.test(field?.label ?? '')
+          ? 'name'
+          : /accountnumber/i.test(field?.id ?? '')
+            ? 'account'
+            : 'general', []);
+
+  // Hands-free: a question is open, nothing is being written or understood, and it is not a private box
+  // (a BVN or NIN, or any box flagged sensitive: those are typed, never said).
+  const listenStep = form.steps[state.stepIndex];
+  const listenField = answeringField ?? inputBox ?? (listenStep ? getFieldById(form, listenStep.primaryFieldId) ?? null : null);
+  const typedOnly = inputMasked || isTypedOnlyBox(listenField, listenStep) || Boolean(listenStep?.fieldIds.some((id) => getFieldById(form, id)?.sensitive));
+  const questionOpen = state.phase === 'asking' || state.phase === 'correcting';
+  const hf = useHandsFree<{ at: ChoreographyState; form: FormDefinition }>({
+    enabled: handsFree && !silent,
+    eligible: questionOpen && handedFormSettled && !handoffError && !uploadError && !isUnderstanding && !typedOnly,
+    questionKey: `${form.id}|${slotOf(state, form)}`,
+    speaking: isSpeaking,
+    typing: typed.length > 0,
+    expect: expectOf(listenField, listenStep),
+    line: spokenQuestion,
+    readContext: () => ({ at: stateRef.current, form }),
+    // They talked over her: she stops at once and the answer is heard.
+    onSpeechStart: () => {
+      stopSpeaking();
+      setIsSpeaking(false);
+    },
+    onAnswer: (text, opened) => {
+      if (opened.form !== form) return;
+      // A recording was sent: the answer was given by voice, even if it is refused or not understood.
+      howRef.current.voice = true;
+      window.getSelection()?.removeAllRanges();
+      void handleSubmitText(text, 'voice', opened.at);
+    },
+    // Said on the device, once, and only if her voice is on and she is not already talking (the line is
+    // on the screen too). Never a paid voice.
+    onPause: (why) => {
+      if (silent || !voiceOn || isSpeaking) return;
+      speakAsAssisa(handsFreeLine(why, language), undefined, language, false);
+    },
+  });
+  const { reset: resetListening } = hf;
+  // Cut-in on the question, or a tap on the mic: the mic button turns hands-free off and on, except
+  // where listening has fallen back to tap-to-talk (a refusal, or the cap) or the box is private.
+  const handsFreeBusy = handsFree && !silent && questionOpen && !typedOnly && hf.pause !== 'cap' && hf.pause !== 'denied';
+  const listenNote = !handsFree || silent
+    ? null
+    : hf.pause
+      ? handsFreeLine(hf.pause, language)
+      : typedOnly && questionOpen
+        ? typeThisOneLine(language)
+        : handsFreeBusy && !hf.on
+          ? handsFreeLine('silence', language)
+          : null;
+
   const handleToggleMic = useCallback(() => {
+    if (handsFreeBusy) {
+      hf.toggle();
+      return;
+    }
     if (isListening) {
       recognitionRef.current?.stop();
       return;
@@ -673,7 +743,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     const step = form.steps[state.stepIndex];
     const field = answeringField ?? (step ? getFieldById(form, step.primaryFieldId) : null);
     // Listening is in the cloud: a private box is typed, never said. The line names the box itself.
-    if (field && (field.sensitive || (step?.sensitive && field.id === step.primaryFieldId) || field.id === 'id_number')) {
+    if (field && isTypedOnlyBox(field, step)) {
       setVoiceError(typeItCaption(field, language));
       return;
     }
@@ -682,15 +752,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     setIsSpeaking(false);
     setVoiceError(null);
     setIsListening(true);
-    const expect = field?.id === 'email'
-      ? 'email'
-      : field?.cellFormat === 'phone'
-        ? 'phone'
-        : step?.id === 'step_full_name' || field?.type === 'signature' || /name/i.test(field?.label ?? '')
-          ? 'name'
-          : /accountnumber/i.test(field?.id ?? '')
-            ? 'account'
-            : 'general';
+    const expect = expectOf(field, step);
 
     recognitionRef.current = startVoiceCapture({
       expect,
@@ -706,7 +768,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       },
       onUnavailable: (reason) => setVoiceError(reason),
     });
-  }, [answeringField, form, handleSubmitText, isListening, language, state]);
+  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, isListening, language, state]);
 
   const handleReadToMe = useCallback(() => {
     if (isSpeaking) {
@@ -781,6 +843,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
           setForm(handed);
           setState(createInitialChoreographyState(handed));
           setInputValue('');
+          resetListening();
         } else {
           setHandoffError('The form service returned incomplete details. Please return to the welcome screen and try again.');
         }
@@ -794,7 +857,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     return () => {
       cancelled = true;
     };
-  }, [requestedFormId, initialHandedForm]);
+  }, [requestedFormId, initialHandedForm, resetListening]);
 
   // A finished form with no demo left to give cannot start another, whichever control asks: it is "Done".
   const leaveWhenSpent = useCallback(() => {
@@ -817,6 +880,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       setRevealed(false);
       setState(createInitialChoreographyState(uploadedForm));
       setInputValue('');
+      resetListening();
       if (afterFinished) {
         startedSent.current = false;
         onNewForm?.();
@@ -824,7 +888,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     } catch {
       setUploadError('Could not read that PDF file. Please try another PDF.');
     }
-  }, [setRevealed, onNewForm, leaveWhenSpent]);
+  }, [setRevealed, onNewForm, leaveWhenSpent, resetListening]);
 
   const handleResetForm = useCallback(() => {
     if (leaveWhenSpent()) return;
@@ -840,13 +904,14 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     setInputValue('');
     howRef.current = { voice: false, text: false };
     answersRef.current = 0;
+    resetListening();
     // "New Form" after a finished form is a new form, counted at its first answer. Starting over in the
     // middle of one is the same form: it was counted already.
     if (stateRef.current.phase === 'confirmed') {
       startedSent.current = false;
       onNewForm?.();
     }
-  }, [initialHandedForm, setRevealed, onNewForm, leaveWhenSpent]);
+  }, [initialHandedForm, setRevealed, onNewForm, leaveWhenSpent, resetListening]);
 
   const stageEl = (
     <FormStage
@@ -918,7 +983,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       reveal={hasGovIdValue && state.phase !== 'confirmed' ? { shown: revealNow, seconds: REVEAL_S, onToggle: () => setRevealed((on) => !on) } : undefined}
       language={language}
       theme={theme}
-      isListening={isListening}
+      isListening={isListening || hf.listening}
+      listenOn={handsFreeBusy ? hf.on && hf.pause === null : undefined}
+      listenNote={listenNote}
       isSpeaking={isSpeaking}
       isUnderstanding={isUnderstanding}
       voiceError={voiceError}

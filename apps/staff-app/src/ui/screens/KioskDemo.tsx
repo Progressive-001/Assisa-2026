@@ -149,6 +149,7 @@ export default function KioskDemo() {
             voiceOn={sound}
             onVoiceOnChange={(on) => setVoiceSettings({ sound: on })}
             privacyMode={bankPrivacyMode()}
+            handsFree
             confirmedLine={ended && !ended.id ? closingFor(undefined, ended.language).line : undefined}
             onExit={returnToWelcome}
           />
