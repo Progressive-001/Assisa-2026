@@ -104,6 +104,12 @@ export default function KioskFormFirst({ opened, onDone }: { opened: OpenedForm;
     setAway(false)
   }, [])
   const touch = useCallback(() => present(), [present])
+  // A new screen to watch (the form, then the question of who attends) starts its own minute: the time spent on the
+  // screen before it is not held against the customer.
+  const screenNow = !ending ? 'form' : asking ? 'asking' : 'ending'
+  useEffect(() => {
+    if (watching) lastTouch.current = Date.now()
+  }, [watching, screenNow])
   useEffect(() => {
     lastTouch.current = Date.now()
     const timer = window.setInterval(() => {

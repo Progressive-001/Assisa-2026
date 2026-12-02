@@ -42,26 +42,28 @@ const loads = (t: FakeWorker) => t.posted.filter((m) => m.type === 'load')
 const sentTo = (t: FakeWorker) => t.posted.find((m) => m.type === 'transcribe')!
 
 describe('the card hangs or is lost after "ready"', () => {
-  it('a recording with no answer: the thread is ended, a new one loads on the processor, and the recording is heard there', async () => {
+  it('a recording with no answer: it is dropped, the thread is ended, a new one loads on the processor, and the next recording is heard there', async () => {
     client.loadWhisper(true, true)
     threads[0].say({ type: 'ready', device: 'webgpu' })
-    const heard = client.transcribe(new Float32Array(8).fill(0.5))
+    const dropped = client.transcribe(new Float32Array(8).fill(0.5)).catch((e: Error) => e.message)
     expect(threads[0].posted.at(-1)?.type).toBe('transcribe')
     await vi.advanceTimersByTimeAsync(client.TRANSCRIBE_STALL_MS + 1)
     expect(threads[0].ended).toBe(true)
     expect(threads).toHaveLength(2)
-    // The new thread loads on the processor, still from our own server only, and gets the recording (a copy: the first was handed away).
+    // The turn of that recording is over: it fails, and is never run again.
+    expect(await dropped).toBe('listening did not answer')
+    expect(threads[1].posted.some((m) => m.type === 'transcribe')).toBe(false)
+    // The new thread loads on the processor, still from our own server only.
     expect(loads(threads[1])).toEqual([{ type: 'load', ownOnly: true, wasmOnly: true }])
-    const again = sentTo(threads[1])
-    expect([...again.audio!]).toEqual(new Array(8).fill(0.5))
     expect(client.whisperStatus.get().state).toBe('loading')
     threads[1].say({ type: 'ready', device: 'wasm' })
-    threads[1].say({ type: 'text', id: again.id, text: 'seven june' })
+    const heard = client.transcribe(new Float32Array(8))
+    threads[1].say({ type: 'text', id: sentTo(threads[1]).id, text: 'seven june' })
     expect(await heard).toBe('seven june')
     expect(client.whisperStatus.get().state).toBe('ready')
   })
 
-  it('an error from the card while transcribing does the same at once', async () => {
+  it('an error from the card while transcribing does the same at once, and the recording (still waited for) goes again', async () => {
     client.loadWhisper(true, true)
     threads[0].say({ type: 'ready', device: 'webgpu' })
     const heard = client.transcribe(new Float32Array(4))
@@ -69,6 +71,22 @@ describe('the card hangs or is lost after "ready"', () => {
     expect(threads).toHaveLength(2)
     threads[1].say({ type: 'text', id: sentTo(threads[1]).id, text: 'ok' })
     expect(await heard).toBe('ok')
+  })
+
+  it('a recording whose turn is over is not run again when the card is lost; one still waited for is', async () => {
+    client.loadWhisper(true, true)
+    threads[0].say({ type: 'ready', device: 'webgpu' })
+    // Short: the screen gives up after about 20 seconds. Long (30 s of speech): it waits much longer.
+    const over = client.transcribe(new Float32Array(16_000)).catch((e: Error) => e.message)
+    const waited = client.transcribe(new Float32Array(16_000 * 30))
+    await vi.advanceTimersByTimeAsync(30_000)
+    const longId = threads[0].posted.filter((m) => m.type === 'transcribe')[1].id
+    threads[0].say({ type: 'error', id: longId, message: 'device lost' })
+    expect(await over).toBe('listening did not answer')
+    const again = threads[1].posted.filter((m) => m.type === 'transcribe')
+    expect(again).toHaveLength(1)
+    threads[1].say({ type: 'text', id: again[0].id, text: 'still wanted' })
+    expect(await waited).toBe('still wanted')
   })
 
   it('an error on the processor is only that recording failing: the thread stays', async () => {
@@ -80,16 +98,23 @@ describe('the card hangs or is lost after "ready"', () => {
     expect(threads).toHaveLength(1)
   })
 
-  it('a recording that hangs on the second thread too fails (not a third), and a fresh thread is made ready for the next', async () => {
+  it('a slow but working processor is not ended: the recording is dropped after the wait, the thread stays, and a late answer is ignored', async () => {
     client.loadWhisper(true, true)
-    threads[0].say({ type: 'ready', device: 'webgpu' })
-    const caught = client.transcribe(new Float32Array(4)).catch((e: Error) => e.message)
+    threads[0].say({ type: 'ready', device: 'wasm' })
+    const dropped = client.transcribe(new Float32Array(4)).catch((e: Error) => e.message)
+    const id = sentTo(threads[0]).id
     await vi.advanceTimersByTimeAsync(client.TRANSCRIBE_STALL_MS + 1)
-    threads[1].say({ type: 'ready', device: 'wasm' })
-    await vi.advanceTimersByTimeAsync(client.TRANSCRIBE_STALL_MS + 1)
-    expect(await caught).toBe('listening did not answer')
-    expect(threads).toHaveLength(3)
-    expect(loads(threads[2])).toEqual([{ type: 'load', ownOnly: true, wasmOnly: true }])
+    expect(await dropped).toBe('listening did not answer')
+    expect(threads).toHaveLength(1)
+    expect(threads[0].ended).toBe(false)
+    expect(client.whisperStatus.get().state).toBe('ready')
+    // The answer comes late: nobody is waiting, nothing happens. The next recording works on the same thread.
+    threads[0].say({ type: 'text', id, text: 'too late' })
+    const next = client.transcribe(new Float32Array(4))
+    const nextId = threads[0].posted.filter((m) => m.type === 'transcribe').at(-1)!.id
+    threads[0].say({ type: 'text', id: nextId, text: 'on time' })
+    expect(await next).toBe('on time')
+    expect(threads).toHaveLength(1)
   })
 })
 

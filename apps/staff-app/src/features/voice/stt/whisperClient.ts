@@ -1,11 +1,14 @@
 import { createStore } from '../modelStatus'
 import type { ModelStatus } from '../types'
+import { onDeviceWaitMs } from './onDevice'
 
 // The page's side of the Whisper worker: load once, then turn recorded speech into text.
 //
 // The thread can hang or lose the graphics card without saying so (a loading screen that never ends, an answer that
 // never comes). The page watches for that: it ends the thread, starts a new one on the processor (WebAssembly) and
-// gives the waiting recordings to it, so listening is never left dead by the card.
+// gives the waiting recordings to it, so listening is never left dead by the card. Only the card is restarted: a
+// processor that is slow is still working, and ending it would throw its work away. A recording whose turn is over
+// (the screen gave up on it, or it had no answer in time) is dropped, never run again for nobody.
 
 export const whisperStatus = createStore<ModelStatus>({ state: 'idle' })
 
@@ -25,7 +28,15 @@ type Out =
   | { type: 'text'; id: number; text: string }
   | { type: 'error'; id?: number; message: string }
 
-type Job = { audio: Float32Array; resolve: (t: string) => void; reject: (e: Error) => void; retried: boolean; timer?: ReturnType<typeof setTimeout> }
+type Job = {
+  audio: Float32Array
+  resolve: (t: string) => void
+  reject: (e: Error) => void
+  retried: boolean
+  /** When the screen stops waiting for this recording: after that it is not run again. */
+  deadline: number
+  timer?: ReturnType<typeof setTimeout>
+}
 
 let worker: Worker | null = null
 let nextId = 1
@@ -79,11 +90,11 @@ function giveUp(message: string) {
   whisperStatus.set({ state: 'error', message })
 }
 
-/** A recording that has had no answer: the thread is ended, and a new one on the processor takes over. */
+/** A recording that has had no answer in time is dropped (its turn is over). If the card is the one that hung, the
+ *  thread is ended and a new one on the processor takes over; a processor that is only slow is left to work. */
 const stall = (id: number) => {
-  // A recording already given to a second thread is not given to a third: it fails, and a fresh thread is made ready.
-  if (waiting.get(id)?.retried) settle(id)?.reject(new Error('listening did not answer'))
-  restart()
+  settle(id)?.reject(new Error('listening did not answer'))
+  if (device === 'webgpu') restart()
 }
 
 const send = (id: number, job: Job) => {
@@ -102,7 +113,8 @@ function restart() {
   watchLoad()
   getWorker().postMessage(loadMessage())
   for (const [id, job] of [...waiting]) {
-    if (job.retried) settle(id)?.reject(new Error('listening did not answer'))
+    // Already given to a second thread, or its turn is over: it fails here, it is not run again.
+    if (job.retried || Date.now() > job.deadline) settle(id)?.reject(new Error('listening did not answer'))
     else {
       job.retried = true
       send(id, job)
@@ -181,7 +193,7 @@ export function forgetLoadError() {
 export function transcribe(audio: Float32Array): Promise<string> {
   const id = nextId++
   return new Promise((resolve, reject) => {
-    const job: Job = { audio, resolve, reject, retried: false }
+    const job: Job = { audio, resolve, reject, retried: false, deadline: Date.now() + onDeviceWaitMs(audio.length) }
     waiting.set(id, job)
     send(id, job)
   })

@@ -507,6 +507,53 @@ describe('who attends to the customer, as on the kiosk\'s own conversation', () 
     expect(patch).toHaveBeenCalledWith('AR-KIOSK1', { assignedTo: 'Ngozi Eze' }, expect.objectContaining({ action: 'Sent to the staff member on duty' }))
   })
 
+  it('a late list is applied to the request whenever it arrives, on whatever screen the ending is showing', async () => {
+    startKiosk.mockReturnValue('AR-KIOSK1')
+    requests = [filled]
+    // Not saved yet: the ending is on the "sending" screen, not the reference.
+    confirmedIds = new Set()
+    let arrive: (v: unknown) => void = () => undefined
+    staffReplies = [() => new Promise((resolve) => (arrive = resolve))]
+    draw()
+    await settle()
+    await act(async () => last().onConfirmed?.(result))
+    await settle()
+    expect(screen.queryByText('AR-KIOSK1')).toBeNull()
+    await act(async () => arrive(await staffReply(['Ngozi Eze'])()))
+    await settle()
+    expect(patch).toHaveBeenCalledTimes(1)
+    expect(patch).toHaveBeenCalledWith('AR-KIOSK1', { assignedTo: 'Ngozi Eze' }, expect.objectContaining({ action: 'Sent to the staff member on duty' }))
+  })
+
+  it('a customer who says yes late in the minute still gets the full minute to answer who attends', async () => {
+    vi.useFakeTimers()
+    startKiosk.mockReturnValue('AR-KIOSK1')
+    requests = [filled]
+    confirmedIds = new Set(['AR-KIOSK1'])
+    staffReplies = [staffReply(['Ngozi Eze', 'Tunde Bakare'])]
+    const onDone = vi.fn()
+    draw(onDone)
+    await settle()
+    // 57 seconds of reading and a silent tablet, then yes.
+    await advance(57_000)
+    await act(async () => last().onConfirmed?.(result))
+    await settle()
+    expect(screen.getByText(T.kioskStaff)).toBeTruthy()
+    // Not hidden within seconds of appearing, and not wiped.
+    await advance(30_000)
+    expect(screen.getByText(T.kioskStaff)).toBeTruthy()
+    expect(asksIfThere()).toBe(false)
+    await advance(28_000)
+    expect(asksIfThere()).toBe(false)
+    expect(screen.getByText(T.kioskStaff)).toBeTruthy()
+    // Then the card, and the wipe 30 seconds later.
+    await advance(5_000)
+    expect(asksIfThere()).toBe(true)
+    expect(onDone).not.toHaveBeenCalled()
+    await advance(31_000)
+    expect(onDone).toHaveBeenCalledWith('en')
+  })
+
   it('asking who attends is watched like the form: walk away and it is hidden, then wiped', async () => {
     vi.useFakeTimers()
     startKiosk.mockReturnValue('AR-KIOSK1')

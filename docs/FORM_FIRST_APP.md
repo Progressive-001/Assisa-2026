@@ -38,7 +38,7 @@ All optional. Without a prop, the screen does what it did before.
 | `voiceOn`, `onVoiceOnChange` | Assisa's voice. Shared with the kiosk's voice setting (`sound`) so one choice rules both |
 | `privacyMode` | Show "Bank Privacy Mode" in the menu only when the app really is in it. Otherwise it says where the voice goes |
 | `listen` | `'cloud'` (default) or `'on-device'`. The kiosk passes `'on-device'` whenever Bank Privacy Mode is on **or not known yet** (`useListenMode`, `mustStayOnDevice()`). Then the voice is turned into words on the tablet, and no audio and no words go to any service (see "Listening on the tablet" below) |
-| `onActivity` | Someone is at the screen: called while Assisa speaks (every few seconds, for two minutes at most), when speech is heard, an answer is heard or typed, a box is tapped, and when the read-back opens (`reading`). Never what was said. The kiosk uses it to tell a customer who walked away from one who is there |
+| `onActivity` | Someone is at the screen: called while Assisa speaks (every few seconds, for two minutes at most), from the moment speech is heard until its answer is in (a recording being turned into words, then understood: every 5 s, two minutes at most for one answer), when speech is heard, an answer is heard or typed, a box is tapped, and when the read-back opens (`reading`). Never what was said. The kiosk uses it to tell a customer who walked away from one who is there |
 | `handsFree` | The kiosk only. Listening opens by itself after each question, ends when the customer stops, and the customer can talk over her. Absent, the mic only opens when tapped |
 | `localOnly`, `silent`, `embedded`, `fitWholeForm` | A practice run with no hosted call; no sound; fitted inside a stage (the landing film; `fitWholeForm` is for a walkthrough that shows both pages) |
 
@@ -96,7 +96,7 @@ only when this mode first needs it. In this mode:
   always with the pinned, measured files (`RUN.dtype`; the larger fp32 form is not pinned, so it is not used). The card is created
   and proved with one second of silence against a clock (30 s, 8 s: `whisperLoad.ts`), and if it fails or hangs the processor takes over.
   The page (`whisperClient.ts`) also watches the thread: a recording with no answer for 45 s, an error from the card after "ready", or a
-  load silent for 90 s ends the thread and starts a new one on the processor (`wasmOnly`), giving it the waiting recording once.
+  load silent for 90 s ends the thread and starts a new one on the processor (`wasmOnly`). Only the card is restarted for a stall: a slow processor is left to work. A recording with no answer in time is dropped, and a recording whose turn is over (past the screen's own wait) is never given to a new thread; one still waited for is, once.
   `forgetLoadError` clears a load that has been silent for 30 s too. It logs only which backend it used.
 - **Per form.** Slow ("too slow twice") and a failed model load are forgotten for each new form (a new customer, "New
   Form", another upload), and the load is tried again once (`startOnDeviceForm`).

@@ -201,6 +201,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isUnderstanding, setIsUnderstanding] = useState(false);
+  // Speech was heard and its answer is not in yet (the recording is being turned into words, then understood).
+  const [heardSpeech, setHeardSpeech] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   // Listening on this tablet (Bank Privacy Mode): how the model is getting on, and whether a tap on the mic
   // found it cannot be used. Never read in the cloud mode.
@@ -587,6 +589,18 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     }, 5_000);
     return () => clearInterval(timer);
   }, [isSpeaking, noteActivity]);
+  // The customer spoke and the answer is not in yet: a slow tablet, or a stalled card being recovered (45 s), is
+  // someone waiting, not someone gone. Counted every few seconds from the speech until the answer is in, and not
+  // beyond two minutes for one answer.
+  const answerPending = heardSpeech || isUnderstanding;
+  useEffect(() => {
+    if (!answerPending) return;
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - startedAt < 120_000) noteActivity();
+    }, 5_000);
+    return () => clearInterval(timer);
+  }, [answerPending, noteActivity]);
   // Typing counts, key by key.
   useEffect(() => {
     if (inputValue) noteActivity();
@@ -810,6 +824,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     // They talked over her: she stops at once and the answer is heard.
     onSpeechStart: () => {
       noteActivity();
+      setHeardSpeech(true);
       stopSpeaking();
       setIsSpeaking(false);
     },
@@ -829,6 +844,11 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     },
   });
   const { reset: resetListening, shutdown: shutListening } = hf;
+  // The recording ended (its words came, or it was dropped): nothing is pending from the speech any more.
+  const recordingOpen = isListening || hf.listening;
+  useEffect(() => {
+    if (!recordingOpen) setHeardSpeech(false);
+  }, [recordingOpen]);
   // A new form on this screen ("New Form", another upload): "listening is not available" and "too slow" were for the
   // last customer. The count starts again, and the model is tried again once, from this app's own server.
   const newOnDeviceForm = useCallback(() => {
@@ -899,6 +919,10 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     recognitionRef.current = startVoiceCapture({
       expect,
       listen,
+      onSpeechStart: () => {
+        noteActivity();
+        setHeardSpeech(true);
+      },
       // On the tablet and it cannot: the customer types, from now on. Never the cloud.
       onNoListening: () => {
         setTapListeningOff(true);
@@ -916,7 +940,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       },
       onUnavailable: (reason) => setVoiceError(reason),
     });
-  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, isListening, language, listen, micRefused, state]);
+  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, isListening, language, listen, micRefused, noteActivity, state]);
 
   const handleReadToMe = useCallback(() => {
     if (isSpeaking) {

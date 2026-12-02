@@ -133,6 +133,44 @@ describe('someone is at the screen', () => {
     expect(onActivity.mock.calls.length).toBeGreaterThan(before);
   });
 
+  it('while a heard answer is being turned into words: every few seconds, so a slow tablet is never taken for nobody, but not beyond two minutes', async () => {
+    const onActivity = open();
+    await wait(100);
+    await finishSpeaking();
+    await wait(100);
+    // They speak; the recording ends and is still being turned into words (no transcript, the capture is not over).
+    await act(async () => current().onSpeechStart?.());
+    const start = onActivity.mock.calls.length;
+    await wait(60_000);
+    // Every 5 seconds for a minute: twelve, give or take the edge.
+    expect(onActivity.mock.calls.length - start).toBeGreaterThanOrEqual(11);
+    // A stuck one is a fault: after two minutes it no longer counts.
+    await wait(70_000);
+    const late = onActivity.mock.calls.length;
+    await wait(30_000);
+    expect(onActivity.mock.calls.length).toBe(late);
+  });
+
+  it('and stops when the answer is in and the capture is over: silence after that reports nothing', async () => {
+    const onActivity = open();
+    await wait(100);
+    await finishSpeaking();
+    await wait(100);
+    await act(async () => current().onSpeechStart?.());
+    await wait(10_000);
+    await act(async () => {
+      current().onTranscript('seven june 1990');
+      current().onEnd();
+    });
+    await wait(1_000);
+    // (She asks the next question; when she has finished, nothing more is counted.)
+    await finishSpeaking();
+    await wait(1_000);
+    const after = onActivity.mock.calls.length;
+    await wait(30_000);
+    expect(onActivity.mock.calls.length).toBe(after);
+  });
+
   it('when something is typed, key by key', async () => {
     const onActivity = open({ handsFree: false });
     await wait(100);
