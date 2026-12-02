@@ -38,6 +38,7 @@ All optional. Without a prop, the screen does what it did before.
 | `voiceOn`, `onVoiceOnChange` | Assisa's voice. Shared with the kiosk's voice setting (`sound`) so one choice rules both |
 | `privacyMode` | Show "Bank Privacy Mode" in the menu only when the app really is in it. Otherwise it says where the voice goes |
 | `listen` | `'cloud'` (default) or `'on-device'`. The kiosk passes `'on-device'` whenever Bank Privacy Mode is on **or not known yet** (`useListenMode`, `mustStayOnDevice()`). Then the voice is turned into words on the tablet, and no audio and no words go to any service (see "Listening on the tablet" below) |
+| `onActivity` | Someone is at the screen: called while Assisa speaks (every few seconds, for two minutes at most), when speech is heard, an answer is heard or typed, a box is tapped, and when the read-back opens (`reading`). Never what was said. The kiosk uses it to tell a customer who walked away from one who is there |
 | `handsFree` | The kiosk only. Listening opens by itself after each question, ends when the customer stops, and the customer can talk over her. Absent, the mic only opens when tapped |
 | `localOnly`, `silent`, `embedded`, `fitWholeForm` | A practice run with no hosted call; no sound; fitted inside a stage (the landing film; `fitWholeForm` is for a walkthrough that shows both pages) |
 
@@ -70,10 +71,18 @@ only when this mode first needs it. In this mode:
   on-device (`S/src/features/privacy/useListenMode.ts`); it is read again when the status call settles, and asked
   again every 10 s while unknown. Only a guest (the public demo) or a server that said it is not in Bank Privacy Mode
   is in the cloud. As a backstop, `startVoiceCapture` goes on-device and `transcribeFormAudio` refuses the cloud
-  whenever `mustStayOnDevice()`, before `setGuest(true)` (which is permanent for the page) is called.
+  whenever `mustStayOnDevice()`. The form screen never sets the guest marker on the kiosk (it is permanent for the page, and every later
+  save would be refused as a guest's): only a page at an address ending in `/try` does, and its listening, understanding and voice calls
+  carry the guest header only there (`F/src/lib/demoMark.ts`).
   What the customer confirms is made into the kiosk's real request (`startKiosk`, with the answers), saved, and the
-  kiosk's own ending shows once the server has it (`sentState`, `Finish`). A form left with no touch or key for 8
-  minutes is cleared. The pages of a published form are not drawn (blank paper with its boxes).
+  kiosk's own ending shows once the server has it (`sentState`, `Finish`). Who is there is told by the form screen
+  (`onActivity`) and by touches and keys, with the old kiosk's watch (`features/kiosk/stillThere.ts`, as `KioskB`): after 60 s of
+  none, "Are you still there?" hides the form (it stays in memory, out of sight and out of reach) with a 30 s countdown and "I'm still
+  here"; a tap, a key or speech resumes; at 0 the form is wiped from the screen and memory and the welcome returns. The read-back gets
+  3 minutes. The watch is made once on mount (it reads the latest `leave` from a ref). The ending's own screens are cleared after 8 minutes
+  with no touch. Who attends is asked as `KioskB` does (`StaffChoice`): several staff on duty, the customer is asked (only when somebody
+  must see them); one, the form goes to them, also when the list arrives late or is asked again at "yes"; none, it stays unassigned and
+  the ending says to go to the desk. The pages of a published form are not drawn (blank paper with its boxes).
 - **The standalone page** (`F/src/App.tsx`, `lib/standaloneMode.ts`) is a safety net: it asks the server first (nothing
   is drawn until it has answered) and is typing only (no microphone, no hosted understanding) when the server says
   Bank Privacy Mode or cannot be reached.
@@ -81,9 +90,14 @@ only when this mode first needs it. In this mode:
   with `localService === true` (`F/src/lib/speech.ts`). With none, nothing is said aloud and the caption shows.
   The question lines go to `/api/tts` as before: they hold no customer words (`speechPlan`).
 - **Own server only is sticky.** Every Bank-mode loader asks for it (`loadWhisper(true, true)`), and the listening
-  thread keeps it for good once asked (`ownOnlyLatch`), even for a load already under way.
-- **Speed.** The thread uses the graphics card (WebGPU, proved with one second of silence) when the browser has a
-  usable one, else WebAssembly (`backendsFor`). It logs only which backend it used.
+  thread keeps it for good once asked (`ownOnlyLatch`), even for a load already under way: it is read again at each
+  attempt for a file, so a file in flight cannot fall back to Hugging Face.
+- **Speed.** The thread uses the graphics card (WebGPU) when the browser has a usable one, else WebAssembly (`backendsFor`),
+  always with the pinned, measured files (`RUN.dtype`; the larger fp32 form is not pinned, so it is not used). The card is created
+  and proved with one second of silence against a clock (30 s, 8 s: `whisperLoad.ts`), and if it fails or hangs the processor takes over.
+  The page (`whisperClient.ts`) also watches the thread: a recording with no answer for 45 s, an error from the card after "ready", or a
+  load silent for 90 s ends the thread and starts a new one on the processor (`wasmOnly`), giving it the waiting recording once.
+  `forgetLoadError` clears a load that has been silent for 30 s too. It logs only which backend it used.
 - **Per form.** Slow ("too slow twice") and a failed model load are forgotten for each new form (a new customer, "New
   Form", another upload), and the load is tried again once (`startOnDeviceForm`).
 
@@ -162,7 +176,7 @@ Paths are from the repository root. S = `apps/staff-app`, F = `apps/form-first`.
 **TryPage props, and who supplies them.** `KioskDemo` supplies `formId`, `initialForm`, `initialLanguage`,
 `guard`, `understand`, `onConfirmed`, `onFormStarted`, `onNewForm`, `canFillAnother`, `confirmedLine`, `onExit`, `voiceOn`, `onVoiceOnChange`,
 `privacyMode`, `listen` and `handsFree`. The signed-in branch kiosk (`S/src/ui/screens/KioskFormFirst.tsx`) supplies `formId`, `initialForm`, `initialLanguage`,
-`guard`, `understand`, `onConfirmed` (the real request), `voiceOn`, `onVoiceOnChange`, `privacyMode`, `listen` and `handsFree`. The landing film (`apps/landing/src/ui/organisms/kiosk/KioskReal.tsx`) supplies `formId`, `initialForm`,
+`guard`, `understand`, `onConfirmed` (the real request), `onActivity`, `voiceOn`, `onVoiceOnChange`, `privacyMode`, `listen` and `handsFree`. The landing film (`apps/landing/src/ui/organisms/kiosk/KioskReal.tsx`) supplies `formId`, `initialForm`,
 `initialLanguage`, `embedded`, `silent`, `localOnly` and `onExit`.
 `/form-first/try` supplies none.
 
@@ -179,8 +193,8 @@ Paths are from the repository root. S = `apps/staff-app`, F = `apps/form-first`.
 | Choreography, understanding, BVN digits, cursor tag (`cursorTag.test.ts`), handwriting fit (`ink.test.ts`) | `F/src/lib/__tests__/*.test.ts` | `cd apps/form-first && npx vitest run src/lib` |
 | The screen as drawn (BVN never in the page, mute, notices, held answers, the read-back's pages) | `F/src/pages/__tests__/TryPage.dom.test.tsx`, `TryPage.batchC.dom.test.tsx`, `TryPage.review.dom.test.tsx` | `cd apps/form-first && npx vitest run src/pages` |
 | Hands-free listening (the hook, the capture, talking over her, the screen) | `F/src/lib/__tests__/useHandsFree.test.tsx`, `voiceCapture.test.ts`; `S/tests/voice/bargeIn.test.ts`, `micCapture.test.ts` (fake microphone, real recorder and turn), `echo.test.ts`; `F/src/pages/__tests__/TryPage.handsFree.dom.test.tsx`, `TryPage.oneRecorder.dom.test.tsx` | `cd apps/form-first && npx vitest run src/lib/__tests__/useHandsFree.test.tsx src/lib/__tests__/voiceCapture.test.ts src/pages/__tests__/TryPage.handsFree.dom.test.tsx src/pages/__tests__/TryPage.oneRecorder.dom.test.tsx`; `cd apps/staff-app && npx vitest run tests/voice/bargeIn.test.ts tests/voice/micCapture.test.ts tests/voice/echo.test.ts` |
-| Listening on the tablet (the model, slow and missing, never the cloud, the capture, Pidgin, the menu, her local voice, the standalone page, the measuring script) | `F/src/lib/__tests__/onDeviceListening.test.ts`, `voiceCapture.onDevice.test.ts`, `speech.localVoice.test.ts`, `standaloneMode.test.ts`; `F/src/pages/__tests__/TryPage.onDevice.dom.test.tsx`, `App.standalone.dom.test.tsx`; `S/tests/voice/listeningOwnServer.test.ts`, `whisperClientOwnOnly.test.ts`, `measureListening.test.ts` | `cd apps/form-first && npx vitest run src/lib/__tests__/onDeviceListening.test.ts src/lib/__tests__/voiceCapture.onDevice.test.ts src/lib/__tests__/speech.localVoice.test.ts src/lib/__tests__/standaloneMode.test.ts src/pages/__tests__/TryPage.onDevice.dom.test.tsx src/pages/__tests__/App.standalone.dom.test.tsx`; `cd apps/staff-app && npx vitest run tests/voice/listeningOwnServer.test.ts tests/voice/whisperClientOwnOnly.test.ts tests/voice/measureListening.test.ts` |
-| The signed-in kiosk's form screen (listening follows Bank Privacy Mode, unknown is on-device, the real request and its ending) | `S/tests/guest/kioskFormFirst.test.ts`, `kioskScreenFormFirst.test.ts` | `cd apps/staff-app && npx vitest run tests/guest/kioskFormFirst.test.ts tests/guest/kioskScreenFormFirst.test.ts` |
+| Listening on the tablet (the model, slow and missing, never the cloud, the capture, Pidgin, the menu, her local voice, the standalone page, the measuring script) | `F/src/lib/__tests__/onDeviceListening.test.ts`, `voiceCapture.onDevice.test.ts`, `speech.localVoice.test.ts`, `standaloneMode.test.ts`; `F/src/pages/__tests__/TryPage.onDevice.dom.test.tsx`, `App.standalone.dom.test.tsx`; `S/tests/voice/listeningOwnServer.test.ts`, `whisperClientOwnOnly.test.ts`, `whisperLoad.test.ts`, `whisperClientRecovery.test.ts`, `measureListening.test.ts`; `F/src/lib/__tests__/voiceEngine.kiosk.test.ts`, `F/src/pages/__tests__/TryPage.activity.dom.test.tsx` | `cd apps/form-first && npx vitest run src/lib/__tests__/onDeviceListening.test.ts src/lib/__tests__/voiceCapture.onDevice.test.ts src/lib/__tests__/speech.localVoice.test.ts src/lib/__tests__/standaloneMode.test.ts src/pages/__tests__/TryPage.onDevice.dom.test.tsx src/pages/__tests__/App.standalone.dom.test.tsx src/lib/__tests__/voiceEngine.kiosk.test.ts src/pages/__tests__/TryPage.activity.dom.test.tsx`; `cd apps/staff-app && npx vitest run tests/voice/listeningOwnServer.test.ts tests/voice/whisperClientOwnOnly.test.ts tests/voice/whisperLoad.test.ts tests/voice/whisperClientRecovery.test.ts tests/voice/measureListening.test.ts` |
+| The signed-in kiosk's form screen (listening follows Bank Privacy Mode, unknown is on-device, the real request and its ending, the walk-away watch, who attends; the real welcome and tiles) | `S/tests/guest/kioskFormFirst.test.ts`, `kioskScreenFormFirst.test.ts` | `cd apps/staff-app && npx vitest run tests/guest/kioskFormFirst.test.ts tests/guest/kioskScreenFormFirst.test.ts` |
 | The screen as a function (guard, hosted calls, onConfirmed) | `F/src/pages/__tests__/TryPage.test.tsx` | `cd apps/form-first && npx vitest run src/pages/__tests__/TryPage.test.tsx` |
 
 Everything for this screen: `npm run test:form-first`, and `npm test --workspace=@assisa/staff-app`. Run them

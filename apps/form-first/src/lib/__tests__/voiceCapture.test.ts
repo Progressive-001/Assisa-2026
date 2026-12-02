@@ -40,7 +40,7 @@ vi.mock('../../../../staff-app/src/features/voice/stt/cloudStt', () => ({
     return words;
   },
 }));
-vi.mock('../../../../staff-app/src/features/guest/guest', () => ({ setGuest: () => {} }));
+vi.mock('../../../../staff-app/src/features/guest/guest', () => ({ setGuest: () => {}, isGuestPath: () => false, guestHeaders: () => ({}) }));
 // The public demo's visitor: Bank Privacy Mode is never on.
 vi.mock('../../../../staff-app/src/features/privacy/bankMode', () => ({ mustStayOnDevice: () => false }));
 

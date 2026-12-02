@@ -1,6 +1,8 @@
 /** Speech playback for the form-first pilot. Question audio must come from the staff app's
  * protected OpenAI voice endpoint; the browser voice is used only for private read-back text. */
 
+import { voiceHeaders } from './demoMark';
+
 let cachedVoice: SpeechSynthesisVoice | null = null;
 
 type ActiveSpeech = {
@@ -116,7 +118,7 @@ export function speakAsAssisa(
     try {
       const response = await fetch('/api/tts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Assisa-Guest': '1' },
+        headers: { 'Content-Type': 'application/json', ...voiceHeaders() },
         body: JSON.stringify({ provider: 'openai', voice: 'marin', codec: 'pcm', language, text }),
         signal: active.controller.signal,
       });

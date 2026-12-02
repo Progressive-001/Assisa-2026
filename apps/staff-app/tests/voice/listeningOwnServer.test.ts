@@ -31,7 +31,7 @@ describe('own server only', () => {
   })
 
   it('runs the model one way, written in one place for the browser and the measuring script', () => {
-    expect(RUN).toEqual({ task: 'automatic-speech-recognition', dtype: 'q8', gpuDtype: 'fp32', chunkLengthS: 30 })
+    expect(RUN).toEqual({ task: 'automatic-speech-recognition', dtype: 'q8', chunkLengthS: 30 })
   })
 
   it('takes sound effects out of what was heard', () => {
@@ -72,13 +72,25 @@ describe('own server only is sticky', () => {
 
 describe('the speed: the graphics card when there is one, else the processor', () => {
   it('no usable card: the processor only, with the pinned files', () => {
-    expect(backendsFor(false, false)).toEqual([{ device: 'wasm', dtype: 'q8' }])
-    expect(backendsFor(false, true)).toEqual([{ device: 'wasm', dtype: 'q8' }])
+    expect(backendsFor(false)).toEqual([{ device: 'wasm', dtype: 'q8' }])
   })
 
-  it('a usable card: the card first, and the processor if the card cannot run it', () => {
-    expect(backendsFor(true, false)).toEqual([{ device: 'webgpu', dtype: 'q8' }, { device: 'wasm', dtype: 'q8' }])
-    // Where our own server also has the larger form, the card uses it.
-    expect(backendsFor(true, true)).toEqual([{ device: 'webgpu', dtype: 'fp32' }, { device: 'wasm', dtype: 'q8' }])
+  it('a usable card: the card first, and the processor if the card cannot run it, both with the measured pinned form', () => {
+    expect(backendsFor(true)).toEqual([{ device: 'webgpu', dtype: 'q8' }, { device: 'wasm', dtype: 'q8' }])
+  })
+})
+
+describe('a file in flight', () => {
+  it('does not go on to Hugging Face when our own server answers badly and own-only turns on meanwhile', async () => {
+    const latch = ownOnlyLatch()
+    const asked: string[] = []
+    const fetch = async (url: string) => {
+      asked.push(url)
+      // Our own server is slow and then has nothing; in the meantime a Bank-mode loader asks for own-only.
+      latch.ask(true)
+      return new Response('not found', { status: 404 })
+    }
+    await expect(pinnedFile(pin, { fetch, sha256, get ownOnly() { return latch.on } })).rejects.toThrow(NOT_AVAILABLE)
+    expect(asked).toEqual([`${OWN_MODEL}config.json`])
   })
 })

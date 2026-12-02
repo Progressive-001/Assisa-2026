@@ -11,14 +11,18 @@
 // stays off: the customer types or taps. It never falls back to listening anywhere else.
 import { env, pipeline } from '@huggingface/transformers'
 import { probeGpu } from '../gpu'
-import { backendsFor, MODEL, NOT_AVAILABLE, OWN, OWN_MODEL, OWN_RUNTIME, ownOnlyLatch, pinnedReader, RUN, webSha256, type Device } from './listeningModel'
+import { backendsFor, MODEL, NOT_AVAILABLE, OWN, OWN_RUNTIME, ownOnlyLatch, pinnedReader, RUN, webSha256, type Device } from './listeningModel'
+import { loadBackend, type Transcriber } from './whisperLoad'
 
-type In = { type: 'load'; ownOnly?: boolean } | { type: 'own-only' } | { type: 'transcribe'; id: number; audio: Float32Array }
-type Transcriber = (audio: Float32Array, options?: Record<string, unknown>) => Promise<{ text: string } | { text: string }[]>
+type In = { type: 'load'; ownOnly?: boolean; wasmOnly?: boolean } | { type: 'own-only' } | { type: 'transcribe'; id: number; audio: Float32Array }
 
 const post = (msg: unknown) => (self as unknown as Worker).postMessage(msg)
 
 let model: Promise<Transcriber> | null = null
+// The page found the graphics card unusable (it hung or was lost): this thread is a fresh one, and uses the processor.
+let wasmOnly = false
+// Where the model ended up running (told to the page with "ready").
+let device: Device = 'wasm'
 const files = new Map<string, { loaded: number; total: number }>()
 
 const tell = (file: string, loaded: number, total: number) => {
@@ -63,9 +67,8 @@ async function deviceCache() {
   }
 }
 
-/** Get every pinned file (checked), point the library at them and at our own WebAssembly, and say
- *  whether the larger form a graphics card uses is on our own server too (optional). */
-async function prepare(): Promise<{ gpu: boolean }> {
+/** Get every pinned file (checked), and point the library at them and at our own WebAssembly. */
+async function prepare(): Promise<void> {
   if (!(await onOurServer(`${OWN_RUNTIME}ort-wasm-simd-threaded.jsep.wasm`))) throw new Error(NOT_AVAILABLE)
   const reader = pinnedReader({ fetch: (url) => fetch(url, { credentials: 'omit' }), sha256: webSha256, cache: await deviceCache(), get ownOnly() { return ownOnly.on }, onBytes: tell })
   await reader.preload()
@@ -79,28 +82,25 @@ async function prepare(): Promise<{ gpu: boolean }> {
   env.customCache = reader
   const onnx = env.backends.onnx as { wasm?: { wasmPaths?: string } }
   if (onnx.wasm) onnx.wasm.wasmPaths = OWN_RUNTIME
-  const [bigEncoder, bigDecoder] = await Promise.all([onOurServer(`${OWN_MODEL}onnx/encoder_model.onnx`), onOurServer(`${OWN_MODEL}onnx/decoder_model_merged.onnx`)])
-  return { gpu: bigEncoder && bigDecoder }
 }
 
 function load() {
   model ??= (async () => {
-    const { gpu } = await prepare()
-    // The graphics card when there is one that answers (WebGPU), else the processor (WebAssembly).
-    let failure: unknown
-    for (const { device, dtype } of backendsFor(await probeGpu(), gpu)) {
-      try {
-        const asr = await create(device, dtype)
-        // The card is proved with one second of silence before it is trusted: if it cannot run the model, the processor does.
-        if (device === 'webgpu') await asr(new Float32Array(16_000), { chunk_length_s: RUN.chunkLengthS })
-        // Only which backend it is: never audio, never words.
-        console.info('listening backend:', device, dtype)
-        return asr
-      } catch (error) {
-        failure = error
-      }
-    }
-    throw failure
+    await prepare()
+    post({ type: 'alive' })
+    // The graphics card when there is one that answers (WebGPU), else the processor (WebAssembly). The card is
+    // created and proved against a clock: a card that hangs is given up on, and the processor takes over.
+    const usable = !wasmOnly && (await probeGpu())
+    const { asr, backend } = await loadBackend({
+      backends: backendsFor(usable),
+      create,
+      proof: (asr) => asr(new Float32Array(16_000), { chunk_length_s: RUN.chunkLengthS }),
+      onStage: () => post({ type: 'alive' }),
+    })
+    device = backend.device
+    // Only which backend it is: never audio, never words.
+    console.info('listening backend:', backend.device, backend.dtype)
+    return asr
   })()
   return model
 }
@@ -111,12 +111,13 @@ self.addEventListener('message', (event: MessageEvent<In>) => {
   const msg = event.data
   // At once, not in turn: a load already under way must not go to another address from now on.
   if (msg.type === 'own-only' || (msg.type === 'load' && msg.ownOnly)) ownOnly.ask(true)
+  if (msg.type === 'load' && msg.wasmOnly) wasmOnly = true
   if (msg.type === 'own-only') return
   queue = queue.then(async () => {
     try {
       const asr = await load()
       if (msg.type === 'load') {
-        post({ type: 'ready' })
+        post({ type: 'ready', device })
         return
       }
       const result = await asr(msg.audio, { chunk_length_s: RUN.chunkLengthS })

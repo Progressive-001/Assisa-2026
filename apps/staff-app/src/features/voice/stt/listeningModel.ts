@@ -57,15 +57,14 @@ export type Device = 'webgpu' | 'wasm'
 export type Backend = { device: Device; dtype: 'fp32' | 'q8' }
 
 /**
- * Where the model runs, in the order to try. With a graphics card that really answers (WebGPU): the card, with the
- * larger fp32 form where our own server has it, otherwise with the pinned quantized files (checked, and the only
- * ones there are); then, if the card cannot run it, the processor (WebAssembly) with the pinned quantized files.
- * With no usable card: the processor only.
+ * Where the model runs, in the order to try. With a graphics card that really answers (WebGPU): the card, then, if it
+ * cannot run the model, the processor (WebAssembly). With no usable card: the processor only. Both use the pinned,
+ * checked files and the one form that was measured (`RUN.dtype`): the larger form is not pinned, so it is never used.
  */
-export function backendsFor(gpuUsable: boolean, fp32OnServer: boolean): Backend[] {
-  const cpu: Backend = { device: 'wasm', dtype: RUN.dtype as Backend['dtype'] }
-  if (!gpuUsable) return [cpu]
-  return [{ device: 'webgpu', dtype: (fp32OnServer ? RUN.gpuDtype : RUN.dtype) as Backend['dtype'] }, cpu]
+export function backendsFor(gpuUsable: boolean): Backend[] {
+  const run: Backend['dtype'] = RUN.dtype as Backend['dtype']
+  const cpu: Backend = { device: 'wasm', dtype: run }
+  return gpuUsable ? [{ device: 'webgpu', dtype: run }, cpu] : [cpu]
 }
 
 /** What the page is told when the model can't be had from anywhere. */
@@ -92,7 +91,8 @@ export type Deps = {
   sha256: (bytes: Uint8Array) => Promise<string>
   /** The copy on this tablet (the browser's cache); undefined where there is none. */
   cache?: { match: (key: string) => Promise<Response | undefined>; put: (key: string, res: Response) => Promise<void> }
-  /** Only our own server may be asked for a file: never Hugging Face or any other address. */
+  /** Only our own server may be asked for a file: never Hugging Face or any other address. Read at each attempt, so
+   *  it may be a getter that turns on while a file is in flight. */
   ownOnly?: boolean
   /** Bytes received so far of one file (for the "getting ready" progress). */
   onBytes?: (path: string, loaded: number, total: number) => void
@@ -146,7 +146,10 @@ export async function pinnedFile(pin: PinnedFile, deps: Deps): Promise<Uint8Arra
   } catch {
     // No copy on this tablet: fetched below.
   }
-  for (const url of sourcesFor(pin.path, deps.ownOnly)) {
+  // Every address in turn, and our own server only is read again at each attempt: a file that began from our own
+  // server must not go on to Hugging Face once a loader in Bank Privacy Mode has turned it on (`ownOnly` is live).
+  for (const url of sourcesFor(pin.path)) {
+    if (deps.ownOnly && url !== sourcesFor(pin.path, true)[0]) continue
     let res: Response
     try {
       res = await deps.fetch(url)

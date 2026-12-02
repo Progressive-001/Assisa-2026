@@ -39,6 +39,14 @@ export default function KioskScreen() {
     setCleared(last)
     setVoiceSettings({ sound: true })
   }, [])
+  // Stable: the form screen's watch must not be restarted each time this screen draws.
+  const closeForm = useCallback(
+    (language: Language) => {
+      setOpened(undefined)
+      next(language)
+    },
+    [next]
+  )
   useEffect(() => {
     if (!cleared) return
     const t = window.setTimeout(() => setCleared(undefined), 2600)
@@ -48,14 +56,7 @@ export default function KioskScreen() {
   if (!started) return <KioskSetup onStart={() => setStarted(true)} />
   if (opened) {
     return (
-      <KioskFormFirst
-        key={customer}
-        opened={opened}
-        onDone={(language) => {
-          setOpened(undefined)
-          next(language)
-        }}
-      />
+      <KioskFormFirst key={customer} opened={opened} onDone={closeForm} />
     )
   }
   return (

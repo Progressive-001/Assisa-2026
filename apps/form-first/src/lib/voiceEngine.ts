@@ -1,8 +1,8 @@
 import { askTwice, wordsWaitMs } from '../../../staff-app/src/features/voice/stt/askTwice';
 import { canRecord, recordAnswer, type MicSession } from '../../../staff-app/src/features/voice/stt/micRecorder';
 import { ListeningUnavailable, transcribeCloud } from '../../../staff-app/src/features/voice/stt/cloudStt';
-import { setGuest } from '../../../staff-app/src/features/guest/guest';
 import { mustStayOnDevice } from '../../../staff-app/src/features/privacy/bankMode';
+import { voiceHeaders } from './demoMark';
 import { NoListening, noListeningLine, transcribeOnDevice, type ListenMode, type NoListeningWhy } from './onDeviceListening';
 import type { FormDefinition, FormStep, Language } from '../types/form';
 
@@ -49,12 +49,12 @@ type CaptureOptions = {
 /** Use the staff app's focused microphone-turn detector and OpenAI transcription service. */
 export async function transcribeFormAudio(audio: Float32Array, expect = 'general', onAttempt?: () => void): Promise<string> {
   // A signed-in tablet in Bank Privacy Mode, or one that does not know yet (the server has not answered): its
-  // audio never goes to the cloud. Checked BEFORE the guest marker is set: setGuest(true) is permanent for the
+  // audio never goes to the cloud. Checked BEFORE the guest marker could be set: setGuest(true) is permanent for the
   // page, and it would end the privacy check for everything that follows.
   if (mustStayOnDevice()) throw new ListeningUnavailable('not-set-up');
-  // This screen is always the public demo; tell the shared staff voice client to attach its guest
-  // marker so the protected endpoint enforces the public demo's existing limits.
-  setGuest(true);
+  // The public demo's page marks its calls as a guest's (so the endpoint keeps the demo's limits); the branch kiosk
+  // never does (demoMark.ts). The shared staff voice client attaches whatever the page is.
+  voiceHeaders();
   return askTwice(
     (signal) => {
       // Every request is a paid one, so every one is counted, the second try too.
@@ -199,7 +199,6 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
   return handle;
 }
 
-const guestHeaders = { 'Content-Type': 'application/json', 'X-Assisa-Guest': '1' };
 
 /** Ask the product's understanding service to interpret a non-sensitive single-field answer, and
  *  give back what it made of it: nothing when it could not be asked, is a practice stand-in, or
@@ -246,7 +245,7 @@ export async function askUnderstandingService(
   try {
     const response = await fetch('/api/understand', {
       method: 'POST',
-      headers: guestHeaders,
+      headers: { 'Content-Type': 'application/json', ...voiceHeaders() },
       body: JSON.stringify({ context, text: answer }),
       signal: signal ?? AbortSignal.timeout(12_000),
     });

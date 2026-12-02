@@ -23,7 +23,13 @@ vi.mock('../../../../staff-app/src/features/voice/stt/cloudStt', () => ({
   },
 }));
 const setGuest = vi.fn();
-vi.mock('../../../../staff-app/src/features/guest/guest', () => ({ setGuest: (on: boolean) => setGuest(on) }));
+// Is this page the public demo's address (…/try)? The branch kiosk is not.
+let onDemoPage = false;
+vi.mock('../../../../staff-app/src/features/guest/guest', () => ({
+  setGuest: (on: boolean) => setGuest(on),
+  isGuestPath: () => onDemoPage,
+  guestHeaders: () => ({}),
+}));
 // Is this tablet signed in and in Bank Privacy Mode, or not known yet? (features/privacy/bankMode.ts: mustStayOnDevice)
 let mustStay = false;
 vi.mock('../../../../staff-app/src/features/privacy/bankMode', () => ({ mustStayOnDevice: () => mustStay }));
@@ -59,6 +65,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   paid = 0;
   mustStay = false;
+  onDemoPage = false;
   commit.mockReset();
   setGuest.mockReset();
   fetchMock.mockReset();
@@ -134,7 +141,8 @@ describe('on the tablet', () => {
 });
 
 describe('the cloud mode is unchanged', () => {
-  it('sends the recording through the cloud service, counts it, and sets the guest marker', async () => {
+  it('sends the recording through the cloud service, counts it, and sets the guest marker on the public demo', async () => {
+    onDemoPage = true;
     model('ready');
     const h = handlers();
     start({ expect: 'general', ...h });
@@ -144,6 +152,17 @@ describe('the cloud mode is unchanged', () => {
     expect(h.onHeard).toHaveBeenCalled();
     expect(h.onTranscript).toHaveBeenCalledWith('from the cloud');
     expect(setGuest).toHaveBeenCalledWith(true);
+  });
+
+  it('on the branch kiosk the guest marker is never set, so its later saves do not go out as a guest', async () => {
+    model('ready');
+    const h = handlers();
+    start({ expect: 'general', ...h });
+    finish(turn());
+    await flush();
+    expect(paid).toBe(1);
+    expect(h.onTranscript).toHaveBeenCalledWith('from the cloud');
+    expect(setGuest).not.toHaveBeenCalled();
   });
 
   it('transcribeFormAudio is still the cloud one', async () => {
@@ -179,6 +198,10 @@ describe('Bank Privacy Mode that is on, or not known yet, with the cloud asked f
 
   it('a signed-in tablet that the server said is not in the mode, and the public demo, still use the cloud', async () => {
     mustStay = false;
+    expect(await transcribeFormAudio(new Float32Array(16_000))).toBe('from the cloud');
+    // The kiosk (a tablet the server said is not in the mode) is not the demo: no marker.
+    expect(setGuest).not.toHaveBeenCalled();
+    onDemoPage = true;
     expect(await transcribeFormAudio(new Float32Array(16_000))).toBe('from the cloud');
     expect(setGuest).toHaveBeenCalledWith(true);
   });

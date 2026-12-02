@@ -154,9 +154,14 @@ export interface TryPageProps {
    *  answer is heard and goes in with no tap, and the customer can talk over her. Without it (the
    *  landing film, `/form-first/try`) the microphone only ever opens when it is tapped. */
   handsFree?: boolean;
+  /** Someone is at the screen: called when Assisa speaks (while she does), an answer is heard or typed, a box is
+   *  tapped, and when hands-free hears speech. `reading` is true while the read-back is open (the customer reads
+   *  slowly and quietly there). The kiosk uses it to tell a customer who walked away from one who is there: it
+   *  never carries what was said or written. */
+  onActivity?: (state?: { reading: boolean }) => void;
 }
 
-export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, listen = 'cloud', handsFree = false }: TryPageProps = {}) {
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, listen = 'cloud', handsFree = false, onActivity }: TryPageProps = {}) {
   const requestedFormId = useMemo(
     () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
     [selectedFormId]
@@ -562,6 +567,34 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   useLayoutEffect(() => {
     stateRef.current = state;
   }, [state]);
+  // Someone is at the screen (see `onActivity`). Held in a ref: the kiosk's function may change on every render.
+  const activityRef = useRef(onActivity);
+  useLayoutEffect(() => {
+    activityRef.current = onActivity;
+  }, [onActivity]);
+  const noteActivity = useCallback(() => {
+    const phase = stateRef.current.phase;
+    activityRef.current?.({ reading: phase === 'readback' || phase === 'choosing_correction' });
+  }, []);
+  // While she speaks someone is there, and for the moment she stops. A voice that never stops is a fault, not a
+  // person: after two minutes it no longer counts.
+  useEffect(() => {
+    noteActivity();
+    if (!isSpeaking) return;
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - startedAt < 120_000) noteActivity();
+    }, 5_000);
+    return () => clearInterval(timer);
+  }, [isSpeaking, noteActivity]);
+  // Typing counts, key by key.
+  useEffect(() => {
+    if (inputValue) noteActivity();
+  }, [inputValue, noteActivity]);
+  // The read-back opening, or closing, is the screen moving on: it counts, and tells the kiosk it may wait longer.
+  useEffect(() => {
+    noteActivity();
+  }, [state.phase, noteActivity]);
   const understandingRef = useRef(0);
   const chainRef = useRef<Promise<void>>(Promise.resolve());
   // How the answers were really given, for the kiosk (never what was said).
@@ -626,6 +659,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     async (raw: string, via: 'voice' | 'text' = 'text', openedFor?: ChoreographyState) => {
       const trimmed = raw.trim();
       if (!trimmed) return;
+      noteActivity();
       stopSpeaking();
       setIsSpeaking(false);
       // What was typed is sent: the box empties. A spoken answer leaves what is typed alone.
@@ -658,7 +692,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       chainRef.current = turn;
       await turn;
     },
-    [answerAt, guard, language, state]
+    [answerAt, guard, language, noteActivity, state]
   );
 
   // The customer said yes to the read-back: tell the kiosk once, with the boxes as they stand and
@@ -688,6 +722,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
 
   const handleFieldTap = useCallback(
     (field: FormField) => {
+      noteActivity();
       stopSpeaking();
       setIsSpeaking(false);
       setUploadError(null);
@@ -708,7 +743,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       }
       setState((prev) => beginFieldCorrection(prev, form, field.id));
     },
-    [form]
+    [form, noteActivity]
   );
 
   // The kind of answer the open box takes, so listening knows what it is hearing.
@@ -774,10 +809,12 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     readContext: () => ({ at: stateRef.current, form }),
     // They talked over her: she stops at once and the answer is heard.
     onSpeechStart: () => {
+      noteActivity();
       stopSpeaking();
       setIsSpeaking(false);
     },
     onAnswer: (text, opened) => {
+      noteActivity();
       if (opened.form !== form) return;
       // A recording was sent: the answer was given by voice, even if it is refused or not understood.
       howRef.current.voice = true;

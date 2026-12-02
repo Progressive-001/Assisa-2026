@@ -1052,6 +1052,11 @@ button.kb-me:hover .kb-chg {
   color: #fff;
   text-align: center;
 }
+.kb-away-host {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
 .kb-away-box {
   max-width: 560px;
   display: grid;
