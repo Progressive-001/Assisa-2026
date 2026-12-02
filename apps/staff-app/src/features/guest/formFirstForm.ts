@@ -102,6 +102,15 @@ export const A4_HEIGHT = 842
 
 type Box = { x: number; y: number; w: number; h: number }
 
+/** The span of a row of letter cells: the first cell's left edge to the last cell's right edge, at the
+ *  row's own top and height. Falls back to the whole box when the cells are not usable. */
+export function cellSpan(cells: Box[], box: Box): Box {
+  if (!cells.length) return box
+  const left = Math.min(...cells.map((c) => c.x))
+  const right = Math.max(...cells.map((c) => c.x + c.w))
+  return right > left ? { x: left, y: box.y, w: right - left, h: box.h } : box
+}
+
 /** A `place` box (fractions of the page, from its top left) in the screen's points. */
 const at = (b: Box, w: number, h: number) => ({
   x: Math.round(b.x * w),
@@ -286,13 +295,14 @@ export function formFirstDefinition(
           })
         })
       } else if (type === 'cells' && place?.cells?.length) {
-        // The whole row (`box`), not its first cell: the screen divides the box into `cellCount`
-        // equal cells, one letter each. `cells[0]` is a single cell of it.
+        // The row of cells only, from the first cell's left edge to the last cell's right edge: the
+        // screen divides this into `cellCount` equal cells, one letter each. Not `box`, which can also
+        // hold a printed sign before the cells (₦) and would push every letter onto the cell lines.
         fields.push({
           id,
           type: 'cells',
           page,
-          ...at(place.box, pageW, pageH),
+          ...at(cellSpan(place.cells, place.box), pageW, pageH),
           section: i,
           label: f.label,
           labelPidgin: f.pcm?.question,
