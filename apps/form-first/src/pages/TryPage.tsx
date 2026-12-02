@@ -15,6 +15,7 @@ import {
   CURSOR_MOVE_MS,
   beginFieldCorrection,
   buildPrivacySafeReadbackText,
+  canTapAnyBox,
   completeCurrentAct,
   confirmReadback,
   createInitialChoreographyState,
@@ -24,10 +25,12 @@ import {
   getFieldById,
   getQuestionSpeechText,
   getFieldWriteDurationMs,
+  isSkipIntent,
   markCurrentActWriting,
-  submitCustomerInput,
+  submitGuardedInput,
 } from '../lib/choreography';
 import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/handedForm';
+import { screenAnswer, type AnswerGuard } from '../lib/secrets';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
 import { startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
 import type { ChoreographyState, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
@@ -92,11 +95,15 @@ export interface TryPageProps {
   fitWholeForm?: boolean;
   /** A bundled practice run: answer locally and do not call the hosted understanding service. */
   localOnly?: boolean;
+  /** The kiosk's own check for a secret in an answer (PIN, OTP, password, card code). When it refuses,
+   *  nothing is written, kept or sent, and `line` is the one kind line shown. Without it, a plain
+   *  built-in check is used. */
+  guard?: AnswerGuard;
   /** Returning to the kiosk is a state change, not a browser navigation. */
   onExit?: () => void;
 }
 
-export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, onExit }: TryPageProps = {}) {
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, onExit }: TryPageProps = {}) {
   const requestedFormId = useMemo(
     () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
     [selectedFormId]
@@ -139,6 +146,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [clickNonce, setClickNonce] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // The kind line shown when an answer was a secret and was left out. Nothing was written or sent.
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
   const [isManualScroll, setIsManualScroll] = useState(false);
 
@@ -309,7 +318,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
 
   const activeSection = activeField?.section ?? null;
 
-  const caption = uploadError ?? getAssisaCaption(state, form, language);
+  const caption = uploadError ?? refusal ?? getAssisaCaption(state, form, language);
   const spokenQuestion = getQuestionSpeechText(state, form, language);
   const suggestion = getCurrentSuggestion(state, form, language);
 
@@ -355,22 +364,31 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       if (!trimmed || isUnderstanding) return;
       stopSpeaking();
       setIsSpeaking(false);
+      setInputValue('');
+      // Before anything is written, kept or sent: a PIN, OTP, password or card code is never taken.
+      // The same question stays open and the caption says why, kindly.
+      const refused = screenAnswer(trimmed, language, guard);
+      if (refused) {
+        setRefusal(refused);
+        return;
+      }
+      setRefusal(null);
       setIsUnderstanding(true);
       setVoiceError(null);
       setUploadError(null);
       window.getSelection()?.removeAllRanges();
-      setInputValue('');
       try {
-        const currentStep = state.phase === 'asking' ? form.steps[state.stepIndex] : undefined;
+        // A skip, or a yes to the offer to carry on, is not an answer to understand.
+        const currentStep = state.phase === 'asking' && !state.resumeOffer && !isSkipIntent(trimmed) ? form.steps[state.stepIndex] : undefined;
         const interpreted = currentStep && !localOnly
           ? await understandFormAnswer(trimmed, form, currentStep, language)
           : trimmed;
-        setState((prev) => submitCustomerInput(prev, form, interpreted));
+        setState((prev) => submitGuardedInput(prev, form, interpreted, language, guard).state);
       } finally {
         setIsUnderstanding(false);
       }
     },
-    [form, isUnderstanding, language, localOnly, state]
+    [form, guard, isUnderstanding, language, localOnly, state]
   );
 
   const handleFieldTap = useCallback(
@@ -378,6 +396,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       stopSpeaking();
       setIsSpeaking(false);
       setUploadError(null);
+      setRefusal(null);
       setInputValue('');
       setState((prev) => beginFieldCorrection(prev, form, field.id));
     },
@@ -533,6 +552,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         activeSection={activeSection}
         correctedFieldIds={state.correctedFieldIds}
         choosingCorrection={state.phase === 'choosing_correction'}
+        canTapAny={canTapAnyBox(state.phase)}
         reducedMotion={reducedMotion}
         isManualScroll={isManualScroll}
         onManualScroll={handleManualScroll}
@@ -587,7 +607,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         onTapSuggestion={handleSubmitText}
         onToggleMic={handleToggleMic}
         onReadToMe={handleReadToMe}
-        onConfirmYes={() => setState((prev) => confirmReadback(prev))}
+        onConfirmYes={() => setState((prev) => confirmReadback(prev, new Date().toISOString(), form))}
         onTapChange={() => setState((prev) => enterChoosingCorrection(prev))}
         onCancelChoosing={() =>
           setState((prev) => ({

@@ -54,6 +54,20 @@ const SENSITIVE: { re: RegExp; label: string; kind: string }[] = [
 const PHONE = /(?:\+?234\s?|\b0)[789][01](?:[\s-]?\d){8}\b/g
 
 /**
+ * Does this text hold a PIN, an OTP, a password, a card security code (CVV), a token or a one-time
+ * code? The same rules `redact` uses for them, so the two always agree. Only these secrets: an amount,
+ * a date, an account number or a phone number is an ordinary answer and is never a secret here.
+ */
+export function hasSecret(text: string): boolean {
+  const found = (said: string) => {
+    // A mobile number looks like a code to a loose rule: set it aside first, as `redact` does.
+    const plain = said.replace(PHONE, ' ')
+    return SENSITIVE.some((rule) => rule.kind === 'PIN or code' && plain.search(rule.re) !== -1)
+  }
+  return found(text) || found(digitWords(text))
+}
+
+/**
  * Remove values that must never reach the conversation: BVN/NIN, card numbers, PINs, OTPs and
  * passwords (PRD v1.2 §11). Mobile numbers look like a BVN/NIN (11 digits) but start with
  * 070/080/081/090/091, so they are kept.

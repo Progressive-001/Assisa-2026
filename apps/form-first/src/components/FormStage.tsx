@@ -16,6 +16,8 @@ interface FormStageProps {
   activeSection: number | null;
   correctedFieldIds: string[];
   choosingCorrection: boolean;
+  /** Any box, filled or empty, can be tapped to answer it there. */
+  canTapAny?: boolean;
   reducedMotion: boolean;
   isManualScroll?: boolean;
   onManualScroll?: (deltaX: number, deltaY: number) => void;
@@ -130,6 +132,7 @@ export function FormStage({
   activeSection,
   correctedFieldIds,
   choosingCorrection,
+  canTapAny = false,
   reducedMotion,
   isManualScroll = false,
   onManualScroll,
@@ -205,7 +208,7 @@ export function FormStage({
               // Minimum 44px finger-friendly tap hit target even for 16px visual tick boxes
               const hitPadX = Math.max(0, Math.ceil((44 - field.w) / 2));
               const hitPadY = Math.max(0, Math.ceil((44 - field.h) / 2));
-              const canTap = field.type === 'tick' || isFilled || choosingCorrection;
+              const canTap = field.type === 'tick' || isFilled || choosingCorrection || canTapAny;
 
               const tickLabelExtraW = field.type === 'tick' ? 112 : 0;
 

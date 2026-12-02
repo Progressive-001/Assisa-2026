@@ -259,7 +259,9 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
     // images directly. No storage round-trip or second network request before the visitor sees it.
     const directForm = formFirstDefinition(
       own.form,
-      pages.map((page) => ({ kind: 'image' as const, url: `data:${page.type};base64,${page.data}` }))
+      pages.map((page) => ({ kind: 'image' as const, url: `data:${page.type};base64,${page.data}` })),
+      undefined,
+      { includeCustomerName: true, nameInParts: true },
     )
     if (!onOpenForm) saveFormFirstHandoff(own.form, pages)
     handOver(own.form.id, directForm)
@@ -436,7 +438,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
     if (demo) {
       if (f.id === 'sample-account-opening-v1') {
         const drawings = SAMPLE_PAGES.map((page) => ({ kind: 'svg' as const, svg: page.svg }))
-        return handOver(f.id, formFirstDefinition(sampleFormWithPidgin(), drawings))
+        return handOver(f.id, formFirstDefinition(sampleFormWithPidgin(), drawings, undefined, { includeCustomerName: true, nameInParts: true }))
       }
       return handOver(f.id)
     }

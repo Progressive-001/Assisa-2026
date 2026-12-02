@@ -21,7 +21,9 @@ describe('the form-first handover', () => {
     expect(handoff.id).toBe(id)
     expect(handoff.title).toBe('My uploaded application')
     expect(handoff.drawings[0].url).toBe('data:image/jpeg;base64,ZnVsbA==')
-    expect(handoff.steps[0].promptEn).toBe(form.fields.find((field) => field.route !== 'staff-only' && field.key !== 'customerName')?.question)
+    // The name is asked first, in the parts the form prints it in; then the form's own order goes on.
+    expect(handoff.steps[0].promptEn).toBe('What is your surname?')
+    expect(handoff.steps[3].promptEn).toBe(form.fields.find((field) => field.route !== 'staff-only' && field.key !== 'customerName')?.question)
   })
 
   it('falls back to the prepared page preview if full images exceed tab storage', () => {

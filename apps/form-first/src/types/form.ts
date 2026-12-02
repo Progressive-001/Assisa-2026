@@ -25,6 +25,10 @@ export interface FormField {
   tickMode?: 'single' | 'multi';
   tickOptionLabel?: string;
   sensitive?: boolean;
+  /** The form says this detail must be filled in. Unknown (undefined) is never reported as missing. */
+  required?: boolean;
+  /** For a tick box: the name of the whole detail it belongs to ("Gender"), not just its option. */
+  groupLabel?: string;
   placeholderSuggestion?: string;
 }
 
@@ -56,6 +60,8 @@ export interface FormStep {
   fieldIds: string[];
   primaryFieldId: string;
   sensitive?: boolean;
+  /** The detail's own name as printed ("Date of birth"), for the line that offers to carry on. */
+  label?: string;
   parseAnswer: (rawInput: string, currentValues: FormValues) => Act[];
 }
 
@@ -126,6 +132,11 @@ export interface ChoreographyState {
   correctedFieldIds: string[];
   correctionFieldId: string | null;
   returnTo: ReturnTarget | null;
+  /** Steps the customer chose to skip: not asked again, though their boxes stay empty. */
+  skippedStepIds: string[];
+  /** After a box was answered out of order: stepIndex is the first unanswered one, and Assisa is
+   *  offering to carry on from it. */
+  resumeOffer: boolean;
   confirmedAt: string | null;
-  lastErrorKey: 'need_plain_yes' | null;
+  lastErrorKey: 'need_plain_yes' | 'required_missing' | null;
 }

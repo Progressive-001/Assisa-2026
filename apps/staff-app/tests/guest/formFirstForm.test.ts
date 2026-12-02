@@ -6,6 +6,18 @@ import { describe, expect, it } from 'vitest'
 import { MERIDIAN_FORM, MERIDIAN_PAGES } from '../../src/data/meridianForm'
 import { SAMPLE_FORM, SAMPLE_PAGES, sampleFormWithPidgin } from '../../src/data/sampleForm'
 import { A4_HEIGHT, A4_WIDTH, formFirstDefinition } from '../../src/features/guest/formFirstForm'
+import {
+  beginFieldCorrection,
+  canTapAnyBox,
+  completeCurrentAct,
+  createInitialChoreographyState,
+  enterChoosingCorrection,
+  getAssisaCaption,
+  markCurrentActWriting,
+  submitCustomerInput,
+} from '../../../form-first/src/lib/choreography'
+import { fromHandedForm } from '../../../form-first/src/lib/handedForm'
+import type { ChoreographyState, FormDefinition } from '../../../form-first/src/types/form'
 
 const svgs = (pages: { svg: string }[]) => pages.map((p) => ({ kind: 'svg' as const, svg: p.svg }))
 
@@ -158,5 +170,87 @@ describe('a chosen form, as the form-first screen draws it', () => {
       expect(f.x).toBeGreaterThanOrEqual(0)
       expect(f.x + f.w).toBeLessThanOrEqual(screen.pageWidth + 1)
     }
+  })
+})
+
+// The Sandbox Bank account-opening form, as the kiosk hands it over from the tile: asked from the top
+// of the form, in the form's own order, and filled only from what the customer says.
+describe('the Sandbox account-opening form, asked from the top', () => {
+  const wire = () => JSON.parse(JSON.stringify(
+    formFirstDefinition(sampleFormWithPidgin(), svgs(SAMPLE_PAGES), undefined, { includeCustomerName: true, nameInParts: true }),
+  ))
+  const handed = () => {
+    const form = fromHandedForm(wire())
+    if (!form) throw new Error('the form should be usable')
+    return form
+  }
+  const settle = (state: ChoreographyState, form: FormDefinition) => {
+    let current = state
+    for (let guard = 0; current.phase === 'performing' && guard < 50; guard++) {
+      current = completeCurrentAct(markCurrentActWriting(current, form), form)
+    }
+    return current
+  }
+
+  it('starts with Surname, then First name, then Other names, each in its own box', () => {
+    const screen = wire() as ReturnType<typeof formFirstDefinition>
+    expect(screen.steps.slice(0, 4).map((s) => s.id)).toEqual([
+      'customerName:surname-step',
+      'customerName:first-step',
+      'customerName:other-step',
+      'dateOfBirth-step',
+    ])
+    expect(screen.steps[0].promptEn).toBe('What is your surname?')
+    expect(screen.steps[0].promptPidgin).toBe('Wetin be your surname?')
+    const boxes = ['surname', 'first', 'other'].map((part) => screen.fields.find((f) => f.id === `customerName:${part}`)!)
+    // The three parts are three different boxes, written where the form prints them.
+    expect(new Set(boxes.map((b) => `${b.x},${b.y}`)).size).toBe(3)
+    expect(boxes.map((b) => b.required)).toEqual([true, true, false])
+    // The rest follows the form's own order.
+    expect(screen.steps.map((s) => s.label).slice(3, 6)).toEqual(['Date of birth', 'Gender', 'Marital status'])
+  })
+
+  it('opens on Surname, and on the first unasked box after it, when the screen starts', () => {
+    const form = handed()
+    let state = createInitialChoreographyState(form)
+    expect(state.activeFieldId).toBe('customerName:surname')
+    state = settle(submitCustomerInput(state, form, 'Okafor'), form)
+    expect(state.activeFieldId).toBe('customerName:first')
+  })
+
+  it('never ticks Gender (or Marital status) unless the customer answers that question', () => {
+    const form = handed()
+    let state = createInitialChoreographyState(form)
+    for (const said of ['Okafor', 'Adaeze', 'skip', '14 March 1991']) state = settle(submitCustomerInput(state, form, said), form)
+    expect(state.stepIndex).toBe(form.steps.findIndex((s) => s.id === 'gender-step'))
+    expect(Object.keys(state.values).filter((id) => id.startsWith('gender:') || id.startsWith('maritalStatus:'))).toEqual([])
+    // A "yes" answers nothing about male or female.
+    state = settle(submitCustomerInput(state, form, 'yes'), form)
+    expect(state.values['gender:Male']).toBeUndefined()
+    state = settle(submitCustomerInput(state, form, 'female'), form)
+    expect(state.values['gender:Female']).toBe(true)
+    expect(state.values['gender:Male']).toBe(false)
+    expect(state.values['maritalStatus:Single']).toBeUndefined()
+  })
+
+  it('reports empty required boxes at the read-back, and lets them be tapped in Change mode', () => {
+    const form = handed()
+    let state = createInitialChoreographyState(form)
+    // Skip every question: nothing is written, and the read-back says what is still empty.
+    for (let guard = 0; state.phase === 'asking' && guard < 40; guard++) state = settle(submitCustomerInput(state, form, 'skip'), form)
+    expect(state.phase).toBe('readback')
+    expect(Object.keys(state.values)).toEqual([])
+    const caption = getAssisaCaption(state, form, 'en')
+    expect(caption).toMatch(/^Still empty: Surname, First name, Date of birth/)
+    expect(caption).not.toMatch(/Other names|Marital status|Email/)
+    expect(getAssisaCaption(state, form, 'pcm')).toMatch(/^Dis one still empty: Surname/)
+    // Change mode: an empty required box can be tapped and filled.
+    state = enterChoosingCorrection(state)
+    expect(canTapAnyBox(state.phase)).toBe(true)
+    state = beginFieldCorrection(state, form, 'customerName:surname')
+    expect(state.phase).toBe('correcting')
+    state = settle(submitCustomerInput(state, form, 'Okafor'), form)
+    expect(state.values['customerName:surname']).toBe('Okafor')
+    expect(state.phase).toBe('readback')
   })
 })

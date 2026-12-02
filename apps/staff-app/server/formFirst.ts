@@ -76,5 +76,5 @@ export async function handleFormFirst(
   if (!form) return json(res, 404, { error: 'No such form' })
 
   res.setHeader('Cache-Control', own ? 'private, no-store' : 'public, max-age=3600, stale-while-revalidate=86400')
-  return json(res, 200, formFirstDefinition(form, pagesOf(id, form, req)))
+  return json(res, 200, formFirstDefinition(form, pagesOf(id, form, req), undefined, { includeCustomerName: true, nameInParts: true }))
 }

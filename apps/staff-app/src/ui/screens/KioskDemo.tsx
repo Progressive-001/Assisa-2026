@@ -1,5 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { formFirstChoice } from '../../features/guest/formFirst'
+import { checkFormFirstAnswer } from '../../features/guest/formFirstGuard'
 import { exitUrl } from '../../features/guest/site'
+import type { Language } from '../../features/language/lines'
 import { setVoiceSettings } from '../../features/voice/settings'
 import DemoOnboarding from './DemoOnboarding'
 import KioskB from './KioskB'
@@ -26,6 +29,8 @@ export default function KioskDemo() {
   const [played, setPlayed] = useState<string>()
   const [formId, setFormId] = useState<string | null>(null)
   const [initialForm, setInitialForm] = useState<unknown>()
+  // The language the visitor chose on the welcome, kept for the form screen.
+  const [formLanguage, setFormLanguage] = useState<Language>('en')
 
   const next = useCallback(() => {
     setVisit((n) => n + 1)
@@ -34,6 +39,7 @@ export default function KioskDemo() {
   const returnToWelcome = useCallback(() => {
     setFormId(null)
     setInitialForm(undefined)
+    setFormLanguage('en')
     setVisit((n) => n + 1)
     setVoiceSettings({ sound: true })
   }, [])
@@ -58,7 +64,14 @@ export default function KioskDemo() {
           Opening your form…
         </div>
       }>
-        <FormFirstScreen key={formId} formId={formId} initialForm={initialForm} onExit={returnToWelcome} />
+        <FormFirstScreen
+          key={formId}
+          formId={formId}
+          initialForm={initialForm}
+          initialLanguage={formLanguage}
+          guard={checkFormFirstAnswer}
+          onExit={returnToWelcome}
+        />
       </Suspense>
     )
   }
@@ -73,11 +86,14 @@ export default function KioskDemo() {
       }}
       onNext={next}
       onLeave={() => window.location.assign(exitUrl())}
-      onOpenForm={(selectedFormId, handedForm) => {
-        setInitialForm(handedForm)
+      onOpenForm={(selectedFormId, handedForm, language) => {
         // This choice has no form-first definition; the old URL handoff translated it to the screen's
-        // drawn A4 bank form. Preserve that mapping in the in-tree handoff too.
-        setFormId(!selectedFormId || selectedFormId === 'txn-complaint' ? 'bank' : selectedFormId)
+        // drawn A4 bank form. Preserve that mapping in the in-tree handoff too, and keep the visitor's
+        // language: a Pidgin visitor goes on in Pidgin.
+        const choice = formFirstChoice(selectedFormId, handedForm, language)
+        setInitialForm(choice.initialForm)
+        setFormLanguage(choice.language)
+        setFormId(choice.formId)
       }}
     />
   )

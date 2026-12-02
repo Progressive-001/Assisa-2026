@@ -37,6 +37,7 @@ interface WireStep {
   fieldIds: string[];
   primaryFieldId: string;
   sensitive?: boolean;
+  label?: string;
   answer?:
     | { kind: 'text' }
     | { kind: 'choice'; multi: boolean; options: { label: string; fieldId: string }[] };
@@ -90,8 +91,11 @@ function parseFor(step: WireStep): FormStep['parseAnswer'] {
     const said = rawInput.trim().toLowerCase();
     const options = answer.options;
     let chosen = optionsSaid(said, options);
-    if (!chosen.length && /^(yes|yeah|yep|sure|true|tick|na so|ehen)$/i.test(said) && options[0]) {
-      chosen = [options[0].label];
+    // A plain "yes" ticks the box only for a question that has a Yes box. For "Male or female?" or
+    // "Savings or current?" a "yes" answers nothing, so nothing is ticked: Assisa never picks for them.
+    const yesOption = options.find((option) => /^yes\b/i.test(option.label));
+    if (!chosen.length && /^(yes|yeah|yep|sure|true|tick|na so|ehen)$/i.test(said) && yesOption) {
+      chosen = [yesOption.label];
     }
     if (!chosen.length) return [];
     // Include false acts for the options not chosen. That clears a previous radio selection when a

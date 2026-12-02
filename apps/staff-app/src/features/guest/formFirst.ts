@@ -24,6 +24,7 @@
 
 import type { Workflow } from '../../types.ts'
 import { formFirstDefinition, type PageDrawing } from './formFirstForm.ts'
+import type { Language } from '../language/lines'
 
 /** Same-tab handover storage: serverless memory is not a safe place to keep a visitor's upload
  *  between the upload request and the next page request. The blank-form definition and page pictures
@@ -50,13 +51,13 @@ export function saveFormFirstHandoff(
   let target: Pick<Storage, 'setItem' | 'removeItem'> | undefined
   try {
     target = storage ?? window.sessionStorage
-    target.setItem(key, JSON.stringify(formFirstDefinition(form, drawings(false))))
+    target.setItem(key, JSON.stringify(formFirstDefinition(form, drawings(false), undefined, { includeCustomerName: true, nameInParts: true })))
     return true
   } catch {
     try {
       target?.removeItem(key)
       if (!target || !pages.length || pages.some((page) => !page.preview)) return false
-      target.setItem(key, JSON.stringify(formFirstDefinition(form, drawings(true))))
+      target.setItem(key, JSON.stringify(formFirstDefinition(form, drawings(true), undefined, { includeCustomerName: true, nameInParts: true })))
       return true
     } catch {
       try { target?.removeItem(key) } catch { /* storage may be blocked */ }
@@ -92,4 +93,17 @@ export function formFirstHref(formId: string, base: string = FORM_FIRST_URL): st
 export function formFirstSelectionHref(formId?: string, base: string = FORM_FIRST_URL): string {
   const target = !formId || formId === 'txn-complaint' ? FORM_FIRST_FORM : formId
   return formFirstHref(target, base)
+}
+
+/**
+ * What the kiosk keeps when a visitor picks a form: the form's id for the screen, the form it already
+ * holds (an upload it just read), and the visitor's language, so the screen goes on in the language
+ * they chose on the welcome. The complaint tile and a situation choice open the drawn bank form.
+ */
+export function formFirstChoice(formId?: string, handedForm?: unknown, language?: Language) {
+  return {
+    formId: !formId || formId === 'txn-complaint' ? FORM_FIRST_FORM : formId,
+    initialForm: handedForm,
+    language: language ?? ('en' as Language),
+  }
 }
