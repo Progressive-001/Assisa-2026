@@ -23,7 +23,15 @@ export type ScreenResult = {
   correctedFieldIds: string[]
   /** Private boxes (a BVN, a NIN) the customer gave to staff instead of entering. */
   forStaffFieldIds?: string[]
+  /** How the answers were really given on the screen: said aloud, typed or tapped, or both. */
+  how?: 'voice' | 'text' | 'both'
   confirmedAt: string
+}
+
+/** How the customer really gave their answers, as the request records it: spoken (alone or with typing)
+ *  is "speak or type"; only typing and tapping is "type or tap". Never a guess: nothing said is "type or tap". */
+export function noticeChoiceOf(result: Pick<ScreenResult, 'how'>): 'voice-or-text' | 'text-touch' {
+  return result.how === 'voice' || result.how === 'both' ? 'voice-or-text' : 'text-touch'
 }
 
 /** The detail a box belongs to: its id is `key`, `key:option` for a tick box, `key:part` for a name's part. */
@@ -130,7 +138,8 @@ export function confirmationNote(request: AssistedRequest): { corrected: string[
  * What the customer's last screen says: their reference or ticket, and one calm line. The customer is
  * never sent back to queue at the desk.
  *  - Until Assisa has finished looking into it (the case is `checking`), only "We're looking into it",
- *    with the reference. Nothing else, and no instruction.
+ *    with no number (the reference shown at first is not the one that is final, so none is shown until
+ *    it is). Nothing else, and no instruction.
  *  - Then the final line, once: "You're all set", with the reference; and, only when their ID is truly
  *    needed, the one thing to do (show it to any staff member nearby, no queue).
  * With no request there is nothing to refer to, and nothing is said to have been sent.
@@ -143,7 +152,7 @@ export function closingFor(request: AssistedRequest | undefined, lang: Language,
   const reference = ticket ?? request.id
   // The case is being looked into, or is about to be: say only that, so the line never flips.
   const looking = request.caseFile ? request.caseFile.state === 'checking' : investigatesHere(request, { guest: true, bankConnected })
-  if (looking) return { sent: true as const, settled: false, line: T.kioskLooking({ ref: reference }), idNote: undefined, reference: request.id, ticket: undefined, looked: false, canGo: true }
+  if (looking) return { sent: true as const, settled: false, line: T.kioskLooking, idNote: undefined, reference: undefined, ticket: undefined, looked: false, canGo: true }
   const canGo = looked && !needsDesk(request.caseFile)
   return { sent: true as const, settled: true, line: T.kioskAllSet({ ref: reference }), idNote: canGo ? undefined : T.kioskShowId, reference: request.id, ticket, looked, canGo }
 }

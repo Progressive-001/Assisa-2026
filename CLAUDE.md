@@ -38,7 +38,7 @@ One agent at a time: the reviews run between the steps, never in parallel.
 **Safety**
 - Never read or print `.env*` files (`.env.example` is fine). Synthetic data only.
 - Product claims match the PRD: no invented customers, results or certifications.
-- Assisa never asks for a PIN, password, OTP, BVN or NIN, and never submits on its own.
+- Assisa never asks for or takes a PIN, OTP, password or card security code, and never submits on its own. It takes a BVN or NIN only when the bank's form has that box: typed by default, masked, never sent to AI or the cloud voice, read back as "ending 1234", with an option to give it to staff instead.
 - Close every port you start, and check none is left. Never touch 3000, 5173, 5174, 8080 or 8081.
 
 **Git**
@@ -54,6 +54,8 @@ One agent at a time: the reviews run between the steps, never in parallel.
 ## Checks
 
 Node 22.13+ or 24+. CI (`.github/workflows/ci.yml`) runs the first five lines on every PR.
+
+While working, run only the tests for the area you are changing (see the map in `docs/FORM_FIRST_APP.md`). Run the full suite and the builds once, at the end.
 
 ```bash
 npm run format:css -- --check

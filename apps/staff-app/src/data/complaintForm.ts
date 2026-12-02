@@ -215,30 +215,13 @@ const TICKS: Record<string, { complaintType: string; txnType: string; channel: s
   unknown: { complaintType: 'Unrecognised debit', txnType: 'Transfer', channel: 'Mobile app', resolution: 'Block my card and investigate' },
 }
 
-/** "Use my own words": believable made-up answers of each box's own kind (a name, an account number, a
- *  day a day or two back, an amount, a choice from the box's own options), never a placeholder. */
-const OWN_WORDS: Record<string, { en: string; pcm?: string }> = {
-  customerName: { en: 'Adaeze Okafor' },
-  accountNumber: { en: '0123456789' },
-  phone: { en: '0803 412 8891' },
-  email: { en: 'adaeze.okafor@example.com' },
-  address: { en: '18 Bode Thomas Street, Surulere, Lagos' },
-  complaintType: { en: 'Unrecognised debit' },
-  txnDate: { en: 'Yesterday' },
-  amount: { en: '₦50,000' },
-  txnType: { en: 'Transfer' },
-  channel: { en: 'Mobile app' },
-  txnRef: { en: 'SBX-0042' },
-  description: { en: 'Money left my account yesterday, but I did not make the payment.', pcm: 'Money comot for my account yesterday, but I no make the payment.' },
-  resolution: { en: 'Refund or reverse it' },
-}
-
 /**
  * The chosen situation's made-up details as what the form screen offers on each question, by the
- * detail's key. "Use my own words" (no situation) offers the form's usual made-up answers instead.
+ * detail's key. "Use my own words" (no situation) offers nothing: the visitor makes up their own,
+ * and no question has a one-tap answer.
  */
 export function complaintSuggestions(s: Scenario | null): Record<string, { en: string; pcm?: string }> {
-  if (!s) return OWN_WORDS
+  if (!s) return {}
   const ticks = TICKS[s.id]
   const same = (value: string) => ({ en: value })
   return {

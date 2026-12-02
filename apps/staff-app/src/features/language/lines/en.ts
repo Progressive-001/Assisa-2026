@@ -635,7 +635,7 @@ export const EN = {
   kioskCaseCanGo: 'Your complaint is logged. You don’t need to wait at the desk.',
   kioskCaseSaidCanGo: 'Your ticket number is on the screen.',
   /** The end of a form filled in on the form screen: one calm line, and never a trip back to a queue. */
-  kioskLooking: (v: { ref: string }) => `We’re looking into it. Your reference is ${v.ref}.`,
+  kioskLooking: 'We’re looking into it.',
   kioskAllSet: (v: { ref: string }) => `You’re all set. No need to queue: the bank has your form, and you’ll get updates by SMS. Your reference is ${v.ref}.`,
   kioskShowId: 'One last thing: show your ID to any staff member nearby. No need to join the queue; they’ll find your form by your reference.',
   kioskSoundOn: 'Sound on',

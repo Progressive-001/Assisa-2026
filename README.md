@@ -25,7 +25,7 @@ Our first focus is **bank branches**, starting with transaction complaints in Ni
 ## Safeguards
 
 - **People decide.** Assisa never decides validity, refunds, eligibility or identity results, and never submits on its own.
-- **No secrets in the conversation.** Assisa never asks for a PIN, password, OTP, BVN or NIN. Identity checks stay with staff and the institution's own process.
+- **No secrets in the conversation.** Assisa never asks for or takes a PIN, OTP, password or card security code. It takes a BVN or NIN only when the bank's own form has that box: typed by default, masked, never sent to AI or the cloud voice, read back only as "ending 1234", and the customer can give it to staff instead. Identity checks stay with staff and the institution's own process.
 - **Honest status.** A request shows as submitted only after the institution acknowledges it. Otherwise it is Pending or Failed, never guessed.
 - **Nothing invented.** Missing details are asked for; every value shows whether the customer said it, Assisa understood it, or staff entered it.
 

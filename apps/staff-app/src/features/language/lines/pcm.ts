@@ -514,7 +514,7 @@ export const PCM: typeof EN = {
   kioskCaseSaidDesk: 'Your ticket number dey the screen. I don check your complaint, and e don ready for the staff. Please go the customer service desk with your ID.',
   kioskCaseCanGo: 'I don log your complaint. You no need wait for the desk.',
   kioskCaseSaidCanGo: 'Your ticket number dey the screen.',
-  kioskLooking: (v) => `We dey look into am. Your reference na ${v.ref}.`,
+  kioskLooking: 'We dey look into am.',
   kioskAllSet: (v) => `Everything don set. You no need queue: the bank don get your form, and dem go send you update by SMS. Your reference na ${v.ref}.`,
   kioskShowId: 'One last thing: show your ID to any staff wey dey near. You no need join queue; dem go find your form with your reference.',
   kioskSoundOn: 'Sound dey on',

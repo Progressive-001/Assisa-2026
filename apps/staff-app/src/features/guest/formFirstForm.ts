@@ -142,30 +142,35 @@ function cellFormatOf(f: FieldDef): CellFormat | undefined {
  * question with nothing to suggest is a dead end. The values are the demo's own (synthetic, the same
  * person the kiosk answers with), and a visitor can always type or say something else instead.
  */
-function suggestionOf(f: FieldDef, step: number): string {
+function suggestionOf(f: FieldDef, step: number, taken: ReadonlySet<string> = new Set()): string {
   if (f.options?.length) return f.options[0]
+  const words = `${f.key.replace(/([a-z])([A-Z])/g, '$1 $2')} ${f.label}`.toLowerCase()
+  // A box about someone else (the next of kin, a guarantor, a spouse) is never offered the customer's
+  // own details; and no box is offered a value that already fills another one.
+  const other = /next of kin|\bkin\b|\bnok\b|guarantor|referee|spouse|beneficiary/.test(words)
+  const pick = (...choices: string[]) => choices.find((c) => !taken.has(c.toLowerCase())) ?? choices[choices.length - 1]
   // A date of birth is a long time ago; any other date (a transaction's) is a day or two back.
   if (f.kind === 'date') return /birth|dob|born/i.test(`${f.key} ${f.label}`) ? '14 March 1991' : 'Yesterday'
-  if (f.kind === 'phone') return '0803 412 8891'
-  if (f.kind === 'email') return 'adaeze.okafor@mail.ng'
+  if (f.kind === 'phone') return other ? pick('0805 217 6643', '0902 335 1180') : pick('0803 412 8891', '0813 774 2206')
+  if (f.kind === 'email') return other ? pick('ifeoma.okafor@mail.ng') : pick('adaeze.okafor@mail.ng', 'adaeze.o@mail.ng')
   if (f.kind === 'money') return '₦50,000'
-  if (f.kind === 'account') return '0123456789'
-  if (f.kind === 'address') return '18 Bode Thomas St, Surulere, Lagos'
+  if (f.kind === 'account') return pick('0123456789', '0234567891')
+  if (f.kind === 'address') return other ? pick('7 Adeola Odeku St, Victoria Island, Lagos') : pick('18 Bode Thomas St, Surulere, Lagos', '24 Allen Ave, Ikeja, Lagos')
   if (f.kind === 'reference') return `MTB-${String(step + 1).padStart(4, '0')}`
   if (f.kind === 'longtext') return 'Money left my account yesterday, but I did not make the payment.'
   // A question with no shape of its own: answer it in its own words, never with a "Yes" that would be
-  // written into a box meant for a place or a name.
-  const words = `${f.key} ${f.label}`.toLowerCase()
-  if (/state|origin|place|city|town|lga/.test(words)) return 'Lagos'
+  // written into a box meant for a place or a name. An employer is a place of work, not a job.
+  if (/employer|company|business|organi[sz]ation|workplace/.test(words)) return pick('Greenfield Pharmacy', 'Lagos Island Clinic')
+  if (/state|origin|place|city|town|lga/.test(words)) return pick('Lagos', 'Ogun State', 'Enugu')
   if (/date|dob|born/.test(words)) return /dob|born|birth/.test(words) ? '14 March 1991' : 'Yesterday'
-  if (/name/.test(words)) return 'Adaeze Okafor'
+  if (/name/.test(words)) return other ? pick('Ifeoma Okafor', 'Obinna Okafor') : pick('Adaeze Okafor', 'Adaeze Chidinma Okafor')
   if (/relationship|kin/.test(words)) return 'Sister'
-  if (/occupation|job|work|employ/.test(words)) return 'Clinical Pharmacist'
+  if (/occupation|job|work|employ/.test(words)) return pick('Clinical Pharmacist', 'Pharmacy Technician')
   if (/gender|sex/.test(words)) return 'Female'
   if (/marital/.test(words)) return 'Single'
   if (/pin|password/.test(words)) return '••••'
   // Never a placeholder ("Answer 12"): a believable place, which suits the boxes left (a branch, a town).
-  return 'Ikeja, Lagos'
+  return pick('Ikeja, Lagos', 'Yaba, Lagos', 'Lekki, Lagos', 'Abuja')
 }
 
 /** A long answer ("What happened, in the customer's words") is asked as a real question; the form
@@ -197,6 +202,8 @@ export interface FormFirstDefinitionOptions {
   /** What to offer as the tap-to-answer, by the detail's key, in place of the form's made-up ones: a
    *  chosen situation's own details. Each is what a visitor would say (a date as they say it). */
   suggestions?: Record<string, { en: string; pcm?: string }>
+  /** Offer no tap-to-answer on any question (the visitor makes up their own situation). */
+  noSuggestions?: boolean
 }
 
 /** The parts of a name as a form prints them, and how each is asked. Other names may be left empty. */
@@ -218,6 +225,8 @@ export function formFirstDefinition(
 
   const fields: ScreenField[] = []
   const steps: ScreenStep[] = []
+  // What the questions so far offer to be tapped: a box is never offered what already fills another.
+  const taken = new Set<string>()
 
   // Asked in the order the kiosk asks it, in the kiosk's own words — the form's own question first,
   // then its simple words, then the Pidgin the form was read into.
@@ -231,6 +240,7 @@ export function formFirstDefinition(
       if (f.key === 'customerName' && options.nameInParts && place?.parts && place.parts.length > 1) {
         for (const { part, box: partBox } of place.parts) {
           const words = NAME_PARTS[part]
+          taken.add(words.suggestion.toLowerCase())
           const partId = `${f.key}:${part}`
           fields.push({
             id: partId,
@@ -249,8 +259,8 @@ export function formFirstDefinition(
             section: i,
             promptEn: words.en,
             promptPidgin: words.pcm,
-            suggestionEn: words.suggestion,
-            suggestionPidgin: words.suggestion,
+            suggestionEn: options.noSuggestions ? '' : words.suggestion,
+            suggestionPidgin: options.noSuggestions ? '' : words.suggestion,
             fieldIds: [partId],
             primaryFieldId: partId,
             label: words.label,
@@ -329,14 +339,16 @@ export function formFirstDefinition(
         })
       }
       const offered = options.suggestions?.[f.key]
+      const suggested = options.noSuggestions ? '' : offered?.en ?? tickOptions[0] ?? suggestionOf(f, i, taken)
+      taken.add(suggested.toLowerCase())
 
       steps.push({
         id: `${id}-step`,
         section: i,
         promptEn: f.question ?? storyQuestion(f)?.en ?? f.label,
         promptPidgin: f.pcm?.question ?? (f.question ? undefined : storyQuestion(f)?.pcm) ?? f.question ?? f.label,
-        suggestionEn: offered?.en ?? tickOptions[0] ?? suggestionOf(f, i),
-        suggestionPidgin: offered?.pcm ?? offered?.en ?? tickOptions[0] ?? suggestionOf(f, i),
+        suggestionEn: suggested,
+        suggestionPidgin: options.noSuggestions ? '' : offered?.pcm ?? suggested,
         simplerEn: f.simpler,
         simplerPidgin: f.pcm?.simpler,
         fieldIds: tickFieldIds.length ? tickFieldIds : [id],

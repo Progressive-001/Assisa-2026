@@ -268,14 +268,23 @@ const NAME_LEAD = /^\s*(?:(?:(?:my|our|his|her|their|him|im|e|di|the)\s+name\s+(
 const NOT_NAME_WORDS = new Set([
   'brother', 'brothers', 'sister', 'sisters', 'mother', 'mom', 'mum', 'mummy', 'mama', 'father', 'dad', 'daddy', 'papa', 'wife', 'husband', 'son', 'daughter', 'child', 'children', 'kids',
   'uncle', 'aunt', 'aunty', 'auntie', 'cousin', 'nephew', 'niece', 'friend', 'boss', 'partner', 'parent', 'parents', 'sibling', 'relative', 'family', 'spouse', 'fiance', 'fiancee', 'girlfriend', 'boyfriend', 'guardian', 'grandmother', 'grandfather', 'grandma', 'grandpa',
-  'dead', 'late', 'died', 'alive', 'nobody', 'nothing', 'none', 'noone', 'someone', 'somebody', 'anybody', 'anyone', 'nil', 'nah', 'nope', 'wa', 'o', 'oh', 'ooo', 'sha', 'sef', 'ni', 'abi', 'jare', 'nau',
+  // Pidgin for who someone is, and titles that stand alone: "na my pikin", "my oga", "my pastor".
+  'pikin', 'pikins', 'oga', 'madam', 'sir', 'ma', 'bros', 'bro', 'sis', 'pastor', 'reverend', 'rev', 'imam', 'priest', 'mr', 'mrs', 'miss', 'ms', 'dr', 'doctor', 'alhaji', 'alhaja',
+  'dead', 'late', 'died', 'alive', 'nobody', 'nothing', 'none', 'noone', 'someone', 'somebody', 'anybody', 'anyone', 'nil', 'nah', 'nope', 'wa', 'o', 'oh', 'ooo', 'sha', 'sef', 'jare', 'nau',
   'my', 'our', 'his', 'her', 'their', 'him', 'she', 'he', 'it', 'they', 'them', 'me', 'i', 'you', 'we', 'im', 'e', 'dem', 'am', 'na', 'is', 'be', 'the', 'a', 'an', 'of', 'no', 'yes', 'not',
 ])
 
-/** Is every word of this a relation, a pronoun or a little word, so that no name is in it at all? */
+/** What is said of someone who has gone or is away ("e don die", "she pass", "he dey abroad"): an answer
+ *  about them, not their name. "Don" alone is still a name, so these count only beside another word. */
+const NOT_NAME_STATUS = new Set(['die', 'died', 'don', 'dey', 'pass', 'passed', 'away', 'gone', 'abroad', 'sick', 'finish', 'finished', 'again'])
+
+/** Is every word of this a relation, a title, a pronoun or a little word, so that no name is in it at
+ *  all? "Abi" and "Mama Ni" are real names and are not here. */
 export function onlyNonNameWords(text: string): boolean {
   const words = text.toLowerCase().replace(/[’‘]/g, "'").split(/[^\p{L}']+/u).filter(Boolean)
-  return words.length > 0 && words.every((w) => NOT_NAME_WORDS.has(w))
+  if (!words.length) return false
+  if (words.every((w) => NOT_NAME_WORDS.has(w))) return true
+  return words.length > 1 && words.every((w) => NOT_NAME_WORDS.has(w) || NOT_NAME_STATUS.has(w))
 }
 
 export function parseAnswer(def: FieldDef, text: string): string | undefined {

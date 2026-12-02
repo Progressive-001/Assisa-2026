@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import '../index.css';
 import { AssisaCursor } from '../components/AssisaCursor';
 import { FloatingControls } from '../components/FloatingControls';
@@ -25,6 +25,7 @@ import {
   getFieldById,
   getQuestionSpeechText,
   getFieldWriteDurationMs,
+  inputBoxOf,
   giveToStaff,
   isFieldFilled,
   isSkipIntent,
@@ -39,7 +40,7 @@ import { screenAnswer, type AnswerGuard } from '../lib/secrets';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
 import { applyResolved, confirmedForm, drainQueued, resolveAnswer } from '../lib/understanding';
 import { askUnderstandingService, startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
-import type { AnswerUnderstander, ChoreographyState, ConfirmedForm, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
+import type { AnswerHow, AnswerUnderstander, ChoreographyState, ConfirmedForm, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => {
@@ -118,9 +119,17 @@ export interface TryPageProps {
   confirmedLine?: string;
   /** Returning to the kiosk is a state change, not a browser navigation. */
   onExit?: () => void;
+  /** Assisa's voice is on. The kiosk's own voice setting is passed here so that one choice rules both;
+   *  without it the screen keeps the choice itself. Off, she is silent (no voice service is asked and the
+   *  browser's voice is not used) and the screen is captions only. It never stops her listening. */
+  voiceOn?: boolean;
+  /** The visitor turned Assisa's voice off or on from the form screen. */
+  onVoiceOnChange?: (on: boolean) => void;
+  /** The app really is in Bank Privacy Mode. Otherwise the menu says plainly where the voice goes. */
+  privacyMode?: boolean;
 }
 
-export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, confirmedLine, onExit }: TryPageProps = {}) {
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false }: TryPageProps = {}) {
   const requestedFormId = useMemo(
     () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
     [selectedFormId]
@@ -161,6 +170,10 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isUnderstanding, setIsUnderstanding] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  // The voice service did not answer: one calm line is shown, and the reason goes to the console only.
+  const [voiceUnavailable, setVoiceUnavailable] = useState(false);
+  const [localVoiceOn, setLocalVoiceOn] = useState(true);
+  const voiceOn = voiceOnProp ?? localVoiceOn;
   const [clickNonce, setClickNonce] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
   // The kind line shown when an answer was a secret and was left out. Nothing was written or sent.
@@ -365,14 +378,22 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     return null;
   }, [state, form]);
   const privateNow = isGovIdBox(answeringField);
-  // What is typed is masked for a BVN or NIN, also at the offer to carry on from it: the digits
-  // typed there go to that box, so they are dots too.
-  const inputBox = useMemo(() => {
-    if (state.phase === 'correcting') return getFieldById(form, state.correctionFieldId) ?? null;
-    const step = form.steps[state.stepIndex];
-    return state.phase === 'asking' && step ? openBoxOfStep(state, form, step) ?? null : null;
-  }, [state, form]);
+  // What is typed is masked for a BVN or NIN from the moment its question is the next one: also at the
+  // offer to carry on from it, and while Assisa is still writing the answer before it (a BVN typed ahead
+  // is dots from its first digit). The digits typed there go to that box.
+  const inputBox = useMemo(() => inputBoxOf(state, form), [state, form]);
   const inputMasked = isGovIdBox(inputBox);
+  // Whatever is typed is cleared, in the same render, whenever masking turns on or off or the masked
+  // box changes (a BVN typed, then another box tapped; a number typed ahead of its box): the digits
+  // are never drawn in a plain box, not even for a frame. No effect: an effect runs after the draw.
+  const maskKey = inputMasked ? `masked:${inputBox?.id}` : 'plain';
+  const [seenMaskKey, setSeenMaskKey] = useState(maskKey);
+  let typed = inputValue;
+  if (seenMaskKey !== maskKey) {
+    setSeenMaskKey(maskKey);
+    setInputValue('');
+    typed = '';
+  }
 
   // A BVN or NIN is masked on the form; the customer can see it for a few seconds, then it hides again.
   const [revealed, setRevealed] = useState(false);
@@ -397,20 +418,27 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   // temporary built-in form while a selected form is still being handed over from the kiosk.
   useEffect(() => {
     const isQuestionPhase = state.phase === 'asking' || state.phase === 'correcting';
-    if (silent || !handedFormSettled || !isQuestionPhase || uploadError || !spokenQuestion.trim()) return;
+    // Turned off: nothing is said, no voice service is asked and the browser's voice is not used.
+    if (silent || !voiceOn || !handedFormSettled || !isQuestionPhase || uploadError || !spokenQuestion.trim()) return;
 
     let live = true;
+    let failed = false;
     setVoiceError(null);
     setIsSpeaking(true);
     speakAsAssisa(
       spokenQuestion,
       () => {
-        if (live) setIsSpeaking(false);
+        if (!live) return;
+        setIsSpeaking(false);
+        if (!failed) setVoiceUnavailable(false);
       },
       language,
       speakInCloud,
       (reason) => {
-        if (live) setVoiceError(`OpenAI voice unavailable. ${reason}`);
+        // The technical reason is for the console; the visitor sees one calm line.
+        console.info('Assisa voice unavailable:', reason);
+        failed = true;
+        if (live) setVoiceUnavailable(true);
       }
     );
 
@@ -419,7 +447,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       stopSpeaking();
       setIsSpeaking(false);
     };
-  }, [silent, handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, speakInCloud, uploadError, language]);
+  }, [silent, voiceOn, handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, speakInCloud, uploadError, language]);
 
   const progressPercent = useMemo(() => {
     if (state.phase === 'confirmed' || state.phase === 'readback' || state.phase === 'choosing_correction') {
@@ -429,31 +457,26 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     return (Math.min(state.stepIndex, total) / total) * 100;
   }, [state.phase, state.stepIndex, form.steps.length]);
 
-  const handleSubmitText = useCallback(
-    async (raw: string) => {
-      const trimmed = raw.trim();
-      if (!trimmed || isUnderstanding) return;
-      stopSpeaking();
-      setIsSpeaking(false);
-      setInputValue('');
-      // Before anything is written, kept or sent: a PIN, OTP, password or card code is never taken.
-      // The same question stays open and the caption says why, kindly.
-      const refused = screenAnswer(trimmed, language, guard);
-      if (refused) {
-        setRefusal(refused);
-        return;
-      }
-      setRefusal(null);
-      setIsUnderstanding(true);
-      setVoiceError(null);
-      setUploadError(null);
-      window.getSelection()?.removeAllRanges();
+  // The latest state, and the answers in flight. An answer that arrives while another is being
+  // understood is not dropped: it waits its turn, in the order given, and is tied to the question that
+  // was on the screen when it came.
+  const stateRef = useRef(state);
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+  const understandingRef = useRef(0);
+  const chainRef = useRef<Promise<void>>(Promise.resolve());
+  // How the answers were really given, for the kiosk (never what was said).
+  const howRef = useRef({ voice: false, text: false });
+
+  const answerAt = useCallback(
+    async (trimmed: string, at: ChoreographyState) => {
       try {
         if (reader) {
           // The kiosk's reader first; the hosted service only if it found nothing (never in a
           // practice run, never for a private box); then, for a short box, the question again. See
-          // lib/understanding.ts. The answer is tied to the question on the screen as it is now.
-          const resolved = await resolveAnswer(state, form, trimmed, language, {
+          // lib/understanding.ts. The answer is tied to the question on the screen as it was given.
+          const resolved = await resolveAnswer(at, form, trimmed, language, {
             understand: reader,
             remote: localOnly
               ? undefined
@@ -463,18 +486,55 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
           return;
         }
         // A skip, or a yes to the offer to carry on, is not an answer to understand.
-        const currentStep = state.phase === 'asking' && !state.resumeOffer && !isSkipIntent(trimmed) ? form.steps[state.stepIndex] : undefined;
+        const currentStep = at.phase === 'asking' && !at.resumeOffer && !isSkipIntent(trimmed) ? form.steps[at.stepIndex] : undefined;
         const interpreted = currentStep && !localOnly
           ? await understandFormAnswer(trimmed, form, currentStep, language)
           : trimmed;
         // Tied to the question that was on the screen when it was given, like every other answer.
-        const resolved = { kind: 'plain' as const, slot: slotOf(state, form) };
+        const resolved = { kind: 'plain' as const, slot: slotOf(at, form) };
         setState((prev) => applyResolved(prev, form, interpreted, resolved));
-      } finally {
-        setIsUnderstanding(false);
+      } catch {
+        // Nothing is written for an answer that could not be read.
       }
     },
-    [form, guard, isUnderstanding, language, localOnly, reader, state]
+    [form, language, localOnly, reader]
+  );
+
+  const handleSubmitText = useCallback(
+    async (raw: string, via: 'voice' | 'text' = 'text') => {
+      const trimmed = raw.trim();
+      if (!trimmed) return;
+      stopSpeaking();
+      setIsSpeaking(false);
+      // What was typed is sent: the box empties. A spoken answer leaves what is typed alone.
+      if (via === 'text') setInputValue('');
+      // Before anything is written, kept or sent: a PIN, OTP, password or card code is never taken.
+      // The same question stays open and the caption says why, kindly.
+      const refused = screenAnswer(trimmed, language, guard);
+      if (refused) {
+        setRefusal(refused);
+        return;
+      }
+      setRefusal(null);
+      howRef.current[via] = true;
+      setVoiceError(null);
+      setUploadError(null);
+      window.getSelection()?.removeAllRanges();
+      // Held behind the answer in flight, if there is one. A spoken answer comes from a callback made when
+      // the microphone was switched on, so it is tied to the question on the screen now, never the one
+      // it had then. A typed or tapped one is tied to the screen it was given on, unless it is held.
+      const held = understandingRef.current > 0;
+      const at = held || via === 'voice' ? stateRef.current : state;
+      understandingRef.current += 1;
+      setIsUnderstanding(true);
+      const turn = (held ? chainRef.current.then(() => answerAt(trimmed, at)) : answerAt(trimmed, at)).then(() => {
+        understandingRef.current -= 1;
+        if (understandingRef.current === 0) setIsUnderstanding(false);
+      });
+      chainRef.current = turn;
+      await turn;
+    },
+    [answerAt, guard, language, state]
   );
 
   // The customer said yes to the read-back: tell the kiosk once, with the boxes as they stand and
@@ -488,7 +548,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     if (confirmedSent.current || !onConfirmed) return;
     confirmedSent.current = true;
     // The language in use now, not only the one the visitor started in.
-    const result = confirmedForm(state, form, language);
+    const how: AnswerHow = howRef.current.voice && howRef.current.text ? 'both' : howRef.current.voice ? 'voice' : 'text';
+    const result = confirmedForm(state, form, language, how);
     if (result) onConfirmed(result);
   }, [state, form, language, onConfirmed]);
 
@@ -498,6 +559,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       setIsSpeaking(false);
       setUploadError(null);
       setRefusal(null);
+      // Touching a box is giving an answer by touch: it counts with the typed ones.
+      howRef.current.text = true;
       // A tick is toggled, not answered: what is typed stays, and focus is left where it is. Only a
       // box that takes typed text sends the customer to the typing box.
       if (field.type === 'text' || field.type === 'textarea' || field.type === 'cells') {
@@ -540,8 +603,10 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     recognitionRef.current = startVoiceCapture({
       expect,
       onTranscript: (transcript) => {
+        // A recording was sent: the answer was given by voice, even if it is refused or not understood.
+        howRef.current.voice = true;
         window.getSelection()?.removeAllRanges();
-        void handleSubmitText(transcript);
+        void handleSubmitText(transcript, 'voice');
       },
       onEnd: () => {
         setIsListening(false);
@@ -556,6 +621,15 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       stopSpeaking();
       setIsSpeaking(false);
       return;
+    }
+    // Asking to be read to is asking for her voice: it comes back on.
+    if (!voiceOn) {
+      setLocalVoiceOn(true);
+      onVoiceOnChange?.(true);
+      // On a question the voice effect speaks it once the voice is on: asking here too would be a
+      // second request, the first one cancelled.
+      const questionPhase = state.phase === 'asking' || state.phase === 'correcting';
+      if (!silent && handedFormSettled && questionPhase && !uploadError && speech.text.trim()) return;
     }
 
     const speechText =
@@ -573,9 +647,24 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       () => setIsSpeaking(false),
       language,
       !containsCustomerAnswers,
-      (reason) => setVoiceError(`OpenAI voice unavailable. ${reason}`)
+      (reason) => {
+        console.info('Assisa voice unavailable:', reason);
+        setVoiceUnavailable(true);
+      }
     );
-  }, [isSpeaking, state, form, language, speech.cloud]);
+  }, [isSpeaking, state, form, language, speech.cloud, speech.text, voiceOn, onVoiceOnChange, silent, handedFormSettled, uploadError]);
+
+  // Turn Assisa's voice off or on. Off, what she was saying stops at once; she goes on listening.
+  const handleToggleVoice = useCallback(() => {
+    const next = !voiceOn;
+    if (!next) {
+      stopSpeaking();
+      setIsSpeaking(false);
+      setVoiceUnavailable(false);
+    }
+    setLocalVoiceOn(next);
+    onVoiceOnChange?.(next);
+  }, [voiceOn, onVoiceOnChange]);
 
   // A form chosen in the kiosk arrives by name in the address (it is served by the kiosk, on this
   // same origin: see apps/staff-app/vite-plugin-form-first.ts). Until it is here, the drawn bank form
@@ -639,6 +728,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     setForm(resetTo);
     setState(createInitialChoreographyState(resetTo));
     setInputValue('');
+    howRef.current = { voice: false, text: false };
   }, [initialHandedForm, setRevealed]);
 
   return (
@@ -708,6 +798,18 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         inputMasked={inputMasked}
         maskedName={boxName(inputBox ?? undefined, 'en')}
         focusNonce={focusNonce}
+        voiceOn={voiceOn}
+        onToggleVoice={handleToggleVoice}
+        voiceNotice={
+          silent
+            ? null
+            : !voiceOn || voiceUnavailable
+              ? language === 'pcm'
+                ? 'Voice no dey now. Read am for the form.'
+                : 'Voice is off right now. Read along on the form.'
+              : null
+        }
+        privacyMode={privacyMode}
         onGiveToStaff={privateNow ? () => {
           stopSpeaking();
           setIsSpeaking(false);
@@ -722,7 +824,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         isUnderstanding={isUnderstanding}
         voiceError={voiceError}
         isUploadedPdf={form.kind === 'uploaded-pdf'}
-        inputValue={inputValue}
+        inputValue={typed}
         onInputChange={setInputValue}
         onSubmitInput={handleSubmitText}
         onTapSuggestion={handleSubmitText}

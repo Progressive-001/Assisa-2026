@@ -199,23 +199,19 @@ describe('a situation’s one-tap answers are its own', () => {
     expect(all).not.toMatch(/scam|tricked|Bill or airtime|"Transfer"/)
   })
 
-  it('"use my own words" offers believable values of each box’s own kind, never a placeholder', () => {
+  it('"use my own words" offers no suggestion on any question', () => {
     const handed = complaintHandover(null)
-    const read = understandFor(COMPLAINT_FORM)
-    const said = Object.fromEntries(handed.steps.map((s) => [s.id.replace(/-step$/, ''), s.suggestionEn]))
-    for (const text of Object.values(said)) expect(text).not.toMatch(/^Answer \d+$/)
-    // A transaction's date is a recent day, not a date of birth.
-    expect(said.txnDate).not.toMatch(/1991|march/i)
-    expect(read(box(handed, 'txnDate'), said.txnDate)).toMatchObject({ value: '01122026' })
-    expect(read(box(handed, 'amount'), said.amount)).toMatchObject({ value: '50000' })
-    expect(read(box(handed, 'phone'), said.phone)).toMatchObject({ value: '08034128891' })
-    expect(read(box(handed, 'accountNumber'), said.accountNumber)).toMatchObject({ value: '0123456789' })
-    expect(read(box(handed, 'email'), said.email)).toMatchObject({ value: 'adaeze.okafor@example.com' })
-    expect(read(box(handed, 'customerName'), said.customerName)).toMatchObject({ value: 'ADAEZE OKAFOR' })
-    expect(said.description.length).toBeGreaterThan(20)
-    for (const key of ['complaintType', 'txnType', 'channel', 'resolution']) expect(printed(key)).toContain(said[key])
-    // The story also has a Pidgin line.
-    expect(handed.steps.find((s) => s.id === 'description-step')?.suggestionPidgin).toMatch(/comot|no make/)
+    expect(complaintSuggestions(null)).toEqual({})
+    expect(handed.steps.length).toBeGreaterThan(5)
+    for (const step of handed.steps) {
+      expect(step.suggestionEn, step.id).toBe('')
+      expect(step.suggestionPidgin, step.id).toBe('')
+    }
+    // The four made-up situations still offer theirs.
+    for (const scenario of SCENARIOS) {
+      const steps = complaintHandover(scenario).steps
+      expect(steps.find((x) => x.id === 'description-step')?.suggestionEn).toBeTruthy()
+    }
   })
 })
 

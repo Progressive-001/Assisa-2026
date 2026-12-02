@@ -37,6 +37,7 @@ import type {
   AnswerReading,
   AnswerTarget,
   AnswerUnderstander,
+  AnswerHow,
   ChoreographyState,
   ConfirmedForm,
   FormDefinition,
@@ -352,7 +353,8 @@ export function drainQueued(state: ChoreographyState, form: FormDefinition, nowI
 export function confirmedForm(
   state: ChoreographyState,
   form: FormDefinition,
-  language: Language = 'en'
+  language: Language = 'en',
+  how: AnswerHow = 'text'
 ): ConfirmedForm | null {
   if (state.phase !== 'confirmed') return null;
   const values: ConfirmedForm['values'] = {};
@@ -367,6 +369,7 @@ export function confirmedForm(
     // Only a box that is still filled can have been corrected.
     correctedFieldIds: state.correctedFieldIds.filter((id) => id in values),
     forStaffFieldIds: [...state.forStaffFieldIds],
+    how,
     confirmedAt: state.confirmedAt ?? new Date().toISOString(),
   };
 }

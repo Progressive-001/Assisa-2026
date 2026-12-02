@@ -12,5 +12,7 @@ export function complaintHandover(scenario: Scenario | null): ScreenForm {
   return formFirstDefinition(COMPLAINT_FORM, drawings, undefined, {
     includeCustomerName: true,
     suggestions: complaintSuggestions(scenario),
+    // Their own words: no question offers an answer to tap.
+    noSuggestions: scenario === null,
   })
 }

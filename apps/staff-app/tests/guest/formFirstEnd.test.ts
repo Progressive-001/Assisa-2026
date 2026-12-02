@@ -10,7 +10,7 @@ import { COMPLAINT_FORM } from '../../src/data/complaintForm'
 import { registerForms } from '../../src/data/forms'
 import { SAMPLE_FORM } from '../../src/data/sampleForm'
 import { mayInvestigate } from '../../src/features/case/caseWords'
-import { answersFor, closingFor, confirmationNote, confirmedFromScreen, displayName, isoFromWritten, type ScreenResult } from '../../src/features/guest/formFirstEnd'
+import { answersFor, closingFor, confirmationNote, confirmedFromScreen, displayName, isoFromWritten, noticeChoiceOf, type ScreenResult } from '../../src/features/guest/formFirstEnd'
 import { firstName } from '../../src/features/kiosk/desk'
 import { setGuest, setGuestDemo } from '../../src/features/guest/guest'
 import { workflowFor } from '../../src/features/guest/formFirstWorkflow'
@@ -166,9 +166,12 @@ describe('the customer’s last screen', () => {
     for (const request of [complaint(), { ...complaint(), caseFile: checking }]) {
       const ending = closingFor(request, 'en')
       expect(ending.settled).toBe(false)
-      expect(ending.line).toBe(T.kioskLooking({ ref: 'AR-FORM1' }))
+      expect(ending.line).toBe(T.kioskLooking)
       expect(ending.line).toMatch(/looking into it/i)
-      expect(ending.line).toContain('AR-FORM1')
+      // No number yet: the one shown now is not the one that is final, so none is shown until then.
+      expect(ending.line).not.toMatch(/AR-|CMP-|d/)
+      expect(ending.reference).toBeUndefined()
+      expect(ending.ticket).toBeUndefined()
       expect(ending.idNote).toBeUndefined()
       expect(ending.line).not.toMatch(QUEUE)
       expect(ending.line).not.toMatch(/staff now have/i)
@@ -197,7 +200,7 @@ describe('the customer’s last screen', () => {
 
   it('says the same in Pidgin, in the same style', () => {
     const P = linesFor('pcm')
-    expect(closingFor(complaint(), 'pcm').line).toBe(P.kioskLooking({ ref: 'AR-FORM1' }))
+    expect(closingFor(complaint(), 'pcm').line).toBe(P.kioskLooking)
     const final = closingFor({ ...complaint(), caseFile: refund }, 'pcm')
     expect(final.line).toBe(P.kioskAllSet({ ref: 'CMP-SBX-000001' }))
     expect(final.idNote).toBe(P.kioskShowId)
@@ -219,10 +222,10 @@ describe('the customer’s last screen', () => {
     expect(html).not.toContain('kiosk-rating')
   })
 
-  it('shows only the reference and "looking into it" until there is a case to see, with no instruction', () => {
+  it('shows only "looking into it", with no number, until there is a case to see, with no instruction', () => {
     const html = demo(createElement(DemoFormEnd, { request: complaint(), lang: 'en', onDone: () => {} }))
-    expect(html).toContain('Your reference number')
-    expect(html).toContain('AR-FORM1')
+    expect(html).not.toContain('Your reference number')
+    expect(html).not.toContain('AR-FORM1')
     expect(html).toContain('We’re looking into it')
     expect(html).not.toMatch(/show your ID|customer service desk|all set/)
     expect(html).toMatch(/<button[^>]*disabled[^>]*>See what the bank sees<\/button>/)
@@ -281,5 +284,14 @@ describe('the bank’s side', () => {
   it('says so when they corrected nothing', () => {
     const r = confirmedFromScreen(blank('txn-complaint'), COMPLAINT_FORM, { ...complaintResult, correctedFieldIds: [] })
     expect(demo(createElement(DemoBankView, { request: r, need: 'form', onBack: () => {} }))).toContain('They corrected nothing.')
+  })
+})
+
+describe('how the customer gave their answers is what the request records', () => {
+  it('spoken answers, alone or with typing, are "speak or type"; typing and tapping only is "type or tap"', () => {
+    expect(noticeChoiceOf({ how: 'voice' })).toBe('voice-or-text')
+    expect(noticeChoiceOf({ how: 'both' })).toBe('voice-or-text')
+    expect(noticeChoiceOf({ how: 'text' })).toBe('text-touch')
+    expect(noticeChoiceOf({})).toBe('text-touch')
   })
 })
