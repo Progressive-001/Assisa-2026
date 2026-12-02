@@ -94,3 +94,51 @@ describe('a file in flight', () => {
     expect(asked).toEqual([`${OWN_MODEL}config.json`])
   })
 })
+
+describe('the public demo ("on-device if capable") loads from Hugging Face, not from our own server', () => {
+  it('names Hugging Face only, at the pinned revision, and never /models/', () => {
+    expect(sourcesFor('config.json', false, true)).toEqual([`${HF_MODEL}config.json`])
+    expect(HF_MODEL).toBe('https://huggingface.co/Xenova/whisper-base.en/resolve/main/')
+    expect(sourcesFor('config.json', false, true).some((u) => u.includes('/models/'))).toBe(false)
+  })
+
+  it('own server only always wins: the bank never reaches Hugging Face, whatever else is asked', () => {
+    expect(sourcesFor('config.json', true, true)).toEqual([`${OWN_MODEL}config.json`])
+  })
+
+  it('a file is fetched from Hugging Face first and only, checked against its pin, and our own server is not asked', async () => {
+    const asked: string[] = []
+    const fetch = async (url: string) => {
+      asked.push(url)
+      return new Response(bytes as Uint8Array<ArrayBuffer>)
+    }
+    expect(await pinnedFile(pin, { fetch, sha256, remote: true })).toEqual(bytes)
+    expect(asked).toEqual([`${HF_MODEL}config.json`])
+  })
+
+  it('a changed file from Hugging Face is refused, and our own server is still not asked', async () => {
+    const asked: string[] = []
+    const fetch = async (url: string) => {
+      asked.push(url)
+      return new Response(new TextEncoder().encode('{"other":"file"}'))
+    }
+    await expect(pinnedFile(pin, { fetch, sha256, remote: true })).rejects.toThrow(NOT_AVAILABLE)
+    expect(asked).toEqual([`${HF_MODEL}config.json`])
+  })
+
+  it('once own-only is on (the bank), a remote reader asks nobody: the latch is stronger', async () => {
+    const latch = ownOnlyLatch()
+    latch.ask(true)
+    const asked: string[] = []
+    const fetch = async (url: string) => {
+      asked.push(url)
+      return new Response(bytes as Uint8Array<ArrayBuffer>)
+    }
+    await expect(pinnedFile(pin, { fetch, sha256, remote: true, get ownOnly() { return latch.on } })).rejects.toThrow(NOT_AVAILABLE)
+    expect(asked).toEqual([])
+  })
+
+  it('without the demo flag the default is what it was: our own server, then Hugging Face', () => {
+    expect(sourcesFor('config.json')).toEqual([`${OWN_MODEL}config.json`, `${HF_MODEL}config.json`])
+  })
+})

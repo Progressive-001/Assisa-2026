@@ -35,7 +35,9 @@ import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/ha
 import { screenAnswer } from '../lib/secrets';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
 import { answerProgress, handsFreeLine, typeThisOneLine, useHandsFree } from '../lib/useHandsFree';
-import { gettingReadyLine, startOnDeviceForm, typeInPidginLine, watchOnDevice, type ModelState } from '../lib/onDeviceListening';
+import { fellBackToCloud } from '../lib/autoListening';
+import { useAutoListening } from '../lib/useAutoListening';
+import { gettingReadyLine, startOnDeviceForm, typeInPidginLine, watchOnDevice, type ListenMode, type ModelState } from '../lib/onDeviceListening';
 import { applyResolved, confirmedForm, drainQueued, notUnderstoodAfter, resolveAnswer, wasNotUnderstood } from '../lib/understanding';
 import { askUnderstandingService, startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
 import type { AnswerHow, ChoreographyState, FormDefinition, FormField, FormStep, Language, ThemeMode } from '../types/form';
@@ -98,6 +100,14 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     onDeviceRef.current = onDevice;
   }, [onDevice]);
   const [deviceModel, setDeviceModel] = useState<ModelState>('idle');
+  // The public demo ("on-device if capable", lib/autoListening.ts): the cloud until this device has proved it can
+  // listen for itself, then the device, and the cloud again if the device fails or is too slow. Understanding is
+  // unchanged (the hosted service may still be asked), and none of Bank Privacy Mode's rules apply: `onDevice` above
+  // is the bank's alone.
+  const autoListen = listen === 'auto';
+  const auto = useAutoListening(autoListen && !silent && !localOnly, language);
+  const listenNow: ListenMode = listen === 'auto' ? auto.where : listen;
+  const deviceVoice = autoListen && listenNow === 'on-device';
   const [tapListeningOff, setTapListeningOff] = useState(false);
   // The voice service did not answer: one calm line is shown, and the reason goes to the console only.
   const [voiceUnavailable, setVoiceUnavailable] = useState(false);
@@ -556,7 +566,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const modelUnknown = onDevice && !silent && deviceModel === 'idle';
   const hf = useHandsFree<{ at: ChoreographyState; form: FormDefinition }>({
     enabled: handsFree && !silent && !modelMissing && !modelUnknown,
-    listen,
+    listen: listenNow,
+    onDeviceFailed: autoListen ? fellBackToCloud : undefined,
     // One recorder at a time: never while a tap-to-talk recording is open (it would be a second one).
     eligible: questionOpen && handedFormSettled && !handoffError && !uploadError && !isUnderstanding && !typedOnly && !isListening,
     questionKey: `${form.id}|${slotOf(state, form)}`,
@@ -669,7 +680,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
 
     recognitionRef.current = startVoiceCapture({
       expect,
-      listen,
+      listen: listenNow,
+      onDeviceFailed: autoListen ? fellBackToCloud : undefined,
       onSpeechStart: () => {
         noteActivity();
         setHeardSpeech(true);
@@ -691,7 +703,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       },
       onUnavailable: (reason) => setVoiceError(reason),
     });
-  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, isListening, language, listen, micRefused, noteActivity, state]);
+  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, isListening, language, listenNow, autoListen, micRefused, noteActivity, state]);
 
   const handleReadToMe = useCallback(() => {
     if (isSpeaking) {
@@ -902,6 +914,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       }
       privacyMode={privacyMode}
       onDevice={onDevice}
+      deviceVoice={deviceVoice}
       onGiveToStaff={privateNow ? () => {
         stopSpeaking();
         setIsSpeaking(false);

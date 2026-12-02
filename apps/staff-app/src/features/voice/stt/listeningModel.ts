@@ -71,8 +71,11 @@ export function backendsFor(gpuUsable: boolean): Backend[] {
 export const NOT_AVAILABLE = 'the listening model could not be loaded'
 
 /** Where one pinned file is looked for, in order: our own server, then Hugging Face. `ownOnly`
- *  (the form screen in Bank Privacy Mode): our own server and nothing else, never a CDN. */
-export const sourcesFor = (path: string, ownOnly = false) => (ownOnly ? [`${OWN_MODEL}${path}`] : [`${OWN_MODEL}${path}`, `${HF_MODEL}${path}`])
+ *  (the form screen in Bank Privacy Mode): our own server and nothing else, never a CDN. `remote` (the public
+ *  demo, "on-device if capable"): Hugging Face only, so the site's own bandwidth is not spent on the model.
+ *  `ownOnly` always wins over `remote`. */
+export const sourcesFor = (path: string, ownOnly = false, remote = false) =>
+  ownOnly ? [`${OWN_MODEL}${path}`] : remote ? [`${HF_MODEL}${path}`] : [`${OWN_MODEL}${path}`, `${HF_MODEL}${path}`]
 
 export const pinFor = (path: string) => PINNED.find((p) => p.path === path)
 
@@ -94,6 +97,9 @@ export type Deps = {
   /** Only our own server may be asked for a file: never Hugging Face or any other address. Read at each attempt, so
    *  it may be a getter that turns on while a file is in flight. */
   ownOnly?: boolean
+  /** The public demo: the model's files come from Hugging Face only, not from this app's own server. Never
+   *  overrides `ownOnly`: once that is on, Hugging Face is not asked. */
+  remote?: boolean
   /** Bytes received so far of one file (for the "getting ready" progress). */
   onBytes?: (path: string, loaded: number, total: number) => void
 }
@@ -148,7 +154,7 @@ export async function pinnedFile(pin: PinnedFile, deps: Deps): Promise<Uint8Arra
   }
   // Every address in turn, and our own server only is read again at each attempt: a file that began from our own
   // server must not go on to Hugging Face once a loader in Bank Privacy Mode has turned it on (`ownOnly` is live).
-  for (const url of sourcesFor(pin.path)) {
+  for (const url of sourcesFor(pin.path, false, deps.remote)) {
     if (deps.ownOnly && url !== sourcesFor(pin.path, true)[0]) continue
     let res: Response
     try {

@@ -3,7 +3,8 @@
 // processor.
 //
 // Where the model comes from (listeningModel.ts): this app's own server first (/models/, optional),
-// else Hugging Face, once, then the copy kept on this device. Every file is checked against its
+// else Hugging Face, once, then the copy kept on this device. (The public demo, "on-device if capable":
+// Hugging Face only. The bank kiosk: our own server only.) Every file is checked against its
 // pinned size and SHA-256 before it is used. The WebAssembly it runs on always comes from this app's
 // own server (/models/ort/, copied there by the build). In a deployed build this thread may reach
 // only this app and Hugging Face (scripts/vercel-output.mjs), and it sends neither audio nor words:
@@ -14,7 +15,7 @@ import { probeGpu } from '../gpu'
 import { backendsFor, MODEL, NOT_AVAILABLE, OWN, OWN_RUNTIME, ownOnlyLatch, pinnedReader, RUN, webSha256, type Device } from './listeningModel'
 import { loadBackend, type Transcriber } from './whisperLoad'
 
-type In = { type: 'load'; ownOnly?: boolean; wasmOnly?: boolean } | { type: 'own-only' } | { type: 'transcribe'; id: number; audio: Float32Array }
+type In = { type: 'load'; ownOnly?: boolean; remote?: boolean; wasmOnly?: boolean } | { type: 'own-only' } | { type: 'transcribe'; id: number; audio: Float32Array }
 
 const post = (msg: unknown) => (self as unknown as Worker).postMessage(msg)
 
@@ -43,6 +44,9 @@ const progress_callback = (p: { status: string; file?: string; loaded?: number; 
 // Once a loader in Bank Privacy Mode has asked for our own server only, every file comes from there, whichever
 // load began first.
 const ownOnly = ownOnlyLatch()
+// The public demo ("on-device if capable"): the model's files come from Hugging Face, not from our own server. It never
+// applies once own-only is on (listeningModel.ts), and the demo never asks for own-only.
+let remote = false
 
 const create = (device: Device, dtype: 'fp32' | 'q8') =>
   pipeline(RUN.task as 'automatic-speech-recognition', MODEL, { dtype, device, progress_callback }) as unknown as Promise<Transcriber>
@@ -70,7 +74,7 @@ async function deviceCache() {
 /** Get every pinned file (checked), and point the library at them and at our own WebAssembly. */
 async function prepare(): Promise<void> {
   if (!(await onOurServer(`${OWN_RUNTIME}ort-wasm-simd-threaded.jsep.wasm`))) throw new Error(NOT_AVAILABLE)
-  const reader = pinnedReader({ fetch: (url) => fetch(url, { credentials: 'omit' }), sha256: webSha256, cache: await deviceCache(), get ownOnly() { return ownOnly.on }, onBytes: tell })
+  const reader = pinnedReader({ fetch: (url) => fetch(url, { credentials: 'omit' }), sha256: webSha256, cache: await deviceCache(), get ownOnly() { return ownOnly.on }, get remote() { return remote }, onBytes: tell })
   await reader.preload()
   // The library reads the pinned files through the reader, and anything else from our own server
   // only: it never fetches from anywhere by itself.
@@ -111,6 +115,7 @@ self.addEventListener('message', (event: MessageEvent<In>) => {
   const msg = event.data
   // At once, not in turn: a load already under way must not go to another address from now on.
   if (msg.type === 'own-only' || (msg.type === 'load' && msg.ownOnly)) ownOnly.ask(true)
+  if (msg.type === 'load' && msg.remote) remote = true
   if (msg.type === 'load' && msg.wasmOnly) wasmOnly = true
   if (msg.type === 'own-only') return
   queue = queue.then(async () => {

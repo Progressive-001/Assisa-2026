@@ -89,6 +89,9 @@ export interface HandsFreeOptions<Ctx> {
   /** Where recordings are turned into words: 'cloud' (default) or 'on-device' (Bank Privacy Mode: this
    *  tablet only; if it cannot, listening pauses for good and the customer types). */
   listen?: ListenMode;
+  /** The public demo, "on-device if capable": a recording the device cannot hear goes to the cloud, and this tells the
+   *  screen to listen there from now on (see `startVoiceCapture`). Absent for the bank's kiosk. */
+  onDeviceFailed?: () => void;
   /** A question is open and nothing is being written or understood, and it is not a private box. */
   eligible: boolean;
   /** A question is open (it may be busy being written or understood for a moment). The shared
@@ -263,6 +266,7 @@ export function useHandsFree<Ctx>(options: HandsFreeOptions<Ctx>) {
     handle = startVoiceCapture({
       expect: o.expect,
       listen: o.listen,
+      onDeviceFailed: o.onDeviceFailed,
       onNoListening: () => {
         outcome = 'device';
       },

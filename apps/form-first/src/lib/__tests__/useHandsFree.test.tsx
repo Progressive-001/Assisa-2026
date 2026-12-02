@@ -12,6 +12,8 @@ type Capture = {
   expect?: string;
   onSpeechStart?: () => void;
   onHeard?: () => void;
+  listen?: string;
+  onDeviceFailed?: () => void;
   onSilence?: () => void;
   onDenied?: () => void;
   reject?: (text: string) => boolean;
@@ -244,6 +246,33 @@ describe('the cost cap', () => {
     expect(result.current.pause).toBe('cap');
     expect(onPause).toHaveBeenCalledWith('cap');
     expect(captures).toHaveLength(before); // nothing opened after the cap
+  });
+
+  it('only cloud listens count: listens on the device (no paid request, so no onHeard) never reach the cap', async () => {
+    const { result, rerender } = open({ listen: 'on-device', onDeviceFailed: vi.fn() });
+    for (let i = 0; i < AUTO_LISTEN_CAP + 5; i++) {
+      const c = last();
+      // The engine calls onHeard only for a paid listen: a recording heard on the device never does.
+      await act(async () => {
+        c.onSpeechStart?.();
+        c.onTranscript(`answer ${i}`);
+        c.onEnd();
+      });
+      rerender({ ...base(), listen: 'on-device', onDeviceFailed: vi.fn(), progressKey: `p${i}` });
+    }
+    expect(result.current.pause).toBeNull();
+  });
+
+  it('hands the engine where to listen and what to do when the device cannot (the demo), and the next capture follows a change', async () => {
+    const failed = vi.fn();
+    const { rerender } = open({ listen: 'cloud', onDeviceFailed: failed });
+    expect(last().listen).toBe('cloud');
+    expect(last().onDeviceFailed).toBe(failed);
+    await answered('7 june 1990');
+    rerender({ ...base(), listen: 'on-device', onDeviceFailed: failed, progressKey: 'p1' });
+    // The capture open now was opened before the change; the one after it follows the new place.
+    await answered('another');
+    expect(last().listen).toBe('on-device');
   });
 
   it('a new form starts the count again', async () => {

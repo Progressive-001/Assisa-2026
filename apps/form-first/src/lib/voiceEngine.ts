@@ -3,7 +3,7 @@ import { canRecord, recordAnswer, type MicSession } from '../../../staff-app/src
 import { ListeningUnavailable, transcribeCloud } from '../../../staff-app/src/features/voice/stt/cloudStt';
 import { mustStayOnDevice } from '../../../staff-app/src/features/privacy/bankMode';
 import { voiceHeaders } from './demoMark';
-import { NoListening, noListeningLine, transcribeOnDevice, type ListenMode, type NoListeningWhy } from './onDeviceListening';
+import { NoListening, noListeningLine, TookTooLong, transcribeOnDevice, type ListenMode, type NoListeningWhy } from './onDeviceListening';
 import type { FormDefinition, FormStep, Language } from '../types/form';
 
 export interface SpeechRecognitionHandle {
@@ -18,6 +18,11 @@ type CaptureOptions = {
   /** On-device only: listening cannot be used for the rest of the visit (the model is missing or will not
    *  load, or the tablet is too slow). The screen turns to typing. */
   onNoListening?: (why: NoListeningWhy) => void;
+  /** The public demo, "on-device if capable" (lib/autoListening.ts): with `listen: 'on-device'`, a recording the device
+   *  cannot turn into words (it errors, or is too slow twice running) goes to the cloud instead, and this is called
+   *  so the screen listens in the cloud for the rest of the visit. A single slow answer is an ordinary miss. Never
+   *  where Bank Privacy Mode may be on, and absent for the bank's kiosk: it never falls back there. */
+  onDeviceFailed?: () => void;
   onTranscript: (text: string) => void;
   onEnd: () => void;
   onUnavailable?: (reason: string) => void;
@@ -159,7 +164,22 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
       try {
         // On the device: free, so it is not counted as a paid listen (`onHeard`), and the guest marker
         // that goes with a cloud request is never set.
-        const text = onDevice ? await transcribeOnDevice(turn.audio) : await transcribeFormAudio(turn.audio, options.expect, options.onHeard);
+        let text: string;
+        // `onDeviceFailed` is the public demo's: its model comes from Hugging Face and it may fall back to the cloud.
+        const demo = Boolean(options.onDeviceFailed);
+        if (onDevice) {
+          try {
+            text = await transcribeOnDevice(turn.audio, demo);
+          } catch (failure) {
+            // The demo only: this recording goes to the cloud, counted as a paid listen, and the rest of the visit
+            // follows. One slow answer is a miss, as ever (two in a row come as NoListening).
+            if (!options.onDeviceFailed || mustStayOnDevice() || failure instanceof TookTooLong) throw failure;
+            options.onDeviceFailed();
+            text = await transcribeFormAudio(turn.audio, options.expect, options.onHeard);
+          }
+        } else {
+          text = await transcribeFormAudio(turn.audio, options.expect, options.onHeard);
+        }
         if (!text) {
           options.onUnavailable?.('No words were recognized. Please try again or type your answer.');
           return;

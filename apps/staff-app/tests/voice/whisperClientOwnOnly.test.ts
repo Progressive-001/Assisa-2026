@@ -2,17 +2,22 @@
 // already under way, and a failed load can be tried again for a new customer. The thread is a fake: nothing loads.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const posted: Array<{ type: string; ownOnly?: boolean }> = []
+const posted: Array<{ type: string; ownOnly?: boolean; remote?: boolean }> = []
+let terminated = 0
 class FakeWorker {
   addEventListener() {}
-  postMessage(message: { type: string; ownOnly?: boolean }) {
+  postMessage(message: { type: string; ownOnly?: boolean; remote?: boolean }) {
     posted.push(message)
+  }
+  terminate() {
+    terminated += 1
   }
 }
 
 let client: typeof import('../../src/features/voice/stt/whisperClient')
 beforeEach(async () => {
   posted.length = 0
+  terminated = 0
   vi.stubGlobal('Worker', FakeWorker)
   vi.resetModules()
   client = await import('../../src/features/voice/stt/whisperClient')
@@ -73,5 +78,51 @@ describe('every loader in Bank Privacy Mode asks for our own server only', () =>
       const source = readFileSync(new URL(file, import.meta.url), 'utf8')
       expect(source, file).not.toMatch(/loadWhisper\(true\)/)
     }
+  })
+})
+
+describe('the public demo asks for the model from Hugging Face only, and never for own-server-only', () => {
+  it('the load says remote, and own-only stays off', () => {
+    client.loadWhisper(false, false, true)
+    expect(posted).toEqual([{ type: 'load', ownOnly: false, remote: true }])
+  })
+
+  it('a bank-mode loader that comes after is told own-only, and a thread started again is own-only with no remote', () => {
+    client.loadWhisper(false, false, true)
+    client.loadWhisper(true, true)
+    expect(posted.at(-1)).toEqual({ type: 'own-only' })
+    client.stopWhisper()
+    client.loadWhisper(true, true)
+    expect(posted.at(-1)).toEqual({ type: 'load', ownOnly: true })
+  })
+
+  it('a bank-mode loader that came first is never turned remote by a demo loader', () => {
+    client.loadWhisper(true, true)
+    client.stopWhisper()
+    client.loadWhisper(false, false, true)
+    expect(posted.at(-1)).toEqual({ type: 'load', ownOnly: true })
+  })
+
+  it('the bank kiosk path never sends remote', () => {
+    client.loadWhisper(true, true)
+    expect(posted).toEqual([{ type: 'load', ownOnly: true }])
+  })
+
+  it('stopping ends the thread and leaves the model free to be asked for again', () => {
+    client.loadWhisper(false, false, true)
+    client.stopWhisper()
+    expect(terminated).toBe(1)
+    expect(client.whisperStatus.get().state).toBe('idle')
+  })
+
+  it('no bank code asks for the remote source: only the demo check does', async () => {
+    const { readFileSync } = await import('node:fs')
+    const bank = ['../../src/features/voice/useVoice.ts', '../../../form-first/src/lib/onDeviceListening.ts']
+    for (const file of bank) {
+      expect(readFileSync(new URL(file, import.meta.url), 'utf8'), file).not.toMatch(/loadWhisper\(false, false, true\)/)
+    }
+    const demo = readFileSync(new URL('../../../form-first/src/lib/autoListening.ts', import.meta.url), 'utf8')
+    expect(demo).toMatch(/loadWhisper\(false, false, true\)/)
+    expect(demo).not.toMatch(/loadWhisper\(true/)
   })
 })
