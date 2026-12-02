@@ -1,19 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import '../index.css';
 import { AssisaCursor } from '../components/AssisaCursor';
 import { FloatingControls } from '../components/FloatingControls';
 import { FormStage } from '../components/FormStage';
 import { ReviewPager } from '../components/ReviewPager';
 import { BANK_FORM_DEFINITION } from '../data/bankForm';
-import {
-  clamp,
-  REVIEW_TOP_CLEAR,
-  STAGE_BOTTOM_CLEAR,
-  computeCameraTarget,
-  computePageLayout,
-  computeReviewLayout,
-  getFieldCursorScreenPoint,
-} from '../lib/camera';
+import { REVIEW_TOP_CLEAR, STAGE_BOTTOM_CLEAR } from '../lib/camera';
 import {
   ACT_SETTLE_MS,
   actMoveMs,
@@ -38,118 +30,22 @@ import {
   slotOf,
   speechPlan,
 } from '../lib/choreography';
-import { fieldScreenRect, cursorTagSpot, printedWordZones } from '../lib/cursorTag';
-import { TEXT_INK, fitInk, inkWidth, realFontMeasure } from '../lib/ink';
 import { REVEAL_S, boxName, isGovIdBox, isTypedOnlyBox, maskedDigits, typeItCaption } from '../lib/privateBox';
 import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/handedForm';
-import { screenAnswer, type AnswerGuard } from '../lib/secrets';
+import { screenAnswer } from '../lib/secrets';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
 import { answerProgress, handsFreeLine, typeThisOneLine, useHandsFree } from '../lib/useHandsFree';
-import { applyResolved, confirmedForm, drainQueued, resolveAnswer } from '../lib/understanding';
+import { gettingReadyLine, startOnDeviceForm, typeInPidginLine, watchOnDevice, type ModelState } from '../lib/onDeviceListening';
+import { applyResolved, confirmedForm, drainQueued, notUnderstoodAfter, resolveAnswer, wasNotUnderstood } from '../lib/understanding';
 import { askUnderstandingService, startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
-import type { AnswerHow, AnswerUnderstander, ChoreographyState, ConfirmedForm, FormDefinition, FormField, FormStep, Language, ThemeMode } from '../types/form';
+import type { AnswerHow, ChoreographyState, FormDefinition, FormField, FormStep, Language, ThemeMode } from '../types/form';
+import type { TryPageProps } from './tryPage/props';
+import { useCamera } from './tryPage/useCamera';
+import { usePrefersReducedMotion, useViewportSize } from './tryPage/useViewport';
 
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
+export type { TryPageProps };
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
-    setReduced(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  return reduced;
-}
-
-function useViewportSize(rootRef: RefObject<HTMLElement | null>, embedded: boolean): { width: number; height: number } {
-  const [size, setSize] = useState(() => ({
-    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
-    height: typeof window !== 'undefined' ? window.innerHeight : 800,
-  }));
-
-  useEffect(() => {
-    const update = () => {
-      const root = embedded ? rootRef.current : null;
-      setSize({
-        width: root?.clientWidth || window.innerWidth,
-        height: root?.clientHeight || window.innerHeight,
-      });
-    };
-    update();
-    window.addEventListener('resize', update);
-    const observer = embedded && rootRef.current ? new ResizeObserver(update) : null;
-    if (rootRef.current) observer?.observe(rootRef.current);
-    return () => {
-      window.removeEventListener('resize', update);
-      observer?.disconnect();
-    };
-  }, [embedded, rootRef]);
-
-  return size;
-}
-
-export interface TryPageProps {
-  /** Set when this screen is mounted directly inside the kiosk React tree. */
-  formId?: string;
-  /** The kiosk can hand an uploaded form directly across in the same React tree. */
-  initialForm?: unknown;
-  /** Keep the visitor's language choice when the kiosk hands the form over. */
-  initialLanguage?: Language;
-  /** Fit inside an embedded stage instead of taking over the browser viewport. */
-  embedded?: boolean;
-  /** Keep the automatic landing-page walkthrough silent; it supplies its own audio bed. */
-  silent?: boolean;
-  /** Keep both A4 pages visible while the embedded landing walkthrough fills the form. */
-  fitWholeForm?: boolean;
-  /** A bundled practice run: answer locally and do not call the hosted understanding service. */
-  localOnly?: boolean;
-  /** The kiosk's own check for a secret in an answer (PIN, OTP, password, card code). When it refuses,
-   *  nothing is written, kept or sent, and `line` is the one kind line shown. Without it, a plain
-   *  built-in check is used. */
-  guard?: AnswerGuard;
-  /** The kiosk's own reader of an answer: dates, amounts, phone numbers, emails, names and ticks, in
-   *  English and Pidgin. Without it, an answer is written as it was said (today's behaviour). With
-   *  it, a sentence is never written into a short box: the reader first, then the hosted service
-   *  (not in a practice run), then the question again in simpler words. */
-  understand?: AnswerUnderstander;
-  /** Called once, when the customer says yes to the read-back: the boxes as they stand, which were
-   *  corrected, and when. Never the conversation. Without it, the screen ends as it always did. */
-  onConfirmed?: (result: ConfirmedForm) => void;
-  /** Called once for each form, when its first answer is written (never for a form that failed to open,
-   *  or one left before any answer). "New Form" after a finished form is a new form: it calls again at
-   *  its first answer. The kiosk counts a demo here. */
-  onFormStarted?: () => void;
-  /** Called when "New Form" starts another form after a finished one. */
-  onNewForm?: () => void;
-  /** After a finished form, "New Form" starts another. Set false when the kiosk has none to give: the
-   *  button then says "Done" and leaves. Default true. */
-  canFillAnother?: boolean;
-  /** The last line once confirmed, for a kiosk that knows whether the form really went anywhere.
-   *  With `onConfirmed` and no line, the screen claims nothing beyond "confirmed". */
-  confirmedLine?: string;
-  /** Returning to the kiosk is a state change, not a browser navigation. */
-  onExit?: () => void;
-  /** Assisa's voice is on. The kiosk's own voice setting is passed here so that one choice rules both;
-   *  without it the screen keeps the choice itself. Off, she is silent (no voice service is asked and the
-   *  browser's voice is not used) and the screen is captions only. It never stops her listening. */
-  voiceOn?: boolean;
-  /** The visitor turned Assisa's voice off or on from the form screen. */
-  onVoiceOnChange?: (on: boolean) => void;
-  /** The app really is in Bank Privacy Mode. Otherwise the menu says plainly where the voice goes. */
-  privacyMode?: boolean;
-  /** Hands-free conversation (the kiosk): after Assisa asks, listening opens by itself, the end of the
-   *  answer is heard and goes in with no tap, and the customer can talk over her. Without it (the
-   *  landing film, `/form-first/try`) the microphone only ever opens when it is tapped. */
-  handsFree?: boolean;
-}
-
-export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, handsFree = false }: TryPageProps = {}) {
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, listen = 'cloud', handsFree = false, onActivity }: TryPageProps = {}) {
   const requestedFormId = useMemo(
     () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
     [selectedFormId]
@@ -189,7 +85,20 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isUnderstanding, setIsUnderstanding] = useState(false);
+  // Speech was heard and its answer is not in yet (the recording is being turned into words, then understood).
+  const [heardSpeech, setHeardSpeech] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  // Listening on this tablet (Bank Privacy Mode): how the model is getting on, and whether a tap on the mic
+  // found it cannot be used. Never read in the cloud mode.
+  const onDevice = listen === 'on-device';
+  // Read inside the effects that speak, which must not start again (and say a line twice) when the kiosk's answer to
+  // "is this Bank Privacy Mode?" arrives and changes `listen` a moment after the screen opened.
+  const onDeviceRef = useRef(onDevice);
+  useLayoutEffect(() => {
+    onDeviceRef.current = onDevice;
+  }, [onDevice]);
+  const [deviceModel, setDeviceModel] = useState<ModelState>('idle');
+  const [tapListeningOff, setTapListeningOff] = useState(false);
   // The voice service did not answer: one calm line is shown, and the reason goes to the console only.
   const [voiceUnavailable, setVoiceUnavailable] = useState(false);
   const [localVoiceOn, setLocalVoiceOn] = useState(true);
@@ -200,8 +109,6 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const [refusal, setRefusal] = useState<string | null>(null);
   // Counts the boxes the customer tapped on the form: the typing box takes focus for each.
   const [focusNonce, setFocusNonce] = useState(0);
-  const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
-  const [isManualScroll, setIsManualScroll] = useState(false);
   // "Is this correct?": the page being read (from 0), and whether both pages are shown small instead.
   const [reviewPage, setReviewPage] = useState(0);
   const [reviewWhole, setReviewWhole] = useState(false);
@@ -296,138 +203,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const showPager = reviewing && form.pageCount > 1;
   const shownReviewPage = Math.min(reviewPage, Math.max(0, form.pageCount - 1));
 
-  // Layout & page-follow camera (only changes between acts/steps, never while typing/reading)
-  const layout = useMemo(
-    () =>
-      readablePage
-        ? computeReviewLayout(form, viewport.width, shownReviewPage)
-        : computePageLayout(form, viewport.width, viewport.height),
-    [form, viewport.width, viewport.height, readablePage, shownReviewPage]
-  );
-
-  const activeField = useMemo(
-    () => getFieldById(form, state.activeFieldId) ?? null,
-    [form, state.activeFieldId]
-  );
-
-  const stepFields = useMemo(() => {
-    if (state.phase === 'correcting' && activeField) return [activeField];
-    const step = form.steps[state.stepIndex];
-    if (!step) return activeField ? [activeField] : [];
-    return step.fieldIds
-      .map((id) => getFieldById(form, id))
-      .filter((f): f is FormField => Boolean(f));
-  }, [form, state.phase, state.stepIndex, activeField]);
-
-  // Reset manual scroll offset when Assisa moves to a new field or phase
-  useEffect(() => {
-    setScrollOffset({ x: 0, y: 0 });
-    setIsManualScroll(false);
-  }, [state.activeFieldId, state.phase, form.id]);
-
-  const baseCamera = useMemo(
-    () =>
-      computeCameraTarget({
-        form,
-        layout,
-        viewportWidth: viewport.width,
-        viewportHeight: viewport.height,
-        activeField,
-        stepFields,
-        isReadbackView,
-        reducedMotion,
-        fitWholeForm,
-        readablePage,
-        reviewBar: showPager,
-        embedded,
-      }),
-    [
-      form,
-      layout,
-      viewport.width,
-      viewport.height,
-      activeField,
-      stepFields,
-      isReadbackView,
-      reducedMotion,
-      fitWholeForm,
-      readablePage,
-      showPager,
-      embedded,
-    ]
-  );
-
-  const camera = useMemo(() => {
-    if (baseCamera.scrollable) return baseCamera;
-    return {
-      ...baseCamera,
-      translateX: baseCamera.translateX + scrollOffset.x,
-      translateY: baseCamera.translateY + scrollOffset.y,
-    };
-  }, [baseCamera, scrollOffset]);
-
-  const handleManualScroll = useCallback(
-    (deltaX: number, deltaY: number) => {
-      if (baseCamera.scrollable) return;
-      const scaledW = layout.worldWidth * baseCamera.scale;
-      const scaledH = layout.worldHeight * baseCamera.scale;
-
-      setIsManualScroll(true);
-      setScrollOffset((prev) => {
-        // Vertical bounds: allow scrolling from top of Page 1 to bottom of last page
-        const maxTy = Math.max(84, baseCamera.translateY);
-        const minTy = Math.min(viewport.height - 210 - scaledH, baseCamera.translateY);
-        const nextTy = clamp(baseCamera.translateY + prev.y + deltaY, minTy, maxTy);
-
-        // Horizontal bounds: allow panning horizontally when scaled pages exceed viewport width
-        let nextTx = baseCamera.translateX;
-        if (scaledW > viewport.width - 32) {
-          const maxTx = Math.max(24, baseCamera.translateX);
-          const minTx = Math.min(viewport.width - 24 - scaledW, baseCamera.translateX);
-          nextTx = clamp(baseCamera.translateX + prev.x + deltaX, minTx, maxTx);
-        }
-
-        return {
-          x: nextTx - baseCamera.translateX,
-          y: nextTy - baseCamera.translateY,
-        };
-      });
-    },
-    [baseCamera, layout.worldWidth, layout.worldHeight, viewport.width, viewport.height]
-  );
-
-  // Screen-space cursor position: translate + tip * scale
-  const cursorPosition = useMemo(() => {
-    if (!activeField || camera.scrollable || isReadbackView) return null;
-    return getFieldCursorScreenPoint(activeField, layout, camera);
-  }, [activeField, layout, camera, isReadbackView]);
-
-  // Where the "Assisa pilot" tag sits beside the pointer: inside the box, in its empty part to the right
-  // of the pointer, or below the box once it has writing; never over the label row or an option's words.
-  const cursorTag = useMemo(() => {
-    if (!cursorPosition || !activeField) return undefined;
-    const box = fieldScreenRect(activeField, layout, camera);
-    const written = state.values[activeField.id];
-    let writing = 0;
-    if (typeof written === 'string' && written.length > 0) {
-      if (activeField.type === 'text') {
-        const options = TEXT_INK;
-        const fit = fitInk(written, activeField.w, activeField.h, options, realFontMeasure());
-        writing = fit.wrap ? box.w : (inkWidth(written, fit.fontSize, options, realFontMeasure()) + 8) * camera.scale;
-      } else {
-        // A paragraph, cells and a signature fill their box's width as far as the tag is concerned.
-        writing = box.w;
-      }
-    }
-    return cursorTagSpot({
-      tip: cursorPosition,
-      box,
-      tick: activeField.type === 'tick',
-      inkWidth: writing,
-      avoid: printedWordZones(form.fields, activeField.page, layout, camera),
-      viewport,
-    });
-  }, [activeField, cursorPosition, layout, camera, form.fields, state.values, viewport]);
+  const { layout, activeField, camera, handleManualScroll, cursorPosition, cursorTag, isManualScroll } = useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded });
 
   const cursorVisible =
     !reducedMotion &&
@@ -518,7 +294,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         console.info('Assisa voice unavailable:', reason);
         failed = true;
         if (live) setVoiceUnavailable(true);
-      }
+      },
+      onDeviceRef.current
     );
 
     return () => {
@@ -543,6 +320,46 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   useLayoutEffect(() => {
     stateRef.current = state;
   }, [state]);
+  // Someone is at the screen (see `onActivity`). Held in a ref: the kiosk's function may change on every render.
+  const activityRef = useRef(onActivity);
+  useLayoutEffect(() => {
+    activityRef.current = onActivity;
+  }, [onActivity]);
+  const noteActivity = useCallback(() => {
+    const phase = stateRef.current.phase;
+    activityRef.current?.({ reading: phase === 'readback' || phase === 'choosing_correction' });
+  }, []);
+  // While she speaks someone is there, and for the moment she stops. A voice that never stops is a fault, not a
+  // person: after two minutes it no longer counts.
+  useEffect(() => {
+    noteActivity();
+    if (!isSpeaking) return;
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - startedAt < 120_000) noteActivity();
+    }, 5_000);
+    return () => clearInterval(timer);
+  }, [isSpeaking, noteActivity]);
+  // The customer spoke and the answer is not in yet: a slow tablet, or a stalled card being recovered (45 s), is
+  // someone waiting, not someone gone. Counted every few seconds from the speech until the answer is in, and not
+  // beyond two minutes for one answer.
+  const answerPending = heardSpeech || isUnderstanding;
+  useEffect(() => {
+    if (!answerPending) return;
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - startedAt < 120_000) noteActivity();
+    }, 5_000);
+    return () => clearInterval(timer);
+  }, [answerPending, noteActivity]);
+  // Typing counts, key by key.
+  useEffect(() => {
+    if (inputValue) noteActivity();
+  }, [inputValue, noteActivity]);
+  // The read-back opening, or closing, is the screen moving on: it counts, and tells the kiosk it may wait longer.
+  useEffect(() => {
+    noteActivity();
+  }, [state.phase, noteActivity]);
   const understandingRef = useRef(0);
   const chainRef = useRef<Promise<void>>(Promise.resolve());
   // How the answers were really given, for the kiosk (never what was said).
@@ -550,41 +367,64 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   // How many answers were given (typed, said or tapped from a suggestion): a count, never the words.
   const answersRef = useRef(0);
 
+  // In Pidgin, on a tablet whose listening is English only: answers by voice that were not understood, in a
+  // row. Two, and typing is suggested.
+  const pidginMisses = useRef(0);
+  const countPidginMiss = useCallback(
+    (missed: boolean, via: 'voice' | 'text') => {
+      if (!onDevice || language !== 'pcm' || via !== 'voice') return;
+      pidginMisses.current = missed ? pidginMisses.current + 1 : 0;
+      if (pidginMisses.current >= 2) {
+        pidginMisses.current = 0;
+        setVoiceError(typeInPidginLine(language));
+      }
+    },
+    [onDevice, language]
+  );
+
   const answerAt = useCallback(
-    async (trimmed: string, at: ChoreographyState) => {
+    async (trimmed: string, at: ChoreographyState, via: 'voice' | 'text' = 'text') => {
       try {
+        // Never in Bank Privacy Mode: what was said or typed goes to no hosted service, only to the readers
+        // here. What they cannot read is asked again.
+        const hosted = !localOnly && !onDevice;
         if (reader) {
           // The kiosk's reader first; the hosted service only if it found nothing (never in a
           // practice run, never for a private box); then, for a short box, the question again. See
           // lib/understanding.ts. The answer is tied to the question on the screen as it was given.
           const resolved = await resolveAnswer(at, form, trimmed, language, {
             understand: reader,
-            remote: localOnly
-              ? undefined
-              : (said, target) => (target.step ? askUnderstandingService(said, form, target.step, language) : Promise.resolve(null)),
+            remote: hosted
+              ? (said, target) => (target.step ? askUnderstandingService(said, form, target.step, language) : Promise.resolve(null))
+              : undefined,
           });
+          countPidginMiss(wasNotUnderstood(resolved, trimmed), via);
           setState((prev) => applyResolved(prev, form, trimmed, resolved));
           return;
         }
         // A skip, or a yes to the offer to carry on, is not an answer to understand.
         const currentStep = at.phase === 'asking' && !at.resumeOffer && !isSkipIntent(trimmed) ? form.steps[at.stepIndex] : undefined;
-        const interpreted = currentStep && !localOnly
+        const interpreted = currentStep && hosted
           ? await understandFormAnswer(trimmed, form, currentStep, language)
           : trimmed;
         // Tied to the question that was on the screen when it was given, like every other answer.
         const resolved = { kind: 'plain' as const, slot: slotOf(at, form) };
+        // No kiosk reader: the screen's own rules decide. An answer they could not use is a miss all the same
+        // (not while she is writing: what that answer did is not known until she has finished).
+        if (stateRef.current.phase !== 'performing') countPidginMiss(notUnderstoodAfter(applyResolved(stateRef.current, form, interpreted, resolved)), via);
         setState((prev) => applyResolved(prev, form, interpreted, resolved));
       } catch {
         // Nothing is written for an answer that could not be read.
       }
     },
-    [form, language, localOnly, reader]
+    [form, language, localOnly, onDevice, reader, countPidginMiss]
   );
 
   const handleSubmitText = useCallback(
     async (raw: string, via: 'voice' | 'text' = 'text', openedFor?: ChoreographyState) => {
       const trimmed = raw.trim();
       if (!trimmed) return;
+      noteActivity();
       stopSpeaking();
       setIsSpeaking(false);
       // What was typed is sent: the box empties. A spoken answer leaves what is typed alone.
@@ -610,14 +450,14 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       const at = openedFor ?? (held || via === 'voice' ? stateRef.current : state);
       understandingRef.current += 1;
       setIsUnderstanding(true);
-      const turn = (held ? chainRef.current.then(() => answerAt(trimmed, at)) : answerAt(trimmed, at)).then(() => {
+      const turn = (held ? chainRef.current.then(() => answerAt(trimmed, at, via)) : answerAt(trimmed, at, via)).then(() => {
         understandingRef.current -= 1;
         if (understandingRef.current === 0) setIsUnderstanding(false);
       });
       chainRef.current = turn;
       await turn;
     },
-    [answerAt, guard, language, state]
+    [answerAt, guard, language, noteActivity, state]
   );
 
   // The customer said yes to the read-back: tell the kiosk once, with the boxes as they stand and
@@ -647,6 +487,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
 
   const handleFieldTap = useCallback(
     (field: FormField) => {
+      noteActivity();
       stopSpeaking();
       setIsSpeaking(false);
       setUploadError(null);
@@ -667,7 +508,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       }
       setState((prev) => beginFieldCorrection(prev, form, field.id));
     },
-    [form]
+    [form, noteActivity]
   );
 
   // The kind of answer the open box takes, so listening knows what it is hearing.
@@ -692,8 +533,30 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   // the correction moved, a guess was put up for a yes, or a box was skipped or left for staff. Only a
   // fingerprint of the boxes is kept, never the words.
   const progressKey = answerProgress(state, form.id);
+  // Bank Privacy Mode: the listening model is got ready once for the page, in the background, as soon as the
+  // form screen opens (the visitor has tapped Start). From this app's own server only.
+  useEffect(() => {
+    if (!onDevice || silent) return;
+    let live = true;
+    let stop: (() => void) | undefined;
+    void watchOnDevice(setDeviceModel).then((off) => {
+      if (live) stop = off;
+      else off();
+    });
+    // A new form: the slowness count starts again, and a model that failed to load is tried again, once.
+    void startOnDeviceForm();
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, [onDevice, silent]);
+  // The model failed to load (or is not on the server): no recording is made at all, since it could not be heard.
+  const modelMissing = onDevice && deviceModel === 'error';
+  // Not asked yet (the first moment): nothing is recorded until it is known whether it could be heard.
+  const modelUnknown = onDevice && !silent && deviceModel === 'idle';
   const hf = useHandsFree<{ at: ChoreographyState; form: FormDefinition }>({
-    enabled: handsFree && !silent,
+    enabled: handsFree && !silent && !modelMissing && !modelUnknown,
+    listen,
     // One recorder at a time: never while a tap-to-talk recording is open (it would be a second one).
     eligible: questionOpen && handedFormSettled && !handoffError && !uploadError && !isUnderstanding && !typedOnly && !isListening,
     questionKey: `${form.id}|${slotOf(state, form)}`,
@@ -711,10 +574,13 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     readContext: () => ({ at: stateRef.current, form }),
     // They talked over her: she stops at once and the answer is heard.
     onSpeechStart: () => {
+      noteActivity();
+      setHeardSpeech(true);
       stopSpeaking();
       setIsSpeaking(false);
     },
     onAnswer: (text, opened) => {
+      noteActivity();
       if (opened.form !== form) return;
       // A recording was sent: the answer was given by voice, even if it is refused or not understood.
       howRef.current.voice = true;
@@ -725,24 +591,53 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     // on the screen too). Never a paid voice.
     onPause: (why) => {
       if (silent || !voiceOn || isSpeaking) return;
-      speakAsAssisa(handsFreeLine(why, language), undefined, language, false);
+      speakAsAssisa(handsFreeLine(why, language), undefined, language, false, undefined, onDevice);
     },
   });
   const { reset: resetListening, shutdown: shutListening } = hf;
-  // The microphone was refused: the button says listening is off, and a tap goes to the typing box.
-  const micRefused = handsFree && !silent && hf.pause === 'denied';
+  // The recording ended (its words came, or it was dropped): nothing is pending from the speech any more.
+  const recordingOpen = isListening || hf.listening;
+  useEffect(() => {
+    if (!recordingOpen) setHeardSpeech(false);
+  }, [recordingOpen]);
+  // A new form on this screen ("New Form", another upload): "listening is not available" and "too slow" were for the
+  // last customer. The count starts again, and the model is tried again once, from this app's own server.
+  const newOnDeviceForm = useCallback(() => {
+    pidginMisses.current = 0;
+    if (!onDevice || silent) return;
+    setTapListeningOff(false);
+    void startOnDeviceForm();
+  }, [onDevice, silent]);
+  // Listening on this tablet cannot be used (no model, or too slow): typing, for the rest of the visit.
+  const deviceGone = onDevice && !silent && (modelMissing || tapListeningOff || hf.pause === 'device');
+  // The microphone was refused, or there is nothing to listen with: the button says listening is off, and a
+  // tap goes to the typing box.
+  const micRefused = (handsFree && !silent && (hf.pause === 'denied' || hf.pause === 'device')) || deviceGone;
   // Cut-in on the question, or a tap on the mic: the mic button turns hands-free off and on, except
   // where listening has fallen back to tap-to-talk (a refusal, or the cap) or the box is private.
-  const handsFreeBusy = handsFree && !silent && questionOpen && !typedOnly && hf.pause !== 'cap' && hf.pause !== 'denied';
-  const listenNote = !handsFree || silent
-    ? null
-    : hf.pause
-      ? handsFreeLine(hf.pause, language)
-      : typedOnly && questionOpen
-        ? typeThisOneLine(language)
-        : handsFreeBusy && !hf.on
-          ? handsFreeLine('silence', language)
-          : null;
+  const handsFreeBusy = handsFree && !silent && questionOpen && !typedOnly && !deviceGone && hf.pause !== 'cap' && hf.pause !== 'denied';
+  // A small, calm note only while the first question is waiting for the model to get ready.
+  const gettingReady = onDevice && !silent && deviceModel === 'loading' && questionOpen && !typedOnly && !deviceGone;
+  const listenNote = deviceGone
+    ? handsFreeLine('device', language)
+    : !handsFree || silent
+      ? gettingReady ? gettingReadyLine(language) : null
+      : hf.pause
+        ? handsFreeLine(hf.pause, language)
+        : typedOnly && questionOpen
+          ? typeThisOneLine(language)
+          : handsFreeBusy && !hf.on
+            ? handsFreeLine('silence', language)
+            : gettingReady ? gettingReadyLine(language) : null;
+  // The model could not be had: said once, aloud on the device, as a pause by itself is (hands-free says its
+  // own when it finds out by trying).
+  const saidGone = useRef(false);
+  useEffect(() => {
+    // After she has finished her own line, never over it.
+    if (!modelMissing || saidGone.current || silent || isSpeaking) return;
+    saidGone.current = true;
+    if (voiceOn) speakAsAssisa(handsFreeLine('device', language), undefined, language, false, undefined, onDeviceRef.current);
+  }, [modelMissing, silent, voiceOn, language, isSpeaking]);
 
   const handleToggleMic = useCallback(() => {
     if (micRefused) {
@@ -774,6 +669,16 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
 
     recognitionRef.current = startVoiceCapture({
       expect,
+      listen,
+      onSpeechStart: () => {
+        noteActivity();
+        setHeardSpeech(true);
+      },
+      // On the tablet and it cannot: the customer types, from now on. Never the cloud.
+      onNoListening: () => {
+        setTapListeningOff(true);
+        setVoiceError(handsFreeLine('device', language));
+      },
       onTranscript: (transcript) => {
         // A recording was sent: the answer was given by voice, even if it is refused or not understood.
         howRef.current.voice = true;
@@ -786,7 +691,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       },
       onUnavailable: (reason) => setVoiceError(reason),
     });
-  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, isListening, language, micRefused, state]);
+  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, isListening, language, listen, micRefused, noteActivity, state]);
 
   const handleReadToMe = useCallback(() => {
     if (isSpeaking) {
@@ -822,7 +727,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       (reason) => {
         console.info('Assisa voice unavailable:', reason);
         setVoiceUnavailable(true);
-      }
+      },
+      // The read-back holds the customer's answers: in Bank Privacy Mode only a voice on this device says it.
+      onDeviceRef.current
     );
   }, [isSpeaking, state, form, language, speech.cloud, speech.text, voiceOn, onVoiceOnChange, silent, handedFormSettled, uploadError]);
 
@@ -899,6 +806,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       setState(createInitialChoreographyState(uploadedForm));
       setInputValue('');
       resetListening();
+      newOnDeviceForm();
       if (afterFinished) {
         startedSent.current = false;
         onNewForm?.();
@@ -906,7 +814,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     } catch {
       setUploadError('Could not read that PDF file. Please try another PDF.');
     }
-  }, [setRevealed, onNewForm, leaveWhenSpent, resetListening]);
+  }, [setRevealed, onNewForm, leaveWhenSpent, resetListening, newOnDeviceForm]);
 
   const handleResetForm = useCallback(() => {
     if (leaveWhenSpent()) return;
@@ -923,13 +831,14 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     howRef.current = { voice: false, text: false };
     answersRef.current = 0;
     resetListening();
+    newOnDeviceForm();
     // "New Form" after a finished form is a new form, counted at its first answer. Starting over in the
     // middle of one is the same form: it was counted already.
     if (stateRef.current.phase === 'confirmed') {
       startedSent.current = false;
       onNewForm?.();
     }
-  }, [initialHandedForm, setRevealed, onNewForm, leaveWhenSpent, resetListening]);
+  }, [initialHandedForm, setRevealed, onNewForm, leaveWhenSpent, resetListening, newOnDeviceForm]);
 
   const stageEl = (
     <FormStage
@@ -992,6 +901,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
             : null
       }
       privacyMode={privacyMode}
+      onDevice={onDevice}
       onGiveToStaff={privateNow ? () => {
         stopSpeaking();
         setIsSpeaking(false);

@@ -23,7 +23,7 @@ import { mustStayOnDevice, privacyKnown } from '../privacy/bankMode'
 import type { FormWords } from '../privacy/approvedLines'
 import { oneVoiceSpeech } from './tts/oneVoice'
 import { signedReplies } from '../assistant/converse'
-import { hearsOnDevice, onDeviceWaitMs, slowOnDevice, type SlowCount } from './stt/onDevice'
+import { cleanTranscript, hearsOnDevice, onDeviceWaitMs, slowOnDevice, type SlowCount } from './stt/onDevice'
 
 // One hook for the assistant's voice and ears.
 // - Speaking: the chosen cloud voice (OpenAI or Gemini); if it can't speak (not set up, offline, no
@@ -130,9 +130,6 @@ export const voiceOffered = (language?: string) => canListen && (!mustStayOnDevi
 
 /** What the customer said, and what listening knew about who said it (only for recorded listening). */
 export type OnHeard = (text: string, heard?: Heard) => void
-
-/** Whisper sometimes "hears" sound effects in silence, like "[BLANK_AUDIO]" or "(music)". */
-const cleanTranscript = (text: string) => text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
 
 const voiceFor = (s: VoiceSettings, p: Provider) => (p === 'openai' ? s.openaiVoice : s.geminiVoice)
 /** The voice service the shipped recordings were made with (public/voice, scripts/record-voice.mjs). */
@@ -586,7 +583,7 @@ export function useVoice() {
         if (canRecord && deviceReady(hint?.language)) return listenRecorded(onFinal, deviceWords, undefined, { patient: !!hint?.patient, onQuiet, ...more })
         // Getting ready, not on this server yet, no microphone, too slow, or a language it doesn't
         // know: nothing listens. Said aloud, once (missed.ts), and the customer types or taps.
-        if (hearsOnDevice(hint?.language) && !slow.tooSlow) loadWhisper(true)
+        if (hearsOnDevice(hint?.language) && !slow.tooSlow) loadWhisper(true, true)
         more.onMissed?.('cannot')
         return
       }
@@ -652,7 +649,7 @@ export function useVoicePreload() {
     // Bank Privacy Mode: listening is on the device whatever was chosen, so its model is made ready
     // now (from this app's own server), not when the first customer speaks.
     void probeVoice().then(() => {
-      if (mustStayOnDevice()) loadWhisper(true)
+      if (mustStayOnDevice()) loadWhisper(true, true)
       else if (settings.listen === 'whisper') loadWhisper()
     })
   }, [settings.listen])

@@ -57,6 +57,8 @@ vi.mock('../../../../staff-app/src/features/voice/stt/cloudStt', () => ({
   ListeningUnavailable: class extends Error {},
   transcribeCloud: (...args: unknown[]) => (h.transcribe as (...a: unknown[]) => Promise<string>)(...args),
 }));
+// The public demo's visitor: Bank Privacy Mode is never on, so listening is the cloud's (which is a fake here).
+vi.mock('../../../../staff-app/src/features/privacy/bankMode', () => ({ mustStayOnDevice: () => false }));
 vi.mock('../../lib/speech', () => ({
   speakAsAssisa: () => true,
   stopSpeaking: () => {},

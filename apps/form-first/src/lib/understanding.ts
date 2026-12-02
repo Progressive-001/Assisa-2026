@@ -58,6 +58,17 @@ export function isShortBox(field: FormField): boolean {
   return field.type === 'tick' || field.type === 'cells' || isGovIdBox(field) || SHORT_KINDS.has(field.kind ?? '');
 }
 
+/** Was this answer not understood, so the question is asked again? The reader found nothing in it, and the
+ *  box is a short one, or the answer is a bare yes or no for a box that takes words. */
+export function wasNotUnderstood(resolved: Resolved, raw: string): boolean {
+  if (resolved.kind !== 'read' || resolved.reading) return false;
+  return isShortBox(resolved.target.field) || isPlainNo(raw) || isPlainYes(raw);
+}
+
+/** After an answer taken as it was typed or said (no kiosk reader), did the screen's own rules say they could not
+ *  use it? */
+export const notUnderstoodAfter = (next: ChoreographyState): boolean => next.lastErrorKey === 'not_understood';
+
 /** The box this answer is for, or nothing when it is not an answer to read (a skip, a plain no to an
  *  optional box, a plain yes to the offer to carry on, the read-back). Anything else said while the
  *  offer to carry on is open is an answer for the step it offers. */

@@ -8,6 +8,8 @@
 //  - silence costs nothing: after a short wait it pauses and asks for a tap or typing;
 //  - every recording that is sent to be written is counted; past the cap it is tap-to-talk only;
 //  - a refused or hung microphone is never asked again;
+//  - on-device listening (Bank Privacy Mode) that cannot be had (no model, too slow) pauses for good: the
+//    customer types, and nothing is ever sent to the cloud instead;
 //  - a capture closed by anything but the customer finishing is thrown away (voiceEngine): nothing
 //    is sent, nothing is applied;
 //  - one microphone is opened per form and reused across questions (a phone may ask permission
@@ -22,6 +24,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { endsLine, insideLine, isEcho, wordForWord } from '../../../staff-app/src/features/voice/echo';
 import { createMicSession, type MicSession } from '../../../staff-app/src/features/voice/stt/micRecorder';
 import type { ChoreographyState, Language } from '../types/form';
+import { noListeningLine, type ListenMode } from './onDeviceListening';
 import { startVoiceCapture } from './voiceEngine';
 
 /** A speech start this soon after she stopped is still in her echo tail: the last of her voice is still
@@ -44,7 +47,7 @@ export const MIC_OPEN_TIMEOUT_MS = 30_000;
 /** In a row: sent but not an answer (echo, no words, a failure). Then it pauses. */
 export const MISS_LIMIT = 3;
 
-export type HandsFreePause = 'silence' | 'cap' | 'denied';
+export type HandsFreePause = 'silence' | 'cap' | 'denied' | 'device';
 
 /** Where the customer's speech began: over her voice, in the tail of her echo, or clear of her. */
 type Over = 'voice' | 'tail' | null;
@@ -68,6 +71,8 @@ export function answerProgress(state: ChoreographyState, formId: string): string
 /** The one calm line shown (and said, on the device) when listening pauses, and why. */
 export function handsFreeLine(pause: HandsFreePause, language: Language): string {
   const pcm = language === 'pcm';
+  // On-device listening cannot be used for the rest of the visit (Bank Privacy Mode): typing, never the cloud.
+  if (pause === 'device') return noListeningLine(language);
   if (pause === 'silence') return pcm ? 'Tap the mic or type your answer make we continue' : 'Tap the mic or type your answer';
   if (pause === 'cap') return pcm ? 'I don listen plenty. Tap the mic to talk, or type your answer.' : 'I have listened a lot. Tap the mic to talk, or type your answer.';
   return pcm ? 'Microphone no dey work. Abeg type your answer.' : 'The microphone is off, so please type your answer.';
@@ -81,6 +86,9 @@ export function typeThisOneLine(language: Language): string {
 export interface HandsFreeOptions<Ctx> {
   /** The screen asked for hands-free (the kiosk). Off, nothing here ever opens the microphone. */
   enabled: boolean;
+  /** Where recordings are turned into words: 'cloud' (default) or 'on-device' (Bank Privacy Mode: this
+   *  tablet only; if it cannot, listening pauses for good and the customer types). */
+  listen?: ListenMode;
   /** A question is open and nothing is being written or understood, and it is not a private box. */
   eligible: boolean;
   /** A question is open (it may be busy being written or understood for a moment). The shared
@@ -247,13 +255,17 @@ export function useHandsFree<Ctx>(options: HandsFreeOptions<Ctx>) {
     // Closed by us (listening off, typing, the page hidden, leaving) before its answer was applied:
     // a late answer is dropped. A question that merely moved on is not that.
     let dropped = false;
-    let outcome: 'none' | 'answer' | 'miss' | 'silence' | 'denied' = 'none';
+    let outcome: 'none' | 'answer' | 'miss' | 'silence' | 'denied' | 'device' = 'none';
     let overHer: Over = null;
     setListening(true);
     mic.current ??= createMicSession();
     let handle: ReturnType<typeof startVoiceCapture> = null;
     handle = startVoiceCapture({
       expect: o.expect,
+      listen: o.listen,
+      onNoListening: () => {
+        outcome = 'device';
+      },
       // Her line, but never for longer than it should take: a voice that never reports its end must
       // not keep the customer out for ever.
       hold: talking,
@@ -307,6 +319,7 @@ export function useHandsFree<Ctx>(options: HandsFreeOptions<Ctx>) {
         if (!live || gone.current) return;
         setListening(false);
         if (outcome === 'denied') return pauseWith('denied');
+        if (outcome === 'device') return pauseWith('device');
         if (outcome === 'silence') return pauseWith('silence');
         if (outcome === 'answer' || outcome === 'miss') {
           // Not known to be an answer for the box yet: it counts as a miss until the form moves on.
@@ -343,7 +356,7 @@ export function useHandsFree<Ctx>(options: HandsFreeOptions<Ctx>) {
   const reset = useCallback(() => {
     heard.current = 0;
     misses.current = 0;
-    setPause((p) => (p === 'cap' || p === 'silence' ? null : p));
+    setPause((p) => (p === 'cap' || p === 'silence' || p === 'device' ? null : p));
   }, []);
 
   /** The customer is leaving: close the capture, throw away what it heard, stop every track. */

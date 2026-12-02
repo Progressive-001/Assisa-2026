@@ -22,6 +22,9 @@ export const MODEL: string = PINS.model
 /** The model's revision on Hugging Face. The content is pinned whatever it says (sha256 below). */
 export const REVISION: string = PINS.revision
 export const PINNED: readonly PinnedFile[] = PINS.files
+/** How the model is run, in the browser (whisper.worker.ts) and by the measuring script
+ *  (scripts/measure-listening.mjs): one list, so what is measured is what the tablet does. */
+export const RUN = PINS.run
 /** Our own server's copy (public/models), and the WebAssembly the model runs on (always shipped:
  *  the build copies it from node_modules, see vite.config.ts). */
 export const OWN = '/models/'
@@ -31,11 +34,45 @@ export const OWN_RUNTIME = `${OWN}ort/`
 export const MODEL_ORIGIN = 'https://huggingface.co'
 export const HF_MODEL = `${MODEL_ORIGIN}/${MODEL}/resolve/${encodeURIComponent(REVISION)}/`
 
+/**
+ * "Our own server only", as one latch: once any loader in Bank Privacy Mode has asked for it, it stays on for the
+ * life of the listening thread, whatever started the load first. (A load that began without it, by a loader that
+ * did not yet know the mode, must not be allowed to go on to Hugging Face once Bank Privacy Mode is known.)
+ */
+export function ownOnlyLatch() {
+  let on = false
+  return {
+    /** A loader asks. `true` turns it on for good; anything else changes nothing. Returns where it stands. */
+    ask(wanted?: boolean) {
+      if (wanted) on = true
+      return on
+    },
+    get on() {
+      return on
+    },
+  }
+}
+
+export type Device = 'webgpu' | 'wasm'
+export type Backend = { device: Device; dtype: 'fp32' | 'q8' }
+
+/**
+ * Where the model runs, in the order to try. With a graphics card that really answers (WebGPU): the card, then, if it
+ * cannot run the model, the processor (WebAssembly). With no usable card: the processor only. Both use the pinned,
+ * checked files and the one form that was measured (`RUN.dtype`): the larger form is not pinned, so it is never used.
+ */
+export function backendsFor(gpuUsable: boolean): Backend[] {
+  const run: Backend['dtype'] = RUN.dtype as Backend['dtype']
+  const cpu: Backend = { device: 'wasm', dtype: run }
+  return gpuUsable ? [{ device: 'webgpu', dtype: run }, cpu] : [cpu]
+}
+
 /** What the page is told when the model can't be had from anywhere. */
 export const NOT_AVAILABLE = 'the listening model could not be loaded'
 
-/** Where one pinned file is looked for, in order: our own server, then Hugging Face. */
-export const sourcesFor = (path: string) => [`${OWN_MODEL}${path}`, `${HF_MODEL}${path}`]
+/** Where one pinned file is looked for, in order: our own server, then Hugging Face. `ownOnly`
+ *  (the form screen in Bank Privacy Mode): our own server and nothing else, never a CDN. */
+export const sourcesFor = (path: string, ownOnly = false) => (ownOnly ? [`${OWN_MODEL}${path}`] : [`${OWN_MODEL}${path}`, `${HF_MODEL}${path}`])
 
 export const pinFor = (path: string) => PINNED.find((p) => p.path === path)
 
@@ -54,6 +91,9 @@ export type Deps = {
   sha256: (bytes: Uint8Array) => Promise<string>
   /** The copy on this tablet (the browser's cache); undefined where there is none. */
   cache?: { match: (key: string) => Promise<Response | undefined>; put: (key: string, res: Response) => Promise<void> }
+  /** Only our own server may be asked for a file: never Hugging Face or any other address. Read at each attempt, so
+   *  it may be a getter that turns on while a file is in flight. */
+  ownOnly?: boolean
   /** Bytes received so far of one file (for the "getting ready" progress). */
   onBytes?: (path: string, loaded: number, total: number) => void
 }
@@ -106,7 +146,10 @@ export async function pinnedFile(pin: PinnedFile, deps: Deps): Promise<Uint8Arra
   } catch {
     // No copy on this tablet: fetched below.
   }
+  // Every address in turn, and our own server only is read again at each attempt: a file that began from our own
+  // server must not go on to Hugging Face once a loader in Bank Privacy Mode has turned it on (`ownOnly` is live).
   for (const url of sourcesFor(pin.path)) {
+    if (deps.ownOnly && url !== sourcesFor(pin.path, true)[0]) continue
     let res: Response
     try {
       res = await deps.fetch(url)
