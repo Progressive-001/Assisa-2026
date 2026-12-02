@@ -89,3 +89,38 @@ export function privateReadback(field: FormField, value: string, language: Langu
   }
   return language === 'pcm' ? `Your ${name} don enter privately.` : `Your ${name} is filled in privately.`;
 }
+
+/** Put digits into the typed digits of a masked box, where the caret or the selection was: the box shows
+ *  one bullet per digit, so its selection is the digits' own. Anything that is not a digit is left out,
+ *  and the whole stays within `max` digits. `caret` is where the caret goes afterwards. */
+export function spliceDigits(
+  current: string,
+  start: number,
+  end: number,
+  inserted: string,
+  max = GOV_ID_DIGITS
+): { digits: string; caret: number } {
+  const from = Math.max(0, Math.min(start, end, current.length));
+  const to = Math.max(from, Math.min(Math.max(start, end), current.length));
+  const room = Math.max(0, max - (current.length - (to - from)));
+  const added = inserted.replace(/\D/g, '').slice(0, room);
+  return { digits: current.slice(0, from) + added + current.slice(to), caret: from + added.length };
+}
+
+/** What a delete takes out of the typed digits of a masked box: the selection when there is one, else
+ *  one digit before or after the caret (or the run up to it, for a word or a line). */
+export function removeDigits(
+  current: string,
+  start: number,
+  end: number,
+  inputType: string
+): { digits: string; caret: number } {
+  const lo = Math.max(0, Math.min(start, end, current.length));
+  const hi = Math.max(lo, Math.min(Math.max(start, end), current.length));
+  if (hi > lo) return { digits: current.slice(0, lo) + current.slice(hi), caret: lo };
+  const forward = /Forward$/.test(inputType);
+  const run = /Word|Line|Hard/.test(inputType);
+  const from = forward ? lo : run ? 0 : Math.max(0, lo - 1);
+  const to = forward ? (run ? current.length : Math.min(current.length, lo + 1)) : lo;
+  return { digits: current.slice(0, from) + current.slice(to), caret: from };
+}

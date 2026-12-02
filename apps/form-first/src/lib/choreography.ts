@@ -988,7 +988,8 @@ export function getCurrentSuggestion(
     if (state.resumeOffer) return language === 'pcm' ? 'Yes o' : 'Yes';
     // A half-answered step is asking for one box on its own: the step's sample belongs to the whole.
     if (isPartlyAnswered(state, form, step)) return null;
-    return language === 'pcm' ? step.suggestionPidgin : step.suggestionEn;
+    // A question with no suggestion (the visitor's own words) has no one-tap line at all.
+    return (language === 'pcm' ? step.suggestionPidgin : step.suggestionEn) || null;
   }
 
   if (state.phase === 'correcting' && state.correctionFieldId) {
@@ -996,7 +997,7 @@ export function getCurrentSuggestion(
     // own placeholder is its question's words, never an answer).
     const tappedStep = form.steps[stepIndexOfField(form, state.correctionFieldId)];
     if (tappedStep && tappedStep.fieldIds.length === 1 && tappedStep.fieldIds[0] === state.correctionFieldId) {
-      return language === 'pcm' ? tappedStep.suggestionPidgin : tappedStep.suggestionEn;
+      return (language === 'pcm' ? tappedStep.suggestionPidgin : tappedStep.suggestionEn) || null;
     }
     return null;
   }
@@ -1090,4 +1091,27 @@ export function speechPlan(
   const guess = (state.phase === 'asking' || state.phase === 'correcting') && Boolean(state.check);
   const holdsAnswer = guess || customerWords(state).some((word) => said.includes(word));
   return { text, cloud: !holdsAnswer };
+}
+
+/**
+ * The box the typing box is for right now: the open box of the question on screen (also at the offer
+ * to carry on), the box being corrected, and - while Assisa writes - the box of the question that will
+ * be on the screen when she has finished. So a BVN or NIN typed ahead is masked from the first digit,
+ * never typed into a plain box and then masked.
+ */
+export function inputBoxOf(state: ChoreographyState, form: FormDefinition): FormField | null {
+  if (state.phase === 'correcting') return getFieldById(form, state.correctionFieldId) ?? null;
+  if (state.phase === 'asking') {
+    const step = form.steps[state.stepIndex];
+    return step ? openBoxOfStep(state, form, step) ?? null : null;
+  }
+  if (state.phase !== 'performing') return null;
+  // What the form will hold when the writing is done, and where she goes next.
+  let values = state.values;
+  for (const act of state.pendingActs.slice(state.pendingActIndex)) values = applyActToValues(values, act, form);
+  const done = completeCurrentAct(
+    { ...state, values, pendingActIndex: Math.max(state.pendingActs.length - 1, 0) },
+    form
+  );
+  return done.phase === 'asking' || done.phase === 'correcting' ? inputBoxOf(done, form) : null;
 }

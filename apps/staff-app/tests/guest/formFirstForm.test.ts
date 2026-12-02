@@ -254,3 +254,29 @@ describe('the Sandbox account-opening form, asked from the top', () => {
     expect(state.phase).toBe('readback')
   })
 })
+
+describe('the answer offered for a box suits that box', () => {
+  const screen = formFirstDefinition(sampleFormWithPidgin(), svgs(SAMPLE_PAGES), undefined, { includeCustomerName: true, nameInParts: true })
+  const offered = (key: string) => screen.steps.find((s) => s.id === `${key}-step`)!.suggestionEn
+
+  it('the employer is a place of work, never the occupation', () => {
+    expect(offered('occupation')).toBe('Clinical Pharmacist')
+    expect(offered('employer')).not.toBe(offered('occupation'))
+    expect(offered('employer')).toBe('Greenfield Pharmacy')
+  })
+
+  it('the next of kin is never offered the customer’s own name, phone number or address', () => {
+    const own = ['Adaeze Okafor', 'Adaeze', 'Okafor', 'Chidinma']
+    expect(own).not.toContain(offered('nextOfKinsFullName'))
+    expect(offered('nextOfKinsFullName')).not.toMatch(/^Adaeze\b/)
+    expect(offered('nextOfKinsPhoneNumber')).not.toBe(offered('phone'))
+  })
+
+  it('no free answer is offered for two different boxes', () => {
+    // A choice's first option (Yes, Savings) and a date ("Yesterday") may repeat; written answers may not.
+    const written = screen.steps
+      .filter((s) => s.answer?.kind === 'text' && !/date|birth/i.test(s.id))
+      .map((s) => s.suggestionEn.toLowerCase())
+    expect(new Set(written).size).toBe(written.length)
+  })
+})

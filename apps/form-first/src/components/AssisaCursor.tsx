@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import type { Point } from '../types/form';
 import { CURSOR_MOVE_MS } from '../lib/choreography';
+import { cursorTagPlacement, type TagPlacement } from '../lib/cursorTag';
 
 interface AssisaCursorProps {
   position: Point | null;
@@ -11,6 +12,12 @@ interface AssisaCursorProps {
   centerInSmallBox?: boolean;
   immediate?: boolean;
 }
+
+const TAG_STYLE: Record<TagPlacement, { top: number; left: number; transform?: string }> = {
+  left: { top: -10, left: 0, transform: 'translateX(calc(-100% - 16px))' },
+  above: { top: -33, left: -20 },
+  below: { top: 18, left: -20 },
+};
 
 /**
  * The Assisa collaborator cursor.
@@ -33,6 +40,7 @@ export function AssisaCursor({
   }
 
   const moveSeconds = immediate ? 0 : CURSOR_MOVE_MS / 1000;
+  const placement = cursorTagPlacement(position, centerInSmallBox);
 
   return (
     <motion.div
@@ -78,10 +86,13 @@ export function AssisaCursor({
         />
       </svg>
 
-      {/* Original Assisa collaborator label, kept below the pointer. */}
+      {/* The Assisa label, beside the pointer and never over form text: see cursorTagPlacement. */}
       <div
-        className="font-assisa-pill ml-[13px] mt-[-3px] inline-flex items-center whitespace-nowrap px-2 py-[2px] text-[12px] leading-[15px] tracking-[0.01em]"
+        data-testid="assisa-cursor-tag"
+        data-placement={placement}
+        className="font-assisa-pill absolute inline-flex items-center whitespace-nowrap px-2 py-[2px] text-[12px] leading-[15px] tracking-[0.01em]"
         style={{
+          ...TAG_STYLE[placement],
           backgroundColor: '#08090a',
           color: '#e4f222',
           border: '1px solid rgba(228, 242, 34, 0.38)',

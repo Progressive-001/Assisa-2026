@@ -99,11 +99,15 @@ describe('the last screen keeps one line once it is final', () => {
 
   it('says it is looking into it, then the final line, and never goes back', () => {
     const { rerender, container } = render(draw(checking))
-    expect(container.textContent).toContain(T.kioskLooking({ ref: 'AR-FORM1' }))
+    expect(container.textContent).toContain(T.kioskLooking)
+    // One reference only: none while she is looking into it, so it never changes from one to another.
+    expect(container.textContent).not.toContain('AR-FORM1')
+    expect(container.textContent).not.toMatch(/AR-|CMP-/)
     rerender(draw(logged))
     const final = T.kioskAllSet({ ref: 'CMP-SBX-000003' })
     expect(container.textContent).toContain(final)
-    expect(container.textContent).not.toContain(T.kioskLooking({ ref: 'AR-FORM1' }))
+    expect(container.textContent).not.toContain(T.kioskLooking)
+    expect(container.textContent).not.toContain('AR-FORM1')
     // The case is opened again (checking): what the customer reads does not flip back.
     rerender(draw(checking))
     expect(container.textContent).toContain(final)

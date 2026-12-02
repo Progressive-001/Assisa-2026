@@ -58,6 +58,7 @@ export default function DemoFormEnd({ request, lang, onDone }: { request: Assist
           line={ending.line}
           idNote={ending.idNote}
           noDeskTrip
+          pending={!ending.settled}
           onDone={onDone}
           extra={
             <>

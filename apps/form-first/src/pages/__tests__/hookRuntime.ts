@@ -132,3 +132,6 @@ export function findAll(node: unknown, type: unknown, found: Array<{ props: Reco
   }
   return found;
 }
+
+/** Run in the same pass as an effect: this stand-in draws nothing, so there is no earlier moment. */
+export const useLayoutEffect = useEffect;

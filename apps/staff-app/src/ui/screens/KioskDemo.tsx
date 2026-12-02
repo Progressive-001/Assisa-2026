@@ -1,13 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useStore } from '../../app/store'
 import { formFirstChoice } from '../../features/guest/formFirst'
-import { closingFor, type ScreenResult } from '../../features/guest/formFirstEnd'
+import { closingFor, noticeChoiceOf, type ScreenResult } from '../../features/guest/formFirstEnd'
 import { checkFormFirstAnswer } from '../../features/guest/formFirstGuard'
 import { understandFor } from '../../features/guest/formFirstUnderstand'
 import { formFilled, workflowFor } from '../../features/guest/formFirstWorkflow'
 import { exitUrl } from '../../features/guest/site'
 import type { Language } from '../../features/language/lines'
-import { setVoiceSettings } from '../../features/voice/settings'
+import { bankPrivacyMode } from '../../features/privacy/bankMode'
+import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import DemoFormEnd from './DemoFormEnd'
 import DemoOnboarding from './DemoOnboarding'
 import KioskB from './KioskB'
@@ -37,6 +38,8 @@ export default function KioskDemo() {
   // The language the visitor chose on the welcome, kept for the form screen.
   const [formLanguage, setFormLanguage] = useState<Language>('en')
   const { startKiosk, wipe, requests } = useStore()
+  // One choice rules both: the kiosk's voice setting and the switch on the form screen.
+  const { sound } = useVoiceSettings()
   // The form was confirmed: the request the staff side shows (its id), or nothing if none could be made;
   // and the language the visitor was using when they said yes.
   const [ended, setEnded] = useState<{ id?: string; language: Language }>()
@@ -67,7 +70,7 @@ export default function KioskDemo() {
   const confirmed = (result: ScreenResult) => {
     const language = result.language ?? formLanguage
     const form = formFilled(result, formId)
-    const id = form ? startKiosk({ formId: form.id, language, choice: 'text-touch', filled: result }) : undefined
+    const id = form ? startKiosk({ formId: form.id, language, choice: noticeChoiceOf(result), filled: result }) : undefined
     setEnded({ id, language })
   }
 
@@ -112,6 +115,9 @@ export default function KioskDemo() {
           guard={checkFormFirstAnswer}
           understand={understand}
           onConfirmed={confirmed}
+          voiceOn={sound}
+          onVoiceOnChange={(on) => setVoiceSettings({ sound: on })}
+          privacyMode={bankPrivacyMode()}
           confirmedLine={ended && !ended.id ? closingFor(undefined, ended.language).line : undefined}
           onExit={returnToWelcome}
         />

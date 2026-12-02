@@ -12,6 +12,9 @@ type ActiveSpeech = {
 };
 let activeSpeech: ActiveSpeech | null = null;
 let speechId = 0;
+// Whether the browser's own voice was ever asked to speak. When Assisa's voice is turned off it never
+// is, and then the browser's speech service is not touched at all, not even to cancel.
+let browserVoiceUsed = false;
 
 function pickConsistentVoice(): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
@@ -38,7 +41,10 @@ export function stopSpeaking(): void {
     // Already ended.
   }
   void active?.context?.close().catch(() => {});
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  if (browserVoiceUsed && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    browserVoiceUsed = false;
+    window.speechSynthesis.cancel();
+  }
 }
 
 function speakInBrowser(text: string, onEnd?: () => void): boolean {
@@ -47,6 +53,7 @@ function speakInBrowser(text: string, onEnd?: () => void): boolean {
     return false;
   }
   try {
+    browserVoiceUsed = true;
     const utterance = new SpeechSynthesisUtterance(text);
     const voice = pickConsistentVoice();
     if (voice) utterance.voice = voice;

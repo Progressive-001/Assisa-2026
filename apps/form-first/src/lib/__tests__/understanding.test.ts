@@ -235,6 +235,7 @@ describe('what the screen reports when the customer confirms', () => {
         'gender:Female': true,
       },
       correctedFieldIds: ['dateOfBirth'],
+      how: 'text',
       confirmedAt: '2026-12-02T09:30:00.000Z',
     });
     // No conversation: none of the sentences that were said is there (an address is a box's own words).
@@ -242,7 +243,7 @@ describe('what the screen reports when the customer confirms', () => {
     expect(text).not.toContain('birthday');
     expect(text).not.toContain('I lose');
     expect(text).not.toContain('my number is');
-    expect(Object.keys(result ?? {}).sort()).toEqual(['confirmedAt', 'correctedFieldIds', 'forStaffFieldIds', 'formId', 'language', 'values']);
+    expect(Object.keys(result ?? {}).sort()).toEqual(['confirmedAt', 'correctedFieldIds', 'forStaffFieldIds', 'formId', 'how', 'language', 'values']);
   });
 
   it('is nothing before the customer says yes', async () => {

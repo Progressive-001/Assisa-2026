@@ -15,7 +15,7 @@ import { TryPage, type TryPageProps } from '../TryPage';
 vi.mock('react', async () => {
   const actual = await vi.importActual<typeof import('react')>('react');
   const hooks = await import('./hookRuntime');
-  return { ...actual, useState: hooks.useState, useRef: hooks.useRef, useMemo: hooks.useMemo, useCallback: hooks.useCallback, useEffect: hooks.useEffect };
+  return { ...actual, useState: hooks.useState, useRef: hooks.useRef, useMemo: hooks.useMemo, useCallback: hooks.useCallback, useEffect: hooks.useEffect, useLayoutEffect: hooks.useLayoutEffect };
 });
 vi.mock('../../components/FloatingControls', () => ({ FloatingControls: function FloatingControls() { return null; } }));
 vi.mock('../../components/FormStage', () => ({ FormStage: function FormStage() { return null; } }));
@@ -191,7 +191,7 @@ describe('the kiosk is told once, with what was filled in and in which language'
     expect(result.values.bvn).toBeUndefined();
     expect(result.values.dateOfBirth).toBe('05/06/1990');
     expect(result.correctedFieldIds).toEqual([]);
-    expect(Object.keys(result).sort()).toEqual(['confirmedAt', 'correctedFieldIds', 'forStaffFieldIds', 'formId', 'language', 'values']);
+    expect(Object.keys(result).sort()).toEqual(['confirmedAt', 'correctedFieldIds', 'forStaffFieldIds', 'formId', 'how', 'language', 'values']);
     // A new handler on a later draw is not called for the same confirmation, and nor is the first again.
     const second = vi.fn();
     page?.rerender({ formId: 'practice', initialForm: PRACTICE_WIRE, silent: true, understand: practiceReader, onConfirmed: second });

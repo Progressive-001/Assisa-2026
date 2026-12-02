@@ -105,24 +105,7 @@ describe('the chosen situation’s made-up details are the suggestions', () => {
     expect(suggestion('atm', 'description', 'pcm')).toBe(SCENARIOS[2].pidginLine)
   })
 
-  it('offers the form’s usual made-up answers for “use my own words”', () => {
-    // Real values of each box's own kind, not placeholders.
-    const expected: Record<string, string> = {
-      customerName: 'Adaeze Okafor',
-      accountNumber: '0123456789',
-      phone: '0803 412 8891',
-      email: 'adaeze.okafor@example.com',
-      address: '18 Bode Thomas Street, Surulere, Lagos',
-      complaintType: 'Unrecognised debit',
-      txnDate: 'Yesterday',
-      amount: '₦50,000',
-      txnType: 'Transfer',
-      channel: 'Mobile app',
-      txnRef: 'SBX-0042',
-      description: 'Money left my account yesterday, but I did not make the payment.',
-      resolution: 'Refund or reverse it',
-    }
-    for (const [key, value] of Object.entries(expected)) expect(suggestion('own', key), key).toBe(value)
-    expect(Object.keys(expected).sort()).toEqual(WORKFLOW.fields.map((f) => f.key).sort())
+  it('offers nothing for “use my own words”: no question has a one-tap answer', () => {
+    for (const { key } of WORKFLOW.fields) expect(suggestion('own', key), key).toBe('')
   })
 })

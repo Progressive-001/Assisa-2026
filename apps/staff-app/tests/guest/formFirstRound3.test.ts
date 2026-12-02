@@ -3,6 +3,7 @@
 // and a date of birth is read with a full stop after it or with the month first.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { COMPLAINT_FORM } from '../../src/data/complaintForm'
+import { nameFrom } from '../../src/features/assistant/answers'
 import { SAMPLE_FORM, SAMPLE_PAGES, sampleFormWithPidgin } from '../../src/data/sampleForm'
 import { complaintHandover } from '../../src/features/guest/complaintHandover'
 import { formFirstDefinition } from '../../src/features/guest/formFirstForm'
@@ -38,6 +39,25 @@ describe('names that are not names', () => {
     expect(kin('my name is Musa Bello')).toMatchObject({ value: 'MUSA BELLO' })
     expect(kin('Ada Eze')).toMatchObject({ value: 'ADA EZE' })
     expect(kin('my mother, Mrs Ada Eze')).toMatchObject({ value: 'MY MOTHER, MRS ADA EZE' })
+  })
+
+  it('a word about who someone is, or that they are gone, is not a name (Pidgin too)', () => {
+    for (const said of ['e don die', 'na my pikin', 'my oga', 'my pastor', 'na my oga', 'my madam', 'she don die', 'he pass away', 'Pastor', 'my pikin']) {
+      expect(kin(said), said).toBeNull()
+    }
+  })
+
+  it('"Abi" and "Mama Ni" are names', () => {
+    expect(kin('Abi')).toMatchObject({ value: 'ABI' })
+    expect(kin('Mama Ni')).toMatchObject({ value: 'MAMA NI' })
+    expect(kin('na Abi')).toMatchObject({ value: 'ABI' })
+  })
+
+  it('names that are also ordinary words are still read, for the next of kin and for the customer', () => {
+    for (const name of ['Blessing', 'Precious', 'Gift', 'Sunday', 'Favour', 'Wisdom', 'Goodluck', 'Don']) {
+      expect(kin(name), name).toMatchObject({ value: name.toUpperCase() })
+      expect(nameFrom(name), name).toBe(name)
+    }
   })
 })
 

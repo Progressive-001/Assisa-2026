@@ -1,95 +1,120 @@
-# The form-first screen: assisa-form-first
+# The form screen: apps/form-first
 
-**Authority:** the live deployment and its downloadable source listing
-(`/assisa-source-code.txt`). Read in full on 2026-11-15, 24 chunks. Where anything in this repo
-conflicts with it, **it wins**. This document records what it is, so the work can be checked against
-it without fetching it again.
+The form-first screen is the bank's form as the whole screen. A visitor sees the form on paper, a caption
+from Assisa above it and a typing box below it, and Assisa's cursor writing each answer where it belongs.
+It is its own app (`apps/form-first`, workspace name `vite-react-ts`), with its own build and Tailwind
+styles. The staff app mounts it, and it is also served on its own.
 
-## The finding that shapes the work
+There is no chat on this screen. Staff never see the conversation: they see the filled form.
 
-The agent deployment is a **standalone single-project Vite app**, not one of the two Vercel projects
-this repo already has (`apps/landing` = `assisa-site`, `apps/staff-app` = `assisa-staff`).
+## How a visitor gets there
 
-| | This repo's `apps/staff-app` | The agent deployment |
+`/try` on the staff app is the kiosk in demo mode:
+
+1. **The welcome** (`KioskB.tsx`, `KioskDemo.tsx`). The visitor picks English or Pidgin.
+2. **The tiles**: "What did you come for?". A money problem, opening an account, the bank's other forms,
+   or an upload of the visitor's own form.
+3. **The situation picker** (a money problem only): four made-up situations, or "Use my own words".
+   Opening an account and the other forms go straight to their form.
+4. **The form screen** (`TryPage.tsx`), for the form chosen. The staff app hands the form over in the
+   same React tree (`features/guest/formFirst.ts`, `formFirstForm.ts` translate it). A choice with no
+   form of its own opens the account form drawn in this app (`data/bankForm.ts`).
+
+The screen is also used with no props at `/form-first/try` and by the landing film (`KioskReal`). With no
+props it opens the drawn account form and behaves as it always did.
+
+## What the staff app gives the screen
+
+All optional. Without a prop, the screen does what it did before.
+
+| Prop | What it does |
+| --- | --- |
+| `formId`, `initialForm`, `initialLanguage` | The form chosen, already read, and the visitor's language |
+| `guard` | The kiosk's check for a secret in an answer. A PIN, OTP, password or card code is refused: nothing is written, kept or sent |
+| `understand` | The kiosk's reader (dates, amounts, phones, emails, names, ticks, in English and Pidgin). A sentence is never written into a short box |
+| `onConfirmed` | Called once when the customer says yes to the read-back: the boxes, which were corrected, which were left for staff, how the answers were given (`how`: voice, text or both), and when. Never what was said |
+| `confirmedLine` | The last line, when the kiosk knows the form did not go anywhere |
+| `onExit` | Leaving is a state change in the kiosk, not a page load |
+| `voiceOn`, `onVoiceOnChange` | Assisa's voice. Shared with the kiosk's voice setting (`sound`) so one choice rules both |
+| `privacyMode` | Show "Bank Privacy Mode" in the menu only when the app really is in it. Otherwise it says where the voice goes |
+| `localOnly`, `silent`, `embedded`, `fitWholeForm` | A practice run with no hosted call; no sound; fitted inside a stage (the landing film; `fitWholeForm` is for a walkthrough that shows both pages) |
+
+## How an answer is read
+
+Every answer is tied to the question that was on the screen when it was given (`slotOf`). The order is
+the kiosk's reader, then the hosted understanding service (only when the reader found nothing, never in
+a practice run and never for a private box), then the question again in simpler words. A guess the
+reader is unsure of is checked once with the customer. An answer that arrives while Assisa is writing, or
+while another is being understood, is held and goes to its own question.
+
+## The ending and the staff side
+
+When the customer says yes, `KioskDemo` makes the request the way the kiosk does
+(`features/guest/formFirstEnd.ts`) and shows the ending (`DemoFormEnd.tsx`). Assisa's check of a money
+problem takes a moment: until it is done the screen says only "We're looking into it", with no number.
+Then it says "You're all set" with the one reference that is final. The visitor can then see the staff
+side: the filled form, the boxes the customer corrected, and when they confirmed. It is a made-up bank
+and says so. "Done" returns to the welcome and clears the screen.
+
+## Safety and the BVN
+
+- Assisa never takes a PIN, OTP, password or card security code. They are refused on every screen.
+- Assisa takes a BVN or NIN only when the bank's form has that box. It is typed by default, in a plain
+  text box that shows only dots (`FloatingControls.tsx`, `lib/privateBox.ts`), never sent to the AI or
+  the cloud voice, never said aloud, and read back only as "ending 1234". The customer can always give it
+  to staff instead.
+- The digits live in React state only. Typing, pasting, selecting and deleting are worked out on the digits
+  by the box's own selection. Android keyboards that compose digits are counted once, when the composition
+  ends. Whenever masking turns on or off, or the box changes, whatever was typed is cleared in the same
+  render, so the digits are never drawn in a plain box. Masking starts when the BVN question is next, also
+  while Assisa is still writing the answer before it and at "Shall we carry on from BVN?".
+- Assisa's voice can be turned off (an icon beside "Read it to me"). Off means no voice service is asked and
+  the browser's voice is not used: captions only. She still listens.
+
+## Tests
+
+`npm run test:form-first` runs the screen's tests (jsdom for the screen as drawn, a stand-in for React's
+hooks for the screen as a function). The staff side is in `apps/staff-app/tests/guest`. Nothing in them
+calls a paid service.
+
+## Map for builders
+
+Paths are from the repository root. S = `apps/staff-app`, F = `apps/form-first`.
+
+**Where each part of `/try` lives, in flow order**
+
+| Part | Where | Main function |
 | --- | --- | --- |
-| Style | hand-written CSS, design-system tokens | Tailwind 4, `src/index.css` |
-| Routing | an app with sign-in, console, kiosk, demo | two routes: `/try`, `/staff` |
-| Data | requests, audit trail, staff console, cases | a `ChoreographyState` in React state |
-| Voice | protected OpenAI TTS, OpenAI listening, and AI understanding through the staff API | browser `speechSynthesis` / `SpeechRecognition` |
-| Form | read by a service from an upload | one hand-drawn Meridian form, 37 fields |
-| Persistence | server + local drafts | one `localStorage` key |
+| Welcome, tiles, situation picker | `S/src/ui/screens/KioskB.tsx` | `Welcome`, `KioskB` (`pickSituation`, `onOpenForm`) |
+| The demo's door and handover | `S/src/ui/screens/KioskDemo.tsx` | `KioskDemo` (`confirmed`) |
+| What is handed over | `S/src/features/guest/formFirst.ts`, `formFirstForm.ts`, `complaintHandover.ts`; `S/src/data/complaintForm.ts` | `formFirstChoice`, `formFirstDefinition`, `complaintHandover`, `complaintSuggestions` |
+| The form screen | `F/src/pages/TryPage.tsx`, `F/src/components/FloatingControls.tsx`, `FormStage.tsx`, `AssisaCursor.tsx` | `TryPage`, `FloatingControls` |
+| Choreography (steps, phases, captions) | `F/src/lib/choreography.ts` | `submitCustomerInput`, `completeCurrentAct`, `inputBoxOf`, `getAssisaCaption` |
+| Understanding an answer | `F/src/lib/understanding.ts`; the kiosk's reader `S/src/features/guest/formFirstUnderstand.ts`, `S/src/features/assistant/answers.ts` | `resolveAnswer`, `applyResolved`; `understandFor`, `parseAnswer` |
+| Guard and BVN | `F/src/lib/secrets.ts`, `F/src/lib/privateBox.ts`; `S/src/features/guest/formFirstGuard.ts` | `screenAnswer`, `spliceDigits`, `removeDigits`; `checkFormFirstAnswer` |
+| Voice | `F/src/lib/speech.ts`, `voiceEngine.ts`; `S/src/features/voice/settings.ts` | `speakAsAssisa`, `startVoiceCapture` |
+| Ending | `S/src/features/guest/formFirstEnd.ts`, `S/src/ui/screens/DemoFormEnd.tsx`, `KioskB.tsx` | `confirmedFromScreen`, `closingFor`, `Finish` |
+| Staff side | `S/src/ui/organisms/DemoBankView.tsx` | `DemoBankView` (reached from `DemoFormEnd`) |
+| Feedback | `S/src/ui/molecules/DemoFeedback.tsx`, `S/src/ui/organisms/DemoEnd.tsx`, `S/src/features/guest/feedback.ts` | `DemoFeedback`, `FeedbackDialog` |
 
-## Where it is, and how a visitor gets there
+**TryPage props, and who supplies them.** `KioskDemo` supplies `formId`, `initialForm`, `initialLanguage`,
+`guard`, `understand`, `onConfirmed`, `confirmedLine`, `onExit`, `voiceOn`, `onVoiceOnChange` and
+`privacyMode`. The landing film (`apps/landing/src/ui/organisms/kiosk/KioskReal.tsx`) supplies `formId`, `initialForm`,
+`initialLanguage`, `embedded`, `silent`, `localOnly` and `onExit`.
+`/form-first/try` supplies none.
 
-The screen is `apps/form-first`, at `/try` (the form) and `/staff` (the staff desk). In the product a
-visitor reaches it from the kiosk: `/try` on the staff app opens the kiosk's own welcome, then "What
-did you come for?" — the tiles, the bank's published forms, the upload box. Picking the Meridian form
-hands over to this screen (`?form=bank`), where the form has the whole screen: her caption above, the
-dock below, Assisa's cursor on the paper. That is `apps/staff-app/src/features/guest/formFirst.ts`,
-and it is what makes the picking screens the kiosk's and everything after them this app's.
+**Which tests cover what, and the command to run them** (run from the folder named)
 
-It is reproduced in its own app because it is its own app: Tailwind and the drawn form, not the
-staff app's stylesheet and the reading of an upload.
+| Area | Tests | Command |
+| --- | --- | --- |
+| Handover, the forms, suggestions | `S/tests/guest/formFirst.test.ts`, `formFirstForm.test.ts`, `complaintHandover.test.ts`, `formFirstBatchB.test.ts` | `cd apps/staff-app && npx vitest run tests/guest` |
+| Reading answers, names | `S/tests/guest/formFirstUnderstand.test.ts`, `formFirstRound2.test.ts`, `formFirstRound3.test.ts`; `S/tests/assistant/names.test.ts`, `real-names.test.ts` | `cd apps/staff-app && npx vitest run tests/guest tests/assistant` |
+| Guard | `S/tests/guest/formFirstGuard.test.ts`, `F/src/lib/__tests__/secrets.test.ts` | `npx vitest run tests/guest/formFirstGuard.test.ts` |
+| Ending, staff side | `S/tests/guest/formFirstEnd.test.ts`, `formFirstScreens.test.ts` | `cd apps/staff-app && npx vitest run tests/guest/formFirstEnd.test.ts tests/guest/formFirstScreens.test.ts` |
+| Feedback | `S/tests/server/feedback.test.ts` | `cd apps/staff-app && npx vitest run tests/server/feedback.test.ts` |
+| Choreography, understanding, BVN digits, cursor tag | `F/src/lib/__tests__/*.test.ts` | `cd apps/form-first && npx vitest run src/lib` |
+| The screen as drawn (BVN never in the page, mute, notices, held answers) | `F/src/pages/__tests__/TryPage.dom.test.tsx`, `TryPage.batchC.dom.test.tsx` | `cd apps/form-first && npx vitest run src/pages` |
+| The screen as a function (guard, hosted calls, onConfirmed) | `F/src/pages/__tests__/TryPage.test.tsx` | `cd apps/form-first && npx vitest run src/pages/__tests__/TryPage.test.tsx` |
 
-## What was reproduced, and where
-
-The deployment's worth reproducing was **one thing: the A4 form** — the Meridian Trust Personal
-Account Opening Form, drawn from the paper and filled in as Assisa asks its questions.
-
-It is reproduced in the staff app, not in an app of its own:
-
-- **The drawing and the reading:** `apps/staff-app/src/data/meridianForm.ts`. The six sections and
-  every box at its exact A4 position (`LAYOUT`, `TICKS`, `LABELS`), `drawPage()` producing the two
-  pages as SVG (`MERIDIAN_PAGES`), and the reading of the paper (`MERIDIAN_READING`) — which box
-  holds which answer, the letter cells, the ticked squares, the boxes left for the counter.
-- **The questions:** the same file's tail turns the reading into an ordinary Assisa form with
-  `normalise()`, so the paper's boxes become `MERIDIAN_FORM`: 17 fields, the wording of each
-  question, the simpler words for each, and the Pidgin (`MERIDIAN_PIDGIN`). Two boxes are never
-  asked for — the BVN and the identification number are secrets Assisa does not take — and the
-  signature is left to the counter; all three are listed in `MERIDIAN_LEFT_OUT`.
-- **The pages served:** `apps/staff-app/server/demoForms.ts` offers the form in `/api/demo/forms`
-  beside the example form, and serves its two drawn pages at
-  `/api/demo/forms/meridian-personal-ao-01/pages/1` and `/2`.
-- **Where a visitor meets it:** `/try` — the kiosk that already existed. Its welcome, its "what did
-  you come for?" tiles, its situations, its chat, its read-back card and its staff side are the
-  app's own screens, unchanged. The Meridian form is simply one more tile, and when it is chosen the
-  two A4 pages fill in beside the conversation, in the app's existing live-form view (`BankForm`,
-  `RealForm`) at the boxes the reading gives.
-- **The tests:** `apps/staff-app/tests/forms/meridianForm.test.ts` (the drawing, the geometry, no
-  secret asked, the options, the inferred date, and one whole conversation filling every box) and
-  `apps/staff-app/tests/server/demoForms.test.ts` (the served list and pages).
-
-The deployment's own entrance screens, its nine-step choreography, its cursor and camera, its
-`localStorage` submission store and its `/staff` copy were **not** carried over: the owner's
-instruction was to use the UI that already exists and take only the form. The `apps/form-first`
-prototype that held the first reproduction has been deleted, along with its Vercel project wiring.
-
-## Divergences from the deployment (all, and why)
-
-1. **The entrance is the kiosk's, not the deployment's.** The deployment opens straight on the form
-   (and later grew a welcome/form/situation entrance of its own). Here the form is a tile in
-   `/try`, which already had a welcome, a choice of form, and a choice of situation. Nothing was
-   added in front of it.
-2. **Assisa's own engine asks the questions,** not the deployment's `ChoreographyState` parsers, so
-   every answer is understood the way the rest of the product understands one, and the read-back
-   card, the masking (`features/kiosk/reveal.ts`) and the audit trail apply as they do elsewhere.
-3. **Two questions the deployment asked in one breath are asked separately.** The ID type and the ID
-   number: the paper has a square for which ID and its own box for the number. The BVN and the ID
-   number are never asked (they are secrets); the square records which ID the customer has.
-4. **The address is asked in two steps** — street (and town) in the broad box, then the town or LGA
-   in its own box, then the state. Asking all three at once loses the state.
-5. **The date signed is written by Assisa** on the day the form is filled in, from the app's own
-   knowledge; the customer is never asked what day it is. The paper's cells are still filled in the
-   paper's order (DD MM YYYY).
-6. **The form's wording is the product's own voice,** in English and in Nigerian Pidgin
-   (`MERIDIAN_PIDGIN`), not the deployment's captions. The questions follow the paper's labels; the
-   simpler words for each are checked against what a customer actually says (a band said as "500k to
-   1.5M" is matched to the printed "₦500k – ₦1.5M").
-7. **The screen owns no API keys or customer store.** In the staff app, it uses the same protected
-   `/api/tts`, `/api/stt`, and `/api/understand` endpoints as the kiosk; its standalone Vercel app
-   rewrites those requests to the staff service. The local deterministic parser still applies the
-   final field writes, and BVN/ID numbers stay out of the AI understanding and listening requests.
-
-Everything the deployment's form does — the exact coordinates, the two pages, the letter cells, the
-ticked squares, the boxes left blank for the counter, the fixed sign date written in the right order
-— is reproduced. Anything that could not be is written down above, not quietly redesigned.
+Everything for this screen: `npm run test:form-first`, and `npm test --workspace=@assisa/staff-app`. Run them
+once, at the end.

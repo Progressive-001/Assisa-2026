@@ -427,7 +427,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
   /** The demo, after "a money problem": a made-up situation, or their own words. */
   const pickSituation = (_s: Scenario | null) => {
     // The situation chosen: the complaint form on the form screen, with its made-up details offered
-    // as the answers (or the form's usual ones, for their own words).
+    // as the answers. Their own words (null) offers none: no question has a one-tap answer.
     if (demo) return handOver(WORKFLOW.id, complaintHandover(_s))
     setGreeted(true)
     setExplained(undefined)
@@ -1384,7 +1384,7 @@ function Dial({ left, total, big = false }: { left: number; total: number; big?:
 }
 
 /** The end: the thread is gone; only the reference, who to see, and "with your ID". Then a clean slate. */
-export function Finish({ request, looked, canGo, staff, lang, lit, line, idNote, noDeskTrip, extra, onDone, onRate }: { request: AssistedRequest; /** Assisa looked into it in the bank's own systems, and it has a ticket there. */ looked: boolean; /** Nothing needs their ID: they may go. */ canGo: boolean; staff?: string; lang: Language; lit?: number; /** The closing line, when the caller has already chosen it. */ line?: string; /** With `noDeskTrip`: the one thing to do when their ID is needed (never a queue). */ idNote?: string; /** The form screen's ending: never send the customer to the desk; show `idNote` when there is one. */ noDeskTrip?: boolean; /** More to do on this screen (the demo's printed copy, and the bank's side). */ extra?: ReactNode; onDone: () => void; /** Without it there is no rating: the demo is never counted with a branch's visits. */ onRate?: (r: Rating) => void }) {
+export function Finish({ request, looked, canGo, staff, lang, lit, line, idNote, noDeskTrip, pending, extra, onDone, onRate }: { request: AssistedRequest; /** Assisa looked into it in the bank's own systems, and it has a ticket there. */ looked: boolean; /** Nothing needs their ID: they may go. */ canGo: boolean; staff?: string; lang: Language; lit?: number; /** The closing line, when the caller has already chosen it. */ line?: string; /** With `noDeskTrip`: the one thing to do when their ID is needed (never a queue). */ idNote?: string; /** The form screen's ending: never send the customer to the desk; show `idNote` when there is one. */ noDeskTrip?: boolean; /** Assisa is still looking into it: no reference is shown yet (the one that shows now is not the one that is final). */ pending?: boolean; /** More to do on this screen (the demo's printed copy, and the bank's side). */ extra?: ReactNode; onDone: () => void; /** Without it there is no rating: the demo is never counted with a branch's visits. */ onRate?: (r: Rating) => void }) {
   const T = linesFor(lang)
   const ticket = looked ? request.caseFile?.ticket : undefined
   // The number stays until "Done"; only a screen left alone counts down and clears.
@@ -1399,8 +1399,12 @@ export function Finish({ request, looked, canGo, staff, lang, lit, line, idNote,
           </div>
         </div>
         <div className="kb-ref">
-          <span className="kb-ref-label">{ticket ? T.kioskTicket : T.kioskReference}</span>
-          <p className={`kb-ref-no${ticket ? ' is-ticket' : ''}`}>{ticket ?? request.id}</p>
+          {!pending && (
+            <>
+              <span className="kb-ref-label">{ticket ? T.kioskTicket : T.kioskReference}</span>
+              <p className={`kb-ref-no${ticket ? ' is-ticket' : ''}`}>{ticket ?? request.id}</p>
+            </>
+          )}
           {noDeskTrip && idNote && (
           <div className="kb-goto">
             <span className="kb-ini is-any" aria-hidden="true">★</span>

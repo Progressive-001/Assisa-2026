@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowUp,
+  AudioLines,
   Check,
   ChevronRight,
   Eye,
@@ -15,12 +16,14 @@ import {
   ShieldCheck,
   Sun,
   Volume2,
+  VolumeOff,
   VolumeX,
 } from 'lucide-react';
+import { GOV_ID_DIGITS, removeDigits, spliceDigits } from '../lib/privateBox';
 import type { ChoreographyPhase, Language, ThemeMode } from '../types/form';
 
 /** A BVN or NIN is eleven digits. */
-const MASKED_LENGTH = 11;
+const MASKED_LENGTH = GOV_ID_DIGITS;
 
 interface FloatingControlsProps {
   phase: ChoreographyPhase;
@@ -39,6 +42,14 @@ interface FloatingControlsProps {
   reveal?: { shown: boolean; seconds: number; onToggle: () => void };
   /** Changes when the customer taps a box on the form to answer it: the typing box takes focus. */
   focusNonce?: number;
+  /** Assisa's voice is on (the default). Off, she is silent and the screen is captions only. */
+  voiceOn?: boolean;
+  onToggleVoice?: () => void;
+  /** One calm line when there is no voice (it is off, or the service did not answer). */
+  voiceNotice?: string | null;
+  /** The app really is in Bank Privacy Mode (nothing leaves the bank). Otherwise the menu says plainly
+   *  where the voice goes. */
+  privacyMode?: boolean;
   language: Language;
   theme: ThemeMode;
   isListening: boolean;
@@ -109,6 +120,10 @@ export function FloatingControls({
   onGiveToStaff,
   reveal,
   focusNonce = 0,
+  voiceOn = true,
+  onToggleVoice,
+  voiceNotice,
+  privacyMode = false,
   language,
   theme,
   isListening,
@@ -190,32 +205,66 @@ export function FloatingControls({
     onSubmitInput(inputValue);
   };
 
-  // A BVN or NIN: the real digits live in React state only. The box itself holds bullets, so nothing
-  // reads the digits out or lets them be selected and copied; typing and pasting go to the state.
+  // A BVN or NIN: the real digits live in React state only. The box itself holds bullets, one for
+  // each digit, so nothing reads the digits out or lets them be selected and copied; typing, pasting
+  // and deleting are worked out on the digits by the box's own selection (the bullets and the digits
+  // line up one for one), then the caret is put back where it was.
+  const digitsRef = useRef(inputValue);
+  useLayoutEffect(() => {
+    digitsRef.current = inputValue;
+  }, [inputValue]);
+  const caretRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    const caret = caretRef.current;
+    if (caret === null || !input) return;
+    caretRef.current = null;
+    if (document.activeElement === input) input.setSelectionRange(caret, caret);
+  });
+  const applyDigits = useCallback(
+    (next: { digits: string; caret: number }) => {
+      const digits = next.digits.slice(0, MASKED_LENGTH);
+      if (digits !== digitsRef.current) caretRef.current = Math.min(next.caret, digits.length);
+      digitsRef.current = digits;
+      onInputChange(digits);
+    },
+    [onInputChange]
+  );
+  const selectionOf = (input: HTMLInputElement): [number, number] => {
+    const end = digitsRef.current.length;
+    return [input.selectionStart ?? end, input.selectionEnd ?? end];
+  };
+  // An Android keyboard composes the digits it is typing: every step arrives as a longer text of the
+  // same word ("2", "22", "224"), and none can be stopped. Nothing is counted until the composition
+  // ends; the final digits are then put in once, where the selection was when it began.
+  const composeRef = useRef<{ from: string; start: number; end: number } | null>(null);
+  const [composingText, setComposingText] = useState<string | null>(null);
   useEffect(() => {
     const input = inputRef.current;
     if (!input || !inputMasked) return;
-    const set = (digits: string) => onInputChange(digits.slice(0, MASKED_LENGTH));
     const onBefore = (event: Event) => {
       const e = event as InputEvent;
-      const current = inputValue;
       const type = e.inputType ?? '';
+      if (composeRef.current || e.isComposing || /Composition/.test(type)) return;
       if (type.startsWith('insert')) {
         e.preventDefault();
         const said = e.data ?? e.dataTransfer?.getData('text/plain') ?? '';
-        set(current + said.replace(/\D/g, ''));
+        if (!/\d/.test(said)) return;
+        const [start, end] = selectionOf(input);
+        applyDigits(spliceDigits(digitsRef.current, start, end, said, MASKED_LENGTH));
       } else if (type.startsWith('delete')) {
         e.preventDefault();
-        const whole = input.selectionStart === 0 && input.selectionEnd === current.length && current.length > 0;
-        set(whole || type.includes('Word') ? '' : current.slice(0, -1));
+        const [start, end] = selectionOf(input);
+        applyDigits(removeDigits(digitsRef.current, start, end, type));
       }
     };
     input.addEventListener('beforeinput', onBefore);
     return () => {
       input.removeEventListener('beforeinput', onBefore);
+      composeRef.current = null;
     };
-  }, [inputMasked, inputValue, onInputChange]);
-  const shownValue = inputMasked ? '•'.repeat(inputValue.length) : inputValue;
+  }, [inputMasked, applyDigits]);
+  const shownValue = inputMasked ? (composingText ?? '•'.repeat(inputValue.length)) : inputValue;
 
   const listeningLabel = isSpeaking
     ? language === 'pcm'
@@ -234,6 +283,26 @@ export function FloatingControls({
             ? 'I dey listen… talk now'
             : 'Listening… speak now'
           : 'Your turn: just talk';
+
+  // Turns Assisa's own voice off or on, and nothing else: she goes on listening, and the form is
+  // read from the captions. A tooltip says what it does.
+  const voiceLabel = voiceOn
+    ? language === 'pcm' ? 'Turn Assisa voice off' : 'Turn Assisa’s voice off'
+    : language === 'pcm' ? 'Turn Assisa voice on' : 'Turn Assisa’s voice on';
+  const voiceButton = onToggleVoice ? (
+    <button
+      type="button"
+      data-testid="voice-toggle"
+      onClick={onToggleVoice}
+      title={voiceLabel}
+      aria-label={voiceLabel}
+      aria-pressed={!voiceOn}
+      className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full border"
+      style={{ color: voiceOn ? 'var(--ui-accent)' : 'var(--ui-dim)', backgroundColor: 'var(--pill)', borderColor: 'var(--pill-line)', appearance: 'none' }}
+    >
+      {voiceOn ? <AudioLines className="h-[18px] w-[18px]" /> : <VolumeOff className="h-[18px] w-[18px]" />}
+    </button>
+  ) : null;
 
   const revealButton = reveal ? (
     <button
@@ -333,7 +402,7 @@ export function FloatingControls({
           {detailsOpen && (
             <div
               role="dialog"
-              aria-label="Form options and Bank Privacy details"
+              aria-label={privacyMode ? 'Form options and Bank Privacy details' : 'Form options and where your voice goes'}
               className="pointer-events-auto mb-1 w-full max-w-[360px] rounded-2xl border p-3.5"
               style={{
                 backgroundColor: 'var(--pill)',
@@ -343,9 +412,18 @@ export function FloatingControls({
               }}
             >
               <div className="mb-2.5 flex items-center justify-between border-b pb-2" style={{ borderColor: 'var(--pill-line)' }}>
-                <span className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--ui-dim)' }}>
-                  <ShieldCheck className="h-4 w-4 text-[#27a644]" />
-                  Bank Privacy Mode
+                {/* "Bank Privacy Mode" only when the app really is in it. Otherwise, plainly, where the voice goes. */}
+                <span
+                  data-testid="privacy-note"
+                  className={`flex items-center gap-1.5 text-[12px] font-semibold ${privacyMode ? 'uppercase tracking-[0.06em]' : 'leading-[1.3]'}`}
+                  style={{ color: 'var(--ui-dim)' }}
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-[#27a644]" />
+                  {privacyMode
+                    ? 'Bank Privacy Mode'
+                    : language === 'pcm'
+                      ? 'Dem send your voice go OpenAI make e understand am; dem no keep anything.'
+                      : 'Your voice is sent to OpenAI to be understood; nothing is kept.'}
                 </span>
                 <button
                   type="button"
@@ -359,6 +437,7 @@ export function FloatingControls({
               </div>
 
               <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -366,7 +445,7 @@ export function FloatingControls({
                     setDetailsOpen(false);
                   }}
                   aria-label={isSpeaking ? 'Stop reading form aloud' : 'Read it to me'}
-                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
+                  className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
                 >
                   <span className="flex items-center gap-2.5">
                     {isSpeaking ? (
@@ -380,6 +459,8 @@ export function FloatingControls({
                     Private numbers: last 4 only
                   </span>
                 </button>
+                {voiceButton}
+                </div>
 
                 <button
                   type="button"
@@ -476,6 +557,7 @@ export function FloatingControls({
                   <Volume2 className="h-4 w-4" />
                   <span>{isSpeaking ? 'Stop reading' : 'Read it to me'}</span>
                 </button>
+                {!detailsOpen && voiceButton}
                 {revealButton}
                 <button
                   type="button"
@@ -582,6 +664,17 @@ export function FloatingControls({
                 <span className="max-w-[min(80vw,520px)] text-balance">{voiceError ?? listeningLabel}</span>
               </div>
 
+              {/* No voice: one calm line, never an alarm */}
+              {voiceNotice && (
+                <p
+                  data-testid="voice-notice"
+                  className="pointer-events-auto m-0 max-w-[min(80vw,520px)] text-center text-[12.5px] leading-[1.3]"
+                  style={{ color: 'var(--ui-dim)' }}
+                >
+                  {voiceNotice}
+                </p>
+              )}
+
               {/* A private number (BVN or NIN): see it for a moment, or give it to staff instead */}
               {(reveal || onGiveToStaff) && !isWriting && (
                 <div data-testid="private-actions" className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
@@ -664,16 +757,41 @@ export function FloatingControls({
                       onInputChange(e.target.value);
                       return;
                     }
+                    // A composition is settled when it ends: until then the box shows what the keyboard put.
+                    if (composeRef.current) {
+                      setComposingText(e.target.value);
+                      return;
+                    }
                     // Where beforeinput is not available (an autofill, an old browser): keep the digits
                     // typed after the bullets that were already there; no digit is ever read from the box.
                     const kept = (e.target.value.match(/•/g) ?? []).length;
                     const typed = e.target.value.replace(/•/g, '').replace(/\D/g, '');
-                    onInputChange((inputValue.slice(0, kept) + typed).slice(0, MASKED_LENGTH));
+                    const next = (digitsRef.current.slice(0, kept) + typed).slice(0, MASKED_LENGTH);
+                    digitsRef.current = next;
+                    onInputChange(next);
+                  }}
+                  onCompositionStart={(e) => {
+                    if (!inputMasked) return;
+                    const [start, end] = selectionOf(e.currentTarget);
+                    composeRef.current = { from: digitsRef.current, start, end };
+                    setComposingText(e.currentTarget.value);
+                  }}
+                  onCompositionEnd={(e) => {
+                    const base = composeRef.current;
+                    composeRef.current = null;
+                    setComposingText(null);
+                    if (!inputMasked || !base) return;
+                    // Only the final text of the composition counts: never each step on the way.
+                    const finalText = e.data ?? e.currentTarget.value.replace(/•/g, '');
+                    applyDigits(spliceDigits(base.from, base.start, base.end, finalText, MASKED_LENGTH));
+                    // Whatever the keyboard left in the box is bullets again at once.
+                    e.currentTarget.value = '•'.repeat(digitsRef.current.length);
                   }}
                   onPaste={(e) => {
                     if (!inputMasked) return;
                     e.preventDefault();
-                    onInputChange((inputValue + e.clipboardData.getData('text').replace(/\D/g, '')).slice(0, MASKED_LENGTH));
+                    const [start, end] = selectionOf(e.currentTarget);
+                    applyDigits(spliceDigits(digitsRef.current, start, end, e.clipboardData.getData('text'), MASKED_LENGTH));
                   }}
                   onCopy={(e) => {
                     if (!inputMasked) return;

@@ -79,8 +79,13 @@ export interface ConfirmedForm {
   correctedFieldIds: string[];
   /** Private boxes (a BVN, a NIN) the customer chose to give to staff instead of entering. */
   forStaffFieldIds: string[];
+  /** How the answers were really given: said aloud, typed or tapped, or both. Never what was said. */
+  how: AnswerHow;
   confirmedAt: string;
 }
+
+/** How a customer gave their answers on this screen. */
+export type AnswerHow = 'voice' | 'text' | 'both';
 
 export interface FormStep {
   id: string;
