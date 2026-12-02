@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import type { Point } from '../types/form';
 import { CURSOR_MOVE_MS } from '../lib/choreography';
-import { cursorTagPlacement, type TagPlacement } from '../lib/cursorTag';
+import type { TagSpot } from '../lib/cursorTag';
 
 interface AssisaCursorProps {
   position: Point | null;
@@ -11,13 +11,12 @@ interface AssisaCursorProps {
   isWriting: boolean;
   centerInSmallBox?: boolean;
   immediate?: boolean;
+  /** Where the tag sits beside the pointer (see `cursorTagSpot`): never over the form's own words. */
+  tag?: TagSpot;
 }
 
-const TAG_STYLE: Record<TagPlacement, { top: number; left: number; transform?: string }> = {
-  left: { top: -10, left: 0, transform: 'translateX(calc(-100% - 16px))' },
-  above: { top: -33, left: -20 },
-  below: { top: 18, left: -20 },
-};
+/** Without a worked-out spot, the tag sits below the pointer. */
+const BELOW: TagSpot = { placement: 'below', left: -20, top: 18 };
 
 /**
  * The Assisa collaborator cursor.
@@ -34,13 +33,13 @@ export function AssisaCursor({
   isWriting,
   centerInSmallBox = false,
   immediate = false,
+  tag = BELOW,
 }: AssisaCursorProps) {
   if (reducedMotion || !visible || !position) {
     return null;
   }
 
   const moveSeconds = immediate ? 0 : CURSOR_MOVE_MS / 1000;
-  const placement = cursorTagPlacement(position, centerInSmallBox);
 
   return (
     <motion.div
@@ -86,13 +85,15 @@ export function AssisaCursor({
         />
       </svg>
 
-      {/* The Assisa label, beside the pointer and never over form text: see cursorTagPlacement. */}
+      {/* The Assisa label, beside the pointer and never over form text: see cursorTagSpot. */}
+      {tag.placement !== 'hidden' && (
       <div
         data-testid="assisa-cursor-tag"
-        data-placement={placement}
+        data-placement={tag.placement}
         className="font-assisa-pill absolute inline-flex items-center whitespace-nowrap px-2 py-[2px] text-[12px] leading-[15px] tracking-[0.01em]"
         style={{
-          ...TAG_STYLE[placement],
+          top: tag.top,
+          left: tag.left,
           backgroundColor: '#08090a',
           color: '#e4f222',
           border: '1px solid rgba(228, 242, 34, 0.38)',
@@ -102,6 +103,7 @@ export function AssisaCursor({
       >
         Assisa pilot
       </div>
+      )}
     </motion.div>
   );
 }

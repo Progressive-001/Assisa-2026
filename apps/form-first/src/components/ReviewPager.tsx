@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, Columns2 } from 'lucide-react';
+import type { Language } from '../types/form';
 
 interface ReviewPagerProps {
   /** The page being read, from 0. */
@@ -9,7 +10,31 @@ interface ReviewPagerProps {
   onPrevious: () => void;
   onNext: () => void;
   onToggleWhole: () => void;
+  /** The words on the controls, in the customer's language (English by default). */
+  language?: Language;
 }
+
+/** What the page controls say, in each language. */
+export const PAGER_WORDS = {
+  en: {
+    nav: 'Pages of the form',
+    previous: 'Previous page',
+    next: 'Next page',
+    place: (page: number, count: number) => `Page ${page} of ${count}`,
+    whole: 'Whole form',
+    wholeTip: 'See both pages small',
+    oneTip: 'Back to one page at a time',
+  },
+  pcm: {
+    nav: 'Di pages of di form',
+    previous: 'Page wey dey back',
+    next: 'Next page',
+    place: (page: number, count: number) => `Page ${page} for ${count}`,
+    whole: 'Di whole form',
+    wholeTip: 'See di pages small small',
+    oneTip: 'Go back to one page at a time',
+  },
+} as const;
 
 const buttonBase =
   'flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full border disabled:cursor-default disabled:opacity-40';
@@ -18,11 +43,12 @@ const buttonBase =
  * The page controls for "Is this correct?": previous and next page (icon buttons with tooltips), the
  * place ("Page 1 of 2"), and a toggle between one page at a readable size and the whole form small.
  */
-export function ReviewPager({ page, pageCount, whole, onPrevious, onNext, onToggleWhole }: ReviewPagerProps) {
+export function ReviewPager({ page, pageCount, whole, onPrevious, onNext, onToggleWhole, language = 'en' }: ReviewPagerProps) {
   if (pageCount < 2) return null;
+  const words = PAGER_WORDS[language] ?? PAGER_WORDS.en;
   return (
     <nav
-      aria-label="Pages of the form"
+      aria-label={words.nav}
       data-testid="review-pager"
       className="pointer-events-none fixed left-0 right-0 top-[48px] z-40 flex justify-center px-4"
     >
@@ -34,8 +60,8 @@ export function ReviewPager({ page, pageCount, whole, onPrevious, onNext, onTogg
               data-testid="review-previous"
               onClick={onPrevious}
               disabled={page <= 0}
-              title="Previous page"
-              aria-label="Previous page"
+              title={words.previous}
+              aria-label={words.previous}
               className={buttonBase}
               style={{ color: 'var(--ui-text)', backgroundColor: 'var(--pill)', borderColor: 'var(--pill-line)', appearance: 'none' }}
             >
@@ -47,15 +73,15 @@ export function ReviewPager({ page, pageCount, whole, onPrevious, onNext, onTogg
               className="m-0 min-w-[84px] text-center text-[13.5px] font-medium"
               style={{ color: 'var(--ui-text)' }}
             >
-              Page {page + 1} of {pageCount}
+              {words.place(page + 1, pageCount)}
             </p>
             <button
               type="button"
               data-testid="review-next"
               onClick={onNext}
               disabled={page >= pageCount - 1}
-              title="Next page"
-              aria-label="Next page"
+              title={words.next}
+              aria-label={words.next}
               className={buttonBase}
               style={{ color: 'var(--ui-text)', backgroundColor: 'var(--pill)', borderColor: 'var(--pill-line)', appearance: 'none' }}
             >
@@ -68,8 +94,8 @@ export function ReviewPager({ page, pageCount, whole, onPrevious, onNext, onTogg
           data-testid="review-whole"
           onClick={onToggleWhole}
           aria-pressed={whole}
-          title={whole ? 'Back to one page at a time' : 'See both pages small'}
-          aria-label="Whole form"
+          title={whole ? words.oneTip : words.wholeTip}
+          aria-label={words.whole}
           className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium"
           style={{
             color: 'var(--ui-text)',
@@ -79,7 +105,7 @@ export function ReviewPager({ page, pageCount, whole, onPrevious, onNext, onTogg
           }}
         >
           <Columns2 className="h-4 w-4" />
-          <span>Whole form</span>
+          <span>{words.whole}</span>
         </button>
       </div>
     </nav>

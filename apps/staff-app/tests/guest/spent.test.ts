@@ -4,7 +4,7 @@
 // One demo is one form started. The count lives in the browser, so leaving the page and coming back
 // does not hand the demos back: a limit that a reload resets is not a limit.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEMOS_ALLOWED, demosBackAt, demosLeft, forgetSpent, keepSpent, noteDemoStarted, RESET_HOURS, spentDemos } from '../../src/features/guest/spent'
+import { DEMOS_ALLOWED, demosBackAt, demosLeft, forgetSpent, keepSpent, noteDemoStarted, RESET_HOURS, spentDemos, watchSpent } from '../../src/features/guest/spent'
 
 const HOUR = RESET_HOURS * 60 * 60 * 1000
 
@@ -58,5 +58,35 @@ describe('the demos a visitor has spent', () => {
     expect(demosBackAt(spentDemos(at))).toBe(0)
     noteDemoStarted(at)
     expect(demosBackAt(spentDemos(at))).toBe(at + HOUR)
+  })
+})
+
+describe('another tab spends a demo', () => {
+  it('this page reads the new count, not the one it remembered', () => {
+    const now = Date.now()
+    expect(spentDemos(now).demos).toBe(0)
+    const seen = vi.fn()
+    const stop = watchSpent(seen)
+    // The other tab wrote its own count; the browser tells this page with a storage event.
+    localStorage.setItem('assisa.demo.spent.v2', JSON.stringify({ demos: 2, at: now }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'assisa.demo.spent.v2' }))
+    expect(seen).toHaveBeenCalledTimes(1)
+    expect(spentDemos(now).demos).toBe(2)
+    expect(demosLeft(spentDemos(now))).toBe(0)
+    // Another key changing is none of its business.
+    window.dispatchEvent(new StorageEvent('storage', { key: 'something.else' }))
+    expect(seen).toHaveBeenCalledTimes(1)
+    stop()
+  })
+
+  it('the other tab clearing storage puts this page back to none', () => {
+    const now = Date.now()
+    noteDemoStarted(now)
+    expect(spentDemos(now).demos).toBe(1)
+    const stop = watchSpent(() => undefined)
+    localStorage.clear()
+    window.dispatchEvent(new StorageEvent('storage', { key: null }))
+    expect(spentDemos(now).demos).toBe(0)
+    stop()
   })
 })

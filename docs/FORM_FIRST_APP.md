@@ -95,12 +95,12 @@ Paths are from the repository root. S = `apps/staff-app`, F = `apps/form-first`.
 | Voice | `F/src/lib/speech.ts`, `voiceEngine.ts`; `S/src/features/voice/settings.ts` | `speakAsAssisa`, `startVoiceCapture` |
 | Reading the form back (one page at a time, page controls) | `F/src/lib/camera.ts`, `F/src/components/ReviewPager.tsx`, `FormStage.tsx` | `computeReviewLayout`, `ReviewPager`, `onlyPage` |
 | Ending | `S/src/features/guest/formFirstEnd.ts`, `S/src/ui/screens/DemoFormEnd.tsx`, `KioskB.tsx` | `confirmedFromScreen`, `closingFor`, `formFirstFacts`, `Finish` |
-| The demo allowance (one demo = one form started) | `S/src/features/guest/spent.ts`, `KioskDemo.tsx` (`onOpenForm`), `KioskB.tsx` (`DemoClock`, `spentOut`) | `noteDemoStarted`, `demosLeft` |
+| The demo allowance (one demo = one form started, counted at the first answer written) | `S/src/features/guest/spent.ts`, `KioskDemo.tsx` (`formStarted`, from the form screen's `onFormStarted`), `KioskB.tsx` (`DemoClock`, `spentOut`) | `noteDemoStarted`, `demosLeft` |
 | Staff side | `S/src/ui/organisms/DemoBankView.tsx` | `DemoBankView` (reached from `DemoFormEnd`) |
-| Feedback | `S/src/ui/molecules/DemoFeedback.tsx`, `S/src/ui/organisms/DemoEnd.tsx`, `S/src/features/guest/feedback.ts`; opened from `DemoFormEnd.tsx` | `DemoFeedback`, `FeedbackDialog` |
+| Feedback (opens by itself about 2 s after the ending, once; Skip; also for the drawn form, which made no request) | `S/src/ui/molecules/DemoFeedback.tsx`, `useFeedbackFlow.tsx`, `DemoEndedNote.tsx`, `S/src/ui/organisms/DemoEnd.tsx`, `S/src/features/guest/feedback.ts`; opened from `DemoFormEnd.tsx` and `KioskDemo.tsx` | `useFeedbackFlow`, `FeedbackDialog` |
 
 **TryPage props, and who supplies them.** `KioskDemo` supplies `formId`, `initialForm`, `initialLanguage`,
-`guard`, `understand`, `onConfirmed`, `confirmedLine`, `onExit`, `voiceOn`, `onVoiceOnChange` and
+`guard`, `understand`, `onConfirmed`, `onFormStarted`, `onNewForm`, `canFillAnother`, `confirmedLine`, `onExit`, `voiceOn`, `onVoiceOnChange` and
 `privacyMode`. The landing film (`apps/landing/src/ui/organisms/kiosk/KioskReal.tsx`) supplies `formId`, `initialForm`,
 `initialLanguage`, `embedded`, `silent`, `localOnly` and `onExit`.
 `/form-first/try` supplies none.
@@ -115,7 +115,7 @@ Paths are from the repository root. S = `apps/staff-app`, F = `apps/form-first`.
 | Ending, staff side, feedback facts | `S/tests/guest/formFirstEnd.test.ts`, `formFirstScreens.test.ts`, `formFirstEnding.test.ts` | `cd apps/staff-app && npx vitest run tests/guest/formFirstEnd.test.ts tests/guest/formFirstScreens.test.ts tests/guest/formFirstEnding.test.ts` |
 | Demo allowance | `S/tests/guest/spent.test.ts`, `demosSpent.test.ts`, `demoAllowance.test.ts` | `cd apps/staff-app && npx vitest run tests/guest/spent.test.ts tests/guest/demosSpent.test.ts tests/guest/demoAllowance.test.ts` |
 | Feedback | `S/tests/server/feedback.test.ts` | `cd apps/staff-app && npx vitest run tests/server/feedback.test.ts` |
-| Choreography, understanding, BVN digits, cursor tag | `F/src/lib/__tests__/*.test.ts` | `cd apps/form-first && npx vitest run src/lib` |
+| Choreography, understanding, BVN digits, cursor tag (`cursorTag.test.ts`), handwriting fit (`ink.test.ts`) | `F/src/lib/__tests__/*.test.ts` | `cd apps/form-first && npx vitest run src/lib` |
 | The screen as drawn (BVN never in the page, mute, notices, held answers, the read-back's pages) | `F/src/pages/__tests__/TryPage.dom.test.tsx`, `TryPage.batchC.dom.test.tsx`, `TryPage.review.dom.test.tsx` | `cd apps/form-first && npx vitest run src/pages` |
 | The screen as a function (guard, hosted calls, onConfirmed) | `F/src/pages/__tests__/TryPage.test.tsx` | `cd apps/form-first && npx vitest run src/pages/__tests__/TryPage.test.tsx` |
 

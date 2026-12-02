@@ -117,3 +117,43 @@ describe('the camera follows onto a page and keeps the whole page in view on a l
     }
   })
 })
+
+describe('the landing film (embedded) keeps the framing it had before the page-bounded follow', () => {
+  // These numbers were taken from the camera as it was before C2 (the follow with no page bound).
+  const pinned: Array<{ w: number; h: number; id: string; scale: number; translateX: number; translateY: number }> = [
+    { w: 1050, h: 768, id: 'dob', scale: 1.8, translateX: -253.5, translateY: -271.56 },
+    { w: 1050, h: 768, id: 'acct_student', scale: 1.8, translateX: -378.6, translateY: 45.24 },
+    { w: 1050, h: 768, id: 'address', scale: 1.4208728652751423, translateX: 24, translateY: -603.3099051233396 },
+    { w: 1280, h: 800, id: 'dob', scale: 1.8, translateX: -138.5, translateY: -259.4 },
+    { w: 390, h: 844, id: 'dob', scale: 1.1836575875486381, translateX: -316.931906614786, translateY: -100.40482490272376 },
+    { w: 1920, h: 1080, id: 'address', scale: 1.4208728652751423, translateX: 97.53017077798859, translateY: -484.74990512333966 },
+  ];
+
+  it.each(pinned)('$w x $h, $id: exactly the pre-C2 camera', ({ w, h, id, scale, translateX, translateY }) => {
+    const form = BANK_FORM_DEFINITION;
+    const activeField = form.fields.find((f) => f.id === id) ?? null;
+    const camera = computeCameraTarget({
+      form,
+      layout: computePageLayout(form, w, h),
+      viewportWidth: w,
+      viewportHeight: h,
+      activeField,
+      stepFields: activeField ? [activeField] : [],
+      isReadbackView: false,
+      reducedMotion: false,
+      embedded: true,
+    });
+    expect(camera.scale).toBeCloseTo(scale, 9);
+    expect(camera.translateX).toBeCloseTo(translateX, 6);
+    expect(camera.translateY).toBeCloseTo(translateY, 6);
+    expect(camera.scrollable).toBe(false);
+  });
+
+  it('the full-screen form uses the page-bounded follow instead (it keeps the whole page in view)', () => {
+    const form = BANK_FORM_DEFINITION;
+    const activeField = form.fields.find((f) => f.id === 'dob') ?? null;
+    const layout = computePageLayout(form, 1050, 768);
+    const params = { form, layout, viewportWidth: 1050, viewportHeight: 768, activeField, stepFields: activeField ? [activeField] : [], isReadbackView: false, reducedMotion: false };
+    expect(computeCameraTarget(params)).not.toEqual(computeCameraTarget({ ...params, embedded: true }));
+  });
+});

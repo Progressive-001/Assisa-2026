@@ -19,30 +19,83 @@ export interface InkOptions {
   padX: number;
   /** Height the box keeps (padding top and bottom). */
   padY: number;
-  /** The handwriting's average letter width, as a share of its size, taken a little wide to be safe. */
+  /** A lowercase letter's width, as a share of the writing's size, taken a little wide to be safe. */
   letterWidth: number;
+  /** A capital's width: Caveat's capitals are about 0.50-0.53 em, much wider than its lowercase. */
+  capitalWidth: number;
+  /** A digit's width. */
+  digitWidth: number;
+  /** A space's width. */
+  spaceWidth: number;
   /** Always wrap (a box meant for several lines), never a single line. */
   alwaysWrap: boolean;
 }
 
-export const TEXT_INK: InkOptions = { base: 22, min: 11, lineHeight: 1.15, padX: 16, padY: 2, letterWidth: 0.42, alwaysWrap: false };
-export const AREA_INK: InkOptions = { base: 21, min: 11, lineHeight: 1.25, padX: 16, padY: 8, letterWidth: 0.42, alwaysWrap: true };
+export const TEXT_INK: InkOptions = { base: 22, min: 11, lineHeight: 1.15, padX: 16, padY: 2, letterWidth: 0.42, capitalWidth: 0.54, digitWidth: 0.46, spaceWidth: 0.26, alwaysWrap: false };
+export const AREA_INK: InkOptions = { base: 21, min: 11, lineHeight: 1.25, padX: 16, padY: 8, letterWidth: 0.42, capitalWidth: 0.54, digitWidth: 0.46, spaceWidth: 0.26, alwaysWrap: true };
+
+/** How wide the text is at size 1, by the kind of each letter: capitals, digits, spaces and lowercase
+ *  each have their own width (a name in capitals is far wider than the same name in lowercase). */
+export function inkWidthEm(text: string, options: InkOptions = TEXT_INK): number {
+  let em = 0;
+  for (const ch of text) {
+    if (ch === ' ') em += options.spaceWidth;
+    else if (/\d/.test(ch)) em += options.digitWidth;
+    else if (ch !== ch.toLowerCase() && ch === ch.toUpperCase()) em += options.capitalWidth;
+    else em += options.letterWidth;
+  }
+  return em;
+}
+
+/** Measures the text in pixels at a size, with the real font. Given by the screen when it has one. */
+export type InkMeasure = (text: string, size: number) => number;
+
+/** The text's width at a size: measured with the real font when there is a measure, else estimated. */
+export function inkWidth(text: string, size: number, options: InkOptions = TEXT_INK, measure?: InkMeasure): number {
+  const measured = measure?.(text, size);
+  return measured !== undefined && Number.isFinite(measured) && measured > 0 ? measured : inkWidthEm(text, options) * size;
+}
 
 /** How many lines a text needs at a size, allowing a little for a word that does not fit the line's end. */
-function linesAt(length: number, size: number, boxW: number, options: InkOptions): number {
+function linesAt(text: string, size: number, boxW: number, options: InkOptions, measure?: InkMeasure): number {
   const room = Math.max(20, boxW - options.padX) * 0.92;
-  return Math.max(1, Math.ceil((length * options.letterWidth * size) / room));
+  return Math.max(1, Math.ceil(inkWidth(text, size, options, measure) / room));
 }
 
 /** The biggest writing that fits the box: one line if it can, else wrapped. */
-export function fitInk(text: string, boxW: number, boxH: number, options: InkOptions = TEXT_INK): InkFit {
-  const length = text.length;
+export function fitInk(text: string, boxW: number, boxH: number, options: InkOptions = TEXT_INK, measure?: InkMeasure): InkFit {
   const height = Math.max(0, boxH - options.padY);
   for (let size = options.base; size >= options.min; size -= 1) {
-    const lines = linesAt(length, size, boxW, options);
+    const lines = linesAt(text, size, boxW, options, measure);
     if (lines === 1 && !options.alwaysWrap) return { fontSize: size, wrap: false };
     if (lines * size * options.lineHeight <= height) return { fontSize: size, wrap: lines > 1 || options.alwaysWrap };
   }
   // Nothing fits, even at the smallest size: write it small and let the box hold what it can.
-  return { fontSize: options.min, wrap: linesAt(length, options.min, boxW, options) > 1 || options.alwaysWrap };
+  return { fontSize: options.min, wrap: linesAt(text, options.min, boxW, options, measure) > 1 || options.alwaysWrap };
+}
+
+let canvas: CanvasRenderingContext2D | null | undefined;
+
+/** A measure that uses the real handwriting font on a canvas, when the browser has the font ready.
+ *  Otherwise nothing: the estimate above is used. */
+export function realFontMeasure(family = 'Caveat', weight = 600): InkMeasure | undefined {
+  if (typeof document === 'undefined') return undefined;
+  try {
+    if (canvas === undefined) canvas = document.createElement('canvas').getContext('2d');
+    const ctx = canvas;
+    if (!ctx) return undefined;
+    // Is the font really there? With it missing, the browser measures in the fallback font, which says
+    // nothing about the handwriting: the two measures are then the same, and the estimate is used.
+    const probe = 'Mmwiloq0123';
+    ctx.font = `${weight} 40px monospace`;
+    const fallback = ctx.measureText(probe).width;
+    ctx.font = `${weight} 40px ${family}, monospace`;
+    if (!(ctx.measureText(probe).width > 0) || ctx.measureText(probe).width === fallback) return undefined;
+    return (text, size) => {
+      ctx.font = `${weight} ${size}px ${family}, monospace`;
+      return ctx.measureText(text).width;
+    };
+  } catch {
+    return undefined;
+  }
 }

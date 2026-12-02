@@ -148,4 +148,55 @@ describe('the last screen of a form: Demo complete, and Give feedback', () => {
     fireEvent.click(screen.getByRole('button', { name: T.kioskDone }))
     expect(done).toHaveBeenCalledTimes(1)
   })
+
+  describe('the feedback opens by itself, once', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+    afterEach(() => vi.useRealTimers())
+    const tick = async (ms: number) => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ms)
+      })
+    }
+
+    it('about two seconds after the ending shows, so the reference is seen first, with why it matters and a Skip', async () => {
+      render(draw())
+      await tick(1500)
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByText('Demo complete')).toBeTruthy()
+      await tick(600)
+      const dialog = screen.getByRole('dialog', { name: 'Your feedback' })
+      expect(within(dialog).getByText('Your feedback really matters. It helps us make Assisa better for everyone.')).toBeTruthy()
+      expect(within(dialog).getByRole('button', { name: 'Skip' })).toBeTruthy()
+    })
+
+    it('Skip closes it, and it does not open by itself again; the Give feedback button stays', async () => {
+      render(draw())
+      await tick(2100)
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+      })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      await tick(10_000)
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Give feedback' })).toBeTruthy()
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Give feedback' }))
+      })
+      expect(screen.getByRole('dialog', { name: 'Your feedback' })).toBeTruthy()
+    })
+
+    it('does not open at all with no facts to send', async () => {
+      render(draw(false))
+      await tick(5000)
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('in Pidgin: the line, and Demo complete, are in Pidgin', async () => {
+      render(createElement(StoreProvider, { guest: true, kiosk: true } as ComponentProps<typeof StoreProvider>, createElement(DemoFormEnd, { request, lang: 'pcm', facts, onDone: done })))
+      expect(screen.getByText('Demo don finish')).toBeTruthy()
+      await tick(2100)
+      expect(screen.getByText('Your feedback matter well well. E dey help us make Assisa better for everybody.')).toBeTruthy()
+    })
+  })
 })
+

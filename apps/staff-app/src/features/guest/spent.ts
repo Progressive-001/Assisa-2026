@@ -1,9 +1,11 @@
 // What a visitor has spent of their demos, remembered between page loads.
 //
-// One demo is one form started: the count goes up when the form is handed over to the form screen
-// (KioskDemo), never while the visitor is filling it in, and never again when they finish or leave.
-// A visitor is not cut off mid-form: the allowance is looked at only on the welcome, before a new form
-// begins, where "spent" shows when nothing is left.
+// One demo is one form started: the count goes up at the customer's first answer written to the form
+// (the form screen's `onFormStarted`, in KioskDemo), never when the form is only opened, never again as
+// they go on or finish, and not for a form that failed to open or was left before any answer. "New Form"
+// after a finished form is a new form: one more, at its first answer. A visitor is not cut off mid-form:
+// the allowance is looked at only on the welcome, before a form is opened, where "spent" shows when
+// nothing is left.
 //
 // The spend is kept here, in the browser, past the page it was spent in. It is not a security measure
 // (the server's guest caps are: server/guestLimits.ts, 40 understanding calls an hour per visitor); it
@@ -69,7 +71,7 @@ export function spentDemos(now = Date.now()): Spent {
   return spent
 }
 
-/** A form was handed to the form screen: the visitor has spent one demo. Never more than they have,
+/** A form was started (its first answer was written): the visitor has spent one demo. Never more than they have,
  *  and the hour starts again from this one. */
 export function noteDemoStarted(now = Date.now()) {
   const spent = spentDemos(now)
@@ -95,7 +97,11 @@ export const demosBackAt = (spent: Spent): number => (spent.demos && spent.at ? 
 export function watchSpent(listener: () => void): () => void {
   listeners.add(listener)
   const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY) listener()
+    // Another tab changed it: this page's copy is out of date, so it is read again from storage.
+    if (e.key === KEY || e.key === null) {
+      memo = undefined
+      listener()
+    }
   }
   if (typeof window !== 'undefined') window.addEventListener('storage', onStorage)
   return () => {

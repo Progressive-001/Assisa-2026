@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-// One demo is one form started. The kiosk's demo (KioskDemo) spends one when a form is handed over to
-// the form screen, and nothing more: finishing or leaving a form costs nothing. A visitor is never cut
-// off in the middle of a form: when nothing is left, the welcome says so before the next one starts.
-// The form screen itself is a stand-in here, with a button to confirm and one to leave. No network.
+// One demo is one form started, counted at the customer's FIRST answer written to the form (the form
+// screen's `onFormStarted`), not when the form is handed over. Opening a form, a form that failed to
+// load, or leaving before any answer spends nothing; finishing costs nothing more. A visitor is never
+// cut off in the middle of a form: when nothing is left, the welcome says so before the next one opens.
+// The form screen itself is a stand-in here, with buttons to answer, confirm and leave. No network.
 import { createElement, type ComponentProps } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,9 +19,12 @@ import KioskDemo from '../../src/ui/screens/KioskDemo'
 vi.mock('../../../form-first/src/pages/TryPage', async () => {
   const { createElement: h } = await import('react')
   return {
-    TryPage: (props: { onConfirmed?: (r: unknown) => void; onExit?: () => void }) =>
-      h('div', { 'data-testid': 'form-screen' }, [
+    TryPage: (props: { onConfirmed?: (r: unknown) => void; onExit?: () => void; onFormStarted?: () => void; onNewForm?: () => void; canFillAnother?: boolean }) =>
+      h('div', { 'data-testid': 'form-screen', 'data-can-fill-another': String(props.canFillAnother) }, [
+        h('button', { key: 'first', onClick: () => props.onFormStarted?.() }, 'write the first answer'),
+        h('button', { key: 'again', onClick: () => props.onNewForm?.() }, 'new form'),
         h('button', { key: 'yes', onClick: () => props.onConfirmed?.({ formId: 'txn-complaint', values: { customerName: 'Amina Bello' }, answers: 4, correctedFieldIds: [], confirmedAt: '2026-12-02T09:30:00.000Z' }) }, 'say yes'),
+        h('button', { key: 'drawn', onClick: () => props.onConfirmed?.({ formId: 'bank', values: { surname: 'Bello' }, answers: 2, correctedFieldIds: [], confirmedAt: '2026-12-02T09:30:00.000Z' }) }, 'say yes to the drawn form'),
         h('button', { key: 'out', onClick: () => props.onExit?.() }, 'leave the form'),
       ]),
   }
@@ -62,10 +66,12 @@ const startAForm = async () => {
 }
 
 describe('one demo is one form started', () => {
-  it('handing a form to the form screen spends one, and the pill says so on the next welcome', async () => {
+  it('opening a form spends nothing: the first answer written does, once', async () => {
     const { container } = open()
     expect(pill(container)).toContain('2free demos')
     await startAForm()
+    expect(spentDemos().demos).toBe(0)
+    await click(screen.getByRole('button', { name: 'write the first answer' }))
     expect(spentDemos().demos).toBe(1)
     expect(demosLeft(spentDemos())).toBe(1)
     // Leaving the form: back at the welcome, with one left, and nothing more spent.
@@ -74,9 +80,18 @@ describe('one demo is one form started', () => {
     expect(pill(container)).toContain('1of 2 left')
   })
 
+  it('leaving a form before any answer (or one that failed to open) spends nothing', async () => {
+    const { container } = open()
+    await startAForm()
+    await click(screen.getByRole('button', { name: 'leave the form' }))
+    expect(spentDemos().demos).toBe(0)
+    expect(pill(container)).toContain('2free demos')
+  })
+
   it('finishing a form (a yes, then Done) spends nothing more', async () => {
     open()
     await startAForm()
+    await click(screen.getByRole('button', { name: 'write the first answer' }))
     expect(spentDemos().demos).toBe(1)
     await click(screen.getByRole('button', { name: 'say yes' }))
     // The ending: Demo complete, with Done.
@@ -86,10 +101,12 @@ describe('one demo is one form started', () => {
     expect(spentDemos().demos).toBe(1)
   })
 
-  it('the second form spends the second, and the visitor is not cut off in the middle of it', async () => {
+  it('the second form spends the second at its first answer, and the visitor is not cut off in the middle of it', async () => {
     noteDemoStarted()
     open()
     await startAForm()
+    expect(spentDemos().demos).toBe(1)
+    await click(screen.getByRole('button', { name: 'write the first answer' }))
     // Nothing is left now, and the form is still on screen, working: no spent screen over it.
     expect(spentDemos().demos).toBe(2)
     expect(demosLeft(spentDemos())).toBe(0)
@@ -101,7 +118,7 @@ describe('one demo is one form started', () => {
     expect(spentDemos().demos).toBe(2)
   })
 
-  it('with nothing left, the welcome says so before a new form starts, and there is nothing to start', async () => {
+  it('with nothing left, the welcome says so before a new form opens, and there is nothing to start', async () => {
     noteDemoStarted()
     noteDemoStarted()
     const { container } = open()
@@ -116,10 +133,47 @@ describe('one demo is one form started', () => {
     noteDemoStarted()
     const { container } = open()
     await startAForm()
+    await click(screen.getByRole('button', { name: 'write the first answer' }))
     await click(screen.getByRole('button', { name: 'say yes' }))
     await click(await screen.findByRole('button', { name: T.kioskDone }))
     expect(container.querySelector('.kd-spent')).not.toBeNull()
     expect(screen.queryByTestId('form-screen')).toBeNull()
     expect(spentDemos().demos).toBe(2)
+  })
+})
+
+describe('a form that made no request (the drawn example) also ends with "Demo complete"', () => {
+  it('shows Demo complete and Give feedback over the form screen, which still says nothing was sent', async () => {
+    open()
+    await startAForm()
+    await click(screen.getByRole('button', { name: 'write the first answer' }))
+    // The stand-in's yes names a form the demo has no request for.
+    await click(screen.getByRole('button', { name: 'say yes to the drawn form' }))
+    expect(await screen.findByText('Demo complete')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Give feedback' })).toBeTruthy()
+    expect(screen.getByTestId('form-screen')).toBeTruthy()
+  })
+
+  it('"New Form" starts a new form: the ending goes, and one more demo is spent at its first answer', async () => {
+    open()
+    await startAForm()
+    await click(screen.getByRole('button', { name: 'write the first answer' }))
+    await click(screen.getByRole('button', { name: 'say yes to the drawn form' }))
+    expect(await screen.findByText('Demo complete')).toBeTruthy()
+    expect(spentDemos().demos).toBe(1)
+    await click(screen.getByRole('button', { name: 'new form' }))
+    expect(screen.queryByText('Demo complete')).toBeNull()
+    expect(spentDemos().demos).toBe(1)
+    await click(screen.getByRole('button', { name: 'write the first answer' }))
+    expect(spentDemos().demos).toBe(2)
+  })
+
+  it('with no demo left, the form screen is told another cannot be started', async () => {
+    noteDemoStarted()
+    open()
+    await startAForm()
+    expect(screen.getByTestId('form-screen').getAttribute('data-can-fill-another')).toBe('true')
+    await click(screen.getByRole('button', { name: 'write the first answer' }))
+    expect(screen.getByTestId('form-screen').getAttribute('data-can-fill-another')).toBe('false')
   })
 })

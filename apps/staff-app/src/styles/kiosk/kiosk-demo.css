@@ -1399,3 +1399,29 @@ a.kb-tool {
   font-size: 20px;
   font-weight: 600;
 }
+
+/* The end of a form that made no request (the drawn example): the same "Demo complete" and feedback, over the form screen */
+.kd-ended {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 96px;
+  z-index: 35;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 16px;
+  pointer-events: none;
+}
+.kd-ended > * {
+  pointer-events: auto;
+}
+.kd-ended .kd-complete {
+  margin-left: 0;
+}
+.kd-ended .kd-thanked {
+  min-height: 34px;
+  font-size: 15px;
+}

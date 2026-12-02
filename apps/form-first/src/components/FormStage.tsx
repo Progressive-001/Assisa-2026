@@ -1,7 +1,7 @@
 import { lazy, Suspense, useRef } from 'react';
 import { motion } from 'motion/react';
-import type { CameraTarget, PageLayout } from '../lib/camera';
-import { AREA_INK, TEXT_INK, fitInk } from '../lib/ink';
+import { STAGE_BOTTOM_CLEAR, type CameraTarget, type PageLayout } from '../lib/camera';
+import { AREA_INK, TEXT_INK, fitInk, realFontMeasure } from '../lib/ink';
 import { isGovIdBox, maskedDigits } from '../lib/privateBox';
 import type { FormDefinition, FormField, FormValues } from '../types/form';
 import { BankFormPage } from './BankFormPage';
@@ -27,6 +27,9 @@ interface FormStageProps {
   onlyPage?: number | null;
   /** Room kept above the page when it scrolls (the caption, and the page controls when shown). */
   topInset?: number;
+  /** Room kept below the page when it scrolls: the controls' height (the Yes and Change stack is about
+   *  134 px), so the foot of the page can be scrolled fully into view above them. */
+  bottomInset?: number;
   isManualScroll?: boolean;
   onManualScroll?: (deltaX: number, deltaY: number) => void;
   onFieldTap: (field: FormField) => void;
@@ -145,6 +148,7 @@ export function FormStage({
   reducedMotion,
   onlyPage = null,
   topInset = 76,
+  bottomInset = STAGE_BOTTOM_CLEAR,
   isManualScroll = false,
   onManualScroll,
   onFieldTap,
@@ -301,7 +305,7 @@ export function FormStage({
                   )}
 
                   {field.type === 'text' && typeof rawVal === 'string' && rawVal.length > 0 && (() => {
-                    const ink = fitInk(rawVal, field.w, field.h, TEXT_INK);
+                    const ink = fitInk(rawVal, field.w, field.h, TEXT_INK, realFontMeasure());
                     return (
                       <div
                         key={animNonce}
@@ -313,6 +317,9 @@ export function FormStage({
                           fontSize: ink.fontSize,
                           lineHeight: ink.wrap ? TEXT_INK.lineHeight : 1,
                           whiteSpace: ink.wrap ? 'normal' : 'nowrap',
+                          // One long word (an email) breaks at the box's edge instead of running past it.
+                          overflowWrap: 'anywhere',
+                          wordBreak: 'break-word',
                         }}
                       >
                         {rawVal}
@@ -321,7 +328,7 @@ export function FormStage({
                   })()}
 
                   {field.type === 'textarea' && typeof rawVal === 'string' && rawVal.length > 0 && (() => {
-                    const ink = fitInk(rawVal, field.w, field.h, AREA_INK);
+                    const ink = fitInk(rawVal, field.w, field.h, AREA_INK, realFontMeasure());
                     return (
                       <div
                         key={animNonce}
@@ -329,7 +336,7 @@ export function FormStage({
                         className={`font-hand pointer-events-none relative z-20 h-full w-full overflow-hidden px-2 py-1 text-[#1F3FB0] ${
                           !reducedMotion && animNonce > 0 ? 'animate-handwrite' : ''
                         }`}
-                        style={{ fontSize: ink.fontSize, lineHeight: AREA_INK.lineHeight }}
+                        style={{ fontSize: ink.fontSize, lineHeight: AREA_INK.lineHeight, overflowWrap: 'anywhere', wordBreak: 'break-word' }}
                       >
                         {rawVal}
                       </div>
@@ -396,7 +403,9 @@ export function FormStage({
           className="relative mx-auto"
           style={{
             width: layout.worldWidth * camera.scale,
-            height: layout.worldHeight * camera.scale + 220,
+            // The room above (the caption and page controls), the page, and the room below (the controls).
+            height: topInset + layout.worldHeight * camera.scale + bottomInset,
+            boxSizing: 'border-box',
             paddingTop: topInset,
           }}
         >

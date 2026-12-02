@@ -6,11 +6,12 @@ import { checkFormFirstAnswer } from '../../features/guest/formFirstGuard'
 import { understandFor } from '../../features/guest/formFirstUnderstand'
 import { formFilled, workflowFor } from '../../features/guest/formFirstWorkflow'
 import { exitUrl } from '../../features/guest/site'
-import { demosLeft, noteDemoStarted, spentDemos } from '../../features/guest/spent'
+import { demosLeft, noteDemoStarted, spentDemos, watchSpent } from '../../features/guest/spent'
 import type { DemoFacts } from '../../features/guest/feedback'
 import type { Language } from '../../features/language/lines'
 import { bankPrivacyMode } from '../../features/privacy/bankMode'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
+import DemoEndedNote from '../molecules/DemoEndedNote'
 import DemoFormEnd from './DemoFormEnd'
 import DemoOnboarding from './DemoOnboarding'
 import KioskB from './KioskB'
@@ -32,6 +33,11 @@ export default function KioskDemo() {
     void loadFormFirstScreen().catch(() => undefined)
   }, [])
 
+  // Redraw when the allowance changes (a demo spent at the first answer, or in another tab): whether
+  // "New Form" can start another depends on it.
+  const [, setSpentSeen] = useState(0)
+  useEffect(() => watchSpent(() => setSpentSeen((n) => n + 1)), [])
+
   const [visit, setVisit] = useState(0)
   const [stage, setStage] = useState<'kiosk' | 'onboarding' | 'thanks'>('kiosk')
   const [played, setPlayed] = useState<string>()
@@ -49,7 +55,7 @@ export default function KioskDemo() {
   // handed over: the only things the feedback carries besides counts. Never a word they said.
   const situation = useRef('')
   const startedAt = useRef(0)
-  // One form handed over is one demo spent, once (a second tap on the same tile spends nothing).
+  // A second tap on the same tile opens nothing more. (The demo itself is spent at the first answer.)
   const handedOver = useRef(false)
   // What the form screen asks the kiosk to read, for the form the visitor chose.
   // (The drawn bank form is not one the kiosk holds: it keeps the screen's own way of answering.)
@@ -57,6 +63,12 @@ export default function KioskDemo() {
     const held = workflowFor(formId)
     return held ? understandFor(held) : undefined
   }, [formId])
+
+  // One demo is one form started: the form screen says so at the customer's first answer written to the
+  // form, once for each form. A form that failed to open, or was left before any answer, spends nothing.
+  const formStarted = useCallback(() => noteDemoStarted(), [])
+  // "New Form" after a finished form (the drawn example, which made no request): a fresh form, no ending.
+  const newForm = useCallback(() => setEnded(undefined), [])
 
   const next = useCallback(() => {
     setVisit((n) => n + 1)
@@ -101,38 +113,45 @@ export default function KioskDemo() {
   }
   if (formId) {
     return (
-      <Suspense fallback={
-        <div
-          role="status"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 100,
-            display: 'grid',
-            placeItems: 'center',
-            background: '#08090a',
-            color: '#ffffff',
-            font: '500 16px/1.5 "IBM Plex Sans", system-ui, sans-serif',
-          }}
-        >
-          Opening your form…
-        </div>
-      }>
-        <FormFirstScreen
-          key={formId}
-          formId={formId}
-          initialForm={initialForm}
-          initialLanguage={formLanguage}
-          guard={checkFormFirstAnswer}
-          understand={understand}
-          onConfirmed={confirmed}
-          voiceOn={sound}
-          onVoiceOnChange={(on) => setVoiceSettings({ sound: on })}
-          privacyMode={bankPrivacyMode()}
-          confirmedLine={ended && !ended.id ? closingFor(undefined, ended.language).line : undefined}
-          onExit={returnToWelcome}
-        />
-      </Suspense>
+      <>
+        <Suspense fallback={
+          <div
+            role="status"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 100,
+              display: 'grid',
+              placeItems: 'center',
+              background: '#08090a',
+              color: '#ffffff',
+              font: '500 16px/1.5 "IBM Plex Sans", system-ui, sans-serif',
+            }}
+          >
+            Opening your form…
+          </div>
+        }>
+          <FormFirstScreen
+            key={formId}
+            formId={formId}
+            initialForm={initialForm}
+            initialLanguage={formLanguage}
+            guard={checkFormFirstAnswer}
+            understand={understand}
+            onConfirmed={confirmed}
+            onFormStarted={formStarted}
+            onNewForm={newForm}
+            canFillAnother={demosLeft(spentDemos()) > 0}
+            voiceOn={sound}
+            onVoiceOnChange={(on) => setVoiceSettings({ sound: on })}
+            privacyMode={bankPrivacyMode()}
+            confirmedLine={ended && !ended.id ? closingFor(undefined, ended.language).line : undefined}
+            onExit={returnToWelcome}
+          />
+        </Suspense>
+        {/* A form that made no request ends here too: "Demo complete", and the feedback. */}
+        {ended && !ended.id && <DemoEndedNote facts={ended.facts} lang={ended.language} />}
+      </>
     )
   }
   return (
@@ -147,13 +166,11 @@ export default function KioskDemo() {
       onNext={next}
       onLeave={() => window.location.assign(exitUrl())}
       onOpenForm={(selectedFormId, handedForm, language, named) => {
-        // One demo is one form started: it is spent here, as the form is handed to the form screen, and
-        // never again (finishing or leaving costs nothing more). If none is left (another tab spent the
-        // last), no form starts: the welcome shows it, which is before a form, never in the middle of one.
+        // Nothing is spent here: a demo is spent at the first answer. If none is left (another tab spent
+        // the last), no form opens: the welcome shows it, which is before a form, never in the middle of one.
         if (handedOver.current) return
         if (demosLeft(spentDemos()) === 0) return returnToWelcome()
         handedOver.current = true
-        noteDemoStarted()
         situation.current = named ?? ''
         startedAt.current = Date.now()
         // The complaint is handed over as its own drawn form (with the chosen situation's details); a

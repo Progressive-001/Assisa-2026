@@ -8,6 +8,8 @@ export const PAGE_GAP_DESKTOP = 24;
 export const REVIEW_MAX_WIDTH = 900;
 /** Space kept clear at the top of the screen for the caption and the page controls while reviewing. */
 export const REVIEW_TOP_CLEAR = 116;
+/** Space kept clear at the foot of a page that scrolls: the Yes and Change stack is about 134 px tall. */
+export const STAGE_BOTTOM_CLEAR = 150;
 
 export interface PageLayout {
   isDesktop: boolean;
@@ -178,6 +180,9 @@ export function computeCameraTarget(params: {
   readablePage?: boolean;
   /** The page controls sit under the caption, so the whole-form view leaves room for them. */
   reviewBar?: boolean;
+  /** Drawn inside a smaller stage (the landing film): the follow keeps its framing from before the
+   *  full-screen form's page-bounded follow, so the film looks exactly as it did. */
+  embedded?: boolean;
 }): CameraTarget {
   const {
     form,
@@ -191,6 +196,7 @@ export function computeCameraTarget(params: {
     fitWholeForm = false,
     readablePage = false,
     reviewBar = false,
+    embedded = false,
   } = params;
 
   const { isDesktop, worldWidth, worldHeight, minScale, maxScale } = layout;
@@ -288,10 +294,11 @@ export function computeCameraTarget(params: {
   const rawZoom = (0.78 * refWidth) / widestFrameInStep;
   const geom = resolveFieldGeometry(activeField);
   const FOLLOW_MARGIN = 16;
-  const activePageW = form.pdfData?.pageDimensions[geom.page]?.width ?? form.pageWidth;
+  const activePageW = embedded ? form.pageWidth : form.pdfData?.pageDimensions[geom.page]?.width ?? form.pageWidth;
   // On a laptop the page being written on is never wider than the screen: it stays whole in view.
+  // (Not in the embedded film: it keeps the zoom it always had.)
   const fitPageScale = (viewportWidth - 2 * FOLLOW_MARGIN) / activePageW;
-  const topScale = isDesktop ? Math.max(minScale, Math.min(maxScale, fitPageScale)) : maxScale;
+  const topScale = isDesktop && !embedded ? Math.max(minScale, Math.min(maxScale, fitPageScale)) : maxScale;
   const scale = clamp(rawZoom, minScale, topScale);
 
   const frameCenterWorld = pageToWorld(
@@ -315,7 +322,7 @@ export function computeCameraTarget(params: {
   const scaledWorldW = worldWidth * scale;
   if (scaledWorldW <= viewportWidth - 32) {
     translateX = (viewportWidth - scaledWorldW) / 2;
-  } else if (isDesktop) {
+  } else if (isDesktop && !embedded) {
     // The active page, whole: its left edge no further left than the margin, its right edge no
     // further right than the screen's. (The field is centred only as far as that allows.)
     const pageLeft = (layout.pageOffsets[geom.page]?.x ?? 0) * scale;

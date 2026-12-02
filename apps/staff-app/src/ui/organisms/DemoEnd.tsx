@@ -113,8 +113,9 @@ export function DemoComplete({ finished, caseFile, details, messages, taken, pla
   )
 }
 
-/** Feedback on its own, from the end bar: a small pop-up with the questions. */
-export function FeedbackDialog({ children, sent, onClose }: { children: ReactNode; sent: boolean; onClose: () => void }) {
+/** Feedback on its own: a small pop-up with the questions. Opened from the end bar, or by itself a moment
+ *  after the ending (then `lead` says why it matters, and `skipLabel` gives a clear way to close it). */
+export function FeedbackDialog({ children, sent, onClose, lead, skipLabel }: { children: ReactNode; sent: boolean; onClose: () => void; lead?: string; skipLabel?: string }) {
   useScrollLock()
   const closeRef = useRef<HTMLButtonElement>(null)
   useEffect(() => closeRef.current?.focus({ preventScroll: true }), [])
@@ -136,8 +137,10 @@ export function FeedbackDialog({ children, sent, onClose }: { children: ReactNod
           </div>
         ) : (
           <>
+            {lead && <p className="fb-lead">{lead}</p>}
             <h2>How was Assisa for you?</h2>
             {children}
+            {skipLabel && <button type="button" className="secondary fb-skip" onClick={onClose}>{skipLabel}</button>}
           </>
         )}
       </div>

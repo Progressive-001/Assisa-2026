@@ -1,8 +1,7 @@
 // Batch C1, the pure parts: the digits of a masked box worked out by selection, the box the typing box
-// is for (also while Assisa writes), and where the cursor's tag goes.
+// is for (also while Assisa writes), (where the cursor's tag goes is in cursorTag.test.ts).
 import { describe, expect, it } from 'vitest';
 import { createInitialChoreographyState, inputBoxOf, submitCustomerInput } from '../choreography';
-import { cursorTagPlacement } from '../cursorTag';
 import { removeDigits, spliceDigits } from '../privateBox';
 import { practiceForm, stepIndex } from './practiceForm';
 
@@ -52,18 +51,5 @@ describe('the box the typing box is for', () => {
     const writingBvn = submitCustomerInput(at('bvn'), practiceForm, '22481905317');
     expect(writingBvn.phase).toBe('performing');
     expect(inputBoxOf(writingBvn, practiceForm)?.id).not.toBe('bvn');
-  });
-});
-
-describe('the Assisa tag stays off the form’s words', () => {
-  it('a tick box: to the left of the pointer, where no option text is', () => {
-    expect(cursorTagPlacement({ x: 600, y: 400 }, true)).toBe('left');
-  });
-  it('any other box: above the pointer', () => {
-    expect(cursorTagPlacement({ x: 300, y: 400 }, false)).toBe('above');
-  });
-  it('near the top of the screen it goes below, and a tick near the left edge goes above', () => {
-    expect(cursorTagPlacement({ x: 300, y: 60 }, false)).toBe('below');
-    expect(cursorTagPlacement({ x: 80, y: 400 }, true)).toBe('above');
   });
 });

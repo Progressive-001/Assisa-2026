@@ -182,3 +182,95 @@ describe('reading the form back', () => {
     expect(mode()).toBe('scrollable');
   });
 });
+
+describe('the read-back keeps its place', () => {
+  const ADDRESS_ON_PAGE_2 = { ...TWO_PAGES, fields: TWO_PAGES.fields.map((f) => ({ ...f, page: f.id === 'address' ? 1 : f.page })) };
+
+  it('opens on page 1, with the whole-form view off', async () => {
+    const user = typist();
+    await toReadback(user, { initialForm: ADDRESS_ON_PAGE_2 });
+    expect(place()).toBe('Page 1 of 2');
+    expect(screen.getByLabelText('Whole form').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('after a Change, comes back on the page of the box that was changed', async () => {
+    const user = typist();
+    await toReadback(user, { initialForm: ADDRESS_ON_PAGE_2 });
+    await user.click(screen.getByLabelText('Next page'));
+    expect(place()).toBe('Page 2 of 2');
+    await user.click(screen.getByTestId('readback-change-btn'));
+    await user.click(screen.getByLabelText(/^Edit Home address/));
+    await wait(500);
+    await answer(user, '14 Broad Street');
+    expect(screen.getByTestId('readback-yes-btn')).toBeTruthy();
+    expect(place()).toBe('Page 2 of 2');
+    expect(pagesDrawn()).toEqual(['2']);
+  });
+
+  it('in the tab order, the page controls and Yes/Change come before the boxes', async () => {
+    const user = typist();
+    await toReadback(user);
+    const pager = screen.getByTestId('review-pager');
+    const yes = screen.getByTestId('readback-yes-btn');
+    const change = screen.getByTestId('readback-change-btn');
+    const box = document.querySelector('[data-field-id] button') as HTMLElement;
+    expect(box).toBeTruthy();
+    const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(pager, yes)).toBe(true);
+    expect(follows(yes, change)).toBe(true);
+    expect(follows(change, box)).toBe(true);
+  });
+
+  it('the controls speak Pidgin when the customer uses it', async () => {
+    const user = typist();
+    await toReadback(user, { initialLanguage: 'pcm' });
+    expect(place()).toBe('Page 1 for 2');
+    expect(screen.getByLabelText('Next page')).toBeTruthy();
+    expect(screen.getByLabelText('Page wey dey back')).toBeTruthy();
+    expect(screen.getByLabelText('Di whole form')).toBeTruthy();
+  });
+});
+
+describe('a form started is told once, at its first answer', () => {
+  it('nothing before an answer is written; one call after; none more as it goes on', async () => {
+    const started = vi.fn();
+    const user = typist();
+    open({ onFormStarted: started });
+    await wait(100);
+    expect(started).not.toHaveBeenCalled();
+    // A skipped box writes nothing: it is not an answer.
+    await answer(user, 'skip');
+    expect(started).not.toHaveBeenCalled();
+    await answer(user, '5 june 1990');
+    expect(started).toHaveBeenCalledTimes(1);
+    await answer(user, '6 june 1990');
+    await wait(500);
+    expect(started).toHaveBeenCalledTimes(1);
+  });
+
+  it('"New Form" after a finished form is a new form: it is told again at its first answer', async () => {
+    const started = vi.fn();
+    const user = typist();
+    await toReadback(user, { initialForm: PRACTICE_WIRE, onFormStarted: started, onConfirmed: () => undefined });
+    expect(started).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByTestId('readback-yes-btn'));
+    await wait(500);
+    await user.click(screen.getByLabelText('Fill another form'));
+    await wait(200);
+    expect(started).toHaveBeenCalledTimes(1);
+    await answer(user, '5 june 1990');
+    expect(started).toHaveBeenCalledTimes(2);
+  });
+
+  it('with no demo left to give, the button after a finished form says Done and leaves', async () => {
+    const onExit = vi.fn();
+    const user = typist();
+    await toReadback(user, { initialForm: PRACTICE_WIRE, onConfirmed: () => undefined, canFillAnother: false, onExit });
+    await user.click(screen.getByTestId('readback-yes-btn'));
+    await wait(500);
+    expect(screen.queryByLabelText('Fill another form')).toBeNull();
+    await user.click(screen.getByLabelText('Done', { selector: 'button' }));
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+});
+
