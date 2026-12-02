@@ -41,6 +41,8 @@ vi.mock('../../../../staff-app/src/features/voice/stt/cloudStt', () => ({
   },
 }));
 vi.mock('../../../../staff-app/src/features/guest/guest', () => ({ setGuest: () => {} }));
+// The public demo's visitor: Bank Privacy Mode is never on.
+vi.mock('../../../../staff-app/src/features/privacy/bankMode', () => ({ mustStayOnDevice: () => false }));
 
 import { startVoiceCapture as start, type SpeechRecognitionHandle } from '../voiceEngine';
 

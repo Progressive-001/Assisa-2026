@@ -11,6 +11,7 @@ import { demosLeft, noteDemoStarted, spentDemos, watchSpent } from '../../featur
 import type { DemoFacts } from '../../features/guest/feedback'
 import type { Language } from '../../features/language/lines'
 import { bankPrivacyMode } from '../../features/privacy/bankMode'
+import { useListenMode } from '../../features/privacy/useListenMode'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import DemoEndedNote from '../molecules/DemoEndedNote'
 import DemoFormEnd from './DemoFormEnd'
@@ -49,6 +50,8 @@ export default function KioskDemo() {
   const { startKiosk, wipe, requests } = useStore()
   // One choice rules both: the kiosk's voice setting and the switch on the form screen.
   const { sound } = useVoiceSettings()
+  // Where listening happens (a guest: the cloud; a signed-in tablet: this tablet unless the server says it is not in Bank Privacy Mode).
+  const listen = useListenMode()
   // The form was confirmed: the request the staff side shows (its id), or nothing if none could be made;
   // and the language the visitor was using when they said yes.
   const [ended, setEnded] = useState<{ id?: string; language: Language; facts: DemoFacts }>()
@@ -150,7 +153,7 @@ export default function KioskDemo() {
             voiceOn={sound}
             onVoiceOnChange={(on) => setVoiceSettings({ sound: on })}
             privacyMode={bankPrivacyMode()}
-            listen={bankPrivacyMode() ? 'on-device' : 'cloud'}
+            listen={listen}
             handsFree
             confirmedLine={ended && !ended.id ? closingFor(undefined, ended.language).line : undefined}
             onExit={returnToWelcome}

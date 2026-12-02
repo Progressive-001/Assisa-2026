@@ -6,6 +6,8 @@ import { signInWithPassword } from '../../features/staff/staffApi'
 import { setVoiceSettings } from '../../features/voice/settings'
 import { useVoicePreload } from '../../features/voice/useVoice'
 import KioskB from './KioskB'
+import { openedFormFor, type OpenedForm } from '../../features/kiosk/openedForm'
+import KioskFormFirst from './KioskFormFirst'
 import LoginScreen from './LoginScreen'
 import { useDialogFocus } from '../../lib/dialogFocus'
 import { useScrollLock } from '../../lib/smoothScroll'
@@ -29,6 +31,9 @@ export default function KioskScreen() {
   // "Cleared" in their language. The sound is on again for them, whatever the last one chose.
   const [customer, setCustomer] = useState(0)
   const [cleared, setCleared] = useState<Language>()
+  // The form the customer picked, on the form screen (it is mounted here, in the kiosk's own tree, so that listening
+  // follows Bank Privacy Mode). None: the kiosk's own screens.
+  const [opened, setOpened] = useState<OpenedForm>()
   const next = useCallback((last: Language) => {
     setCustomer((n) => n + 1)
     setCleared(last)
@@ -41,9 +46,21 @@ export default function KioskScreen() {
   }, [cleared, customer])
   if (!session) return <LoginScreen />
   if (!started) return <KioskSetup onStart={() => setStarted(true)} />
+  if (opened) {
+    return (
+      <KioskFormFirst
+        key={customer}
+        opened={opened}
+        onDone={(language) => {
+          setOpened(undefined)
+          next(language)
+        }}
+      />
+    )
+  }
   return (
     <>
-      <KioskB key={customer} onLeave={() => setStarted(false)} onNext={next} />
+      <KioskB key={customer} onLeave={() => setStarted(false)} onNext={next} onOpenForm={(formId, handed, language) => setOpened(openedFormFor(formId, handed, language ?? 'en'))} />
       {cleared && <p className="kiosk-toast kiosk-cleared" role="status">{linesFor(cleared).kioskCleared}</p>}
     </>
   )

@@ -1,7 +1,7 @@
 // The pure parts of the listening measurement script (scripts/listening-measure.mjs): word error rate,
 // reading a WAV, the transcripts file, the averages. No model runs here and nothing is read from disk.
 import { describe, expect, it } from 'vitest'
-import { averages, parseWav, readEntry, toRate, wordErrorRate, words } from '../../scripts/listening-measure.mjs'
+import { averages, nameWords, namesHeard, normalise, parseArgs, parseWav, readEntry, toRate, wordErrorRate, wordErrors, words } from '../../scripts/listening-measure.mjs'
 
 describe('word error rate', () => {
   it('is 0 for the same words, whatever the case and punctuation', () => {
@@ -106,6 +106,112 @@ describe('the transcripts file and the averages', () => {
     expect(a.en.files).toBe(2)
     expect(a.en.wer).toBeCloseTo(0.2)
     expect(a.en.seconds).toBeCloseTo(2)
-    expect(a.pcm).toEqual({ files: 1, wer: 0.6, seconds: 2 })
+    expect(a.pcm).toMatchObject({ files: 1, wer: 0.6, seconds: 2 })
+  })
+})
+
+describe('how a number is written is not a word that was not heard', () => {
+  it('number words become digits', () => {
+    expect(normalise('twenty thousand naira')).toBe('20000 naira')
+    expect(normalise('two hundred and fifty')).toBe('250')
+    expect(normalise('one hundred and five thousand')).toBe('105000')
+    expect(normalise('twenty eight')).toBe('28')
+    expect(normalise('fifteen')).toBe('15')
+    expect(normalise('five million')).toBe('5000000')
+  })
+
+  it('a number read out digit by digit is one number', () => {
+    expect(normalise('zero eight zero three four one two eight eight nine one')).toBe('08034128891')
+    expect(normalise('oh eight oh three four one two eight eight nine one')).toBe('08034128891')
+    // Fewer than three single digits are words, not a number read out.
+    expect(normalise('one of them')).toBe('1 of them')
+  })
+
+  it('ordinals and written forms agree with the digits', () => {
+    expect(normalise('the twenty eighth')).toBe('the 28')
+    expect(normalise('the 28th')).toBe('the 28')
+    expect(normalise('on the first of June')).toBe('on the 1 of june')
+    expect(normalise('20,000 naira')).toBe('20000 naira')
+    expect(normalise('1,250,000')).toBe('1250000')
+  })
+
+  it('a long number written in groups is one number; separate numbers are not joined', () => {
+    expect(normalise('0803 412 8891')).toBe('08034128891')
+    expect(normalise('0803-412-8891')).toBe('08034128891')
+    expect(normalise('28 11 2026')).toBe('28 11 2026')
+    expect(normalise('two hundred and fifty twenty twenty six')).toBe('250 20 26')
+  })
+
+  it('lower case, no punctuation, and no [BLANK_AUDIO]-style tags', () => {
+    expect(normalise('[BLANK_AUDIO] Hello, World! (music)')).toBe('hello world')
+    expect(normalise(' [ Silence ] ')).toBe('')
+  })
+
+  it('so the same thing said or written either way scores as perfect', () => {
+    expect(wordErrorRate('I lost twenty thousand naira on the twenty eighth', 'I lost 20,000 naira on the 28th.')).toBe(0)
+    expect(wordErrorRate('my number is zero eight zero three four one two eight eight nine one', 'My number is 08034128891')).toBe(0)
+    expect(wordErrorRate('twenty thousand', 'twenty thousand [BLANK_AUDIO]')).toBe(0)
+    // A real error is still one.
+    expect(wordErrorRate('twenty thousand naira', '30,000 naira')).toBeCloseTo(1 / 2)
+  })
+})
+
+describe('error counts and the pooled rate', () => {
+  it('counts errors and words said', () => {
+    expect(wordErrors('i want to open an account', 'i want to open account')).toEqual({ errors: 1, words: 6 })
+    expect(wordErrors('', 'you')).toEqual({ errors: 1, words: 0 })
+  })
+
+  it('pools all the errors over all the words, per language, so a long answer counts for more than a short one', () => {
+    const rows = [
+      { language: 'en', wer: 1, errors: 1, words: 1, seconds: 2, names: 0, namesHeard: 0 },
+      { language: 'en', wer: 0, errors: 0, words: 9, seconds: 4, names: 0, namesHeard: 0 },
+      { language: 'pcm', wer: 0.5, errors: 5, words: 10, seconds: 6, names: 0, namesHeard: 0 },
+    ]
+    const a = averages(rows)
+    // The plain mean of the two English files would be 0.5; pooled it is 1 error in 10 words.
+    expect(a.en.pooledWer).toBeCloseTo(0.1)
+    expect(a.en.wer).toBeCloseTo(0.5)
+    expect(a.en.words).toBe(10)
+    expect(a.pcm.pooledWer).toBeCloseTo(0.5)
+  })
+})
+
+describe('the names line', () => {
+  it('finds the capitalised names, not the word that only starts a sentence', () => {
+    expect(nameWords('My name is Adaeze Okonkwo. Please call Tunde. Ngozi is here')).toEqual(['adaeze', 'okonkwo', 'tunde', 'ngozi'])
+    expect(nameWords("I'm Musa Bello from Ikeja")).toEqual(['musa', 'bello', 'ikeja'])
+    expect(nameWords('i lost my money')).toEqual([])
+  })
+
+  it('says whether each name was heard exactly', () => {
+    expect(namesHeard('My name is Adaeze Okonkwo', 'my name is adaeze okonko')).toEqual({ names: 2, heard: 1, missed: ['okonkwo'] })
+    expect(namesHeard('Musa Bello', 'Musa Bello.')).toEqual({ names: 2, heard: 2, missed: [] })
+  })
+
+  it('is added up per language beside the word error rate', () => {
+    const a = averages([
+      { language: 'en', wer: 0, errors: 0, words: 4, seconds: 1, names: 2, namesHeard: 1 },
+      { language: 'en', wer: 0, errors: 0, words: 4, seconds: 1, names: 1, namesHeard: 1 },
+    ])
+    expect(a.en.names).toBe(3)
+    expect(a.en.namesHeard).toBe(2)
+  })
+})
+
+describe('the options', () => {
+  it('take a folder, a device and a model', () => {
+    expect(parseArgs(['clips'])).toEqual({ folder: 'clips', device: 'cpu', model: undefined })
+    expect(parseArgs(['clips', '--device', 'webgpu', '--model', 'Xenova/whisper-small.en'])).toEqual({ folder: 'clips', device: 'webgpu', model: 'Xenova/whisper-small.en' })
+    expect(parseArgs(['--model=Xenova/whisper-tiny.en', 'clips', '--device=cpu'])).toEqual({ folder: 'clips', device: 'cpu', model: 'Xenova/whisper-tiny.en' })
+  })
+
+  it('say plainly when something is wrong', () => {
+    expect(() => parseArgs(['clips', '--device'])).toThrow('--device needs a value')
+    expect(() => parseArgs(['clips', '--speed', 'fast'])).toThrow('Unknown option --speed')
+    expect(() => parseArgs(['a', 'b'])).toThrow('Only one folder')
+    expect(() => parseArgs(['clips', '--model', '../elsewhere'])).toThrow('folder name under public/models')
+    expect(() => parseArgs(['clips', '--model', 'C:/models/x'])).toThrow('folder name under public/models')
+    expect(() => parseArgs(['clips', '--model', 'https://example.com/x'])).toThrow('folder name under public/models')
   })
 })

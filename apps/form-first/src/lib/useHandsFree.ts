@@ -356,7 +356,7 @@ export function useHandsFree<Ctx>(options: HandsFreeOptions<Ctx>) {
   const reset = useCallback(() => {
     heard.current = 0;
     misses.current = 0;
-    setPause((p) => (p === 'cap' || p === 'silence' ? null : p));
+    setPause((p) => (p === 'cap' || p === 'silence' || p === 'device' ? null : p));
   }, []);
 
   /** The customer is leaving: close the capture, throw away what it heard, stop every track. */

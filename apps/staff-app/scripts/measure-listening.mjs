@@ -2,7 +2,11 @@
 // files and the same settings as the tablet (src/features/voice/stt/listening-model.json), run here.
 // It is never part of the build and is not shipped to visitors.
 //
-//   npm run listen:measure -- <folder>
+//   npm run listen:measure -- <folder> [--device cpu|webgpu] [--model <folder under public/models>]
+//
+// --device is where the model runs here (default cpu; webgpu or others only where onnxruntime-node has them),
+// --model is a model folder under public/models to compare with the pinned one (for example
+// Xenova/whisper-small.en), run with the same settings.
 //
 // The folder holds WAV files and a transcripts.json that says what each one says:
 //
@@ -10,8 +14,10 @@
 //     "tunde-complaint.wav": { "text": "i no get my money back", "language": "pcm" } }
 //
 // A text on its own is English. { "text": ..., "language": "en" | "pcm" } names the language. For each file
-// it prints what was said, what was heard, the word error rate (0 is perfect) and the seconds it took, then
-// the averages per language.
+// it prints what was said, what was heard, the word error rate (0 is perfect) and the seconds it took, then,
+// per language, the word error rate pooled over all the words (all the errors over all the words said) and a
+// separate line for the names (each capitalised name said, and whether it was heard exactly). Numbers are
+// compared as numbers, however they are written: "twenty thousand", "20,000" and "20000" are the same.
 //
 // NO NETWORK. It reads the model from public/models only (put there by `npm run listen:model`, which you
 // run yourself), turns off every remote option of the model library, and makes any attempt to reach the
@@ -25,7 +31,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { averages, parseWav, readEntry, toRate, wordErrorRate } from './listening-measure.mjs'
+import { averages, namesHeard, parseArgs, parseWav, readEntry, toRate, wordErrors } from './listening-measure.mjs'
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PINS = JSON.parse(readFileSync(join(APP, 'src', 'features', 'voice', 'stt', 'listening-model.json'), 'utf8'))
@@ -36,20 +42,31 @@ const stop = (message) => {
   process.exit(1)
 }
 
-const folder = process.argv[2]
-if (!folder) stop('Give the folder of WAV files: npm run listen:measure -- <folder>\nIt holds the .wav files and a transcripts.json.')
+let options
+try {
+  options = parseArgs(process.argv.slice(2))
+} catch (error) {
+  stop(error.message)
+}
+const { folder, device, model: modelFolder } = options
+if (!folder) stop('Give the folder of WAV files: npm run listen:measure -- <folder> [--device cpu] [--model <folder under public/models>]\nIt holds the .wav files and a transcripts.json.')
 const dir = resolve(folder)
 if (!existsSync(dir) || !statSync(dir).isDirectory()) stop(`"${dir}" is not a folder.`)
 if (!existsSync(join(dir, 'transcripts.json'))) stop(`There is no transcripts.json in "${dir}". It says what each WAV file says.`)
 
 // The model, in public/models: every pinned file must be there with its pinned size.
-const missing = PINS.files.filter((f) => {
-  const file = join(MODELS, PINS.model, f.path)
-  return !existsSync(file) || statSync(file).size !== f.size
-})
+const MODEL = modelFolder ?? PINS.model
+// The pinned model: every pinned file, with its pinned size. Another model (--model): the folder must hold the
+// files the library needs (its config, its tokenizer and an onnx folder), which is all that can be checked.
+const missing = modelFolder
+  ? ['config.json', 'tokenizer.json', 'onnx'].filter((f) => !existsSync(join(MODELS, MODEL, f))).map((path) => ({ path }))
+  : PINS.files.filter((f) => {
+      const file = join(MODELS, MODEL, f.path)
+      return !existsSync(file) || statSync(file).size !== f.size
+    })
 if (missing.length) {
   stop(
-    `The listening model is not in ${MODELS} (missing or the wrong size: ${missing.map((f) => f.path).join(', ')}).\n` +
+    `The listening model ${MODEL} is not in ${MODELS} (missing or the wrong size: ${missing.map((f) => f.path).join(', ')}).\n` +
       'This script never downloads anything. Put the model there yourself with `npm run listen:model`, then run this again.'
   )
 }
@@ -85,15 +102,15 @@ env.useFSCache = false
 let asr
 try {
   // The same files as the browser's processor path: the small, quantized form (RUN.dtype).
-  asr = await pipeline(PINS.run.task, PINS.model, { dtype: PINS.run.dtype, device: 'cpu' })
+  asr = await pipeline(PINS.run.task, MODEL, { dtype: PINS.run.dtype, device })
 } catch (error) {
   stop(
-    `The model could not be run in node on this computer (${error.message}).\n` +
+    `The model could not be run in node on this computer on ${device} (${error.message}).\n` +
       'No results are shown: they would not be real. Measure it in the browser instead.'
   )
 }
 
-console.log(`Model: ${PINS.model} (${PINS.run.dtype}), from ${MODELS}. No network.\n`)
+console.log(`Model: ${MODEL} (${PINS.run.dtype}) on ${device}, from ${MODELS}. No network.\n`)
 const rows = []
 for (const name of names) {
   const { text, language } = readEntry(name, transcripts[name])
@@ -109,15 +126,20 @@ for (const name of names) {
   } catch (error) {
     stop(`${name} could not be heard: ${error.message}`)
   }
-  const wer = wordErrorRate(text, heard)
-  rows.push({ name, language, wer, seconds })
+  const { errors, words: said } = wordErrors(text, heard)
+  const wer = said ? errors / said : errors
+  const names = namesHeard(text, heard)
+  rows.push({ name, language, wer, errors, words: said, seconds, names: names.names, namesHeard: names.heard })
   console.log(`${name}  [${language}]`)
   console.log(`  said:   ${text}`)
   console.log(`  heard:  ${heard}`)
-  console.log(`  word error rate ${(wer * 100).toFixed(1)}%   ${seconds.toFixed(2)} s\n`)
+  console.log(`  word error rate ${(wer * 100).toFixed(1)}% (${errors} of ${said} words)   ${seconds.toFixed(2)} s`)
+  if (names.names) console.log(`  names: ${names.heard} of ${names.names} heard exactly${names.missed.length ? ` (not heard: ${names.missed.join(', ')})` : ''}`)
+  console.log('')
 }
 
-console.log('Averages')
+console.log('By language')
 for (const [language, a] of Object.entries(averages(rows))) {
-  console.log(`  ${language === 'pcm' ? 'Pidgin (pcm)' : 'English (en)'}: ${a.files} file${a.files === 1 ? '' : 's'}, word error rate ${(a.wer * 100).toFixed(1)}%, ${a.seconds.toFixed(2)} s each`)
+  console.log(`  ${language === 'pcm' ? 'Pidgin (pcm)' : 'English (en)'}: ${a.files} file${a.files === 1 ? '' : 's'}, word error rate ${(a.pooledWer * 100).toFixed(1)}% pooled over ${a.words} words, ${a.seconds.toFixed(2)} s each`)
+  console.log(`    names: ${a.names ? `${a.namesHeard} of ${a.names} heard exactly (${((a.namesHeard / a.names) * 100).toFixed(0)}%)` : 'none said'}`)
 }

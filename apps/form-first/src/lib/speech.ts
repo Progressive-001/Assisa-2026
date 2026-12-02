@@ -16,10 +16,17 @@ let speechId = 0;
 // is, and then the browser's speech service is not touched at all, not even to cancel.
 let browserVoiceUsed = false;
 
-function pickConsistentVoice(): SpeechSynthesisVoice | null {
+/** The browser's voices that speak on this device. A voice with `localService` false (Chrome's "Google UK English
+ *  Female" is one) sends the text to be spoken to a server, so in Bank Privacy Mode it is never used. */
+export function localVoices(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
+  return voices.filter((voice) => voice.localService === true);
+}
+
+function pickConsistentVoice(localOnly = false): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices.length) return cachedVoice;
+  const all = window.speechSynthesis.getVoices();
+  const voices = localOnly ? localVoices(all) : all;
+  if (!voices.length) return localOnly ? null : cachedVoice;
   if (cachedVoice && voices.some((voice) => voice.voiceURI === cachedVoice?.voiceURI)) return cachedVoice;
 
   cachedVoice =
@@ -47,15 +54,20 @@ export function stopSpeaking(): void {
   }
 }
 
-function speakInBrowser(text: string, onEnd?: () => void): boolean {
+function speakInBrowser(text: string, onEnd?: () => void, localOnly = false): boolean {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     onEnd?.();
     return false;
   }
   try {
+    const voice = pickConsistentVoice(localOnly);
+    // On the device only, and no voice here speaks on the device: silent. The caption is on the screen.
+    if (localOnly && !voice) {
+      onEnd?.();
+      return false;
+    }
     browserVoiceUsed = true;
     const utterance = new SpeechSynthesisUtterance(text);
-    const voice = pickConsistentVoice();
     if (voice) utterance.voice = voice;
     utterance.rate = 0.96;
     utterance.pitch = 1;
@@ -71,16 +83,18 @@ function speakInBrowser(text: string, onEnd?: () => void): boolean {
 
 /** Read a question in OpenAI's voice via `/api/tts`. If that service is unavailable, report it
  * instead of silently switching to a different browser voice. `cloud=false` is reserved for private
- * read-backs that contain customer answers and must stay on-device. */
+ * read-backs that contain customer answers and must stay on-device. `localVoiceOnly` (Bank Privacy Mode): the
+ * browser's voice is used only if it is one that speaks on this device; otherwise nothing is said aloud. */
 export function speakAsAssisa(
   text: string,
   onEnd?: () => void,
   language: 'en' | 'pcm' = 'en',
   cloud = true,
-  onUnavailable?: (reason: string) => void
+  onUnavailable?: (reason: string) => void,
+  localVoiceOnly = false
 ): boolean {
   stopSpeaking();
-  if (!cloud) return speakInBrowser(text, onEnd);
+  if (!cloud) return speakInBrowser(text, onEnd, localVoiceOnly);
 
   const id = ++speechId;
   const active: ActiveSpeech = { id, controller: new AbortController(), done: () => onEnd?.() };

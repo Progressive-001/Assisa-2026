@@ -44,10 +44,20 @@ function getWorker() {
  *  Hugging Face or any other address. */
 export function loadWhisper(own = false, ownServerOnly = false) {
   const s = whisperStatus.get()
-  if (s.state === 'loading' || s.state === 'ready') return
+  if (s.state === 'loading' || s.state === 'ready') {
+    // A load already under way (started by a loader that did not ask for our own server only) must not go on
+    // to any other address from now on: the thread is told, and keeps it for good.
+    if (ownServerOnly && worker) worker.postMessage({ type: 'own-only' })
+    return
+  }
   if (own && s.state === 'error') return
   whisperStatus.set({ state: 'loading', progress: 0 })
   getWorker().postMessage({ type: 'load', ownOnly: ownServerOnly })
+}
+
+/** A new customer, after the model failed to load: the next `loadWhisper` may try again (once for each form). */
+export function forgetLoadError() {
+  if (whisperStatus.get().state === 'error') whisperStatus.set({ state: 'idle' })
 }
 
 export function transcribe(audio: Float32Array): Promise<string> {

@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { cleanTranscript } from '../../src/features/voice/stt/onDevice'
-import { HF_MODEL, NOT_AVAILABLE, OWN_MODEL, RUN, pinnedFile, sourcesFor, type PinnedFile } from '../../src/features/voice/stt/listeningModel'
+import { HF_MODEL, NOT_AVAILABLE, OWN_MODEL, RUN, backendsFor, ownOnlyLatch, pinnedFile, sourcesFor, type PinnedFile } from '../../src/features/voice/stt/listeningModel'
 
 const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 const bytes = new TextEncoder().encode('{"made":"up"}')
@@ -36,5 +36,49 @@ describe('own server only', () => {
 
   it('takes sound effects out of what was heard', () => {
     expect(cleanTranscript(' [BLANK_AUDIO] (music) seven   june ')).toBe('seven june')
+  })
+})
+
+describe('own server only is sticky', () => {
+  it('once any loader in Bank Privacy Mode has asked for it, it stays on, whatever asks later', () => {
+    const latch = ownOnlyLatch()
+    expect(latch.on).toBe(false)
+    // A loader that did not yet know the mode asks first: nothing changes.
+    expect(latch.ask(false)).toBe(false)
+    expect(latch.ask()).toBe(false)
+    expect(latch.ask(true)).toBe(true)
+    // Later loaders cannot turn it off.
+    expect(latch.ask(false)).toBe(true)
+    expect(latch.ask()).toBe(true)
+    expect(latch.on).toBe(true)
+  })
+
+  it('a reader whose flag is read at each fetch goes to our own server only from the moment the latch turns on', async () => {
+    const latch = ownOnlyLatch()
+    const asked: string[] = []
+    const fetch = async (url: string) => {
+      asked.push(url)
+      return new Response('not found', { status: 404 })
+    }
+    const deps = { fetch, sha256, get ownOnly() { return latch.on } }
+    await expect(pinnedFile(pin, deps)).rejects.toThrow(NOT_AVAILABLE)
+    expect(asked).toEqual([`${OWN_MODEL}config.json`, `${HF_MODEL}config.json`])
+    asked.length = 0
+    latch.ask(true)
+    await expect(pinnedFile(pin, deps)).rejects.toThrow(NOT_AVAILABLE)
+    expect(asked).toEqual([`${OWN_MODEL}config.json`])
+  })
+})
+
+describe('the speed: the graphics card when there is one, else the processor', () => {
+  it('no usable card: the processor only, with the pinned files', () => {
+    expect(backendsFor(false, false)).toEqual([{ device: 'wasm', dtype: 'q8' }])
+    expect(backendsFor(false, true)).toEqual([{ device: 'wasm', dtype: 'q8' }])
+  })
+
+  it('a usable card: the card first, and the processor if the card cannot run it', () => {
+    expect(backendsFor(true, false)).toEqual([{ device: 'webgpu', dtype: 'q8' }, { device: 'wasm', dtype: 'q8' }])
+    // Where our own server also has the larger form, the card uses it.
+    expect(backendsFor(true, true)).toEqual([{ device: 'webgpu', dtype: 'fp32' }, { device: 'wasm', dtype: 'q8' }])
   })
 })

@@ -34,6 +34,40 @@ export const OWN_RUNTIME = `${OWN}ort/`
 export const MODEL_ORIGIN = 'https://huggingface.co'
 export const HF_MODEL = `${MODEL_ORIGIN}/${MODEL}/resolve/${encodeURIComponent(REVISION)}/`
 
+/**
+ * "Our own server only", as one latch: once any loader in Bank Privacy Mode has asked for it, it stays on for the
+ * life of the listening thread, whatever started the load first. (A load that began without it, by a loader that
+ * did not yet know the mode, must not be allowed to go on to Hugging Face once Bank Privacy Mode is known.)
+ */
+export function ownOnlyLatch() {
+  let on = false
+  return {
+    /** A loader asks. `true` turns it on for good; anything else changes nothing. Returns where it stands. */
+    ask(wanted?: boolean) {
+      if (wanted) on = true
+      return on
+    },
+    get on() {
+      return on
+    },
+  }
+}
+
+export type Device = 'webgpu' | 'wasm'
+export type Backend = { device: Device; dtype: 'fp32' | 'q8' }
+
+/**
+ * Where the model runs, in the order to try. With a graphics card that really answers (WebGPU): the card, with the
+ * larger fp32 form where our own server has it, otherwise with the pinned quantized files (checked, and the only
+ * ones there are); then, if the card cannot run it, the processor (WebAssembly) with the pinned quantized files.
+ * With no usable card: the processor only.
+ */
+export function backendsFor(gpuUsable: boolean, fp32OnServer: boolean): Backend[] {
+  const cpu: Backend = { device: 'wasm', dtype: RUN.dtype as Backend['dtype'] }
+  if (!gpuUsable) return [cpu]
+  return [{ device: 'webgpu', dtype: (fp32OnServer ? RUN.gpuDtype : RUN.dtype) as Backend['dtype'] }, cpu]
+}
+
 /** What the page is told when the model can't be had from anywhere. */
 export const NOT_AVAILABLE = 'the listening model could not be loaded'
 

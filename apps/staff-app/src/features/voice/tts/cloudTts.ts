@@ -92,6 +92,8 @@ export function probeVoice(): Promise<void> {
       setBankConnected(bankFromStatus(d))
       // And whether this deployment is in Bank Privacy Mode (features/privacy/bankMode.ts).
       setServerPrivacy(privacyFromStatus(d))
+      // The server could not be asked: the next ask tries again (the privacy mode stays not known until it answers).
+      if (!d) probe = null
       const gemini = !!d?.gemini?.configured
       patch({
         configured: { openai: !!d?.openai?.configured, gemini },

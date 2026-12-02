@@ -583,7 +583,7 @@ export function useVoice() {
         if (canRecord && deviceReady(hint?.language)) return listenRecorded(onFinal, deviceWords, undefined, { patient: !!hint?.patient, onQuiet, ...more })
         // Getting ready, not on this server yet, no microphone, too slow, or a language it doesn't
         // know: nothing listens. Said aloud, once (missed.ts), and the customer types or taps.
-        if (hearsOnDevice(hint?.language) && !slow.tooSlow) loadWhisper(true)
+        if (hearsOnDevice(hint?.language) && !slow.tooSlow) loadWhisper(true, true)
         more.onMissed?.('cannot')
         return
       }
@@ -649,7 +649,7 @@ export function useVoicePreload() {
     // Bank Privacy Mode: listening is on the device whatever was chosen, so its model is made ready
     // now (from this app's own server), not when the first customer speaks.
     void probeVoice().then(() => {
-      if (mustStayOnDevice()) loadWhisper(true)
+      if (mustStayOnDevice()) loadWhisper(true, true)
       else if (settings.listen === 'whisper') loadWhisper()
     })
   }, [settings.listen])

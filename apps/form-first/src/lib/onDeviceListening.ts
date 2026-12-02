@@ -59,6 +59,8 @@ export type OnDeviceClient = {
   /** Start getting the model ready: (own: stays an error for the visit, ownServerOnly: every file from this
    *  app's own server, never a CDN). */
   loadWhisper: (own?: boolean, ownServerOnly?: boolean) => void;
+  /** After a failed load, lets the next `loadWhisper` try again. */
+  forgetLoadError?: () => void;
   transcribe: (audio: Float32Array) => Promise<string>;
   whisperStatus: {
     get: () => { state: ModelState };
@@ -82,9 +84,23 @@ const client = async (): Promise<OnDeviceClient> => {
 
 let slow: SlowCount = { inARow: 0, tooSlow: false };
 
-/** For tests: a new visit. */
+/** Forget that the tablet was slow (the count is for one customer: the next one may be on a quieter moment). */
 export function resetOnDeviceListening() {
   slow = { inARow: 0, tooSlow: false };
+}
+
+/**
+ * A new form (a new customer, or "New Form"): the slowness count starts again, and a model that failed to load is
+ * tried again, once for each form, from this app's own server only. Then the model is got ready as ever.
+ */
+export async function startOnDeviceForm(): Promise<void> {
+  resetOnDeviceListening();
+  try {
+    (await client()).forgetLoadError?.();
+  } catch {
+    // Nothing was handed over: prepareOnDevice says so.
+  }
+  await prepareOnDevice();
 }
 
 /** Has the tablet been found too slow to listen (twice running)? It does not get faster. */

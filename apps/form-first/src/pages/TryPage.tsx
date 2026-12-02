@@ -45,8 +45,8 @@ import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/ha
 import { screenAnswer, type AnswerGuard } from '../lib/secrets';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
 import { answerProgress, handsFreeLine, typeThisOneLine, useHandsFree } from '../lib/useHandsFree';
-import { gettingReadyLine, prepareOnDevice, typeInPidginLine, watchOnDevice, type ListenMode, type ModelState } from '../lib/onDeviceListening';
-import { applyResolved, confirmedForm, drainQueued, resolveAnswer, wasNotUnderstood } from '../lib/understanding';
+import { gettingReadyLine, startOnDeviceForm, typeInPidginLine, watchOnDevice, type ListenMode, type ModelState } from '../lib/onDeviceListening';
+import { applyResolved, confirmedForm, drainQueued, notUnderstoodAfter, resolveAnswer, wasNotUnderstood } from '../lib/understanding';
 import { askUnderstandingService, startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
 import type { AnswerHow, AnswerUnderstander, ChoreographyState, ConfirmedForm, FormDefinition, FormField, FormStep, Language, ThemeMode } from '../types/form';
 
@@ -200,6 +200,12 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   // Listening on this tablet (Bank Privacy Mode): how the model is getting on, and whether a tap on the mic
   // found it cannot be used. Never read in the cloud mode.
   const onDevice = listen === 'on-device';
+  // Read inside the effects that speak, which must not start again (and say a line twice) when the kiosk's answer to
+  // "is this Bank Privacy Mode?" arrives and changes `listen` a moment after the screen opened.
+  const onDeviceRef = useRef(onDevice);
+  useLayoutEffect(() => {
+    onDeviceRef.current = onDevice;
+  }, [onDevice]);
   const [deviceModel, setDeviceModel] = useState<ModelState>('idle');
   const [tapListeningOff, setTapListeningOff] = useState(false);
   // The voice service did not answer: one calm line is shown, and the reason goes to the console only.
@@ -530,7 +536,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         console.info('Assisa voice unavailable:', reason);
         failed = true;
         if (live) setVoiceUnavailable(true);
-      }
+      },
+      onDeviceRef.current
     );
 
     return () => {
@@ -565,6 +572,17 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   // In Pidgin, on a tablet whose listening is English only: answers by voice that were not understood, in a
   // row. Two, and typing is suggested.
   const pidginMisses = useRef(0);
+  const countPidginMiss = useCallback(
+    (missed: boolean, via: 'voice' | 'text') => {
+      if (!onDevice || language !== 'pcm' || via !== 'voice') return;
+      pidginMisses.current = missed ? pidginMisses.current + 1 : 0;
+      if (pidginMisses.current >= 2) {
+        pidginMisses.current = 0;
+        setVoiceError(typeInPidginLine(language));
+      }
+    },
+    [onDevice, language]
+  );
 
   const answerAt = useCallback(
     async (trimmed: string, at: ChoreographyState, via: 'voice' | 'text' = 'text') => {
@@ -582,13 +600,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
               ? (said, target) => (target.step ? askUnderstandingService(said, form, target.step, language) : Promise.resolve(null))
               : undefined,
           });
-          if (onDevice && language === 'pcm' && via === 'voice') {
-            pidginMisses.current = wasNotUnderstood(resolved, trimmed) ? pidginMisses.current + 1 : 0;
-            if (pidginMisses.current >= 2) {
-              pidginMisses.current = 0;
-              setVoiceError(typeInPidginLine(language));
-            }
-          }
+          countPidginMiss(wasNotUnderstood(resolved, trimmed), via);
           setState((prev) => applyResolved(prev, form, trimmed, resolved));
           return;
         }
@@ -599,12 +611,15 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
           : trimmed;
         // Tied to the question that was on the screen when it was given, like every other answer.
         const resolved = { kind: 'plain' as const, slot: slotOf(at, form) };
+        // No kiosk reader: the screen's own rules decide. An answer they could not use is a miss all the same
+        // (not while she is writing: what that answer did is not known until she has finished).
+        if (stateRef.current.phase !== 'performing') countPidginMiss(notUnderstoodAfter(applyResolved(stateRef.current, form, interpreted, resolved)), via);
         setState((prev) => applyResolved(prev, form, interpreted, resolved));
       } catch {
         // Nothing is written for an answer that could not be read.
       }
     },
-    [form, language, localOnly, onDevice, reader]
+    [form, language, localOnly, onDevice, reader, countPidginMiss]
   );
 
   const handleSubmitText = useCallback(
@@ -728,7 +743,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       if (live) stop = off;
       else off();
     });
-    void prepareOnDevice();
+    // A new form: the slowness count starts again, and a model that failed to load is tried again, once.
+    void startOnDeviceForm();
     return () => {
       live = false;
       stop?.();
@@ -772,10 +788,18 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     // on the screen too). Never a paid voice.
     onPause: (why) => {
       if (silent || !voiceOn || isSpeaking) return;
-      speakAsAssisa(handsFreeLine(why, language), undefined, language, false);
+      speakAsAssisa(handsFreeLine(why, language), undefined, language, false, undefined, onDevice);
     },
   });
   const { reset: resetListening, shutdown: shutListening } = hf;
+  // A new form on this screen ("New Form", another upload): "listening is not available" and "too slow" were for the
+  // last customer. The count starts again, and the model is tried again once, from this app's own server.
+  const newOnDeviceForm = useCallback(() => {
+    pidginMisses.current = 0;
+    if (!onDevice || silent) return;
+    setTapListeningOff(false);
+    void startOnDeviceForm();
+  }, [onDevice, silent]);
   // Listening on this tablet cannot be used (no model, or too slow): typing, for the rest of the visit.
   const deviceGone = onDevice && !silent && (modelMissing || tapListeningOff || hf.pause === 'device');
   // The microphone was refused, or there is nothing to listen with: the button says listening is off, and a
@@ -804,7 +828,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     // After she has finished her own line, never over it.
     if (!modelMissing || saidGone.current || silent || isSpeaking) return;
     saidGone.current = true;
-    if (voiceOn) speakAsAssisa(handsFreeLine('device', language), undefined, language, false);
+    if (voiceOn) speakAsAssisa(handsFreeLine('device', language), undefined, language, false, undefined, onDeviceRef.current);
   }, [modelMissing, silent, voiceOn, language, isSpeaking]);
 
   const handleToggleMic = useCallback(() => {
@@ -891,7 +915,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       (reason) => {
         console.info('Assisa voice unavailable:', reason);
         setVoiceUnavailable(true);
-      }
+      },
+      // The read-back holds the customer's answers: in Bank Privacy Mode only a voice on this device says it.
+      onDeviceRef.current
     );
   }, [isSpeaking, state, form, language, speech.cloud, speech.text, voiceOn, onVoiceOnChange, silent, handedFormSettled, uploadError]);
 
@@ -968,6 +994,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       setState(createInitialChoreographyState(uploadedForm));
       setInputValue('');
       resetListening();
+      newOnDeviceForm();
       if (afterFinished) {
         startedSent.current = false;
         onNewForm?.();
@@ -975,7 +1002,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     } catch {
       setUploadError('Could not read that PDF file. Please try another PDF.');
     }
-  }, [setRevealed, onNewForm, leaveWhenSpent, resetListening]);
+  }, [setRevealed, onNewForm, leaveWhenSpent, resetListening, newOnDeviceForm]);
 
   const handleResetForm = useCallback(() => {
     if (leaveWhenSpent()) return;
@@ -992,13 +1019,14 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     howRef.current = { voice: false, text: false };
     answersRef.current = 0;
     resetListening();
+    newOnDeviceForm();
     // "New Form" after a finished form is a new form, counted at its first answer. Starting over in the
     // middle of one is the same form: it was counted already.
     if (stateRef.current.phase === 'confirmed') {
       startedSent.current = false;
       onNewForm?.();
     }
-  }, [initialHandedForm, setRevealed, onNewForm, leaveWhenSpent, resetListening]);
+  }, [initialHandedForm, setRevealed, onNewForm, leaveWhenSpent, resetListening, newOnDeviceForm]);
 
   const stageEl = (
     <FormStage

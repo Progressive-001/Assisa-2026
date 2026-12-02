@@ -24,7 +24,11 @@ vi.mock('../../../../staff-app/src/features/voice/stt/cloudStt', () => ({
 }));
 const setGuest = vi.fn();
 vi.mock('../../../../staff-app/src/features/guest/guest', () => ({ setGuest: (on: boolean) => setGuest(on) }));
+// Is this tablet signed in and in Bank Privacy Mode, or not known yet? (features/privacy/bankMode.ts: mustStayOnDevice)
+let mustStay = false;
+vi.mock('../../../../staff-app/src/features/privacy/bankMode', () => ({ mustStayOnDevice: () => mustStay }));
 
+import { ListeningUnavailable } from '../../../../staff-app/src/features/voice/stt/cloudStt';
 import { provideOnDeviceListening, resetOnDeviceListening, type OnDeviceClient } from '../onDeviceListening';
 import { startVoiceCapture, transcribeFormAudio, type SpeechRecognitionHandle } from '../voiceEngine';
 
@@ -54,6 +58,7 @@ const fetchMock = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers();
   paid = 0;
+  mustStay = false;
   commit.mockReset();
   setGuest.mockReset();
   fetchMock.mockReset();
@@ -144,5 +149,37 @@ describe('the cloud mode is unchanged', () => {
   it('transcribeFormAudio is still the cloud one', async () => {
     expect(await transcribeFormAudio(new Float32Array(16_000))).toBe('from the cloud');
     expect(paid).toBe(1);
+  });
+});
+
+describe('Bank Privacy Mode that is on, or not known yet, with the cloud asked for', () => {
+  it('listens on the device all the same: the screen was told the cloud, but a signed-in tablet is never sent there on a guess', async () => {
+    mustStay = true;
+    const client = model('ready');
+    const h = handlers();
+    start({ listen: 'cloud', expect: 'general', ...h });
+    finish(turn());
+    await flush();
+    expect(client.transcribe).toHaveBeenCalledOnce();
+    expect(h.onTranscript).toHaveBeenCalledWith('seven june');
+    expect(paid).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+    // The guest marker is permanent for the page: setting it once would end the privacy check for good.
+    expect(setGuest).not.toHaveBeenCalled();
+    expect(h.onHeard).not.toHaveBeenCalled();
+  });
+
+  it('transcribeFormAudio refuses the cloud BEFORE the guest marker is set', async () => {
+    mustStay = true;
+    await expect(transcribeFormAudio(new Float32Array(16_000))).rejects.toBeInstanceOf(ListeningUnavailable);
+    expect(setGuest).not.toHaveBeenCalled();
+    expect(paid).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a signed-in tablet that the server said is not in the mode, and the public demo, still use the cloud', async () => {
+    mustStay = false;
+    expect(await transcribeFormAudio(new Float32Array(16_000))).toBe('from the cloud');
+    expect(setGuest).toHaveBeenCalledWith(true);
   });
 });

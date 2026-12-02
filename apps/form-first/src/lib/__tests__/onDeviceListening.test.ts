@@ -5,6 +5,7 @@ import {
   provideOnDeviceListening,
   READY_WAIT_MS,
   resetOnDeviceListening,
+  startOnDeviceForm,
   tooSlowNow,
   transcribeOnDevice,
   type OnDeviceClient,
@@ -142,5 +143,36 @@ describe('transcribeOnDevice', () => {
     });
     await expect(transcribeOnDevice(audio())).rejects.toThrow('could not read the sound');
     expect(tooSlowNow()).toBe(false);
+  });
+});
+
+describe('a new form', () => {
+  it('forgets that the tablet was slow, so the next customer is not sent to typing for it', async () => {
+    model('ready', () => new Promise<string>(() => undefined));
+    for (let i = 0; i < 2; i++) {
+      const lost = expect(transcribeOnDevice(audio())).rejects.toBeDefined();
+      await vi.advanceTimersByTimeAsync(60_000);
+      await lost;
+    }
+    expect(tooSlowNow()).toBe(true);
+    await startOnDeviceForm();
+    expect(tooSlowNow()).toBe(false);
+  });
+
+  it('tries a model that failed to load again, once for the form, from our own server only', async () => {
+    const { client } = model('error');
+    client.forgetLoadError = vi.fn();
+    await startOnDeviceForm();
+    expect(client.forgetLoadError).toHaveBeenCalledTimes(1);
+    expect(client.loadWhisper).toHaveBeenCalledTimes(1);
+    expect(client.loadWhisper).toHaveBeenCalledWith(true, true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('with nothing handed over (the standalone app) it does not throw', async () => {
+    provideOnDeviceListening(async () => {
+      throw new Error('none');
+    });
+    await expect(startOnDeviceForm()).resolves.toBeUndefined();
   });
 });

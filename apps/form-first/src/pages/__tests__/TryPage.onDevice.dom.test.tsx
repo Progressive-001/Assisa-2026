@@ -273,6 +273,66 @@ describe('Pidgin, on a model that is English only', () => {
   });
 });
 
+describe('Pidgin, with no kiosk reader on the screen', () => {
+  // The screen's own rules take a sentence for a date or an address, so the first question is a choice they cannot guess.
+  const choiceFirst = { ...PRACTICE_WIRE, steps: [PRACTICE_WIRE.steps[8], ...PRACTICE_WIRE.steps.filter((_, i) => i !== 8)] };
+  it('counts two answers in a row that the screen could not use, and suggests typing', async () => {
+    const model = fakeModel('ready');
+    provideOnDeviceListening(async () => model.client);
+    open({ listen: 'on-device', initialLanguage: 'pcm', understand: undefined, initialForm: choiceFirst });
+    await wait(100);
+    expect(captures).toHaveLength(1);
+    await heard(current(), 'abeg wetin you talk');
+    expect(screen.queryByText(/Abeg type your answer/)).toBeNull();
+    await heard(current(), 'I no sabi am');
+    expect(screen.getByText('I no follow Pidgin well for this tablet. Abeg type your answer.')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('an answer that is used in between starts the count again', async () => {
+    const model = fakeModel('ready');
+    provideOnDeviceListening(async () => model.client);
+    open({ listen: 'on-device', initialLanguage: 'pcm', understand: undefined, initialForm: choiceFirst });
+    await wait(100);
+    await heard(current(), 'abeg wetin you talk');
+    await heard(current(), 'male');
+    await heard(current(), 'I no sabi am');
+    expect(screen.queryByText(/I no follow Pidgin well/)).toBeNull();
+  });
+});
+
+describe('a new form, a new chance', () => {
+  it('a model that failed to load for the last customer is tried again for this form, from our own server only', async () => {
+    let status: { state: 'idle' | 'loading' | 'ready' | 'error' } = { state: 'error' };
+    const listeners = new Set<() => void>();
+    const tell = (state: typeof status.state) => {
+      status = { state };
+      listeners.forEach((l) => l());
+    };
+    const client: OnDeviceClient = {
+      forgetLoadError: vi.fn(() => status.state === 'error' && tell('idle')),
+      loadWhisper: vi.fn(() => status.state === 'idle' && tell('ready')),
+      transcribe: vi.fn(async () => 'seven june 1990'),
+      whisperStatus: {
+        get: () => status,
+        set: () => undefined,
+        subscribe: (l) => {
+          listeners.add(l);
+          return () => listeners.delete(l);
+        },
+      },
+    };
+    provideOnDeviceListening(async () => client);
+    open({ listen: 'on-device' });
+    await wait(300);
+    expect(client.forgetLoadError).toHaveBeenCalledTimes(1);
+    expect(client.loadWhisper).toHaveBeenCalledWith(true, true);
+    // It listens, and the "not available" line is not there.
+    expect(captures.length).toBeGreaterThan(0);
+    expect(line()).not.toContain("Listening isn't available");
+  });
+});
+
 describe('the cloud mode is what it was', () => {
   it('opens no model, listens through the cloud, and asks the hosted service for an answer the readers cannot read', async () => {
     const model = fakeModel('ready');

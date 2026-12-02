@@ -2,6 +2,7 @@ import { askTwice, wordsWaitMs } from '../../../staff-app/src/features/voice/stt
 import { canRecord, recordAnswer, type MicSession } from '../../../staff-app/src/features/voice/stt/micRecorder';
 import { ListeningUnavailable, transcribeCloud } from '../../../staff-app/src/features/voice/stt/cloudStt';
 import { setGuest } from '../../../staff-app/src/features/guest/guest';
+import { mustStayOnDevice } from '../../../staff-app/src/features/privacy/bankMode';
 import { NoListening, noListeningLine, transcribeOnDevice, type ListenMode, type NoListeningWhy } from './onDeviceListening';
 import type { FormDefinition, FormStep, Language } from '../types/form';
 
@@ -47,6 +48,10 @@ type CaptureOptions = {
 
 /** Use the staff app's focused microphone-turn detector and OpenAI transcription service. */
 export async function transcribeFormAudio(audio: Float32Array, expect = 'general', onAttempt?: () => void): Promise<string> {
+  // A signed-in tablet in Bank Privacy Mode, or one that does not know yet (the server has not answered): its
+  // audio never goes to the cloud. Checked BEFORE the guest marker is set: setGuest(true) is permanent for the
+  // page, and it would end the privacy check for everything that follows.
+  if (mustStayOnDevice()) throw new ListeningUnavailable('not-set-up');
   // This screen is always the public demo; tell the shared staff voice client to attach its guest
   // marker so the protected endpoint enforces the public demo's existing limits.
   setGuest(true);
@@ -148,7 +153,9 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
       // the customer did not finish speaking, so what was heard so far is thrown away. It is never
       // written, sent or counted.
       if (handsFree && stopped) return;
-      const onDevice = options.listen === 'on-device';
+      // On the device when the screen was told so, and also whenever Bank Privacy Mode might be on (the tablet is
+      // signed in and the server has not said it is off): never the cloud on a guess.
+      const onDevice = options.listen === 'on-device' || mustStayOnDevice();
       try {
         // On the device: free, so it is not counted as a paid listen (`onHeard`), and the guest marker
         // that goes with a cloud request is never set.
