@@ -37,8 +37,41 @@ All optional. Without a prop, the screen does what it did before.
 | `onExit` | Leaving is a state change in the kiosk, not a page load |
 | `voiceOn`, `onVoiceOnChange` | Assisa's voice. Shared with the kiosk's voice setting (`sound`) so one choice rules both |
 | `privacyMode` | Show "Bank Privacy Mode" in the menu only when the app really is in it. Otherwise it says where the voice goes |
+| `listen` | `'cloud'` (default) or `'on-device'`. The kiosk passes `'on-device'` when it is in Bank Privacy Mode (`bankPrivacyMode()`). Then the voice is turned into words on the tablet, and no audio and no words go to any service (see "Listening on the tablet" below) |
 | `handsFree` | The kiosk only. Listening opens by itself after each question, ends when the customer stops, and the customer can talk over her. Absent, the mic only opens when tapped |
 | `localOnly`, `silent`, `embedded`, `fitWholeForm` | A practice run with no hosted call; no sound; fitted inside a stage (the landing film; `fitWholeForm` is for a walkthrough that shows both pages) |
+
+## Listening on the tablet (Bank Privacy Mode)
+
+With `listen="on-device"` the recording is turned into words by the staff app's own on-device listening
+(Whisper in a background thread: `S/src/features/voice/stt/whisperClient.ts`, `whisper.worker.ts`), through
+the same `startVoiceCapture` and hands-free as the cloud mode. The form screen carries none of that code:
+`S/src/features/guest/formFirstListening.ts` hands it over (`provideOnDeviceListening`), and it is loaded
+only when this mode first needs it. In this mode:
+
+- No `/api/` call carries audio or a transcript, the guest marker of a cloud request is never set, and the
+  hosted understanding service (`/api/understand`) is never asked, for a spoken or a typed answer. Only the
+  kiosk's own readers (`understand`) read it. If they cannot, the question is asked again, as always.
+- The model loads once for the page, in the background, as soon as the form screen opens (after the Start
+  tap), from this app's own server (`OWN_MODEL`, `/models/...`) and nothing else: never Hugging Face, never a
+  CDN. While the first question waits for it, one small line says "Getting listening ready…". Nothing is
+  recorded until it is known whether the model could be had.
+- If the model is missing or fails to load, or the tablet is too slow (`slowOnDevice`: two answers in a row
+  that took too long), the screen turns to typing for the rest of the visit, with one line: "Listening isn't
+  available on this tablet; please type." It never falls back to the cloud.
+- **Pidgin.** The model (`whisper-base.en`) is English only. In Pidgin it still listens, because Pidgin
+  shares much of English, but it follows it less well. If two spoken answers in a row are not understood,
+  the screen suggests typing. **A multilingual model is needed for proper Pidgin.** Until one is in place
+  and measured (below), do not claim that Bank Privacy Mode follows Pidgin by voice.
+- The menu says "Bank Privacy Mode: your voice stays on this tablet" only in this mode.
+
+**Measuring how well it hears (dev only, never shipped).** `npm run listen:measure -- <folder>` in
+`apps/staff-app` runs the same model with the same settings (`RUN` in `listening-model.json`) on this computer
+with `@huggingface/transformers`, from `public/models` only (it never uses the network). The folder holds WAV
+files and a `transcripts.json` (file name to expected text, or `{ "text": "...", "language": "en" | "pcm" }`).
+It prints, per file, what was said, what was heard, the word error rate and the seconds it took, then the
+averages per language. The seconds are this computer's, not a tablet's. The model files come from
+`npm run listen:model`, which only the owner runs.
 
 ## How an answer is read
 
@@ -94,7 +127,7 @@ Paths are from the repository root. S = `apps/staff-app`, F = `apps/form-first`.
 | Understanding an answer | `F/src/lib/understanding.ts`; the kiosk's reader `S/src/features/guest/formFirstUnderstand.ts`, `S/src/features/assistant/answers.ts` | `resolveAnswer`, `applyResolved`; `understandFor`, `parseAnswer` |
 | Guard and BVN | `F/src/lib/secrets.ts`, `F/src/lib/privateBox.ts`; `S/src/features/guest/formFirstGuard.ts` | `screenAnswer`, `spliceDigits`, `removeDigits`; `checkFormFirstAnswer` |
 | Voice | `F/src/lib/speech.ts`, `voiceEngine.ts`; `S/src/features/voice/settings.ts` | `speakAsAssisa`, `startVoiceCapture` |
-| Hands-free (listening opens by itself after each question; talk over her; silence, cost cap, refused mic; a capture closed by us is thrown away; one recorder and one microphone per form) | `F/src/lib/useHandsFree.ts`, `voiceEngine.ts` (`startVoiceCapture`, the one-recorder owner), `S/src/features/voice/stt/micRecorder.ts` (`hold`, `createMicSession`), `echo.ts`; wired in `TryPage.tsx` (`hf`, `typedOnly`), mic button in `FloatingControls.tsx` | `useHandsFree`, `handsFreeLine`, `isTypedOnlyBox` |
+| Hands-free (listening opens by itself after each question; talk over her; silence, cost cap, refused mic; a capture closed by us is thrown away; one recorder and one microphone per form) | `F/src/lib/useHandsFree.ts`, `voiceEngine.ts` (`startVoiceCapture`, the one-recorder owner), `onDeviceListening.ts` (listening on the tablet), `S/src/features/voice/stt/micRecorder.ts` (`hold`, `createMicSession`), `echo.ts`; wired in `TryPage.tsx` (`hf`, `typedOnly`), mic button in `FloatingControls.tsx` | `useHandsFree`, `handsFreeLine`, `isTypedOnlyBox` |
 | Reading the form back (one page at a time, page controls) | `F/src/lib/camera.ts`, `F/src/components/ReviewPager.tsx`, `FormStage.tsx` | `computeReviewLayout`, `ReviewPager`, `onlyPage` |
 | Ending | `S/src/features/guest/formFirstEnd.ts`, `S/src/ui/screens/DemoFormEnd.tsx`, `KioskB.tsx` | `confirmedFromScreen`, `closingFor`, `formFirstFacts`, `Finish` |
 | The demo allowance (one demo = one form started, counted at the first answer written) | `S/src/features/guest/spent.ts`, `KioskDemo.tsx` (`formStarted`, from the form screen's `onFormStarted`), `KioskB.tsx` (`DemoClock`, `spentOut`) | `noteDemoStarted`, `demosLeft` |
@@ -102,8 +135,8 @@ Paths are from the repository root. S = `apps/staff-app`, F = `apps/form-first`.
 | Feedback (opens by itself about 2 s after the ending, once; Skip; also for the drawn form, which made no request) | `S/src/ui/molecules/DemoFeedback.tsx`, `useFeedbackFlow.tsx`, `DemoEndedNote.tsx`, `S/src/ui/organisms/DemoEnd.tsx`, `S/src/features/guest/feedback.ts`; opened from `DemoFormEnd.tsx` and `KioskDemo.tsx` | `useFeedbackFlow`, `FeedbackDialog` |
 
 **TryPage props, and who supplies them.** `KioskDemo` supplies `formId`, `initialForm`, `initialLanguage`,
-`guard`, `understand`, `onConfirmed`, `onFormStarted`, `onNewForm`, `canFillAnother`, `confirmedLine`, `onExit`, `voiceOn`, `onVoiceOnChange` and
-`privacyMode` and `handsFree`. The landing film (`apps/landing/src/ui/organisms/kiosk/KioskReal.tsx`) supplies `formId`, `initialForm`,
+`guard`, `understand`, `onConfirmed`, `onFormStarted`, `onNewForm`, `canFillAnother`, `confirmedLine`, `onExit`, `voiceOn`, `onVoiceOnChange`,
+`privacyMode`, `listen` and `handsFree`. The landing film (`apps/landing/src/ui/organisms/kiosk/KioskReal.tsx`) supplies `formId`, `initialForm`,
 `initialLanguage`, `embedded`, `silent`, `localOnly` and `onExit`.
 `/form-first/try` supplies none.
 
@@ -120,6 +153,7 @@ Paths are from the repository root. S = `apps/staff-app`, F = `apps/form-first`.
 | Choreography, understanding, BVN digits, cursor tag (`cursorTag.test.ts`), handwriting fit (`ink.test.ts`) | `F/src/lib/__tests__/*.test.ts` | `cd apps/form-first && npx vitest run src/lib` |
 | The screen as drawn (BVN never in the page, mute, notices, held answers, the read-back's pages) | `F/src/pages/__tests__/TryPage.dom.test.tsx`, `TryPage.batchC.dom.test.tsx`, `TryPage.review.dom.test.tsx` | `cd apps/form-first && npx vitest run src/pages` |
 | Hands-free listening (the hook, the capture, talking over her, the screen) | `F/src/lib/__tests__/useHandsFree.test.tsx`, `voiceCapture.test.ts`; `S/tests/voice/bargeIn.test.ts`, `micCapture.test.ts` (fake microphone, real recorder and turn), `echo.test.ts`; `F/src/pages/__tests__/TryPage.handsFree.dom.test.tsx`, `TryPage.oneRecorder.dom.test.tsx` | `cd apps/form-first && npx vitest run src/lib/__tests__/useHandsFree.test.tsx src/lib/__tests__/voiceCapture.test.ts src/pages/__tests__/TryPage.handsFree.dom.test.tsx src/pages/__tests__/TryPage.oneRecorder.dom.test.tsx`; `cd apps/staff-app && npx vitest run tests/voice/bargeIn.test.ts tests/voice/micCapture.test.ts tests/voice/echo.test.ts` |
+| Listening on the tablet (the model, slow and missing, never the cloud, the capture, Pidgin, the menu, the measuring script) | `F/src/lib/__tests__/onDeviceListening.test.ts`, `voiceCapture.onDevice.test.ts`; `F/src/pages/__tests__/TryPage.onDevice.dom.test.tsx`; `S/tests/voice/listeningOwnServer.test.ts`, `measureListening.test.ts` | `cd apps/form-first && npx vitest run src/lib/__tests__/onDeviceListening.test.ts src/lib/__tests__/voiceCapture.onDevice.test.ts src/pages/__tests__/TryPage.onDevice.dom.test.tsx`; `cd apps/staff-app && npx vitest run tests/voice/listeningOwnServer.test.ts tests/voice/measureListening.test.ts` |
 | The screen as a function (guard, hosted calls, onConfirmed) | `F/src/pages/__tests__/TryPage.test.tsx` | `cd apps/form-first && npx vitest run src/pages/__tests__/TryPage.test.tsx` |
 
 Everything for this screen: `npm run test:form-first`, and `npm test --workspace=@assisa/staff-app`. Run them

@@ -29,3 +29,6 @@ export function slowOnDevice(count: SlowCount, slow: boolean): SlowCount {
   const inARow = count.inARow + 1
   return { inARow, tooSlow: inARow >= TOO_SLOW_AFTER }
 }
+
+/** Whisper sometimes "hears" sound effects in silence, like "[BLANK_AUDIO]" or "(music)". */
+export const cleanTranscript = (text: string) => text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()

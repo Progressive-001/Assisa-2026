@@ -23,7 +23,7 @@ import { mustStayOnDevice, privacyKnown } from '../privacy/bankMode'
 import type { FormWords } from '../privacy/approvedLines'
 import { oneVoiceSpeech } from './tts/oneVoice'
 import { signedReplies } from '../assistant/converse'
-import { hearsOnDevice, onDeviceWaitMs, slowOnDevice, type SlowCount } from './stt/onDevice'
+import { cleanTranscript, hearsOnDevice, onDeviceWaitMs, slowOnDevice, type SlowCount } from './stt/onDevice'
 
 // One hook for the assistant's voice and ears.
 // - Speaking: the chosen cloud voice (OpenAI or Gemini); if it can't speak (not set up, offline, no
@@ -130,9 +130,6 @@ export const voiceOffered = (language?: string) => canListen && (!mustStayOnDevi
 
 /** What the customer said, and what listening knew about who said it (only for recorded listening). */
 export type OnHeard = (text: string, heard?: Heard) => void
-
-/** Whisper sometimes "hears" sound effects in silence, like "[BLANK_AUDIO]" or "(music)". */
-const cleanTranscript = (text: string) => text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
 
 const voiceFor = (s: VoiceSettings, p: Provider) => (p === 'openai' ? s.openaiVoice : s.geminiVoice)
 /** The voice service the shipped recordings were made with (public/voice, scripts/record-voice.mjs). */

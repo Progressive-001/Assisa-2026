@@ -14,6 +14,7 @@
     "voice:phrases": "node scripts/voice-phrases.mjs",
     "voice:compare": "node scripts/voice-compare.mjs",
     "listen:model": "node scripts/fetch-listening-model.mjs",
+    "listen:measure": "node scripts/measure-listening.mjs",
     "tidy:visitor-codes": "node scripts/tidy-visitor-codes.mjs",
     "build:vercel": "npm run build --workspace=vite-react-ts && tsc -b && vite build && node scripts/vercel-output.mjs"
   },

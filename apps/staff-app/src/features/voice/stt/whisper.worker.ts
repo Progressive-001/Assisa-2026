@@ -11,10 +11,10 @@
 // stays off: the customer types or taps. It never falls back to listening anywhere else.
 import { env, pipeline } from '@huggingface/transformers'
 import { probeGpu } from '../gpu'
-import { MODEL, NOT_AVAILABLE, OWN, OWN_MODEL, OWN_RUNTIME, pinnedReader, webSha256 } from './listeningModel'
+import { MODEL, NOT_AVAILABLE, OWN, OWN_MODEL, OWN_RUNTIME, pinnedReader, RUN, webSha256 } from './listeningModel'
 
 type Device = 'webgpu' | 'wasm'
-type In = { type: 'load' } | { type: 'transcribe'; id: number; audio: Float32Array }
+type In = { type: 'load'; ownOnly?: boolean } | { type: 'transcribe'; id: number; audio: Float32Array }
 type Transcriber = (audio: Float32Array, options?: Record<string, unknown>) => Promise<{ text: string } | { text: string }[]>
 
 const post = (msg: unknown) => (self as unknown as Worker).postMessage(msg)
@@ -38,7 +38,7 @@ const progress_callback = (p: { status: string; file?: string; loaded?: number; 
 }
 
 const create = (device: Device) =>
-  pipeline('automatic-speech-recognition', MODEL, { dtype: device === 'webgpu' ? 'fp32' : 'q8', device, progress_callback }) as unknown as Promise<Transcriber>
+  pipeline(RUN.task as 'automatic-speech-recognition', MODEL, { dtype: (device === 'webgpu' ? RUN.gpuDtype : RUN.dtype) as 'fp32' | 'q8', device, progress_callback }) as unknown as Promise<Transcriber>
 
 /** Is this file really on our own server? A missing file can come back as the app's own page. */
 async function onOurServer(path: string): Promise<boolean> {
@@ -62,9 +62,9 @@ async function deviceCache() {
 
 /** Get every pinned file (checked), point the library at them and at our own WebAssembly, and say
  *  whether the larger form a graphics card uses is on our own server too (optional). */
-async function prepare(): Promise<{ gpu: boolean }> {
+async function prepare(ownOnly: boolean): Promise<{ gpu: boolean }> {
   if (!(await onOurServer(`${OWN_RUNTIME}ort-wasm-simd-threaded.jsep.wasm`))) throw new Error(NOT_AVAILABLE)
-  const reader = pinnedReader({ fetch: (url) => fetch(url, { credentials: 'omit' }), sha256: webSha256, cache: await deviceCache(), onBytes: tell })
+  const reader = pinnedReader({ fetch: (url) => fetch(url, { credentials: 'omit' }), sha256: webSha256, cache: await deviceCache(), ownOnly, onBytes: tell })
   await reader.preload()
   // The library reads the pinned files through the reader, and anything else from our own server
   // only: it never fetches from anywhere by itself.
@@ -80,9 +80,9 @@ async function prepare(): Promise<{ gpu: boolean }> {
   return { gpu: bigEncoder && bigDecoder }
 }
 
-function load() {
+function load(ownOnly = false) {
   model ??= (async () => {
-    const { gpu } = await prepare()
+    const { gpu } = await prepare(ownOnly)
     const device: Device = gpu && (await probeGpu()) ? 'webgpu' : 'wasm'
     try {
       return await create(device)
@@ -100,12 +100,12 @@ self.addEventListener('message', (event: MessageEvent<In>) => {
   const msg = event.data
   queue = queue.then(async () => {
     try {
-      const asr = await load()
+      const asr = await load(msg.type === 'load' && msg.ownOnly)
       if (msg.type === 'load') {
         post({ type: 'ready' })
         return
       }
-      const result = await asr(msg.audio, { chunk_length_s: 30 })
+      const result = await asr(msg.audio, { chunk_length_s: RUN.chunkLengthS })
       const text = (Array.isArray(result) ? result.map((r) => r.text).join(' ') : result.text).trim()
       post({ type: 'text', id: msg.id, text })
     } catch (error) {

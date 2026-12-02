@@ -50,6 +50,9 @@ interface FloatingControlsProps {
   /** The app really is in Bank Privacy Mode (nothing leaves the bank). Otherwise the menu says plainly
    *  where the voice goes. */
   privacyMode?: boolean;
+  /** Listening really happens on this tablet (Bank Privacy Mode's on-device listening). Only then does the
+   *  menu say the voice stays here. */
+  onDevice?: boolean;
   language: Language;
   theme: ThemeMode;
   isListening: boolean;
@@ -133,6 +136,7 @@ export function FloatingControls({
   onToggleVoice,
   voiceNotice,
   privacyMode = false,
+  onDevice = false,
   language,
   theme,
   isListening,
@@ -434,7 +438,7 @@ export function FloatingControls({
           {detailsOpen && (
             <div
               role="dialog"
-              aria-label={privacyMode ? 'Form options and Bank Privacy details' : 'Form options and where your voice goes'}
+              aria-label={privacyMode || onDevice ? 'Form options and Bank Privacy details' : 'Form options and where your voice goes'}
               className="pointer-events-auto mb-1 w-full max-w-[360px] rounded-2xl border p-3.5"
               style={{
                 backgroundColor: 'var(--pill)',
@@ -447,11 +451,15 @@ export function FloatingControls({
                 {/* "Bank Privacy Mode" only when the app really is in it. Otherwise, plainly, where the voice goes. */}
                 <span
                   data-testid="privacy-note"
-                  className={`flex items-center gap-1.5 text-[12px] font-semibold ${privacyMode ? 'uppercase tracking-[0.06em]' : 'leading-[1.3]'}`}
+                  className={`flex items-center gap-1.5 text-[12px] font-semibold ${privacyMode && !onDevice ? 'uppercase tracking-[0.06em]' : 'leading-[1.3]'}`}
                   style={{ color: 'var(--ui-dim)' }}
                 >
                   <ShieldCheck className="h-4 w-4 shrink-0 text-[#27a644]" />
-                  {privacyMode
+                  {onDevice
+                    ? language === 'pcm'
+                      ? 'Bank Privacy Mode: your voice dey stay for this tablet'
+                      : 'Bank Privacy Mode: your voice stays on this tablet'
+                    : privacyMode
                     ? 'Bank Privacy Mode'
                     : language === 'pcm'
                       ? 'Dem send your voice go OpenAI make e understand am. Dem keep only the form answers, dem no keep the talk.'

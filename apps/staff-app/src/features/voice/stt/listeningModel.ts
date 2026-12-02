@@ -22,6 +22,9 @@ export const MODEL: string = PINS.model
 /** The model's revision on Hugging Face. The content is pinned whatever it says (sha256 below). */
 export const REVISION: string = PINS.revision
 export const PINNED: readonly PinnedFile[] = PINS.files
+/** How the model is run, in the browser (whisper.worker.ts) and by the measuring script
+ *  (scripts/measure-listening.mjs): one list, so what is measured is what the tablet does. */
+export const RUN = PINS.run
 /** Our own server's copy (public/models), and the WebAssembly the model runs on (always shipped:
  *  the build copies it from node_modules, see vite.config.ts). */
 export const OWN = '/models/'
@@ -34,8 +37,9 @@ export const HF_MODEL = `${MODEL_ORIGIN}/${MODEL}/resolve/${encodeURIComponent(R
 /** What the page is told when the model can't be had from anywhere. */
 export const NOT_AVAILABLE = 'the listening model could not be loaded'
 
-/** Where one pinned file is looked for, in order: our own server, then Hugging Face. */
-export const sourcesFor = (path: string) => [`${OWN_MODEL}${path}`, `${HF_MODEL}${path}`]
+/** Where one pinned file is looked for, in order: our own server, then Hugging Face. `ownOnly`
+ *  (the form screen in Bank Privacy Mode): our own server and nothing else, never a CDN. */
+export const sourcesFor = (path: string, ownOnly = false) => (ownOnly ? [`${OWN_MODEL}${path}`] : [`${OWN_MODEL}${path}`, `${HF_MODEL}${path}`])
 
 export const pinFor = (path: string) => PINNED.find((p) => p.path === path)
 
@@ -54,6 +58,8 @@ export type Deps = {
   sha256: (bytes: Uint8Array) => Promise<string>
   /** The copy on this tablet (the browser's cache); undefined where there is none. */
   cache?: { match: (key: string) => Promise<Response | undefined>; put: (key: string, res: Response) => Promise<void> }
+  /** Only our own server may be asked for a file: never Hugging Face or any other address. */
+  ownOnly?: boolean
   /** Bytes received so far of one file (for the "getting ready" progress). */
   onBytes?: (path: string, loaded: number, total: number) => void
 }
@@ -106,7 +112,7 @@ export async function pinnedFile(pin: PinnedFile, deps: Deps): Promise<Uint8Arra
   } catch {
     // No copy on this tablet: fetched below.
   }
-  for (const url of sourcesFor(pin.path)) {
+  for (const url of sourcesFor(pin.path, deps.ownOnly)) {
     let res: Response
     try {
       res = await deps.fetch(url)

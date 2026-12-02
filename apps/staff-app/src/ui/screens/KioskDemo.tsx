@@ -3,6 +3,7 @@ import { useStore } from '../../app/store'
 import { formFirstChoice } from '../../features/guest/formFirst'
 import { closingFor, formFirstFacts, noticeChoiceOf, type ScreenResult } from '../../features/guest/formFirstEnd'
 import { checkFormFirstAnswer } from '../../features/guest/formFirstGuard'
+import '../../features/guest/formFirstListening'
 import { understandFor } from '../../features/guest/formFirstUnderstand'
 import { formFilled, workflowFor } from '../../features/guest/formFirstWorkflow'
 import { exitUrl } from '../../features/guest/site'
@@ -149,6 +150,7 @@ export default function KioskDemo() {
             voiceOn={sound}
             onVoiceOnChange={(on) => setVoiceSettings({ sound: on })}
             privacyMode={bankPrivacyMode()}
+            listen={bankPrivacyMode() ? 'on-device' : 'cloud'}
             handsFree
             confirmedLine={ended && !ended.id ? closingFor(undefined, ended.language).line : undefined}
             onExit={returnToWelcome}

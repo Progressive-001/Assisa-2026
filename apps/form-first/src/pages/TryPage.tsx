@@ -45,7 +45,8 @@ import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/ha
 import { screenAnswer, type AnswerGuard } from '../lib/secrets';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
 import { answerProgress, handsFreeLine, typeThisOneLine, useHandsFree } from '../lib/useHandsFree';
-import { applyResolved, confirmedForm, drainQueued, resolveAnswer } from '../lib/understanding';
+import { gettingReadyLine, prepareOnDevice, typeInPidginLine, watchOnDevice, type ListenMode, type ModelState } from '../lib/onDeviceListening';
+import { applyResolved, confirmedForm, drainQueued, resolveAnswer, wasNotUnderstood } from '../lib/understanding';
 import { askUnderstandingService, startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
 import type { AnswerHow, AnswerUnderstander, ChoreographyState, ConfirmedForm, FormDefinition, FormField, FormStep, Language, ThemeMode } from '../types/form';
 
@@ -143,13 +144,19 @@ export interface TryPageProps {
   onVoiceOnChange?: (on: boolean) => void;
   /** The app really is in Bank Privacy Mode. Otherwise the menu says plainly where the voice goes. */
   privacyMode?: boolean;
+  /** Where the customer's voice is turned into words. 'cloud' (the default): OpenAI. 'on-device' (the
+   *  bank's kiosk in Bank Privacy Mode): on this tablet only. Then no audio and no words are sent to any
+   *  service, the hosted understanding service is never asked, and if listening cannot be had (no model,
+   *  too slow) the screen turns to typing. It never falls back to the cloud. The menu says the voice
+   *  stays on the tablet only in this mode. */
+  listen?: ListenMode;
   /** Hands-free conversation (the kiosk): after Assisa asks, listening opens by itself, the end of the
    *  answer is heard and goes in with no tap, and the customer can talk over her. Without it (the
    *  landing film, `/form-first/try`) the microphone only ever opens when it is tapped. */
   handsFree?: boolean;
 }
 
-export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, handsFree = false }: TryPageProps = {}) {
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, listen = 'cloud', handsFree = false }: TryPageProps = {}) {
   const requestedFormId = useMemo(
     () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
     [selectedFormId]
@@ -190,6 +197,11 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isUnderstanding, setIsUnderstanding] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  // Listening on this tablet (Bank Privacy Mode): how the model is getting on, and whether a tap on the mic
+  // found it cannot be used. Never read in the cloud mode.
+  const onDevice = listen === 'on-device';
+  const [deviceModel, setDeviceModel] = useState<ModelState>('idle');
+  const [tapListeningOff, setTapListeningOff] = useState(false);
   // The voice service did not answer: one calm line is shown, and the reason goes to the console only.
   const [voiceUnavailable, setVoiceUnavailable] = useState(false);
   const [localVoiceOn, setLocalVoiceOn] = useState(true);
@@ -550,25 +562,39 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   // How many answers were given (typed, said or tapped from a suggestion): a count, never the words.
   const answersRef = useRef(0);
 
+  // In Pidgin, on a tablet whose listening is English only: answers by voice that were not understood, in a
+  // row. Two, and typing is suggested.
+  const pidginMisses = useRef(0);
+
   const answerAt = useCallback(
-    async (trimmed: string, at: ChoreographyState) => {
+    async (trimmed: string, at: ChoreographyState, via: 'voice' | 'text' = 'text') => {
       try {
+        // Never in Bank Privacy Mode: what was said or typed goes to no hosted service, only to the readers
+        // here. What they cannot read is asked again.
+        const hosted = !localOnly && !onDevice;
         if (reader) {
           // The kiosk's reader first; the hosted service only if it found nothing (never in a
           // practice run, never for a private box); then, for a short box, the question again. See
           // lib/understanding.ts. The answer is tied to the question on the screen as it was given.
           const resolved = await resolveAnswer(at, form, trimmed, language, {
             understand: reader,
-            remote: localOnly
-              ? undefined
-              : (said, target) => (target.step ? askUnderstandingService(said, form, target.step, language) : Promise.resolve(null)),
+            remote: hosted
+              ? (said, target) => (target.step ? askUnderstandingService(said, form, target.step, language) : Promise.resolve(null))
+              : undefined,
           });
+          if (onDevice && language === 'pcm' && via === 'voice') {
+            pidginMisses.current = wasNotUnderstood(resolved, trimmed) ? pidginMisses.current + 1 : 0;
+            if (pidginMisses.current >= 2) {
+              pidginMisses.current = 0;
+              setVoiceError(typeInPidginLine(language));
+            }
+          }
           setState((prev) => applyResolved(prev, form, trimmed, resolved));
           return;
         }
         // A skip, or a yes to the offer to carry on, is not an answer to understand.
         const currentStep = at.phase === 'asking' && !at.resumeOffer && !isSkipIntent(trimmed) ? form.steps[at.stepIndex] : undefined;
-        const interpreted = currentStep && !localOnly
+        const interpreted = currentStep && hosted
           ? await understandFormAnswer(trimmed, form, currentStep, language)
           : trimmed;
         // Tied to the question that was on the screen when it was given, like every other answer.
@@ -578,7 +604,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         // Nothing is written for an answer that could not be read.
       }
     },
-    [form, language, localOnly, reader]
+    [form, language, localOnly, onDevice, reader]
   );
 
   const handleSubmitText = useCallback(
@@ -610,7 +636,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       const at = openedFor ?? (held || via === 'voice' ? stateRef.current : state);
       understandingRef.current += 1;
       setIsUnderstanding(true);
-      const turn = (held ? chainRef.current.then(() => answerAt(trimmed, at)) : answerAt(trimmed, at)).then(() => {
+      const turn = (held ? chainRef.current.then(() => answerAt(trimmed, at, via)) : answerAt(trimmed, at, via)).then(() => {
         understandingRef.current -= 1;
         if (understandingRef.current === 0) setIsUnderstanding(false);
       });
@@ -692,8 +718,29 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   // the correction moved, a guess was put up for a yes, or a box was skipped or left for staff. Only a
   // fingerprint of the boxes is kept, never the words.
   const progressKey = answerProgress(state, form.id);
+  // Bank Privacy Mode: the listening model is got ready once for the page, in the background, as soon as the
+  // form screen opens (the visitor has tapped Start). From this app's own server only.
+  useEffect(() => {
+    if (!onDevice || silent) return;
+    let live = true;
+    let stop: (() => void) | undefined;
+    void watchOnDevice(setDeviceModel).then((off) => {
+      if (live) stop = off;
+      else off();
+    });
+    void prepareOnDevice();
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, [onDevice, silent]);
+  // The model failed to load (or is not on the server): no recording is made at all, since it could not be heard.
+  const modelMissing = onDevice && deviceModel === 'error';
+  // Not asked yet (the first moment): nothing is recorded until it is known whether it could be heard.
+  const modelUnknown = onDevice && !silent && deviceModel === 'idle';
   const hf = useHandsFree<{ at: ChoreographyState; form: FormDefinition }>({
-    enabled: handsFree && !silent,
+    enabled: handsFree && !silent && !modelMissing && !modelUnknown,
+    listen,
     // One recorder at a time: never while a tap-to-talk recording is open (it would be a second one).
     eligible: questionOpen && handedFormSettled && !handoffError && !uploadError && !isUnderstanding && !typedOnly && !isListening,
     questionKey: `${form.id}|${slotOf(state, form)}`,
@@ -729,20 +776,36 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     },
   });
   const { reset: resetListening, shutdown: shutListening } = hf;
-  // The microphone was refused: the button says listening is off, and a tap goes to the typing box.
-  const micRefused = handsFree && !silent && hf.pause === 'denied';
+  // Listening on this tablet cannot be used (no model, or too slow): typing, for the rest of the visit.
+  const deviceGone = onDevice && !silent && (modelMissing || tapListeningOff || hf.pause === 'device');
+  // The microphone was refused, or there is nothing to listen with: the button says listening is off, and a
+  // tap goes to the typing box.
+  const micRefused = (handsFree && !silent && (hf.pause === 'denied' || hf.pause === 'device')) || deviceGone;
   // Cut-in on the question, or a tap on the mic: the mic button turns hands-free off and on, except
   // where listening has fallen back to tap-to-talk (a refusal, or the cap) or the box is private.
-  const handsFreeBusy = handsFree && !silent && questionOpen && !typedOnly && hf.pause !== 'cap' && hf.pause !== 'denied';
-  const listenNote = !handsFree || silent
-    ? null
-    : hf.pause
-      ? handsFreeLine(hf.pause, language)
-      : typedOnly && questionOpen
-        ? typeThisOneLine(language)
-        : handsFreeBusy && !hf.on
-          ? handsFreeLine('silence', language)
-          : null;
+  const handsFreeBusy = handsFree && !silent && questionOpen && !typedOnly && !deviceGone && hf.pause !== 'cap' && hf.pause !== 'denied';
+  // A small, calm note only while the first question is waiting for the model to get ready.
+  const gettingReady = onDevice && !silent && deviceModel === 'loading' && questionOpen && !typedOnly && !deviceGone;
+  const listenNote = deviceGone
+    ? handsFreeLine('device', language)
+    : !handsFree || silent
+      ? gettingReady ? gettingReadyLine(language) : null
+      : hf.pause
+        ? handsFreeLine(hf.pause, language)
+        : typedOnly && questionOpen
+          ? typeThisOneLine(language)
+          : handsFreeBusy && !hf.on
+            ? handsFreeLine('silence', language)
+            : gettingReady ? gettingReadyLine(language) : null;
+  // The model could not be had: said once, aloud on the device, as a pause by itself is (hands-free says its
+  // own when it finds out by trying).
+  const saidGone = useRef(false);
+  useEffect(() => {
+    // After she has finished her own line, never over it.
+    if (!modelMissing || saidGone.current || silent || isSpeaking) return;
+    saidGone.current = true;
+    if (voiceOn) speakAsAssisa(handsFreeLine('device', language), undefined, language, false);
+  }, [modelMissing, silent, voiceOn, language, isSpeaking]);
 
   const handleToggleMic = useCallback(() => {
     if (micRefused) {
@@ -774,6 +837,12 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
 
     recognitionRef.current = startVoiceCapture({
       expect,
+      listen,
+      // On the tablet and it cannot: the customer types, from now on. Never the cloud.
+      onNoListening: () => {
+        setTapListeningOff(true);
+        setVoiceError(handsFreeLine('device', language));
+      },
       onTranscript: (transcript) => {
         // A recording was sent: the answer was given by voice, even if it is refused or not understood.
         howRef.current.voice = true;
@@ -786,7 +855,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       },
       onUnavailable: (reason) => setVoiceError(reason),
     });
-  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, isListening, language, micRefused, state]);
+  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, isListening, language, listen, micRefused, state]);
 
   const handleReadToMe = useCallback(() => {
     if (isSpeaking) {
@@ -992,6 +1061,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
             : null
       }
       privacyMode={privacyMode}
+      onDevice={onDevice}
       onGiveToStaff={privateNow ? () => {
         stopSpeaking();
         setIsSpeaking(false);

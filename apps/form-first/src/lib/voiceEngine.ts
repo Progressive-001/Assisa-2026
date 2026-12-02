@@ -2,6 +2,7 @@ import { askTwice, wordsWaitMs } from '../../../staff-app/src/features/voice/stt
 import { canRecord, recordAnswer, type MicSession } from '../../../staff-app/src/features/voice/stt/micRecorder';
 import { ListeningUnavailable, transcribeCloud } from '../../../staff-app/src/features/voice/stt/cloudStt';
 import { setGuest } from '../../../staff-app/src/features/guest/guest';
+import { NoListening, noListeningLine, transcribeOnDevice, type ListenMode, type NoListeningWhy } from './onDeviceListening';
 import type { FormDefinition, FormStep, Language } from '../types/form';
 
 export interface SpeechRecognitionHandle {
@@ -9,6 +10,13 @@ export interface SpeechRecognitionHandle {
 }
 
 type CaptureOptions = {
+  /** Where the recording is turned into words. 'cloud' (the default) is OpenAI. 'on-device' (Bank Privacy
+   *  Mode) is this tablet only: no audio and no words are ever sent anywhere, and it never falls back to
+   *  the cloud. */
+  listen?: ListenMode;
+  /** On-device only: listening cannot be used for the rest of the visit (the model is missing or will not
+   *  load, or the tablet is too slow). The screen turns to typing. */
+  onNoListening?: (why: NoListeningWhy) => void;
   onTranscript: (text: string) => void;
   onEnd: () => void;
   onUnavailable?: (reason: string) => void;
@@ -140,8 +148,11 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
       // the customer did not finish speaking, so what was heard so far is thrown away. It is never
       // written, sent or counted.
       if (handsFree && stopped) return;
+      const onDevice = options.listen === 'on-device';
       try {
-        const text = await transcribeFormAudio(turn.audio, options.expect, options.onHeard);
+        // On the device: free, so it is not counted as a paid listen (`onHeard`), and the guest marker
+        // that goes with a cloud request is never set.
+        const text = onDevice ? await transcribeOnDevice(turn.audio) : await transcribeFormAudio(turn.audio, options.expect, options.onHeard);
         if (!text) {
           options.onUnavailable?.('No words were recognized. Please try again or type your answer.');
           return;
@@ -153,6 +164,11 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
         turn.commit();
         options.onTranscript(text);
       } catch (error) {
+        if (onDevice && error instanceof NoListening) {
+          if (options.onNoListening) options.onNoListening(error.why);
+          else options.onUnavailable?.(noListeningLine('en'));
+          return;
+        }
         options.onUnavailable?.(
           error instanceof ListeningUnavailable
             ? 'OpenAI listening is unavailable right now. Please type your answer or try the microphone again.'

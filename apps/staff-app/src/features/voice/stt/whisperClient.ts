@@ -39,13 +39,15 @@ function getWorker() {
 /** Start getting the listening model ready in the background (safe to call many times). Where it
  *  comes from, and how it is checked: listeningModel.ts. `own` (Bank Privacy Mode): if it couldn't
  *  be had, the status says so and stays an error for this visit, so she says it once and the
- *  customer types or taps; she isn't left asking again and again. */
-export function loadWhisper(own = false) {
+ *  customer types or taps; she isn't left asking again and again. `ownServerOnly` (the form screen
+ *  in Bank Privacy Mode): every file of the model comes from this app's own server, never from
+ *  Hugging Face or any other address. */
+export function loadWhisper(own = false, ownServerOnly = false) {
   const s = whisperStatus.get()
   if (s.state === 'loading' || s.state === 'ready') return
   if (own && s.state === 'error') return
   whisperStatus.set({ state: 'loading', progress: 0 })
-  getWorker().postMessage({ type: 'load' })
+  getWorker().postMessage({ type: 'load', ownOnly: ownServerOnly })
 }
 
 export function transcribe(audio: Float32Array): Promise<string> {
