@@ -8,13 +8,12 @@ import { kioskEnding } from '../../features/case/investigateHere'
 import { needsDesk } from '../../features/case/caseRules'
 import { publishedForms } from '../../features/forms/formsApi'
 import type { DemoFacts } from '../../features/guest/feedback'
-import { FULL_DEMO_MESSAGES, GUEST_LIMITS } from '../../features/guest/guest'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
 import { formFirstDefinition } from '../../features/guest/formFirstForm'
 import { SAMPLE_FORM, SAMPLE_PAGES, sampleFormWithPidgin } from '../../data/sampleForm'
 import { formFirstSelectionHref, saveFormFirstHandoff } from '../../features/guest/formFirst'
 import { complaintHandover } from '../../features/guest/complaintHandover'
-import { keepSpent } from '../../features/guest/spent'
+import { DEMOS_ALLOWED, keepSpent } from '../../features/guest/spent'
 import { bankDone, bankNeed, cameForChoicesWithUpload, type BankNeed, demoFacts, madeUpDetails, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import type { OwnForm } from '../../features/guest/demoForms'
 import OwnFormUpload from '../molecules/OwnFormUpload'
@@ -145,7 +144,7 @@ export type KioskDemo = { onGetStarted: (played?: string) => void; selfPlaying?:
 /** The demo turns to the bank's side by itself after this long, once a refund waits for a person. */
 const TURN_S = 14
 
-export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave: () => void; onNext: (lang: Language) => void; demo?: KioskDemo; onOpenForm?: (formId?: string, initialForm?: unknown, language?: Language) => void }) {
+export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave: () => void; onNext: (lang: Language) => void; demo?: KioskDemo; onOpenForm?: (formId?: string, initialForm?: unknown, language?: Language, situation?: string) => void }) {
   const { session, forms, requests, startKiosk, wipe, patch, setValue, say: sayTo, saving, retrySave } = useStore()
   const [stage, setStage] = useState<Stage>('welcome')
   const [lang, setLang] = useState<Language>('en')
@@ -244,9 +243,10 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
    * app: its camera, its cursor, its nine steps), whichever form it is — the bank's example, a
    * published one, or their own upload, just read. It is asked for there by id.
    */
-  const handOver = (formId?: string, initialForm?: unknown) => {
+  const handOver = (formId?: string, initialForm?: unknown, situation?: string) => {
     if (onOpenForm) {
-      onOpenForm(formId, initialForm, lang)
+      // What the feedback names: the situation's title, "Own words", or the form's title (our own list).
+      onOpenForm(formId, initialForm, lang, situation ?? (formId ? choices.find((c) => c.id === formId)?.name : undefined))
       return
     }
     const href = formFirstSelectionHref(formId)
@@ -265,7 +265,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
       { includeCustomerName: true, nameInParts: true },
     )
     if (!onOpenForm) saveFormFirstHandoff(own.form, pages)
-    handOver(own.form.id, directForm)
+    handOver(own.form.id, directForm, own.form.name)
     // Straight into it: they uploaded the form to try it, not to look at a tile.
     setScenario(null)
     pick(own.form)
@@ -379,7 +379,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
 
   // Nothing left of the demo's allowance, before a conversation has begun: the welcome says so, with
   // when it is back and what to do meanwhile, instead of a Start that leads to a locked box.
-  const spentOut = !!demo && !id && run.messagesLeft === 0
+  const spentOut = !!demo && !id && run.demosLeft === 0
   useEffect(() => {
     // (Her recorded welcome says "You get two demos. Tap Start": not said when neither is true.)
     if (!demo || stage !== 'welcome' || hear || spentOut) return
@@ -428,7 +428,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
   const pickSituation = (_s: Scenario | null) => {
     // The situation chosen: the complaint form on the form screen, with its made-up details offered
     // as the answers. Their own words (null) offers none: no question has a one-tap answer.
-    if (demo) return handOver(WORKFLOW.id, complaintHandover(_s))
+    if (demo) return handOver(WORKFLOW.id, complaintHandover(_s), _s ? _s.title : 'Own words')
     setGreeted(true)
     setExplained(undefined)
     setScenario(_s)
@@ -943,7 +943,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
           </span>
           {/* The demo's budget sits on its own, away from the bank's name: it is the one number a
               visitor needs to understand before they start, so it gets its own space and a word. */}
-          {demo && <DemoClock messagesLeft={run.messagesLeft} started={!!run.startedAt && !run.finished} backAt={run.backAt} />}
+          {demo && <DemoClock demosLeft={run.demosLeft} backAt={run.backAt} />}
           <span className="kb-right">
             {stage === 'welcome' && <Now />}
             {/* Everything that is not the conversation is behind the three dots: the sound, the
@@ -1088,36 +1088,24 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
  * The demo's budget, beside the branch's name: "2 free demos", and a bar that shortens as they are
  * spent.
  *
- * It is counted in demos, not messages or minutes, because that is what a visitor can picture: a
- * demo is one full run through the conversation, and a full one measures 12 answers — so the
- * allowance (`GUEST_LIMITS.messages`) is exactly two of them. It used to be a five-minute clock, which
- * turned a slow reader into a failing one; and before this it counted answers, which is honest but
- * meaningless to someone who has never used the demo.
+ * It is counted in demos, because that is what a visitor can picture: a demo is one form started
+ * (features/guest/spent.ts), so there are two to try. It used to be a five-minute clock, which turned
+ * a slow reader into a failing one; and before this it counted answers.
  */
-export function DemoClock({ messagesLeft, started, backAt = 0 }: { messagesLeft: number; started: boolean; /** When the demos already spent are put back (0: nothing is spent). */ backAt?: number }) {
-  const total = GUEST_LIMITS.messages
-  const left = Math.max(0, Math.min(total, messagesLeft))
+export function DemoClock({ demosLeft, backAt = 0 }: { demosLeft: number; /** When the demos already spent are put back (0: nothing is spent). */ backAt?: number }) {
+  const total = DEMOS_ALLOWED
+  const left = Math.max(0, Math.min(total, demosLeft))
   // "2 free demos" is said only while it is true. A visitor who comes back, or starts over, with
-  // some of them spent sees what is left from the first screen, not at the first question (it used
-  // to say two until they answered, whatever they had spent).
-  const used = started || left < total
-  // One demo is half the allowance. Shown to the nearest half, and never rounded up to a demo they
-  // could not finish — but never shown as 0 while they still have answers, either: 0 means the demo
-  // is over, and it is not.
-  const perDemo = total / 2
-  const exact = left / perDemo
-  const demos = left === 0 ? 0 : Math.max(0.5, Math.round(exact * 2) / 2)
-  const whole = Math.floor(demos)
-  const half = demos % 1 !== 0
-  const low = used && demos <= 0.5
-  // A half on its own reads "½", not "0½".
-  const leftText = whole > 0 ? `${whole}${half ? '½' : ''}` : half ? '½' : '0'
+  // some of them spent sees what is left from the first screen.
+  const used = left < total
+  // The last demo is marked, so it is not a surprise.
+  const low = left === 1
   const done = used && left === 0
   const tip = done
     ? `Both demos are used for now.${backAt ? ` They are ready again at ${formatTime(backAt)}.` : ''}`
     : used
-      ? `${leftText} of 2 demos left — that is ${left} answer${left === 1 ? '' : 's'}, a full demo is ${FULL_DEMO_MESSAGES}`
-      : 'A demo of the branch kiosk, with made-up details. Two full demos to try.'
+      ? `${left} of 2 demos left. Each demo is one form.`
+      : 'A demo of the branch kiosk, with made-up details. Two demos to try, each one form.'
   return (
     <span
       className={`kd-pill${used ? ' is-started' : ''}${low ? ' is-low' : ''}${done ? ' is-done' : ''}`}
@@ -1131,7 +1119,7 @@ export function DemoClock({ messagesLeft, started, backAt = 0 }: { messagesLeft:
       {used ? (
         <>
           <span className="kd-pill-count" aria-hidden="true">
-            <b>{leftText}</b>
+            <b>{left}</b>
             <span className="kd-pill-of">of 2 left</span>
           </span>
           <span className="kd-pill-bar" aria-hidden="true">

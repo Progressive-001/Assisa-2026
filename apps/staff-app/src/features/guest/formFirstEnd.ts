@@ -11,6 +11,7 @@ import { needsDesk } from '../case/caseRules.ts'
 import { investigatesHere, kioskEnding } from '../case/investigateHere.ts'
 import { isOtherPersonName } from '../assistant/answers.ts'
 import { linesFor, type Language } from '../language/lines'
+import type { DemoFacts } from './feedback.ts'
 import type { AssistedRequest, FieldDef, Workflow } from '../../types.ts'
 
 /** What the form screen reports once the customer has confirmed (apps/form-first: ConfirmedForm). */
@@ -25,6 +26,8 @@ export type ScreenResult = {
   forStaffFieldIds?: string[]
   /** How the answers were really given on the screen: said aloud, typed or tapped, or both. */
   how?: 'voice' | 'text' | 'both'
+  /** How many answers were given on the screen (a count, never what was said). */
+  answers?: number
   confirmedAt: string
 }
 
@@ -155,4 +158,26 @@ export function closingFor(request: AssistedRequest | undefined, lang: Language,
   if (looking) return { sent: true as const, settled: false, line: T.kioskLooking, idNote: undefined, reference: undefined, ticket: undefined, looked: false, canGo: true }
   const canGo = looked && !needsDesk(request.caseFile)
   return { sent: true as const, settled: true, line: T.kioskAllSet({ ref: reference }), idNote: canGo ? undefined : T.kioskShowId, reference: request.id, ticket, looked, canGo }
+}
+
+/**
+ * What goes with the visitor's feedback about a form filled in on the form screen: how it ended, and
+ * counts. Only numbers and the name of the situation or form the visitor chose from the kiosk's own
+ * list. Never anything the visitor said or typed, and never a value from a box.
+ *  - `details`: the boxes filled in (a tick counts as one).
+ *  - `messages`: the answers given on the screen (kept under the server's old name).
+ *  - `seconds`: from the form being handed over to the screen, to the end.
+ *  - `situation`: the situation's title, "Own words", or the form's title.
+ */
+export function formFirstFacts(input: { result?: Pick<ScreenResult, 'values' | 'answers'>; situation: string; startedAt: number; endedAt: number }): DemoFacts {
+  const { result, situation, startedAt, endedAt } = input
+  const filled = Object.values(result?.values ?? {}).filter((v) => v === true || (typeof v === 'string' && v.trim() !== '')).length
+  const answers = result?.answers
+  return {
+    ended: result ? 'finished' : 'early',
+    details: filled,
+    messages: typeof answers === 'number' && Number.isFinite(answers) ? Math.max(0, Math.round(answers)) : 0,
+    seconds: Math.max(0, Math.round((endedAt - startedAt) / 1000)),
+    situation: situation.trim().slice(0, 80),
+  }
 }

@@ -43,3 +43,20 @@ describe('a BVN on the form', () => {
     expect(html).not.toContain('•');
   });
 });
+
+describe('a long answer in a small box', () => {
+  const drawWith = (values: Record<string, string>) =>
+    renderToStaticMarkup(
+      createElement(FormStage, {
+        form: practiceForm, layout, camera, values, animatedFieldIds: {}, activeFieldId: null, activeSection: null,
+        correctedFieldIds: [], choosingCorrection: false, reducedMotion: true, onFieldTap: () => undefined,
+      })
+    )
+
+  it('is written smaller to fit its box, and a short answer keeps the normal size', () => {
+    const long = drawWith({ address: '14 Adeola Odeku Street, Victoria Island, Lagos' })
+    const short = drawWith({ address: 'Lagos' })
+    expect(long).toContain('data-ink-size="11"')
+    expect(short).toContain('data-ink-size="22"')
+  })
+})

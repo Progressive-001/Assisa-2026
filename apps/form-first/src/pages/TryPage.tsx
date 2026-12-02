@@ -3,11 +3,14 @@ import '../index.css';
 import { AssisaCursor } from '../components/AssisaCursor';
 import { FloatingControls } from '../components/FloatingControls';
 import { FormStage } from '../components/FormStage';
+import { ReviewPager } from '../components/ReviewPager';
 import { BANK_FORM_DEFINITION } from '../data/bankForm';
 import {
   clamp,
+  REVIEW_TOP_CLEAR,
   computeCameraTarget,
   computePageLayout,
+  computeReviewLayout,
   getFieldCursorScreenPoint,
 } from '../lib/camera';
 import {
@@ -182,6 +185,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const [focusNonce, setFocusNonce] = useState(0);
   const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
   const [isManualScroll, setIsManualScroll] = useState(false);
+  // "Is this correct?": the page being read (from 0), and whether both pages are shown small instead.
+  const [reviewPage, setReviewPage] = useState(0);
+  const [reviewWhole, setReviewWhole] = useState(false);
 
   const rootRef = useRef<HTMLElement | null>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -248,10 +254,24 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     setState((prev) => drainQueued(prev, form));
   }, [state.phase, state.queued, form]);
 
+  const isReadbackView =
+    state.phase === 'readback' ||
+    state.phase === 'choosing_correction' ||
+    state.phase === 'confirmed';
+  // At "Is this correct?" the page is read at a readable size, one at a time. The landing film (embedded
+  // or fitting the whole form) keeps its whole-form view.
+  const reviewing = isReadbackView && !embedded && !fitWholeForm;
+  const readablePage = reviewing && !reviewWhole;
+  const showPager = reviewing && form.pageCount > 1;
+  const shownReviewPage = Math.min(reviewPage, Math.max(0, form.pageCount - 1));
+
   // Layout & page-follow camera (only changes between acts/steps, never while typing/reading)
   const layout = useMemo(
-    () => computePageLayout(form, viewport.width, viewport.height),
-    [form, viewport.width, viewport.height]
+    () =>
+      readablePage
+        ? computeReviewLayout(form, viewport.width, shownReviewPage)
+        : computePageLayout(form, viewport.width, viewport.height),
+    [form, viewport.width, viewport.height, readablePage, shownReviewPage]
   );
 
   const activeField = useMemo(
@@ -267,11 +287,6 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       .map((id) => getFieldById(form, id))
       .filter((f): f is FormField => Boolean(f));
   }, [form, state.phase, state.stepIndex, activeField]);
-
-  const isReadbackView =
-    state.phase === 'readback' ||
-    state.phase === 'choosing_correction' ||
-    state.phase === 'confirmed';
 
   // Reset manual scroll offset when Assisa moves to a new field or phase
   useEffect(() => {
@@ -291,6 +306,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         isReadbackView,
         reducedMotion,
         fitWholeForm,
+        readablePage,
+        reviewBar: showPager,
       }),
     [
       form,
@@ -302,6 +319,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       isReadbackView,
       reducedMotion,
       fitWholeForm,
+      readablePage,
+      showPager,
     ]
   );
 
@@ -468,6 +487,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const chainRef = useRef<Promise<void>>(Promise.resolve());
   // How the answers were really given, for the kiosk (never what was said).
   const howRef = useRef({ voice: false, text: false });
+  // How many answers were given (typed, said or tapped from a suggestion): a count, never the words.
+  const answersRef = useRef(0);
 
   const answerAt = useCallback(
     async (trimmed: string, at: ChoreographyState) => {
@@ -517,6 +538,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       }
       setRefusal(null);
       howRef.current[via] = true;
+      answersRef.current += 1;
       setVoiceError(null);
       setUploadError(null);
       window.getSelection()?.removeAllRanges();
@@ -549,7 +571,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     confirmedSent.current = true;
     // The language in use now, not only the one the visitor started in.
     const how: AnswerHow = howRef.current.voice && howRef.current.text ? 'both' : howRef.current.voice ? 'voice' : 'text';
-    const result = confirmedForm(state, form, language, how);
+    const result = confirmedForm(state, form, language, how, answersRef.current);
     if (result) onConfirmed(result);
   }, [state, form, language, onConfirmed]);
 
@@ -726,9 +748,12 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     const resetTo = initialHandedForm ?? BANK_FORM_DEFINITION;
     setRevealed(false);
     setForm(resetTo);
+    setReviewPage(0);
+    setReviewWhole(false);
     setState(createInitialChoreographyState(resetTo));
     setInputValue('');
     howRef.current = { voice: false, text: false };
+    answersRef.current = 0;
   }, [initialHandedForm, setRevealed]);
 
   return (
@@ -754,6 +779,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         canTapAny={canTapAnyBox(state.phase)}
         revealedFieldIds={revealedFieldIds}
         reducedMotion={reducedMotion}
+        onlyPage={readablePage ? shownReviewPage : null}
+        topInset={showPager ? REVIEW_TOP_CLEAR : 76}
         isManualScroll={isManualScroll}
         onManualScroll={handleManualScroll}
         onFieldTap={handleFieldTap}
@@ -787,6 +814,17 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         centerInSmallBox={activeField?.type === 'tick'}
         immediate={isManualScroll}
       />
+
+      {showPager && (
+        <ReviewPager
+          page={shownReviewPage}
+          pageCount={form.pageCount}
+          whole={reviewWhole}
+          onPrevious={() => setReviewPage(Math.max(0, shownReviewPage - 1))}
+          onNext={() => setReviewPage(Math.min(form.pageCount - 1, shownReviewPage + 1))}
+          onToggleWhole={() => setReviewWhole((on) => !on)}
+        />
+      )}
 
       {/* Floating top caption & bottom controls (no opaque panel) */}
       <FloatingControls

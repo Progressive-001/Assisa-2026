@@ -81,6 +81,8 @@ export interface ConfirmedForm {
   forStaffFieldIds: string[];
   /** How the answers were really given: said aloud, typed or tapped, or both. Never what was said. */
   how: AnswerHow;
+  /** How many answers were given on the screen. A count only: never what was said or typed. */
+  answers: number;
   confirmedAt: string;
 }
 

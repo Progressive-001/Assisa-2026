@@ -4,6 +4,10 @@ import type { FormDefinition, FormField, Point } from '../types/form';
 export const DESKTOP_BREAKPOINT = 900;
 export const PAGE_GAP_PHONE = 20;
 export const PAGE_GAP_DESKTOP = 24;
+/** At "Is this correct?" one page is drawn at most this wide on a laptop; on a phone it is the full width. */
+export const REVIEW_MAX_WIDTH = 900;
+/** Space kept clear at the top of the screen for the caption and the page controls while reviewing. */
+export const REVIEW_TOP_CLEAR = 116;
 
 export interface PageLayout {
   isDesktop: boolean;
@@ -90,6 +94,32 @@ export function computePageLayout(
 }
 
 /**
+ * The layout for reading one page back at a readable size: that page alone, its width fitted to the
+ * screen (at most REVIEW_MAX_WIDTH on a laptop, the full width on a phone). The page is taller than
+ * the screen, so it scrolls. Every page keeps offset (0, 0): only one is drawn at a time.
+ */
+export function computeReviewLayout(form: FormDefinition, viewportWidth: number, page: number): PageLayout {
+  const isDesktop = viewportWidth >= DESKTOP_BREAKPOINT;
+  const pageCount = Math.max(1, form.pageCount);
+  const index = clamp(Math.round(page) || 0, 0, pageCount - 1);
+  const dims = form.pdfData?.pageDimensions[index];
+  const pageW = dims?.width ?? form.pageWidth;
+  const pageH = dims?.height ?? form.pageHeight;
+  const shownWidth = isDesktop
+    ? Math.min(REVIEW_MAX_WIDTH, Math.max(320, viewportWidth - 56))
+    : Math.max(240, viewportWidth - 16);
+  const scale = shownWidth / pageW;
+  return {
+    isDesktop,
+    pageOffsets: Array.from({ length: pageCount }, () => ({ x: 0, y: 0 })),
+    worldWidth: pageW,
+    worldHeight: pageH,
+    minScale: scale,
+    maxScale: scale,
+  };
+}
+
+/**
  * Converts a page-local point into world space.
  */
 export function pageToWorld(page: number, point: Point, layout: PageLayout): Point {
@@ -144,6 +174,10 @@ export function computeCameraTarget(params: {
   reducedMotion: boolean;
   /** Keep the complete two-page form visible while an embedded walkthrough fills it. */
   fitWholeForm?: boolean;
+  /** One page is read back at a readable size (the layout is `computeReviewLayout`'s): it scrolls. */
+  readablePage?: boolean;
+  /** The page controls sit under the caption, so the whole-form view leaves room for them. */
+  reviewBar?: boolean;
 }): CameraTarget {
   const {
     form,
@@ -155,6 +189,8 @@ export function computeCameraTarget(params: {
     isReadbackView,
     reducedMotion,
     fitWholeForm = false,
+    readablePage = false,
+    reviewBar = false,
   } = params;
 
   const { isDesktop, worldWidth, worldHeight, minScale, maxScale } = layout;
@@ -176,15 +212,34 @@ export function computeCameraTarget(params: {
     };
   }
 
+  // Reading one page back: the page at a readable size, scrolled by the screen (never animated).
+  if (readablePage) {
+    const scale = minScale;
+    return {
+      scale,
+      translateX: Math.max(8, (viewportWidth - worldWidth * scale) / 2),
+      translateY: REVIEW_TOP_CLEAR,
+      scrollable: true,
+    };
+  }
+
+  // Both pages small, as before. With the page controls shown they need a little more room at the top.
+  const topClear = reviewBar && isReadbackView ? REVIEW_TOP_CLEAR : 76;
+  const bottomClear = 136;
+  const wholeScale =
+    reviewBar && isReadbackView && isDesktop
+      ? Math.min(minScale, Math.max(0.2, (viewportHeight - topClear - bottomClear) / worldHeight))
+      : minScale;
+
   // Reduced motion: fixed fit scale, scrollable on phone/overflow, zero animated pan/zoom
   if (reducedMotion) {
-    const scale = minScale;
+    const scale = wholeScale;
     const scaledW = worldWidth * scale;
     const scaledH = worldHeight * scale;
     const translateX = Math.max(10, (viewportWidth - scaledW) / 2);
     const translateY = isDesktop
-      ? Math.max(78, (viewportHeight - 130 - scaledH) / 2 + 24)
-      : 78;
+      ? Math.max(reviewBar && isReadbackView ? topClear : 78, (viewportHeight - 130 - scaledH) / 2 + 24)
+      : reviewBar && isReadbackView ? topClear : 78;
     return {
       scale,
       translateX,
@@ -195,15 +250,13 @@ export function computeCameraTarget(params: {
 
   // Read-back / confirmed / choosing correction
   if (isReadbackView || !activeField) {
-    const scale = minScale;
+    const scale = wholeScale;
     const scaledW = worldWidth * scale;
     const scaledH = worldHeight * scale;
     const translateX = (viewportWidth - scaledW) / 2;
 
     if (isDesktop) {
       // Fit both pages cleanly between top caption and bottom Yes/Change pills
-      const topClear = 76;
-      const bottomClear = 136;
       const availH = viewportHeight - topClear - bottomClear;
       const translateY = topClear + Math.max(0, (availH - scaledH) / 2);
       return {
@@ -218,7 +271,7 @@ export function computeCameraTarget(params: {
     return {
       scale,
       translateX: Math.max(10, translateX),
-      translateY: 78,
+      translateY: topClear === 76 ? 78 : topClear,
       scrollable: true,
     };
   }
@@ -233,9 +286,14 @@ export function computeCameraTarget(params: {
 
   const refWidth = isDesktop ? Math.min(viewportWidth, 960) : viewportWidth;
   const rawZoom = (0.78 * refWidth) / widestFrameInStep;
-  const scale = clamp(rawZoom, minScale, maxScale);
-
   const geom = resolveFieldGeometry(activeField);
+  const FOLLOW_MARGIN = 16;
+  const activePageW = form.pdfData?.pageDimensions[geom.page]?.width ?? form.pageWidth;
+  // On a laptop the page being written on is never wider than the screen: it stays whole in view.
+  const fitPageScale = (viewportWidth - 2 * FOLLOW_MARGIN) / activePageW;
+  const topScale = isDesktop ? Math.max(minScale, Math.min(maxScale, fitPageScale)) : maxScale;
+  const scale = clamp(rawZoom, minScale, topScale);
+
   const frameCenterWorld = pageToWorld(
     geom.page,
     {
@@ -253,10 +311,17 @@ export function computeCameraTarget(params: {
   const translateY = targetScreenY - frameCenterWorld.y * scale;
 
   // Keep page horizontally bounded within comfortable desk margin
-  const scaledPageW = form.pageWidth * scale;
+  const scaledPageW = activePageW * scale;
   const scaledWorldW = worldWidth * scale;
   if (scaledWorldW <= viewportWidth - 32) {
     translateX = (viewportWidth - scaledWorldW) / 2;
+  } else if (isDesktop) {
+    // The active page, whole: its left edge no further left than the margin, its right edge no
+    // further right than the screen's. (The field is centred only as far as that allows.)
+    const pageLeft = (layout.pageOffsets[geom.page]?.x ?? 0) * scale;
+    const lowest = viewportWidth - FOLLOW_MARGIN - pageLeft - scaledPageW;
+    const highest = FOLLOW_MARGIN - pageLeft;
+    translateX = clamp(translateX, Math.min(lowest, highest), Math.max(lowest, highest));
   } else {
     const minTx = viewportWidth - scaledWorldW - 24;
     const maxTx = 24;

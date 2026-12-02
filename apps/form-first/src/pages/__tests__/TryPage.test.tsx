@@ -191,7 +191,9 @@ describe('the kiosk is told once, with what was filled in and in which language'
     expect(result.values.bvn).toBeUndefined();
     expect(result.values.dateOfBirth).toBe('05/06/1990');
     expect(result.correctedFieldIds).toEqual([]);
-    expect(Object.keys(result).sort()).toEqual(['confirmedAt', 'correctedFieldIds', 'forStaffFieldIds', 'formId', 'how', 'language', 'values']);
+    expect(Object.keys(result).sort()).toEqual(['answers', 'confirmedAt', 'correctedFieldIds', 'forStaffFieldIds', 'formId', 'how', 'language', 'values']);
+    // A count of the answers given (the seven typed and the two sentences after), never what they said.
+    expect(result.answers).toBe(9);
     // A new handler on a later draw is not called for the same confirmation, and nor is the first again.
     const second = vi.fn();
     page?.rerender({ formId: 'practice', initialForm: PRACTICE_WIRE, silent: true, understand: practiceReader, onConfirmed: second });

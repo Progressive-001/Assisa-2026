@@ -32,7 +32,7 @@ All optional. Without a prop, the screen does what it did before.
 | `formId`, `initialForm`, `initialLanguage` | The form chosen, already read, and the visitor's language |
 | `guard` | The kiosk's check for a secret in an answer. A PIN, OTP, password or card code is refused: nothing is written, kept or sent |
 | `understand` | The kiosk's reader (dates, amounts, phones, emails, names, ticks, in English and Pidgin). A sentence is never written into a short box |
-| `onConfirmed` | Called once when the customer says yes to the read-back: the boxes, which were corrected, which were left for staff, how the answers were given (`how`: voice, text or both), and when. Never what was said |
+| `onConfirmed` | Called once when the customer says yes to the read-back: the boxes, which were corrected, which were left for staff, how the answers were given (`how`: voice, text or both), how many answers (`answers`, a count), and when. Never what was said |
 | `confirmedLine` | The last line, when the kiosk knows the form did not go anywhere |
 | `onExit` | Leaving is a state change in the kiosk, not a page load |
 | `voiceOn`, `onVoiceOnChange` | Assisa's voice. Shared with the kiosk's voice setting (`sound`) so one choice rules both |
@@ -93,9 +93,11 @@ Paths are from the repository root. S = `apps/staff-app`, F = `apps/form-first`.
 | Understanding an answer | `F/src/lib/understanding.ts`; the kiosk's reader `S/src/features/guest/formFirstUnderstand.ts`, `S/src/features/assistant/answers.ts` | `resolveAnswer`, `applyResolved`; `understandFor`, `parseAnswer` |
 | Guard and BVN | `F/src/lib/secrets.ts`, `F/src/lib/privateBox.ts`; `S/src/features/guest/formFirstGuard.ts` | `screenAnswer`, `spliceDigits`, `removeDigits`; `checkFormFirstAnswer` |
 | Voice | `F/src/lib/speech.ts`, `voiceEngine.ts`; `S/src/features/voice/settings.ts` | `speakAsAssisa`, `startVoiceCapture` |
-| Ending | `S/src/features/guest/formFirstEnd.ts`, `S/src/ui/screens/DemoFormEnd.tsx`, `KioskB.tsx` | `confirmedFromScreen`, `closingFor`, `Finish` |
+| Reading the form back (one page at a time, page controls) | `F/src/lib/camera.ts`, `F/src/components/ReviewPager.tsx`, `FormStage.tsx` | `computeReviewLayout`, `ReviewPager`, `onlyPage` |
+| Ending | `S/src/features/guest/formFirstEnd.ts`, `S/src/ui/screens/DemoFormEnd.tsx`, `KioskB.tsx` | `confirmedFromScreen`, `closingFor`, `formFirstFacts`, `Finish` |
+| The demo allowance (one demo = one form started) | `S/src/features/guest/spent.ts`, `KioskDemo.tsx` (`onOpenForm`), `KioskB.tsx` (`DemoClock`, `spentOut`) | `noteDemoStarted`, `demosLeft` |
 | Staff side | `S/src/ui/organisms/DemoBankView.tsx` | `DemoBankView` (reached from `DemoFormEnd`) |
-| Feedback | `S/src/ui/molecules/DemoFeedback.tsx`, `S/src/ui/organisms/DemoEnd.tsx`, `S/src/features/guest/feedback.ts` | `DemoFeedback`, `FeedbackDialog` |
+| Feedback | `S/src/ui/molecules/DemoFeedback.tsx`, `S/src/ui/organisms/DemoEnd.tsx`, `S/src/features/guest/feedback.ts`; opened from `DemoFormEnd.tsx` | `DemoFeedback`, `FeedbackDialog` |
 
 **TryPage props, and who supplies them.** `KioskDemo` supplies `formId`, `initialForm`, `initialLanguage`,
 `guard`, `understand`, `onConfirmed`, `confirmedLine`, `onExit`, `voiceOn`, `onVoiceOnChange` and
@@ -110,10 +112,11 @@ Paths are from the repository root. S = `apps/staff-app`, F = `apps/form-first`.
 | Handover, the forms, suggestions | `S/tests/guest/formFirst.test.ts`, `formFirstForm.test.ts`, `complaintHandover.test.ts`, `formFirstBatchB.test.ts` | `cd apps/staff-app && npx vitest run tests/guest` |
 | Reading answers, names | `S/tests/guest/formFirstUnderstand.test.ts`, `formFirstRound2.test.ts`, `formFirstRound3.test.ts`; `S/tests/assistant/names.test.ts`, `real-names.test.ts` | `cd apps/staff-app && npx vitest run tests/guest tests/assistant` |
 | Guard | `S/tests/guest/formFirstGuard.test.ts`; form-first: `F/src/lib/__tests__/secrets.test.ts` | `cd apps/staff-app && npx vitest run tests/guest/formFirstGuard.test.ts`; `cd apps/form-first && npx vitest run src/lib/__tests__/secrets.test.ts` |
-| Ending, staff side | `S/tests/guest/formFirstEnd.test.ts`, `formFirstScreens.test.ts` | `cd apps/staff-app && npx vitest run tests/guest/formFirstEnd.test.ts tests/guest/formFirstScreens.test.ts` |
+| Ending, staff side, feedback facts | `S/tests/guest/formFirstEnd.test.ts`, `formFirstScreens.test.ts`, `formFirstEnding.test.ts` | `cd apps/staff-app && npx vitest run tests/guest/formFirstEnd.test.ts tests/guest/formFirstScreens.test.ts tests/guest/formFirstEnding.test.ts` |
+| Demo allowance | `S/tests/guest/spent.test.ts`, `demosSpent.test.ts`, `demoAllowance.test.ts` | `cd apps/staff-app && npx vitest run tests/guest/spent.test.ts tests/guest/demosSpent.test.ts tests/guest/demoAllowance.test.ts` |
 | Feedback | `S/tests/server/feedback.test.ts` | `cd apps/staff-app && npx vitest run tests/server/feedback.test.ts` |
 | Choreography, understanding, BVN digits, cursor tag | `F/src/lib/__tests__/*.test.ts` | `cd apps/form-first && npx vitest run src/lib` |
-| The screen as drawn (BVN never in the page, mute, notices, held answers) | `F/src/pages/__tests__/TryPage.dom.test.tsx`, `TryPage.batchC.dom.test.tsx` | `cd apps/form-first && npx vitest run src/pages` |
+| The screen as drawn (BVN never in the page, mute, notices, held answers, the read-back's pages) | `F/src/pages/__tests__/TryPage.dom.test.tsx`, `TryPage.batchC.dom.test.tsx`, `TryPage.review.dom.test.tsx` | `cd apps/form-first && npx vitest run src/pages` |
 | The screen as a function (guard, hosted calls, onConfirmed) | `F/src/pages/__tests__/TryPage.test.tsx` | `cd apps/form-first && npx vitest run src/pages/__tests__/TryPage.test.tsx` |
 
 Everything for this screen: `npm run test:form-first`, and `npm test --workspace=@assisa/staff-app`. Run them

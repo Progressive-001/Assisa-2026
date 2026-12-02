@@ -1,11 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../../app/store'
 import { formFirstChoice } from '../../features/guest/formFirst'
-import { closingFor, noticeChoiceOf, type ScreenResult } from '../../features/guest/formFirstEnd'
+import { closingFor, formFirstFacts, noticeChoiceOf, type ScreenResult } from '../../features/guest/formFirstEnd'
 import { checkFormFirstAnswer } from '../../features/guest/formFirstGuard'
 import { understandFor } from '../../features/guest/formFirstUnderstand'
 import { formFilled, workflowFor } from '../../features/guest/formFirstWorkflow'
 import { exitUrl } from '../../features/guest/site'
+import { demosLeft, noteDemoStarted, spentDemos } from '../../features/guest/spent'
+import type { DemoFacts } from '../../features/guest/feedback'
 import type { Language } from '../../features/language/lines'
 import { bankPrivacyMode } from '../../features/privacy/bankMode'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
@@ -42,7 +44,13 @@ export default function KioskDemo() {
   const { sound } = useVoiceSettings()
   // The form was confirmed: the request the staff side shows (its id), or nothing if none could be made;
   // and the language the visitor was using when they said yes.
-  const [ended, setEnded] = useState<{ id?: string; language: Language }>()
+  const [ended, setEnded] = useState<{ id?: string; language: Language; facts: DemoFacts }>()
+  // What the visitor chose (a situation's title, "Own words", or the form's title) and when the form was
+  // handed over: the only things the feedback carries besides counts. Never a word they said.
+  const situation = useRef('')
+  const startedAt = useRef(0)
+  // One form handed over is one demo spent, once (a second tap on the same tile spends nothing).
+  const handedOver = useRef(false)
   // What the form screen asks the kiosk to read, for the form the visitor chose.
   // (The drawn bank form is not one the kiosk holds: it keeps the screen's own way of answering.)
   const understand = useMemo(() => {
@@ -59,6 +67,7 @@ export default function KioskDemo() {
     setInitialForm(undefined)
     setFormLanguage('en')
     setEnded(undefined)
+    handedOver.current = false
     setVisit((n) => n + 1)
     setVoiceSettings({ sound: true })
   }, [])
@@ -71,7 +80,8 @@ export default function KioskDemo() {
     const language = result.language ?? formLanguage
     const form = formFilled(result, formId)
     const id = form ? startKiosk({ formId: form.id, language, choice: noticeChoiceOf(result), filled: result }) : undefined
-    setEnded({ id, language })
+    const facts = formFirstFacts({ result, situation: situation.current, startedAt: startedAt.current, endedAt: Date.now() })
+    setEnded({ id, language, facts })
   }
 
   if (stage !== 'kiosk') return <DemoOnboarding stage={stage} played={played} onDone={() => setStage('thanks')} />
@@ -81,6 +91,7 @@ export default function KioskDemo() {
       <DemoFormEnd
         request={made}
         lang={ended?.language ?? formLanguage}
+        facts={ended?.facts}
         onDone={() => {
           wipe(made.id)
           returnToWelcome()
@@ -135,7 +146,16 @@ export default function KioskDemo() {
       }}
       onNext={next}
       onLeave={() => window.location.assign(exitUrl())}
-      onOpenForm={(selectedFormId, handedForm, language) => {
+      onOpenForm={(selectedFormId, handedForm, language, named) => {
+        // One demo is one form started: it is spent here, as the form is handed to the form screen, and
+        // never again (finishing or leaving costs nothing more). If none is left (another tab spent the
+        // last), no form starts: the welcome shows it, which is before a form, never in the middle of one.
+        if (handedOver.current) return
+        if (demosLeft(spentDemos()) === 0) return returnToWelcome()
+        handedOver.current = true
+        noteDemoStarted()
+        situation.current = named ?? ''
+        startedAt.current = Date.now()
         // The complaint is handed over as its own drawn form (with the chosen situation's details); a
         // choice with no form of its own opens the screen's drawn A4 bank form. The visitor's language
         // is kept: a Pidgin visitor goes on in Pidgin.

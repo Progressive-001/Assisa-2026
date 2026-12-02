@@ -1375,3 +1375,27 @@ a.kb-tool {
     transition: none !important;
   }
 }
+
+/* The end of a form on the form screen: "Demo complete" in the bar, and the thanks once feedback is sent. */
+.kd-complete {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--kb-ink);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+.kd-thanked {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 68px;
+  padding: 0 8px;
+  color: var(--cust-text-secondary);
+  font-size: 20px;
+  font-weight: 600;
+}

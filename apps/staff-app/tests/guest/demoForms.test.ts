@@ -130,10 +130,10 @@ describe('the bank’s own forms in the demo', () => {
 })
 
 describe('the badge on the kiosk (what the visitor sees)', () => {
-  const badge = (props: { messagesLeft: number; started: boolean }) => renderToStaticMarkup(createElement(DemoClock, props))
+  const badge = (props: { demosLeft: number }) => renderToStaticMarkup(createElement(DemoClock, props))
 
   it('says two demos before they start, and never a clock', () => {
-    const fresh = badge({ messagesLeft: GUEST_LIMITS.messages, started: false })
+    const fresh = badge({ demosLeft: 2 })
     // "2 free demos", split across the number and its words.
     expect(fresh).toContain('<b>2</b>')
     expect(fresh).toContain('free demos')
@@ -142,33 +142,26 @@ describe('the badge on the kiosk (what the visitor sees)', () => {
     expect(fresh).not.toContain('kd-pill-bar')
   })
 
-  it('counts what is left in demos, not in answers or minutes', () => {
-    // Two full demos at the start.
-    const fresh = badge({ messagesLeft: GUEST_LIMITS.messages, started: true })
-    expect(fresh).toContain('<b>2</b>')
-    expect(fresh).toContain('of 2 left')
-    // Halfway: one demo's worth left.
-    expect(badge({ messagesLeft: GUEST_LIMITS.messages / 2, started: true })).toContain('<b>1</b>')
-    expect(badge({ messagesLeft: GUEST_LIMITS.messages / 4, started: true })).toContain('<b>½</b>')
+  it('counts what is left in demos (forms), never in answers or minutes', () => {
+    const one = badge({ demosLeft: 1 })
+    expect(one).toContain('<b>1</b>')
+    expect(one).toContain('of 2 left')
     // Never a countdown, and never a ring.
-    const running = badge({ messagesLeft: 12, started: true })
-    expect(running).not.toMatch(/\d:\d\d/)
-    expect(running).not.toContain('kd-ring')
-    // The bar shows the budget left as a width (12 of 25 answers ≈ 48%).
-    expect(running).toContain('width:48%')
+    expect(one).not.toMatch(/\d:\d\d/)
+    expect(one).not.toContain('kd-ring')
+    // The bar shows the budget left as a width: one of two is half.
+    expect(one).toContain('width:50%')
   })
 
-  it('never shows 0 demos while answers remain, and marks the last half', () => {
-    // One answer left is still a half, not nothing.
-    expect(badge({ messagesLeft: 1, started: true })).toContain('<b>½</b>')
-    expect(badge({ messagesLeft: 1, started: true })).toContain('is-low')
-    // Spent: now, and only now, nothing is left.
-    expect(badge({ messagesLeft: 0, started: true })).toContain('<b>0</b>')
+  it('marks the last demo, and shows 0 only when both are spent', () => {
+    expect(badge({ demosLeft: 1 })).toContain('is-low')
+    expect(badge({ demosLeft: 0 })).toContain('<b>0</b>')
+    expect(badge({ demosLeft: 0 })).toContain('is-done')
   })
 
-  it('tells a screen reader the answers behind the demos', () => {
-    expect(badge({ messagesLeft: 25, started: true })).toContain('2 of 2 demos left — that is 25 answers')
-    expect(badge({ messagesLeft: 25, started: false })).toContain('Two full demos to try')
+  it('tells a screen reader that a demo is one form', () => {
+    expect(badge({ demosLeft: 1 })).toContain('1 of 2 demos left. Each demo is one form.')
+    expect(badge({ demosLeft: 2 })).toContain('Two demos to try, each one form')
   })
 })
 
