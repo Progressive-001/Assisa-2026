@@ -65,16 +65,37 @@ const BIRTH = /\b(birth|born|dob)\b/i
  * one, and is checked with the customer; a date of birth with no year is not guessed at all.
  */
 function dateIn(text: string, box: ScreenBox): ScreenReading | null {
-  // "05061990" and "5/6/1990" are the same day as "5 June 1990".
-  const said = text.replace(/\b(\d{2})(\d{2})(\d{4})\b/, '$1/$2/$3')
+  const birth = BIRTH.test(`${box.id} ${box.label}`)
+  // What was said is read after a few rewrites ("05061990" is "05/06/1990"; "5 june 90" is "5 june
+  // 1990" in a date of birth). `rewrites` remembers the words as they were said, so that `used` is
+  // always the literal text that was consumed, never the rewritten form.
+  const rewrites = new Map<string, string>()
+  let said = text
+  const compact = said.match(/\b(\d{2})(\d{2})(\d{4})\b/)
+  if (compact) {
+    const slashes = `${compact[1]}/${compact[2]}/${compact[3]}`
+    said = said.replace(compact[0], slashes)
+    rewrites.set(slashes, compact[0])
+  }
+  // A year of two digits after a month ("5 june 90") is only taken in a date of birth, where it is
+  // the latest such year not in the future; elsewhere "28 november 20" is a date and an amount.
+  const short = birth ? said.match(/\b(\d{1,2}(?:st|nd|rd|th)?(?:\s+of)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?),?\s+(\d{2})\s*$/i) : null
+  if (short) {
+    const guess = 2000 + Number(short[2])
+    const year = guess > new Date().getFullYear() ? guess - 100 : guess
+    const longer = `${short[1]} ${year}`
+    said = said.replace(short[0], longer)
+    rewrites.set(longer, short[0])
+  }
   const found = date(said)
   if (!found || found.confidence < 0.5) return null
   const named = namedDay(said)
   const noYear = !!named && named.heard === found.heard && named.year === undefined
-  if (noYear && BIRTH.test(`${box.id} ${box.label}`)) return null
+  if (noYear && birth) return null
   const unsure = found.confidence < LOW_CONFIDENCE || noYear
   const written = isoToSlashes(found.value)
-  const used = found.heard
+  const heard = found.heard ? rewrites.get(found.heard) ?? found.heard : undefined
+  const used = heard && text.toLowerCase().includes(heard.toLowerCase()) ? heard : undefined
   if (box.type !== 'cells') return { value: written, unsure, used }
   const digits = written.replace(/\//g, '')
   return { value: box.cellCount === 6 ? digits.slice(0, 4) + digits.slice(6) : digits, unsure, used }

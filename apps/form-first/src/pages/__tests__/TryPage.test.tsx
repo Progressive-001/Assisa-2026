@@ -210,7 +210,7 @@ describe('the kiosk is told once, with what was filled in and in which language'
 });
 
 describe('what is said aloud', () => {
-  it('no answer of the customer’s ever reaches the cloud voice; what Assisa heard is on the screen only', async () => {
+  it('no answer of the customer’s ever reaches the cloud voice; the guess check is said on the device, value included', async () => {
     open({ understand: practiceReader, silent: false });
     await flush();
     expect(ttsTexts()).toEqual(['What is your date of birth?']);
@@ -225,7 +225,9 @@ describe('what is said aloud', () => {
     expect(controls().phase).toBe('readback');
 
     const cloud = ttsTexts();
-    expect(cloud).toContain('Is that right?');
+    expect(cloud.join('\n')).not.toContain('Is that right?');
+    // The whole line, value included, was spoken by the device's own voice.
+    expect(spoken).toContain('I heard 05/06/1990. Is that right?');
     expect(cloud).toContain('Type your BVN; I won’t say it out loud.');
     for (const answer of ['monday', '05/06/1990', '5 june', '12 Allen Avenue', 'Allen', '0803', '08031234567', '0123456789', 'woman', 'SMS and card']) {
       expect(cloud.join('\n'), answer).not.toContain(answer);

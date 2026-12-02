@@ -266,6 +266,23 @@ export function isPlainYes(input: string): boolean {
 }
 
 /**
+ * Taking up the offer to carry on ("Shall we carry on from Date of birth?"): a plain yes, and the other
+ * ways people agree to go on, in English and Pidgin ("ok", "sure", "continue", "yes, carry on", "oya",
+ * "make we go"). Only this exact agreement takes the offer; any other words are an answer for the box.
+ */
+export function isOfferYes(input: string): boolean {
+  if (isPlainYes(input)) return true;
+  const text = input
+    .trim()
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/[.,!?]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return /^(?:(?:yes|yeah|yep|yup)(?: o)? )?(?:ok|okay|sure|alright|fine|continue|carry on|go on|go ahead|proceed|let's go|lets go|oya|oya now|make we go|make we continue|make we go on|make we carry on|e dey|na so|na so o)(?: please| o| now)?$/.test(text);
+}
+
+/**
  * A yes to a guess Assisa wants checked ("I heard 05/06/1990. Is that right?"), the way people say it
  * in English and Pidgin: "yes", "correct", "yes it is right", "na so", "e correct". Anything with a
  * "no" or a "not" in it, or with a new answer in it, is not a yes.
@@ -368,18 +385,16 @@ export function toggleTickFieldDirectly(
     nextValues[fieldId] = !current;
   }
 
-  // A correction only when the group (or the box) already held an answer and this changes it: the
-  // first answer to a box, by tapping it, is not a correction.
-  const alreadyHadAnswerInGroup =
-    field.tickGroup != null
-      ? form.fields.some(
-          (f) => f.tickGroup === field.tickGroup && Boolean(state.values[f.id])
-        )
-      : state.values[fieldId] !== undefined;
-  const changed = field.tickMode === 'single' && field.tickGroup ? !current : true;
+  // Corrected only means that a box's own earlier answer changed: a box that was ticked and is now
+  // cleared, or - in a group that allows one - the option chosen after another one was. Ticking a
+  // second option of a "tick all that apply" group, or ticking a box for the first time, is not.
+  const single = field.tickMode === 'single' && Boolean(field.tickGroup);
+  const siblingWasChosen =
+    single && form.fields.some((f) => f.tickGroup === field.tickGroup && f.id !== fieldId && state.values[f.id] === true);
+  const changedItsOwnAnswer = single ? !current && siblingWasChosen : current;
 
   const correctedFieldIds =
-    alreadyHadAnswerInGroup && changed && !state.correctedFieldIds.includes(fieldId)
+    changedItsOwnAnswer && !state.correctedFieldIds.includes(fieldId)
       ? [...state.correctedFieldIds, fieldId]
       : state.correctedFieldIds;
 
@@ -627,7 +642,7 @@ export function submitCustomerInput(
     if (!step) return state;
 
     // Assisa offered to carry on from here: a plain yes just takes the offer up.
-    if (state.resumeOffer && isPlainYes(trimmed)) {
+    if (state.resumeOffer && isOfferYes(trimmed)) {
       return { ...state, resumeOffer: false, lastErrorKey: null };
     }
 
@@ -659,7 +674,12 @@ export function submitCustomerInput(
       };
     }
 
-    const acts = step.parseAnswer(trimmed, state.values).filter(([id]) => Boolean(getFieldById(form, id)));
+    // A step that is half answered asks one box on its own: the reply is written to that box only,
+    // never over the boxes already filled ("Chidinma" is the other names, not a new surname).
+    const acts: Act[] =
+      openBox && openBox.type !== 'tick' && isPartlyAnswered(state, form, step)
+        ? [parseSingleFieldCorrection(openBox, trimmed)]
+        : step.parseAnswer(trimmed, state.values).filter(([id]) => Boolean(getFieldById(form, id)));
 
     // A plain "no" to a box the form says is optional is also a skip, not text to write in it.
     const optional = step.fieldIds.every((id) => getFieldById(form, id)?.required === false);
@@ -912,11 +932,9 @@ export function getQuestionSpeechText(
   form: FormDefinition,
   language: Language
 ): string {
-  // A guess waiting for a yes: only the fixed part is said. What Assisa heard is the customer's own
-  // answer: it stays in the caption on the screen, never in a line sent to a voice service.
-  if ((state.phase === 'asking' || state.phase === 'correcting') && state.check) {
-    return language === 'pcm' ? 'Na so?' : 'Is that right?';
-  }
+  // A guess waiting for a yes: the whole line is said, what Assisa heard included, so that a customer
+  // who only listens can say yes or no. It holds the customer's own answer, so `speechPlan` keeps it
+  // on the device: it is never sent to a voice service.
   const prompt = getAssisaCaption(state, form, language);
   if (state.phase !== 'asking' || state.resumeOffer) return prompt;
 
@@ -1054,8 +1072,8 @@ function customerWords(state: ChoreographyState): string[] {
 /**
  * What to say aloud for the question on the screen, and which voice may say it. A line that holds any
  * of the customer's answers is spoken on the device only (`cloud: false`); every other line (a
- * question, with no answer in it) may use the cloud voice. The guess check is split so that only its
- * fixed part ("Is that right?") is ever said: the value stays in the caption.
+ * question, with no answer in it) may use the cloud voice. The guess check ("I heard 28/11/2026. Is
+ * that right?") is said in full, value included, and so only on the device.
  */
 export function speechPlan(
   state: ChoreographyState,
@@ -1064,6 +1082,8 @@ export function speechPlan(
 ): { text: string; cloud: boolean } {
   const text = getQuestionSpeechText(state, form, language);
   const said = text.toLowerCase();
-  const holdsAnswer = customerWords(state).some((word) => said.includes(word));
+  // A guess waiting for a yes always carries the customer's answer: on the device, whatever it is.
+  const guess = (state.phase === 'asking' || state.phase === 'correcting') && Boolean(state.check);
+  const holdsAnswer = guess || customerWords(state).some((word) => said.includes(word));
   return { text, cloud: !holdsAnswer };
 }

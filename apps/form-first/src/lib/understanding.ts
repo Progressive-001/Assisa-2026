@@ -22,6 +22,7 @@ import {
   isCheckNo,
   isCheckYes,
   isFieldFilled,
+  isOfferYes,
   isPlainNo,
   isPlainYes,
   isSkipIntent,
@@ -69,8 +70,8 @@ export function answerTarget(state: ChoreographyState, form: FormDefinition, raw
     const step = form.steps[state.stepIndex];
     const field = step ? openBoxOfStep(state, form, step) : undefined;
     if (!step || !field) return null;
-    // Only a plain yes takes the offer; the rest is an answer.
-    if (state.resumeOffer && isPlainYes(text)) return null;
+    // Only an agreement ("yes", "ok", "carry on", "oya") takes the offer; the rest is an answer.
+    if (state.resumeOffer && isOfferYes(text)) return null;
     const optional = step.fieldIds.every((id) => getFieldById(form, id)?.required === false);
     if (optional && isPlainNo(text)) return null;
     return { field, step, correcting: false, offered: state.phase === 'asking' && state.resumeOffer };
@@ -146,6 +147,14 @@ function openWrittenBoxes(form: FormDefinition, target: AnswerTarget, state: Cho
   return written.filter((f) => !isFieldFilled(f, state.values));
 }
 
+/** The text with the words a reader used taken out. `used` must be the literal span of the text it
+ *  consumed ("28 november", or "28112026" as typed): a span that is not in the text takes nothing out,
+ *  so a reader that reformatted what it read can never leave its digits for the next box. */
+function withoutSpan(text: string, used: string): string {
+  const at = text.toLowerCase().indexOf(used.toLowerCase());
+  return at === -1 ? text : `${text.slice(0, at)} ${text.slice(at + used.length)}`;
+}
+
 /** The kiosk's own reader first. For a group of tick boxes, the words printed beside the boxes
  *  ("debit card and SMS alerts") still tick them, as they always did. A BVN or NIN is checked here
  *  and never handed to the reader. A step that covers two boxes reads each box from the words the
@@ -178,7 +187,7 @@ export function readLocally(
       acts.push(...part);
       shown.push(shownFor(form, box, part));
       unsure = unsure || Boolean(out.unsure);
-      if (out.used) remaining = remaining.replace(out.used, ' ');
+      if (out.used) remaining = withoutSpan(remaining, out.used);
     }
     return acts.length ? { acts, shown: shown.join(', '), unsure } : null;
   }

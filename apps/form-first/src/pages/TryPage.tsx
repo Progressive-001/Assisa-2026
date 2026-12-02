@@ -165,6 +165,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const [uploadError, setUploadError] = useState<string | null>(null);
   // The kind line shown when an answer was a secret and was left out. Nothing was written or sent.
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Counts the boxes the customer tapped on the form: the typing box takes focus for each.
+  const [focusNonce, setFocusNonce] = useState(0);
   const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
   const [isManualScroll, setIsManualScroll] = useState(false);
 
@@ -363,6 +365,14 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     return null;
   }, [state, form]);
   const privateNow = isGovIdBox(answeringField);
+  // What is typed is masked for a BVN or NIN, also at the offer to carry on from it: the digits
+  // typed there go to that box, so they are dots too.
+  const inputBox = useMemo(() => {
+    if (state.phase === 'correcting') return getFieldById(form, state.correctionFieldId) ?? null;
+    const step = form.steps[state.stepIndex];
+    return state.phase === 'asking' && step ? openBoxOfStep(state, form, step) ?? null : null;
+  }, [state, form]);
+  const inputMasked = isGovIdBox(inputBox);
 
   // A BVN or NIN is masked on the form; the customer can see it for a few seconds, then it hides again.
   const [revealed, setRevealed] = useState(false);
@@ -489,6 +499,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       setUploadError(null);
       setRefusal(null);
       setInputValue('');
+      setFocusNonce((n) => n + 1);
       setState((prev) => beginFieldCorrection(prev, form, field.id));
     },
     [form]
@@ -690,7 +701,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         caption={caption}
         suggestion={suggestion}
         suggestionLabel={privateNow && suggestion && /^[\d\s]{8,}$/.test(suggestion) ? maskedDigits(suggestion) : undefined}
-        inputMasked={privateNow}
+        inputMasked={inputMasked}
+        focusNonce={focusNonce}
         onGiveToStaff={privateNow ? () => {
           stopSpeaking();
           setIsSpeaking(false);

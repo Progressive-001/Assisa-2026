@@ -465,10 +465,10 @@ function realDay(year: number, month: number, day: number): Date | undefined {
  *  twenty-five", "two thousand and twenty-five"). */
 export function namedDay(text: string, today: Date = new Date()): { day: number; month: number; year?: number; heard: string } | undefined {
   const said = spokenYears(text)
-  let m = said.match(/\b(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?\s+(\d{4}))?\b/i)
+  let m = said.match(/\b(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?\s+((?:19|20)\d{2}))?\b/i)
   if (m) return { day: Number(m[1]), month: MONTHS.indexOf(m[2].toLowerCase().slice(0, 3)), year: m[3] ? Number(m[3]) : undefined, heard: m[0] }
   // Month first: "October 16", "Oct 16th", "September 6, 2025".
-  m = said.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/i)
+  m = said.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+((?:19|20)\d{2}))?\b/i)
   if (m) return { day: Number(m[2]), month: MONTHS.indexOf(m[1].toLowerCase().slice(0, 3)), year: m[3] ? Number(m[3]) : undefined, heard: m[0] }
   // "14-03-1991", "14.03.91": three parts with a dash or a dot (two parts could be anything: "2-3 days").
   m = text.match(/\b(\d{1,2})[-.](\d{1,2})[-.](\d{4}|\d{2})\b/)

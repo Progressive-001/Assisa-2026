@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowUp,
   Check,
@@ -32,6 +32,8 @@ interface FloatingControlsProps {
   onGiveToStaff?: () => void;
   /** Show a BVN or NIN in full for a short time, or hide it again. */
   reveal?: { shown: boolean; seconds: number; onToggle: () => void };
+  /** Changes when the customer taps a box on the form to answer it: the typing box takes focus. */
+  focusNonce?: number;
   language: Language;
   theme: ThemeMode;
   isListening: boolean;
@@ -100,6 +102,7 @@ export function FloatingControls({
   inputMasked = false,
   onGiveToStaff,
   reveal,
+  focusNonce = 0,
   language,
   theme,
   isListening,
@@ -125,15 +128,40 @@ export function FloatingControls({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  // The typing box keeps focus from one answer to the next, so a typist never has to click it again.
+  // It is given up only when the customer deliberately goes to something else (a button, the menu).
+  const wantsInput = useRef(false);
 
   const isWriting = phase === 'performing';
   const isReadback = phase === 'readback';
   const isChoosing = phase === 'choosing_correction';
   const isConfirmed = phase === 'confirmed';
 
+  const isActiveStack = phase === 'asking' || phase === 'performing' || phase === 'correcting';
+
+  // After an answer is sent, while Assisa writes, and when the next question opens: if nothing else
+  // has focus (it fell to the page when a button went inactive), it goes back to the typing box.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input || !wantsInput.current) return;
+    const active = document.activeElement;
+    if (!active || active === document.body) input.focus({ preventScroll: true });
+  }, [phase, isWriting, isUnderstanding, caption]);
+
+  // A box tapped on the form is the next thing the customer answers: type there at once.
+  useEffect(() => {
+    if (!focusNonce || !isActiveStack) return;
+    wantsInput.current = true;
+    inputRef.current?.focus({ preventScroll: true });
+  }, [focusNonce, isActiveStack]);
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!inputValue.trim() || isWriting || isUnderstanding) return;
+    // Sending is the customer using the typing box: it keeps focus for the next answer.
+    wantsInput.current = true;
+    inputRef.current?.focus({ preventScroll: true });
     onSubmitInput(inputValue);
   };
 
@@ -560,12 +588,30 @@ export function FloatingControls({
 
                 {/* Visible compact text input */}
                 <input
-                  type={inputMasked ? 'password' : 'text'}
+                  ref={inputRef}
+                  type="text"
                   inputMode={inputMasked ? 'numeric' : undefined}
-                  autoComplete={inputMasked ? 'off' : undefined}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize={inputMasked ? 'off' : undefined}
+                  spellCheck={false}
+                  data-lpignore="true"
+                  data-1p-ignore="true"
+                  data-form-type="other"
+                  data-masked={inputMasked ? 'true' : undefined}
                   value={inputValue}
                   onChange={(e) => onInputChange(e.target.value)}
-                  disabled={isWriting || isUnderstanding}
+                  onFocus={() => {
+                    wantsInput.current = true;
+                  }}
+                  onBlur={(e) => {
+                    // Focus moved to another control on purpose: leave it there. (It falls to nothing
+                    // when a button goes inactive: that is not a choice.)
+                    if (e.relatedTarget) wantsInput.current = false;
+                  }}
+                  // Read-only, not disabled, while Assisa writes: a disabled box drops focus.
+                  readOnly={isWriting || isUnderstanding}
+                  aria-busy={isWriting || isUnderstanding}
                   aria-label="Type your answer"
                   placeholder={
                     isWriting
@@ -576,7 +622,7 @@ export function FloatingControls({
                         ? 'Or type am here…'
                         : 'Or type here…'
                   }
-                  className="h-[44px] min-w-0 flex-1 bg-transparent px-2 text-[15px] outline-none"
+                  className={`h-[44px] min-w-0 flex-1 bg-transparent px-2 text-[15px] outline-none${inputMasked ? ' masked-input' : ''}`}
                   style={{ color: 'var(--ui-text)', opacity: 1, WebkitTextFillColor: 'var(--ui-text)' }}
                 />
 

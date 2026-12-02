@@ -259,6 +259,10 @@ const NOT_A_PERSON = /\b(employer|company|business|organi[sz]ation|school|instit
 export const isOtherPersonName = (def: Pick<FieldDef, 'kind' | 'label'>): boolean =>
   def.kind === 'text' && PERSON_NAME.test(def.label) && !NOT_A_PERSON.test(def.label)
 
+/** How a name is introduced in English and Pidgin: "na Ada Eze", "her name is Ada Eze", "he na Ada Eze",
+ *  "dem call am Ada Eze", "it's Ada Eze". Only the name is written. */
+const NAME_LEAD = /^\s*(?:(?:(?:his|her|their|him|im|e|di|the)\s+name\s+(?:is|na|be)|(?:he|she|him|im|e|it)\s+(?:is|na|be)|it'?s|dem\s+(?:dey\s+)?call\s+(?:am|im|him|her)|na)\s+)/i
+
 export function parseAnswer(def: FieldDef, text: string): string | undefined {
   if (def.kind === 'money') return amountIn(text, true)?.value
   if (def.kind === 'date') {
@@ -274,7 +278,7 @@ export function parseAnswer(def: FieldDef, text: string): string | undefined {
   if (def.key === 'customerName') return nameFrom(text)
   // Another person's name on the form: written as said ("Mrs Ada Eze"), but never a sentence.
   if (isOtherPersonName(def)) {
-    const name = freeText(text, 300)
+    const name = freeText(text.replace(NAME_LEAD, ''), 300)
     return name && !notAName(name.replace(/^(?:my|our)\s+\p{L}+,?\s+/iu, '')) ? name : undefined
   }
   if (def.kind === 'text' || def.kind === 'longtext') return freeText(text, def.kind === 'longtext' ? 2000 : 300)

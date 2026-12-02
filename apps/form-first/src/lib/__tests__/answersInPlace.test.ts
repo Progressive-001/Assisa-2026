@@ -430,12 +430,14 @@ describe('a BVN or NIN is typed, masked, checked here, and can be given to staff
 });
 
 describe('what is said aloud', () => {
-  it('the guess check says only "Is that right?"; what Assisa heard stays in the caption', async () => {
+  it('the guess check is said in full, what Assisa heard included, and only on the device', async () => {
     const guessing = await say(start(), 'monday');
     expect(getAssisaCaption(guessing, form, 'en')).toBe('I heard 05/06/1990. Is that right?');
-    expect(getQuestionSpeechText(guessing, form, 'en')).toBe('Is that right?');
-    expect(getQuestionSpeechText(guessing, form, 'pcm')).toBe('Na so?');
-    expect(speechPlan(guessing, form, 'en')).toEqual({ text: 'Is that right?', cloud: true });
+    // A customer who only listens hears the value, so can say yes or no to it.
+    expect(getQuestionSpeechText(guessing, form, 'en')).toBe('I heard 05/06/1990. Is that right?');
+    expect(getQuestionSpeechText(guessing, form, 'pcm')).toBe('I hear 05/06/1990. Na so?');
+    expect(speechPlan(guessing, form, 'en')).toEqual({ text: 'I heard 05/06/1990. Is that right?', cloud: false });
+    expect(speechPlan(guessing, form, 'pcm').cloud).toBe(false);
   });
 
   it('a line with any of the customer’s answers in it is on-device only', async () => {
