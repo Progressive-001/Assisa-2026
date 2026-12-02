@@ -889,6 +889,19 @@ button.kb-me:hover .kb-chg {
   font-size: 24px;
   font-weight: 700;
 }
+.kb-more {
+  min-height: 68px;
+  padding: 0 28px;
+  border: 2px solid var(--kb-ink);
+  border-radius: 20px;
+  background: #fff;
+  color: var(--kb-ink);
+  font-size: 20px;
+  font-weight: 600;
+}
+.kb-more:disabled {
+  opacity: 0.5;
+}
 .kb-clock {
   display: inline-flex;
   align-items: center;

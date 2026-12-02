@@ -52,6 +52,9 @@ export type ScreenField = {
   required?: boolean
   /** For a tick box: the name of the whole detail it belongs to ("Gender"), not just its option. */
   groupLabel?: string
+  /** What the form says the detail is (date, phone, money, account, email, name, choice, text…): a
+   *  short answer is never written as a whole sentence. */
+  kind?: string
   placeholderSuggestion?: string
 }
 
@@ -67,6 +70,9 @@ export type ScreenStep = {
   sensitive?: boolean
   /** The detail's own name as printed ("Date of birth"), for the line that offers to carry on. */
   label?: string
+  /** The same question in simpler words, asked again when an answer was not understood. */
+  simplerEn?: string
+  simplerPidgin?: string
   /** What the answer is written as. The screen turns this into the step's own parser
    *  (`parseAnswer`), which is the one part of a step that cannot travel as JSON. For a choice, each
    *  option's own tick box, so the answer ticks the square the option is printed beside. */
@@ -115,7 +121,9 @@ function typeOf(f: FieldDef, place: Place | undefined): FieldType {
 function cellFormatOf(f: FieldDef): CellFormat | undefined {
   if (f.kind === 'date') return 'date'
   if (f.kind === 'phone') return 'phone'
-  if (f.kind === 'account') return 'amount'
+  // An account number is plain digits, not naira; an amount is naira.
+  if (f.kind === 'account') return 'bvn'
+  if (f.kind === 'money') return 'amount'
   return undefined
 }
 
@@ -165,6 +173,9 @@ export interface FormFirstDefinitionOptions {
   /** Ask the name in the parts the form prints (surname, first name, other names), each written in its
    *  own box, instead of as one full name. Only for a name whose parts the reading found. */
   nameInParts?: boolean
+  /** What to offer as the tap-to-answer, by the detail's key, in place of the form's made-up ones: a
+   *  chosen situation's own details. Each is what a visitor would say (a date as they say it). */
+  suggestions?: Record<string, { en: string; pcm?: string }>
 }
 
 /** The parts of a name as a form prints them, and how each is asked. Other names may be left empty. */
@@ -209,6 +220,7 @@ export function formFirstDefinition(
             label: words.label,
             labelPidgin: words.label,
             required: words.required,
+            kind: 'name',
             placeholderSuggestion: words.en,
           })
           steps.push({
@@ -257,6 +269,7 @@ export function formFirstDefinition(
             sensitive,
             required: f.required,
             groupLabel: f.label,
+            kind: f.kind,
             placeholderSuggestion: f.question,
           })
         })
@@ -275,6 +288,7 @@ export function formFirstDefinition(
           cellCount: Math.max(1, Math.min(24, place.cells.length)),
           sensitive,
           required: f.required,
+          kind: f.kind,
           placeholderSuggestion: f.question,
         })
       } else {
@@ -288,17 +302,21 @@ export function formFirstDefinition(
           labelPidgin: f.pcm?.question,
           sensitive,
           required: f.required,
+          kind: f.key === 'customerName' ? 'name' : f.kind,
           placeholderSuggestion: f.question,
         })
       }
+      const offered = options.suggestions?.[f.key]
 
       steps.push({
         id: `${id}-step`,
         section: i,
         promptEn: f.question ?? f.label,
         promptPidgin: f.pcm?.question ?? f.question ?? f.label,
-        suggestionEn: tickOptions[0] ?? suggestionOf(f, i),
-        suggestionPidgin: tickOptions[0] ?? suggestionOf(f, i),
+        suggestionEn: offered?.en ?? tickOptions[0] ?? suggestionOf(f, i),
+        suggestionPidgin: offered?.pcm ?? offered?.en ?? tickOptions[0] ?? suggestionOf(f, i),
+        simplerEn: f.simpler,
+        simplerPidgin: f.pcm?.simpler,
         fieldIds: tickFieldIds.length ? tickFieldIds : [id],
         primaryFieldId: tickOptions.length ? `${id}:${tickOptions[0]}` : id,
         sensitive: f.spoken === 'omit',

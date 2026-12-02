@@ -13,6 +13,7 @@ import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from
 import { formFirstDefinition } from '../../features/guest/formFirstForm'
 import { SAMPLE_FORM, SAMPLE_PAGES, sampleFormWithPidgin } from '../../data/sampleForm'
 import { formFirstSelectionHref, saveFormFirstHandoff } from '../../features/guest/formFirst'
+import { complaintHandover } from '../../features/guest/complaintHandover'
 import { keepSpent } from '../../features/guest/spent'
 import { bankDone, bankNeed, cameForChoicesWithUpload, type BankNeed, demoFacts, madeUpDetails, situationAt, situationChoices } from '../../features/guest/kioskDemo'
 import type { OwnForm } from '../../features/guest/demoForms'
@@ -425,8 +426,9 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
   }
   /** The demo, after "a money problem": a made-up situation, or their own words. */
   const pickSituation = (_s: Scenario | null) => {
-    // Every visitor's situation choice opens the full-screen form-first flow.
-    if (demo) return handOver()
+    // The situation chosen: the complaint form on the form screen, with its made-up details offered
+    // as the answers (or the form's usual ones, for their own words).
+    if (demo) return handOver(WORKFLOW.id, complaintHandover(_s))
     setGreeted(true)
     setExplained(undefined)
     setScenario(_s)
@@ -436,6 +438,11 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
     // The demo's selectable example is already in this bundle. Hand it over with its actual page
     // drawings rather than making the visitor wait for a second server lookup.
     if (demo) {
+      // A money problem: first which made-up situation, then the complaint form itself.
+      if (f.id === WORKFLOW.id) {
+        setScenario(undefined)
+        return pick(f)
+      }
       if (f.id === 'sample-account-opening-v1') {
         const drawings = SAMPLE_PAGES.map((page) => ({ kind: 'svg' as const, svg: page.svg }))
         return handOver(f.id, formFirstDefinition(sampleFormWithPidgin(), drawings, undefined, { includeCustomerName: true, nameInParts: true }))
@@ -1374,7 +1381,7 @@ function Dial({ left, total, big = false }: { left: number; total: number; big?:
 }
 
 /** The end: the thread is gone; only the reference, who to see, and "with your ID". Then a clean slate. */
-function Finish({ request, looked, canGo, staff, lang, lit, onDone, onRate }: { request: AssistedRequest; /** Assisa looked into it in the bank's own systems, and it has a ticket there. */ looked: boolean; /** Nothing needs their ID: they may go. */ canGo: boolean; staff?: string; lang: Language; lit?: number; onDone: () => void; onRate: (r: Rating) => void }) {
+export function Finish({ request, looked, canGo, staff, lang, lit, line, extra, onDone, onRate }: { request: AssistedRequest; /** Assisa looked into it in the bank's own systems, and it has a ticket there. */ looked: boolean; /** Nothing needs their ID: they may go. */ canGo: boolean; staff?: string; lang: Language; lit?: number; /** The closing line, when the caller has already chosen it. */ line?: string; /** More to do on this screen (the demo's printed copy, and the bank's side). */ extra?: ReactNode; onDone: () => void; /** Without it there is no rating: the demo is never counted with a branch's visits. */ onRate?: (r: Rating) => void }) {
   const T = linesFor(lang)
   const ticket = looked ? request.caseFile?.ticket : undefined
   // The number stays until "Done"; only a screen left alone counts down and clears.
@@ -1385,7 +1392,7 @@ function Finish({ request, looked, canGo, staff, lang, lit, onDone, onRate }: { 
         <div className="kb-say is-now">
           <span className="kb-who" aria-hidden="true">A</span>
           <div className="kb-lines">
-            <p>{ticket ? (canGo ? T.kioskCaseCanGo : T.kioskCaseReady) : T.kioskReady}</p>
+            <p>{line ?? (ticket ? (canGo ? T.kioskCaseCanGo : T.kioskCaseReady) : T.kioskReady)}</p>
           </div>
         </div>
         <div className="kb-ref">
@@ -1411,6 +1418,7 @@ function Finish({ request, looked, canGo, staff, lang, lit, onDone, onRate }: { 
           )}
           <div className="kb-actions">
             <button type="button" className="kb-done" onClick={onDone}>{T.kioskDone}</button>
+            {extra}
             <span className={`kb-clock${left === undefined ? ' is-staying' : ''}`} aria-live="polite">
               {left === undefined ? (
                 T.kioskTakeTime
@@ -1423,7 +1431,7 @@ function Finish({ request, looked, canGo, staff, lang, lit, onDone, onRate }: { 
             </span>
           </div>
         </div>
-        <KioskRating lang={lang} onRate={onRate} lit={lit} />
+        {onRate && <KioskRating lang={lang} onRate={onRate} lit={lit} />}
         <p className="kb-status kb-hidden">
           <Svg>{Icon.lock}</Svg>
           {T.kioskHidden}

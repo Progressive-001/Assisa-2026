@@ -1,0 +1,119 @@
+// The end of a form filled in on the form-first screen: what the customer confirmed becomes the
+// request the staff side shows, the way the conversation made it before. Pure: nothing here touches
+// React or the network.
+//
+// The screen hands over the boxes as they stand (by the box's id), which boxes were corrected, and
+// when the customer said yes. No conversation or transcript is ever in it, and none is made up here.
+
+import { formById } from '../../data/forms.ts'
+import { addAudit, withValue } from '../request/requestOps.ts'
+import { needsDesk } from '../case/caseRules.ts'
+import { kioskEnding } from '../case/investigateHere.ts'
+import { linesFor, type Language } from '../language/lines'
+import type { AssistedRequest, FieldDef, Workflow } from '../../types.ts'
+
+/** What the form screen reports once the customer has confirmed (apps/form-first: ConfirmedForm). */
+export type ScreenResult = {
+  values: Record<string, string | boolean>
+  correctedFieldIds: string[]
+  confirmedAt: string
+}
+
+/** The detail a box belongs to: its id is `key`, `key:option` for a tick box, `key:part` for a name's part. */
+const keyOfBox = (id: string) => id.split(':')[0]
+
+const NAME_ORDER = ['first', 'other', 'surname'] as const
+
+/** "05/06/1990" or "05061990" (or "050690") as the form keeps a date: 1990-06-05. Left as it is if it is not one. */
+export function isoFromWritten(written: string): string {
+  const text = written.trim()
+  const m = text.match(/^(\d{2})[/.-](\d{2})[/.-](\d{4})$/) ?? text.match(/^(\d{2})(\d{2})(\d{4})$/) ?? text.match(/^(\d{2})(\d{2})(\d{2})$/)
+  if (!m) return text
+  const year = m[3].length === 2 ? `20${m[3]}` : m[3]
+  const d = new Date(Number(year), Number(m[2]) - 1, Number(m[1]))
+  return d.getFullYear() === Number(year) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[1]) ? `${year}-${m[2]}-${m[1]}` : text
+}
+
+/** What each detail holds, by its key, in the form the staff side keeps it. A group of tick boxes is
+ *  the options ticked; a name written in parts is the whole name; a date is a date. */
+export function answersFor(form: Workflow, values: ScreenResult['values']): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const def of form.fields) {
+    const options = def.options ?? Object.keys(def.place?.ticks ?? {})
+    const chosen = options.filter((o) => values[`${def.key}:${o}`] === true)
+    let value: string | undefined
+    if (chosen.length) {
+      value = chosen.join(', ')
+    } else if (def.key === 'customerName' && NAME_ORDER.some((part) => typeof values[`customerName:${part}`] === 'string')) {
+      const parts = NAME_ORDER.map((part) => values[`customerName:${part}`]).filter((v): v is string => typeof v === 'string' && !!v.trim())
+      value = parts.join(' ')
+    } else {
+      const written = values[def.key]
+      value = typeof written === 'string' && written.trim() ? written.trim() : undefined
+    }
+    if (!value) continue
+    out[def.key] = formatted(def, value)
+  }
+  return out
+}
+
+function formatted(def: FieldDef, value: string): string {
+  if (def.kind === 'date') return isoFromWritten(value)
+  if (def.kind === 'phone') {
+    const digits = value.replace(/\D/g, '')
+    return digits.length === 11 ? `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}` : value
+  }
+  if (def.kind === 'money') return value.replace(/[^\d.]/g, '') || value
+  return value
+}
+
+/**
+ * The request the staff side shows: the blank kiosk request, with each detail the customer
+ * confirmed, the corrected ones marked, and the confirmation as the customer made it. It is
+ * confirmed in the version it holds, so what happens next is what happens after any confirmed form.
+ * Optional details left empty are "not provided", as when a customer declined one.
+ */
+export function confirmedFromScreen(blank: AssistedRequest, form: Workflow, result: ScreenResult, choice: 'voice-or-text' | 'text-touch' = 'text-touch'): AssistedRequest {
+  const answers = answersFor(form, result.values)
+  const corrected = new Set(result.correctedFieldIds.map(keyOfBox))
+  const confirmedAt = Date.parse(result.confirmedAt)
+  const at = Number.isFinite(confirmedAt) ? confirmedAt : Date.now()
+  let r: AssistedRequest = { ...blank, notice: { choice, at: blank.createdAt }, phase: 'confirmed', asking: null }
+  for (const def of form.fields) {
+    if (def.route === 'staff-only') continue
+    const value = answers[def.key]
+    if (value) r = withValue(r, def.key, { value, source: 'customer', ...(corrected.has(def.key) ? { corrected: true } : {}) }, 'Customer')
+    else if (def.required === false) r = withValue(r, def.key, { value: '', source: 'customer', skipped: true }, 'Customer')
+  }
+  for (const def of form.fields) {
+    if (corrected.has(def.key) && answers[def.key]) r = addAudit(r, 'Customer', `Corrected ${def.label}`, 'Changed after it was first written on the form')
+  }
+  // What was written and corrected happened when the customer confirmed, not when this request was made.
+  const audit = r.audit.map((e, i) => (i < blank.audit.length ? e : { ...e, at }))
+  return {
+    ...r,
+    confirmedVersion: r.version,
+    audit: [...audit, { at, actor: 'Customer', action: 'Confirmed the read-back', detail: `Version ${r.version}` }],
+  }
+}
+
+/** The staff side's one note on the customer's part: which boxes they corrected, and when they said yes. */
+export function confirmationNote(request: AssistedRequest): { corrected: string[]; at?: number } {
+  const form: Workflow = formById(request.workflowId)
+  const label = (key: string) => form.fields.find((f) => f.key === key)?.label ?? key
+  const corrected = Object.entries(request.values).filter(([, v]) => v.corrected).map(([key]) => label(key))
+  return { corrected, at: request.audit.find((e) => e.action === 'Confirmed the read-back')?.at }
+}
+
+/** What the customer's last screen says: their reference or ticket, the one closing line, and the
+ *  desk only when their ID is needed. With no request there is nothing to refer to, and nothing is
+ *  said to have been sent. */
+export function closingFor(request: AssistedRequest | undefined, lang: Language, bankConnected = false) {
+  const T = linesFor(lang)
+  if (!request) return { sent: false as const, line: T.demoNotSent, reference: undefined, ticket: undefined, looked: false, canGo: false }
+  const looked = kioskEnding(request, { guest: true, bankConnected }) === 'case'
+  const canGo = looked && !needsDesk(request.caseFile)
+  const ticket = looked ? request.caseFile?.ticket : undefined
+  const line = ticket ? (canGo ? T.kioskCaseCanGo : T.kioskCaseReady) : T.kioskReady
+  return { sent: true as const, line, reference: request.id, ticket, looked, canGo }
+}

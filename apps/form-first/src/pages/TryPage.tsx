@@ -32,8 +32,9 @@ import {
 import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/handedForm';
 import { screenAnswer, type AnswerGuard } from '../lib/secrets';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
-import { startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
-import type { ChoreographyState, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
+import { applyResolved, confirmedForm, resolveAnswer } from '../lib/understanding';
+import { askUnderstandingService, startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
+import type { AnswerUnderstander, ChoreographyState, ConfirmedForm, FormDefinition, FormField, Language, ThemeMode } from '../types/form';
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => {
@@ -99,11 +100,22 @@ export interface TryPageProps {
    *  nothing is written, kept or sent, and `line` is the one kind line shown. Without it, a plain
    *  built-in check is used. */
   guard?: AnswerGuard;
+  /** The kiosk's own reader of an answer: dates, amounts, phone numbers, emails, names and ticks, in
+   *  English and Pidgin. Without it, an answer is written as it was said (today's behaviour). With
+   *  it, a sentence is never written into a short box: the reader first, then the hosted service
+   *  (not in a practice run), then the question again in simpler words. */
+  understand?: AnswerUnderstander;
+  /** Called once, when the customer says yes to the read-back: the boxes as they stand, which were
+   *  corrected, and when. Never the conversation. Without it, the screen ends as it always did. */
+  onConfirmed?: (result: ConfirmedForm) => void;
+  /** The last line once confirmed, for a kiosk that knows whether the form really went anywhere.
+   *  With `onConfirmed` and no line, the screen claims nothing beyond "confirmed". */
+  confirmedLine?: string;
   /** Returning to the kiosk is a state change, not a browser navigation. */
   onExit?: () => void;
 }
 
-export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, onExit }: TryPageProps = {}) {
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, confirmedLine, onExit }: TryPageProps = {}) {
   const requestedFormId = useMemo(
     () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
     [selectedFormId]
@@ -318,7 +330,10 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
 
   const activeSection = activeField?.section ?? null;
 
-  const caption = uploadError ?? refusal ?? getAssisaCaption(state, form, language);
+  // Once confirmed, the line is the kiosk's own. With a kiosk that hears about the confirmation but
+  // gave no line, it only says what is true: the form is confirmed.
+  const closing = confirmedLine ?? (onConfirmed ? (language === 'pcm' ? 'Your form don confirm.' : 'Your form is confirmed.') : undefined);
+  const caption = uploadError ?? refusal ?? getAssisaCaption(state, form, language, closing);
   const spokenQuestion = getQuestionSpeechText(state, form, language);
   const suggestion = getCurrentSuggestion(state, form, language);
 
@@ -378,6 +393,18 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       setUploadError(null);
       window.getSelection()?.removeAllRanges();
       try {
+        if (understand) {
+          // The kiosk's reader first; the hosted service only if it found nothing (never in a
+          // practice run); then, for a short box, the question again. See lib/understanding.ts.
+          const resolved = await resolveAnswer(state, form, trimmed, language, {
+            understand,
+            remote: localOnly
+              ? undefined
+              : (said, target) => (target.step ? askUnderstandingService(said, form, target.step, language) : Promise.resolve(null)),
+          });
+          setState((prev) => applyResolved(prev, form, trimmed, resolved));
+          return;
+        }
         // A skip, or a yes to the offer to carry on, is not an answer to understand.
         const currentStep = state.phase === 'asking' && !state.resumeOffer && !isSkipIntent(trimmed) ? form.steps[state.stepIndex] : undefined;
         const interpreted = currentStep && !localOnly
@@ -388,8 +415,22 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         setIsUnderstanding(false);
       }
     },
-    [form, guard, isUnderstanding, language, localOnly, state]
+    [form, guard, isUnderstanding, language, localOnly, state, understand]
   );
+
+  // The customer said yes to the read-back: tell the kiosk once, with the boxes as they stand and
+  // which were corrected. Never the words they said.
+  const confirmedSent = useRef(false);
+  useEffect(() => {
+    if (state.phase !== 'confirmed') {
+      confirmedSent.current = false;
+      return;
+    }
+    if (confirmedSent.current || !onConfirmed) return;
+    confirmedSent.current = true;
+    const result = confirmedForm(state, form);
+    if (result) onConfirmed(result);
+  }, [state, form, onConfirmed]);
 
   const handleFieldTap = useCallback(
     (field: FormField) => {

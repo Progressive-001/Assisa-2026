@@ -38,6 +38,8 @@ interface WireStep {
   primaryFieldId: string;
   sensitive?: boolean;
   label?: string;
+  simplerEn?: string;
+  simplerPidgin?: string;
   answer?:
     | { kind: 'text' }
     | { kind: 'choice'; multi: boolean; options: { label: string; fieldId: string }[] };

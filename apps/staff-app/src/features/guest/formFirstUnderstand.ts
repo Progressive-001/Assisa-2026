@@ -1,0 +1,141 @@
+// What the form-first screen asks the kiosk when a visitor says or types something for a box: read it
+// with the kiosk's own tested rules (assistant/answers.ts, understand.ts), the same ones that read
+// an answer beside the paper, in English and Pidgin. The screen (apps/form-first, a separate
+// workspace) imports nothing from here: the kiosk hands it this function.
+//
+// It returns the value as the BOX wants it, never the sentence:
+//   a date       05/06/1990 in a written box, or the digits 05061990 in letter cells
+//   an amount    naira as digits: 5000
+//   a phone      11 digits
+//   an email     in lower case
+//   a name       in capitals when the form says CAPITAL LETTERS
+//   a choice     the printed options said, in English or Pidgin
+// and `null` when it cannot read the answer, so a sentence is never written in a short box.
+
+import type { FieldDef, Workflow } from '../../types.ts'
+import { LOW_CONFIDENCE } from '../../data/workflow.ts'
+import { matchOption, nameFrom, parseAnswer, yesNo } from '../assistant/answers.ts'
+import { accountIn, amountIn, date, emailIn, phoneIn } from '../assistant/understand.ts'
+
+/** The part of a form-first box this needs to know (written out here, as formFirstForm.ts does, so
+ *  neither app imports the other's source). */
+export type ScreenBox = {
+  id: string
+  type: string
+  label: string
+  kind?: string
+  cellFormat?: string
+  cellCount?: number
+  tickGroup?: string
+  tickOptionLabel?: string
+}
+
+/** What the box is given: its value as written, the options ticked, or nothing; `unsure` for a guess. */
+export type ScreenReading = { value: string | boolean | string[] | null; unsure?: boolean }
+
+const KINDS = new Set(['choice', 'money', 'date', 'text', 'longtext', 'phone', 'account', 'email', 'address', 'reference'])
+
+/** The detail this box belongs to: by its id (`key`, or `key:option` for a tick, or `key:part` for a
+ *  name's parts), in the form the visitor chose; or, for a form the kiosk does not hold, as the
+ *  box says it is. */
+function detailOf(form: Workflow | undefined, box: ScreenBox): FieldDef | undefined {
+  const key = box.tickGroup ?? box.id.split(':')[0]
+  const found = form?.fields.find((f) => f.key === key)
+  if (found) return found
+  if (box.type === 'tick') return undefined
+  const kind = KINDS.has(box.kind ?? '') ? (box.kind as FieldDef['kind']) : 'text'
+  return { key, label: box.label, kind, route: 'ai', required: false, critical: false }
+}
+
+/** The options printed for a detail: its own, or the tick boxes the form has beside it. */
+const optionsOf = (def: FieldDef) => def.options ?? Object.keys(def.place?.ticks ?? {})
+
+const isoToSlashes = (iso: string) => {
+  const [y, m, d] = iso.split('-')
+  return `${d}/${m}/${y}`
+}
+
+/** A date in the box's own format: DD/MM/YYYY written, or the digits in cells (DDMMYY in six). */
+function dateIn(text: string, box: ScreenBox): ScreenReading | null {
+  // "05061990" and "5/6/1990" are the same day as "5 June 1990".
+  const said = text.replace(/\b(\d{2})(\d{2})(\d{4})\b/, '$1/$2/$3')
+  const found = date(said)
+  if (!found || found.confidence < 0.5) return null
+  const unsure = found.confidence < LOW_CONFIDENCE
+  const written = isoToSlashes(found.value)
+  if (box.type !== 'cells') return { value: written, unsure }
+  const digits = written.replace(/\//g, '')
+  return { value: box.cellCount === 6 ? digits.slice(0, 4) + digits.slice(6) : digits, unsure }
+}
+
+/** Naira, as digits. */
+function moneyIn(text: string, box: ScreenBox): ScreenReading | null {
+  const found = amountIn(text, true)
+  if (!found) return null
+  const value = box.type === 'cells' ? String(Math.round(Number(found.value))) : found.value
+  return { value, unsure: found.confidence < LOW_CONFIDENCE }
+}
+
+/** A name, in capitals where the form says so. */
+function nameWritten(form: Workflow | undefined, value: string | undefined): ScreenReading | null {
+  if (!value) return null
+  return { value: form?.capitalLetters ? value.toUpperCase() : value }
+}
+
+/** A person's name that is not the customer's ("Next of kin's name"). */
+const OTHER_NAME = /\bnames?\b/i
+const NOT_A_PERSON = /\b(employer|company|business|organi[sz]ation|school|institution|bank|branch|street|estate|road|town|city|state|country|account type|product)\b/i
+
+/** The options named in what was said: one for a single choice, every one named otherwise. */
+function ticksIn(def: FieldDef, text: string): ScreenReading | null {
+  const options = optionsOf(def)
+  if (!options.length) return null
+  const lowered = options.map((o) => o.toLowerCase())
+  // Yes or no, as Nigerians say them ("yes o", "na so", "no be so", "e correct").
+  if (lowered.length === 2 && lowered.includes('yes') && lowered.includes('no')) {
+    const said = yesNo(text)
+    return said ? { value: [said === 'yes' ? options[lowered.indexOf('yes')] : options[lowered.indexOf('no')]] } : null
+  }
+  if (def.kind === 'choice') {
+    const chosen = matchOption({ ...def, options }, text)
+    return chosen ? { value: [chosen] } : null
+  }
+  const chosen = options.filter((o) => matchOption({ ...def, options: [o] }, text) === o)
+  return chosen.length ? { value: chosen } : null
+}
+
+/** The reader the kiosk gives the form-first screen, for the form the visitor chose. */
+export function understandFor(form: Workflow | undefined) {
+  return (box: ScreenBox, text: string): ScreenReading | null => {
+    const def = detailOf(form, box)
+    if (!def) return null
+    if (box.type === 'tick') return ticksIn(def, text)
+
+    switch (def.kind) {
+      case 'date':
+        return dateIn(text, box)
+      case 'money':
+        return moneyIn(text, box)
+      case 'phone': {
+        const phone = phoneIn(text)
+        return phone ? { value: phone.replace(/\D/g, '') } : null
+      }
+      case 'account': {
+        const account = accountIn(text)
+        return account ? { value: account } : null
+      }
+      case 'email': {
+        const email = emailIn(text)
+        return email ? { value: email.toLowerCase() } : null
+      }
+      default:
+    }
+
+    // A person's name: the customer's, or its parts (surname, first name, other names).
+    if (def.key === 'customerName') return nameWritten(form, nameFrom(text))
+    const written = parseAnswer(def, text)
+    if (written === undefined) return null
+    const isName = def.kind === 'text' && OTHER_NAME.test(def.label) && !NOT_A_PERSON.test(def.label)
+    return isName ? nameWritten(form, written) : { value: written }
+  }
+}

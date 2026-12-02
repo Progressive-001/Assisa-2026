@@ -98,7 +98,7 @@ export function isSkipIntent(input: string): boolean {
 }
 
 /** A plain "no" or "none", which for a box the form says is optional means: nothing to put here. */
-function isPlainNo(input: string): boolean {
+export function isPlainNo(input: string): boolean {
   return /^(no|none|nothing|nope|i don['’]?t have(?: one| any)?|i no get(?: am)?)[.!\s]*$/i.test(input.trim());
 }
 
@@ -209,6 +209,7 @@ export function createInitialChoreographyState(form: FormDefinition): Choreograp
     returnTo: null,
     skippedStepIds: [],
     resumeOffer: false,
+    check: null,
     confirmedAt: null,
     lastErrorKey: null,
   };
@@ -377,6 +378,7 @@ export function beginFieldCorrection(
     writingFieldId: null,
     returnTo,
     resumeOffer: false,
+    check: null,
     lastErrorKey: null,
   };
 }
@@ -598,14 +600,22 @@ export function completeCurrentAct(state: ChoreographyState, form: FormDefinitio
 export function getAssisaCaption(
   state: ChoreographyState,
   form: FormDefinition,
-  language: Language
+  language: Language,
+  /** The kiosk's own last line, once confirmed. Without it, today's line. */
+  confirmedLine?: string
 ): string {
   const isPidgin = language === 'pcm';
 
   if (state.phase === 'confirmed') {
+    if (confirmedLine) return confirmedLine;
     return isPidgin
       ? 'Form don confirm and submit safely. Thank you!'
       : 'Your form is confirmed and ready for the bank desk.';
+  }
+
+  // A guess waiting for a yes: said once, and written only if they say yes.
+  if ((state.phase === 'asking' || state.phase === 'correcting') && state.check) {
+    return isPidgin ? `I hear ${state.check.shown}. Na so?` : `I heard ${state.check.shown}. Is that right?`;
   }
 
   if (state.phase === 'choosing_correction') {
@@ -642,12 +652,15 @@ export function getAssisaCaption(
     // A box tapped before its turn (still empty): ask it with its own question.
     const tappedStep = form.steps[stepIndexOfField(form, state.correctionFieldId)];
     if (field && tappedStep && tappedStep.fieldIds.length === 1 && !isFieldFilled(field, state.values)) {
-      return isPidgin ? tappedStep.promptPidgin : tappedStep.promptEn;
+      return askedAgain(state, language, isPidgin ? tappedStep.promptPidgin : tappedStep.promptEn, tappedStep);
     }
     const label = (isPidgin ? field?.labelPidgin : field?.label) ?? 'this field';
-    return isPidgin
-      ? `Wetin make I write for ${label}?`
-      : `What should ${label} be?`;
+    return askedAgain(
+      state,
+      language,
+      isPidgin ? `Wetin make I write for ${label}?` : `What should ${label} be?`,
+      tappedStep
+    );
   }
 
   // Carrying on after a box was answered out of order: ask once, and offer it as a one-tap yes.
@@ -673,7 +686,17 @@ export function getAssisaCaption(
 
   const step = form.steps[state.stepIndex];
   if (!step) return isPidgin ? 'Everything correct like dis?' : 'Is this correct?';
-  return isPidgin ? step.promptPidgin : step.promptEn;
+  return askedAgain(state, language, isPidgin ? step.promptPidgin : step.promptEn, step);
+}
+
+/** An answer that was not understood: the same question again, in the step's simpler words when it
+ *  has them, with a short kind line first. Nothing was written. */
+function askedAgain(state: ChoreographyState, language: Language, question: string, step?: FormStep): string {
+  if (state.lastErrorKey !== 'not_understood') return question;
+  const isPidgin = language === 'pcm';
+  const simpler = isPidgin ? step?.simplerPidgin ?? step?.simplerEn : step?.simplerEn;
+  const sorry = isPidgin ? 'I no catch that one.' : 'I didn’t catch that.';
+  return `${sorry} ${simpler ?? question}`;
 }
 
 /**
@@ -719,6 +742,11 @@ export function getCurrentSuggestion(
   form: FormDefinition,
   language: Language
 ): string | null {
+  // A guess waiting for a yes: the yes is one tap.
+  if ((state.phase === 'asking' || state.phase === 'correcting') && state.check) {
+    return language === 'pcm' ? 'Yes o' : 'Yes';
+  }
+
   if (state.phase === 'asking') {
     const step = form.steps[state.stepIndex];
     if (!step) return null;

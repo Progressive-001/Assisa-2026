@@ -684,6 +684,11 @@ export const EN = {
   demoToBankAlone: 'Assisa has done her checks. See them the way the bank’s staff see them.',
   demoToBankForm: 'Your form is waiting at the desk. In this demo, you’re the staff member.',
   demoToBankGo: 'See what the bank sees',
+  // After a form filled in on the form screen: honest about where it went.
+  demoNotSent: 'Your form is confirmed on this screen only. Nothing was sent: this demo could not make a request for the bank.',
+  demoMadeUpBank: 'This is a made-up bank. Nothing you entered was sent to a real one.',
+  demoPrintCopy: 'Print a copy',
+  demoNewForm: 'New form',
   demoTurning: (v: { seconds: number }) => `Turning in ${v.seconds} s`,
   demoFinishNow: 'Finish the demo',
   /** Back from the bank's side, when the desk printed the form (no case). */
