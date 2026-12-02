@@ -53,6 +53,13 @@ interface FloatingControlsProps {
   language: Language;
   theme: ThemeMode;
   isListening: boolean;
+  /** Hands-free listening governs the mic button: whether it is on. Absent, the button records one answer
+   *  per tap, as before (the landing film, the read-back, a private box, or after listening fell back). */
+  listenOn?: boolean;
+  /** The microphone was refused: the switch reads "Listening off: tap to try typing". */
+  micRefused?: boolean;
+  /** A calm line under the turn: why listening paused, or that this box is typed. */
+  listenNote?: string | null;
   isSpeaking: boolean;
   isUnderstanding: boolean;
   voiceError: string | null;
@@ -129,6 +136,9 @@ export function FloatingControls({
   language,
   theme,
   isListening,
+  listenOn,
+  micRefused,
+  listenNote,
   isSpeaking,
   isUnderstanding,
   voiceError,
@@ -291,11 +301,20 @@ export function FloatingControls({
         ? language === 'pcm'
           ? 'I dey understand…'
           : 'Understanding…'
-        : isListening
-          ? language === 'pcm'
-            ? 'I dey listen… talk now'
-            : 'Listening… speak now'
-          : 'Your turn: just talk';
+        : listenNote
+          ? listenNote
+          : isListening
+            ? listenOn
+              ? language === 'pcm'
+                ? 'I dey listen'
+                : 'I’m listening'
+              : language === 'pcm'
+                ? 'I dey listen… talk now'
+                : 'Listening… speak now'
+            : 'Your turn: just talk';
+  // Hands-free: the mic button is the on/off switch, and says so.
+  const handsFreeMic = listenOn !== undefined;
+  const micLabel = micRefused ? 'Listening off: tap to try typing' : listenOn ? 'Listening on' : 'Listening off';
 
   // Turns Assisa's own voice off or on, and nothing else: she goes on listening, and the form is
   // read from the captions. A tooltip says what it does.
@@ -670,6 +689,9 @@ export function FloatingControls({
                 className="pointer-events-auto flex items-center gap-2 text-[13.5px] font-semibold tracking-[0.01em]"
                 style={{ color: voiceError ? '#b42318' : isWriting ? 'var(--ui-accent)' : 'var(--ui-text)' }}
               >
+                {handsFreeMic && listenOn && isListening && !isSpeaking && !isWriting && !isUnderstanding ? (
+                  <Mic data-testid="listening-mic" aria-hidden="true" className="h-[18px] w-[18px] motion-safe:animate-pulse" />
+                ) : null}
                 <VoiceBars
                   active={isWriting || isListening || isSpeaking}
                   color={isWriting || isSpeaking ? 'var(--ui-accent-line)' : 'var(--ui-text)'}
@@ -739,16 +761,24 @@ export function FloatingControls({
                   type="button"
                   onClick={onToggleMic}
                   disabled={isWriting || isUnderstanding}
-                  aria-label={isListening ? 'Stop voice input' : 'Talk to Assisa'}
-                  aria-pressed={isListening}
+                  aria-label={handsFreeMic ? micLabel : isListening ? 'Stop voice input' : 'Talk to Assisa'}
+                  title={handsFreeMic ? micLabel : undefined}
+                  aria-pressed={handsFreeMic ? listenOn : isListening}
+                  data-testid="mic-button"
                   className="flex h-[46px] w-[46px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-95"
-                  style={{
-                    backgroundColor: isListening ? '#eb5757' : '#e4f222',
-                    color: isListening ? '#ffffff' : '#08090a',
-                    opacity: 1,
-                  }}
+                  style={
+                    handsFreeMic
+                      ? listenOn
+                        ? { backgroundColor: '#e4f222', color: '#08090a', opacity: 1 }
+                        : { backgroundColor: 'var(--pill)', color: 'var(--ui-text)', border: '1px solid var(--ui-text)', opacity: 1 }
+                      : {
+                          backgroundColor: isListening ? '#eb5757' : '#e4f222',
+                          color: isListening ? '#ffffff' : '#08090a',
+                          opacity: 1,
+                        }
+                  }
                 >
-                  {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                  {handsFreeMic ? listenOn ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" /> : isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
                 </button>
 
                 {/* Visible compact text input */}

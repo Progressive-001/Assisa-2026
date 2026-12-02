@@ -1,6 +1,6 @@
 // Assisa's own voice, heard back through the microphone, is not the customer.
 import { describe, expect, it } from 'vitest'
-import { isEcho, wordForWord } from '../../src/features/voice/echo'
+import { insideLine, isEcho, wordForWord } from '../../src/features/voice/echo'
 
 describe('her own voice, heard back', () => {
   it('mostly the words of her last line: her, not the customer', () => {
@@ -20,5 +20,17 @@ describe('her own voice, heard back', () => {
     // Too short to be sure, or with words of the customer's own: an answer.
     expect(wordForWord('Ada Eze', 'May I know your name, please?')).toBe(false)
     expect(wordForWord('would you like my name', 'Sorry, would you like to talk to me?')).toBe(false)
+  })
+
+  it('a short piece of her line, caught by the microphone, is hers (two words or more, in order)', () => {
+    const line = 'What is your date of birth, please?'
+    expect(insideLine('date of birth', line)).toBe(true)
+    expect(insideLine('Your date.', line)).toBe(true)
+    // One word is never enough, and a different order or a word of the customer's own is an answer.
+    expect(insideLine('birth', line)).toBe(false)
+    expect(insideLine('birth date', line)).toBe(false)
+    expect(insideLine('date of birth 1990', line)).toBe(false)
+    expect(insideLine('Yes', 'Is that right? Say yes or change.')).toBe(false)
+    expect(insideLine('date of', undefined)).toBe(false)
   })
 })

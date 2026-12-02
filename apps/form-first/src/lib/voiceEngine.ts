@@ -1,5 +1,5 @@
 import { askTwice, wordsWaitMs } from '../../../staff-app/src/features/voice/stt/askTwice';
-import { canRecord, recordAnswer } from '../../../staff-app/src/features/voice/stt/micRecorder';
+import { canRecord, recordAnswer, type MicSession } from '../../../staff-app/src/features/voice/stt/micRecorder';
 import { ListeningUnavailable, transcribeCloud } from '../../../staff-app/src/features/voice/stt/cloudStt';
 import { setGuest } from '../../../staff-app/src/features/guest/guest';
 import type { FormDefinition, FormStep, Language } from '../types/form';
@@ -13,45 +13,141 @@ type CaptureOptions = {
   onEnd: () => void;
   onUnavailable?: (reason: string) => void;
   expect?: string;
+  /** Hands-free listening. Without these, one tap records one answer, as it always did. */
+  /** True while Assisa is talking: the microphone stays open, but only a clear cut-in by the
+   *  customer starts an answer, and the wait for one starts when she stops. */
+  hold?: () => boolean;
+  /** The customer began to speak (a cut-in, if she was still talking). */
+  onSpeechStart?: () => void;
+  /** A recording is about to be sent to be written: a paid listen. Called for every attempt, a
+   *  second try after a dropped connection included. */
+  onHeard?: () => void;
+  /** Hands-free: one microphone kept open across questions (see micRecorder `MicSession`). */
+  mic?: MicSession;
+  /** Nobody spoke within `waitMs`. */
+  onSilence?: () => void;
+  /** The microphone was refused, is missing, or did not open in time. */
+  onDenied?: () => void;
+  /** Words that are not the customer's (Assisa's own line, heard back): left out, not learned from. */
+  reject?: (text: string) => boolean;
+  onRejected?: () => void;
+  /** How long to wait for the customer to start speaking (ms). */
+  waitMs?: number;
+  /** Give up if the microphone has not opened by then (a phone can hang on its permission). */
+  openTimeoutMs?: number;
 };
 
 /** Use the staff app's focused microphone-turn detector and OpenAI transcription service. */
-export async function transcribeFormAudio(audio: Float32Array, expect = 'general'): Promise<string> {
+export async function transcribeFormAudio(audio: Float32Array, expect = 'general', onAttempt?: () => void): Promise<string> {
   // This screen is always the public demo; tell the shared staff voice client to attach its guest
   // marker so the protected endpoint enforces the public demo's existing limits.
   setGuest(true);
   return askTwice(
-    (signal) => transcribeCloud(audio, { expect, names: [], topic: 'form' }, signal),
+    (signal) => {
+      // Every request is a paid one, so every one is counted, the second try too.
+      onAttempt?.();
+      return transcribeCloud(audio, { expect, names: [], topic: 'form' }, signal);
+    },
     wordsWaitMs(audio.length),
     (error) => error instanceof ListeningUnavailable
   );
 }
 
+/** The one recorder that is open now. There is never a second: a tap to talk takes over from a
+ *  hands-free capture (which is thrown away), and a hands-free one never takes over from a tap. */
+let owner: SpeechRecognitionHandle | null = null;
+
 /** Record one answer with the same focus/silence engine used by the kiosk, then call OpenAI STT. */
 export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHandle | null {
   if (!canRecord) {
-    options.onUnavailable?.('Microphone recording is not available on this device. Please type your answer.');
+    if (options.onDenied) options.onDenied();
+    else options.onUnavailable?.('Microphone recording is not available on this device. Please type your answer.');
     options.onEnd();
     return null;
   }
 
+  const handsFree = Boolean(options.hold);
+  if (owner) {
+    if (handsFree) {
+      options.onEnd();
+      return null;
+    }
+    owner.stop();
+  }
   let ended = false;
+  let stopped = false;
+  let opened = false;
+  let abandoned = false;
+  let openTimer: ReturnType<typeof setTimeout> | undefined;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    clearTimeout(openTimer);
+    if (owner === handle) owner = null;
+    options.onEnd();
+  };
+  const handle: SpeechRecognitionHandle = {
+    stop: () => {
+      stopped = true;
+      clearTimeout(openTimer);
+      if (owner === handle) owner = null;
+      if (!ended) recording.stop();
+    },
+  };
+  owner = handle;
   const patient = options.expect === 'name' || options.expect === 'email';
   const recording = recordAnswer({
-    sure: true,
+    // Tapped to speak: the voice at the screen is theirs. Hands-free: nobody tapped, so the voice
+    // Assisa has learned for this conversation is followed, and others are left out.
+    sure: !handsFree,
     silenceMs: patient ? 2_400 : 1_100,
     maxMs: patient ? 30_000 : 20_000,
+    ...(options.waitMs ? { waitMs: options.waitMs } : {}),
+    hold: options.hold,
+    onSpeechStart: options.onSpeechStart,
+    // Auto-gain stays off, as in the kiosk: loudness tells the customer apart from Assisa's own voice
+    // coming back through the speaker, and auto-gain would flatten that.
+    autoGain: false,
+    mic: options.mic,
+    onOpen: () => {
+      opened = true;
+      clearTimeout(openTimer);
+      // It opened after it was given up on, or after listening was closed: close it again.
+      if (abandoned || stopped) recording.stop();
+    },
   });
+  if (options.openTimeoutMs) {
+    openTimer = setTimeout(() => {
+      if (opened || ended) return;
+      abandoned = true;
+      if (options.onDenied) options.onDenied();
+      else options.onUnavailable?.('The microphone did not open. Please type your answer.');
+      end();
+    }, options.openTimeoutMs);
+  }
   void recording.done
     .then(async (turn) => {
+      if (abandoned) return;
       if (!turn) {
-        options.onUnavailable?.('I did not hear an answer. Please try again or type it.');
+        if (options.onSilence) {
+          if (!stopped) options.onSilence();
+        } else {
+          options.onUnavailable?.('I did not hear an answer. Please try again or type it.');
+        }
         return;
       }
+      // Hands-free, and closed by us (listening off, typing, a box tapped, leaving, the page hidden):
+      // the customer did not finish speaking, so what was heard so far is thrown away. It is never
+      // written, sent or counted.
+      if (handsFree && stopped) return;
       try {
-        const text = await transcribeFormAudio(turn.audio, options.expect);
+        const text = await transcribeFormAudio(turn.audio, options.expect, options.onHeard);
         if (!text) {
           options.onUnavailable?.('No words were recognized. Please try again or type your answer.');
+          return;
+        }
+        if (options.reject?.(text)) {
+          options.onRejected?.();
           return;
         }
         turn.commit();
@@ -64,19 +160,15 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
         );
       }
     })
-    .catch(() => {
-      options.onUnavailable?.('Microphone access is blocked or recording failed. Allow access, or type your answer.');
+    .catch((error) => {
+      // Not a refusal: closed by us, or the shared microphone was let go of.
+      if (abandoned || stopped || (error as Error | undefined)?.name === 'MicReleased') return;
+      if (options.onDenied) options.onDenied();
+      else options.onUnavailable?.('Microphone access is blocked or recording failed. Allow access, or type your answer.');
     })
-    .finally(() => {
-      ended = true;
-      options.onEnd();
-    });
+    .finally(end);
 
-  return {
-    stop: () => {
-      if (!ended) recording.stop();
-    },
-  };
+  return handle;
 }
 
 const guestHeaders = { 'Content-Type': 'application/json', 'X-Assisa-Guest': '1' };

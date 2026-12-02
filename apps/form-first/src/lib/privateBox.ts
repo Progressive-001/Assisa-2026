@@ -37,6 +37,14 @@ export function isGovIdBox(field: FormField | undefined | null): boolean {
   return kind === 'bvn' || kind === 'nin';
 }
 
+/** A box that is only ever typed: listening is in the cloud, so a private box is never said. Every box
+ *  flagged sensitive, the primary box of a sensitive step, and the ID number. Neither a tap on the mic
+ *  nor hands-free listening may record an answer for it. */
+export function isTypedOnlyBox(field: FormField | null | undefined, step?: { sensitive?: boolean; primaryFieldId: string } | null): boolean {
+  if (!field) return false;
+  return Boolean(field.sensitive || (step?.sensitive && field.id === step.primaryFieldId) || field.id === 'id_number');
+}
+
 /** The box's name as a person says it ("BVN", "phone number"), never a question and never a different box's. */
 export function boxName(field: FormField | undefined, language: Language): string {
   if (!field) return language === 'pcm' ? 'dis box' : 'this box';

@@ -29,22 +29,38 @@ type Options = {
   hold?: () => boolean
   /** The customer tapped to speak: the voice at the screen is theirs (focus/turn.ts). */
   sure?: boolean
+  /** The microphone is open and listening (the customer allowed it). */
+  onOpen?: () => void
+  /** Let the browser level the voice too. Off for the kiosk (how loud a voice arrives tells near
+   *  from far); on for the form screen, where a phone's own levelling keeps a quiet voice heard. */
+  autoGain?: boolean
+  /** One microphone kept open across several recordings (hands-free). The recording only listens
+   *  to it; the owner of the session closes it (`release`). Without it, the recording opens its
+   *  own microphone and closes it when it ends. */
+  mic?: MicSession
+}
+
+/** The microphone and the sound context that listens to it. */
+type OpenMic = { stream: MediaStream; ctx: AudioContext; source: MediaStreamAudioSourceNode }
+
+/** A microphone opened once and reused by one recording after another. A phone can ask for
+ *  permission again every time a microphone is opened, so hands-free opens it once per form. */
+export type MicSession = {
+  /** The open microphone: opened by the first call, the same one after that. */
+  open: (autoGain?: boolean) => Promise<OpenMic>
+  /** Stop every track and close the sound context. The session cannot be used again. */
+  release: () => void
 }
 
 export const canRecord = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
-export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs = 20000, waitMs = 9000, hold, sure }: Options = {}): Recording {
+export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs = 20000, waitMs = 9000, hold, sure, onOpen, autoGain = false, mic }: Options = {}): Recording {
   let finish: () => void = () => {}
   const done = new Promise<TurnResult | null>((resolve, reject) => {
     // The microphone is about to open: an iPhone records and plays together its own way (audioSession.ts).
     setSoundUse('listening')
-    navigator.mediaDevices
-      // The browser's own echo cancellation and noise suppression first. Automatic gain is off: how
-      // loud a voice arrives tells near (the customer) from far (others), and turn.ts levels the
-      // speech itself before it is transcribed.
-      .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: false } })
-      .then((stream) => {
-        const { ctx, source } = listenTo(stream)
+    ;(mic ? mic.open(autoGain) : openMicrophone(autoGain))
+      .then(({ stream, ctx, source }) => {
         // Opened after the tap, once the customer allowed the microphone: a browser may start it
         // paused, and a paused one never hands over a sound, so she would wait for ever.
         if ((ctx.state as AudioContextState) !== 'running') void ctx.resume().catch(() => {})
@@ -64,9 +80,16 @@ export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs
           if (closed) return
           closed = true
           node.disconnect()
-          source.disconnect()
-          stream.getTracks().forEach((t) => t.stop())
-          void ctx.close()
+          // A shared microphone stays open for the next recording: only this recording's listener
+          // is taken off it. Its own microphone is closed completely.
+          if (mic) {
+            try {
+              source.disconnect(node)
+            } catch {
+              // The shared microphone was released meanwhile.
+            }
+          }
+          else closeMicrophone({ stream, ctx, source })
           stopHearing()
           setSoundUse('speaking')
           resolve(result)
@@ -90,6 +113,7 @@ export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs
         }
         source.connect(node)
         node.connect(ctx.destination) // required for processing to run; it outputs silence
+        onOpen?.()
       })
       .catch((e) => {
         setSoundUse('speaking')
@@ -97,6 +121,69 @@ export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs
       })
   })
   return { done, stop: () => finish() }
+}
+
+/** Ask for the microphone, and join it to a sound context.
+ *  The browser's own echo cancellation and noise suppression first. Automatic gain is off by
+ *  default: how loud a voice arrives tells near (the customer) from far (others), and turn.ts
+ *  levels the speech itself before it is transcribed. */
+async function openMicrophone(autoGain: boolean): Promise<OpenMic> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: autoGain } })
+  const { ctx, source } = listenTo(stream)
+  return { stream, ctx, source }
+}
+
+function closeMicrophone({ stream, ctx, source }: OpenMic) {
+  try {
+    source.disconnect()
+  } catch {
+    // Already apart.
+  }
+  stream.getTracks().forEach((t) => t.stop())
+  Promise.resolve(ctx.close()).catch(() => {})
+}
+
+/** The shared microphone was let go of: not a refusal by the customer. */
+export class MicReleased extends Error {
+  constructor() {
+    super('The microphone was released.')
+    this.name = 'MicReleased'
+  }
+}
+
+/** A microphone kept for a whole form (see `MicSession`). */
+export function createMicSession(): MicSession {
+  let released = false
+  let opening: Promise<OpenMic> | null = null
+  return {
+    open(autoGain = false) {
+      if (released) return Promise.reject(new MicReleased())
+      if (!opening) {
+        const attempt: Promise<OpenMic> = openMicrophone(autoGain).then(
+          (open) => {
+            // Taken away (unplugged, or the phone took it back): the next recording asks again.
+            open.stream.getAudioTracks().forEach((t) => t.addEventListener?.('ended', () => {
+              if (opening === attempt) opening = null
+              closeMicrophone(open)
+            }))
+            return open
+          },
+          (error) => {
+            if (opening === attempt) opening = null
+            throw error
+          }
+        )
+        opening = attempt
+      }
+      return opening
+    },
+    release() {
+      released = true
+      const open = opening
+      opening = null
+      open?.then(closeMicrophone, () => {})
+    },
+  }
 }
 
 /** The microphone, through a sound context at 16 kHz where the browser allows it. Firefox refuses
