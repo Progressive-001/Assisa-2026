@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 // Hands-free listening, with a fake recorder: nothing here opens a microphone or calls the cloud.
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AUTO_LISTEN_CAP, MISS_LIMIT, handsFreeLine, useHandsFree, type HandsFreeOptions } from '../useHandsFree';
+import { AUTO_LISTEN_CAP, ECHO_TAIL_MS, HOLD_GRACE_MS, MISS_LIMIT, handsFreeLine, useHandsFree, type HandsFreeOptions } from '../useHandsFree';
 
 type Capture = {
   hold?: () => boolean;
+  mic?: unknown;
   waitMs?: number;
   openTimeoutMs?: number;
   expect?: string;
@@ -26,6 +27,15 @@ vi.mock('../voiceEngine', () => ({
     const capture = { ...options, stopped: false };
     captures.push(capture);
     return { stop: () => { capture.stopped = true; } };
+  },
+}));
+// One shared microphone per form: a stand-in session that only records what was asked of it.
+const sessions: Array<{ release: ReturnType<typeof vi.fn> }> = [];
+vi.mock('../../../../staff-app/src/features/voice/stt/micRecorder', () => ({
+  createMicSession: () => {
+    const session = { open: vi.fn(), release: vi.fn() };
+    sessions.push(session);
+    return session;
   },
 }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -60,8 +70,14 @@ const answered = async (text: string) => {
 
 beforeEach(() => {
   captures.length = 0;
+  sessions.length = 0;
 });
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.useRealTimers();
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+});
 
 describe('hands-free listening opens by itself', () => {
   it('opens when a question is open, with the 8 s wait and a timeout on the microphone', () => {
@@ -208,8 +224,11 @@ describe('silence costs nothing', () => {
 describe('the cost cap', () => {
   it('after the cap, listening falls back to tap-to-talk with one line, and never loops', async () => {
     const onPause = vi.fn();
-    const { result } = open({ onPause });
-    for (let i = 0; i < AUTO_LISTEN_CAP - 1; i++) await answered(`answer ${i}`);
+    const { result, rerender } = open({ onPause });
+    for (let i = 0; i < AUTO_LISTEN_CAP - 1; i++) {
+      await answered(`answer ${i}`);
+      rerender({ ...base(), onPause, progressKey: `p${i}` }); // each was accepted: the form moved on
+    }
     expect(result.current.pause).toBeNull();
     const before = captures.length;
     await answered('the last one');
@@ -219,8 +238,12 @@ describe('the cost cap', () => {
   });
 
   it('a new form starts the count again', async () => {
-    const { result } = open();
-    for (let i = 0; i < AUTO_LISTEN_CAP; i++) await answered(`answer ${i}`);
+    const { result, rerender } = open();
+    for (let i = 0; i < AUTO_LISTEN_CAP; i++) {
+      await answered(`answer ${i}`);
+      if (result.current.pause) break;
+      rerender({ ...base(), progressKey: `p${i}` });
+    }
     expect(result.current.pause).toBe('cap');
     act(() => result.current.reset());
     expect(result.current.pause).toBeNull();
@@ -282,5 +305,182 @@ describe('typing, switching off, the microphone refused', () => {
     act(() => result.current.reset());
     rerender({ ...base(), questionKey: 'q3' });
     expect(captures).toHaveLength(1);
+  });
+});
+
+describe('a capture closed by us applies nothing', () => {
+  it('typing over it: the words that arrive afterwards are dropped', async () => {
+    const onAnswer = vi.fn();
+    const { rerender } = open({ onAnswer });
+    const c = last();
+    rerender({ ...base(), onAnswer, typing: true });
+    expect(c.stopped).toBe(true);
+    await act(async () => c.onTranscript('a fragment'));
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('a private box tapped mid-capture closes it and lets the microphone go', () => {
+    const { rerender } = open();
+    const c = last();
+    rerender({ ...base(), eligible: false, typedOnly: true });
+    expect(c.stopped).toBe(true);
+    expect(sessions[0].release).toHaveBeenCalled();
+    expect(captures).toHaveLength(1);
+  });
+
+  it('a refusal reported after it was closed is ignored (the next one asks again)', async () => {
+    const onPause = vi.fn();
+    const { result, rerender } = open({ onPause });
+    const c = last();
+    rerender({ ...base(), onPause, typing: true });
+    await act(async () => {
+      c.onDenied?.();
+      c.onEnd();
+    });
+    expect(result.current.pause).toBeNull();
+    rerender({ ...base(), onPause, typing: false });
+    expect(captures).toHaveLength(2);
+  });
+});
+
+describe('her voice still in the room', () => {
+  const line = 'What is your date of birth, please?';
+
+  it('a speech start up to a second after she stops is still over her; later, it is the customer', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-01T10:00:00Z'));
+    const { rerender } = open({ speaking: true, line });
+    vi.setSystemTime(Date.now() + 2_000);
+    rerender({ ...base(), speaking: false, line });
+    const c = last();
+    // Half a second after she stopped: a piece of her own sentence is hers, an answer is not.
+    vi.setSystemTime(Date.now() + ECHO_TAIL_MS / 2);
+    act(() => c.onSpeechStart?.());
+    expect(c.reject?.('date of birth')).toBe(true);
+    expect(c.reject?.('seventh of June 1990')).toBe(false);
+    // Long after: the same words are not over her.
+    vi.setSystemTime(Date.now() + 3_000);
+    act(() => c.onSpeechStart?.());
+    expect(c.reject?.('date of birth')).toBe(false);
+  });
+
+  it('the hold lets go after her line should have ended, even if she never reports an end', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-01T10:00:00Z'));
+    open({ speaking: true, line });
+    const c = last();
+    expect(c.hold?.()).toBe(true);
+    vi.setSystemTime(Date.now() + 3_000 + HOLD_GRACE_MS - 100);
+    expect(c.hold?.()).toBe(true);
+    vi.setSystemTime(Date.now() + 200);
+    expect(c.hold?.()).toBe(false);
+    // A start just after that is still over her.
+    act(() => c.onSpeechStart?.());
+    expect(c.reject?.('date of birth')).toBe(true);
+  });
+});
+
+describe('room chatter cannot use up the listens', () => {
+  it('three listens that were sent but not accepted in a row pause it, even if each had words', async () => {
+    const { result } = open();
+    for (let i = 0; i < MISS_LIMIT; i++) await answered(`so then he said ${i}`);
+    expect(result.current.pause).toBe('silence');
+    expect(captures).toHaveLength(MISS_LIMIT);
+  });
+
+  it('an answer that was accepted (the form moved on) starts the count again', async () => {
+    const { result, rerender } = open();
+    await answered('chatter one');
+    await answered('chatter two');
+    rerender({ ...base(), progressKey: 'next' });
+    await answered('chatter three');
+    expect(result.current.pause).toBeNull();
+  });
+
+  it('every paid request counts toward the cap, a second try included', async () => {
+    const { result, rerender } = open();
+    for (let i = 0; i < AUTO_LISTEN_CAP / 2; i++) {
+      await act(async () => {
+        last().onHeard?.();
+        last().onHeard?.(); // the same recording, asked for again
+        last().onTranscript('words');
+        last().onEnd();
+      });
+      rerender({ ...base(), progressKey: `p${i}` });
+    }
+    expect(result.current.pause).toBe('cap');
+  });
+});
+
+describe('one microphone for the form', () => {
+  it('is opened once and shared by every question', () => {
+    const { rerender } = open();
+    rerender({ ...base(), questionKey: 'q2' });
+    rerender({ ...base(), questionKey: 'q3' });
+    expect(captures).toHaveLength(3);
+    expect(sessions).toHaveLength(1);
+    expect(captures[0].mic).toBe(captures[2].mic);
+    expect(sessions[0].release).not.toHaveBeenCalled();
+  });
+
+  it('every track is stopped when listening is switched off, and a new one is opened when it is switched on', () => {
+    const { result } = open();
+    act(() => result.current.toggle());
+    expect(sessions[0].release).toHaveBeenCalledTimes(1);
+    act(() => result.current.toggle());
+    expect(sessions).toHaveLength(2);
+  });
+
+  it('is stopped when listening pauses, when the screen shuts it, and when the customer leaves', async () => {
+    const a = open();
+    await act(async () => {
+      last().onSilence?.();
+      last().onEnd();
+    });
+    expect(sessions[0].release).toHaveBeenCalled();
+    a.unmount();
+
+    const b = open();
+    const second = sessions[sessions.length - 1];
+    act(() => b.result.current.shutdown());
+    expect(second.release).toHaveBeenCalled();
+    expect(last().stopped).toBe(true);
+
+    const c = open();
+    const third = sessions[sessions.length - 1];
+    c.unmount();
+    expect(third.release).toHaveBeenCalled();
+    expect(last().stopped).toBe(true);
+  });
+});
+
+describe('the page goes out of sight', () => {
+  const show = (state: 'hidden' | 'visible') => {
+    Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+
+  it('stops and discards at once, lets the microphone go, and opens again when it is back', async () => {
+    const onAnswer = vi.fn();
+    open({ onAnswer });
+    const c = last();
+    act(() => show('hidden'));
+    expect(c.stopped).toBe(true);
+    expect(sessions[0].release).toHaveBeenCalled();
+    await act(async () => c.onTranscript('heard as it went'));
+    expect(onAnswer).not.toHaveBeenCalled();
+    expect(captures).toHaveLength(1);
+    act(() => show('visible'));
+    expect(captures).toHaveLength(2);
+  });
+
+  it('pagehide does the same', () => {
+    open();
+    const c = last();
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(c.stopped).toBe(true);
+    expect(sessions[0].release).toHaveBeenCalled();
   });
 });

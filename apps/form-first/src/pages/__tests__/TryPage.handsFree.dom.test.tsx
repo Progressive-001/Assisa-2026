@@ -240,6 +240,14 @@ describe('silence, the cost cap, and the microphone refused', () => {
       c.onEnd();
     });
     expect(line()).toContain('please type your answer');
+    // The button says listening is off (not "on"), and a tap on it goes to the typing box.
+    expect(mic().getAttribute('title')).toBe('Listening off: tap to try typing');
+    expect(mic().getAttribute('aria-pressed')).toBe('false');
+    await act(async () => {
+      fireEvent.click(mic());
+    });
+    expect(document.activeElement).toBe(typingBox());
+    expect(captures).toHaveLength(1);
     await answer(user, '7 june 1990');
     await answer(user, 'skip');
     expect(captures).toHaveLength(1);

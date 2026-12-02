@@ -688,10 +688,16 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const listenField = answeringField ?? inputBox ?? (listenStep ? getFieldById(form, listenStep.primaryFieldId) ?? null : null);
   const typedOnly = inputMasked || isTypedOnlyBox(listenField, listenStep) || Boolean(listenStep?.fieldIds.some((id) => getFieldById(form, id)?.sensitive));
   const questionOpen = state.phase === 'asking' || state.phase === 'correcting';
+  const filledBoxes = Object.values(state.values).filter((v) => v === true || (typeof v === 'string' && v.trim().length > 0)).length;
   const hf = useHandsFree<{ at: ChoreographyState; form: FormDefinition }>({
     enabled: handsFree && !silent,
-    eligible: questionOpen && handedFormSettled && !handoffError && !uploadError && !isUnderstanding && !typedOnly,
+    // One recorder at a time: never while a tap-to-talk recording is open (it would be a second one).
+    eligible: questionOpen && handedFormSettled && !handoffError && !uploadError && !isUnderstanding && !typedOnly && !isListening,
     questionKey: `${form.id}|${slotOf(state, form)}`,
+    // An answer was accepted when the form moved on or a box was filled; until then, listens that
+    // were not answers are counted.
+    progressKey: `${form.id}|${state.stepIndex}|${state.correctionFieldId ?? ''}|${filledBoxes}`,
+    typedOnly,
     speaking: isSpeaking,
     typing: typed.length > 0,
     expect: expectOf(listenField, listenStep),
@@ -716,7 +722,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       speakAsAssisa(handsFreeLine(why, language), undefined, language, false);
     },
   });
-  const { reset: resetListening } = hf;
+  const { reset: resetListening, shutdown: shutListening } = hf;
+  // The microphone was refused: the button says listening is off, and a tap goes to the typing box.
+  const micRefused = handsFree && !silent && hf.pause === 'denied';
   // Cut-in on the question, or a tap on the mic: the mic button turns hands-free off and on, except
   // where listening has fallen back to tap-to-talk (a refusal, or the cap) or the box is private.
   const handsFreeBusy = handsFree && !silent && questionOpen && !typedOnly && hf.pause !== 'cap' && hf.pause !== 'denied';
@@ -731,6 +739,10 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
           : null;
 
   const handleToggleMic = useCallback(() => {
+    if (micRefused) {
+      setFocusNonce((n) => n + 1);
+      return;
+    }
     if (handsFreeBusy) {
       hf.toggle();
       return;
@@ -768,7 +780,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       },
       onUnavailable: (reason) => setVoiceError(reason),
     });
-  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, isListening, language, state]);
+  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, isListening, language, micRefused, state]);
 
   const handleReadToMe = useCallback(() => {
     if (isSpeaking) {
@@ -984,7 +996,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       language={language}
       theme={theme}
       isListening={isListening || hf.listening}
-      listenOn={handsFreeBusy ? hf.on && hf.pause === null : undefined}
+      listenOn={micRefused ? false : handsFreeBusy ? hf.on && hf.pause === null : undefined}
+      micRefused={micRefused}
       listenNote={listenNote}
       isSpeaking={isSpeaking}
       isUnderstanding={isUnderstanding}
@@ -1011,6 +1024,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       onResetForm={handleResetForm}
       onExit={() => {
         recognitionRef.current?.stop();
+        shutListening();
         stopSpeaking();
         setIsListening(false);
         setIsSpeaking(false);

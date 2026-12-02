@@ -1,5 +1,5 @@
 import { askTwice, wordsWaitMs } from '../../../staff-app/src/features/voice/stt/askTwice';
-import { canRecord, recordAnswer } from '../../../staff-app/src/features/voice/stt/micRecorder';
+import { canRecord, recordAnswer, type MicSession } from '../../../staff-app/src/features/voice/stt/micRecorder';
 import { ListeningUnavailable, transcribeCloud } from '../../../staff-app/src/features/voice/stt/cloudStt';
 import { setGuest } from '../../../staff-app/src/features/guest/guest';
 import type { FormDefinition, FormStep, Language } from '../types/form';
@@ -19,8 +19,11 @@ type CaptureOptions = {
   hold?: () => boolean;
   /** The customer began to speak (a cut-in, if she was still talking). */
   onSpeechStart?: () => void;
-  /** A recording is about to be sent to be written: a paid listen. */
+  /** A recording is about to be sent to be written: a paid listen. Called for every attempt, a
+   *  second try after a dropped connection included. */
   onHeard?: () => void;
+  /** Hands-free: one microphone kept open across questions (see micRecorder `MicSession`). */
+  mic?: MicSession;
   /** Nobody spoke within `waitMs`. */
   onSilence?: () => void;
   /** The microphone was refused, is missing, or did not open in time. */
@@ -35,16 +38,24 @@ type CaptureOptions = {
 };
 
 /** Use the staff app's focused microphone-turn detector and OpenAI transcription service. */
-export async function transcribeFormAudio(audio: Float32Array, expect = 'general'): Promise<string> {
+export async function transcribeFormAudio(audio: Float32Array, expect = 'general', onAttempt?: () => void): Promise<string> {
   // This screen is always the public demo; tell the shared staff voice client to attach its guest
   // marker so the protected endpoint enforces the public demo's existing limits.
   setGuest(true);
   return askTwice(
-    (signal) => transcribeCloud(audio, { expect, names: [], topic: 'form' }, signal),
+    (signal) => {
+      // Every request is a paid one, so every one is counted, the second try too.
+      onAttempt?.();
+      return transcribeCloud(audio, { expect, names: [], topic: 'form' }, signal);
+    },
     wordsWaitMs(audio.length),
     (error) => error instanceof ListeningUnavailable
   );
 }
+
+/** The one recorder that is open now. There is never a second: a tap to talk takes over from a
+ *  hands-free capture (which is thrown away), and a hands-free one never takes over from a tap. */
+let owner: SpeechRecognitionHandle | null = null;
 
 /** Record one answer with the same focus/silence engine used by the kiosk, then call OpenAI STT. */
 export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHandle | null {
@@ -56,6 +67,13 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
   }
 
   const handsFree = Boolean(options.hold);
+  if (owner) {
+    if (handsFree) {
+      options.onEnd();
+      return null;
+    }
+    owner.stop();
+  }
   let ended = false;
   let stopped = false;
   let opened = false;
@@ -65,8 +83,18 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
     if (ended) return;
     ended = true;
     clearTimeout(openTimer);
+    if (owner === handle) owner = null;
     options.onEnd();
   };
+  const handle: SpeechRecognitionHandle = {
+    stop: () => {
+      stopped = true;
+      clearTimeout(openTimer);
+      if (owner === handle) owner = null;
+      if (!ended) recording.stop();
+    },
+  };
+  owner = handle;
   const patient = options.expect === 'name' || options.expect === 'email';
   const recording = recordAnswer({
     // Tapped to speak: the voice at the screen is theirs. Hands-free: nobody tapped, so the voice
@@ -80,6 +108,7 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
     // Auto-gain stays off, as in the kiosk: loudness tells the customer apart from Assisa's own voice
     // coming back through the speaker, and auto-gain would flatten that.
     autoGain: false,
+    mic: options.mic,
     onOpen: () => {
       opened = true;
       clearTimeout(openTimer);
@@ -107,9 +136,12 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
         }
         return;
       }
+      // Hands-free, and closed by us (listening off, typing, a box tapped, leaving, the page hidden):
+      // the customer did not finish speaking, so what was heard so far is thrown away. It is never
+      // written, sent or counted.
+      if (handsFree && stopped) return;
       try {
-        options.onHeard?.();
-        const text = await transcribeFormAudio(turn.audio, options.expect);
+        const text = await transcribeFormAudio(turn.audio, options.expect, options.onHeard);
         if (!text) {
           options.onUnavailable?.('No words were recognized. Please try again or type your answer.');
           return;
@@ -128,19 +160,15 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
         );
       }
     })
-    .catch(() => {
-      if (abandoned) return;
+    .catch((error) => {
+      // Not a refusal: closed by us, or the shared microphone was let go of.
+      if (abandoned || stopped || (error as Error | undefined)?.name === 'MicReleased') return;
       if (options.onDenied) options.onDenied();
       else options.onUnavailable?.('Microphone access is blocked or recording failed. Allow access, or type your answer.');
     })
     .finally(end);
 
-  return {
-    stop: () => {
-      stopped = true;
-      if (!ended) recording.stop();
-    },
-  };
+  return handle;
 }
 
 const guestHeaders = { 'Content-Type': 'application/json', 'X-Assisa-Guest': '1' };

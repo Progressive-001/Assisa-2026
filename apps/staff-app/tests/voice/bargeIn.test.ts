@@ -43,4 +43,17 @@ describe('barge-in', () => {
     // The turn ends by itself only once the wait has run out after she finished.
     expect(end!.at === -1 || end!.at >= talking + 2.5).toBe(true);
   });
+
+  it('what was recorded while she talked is not kept as the start of an answer once she stops', () => {
+    // Her voice is still coming back through the microphone when her line is over (hold drops at 2.7 s):
+    // a turn may start from it, but not with the 0.5 s of her speech that was recorded before she stopped.
+    const stops = 2.7;
+    const { events, result } = listen(mix(talking + 2, [assisa, 0.2]), { session: new FocusSession(), holdUntil: stops, waitMs: 3000 });
+    const start = events.find((e) => e.e === 'start');
+    expect(start).toBeDefined();
+    // Needs a fresh run of voice after she stopped: not the frames from before it.
+    expect(start!.at).toBeGreaterThanOrEqual(stops + 0.07);
+    // Without the clearing this kept 2.05 s of her; now 1.7.
+    expect(result!.audio.length / RATE).toBeLessThan(1.9);
+  });
 });

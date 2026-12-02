@@ -56,6 +56,8 @@ interface FloatingControlsProps {
   /** Hands-free listening governs the mic button: whether it is on. Absent, the button records one answer
    *  per tap, as before (the landing film, the read-back, a private box, or after listening fell back). */
   listenOn?: boolean;
+  /** The microphone was refused: the switch reads "Listening off: tap to try typing". */
+  micRefused?: boolean;
   /** A calm line under the turn: why listening paused, or that this box is typed. */
   listenNote?: string | null;
   isSpeaking: boolean;
@@ -135,6 +137,7 @@ export function FloatingControls({
   theme,
   isListening,
   listenOn,
+  micRefused,
   listenNote,
   isSpeaking,
   isUnderstanding,
@@ -311,7 +314,7 @@ export function FloatingControls({
             : 'Your turn: just talk';
   // Hands-free: the mic button is the on/off switch, and says so.
   const handsFreeMic = listenOn !== undefined;
-  const micLabel = listenOn ? 'Listening on' : 'Listening off';
+  const micLabel = micRefused ? 'Listening off: tap to try typing' : listenOn ? 'Listening on' : 'Listening off';
 
   // Turns Assisa's own voice off or on, and nothing else: she goes on listening, and the form is
   // read from the captions. A tooltip says what it does.

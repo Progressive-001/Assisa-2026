@@ -28,3 +28,13 @@ export function isEcho(said: string, line: string | undefined): boolean {
   const hers = new Set(wordsOf(line))
   return heard.filter((w) => hers.has(w)).length / heard.length >= 0.7
 }
+
+/** Two or more words that run, in order, inside Assisa's line: a piece of her own sentence caught
+ *  by the microphone, however short ("date of birth"). One word is never enough: a customer's "yes"
+ *  is also in her line. */
+export function insideLine(said: string, line: string | undefined): boolean {
+  if (!line) return false
+  const heard = wordsOf(said)
+  if (heard.length < 2) return false
+  return ` ${wordsOf(line).join(' ')} `.includes(` ${heard.join(' ')} `)
+}

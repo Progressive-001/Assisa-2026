@@ -22,17 +22,35 @@ vi.mock('../../../../staff-app/src/features/voice/stt/micRecorder', () => ({
     };
   },
 }));
+// A dropped connection is asked again once: `tries` is how many requests one recording made.
+let tries = 1;
+let paid = 0;
 vi.mock('../../../../staff-app/src/features/voice/stt/askTwice', () => ({
-  askTwice: async () => words,
+  askTwice: async (ask: (signal: AbortSignal) => Promise<string>) => {
+    let text = '';
+    for (let i = 0; i < tries; i++) text = await ask(new AbortController().signal);
+    return text;
+  },
   wordsWaitMs: () => 0,
 }));
 vi.mock('../../../../staff-app/src/features/voice/stt/cloudStt', () => ({
   ListeningUnavailable: class extends Error {},
-  transcribeCloud: async () => words,
+  transcribeCloud: async () => {
+    paid += 1;
+    return words;
+  },
 }));
 vi.mock('../../../../staff-app/src/features/guest/guest', () => ({ setGuest: () => {} }));
 
-import { startVoiceCapture } from '../voiceEngine';
+import { startVoiceCapture as start, type SpeechRecognitionHandle } from '../voiceEngine';
+
+// Only one recorder is ever open (voiceEngine), so a test that leaves one open would block the next.
+const openCaptures: SpeechRecognitionHandle[] = [];
+const startVoiceCapture: typeof start = (options) => {
+  const handle = start(options);
+  if (handle) openCaptures.push(handle);
+  return handle;
+};
 
 const turn = () => ({ audio: new Float32Array(16_000), heard: {}, commit });
 const flush = async () => {
@@ -53,8 +71,13 @@ beforeEach(() => {
   words = 'seventh of June';
   stopRecording.mockReset();
   commit.mockReset();
+  tries = 1;
+  paid = 0;
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  openCaptures.splice(0).forEach((h) => h.stop());
+  vi.useRealTimers();
+});
 
 describe('one tap, one answer (unchanged)', () => {
   it('is followed as the customer’s own voice, and with no hands-free wait or hold', () => {
@@ -98,6 +121,16 @@ describe('hands-free', () => {
     expect(h.onSilence).toHaveBeenCalledTimes(1);
     expect(h.onUnavailable).not.toHaveBeenCalled();
     expect(h.onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('every paid request is counted, the second try after a dropped connection too', async () => {
+    tries = 2;
+    const { h } = hands();
+    recorderOptions.onOpen?.();
+    finish(turn());
+    await flush();
+    expect(paid).toBe(2);
+    expect(h.onHeard).toHaveBeenCalledTimes(2);
   });
 
   it('an answer is counted as a listen, written, learned from and passed on', async () => {
@@ -163,5 +196,90 @@ describe('hands-free', () => {
     await flush();
     expect(h.onSilence).not.toHaveBeenCalled();
     expect(h.onUnavailable).not.toHaveBeenCalled();
+  });
+});
+
+describe('closed by us, the audio is thrown away', () => {
+  const hands = () => {
+    const h = handlers();
+    const handle = startVoiceCapture({ ...h, hold: () => false, waitMs: 8_000, openTimeoutMs: 30_000 });
+    recorderOptions.onOpen?.();
+    return { h, handle };
+  };
+
+  it('stopped mid-speech (listening off, typing, a box tapped, leaving): nothing is sent, counted or applied', async () => {
+    const { h, handle } = hands();
+    handle?.stop();
+    expect(stopRecording).toHaveBeenCalled();
+    // The recorder hands back what it heard so far, as the real one does when it is stopped.
+    finish(turn());
+    await flush();
+    expect(paid).toBe(0);
+    expect(h.onHeard).not.toHaveBeenCalled();
+    expect(h.onTranscript).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
+    expect(h.onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tap to talk that is stopped is the customer finishing: it is still sent', async () => {
+    const h = handlers();
+    const handle = startVoiceCapture({ onTranscript: h.onTranscript, onEnd: h.onEnd, expect: 'general' });
+    recorderOptions.onOpen?.();
+    handle?.stop();
+    finish(turn());
+    await flush();
+    expect(paid).toBe(1);
+    expect(h.onTranscript).toHaveBeenCalledWith('seventh of June');
+  });
+
+  it('a denial that arrives after it was closed is not reported', async () => {
+    const h = handlers();
+    const handle = startVoiceCapture({ ...h, hold: () => false });
+    handle?.stop();
+    fail(new DOMException('no', 'NotAllowedError'));
+    await flush();
+    expect(h.onDenied).not.toHaveBeenCalled();
+  });
+
+  it('closing it before the microphone opened clears the timer: no refusal is reported afterwards', () => {
+    const h = handlers();
+    const handle = startVoiceCapture({ ...h, hold: () => false, openTimeoutMs: 30_000 });
+    handle?.stop();
+    vi.advanceTimersByTime(60_000);
+    expect(h.onDenied).not.toHaveBeenCalled();
+  });
+});
+
+describe('exactly one recorder at a time', () => {
+  it('a hands-free capture does not open while another recorder is open', () => {
+    const tap = handlers();
+    startVoiceCapture({ onTranscript: tap.onTranscript, onEnd: tap.onEnd });
+    const second = handlers();
+    const handle = startVoiceCapture({ ...second, hold: () => false });
+    expect(handle).toBeNull();
+    expect(second.onEnd).toHaveBeenCalledTimes(1);
+    expect(second.onDenied).not.toHaveBeenCalled();
+    expect(tap.onEnd).not.toHaveBeenCalled();
+  });
+
+  it('a tap to talk takes over from a hands-free capture, which is thrown away', async () => {
+    const first = handlers();
+    startVoiceCapture({ ...first, hold: () => false });
+    recorderOptions.onOpen?.();
+    stopRecording.mockClear();
+    const tap = handlers();
+    startVoiceCapture({ onTranscript: tap.onTranscript, onEnd: tap.onEnd });
+    expect(stopRecording).toHaveBeenCalledTimes(1);
+    expect(first.onTranscript).not.toHaveBeenCalled();
+  });
+
+  it('once one ends, the next may open', async () => {
+    const a = handlers();
+    startVoiceCapture({ ...a, hold: () => false });
+    finish(null);
+    await flush();
+    expect(a.onEnd).toHaveBeenCalledTimes(1);
+    const b = handlers();
+    expect(startVoiceCapture({ ...b, hold: () => false })).not.toBeNull();
   });
 });

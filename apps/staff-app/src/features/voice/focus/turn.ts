@@ -83,6 +83,8 @@ export class FocusedTurn {
   private peakDb = -Infinity // loudest ~0.25 s of voice in this turn
   private ignoredMs = 0
   private heldFrames = 0
+  /** Assisa was talking on the previous frame. */
+  private wasHeld = false
   /** A start is being turned down (echo, or someone far away): counted once, not every frame. */
   private refusing = false
   private unvoiced = 0
@@ -113,6 +115,10 @@ export class FocusedTurn {
     if (!this.speaking) {
       if (held) this.waitFrom = this.t // the wait for an answer starts when Assisa stops
       this.heldFrames = held ? this.heldFrames + 1 : 0
+      // She just stopped: what was recorded while she talked is hers (and her echo), not the start
+      // of an answer. Without this the first half-second of the answer was her own voice.
+      if (this.wasHeld && !held) this.pre = []
+      this.wasHeld = held
       this.pre.push(slot)
       if (this.pre.length > PRE_ROLL) this.pre.shift()
       // Before the customer's voice is known, remember what is said at the screen while she talks
