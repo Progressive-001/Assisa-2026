@@ -15,9 +15,13 @@
 // film), this mode simply has no listening and the screen turns to typing.
 
 import type { Language } from '../types/form';
-import { cleanTranscript, onDeviceWaitMs, slowOnDevice, type SlowCount } from '../../../staff-app/src/features/voice/stt/onDevice';
+import { autoWaitMs, cleanTranscript, onDeviceWaitMs, slowOnDevice, type SlowCount } from '../../../staff-app/src/features/voice/stt/onDevice';
 
 export type ListenMode = 'cloud' | 'on-device';
+
+/** What a screen may ask for. 'auto' (the public demo): on this device if it proves capable, else the cloud
+ *  (lib/autoListening.ts). The recording itself is always 'cloud' or 'on-device'. */
+export type ListenPref = ListenMode | 'auto';
 
 /** The one calm line when listening on this tablet cannot be used. */
 export const noListeningLine = (language: Language) =>
@@ -42,7 +46,7 @@ export class NoListening extends Error {
   }
 }
 
-class TookTooLong extends Error {
+export class TookTooLong extends Error {
   constructor() {
     super('listening on the device took too long');
   }
@@ -58,7 +62,9 @@ export const READY_WAIT_MS = 120_000;
 export type OnDeviceClient = {
   /** Start getting the model ready: (own: stays an error for the visit, ownServerOnly: every file from this
    *  app's own server, never a CDN). */
-  loadWhisper: (own?: boolean, ownServerOnly?: boolean) => void;
+  loadWhisper: (own?: boolean, ownServerOnly?: boolean, remote?: boolean) => void;
+  /** The demo's decision was "not capable": end the thread and drop what waits. */
+  stopWhisper?: () => void;
   /** After a failed load, lets the next `loadWhisper` try again. */
   forgetLoadError?: () => void;
   transcribe: (audio: Float32Array) => Promise<string>;
@@ -77,7 +83,7 @@ export function provideOnDeviceListening(load: () => Promise<OnDeviceClient>) {
 }
 
 /** The listening code. Throws where none was handed over. */
-const client = async (): Promise<OnDeviceClient> => {
+export const onDeviceClient = async (): Promise<OnDeviceClient> => {
   if (!provided) throw new Error('no on-device listening was provided');
   return provided();
 };
@@ -96,7 +102,7 @@ export function resetOnDeviceListening() {
 export async function startOnDeviceForm(): Promise<void> {
   resetOnDeviceListening();
   try {
-    (await client()).forgetLoadError?.();
+    (await onDeviceClient()).forgetLoadError?.();
   } catch {
     // Nothing was handed over: prepareOnDevice says so.
   }
@@ -111,12 +117,12 @@ export const tooSlowNow = () => slow.tooSlow;
  *  so, and stays so for this visit. */
 export async function prepareOnDevice(): Promise<void> {
   try {
-    const { loadWhisper } = await client();
+    const { loadWhisper } = await onDeviceClient();
     loadWhisper(true, true);
   } catch {
     // No background thread here (an old browser), or the code did not load: the model is not there.
     try {
-      (await client()).whisperStatus.set({ state: 'error', message: 'listening could not start' });
+      (await onDeviceClient()).whisperStatus.set({ state: 'error', message: 'listening could not start' });
     } catch {
       // The status is for the screen's note; the next listen finds it out itself.
     }
@@ -126,7 +132,7 @@ export async function prepareOnDevice(): Promise<void> {
 /** Tell `onChange` how the model is getting on (now, and on every change). Returns how to stop. */
 export async function watchOnDevice(onChange: (state: ModelState) => void): Promise<() => void> {
   try {
-    const { whisperStatus } = await client();
+    const { whisperStatus } = await onDeviceClient();
     const tell = () => onChange(whisperStatus.get().state);
     tell();
     return whisperStatus.subscribe(tell);
@@ -136,13 +142,15 @@ export async function watchOnDevice(onChange: (state: ModelState) => void): Prom
   }
 }
 
-/** Wait for the model: ready, or not there (it failed, or took too long). */
-async function ready(): Promise<void> {
-  const { loadWhisper, whisperStatus } = await client();
-  loadWhisper(true, true);
+/** Wait for the model: ready, or not there (it failed, or took too long). `remote` (the public demo): the model was
+ *  already got ready and proved by the capability check, so nothing is asked for here, and above all not our own
+ *  server only. */
+async function ready(remote: boolean): Promise<void> {
+  const { loadWhisper, whisperStatus } = await onDeviceClient();
+  if (!remote) loadWhisper(true, true);
   const settled = () => whisperStatus.get().state;
   if (settled() === 'ready') return;
-  if (settled() === 'error') throw new NoListening('missing');
+  if (settled() === 'error' || remote) throw new NoListening('missing');
   await new Promise<void>((resolve, reject) => {
     const stop = () => {
       clearTimeout(timer);
@@ -170,24 +178,26 @@ async function ready(): Promise<void> {
  * the rest of the visit (the model is missing or fails to load, or the tablet was too slow twice running).
  * Any other failure is an ordinary miss: the customer is asked again.
  */
-export async function transcribeOnDevice(audio: Float32Array): Promise<string> {
-  if (slow.tooSlow) throw new NoListening('slow');
+export async function transcribeOnDevice(audio: Float32Array, remote = false): Promise<string> {
+  // The public demo (`remote`) is not the bank's: it waits only a short while, and its first slow answer is a
+  // `TookTooLong` that the caller sends to the cloud at once. The two-in-a-row count is the bank's alone.
+  if (!remote && slow.tooSlow) throw new NoListening('slow');
   try {
-    await ready();
+    await ready(remote);
   } catch (error) {
     throw error instanceof NoListening ? error : new NoListening('missing');
   }
-  const { transcribe } = await client();
+  const { transcribe } = await onDeviceClient();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new TookTooLong()), onDeviceWaitMs(audio.length));
+    timer = setTimeout(() => reject(new TookTooLong()), remote ? autoWaitMs(audio.length) : onDeviceWaitMs(audio.length));
   });
   try {
     const words = await Promise.race([transcribe(audio), late]);
-    slow = slowOnDevice(slow, false);
+    if (!remote) slow = slowOnDevice(slow, false);
     return cleanTranscript(words);
   } catch (error) {
-    if (error instanceof TookTooLong) {
+    if (!remote && error instanceof TookTooLong) {
       slow = slowOnDevice(slow, true);
       if (slow.tooSlow) throw new NoListening('slow');
     }

@@ -1,6 +1,6 @@
 // What the form screen is given: its props, and what each one is for.
 import type { AnswerGuard } from '../../lib/secrets';
-import type { ListenMode } from '../../lib/onDeviceListening';
+import type { ListenPref } from '../../lib/onDeviceListening';
 import type { AnswerUnderstander, ConfirmedForm, Language } from '../../types/form';
 
 export interface TryPageProps {
@@ -56,8 +56,11 @@ export interface TryPageProps {
    *  bank's kiosk in Bank Privacy Mode): on this tablet only. Then no audio and no words are sent to any
    *  service, the hosted understanding service is never asked, and if listening cannot be had (no model,
    *  too slow) the screen turns to typing. It never falls back to the cloud. The menu says the voice
-   *  stays on the tablet only in this mode. */
-  listen?: ListenMode;
+   *  stays on the tablet only in this mode. 'auto' (the public demo): the cloud until this device proves it can
+   *  listen for itself (a graphics card, enough memory, the model ready in time, one second of silence heard
+   *  quickly), then the device, and the cloud again if the device fails or is too slow. The menu says which is
+   *  in use, and never "Bank Privacy Mode". Understanding an answer is unchanged. */
+  listen?: ListenPref;
   /** Hands-free conversation (the kiosk): after Assisa asks, listening opens by itself, the end of the
    *  answer is heard and goes in with no tap, and the customer can talk over her. Without it (the
    *  landing film, `/form-first/try`) the microphone only ever opens when it is tapped. */

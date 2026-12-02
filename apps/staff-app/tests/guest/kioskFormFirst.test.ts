@@ -266,11 +266,28 @@ describe('listenWhere: unknown means on the device', () => {
     expect(listenWhere()).toBe('cloud')
   })
 
-  it('the public demo (a guest) stays in the cloud, known or not', () => {
+  it("the public demo (a guest) is 'auto' (the cloud until its own device proves it can listen), known or not", () => {
     setGuest(true)
-    expect(listenWhere()).toBe('cloud')
+    expect(listenWhere()).toBe('auto')
     setServerPrivacy({ bank: false, demoOpen: true })
-    expect(listenWhere()).toBe('cloud')
+    expect(listenWhere()).toBe('auto')
+    setServerPrivacy({ bank: true, demoOpen: true })
+    expect(listenWhere()).toBe('auto')
+  })
+
+  it("the signed-in kiosk is never 'auto': the kiosk screen turns any 'auto' into on-device", async () => {
+    setGuest(false)
+    for (const bank of [true, false]) {
+      setServerPrivacy({ bank, demoOpen: true })
+      expect(listenWhere()).not.toBe('auto')
+    }
+    // Even with a guest marker that should not be there, the screen is given on-device, never 'auto' (which would
+    // let the kiosk reach the cloud or Hugging Face).
+    setGuest(true)
+    draw()
+    await settle()
+    expect(given.length).toBeGreaterThan(0)
+    for (const props of given) expect(props.listen).toBe('on-device')
   })
 })
 

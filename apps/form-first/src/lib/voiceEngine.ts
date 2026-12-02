@@ -14,10 +14,15 @@ type CaptureOptions = {
   /** Where the recording is turned into words. 'cloud' (the default) is OpenAI. 'on-device' (Bank Privacy
    *  Mode) is this tablet only: no audio and no words are ever sent anywhere, and it never falls back to
    *  the cloud. */
-  listen?: ListenMode;
+  listen?: ListenMode | (() => ListenMode);
   /** On-device only: listening cannot be used for the rest of the visit (the model is missing or will not
    *  load, or the tablet is too slow). The screen turns to typing. */
   onNoListening?: (why: NoListeningWhy) => void;
+  /** The public demo, "on-device if capable" (lib/autoListening.ts): with `listen` on the device, a recording the
+   *  device cannot turn into words (it errors, or is not done within a short wait) goes to the cloud at once, and
+   *  this is called so the screen listens in the cloud for the rest of the visit. Never where Bank Privacy Mode may
+   *  be on, and absent for the bank's kiosk: it never falls back there. */
+  onDeviceFailed?: () => void;
   onTranscript: (text: string) => void;
   onEnd: () => void;
   onUnavailable?: (reason: string) => void;
@@ -155,11 +160,29 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
       if (handsFree && stopped) return;
       // On the device when the screen was told so, and also whenever Bank Privacy Mode might be on (the tablet is
       // signed in and the server has not said it is off): never the cloud on a guess.
-      const onDevice = options.listen === 'on-device' || mustStayOnDevice();
+      // Decided now, when the recording has ended, from the screen's mode at this moment: so a decision that landed
+      // while it was open decides where it goes, and the menu's words and the route always agree.
+      const mode = typeof options.listen === 'function' ? options.listen() : options.listen;
+      const onDevice = mode === 'on-device' || mustStayOnDevice();
       try {
         // On the device: free, so it is not counted as a paid listen (`onHeard`), and the guest marker
         // that goes with a cloud request is never set.
-        const text = onDevice ? await transcribeOnDevice(turn.audio) : await transcribeFormAudio(turn.audio, options.expect, options.onHeard);
+        let text: string;
+        // `onDeviceFailed` is the public demo's: its model comes from Hugging Face and it may fall back to the cloud.
+        const demo = Boolean(options.onDeviceFailed);
+        if (onDevice) {
+          try {
+            text = await transcribeOnDevice(turn.audio, demo);
+          } catch (failure) {
+            // The demo only: this recording goes to the cloud at once (it is never lost), counted as a paid listen,
+            // and the rest of the visit follows. The first error or slow answer is enough.
+            if (!options.onDeviceFailed || mustStayOnDevice()) throw failure;
+            options.onDeviceFailed();
+            text = await transcribeFormAudio(turn.audio, options.expect, options.onHeard);
+          }
+        } else {
+          text = await transcribeFormAudio(turn.audio, options.expect, options.onHeard);
+        }
         if (!text) {
           options.onUnavailable?.('No words were recognized. Please try again or type your answer.');
           return;

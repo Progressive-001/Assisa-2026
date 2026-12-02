@@ -18,6 +18,10 @@ export const hearsOnDevice = (language?: string) => ON_DEVICE_LANGUAGES.includes
  *  or two on a good tablet, and several on a weak one. Past this it is given up on. */
 export const onDeviceWaitMs = (samples: number, rate = 16000) => 20000 + Math.round((samples / rate) * 4000)
 
+/** The public demo's wait ("on this device if it can"): short, because past it the same recording goes to the
+ *  cloud at once and nothing is lost. About 4 s plus 1.5 s for each second of audio. The bank keeps the long wait above. */
+export const autoWaitMs = (samples: number, rate = 16000) => 4000 + Math.round((samples / rate) * 1500)
+
 /** Answers that took too long, one after another; two running and the device is too slow to hold a
  *  conversation by voice (for the rest of the visit: it won't get faster). */
 export type SlowCount = { inARow: number; tooSlow: boolean }

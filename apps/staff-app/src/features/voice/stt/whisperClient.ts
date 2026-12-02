@@ -47,10 +47,12 @@ let device: 'webgpu' | 'wasm' | undefined
 let wasmOnly = false
 /** Some loader asked for our own server only; a thread started again keeps it (Bank Privacy Mode). */
 let ownOnlyAsked = false
+/** The public demo asked for the model from Hugging Face only (never together with own-only). */
+let remoteAsked = false
 let lastHeard = 0
 let loadWatch: ReturnType<typeof setTimeout> | undefined
 
-const loadMessage = () => ({ type: 'load', ownOnly: ownOnlyAsked, ...(wasmOnly ? { wasmOnly: true } : {}) })
+const loadMessage = () => ({ type: 'load', ownOnly: ownOnlyAsked, ...(remoteAsked && !ownOnlyAsked ? { remote: true } : {}), ...(wasmOnly ? { wasmOnly: true } : {}) })
 
 const stopLoadWatch = () => {
   clearTimeout(loadWatch)
@@ -161,10 +163,13 @@ function getWorker() {
  *  be had, the status says so and stays an error for this visit, so she says it once and the
  *  customer types or taps; she isn't left asking again and again. `ownServerOnly` (the form screen
  *  in Bank Privacy Mode): every file of the model comes from this app's own server, never from
- *  Hugging Face or any other address. */
-export function loadWhisper(own = false, ownServerOnly = false) {
+ *  Hugging Face or any other address. `remote` (the public demo, "on-device if capable"): the files come
+ *  from Hugging Face only, to save the site's bandwidth. It is ignored once any loader has asked for our
+ *  own server only, and it never sets that. */
+export function loadWhisper(own = false, ownServerOnly = false, remote = false) {
   const s = whisperStatus.get()
   if (ownServerOnly) ownOnlyAsked = true
+  if (remote && !ownOnlyAsked) remoteAsked = true
   if (s.state === 'loading' || s.state === 'ready') {
     // A load already under way (started by a loader that did not ask for our own server only) must not go on
     // to any other address from now on: the thread is told, and keeps it for good.
@@ -188,6 +193,14 @@ export function forgetLoadError() {
     for (const id of [...waiting.keys()]) settle(id)?.reject(new Error('listening did not start'))
     whisperStatus.set({ state: 'idle' })
   }
+}
+
+/** The demo decided this device cannot listen well enough (or never could): the thread is ended, what waits is dropped,
+ *  and nothing keeps downloading or holding the graphics card. The model can be asked for again later. */
+export function stopWhisper() {
+  endThread()
+  for (const id of [...waiting.keys()]) settle(id)?.reject(new Error('listening was stopped'))
+  whisperStatus.set({ state: 'idle' })
 }
 
 export function transcribe(audio: Float32Array): Promise<string> {

@@ -50,7 +50,7 @@ export default function KioskDemo() {
   const { startKiosk, wipe, requests } = useStore()
   // One choice rules both: the kiosk's voice setting and the switch on the form screen.
   const { sound } = useVoiceSettings()
-  // Where listening happens (a guest: the cloud; a signed-in tablet: this tablet unless the server says it is not in Bank Privacy Mode).
+  // Where listening happens (a guest, the public demo: 'auto', the cloud until the visitor's device proves it can listen for itself).
   const listen = useListenMode()
   // The form was confirmed: the request the staff side shows (its id), or nothing if none could be made;
   // and the language the visitor was using when they said yes.

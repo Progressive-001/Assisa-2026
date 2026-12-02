@@ -53,6 +53,9 @@ interface FloatingControlsProps {
   /** Listening really happens on this tablet (Bank Privacy Mode's on-device listening). Only then does the
    *  menu say the voice stays here. */
   onDevice?: boolean;
+  /** The public demo is listening on this device right now (not Bank Privacy Mode): the menu says the voice stays
+   *  here. When it goes back to the cloud this turns off, and the menu says where the voice goes. */
+  deviceVoice?: boolean;
   language: Language;
   theme: ThemeMode;
   isListening: boolean;
@@ -137,6 +140,7 @@ export function FloatingControls({
   voiceNotice,
   privacyMode = false,
   onDevice = false,
+  deviceVoice = false,
   language,
   theme,
   isListening,
@@ -461,6 +465,10 @@ export function FloatingControls({
                       : 'Bank Privacy Mode: your voice stays on this tablet'
                     : privacyMode
                     ? 'Bank Privacy Mode'
+                    : deviceVoice
+                    ? language === 'pcm'
+                      ? 'Your voice dey stay for this device. If this device no fit understand am, dem go send am go OpenAI instead. Na only the words of your answer dem fit send make e understand am; dem no keep the talk.'
+                      : "Your voice stays on this device. If this device can't understand it, it's sent to OpenAI instead. Only the words of your answer may be sent to be understood; the conversation is never kept."
                     : language === 'pcm'
                       ? 'Dem send your voice go OpenAI make e understand am. Dem keep only the form answers, dem no keep the talk.'
                       : 'Your voice is sent to OpenAI to be understood. Only the form’s answers are kept, never the conversation.'}

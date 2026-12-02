@@ -1,6 +1,6 @@
 {
   "model": "Xenova/whisper-base.en",
-  "revision": "main",
+  "revision": "95bf40a508535962c6483ead40270b2e32267508",
   "run": { "task": "automatic-speech-recognition", "dtype": "q8", "chunkLengthS": 30 },
   "files": [
     { "path": "config.json", "size": 2202, "sha256": "5c390f2c6ba84ddeb7e362cd8b2123832911407850174e64d7081ccc36df2d64" },

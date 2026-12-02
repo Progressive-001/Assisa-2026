@@ -45,7 +45,10 @@ export default function KioskFormFirst({ opened, onDone }: { opened: OpenedForm;
   const { session, startKiosk, requests, saving, wipe, retrySave, patch } = useStore()
   const { sound } = useVoiceSettings()
   // Where the customer's voice goes: this tablet unless the server has said this deployment is not in Bank Privacy Mode.
-  const listen = useListenMode()
+  // 'auto' is the public demo's alone: the bank's kiosk is never on it, so a guest marker that should not be here
+  // still leaves the signed-in tablet on the device and the model on its own server (never "on-device if capable").
+  const heard = useListenMode()
+  const listen = heard === 'auto' ? 'on-device' : heard
   const [ended, setEnded] = useState<{ id?: string; language: Language }>()
   const [helping, setHelping] = useState(false)
   const [slowFor, setSlowFor] = useState<string>()
