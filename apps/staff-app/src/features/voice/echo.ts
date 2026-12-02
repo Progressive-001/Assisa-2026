@@ -38,3 +38,13 @@ export function insideLine(said: string, line: string | undefined): boolean {
   if (heard.length < 2) return false
   return ` ${wordsOf(line).join(' ')} `.includes(` ${heard.join(' ')} `)
 }
+
+/** Three or more words that are the very end of Assisa's line: what a trailing echo of her voice sounds
+ *  like, as the room gives her last words back. A customer's short answer that happens to use words
+ *  from her question ("savings account", in "…a savings account or a current account?") is not it. */
+export function endsLine(said: string, line: string | undefined): boolean {
+  if (!line) return false
+  const heard = wordsOf(said)
+  if (heard.length < 3) return false
+  return ` ${wordsOf(line).join(' ')}`.endsWith(` ${heard.join(' ')}`)
+}

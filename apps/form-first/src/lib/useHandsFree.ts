@@ -12,16 +12,20 @@
 //    is sent, nothing is applied;
 //  - one microphone is opened per form and reused across questions (a phone may ask permission
 //    again for each one). It is closed when listening is switched off, paused or refused, on a
-//    private box, when the page is hidden, and on leaving.
+//    private box, whenever no question is open (the read-back, choosing a box to correct, the
+//    ending), when the page is hidden, and on leaving;
+//  - an answer that was accepted (a box written or changed, the step or the check moved) starts the
+//    count of listens that came to nothing again; whether to pause is decided only when the next
+//    listen would open, after that.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { insideLine, isEcho, wordForWord } from '../../../staff-app/src/features/voice/echo';
+import { endsLine, insideLine, isEcho, wordForWord } from '../../../staff-app/src/features/voice/echo';
 import { createMicSession, type MicSession } from '../../../staff-app/src/features/voice/stt/micRecorder';
-import type { Language } from '../types/form';
+import type { ChoreographyState, Language } from '../types/form';
 import { startVoiceCapture } from './voiceEngine';
 
-/** A speech start this soon after she stopped is still over her: her voice and its echo are still
- *  coming back through the microphone (ms). */
+/** A speech start this soon after she stopped is still in her echo tail: the last of her voice is still
+ *  coming back through the microphone, so only the end of her line is taken for it (ms). */
 export const ECHO_TAIL_MS = 1_000;
 /** Her line is taken to be over this long after it should have finished, even if her voice never
  *  reports an end (ms). */
@@ -42,6 +46,25 @@ export const MISS_LIMIT = 3;
 
 export type HandsFreePause = 'silence' | 'cap' | 'denied';
 
+/** Where the customer's speech began: over her voice, in the tail of her echo, or clear of her. */
+type Over = 'voice' | 'tail' | null;
+
+/** A short fingerprint of what the form holds, so it can be compared without keeping anyone's words. */
+function fingerprint(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+/** Changes whenever an answer was accepted for the form: a box written or changed (a correction too, not
+ *  only a new box), the step or the box being corrected moved, a guess was put up for a yes or settled,
+ *  or a step was skipped or left for staff. It is the `progressKey` of `useHandsFree`. */
+export function answerProgress(state: ChoreographyState, formId: string): string {
+  const boxes = fingerprint(Object.keys(state.values).sort().map((id) => `${id}=${String(state.values[id])}`).join('|'));
+  const check = state.check ? fingerprint(state.check.shown) : '';
+  return [formId, state.stepIndex, state.correctionFieldId ?? '', boxes, check, state.resumeOffer ? 'offer' : '', state.skippedStepIds.length, state.forStaffFieldIds.length].join('|');
+}
+
 /** The one calm line shown (and said, on the device) when listening pauses, and why. */
 export function handsFreeLine(pause: HandsFreePause, language: Language): string {
   const pcm = language === 'pcm';
@@ -60,10 +83,15 @@ export interface HandsFreeOptions<Ctx> {
   enabled: boolean;
   /** A question is open and nothing is being written or understood, and it is not a private box. */
   eligible: boolean;
+  /** A question is open (it may be busy being written or understood for a moment). The shared
+   *  microphone is kept only while this is so: not in the read-back, the ending, or while a box is
+   *  being chosen to correct. Defaults to `eligible`. */
+  open?: boolean;
   /** Names the open question; a new one closes the old capture and opens the next. */
   questionKey: string;
   /** Changes when an answer was actually accepted for the box (the form moved on, or a box was
-   *  filled). Listens that were not answers are counted until then. Defaults to `questionKey`. */
+   *  filled or changed, the step or the check moved). Listens that were not answers are counted until
+   *  then. Defaults to `questionKey`. */
   progressKey?: string;
   /** The open box is private (typed, never said): the microphone is let go of while it is open. */
   typedOnly?: boolean;
@@ -128,11 +156,11 @@ export function useHandsFree<Ctx>(options: HandsFreeOptions<Ctx>) {
 
   /** She is talking: her line is not over, and has not run past the time it should take. */
   const talking = useCallback(() => speakingRef.current && Date.now() - spokeFrom.current < sayMs(latest.current.line) + HOLD_GRACE_MS, []);
-  /** Her voice is still in the room: she is talking, or stopped a moment ago. */
-  const overHerNow = useCallback(() => {
-    if (talking()) return true;
+  /** Is her voice in the room: she is talking ('voice'), or stopped a moment ago ('tail'). */
+  const overHerNow = useCallback((): Over => {
+    if (talking()) return 'voice';
     const end = speakingRef.current ? spokeFrom.current + sayMs(latest.current.line) + HOLD_GRACE_MS : spokeTo.current;
-    return Date.now() - end < ECHO_TAIL_MS;
+    return Date.now() - end < ECHO_TAIL_MS ? 'tail' : null;
   }, [talking]);
 
   const dropMic = useCallback(() => {
@@ -162,7 +190,10 @@ export function useHandsFree<Ctx>(options: HandsFreeOptions<Ctx>) {
       shutNow();
       setHidden(true);
     };
-    const back = () => setHidden(false);
+    // Still hidden (a page restored in the background): it stays out of sight.
+    const back = () => {
+      if (document.visibilityState !== 'hidden') setHidden(false);
+    };
     const onVisibility = () => (document.visibilityState === 'hidden' ? away() : back());
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', away);
@@ -180,8 +211,10 @@ export function useHandsFree<Ctx>(options: HandsFreeOptions<Ctx>) {
   }, []);
 
   // A new question: a pause for silence is over (they answered another way, or the question moved on).
+  // The question moving on is a fresh start for the count of listens that came to nothing.
   useEffect(() => {
     setPause((p) => (p === 'silence' ? null : p));
+    misses.current = 0;
   }, [questionKey]);
 
   // Listens that were sent but were not an answer (room chatter, her echo, no words) are counted
@@ -194,14 +227,20 @@ export function useHandsFree<Ctx>(options: HandsFreeOptions<Ctx>) {
   const want = enabled && userOn && eligible && !typing && pause === null && !refused && !hidden && !closed;
 
   // The microphone is kept only while listening could open: switched on, not paused or refused,
-  // the page in sight, not on a private box. Otherwise every track is stopped.
-  const keepMic = enabled && userOn && pause === null && !refused && !hidden && !closed && !options.typedOnly;
+  // the page in sight, not on a private box, a question open. Otherwise every track is stopped (a
+  // tap to talk opens its own short-lived one, so there is only ever one).
+  const keepMic = enabled && userOn && pause === null && !refused && !hidden && !closed && !options.typedOnly && (options.open ?? options.eligible);
   useEffect(() => {
     if (!keepMic) dropMic();
   }, [keepMic, dropMic]);
 
   useEffect(() => {
     if (!want) return;
+    // Decided here, when the next listen would open: the progress reset has run by now, so an answer
+    // that was accepted is never counted against the customer. Also the one place the cap is checked,
+    // so a listen cannot slip past it by finishing after the question moved on.
+    if (heard.current >= AUTO_LISTEN_CAP) return pauseWith('cap');
+    if (misses.current >= MISS_LIMIT) return pauseWith('silence');
     const o = latest.current;
     const openedFor = o.readContext();
     let live = true;
@@ -209,7 +248,7 @@ export function useHandsFree<Ctx>(options: HandsFreeOptions<Ctx>) {
     // a late answer is dropped. A question that merely moved on is not that.
     let dropped = false;
     let outcome: 'none' | 'answer' | 'miss' | 'silence' | 'denied' = 'none';
-    let overHer = false;
+    let overHer: Over = null;
     setListening(true);
     mic.current ??= createMicSession();
     let handle: ReturnType<typeof startVoiceCapture> = null;
@@ -231,12 +270,16 @@ export function useHandsFree<Ctx>(options: HandsFreeOptions<Ctx>) {
       onHeard: () => {
         heard.current += 1;
       },
-      // Her own voice heard back: a recording that began over her (or just after her: it is still in
-      // the room) and says her words, or a piece of them. (A short answer that happens to use words
-      // from her question, said after she finished, is the customer's.)
+      // Her own voice heard back. Over her voice: three or more of her words (mostly hers, or a run of
+      // her line), so a customer who cuts in with a short answer that uses her words ("savings
+      // account!") is heard. In the tail just after she stopped: only the very end of her line (a
+      // trailing echo). Anywhere: her words played back word for word.
       reject: (text) => {
         const hers = latest.current.line;
-        return (overHer && (isEcho(text, hers) || insideLine(text, hers))) || wordForWord(text, hers);
+        const words = text.trim().split(/\s+/).filter(Boolean).length;
+        if (overHer === 'voice' && words >= 3 && (isEcho(text, hers) || insideLine(text, hers))) return true;
+        if (overHer === 'tail' && endsLine(text, hers)) return true;
+        return wordForWord(text, hers);
       },
       onRejected: () => {
         outcome = 'miss';
@@ -267,9 +310,8 @@ export function useHandsFree<Ctx>(options: HandsFreeOptions<Ctx>) {
         if (outcome === 'silence') return pauseWith('silence');
         if (outcome === 'answer' || outcome === 'miss') {
           // Not known to be an answer for the box yet: it counts as a miss until the form moves on.
+          // Whether that is one too many is decided when the next listen would open.
           misses.current += 1;
-          if (heard.current >= AUTO_LISTEN_CAP) return pauseWith('cap');
-          if (misses.current >= MISS_LIMIT) return pauseWith('silence');
           setAgain((n) => n + 1);
         }
       },
