@@ -1,6 +1,6 @@
 // Assisa's own voice, heard back through the microphone, is not the customer.
 import { describe, expect, it } from 'vitest'
-import { insideLine, isEcho, wordForWord } from '../../src/features/voice/echo'
+import { endsLine, insideLine, isEcho, wordForWord } from '../../src/features/voice/echo'
 
 describe('her own voice, heard back', () => {
   it('mostly the words of her last line: her, not the customer', () => {
@@ -32,5 +32,20 @@ describe('her own voice, heard back', () => {
     expect(insideLine('date of birth 1990', line)).toBe(false)
     expect(insideLine('Yes', 'Is that right? Say yes or change.')).toBe(false)
     expect(insideLine('date of', undefined)).toBe(false)
+  })
+})
+
+describe('the end of her line, as a trailing echo', () => {
+  const asked = 'Is this a savings account or a current account?'
+  it('her last words (three or more, in order, at the very end) are hers', () => {
+    expect(endsLine('or a current account', asked)).toBe(true)
+    expect(endsLine('a current account', asked)).toBe(true)
+  })
+  it('a short answer that merely uses words from her question is not', () => {
+    expect(endsLine('Savings account', asked)).toBe(false)
+    expect(endsLine('It is a savings account', asked)).toBe(false)
+    expect(endsLine('current account', asked)).toBe(false)
+    expect(endsLine('a savings account', asked)).toBe(false)
+    expect(endsLine('or a current', asked)).toBe(false)
   })
 })

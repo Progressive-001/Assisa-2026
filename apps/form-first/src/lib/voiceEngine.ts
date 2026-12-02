@@ -163,6 +163,11 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
     .catch((error) => {
       // Not a refusal: closed by us, or the shared microphone was let go of.
       if (abandoned || stopped || (error as Error | undefined)?.name === 'MicReleased') return;
+      // The shared microphone was taken away: not a refusal. The next recording opens a fresh one.
+      if ((error as Error | undefined)?.name === 'MicLost') {
+        options.onUnavailable?.('The microphone was interrupted. Please try again or type your answer.');
+        return;
+      }
       if (options.onDenied) options.onDenied();
       else options.onUnavailable?.('Microphone access is blocked or recording failed. Allow access, or type your answer.');
     })

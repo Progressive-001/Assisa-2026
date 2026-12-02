@@ -76,7 +76,7 @@ export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs
         // transcriber was handed audio playing three times too fast.
         const resampler = new Resampler(ctx.sampleRate)
 
-        const close = (result: TurnResult | null) => {
+        const close = (result: TurnResult | null, lost = false) => {
           if (closed) return
           closed = true
           node.disconnect()
@@ -92,9 +92,15 @@ export function recordAnswer({ onSpeechStart, onIgnored, silenceMs = 1100, maxMs
           else closeMicrophone({ stream, ctx, source })
           stopHearing()
           setSoundUse('speaking')
-          resolve(result)
+          // The microphone was taken away: nothing it heard is kept, and the caller is told.
+          if (lost) reject(new MicLost())
+          else resolve(result)
         }
         finish = () => close(turn.stop())
+        // A shared microphone that is taken away (unplugged, or the phone took it back) is closed by
+        // its session, which also opens a fresh one for the next recording. This recording would
+        // listen to nothing, so it ends now, throwing away what it heard.
+        if (mic) stream.getAudioTracks().forEach((t) => t.addEventListener?.('ended', () => close(null, true)))
 
         const frame = new Float32Array(FRAME)
         node.onaudioprocess = (e) => {
@@ -148,6 +154,14 @@ export class MicReleased extends Error {
   constructor() {
     super('The microphone was released.')
     this.name = 'MicReleased'
+  }
+}
+
+/** The shared microphone was taken away while a recording was listening to it. */
+export class MicLost extends Error {
+  constructor() {
+    super('The microphone was taken away.')
+    this.name = 'MicLost'
   }
 }
 
