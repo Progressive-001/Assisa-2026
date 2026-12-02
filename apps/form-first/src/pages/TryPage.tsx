@@ -1,19 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import '../index.css';
 import { AssisaCursor } from '../components/AssisaCursor';
 import { FloatingControls } from '../components/FloatingControls';
 import { FormStage } from '../components/FormStage';
 import { ReviewPager } from '../components/ReviewPager';
 import { BANK_FORM_DEFINITION } from '../data/bankForm';
-import {
-  clamp,
-  REVIEW_TOP_CLEAR,
-  STAGE_BOTTOM_CLEAR,
-  computeCameraTarget,
-  computePageLayout,
-  computeReviewLayout,
-  getFieldCursorScreenPoint,
-} from '../lib/camera';
+import { REVIEW_TOP_CLEAR, STAGE_BOTTOM_CLEAR } from '../lib/camera';
 import {
   ACT_SETTLE_MS,
   actMoveMs,
@@ -38,128 +30,20 @@ import {
   slotOf,
   speechPlan,
 } from '../lib/choreography';
-import { fieldScreenRect, cursorTagSpot, printedWordZones } from '../lib/cursorTag';
-import { TEXT_INK, fitInk, inkWidth, realFontMeasure } from '../lib/ink';
 import { REVEAL_S, boxName, isGovIdBox, isTypedOnlyBox, maskedDigits, typeItCaption } from '../lib/privateBox';
 import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/handedForm';
-import { screenAnswer, type AnswerGuard } from '../lib/secrets';
+import { screenAnswer } from '../lib/secrets';
 import { speakAsAssisa, stopSpeaking } from '../lib/speech';
 import { answerProgress, handsFreeLine, typeThisOneLine, useHandsFree } from '../lib/useHandsFree';
-import { gettingReadyLine, startOnDeviceForm, typeInPidginLine, watchOnDevice, type ListenMode, type ModelState } from '../lib/onDeviceListening';
+import { gettingReadyLine, startOnDeviceForm, typeInPidginLine, watchOnDevice, type ModelState } from '../lib/onDeviceListening';
 import { applyResolved, confirmedForm, drainQueued, notUnderstoodAfter, resolveAnswer, wasNotUnderstood } from '../lib/understanding';
 import { askUnderstandingService, startVoiceCapture, understandFormAnswer, type SpeechRecognitionHandle } from '../lib/voiceEngine';
-import type { AnswerHow, AnswerUnderstander, ChoreographyState, ConfirmedForm, FormDefinition, FormField, FormStep, Language, ThemeMode } from '../types/form';
+import type { AnswerHow, ChoreographyState, FormDefinition, FormField, FormStep, Language, ThemeMode } from '../types/form';
+import type { TryPageProps } from './tryPage/props';
+import { useCamera } from './tryPage/useCamera';
+import { usePrefersReducedMotion, useViewportSize } from './tryPage/useViewport';
 
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
-    setReduced(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  return reduced;
-}
-
-function useViewportSize(rootRef: RefObject<HTMLElement | null>, embedded: boolean): { width: number; height: number } {
-  const [size, setSize] = useState(() => ({
-    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
-    height: typeof window !== 'undefined' ? window.innerHeight : 800,
-  }));
-
-  useEffect(() => {
-    const update = () => {
-      const root = embedded ? rootRef.current : null;
-      setSize({
-        width: root?.clientWidth || window.innerWidth,
-        height: root?.clientHeight || window.innerHeight,
-      });
-    };
-    update();
-    window.addEventListener('resize', update);
-    const observer = embedded && rootRef.current ? new ResizeObserver(update) : null;
-    if (rootRef.current) observer?.observe(rootRef.current);
-    return () => {
-      window.removeEventListener('resize', update);
-      observer?.disconnect();
-    };
-  }, [embedded, rootRef]);
-
-  return size;
-}
-
-export interface TryPageProps {
-  /** Set when this screen is mounted directly inside the kiosk React tree. */
-  formId?: string;
-  /** The kiosk can hand an uploaded form directly across in the same React tree. */
-  initialForm?: unknown;
-  /** Keep the visitor's language choice when the kiosk hands the form over. */
-  initialLanguage?: Language;
-  /** Fit inside an embedded stage instead of taking over the browser viewport. */
-  embedded?: boolean;
-  /** Keep the automatic landing-page walkthrough silent; it supplies its own audio bed. */
-  silent?: boolean;
-  /** Keep both A4 pages visible while the embedded landing walkthrough fills the form. */
-  fitWholeForm?: boolean;
-  /** A bundled practice run: answer locally and do not call the hosted understanding service. */
-  localOnly?: boolean;
-  /** The kiosk's own check for a secret in an answer (PIN, OTP, password, card code). When it refuses,
-   *  nothing is written, kept or sent, and `line` is the one kind line shown. Without it, a plain
-   *  built-in check is used. */
-  guard?: AnswerGuard;
-  /** The kiosk's own reader of an answer: dates, amounts, phone numbers, emails, names and ticks, in
-   *  English and Pidgin. Without it, an answer is written as it was said (today's behaviour). With
-   *  it, a sentence is never written into a short box: the reader first, then the hosted service
-   *  (not in a practice run), then the question again in simpler words. */
-  understand?: AnswerUnderstander;
-  /** Called once, when the customer says yes to the read-back: the boxes as they stand, which were
-   *  corrected, and when. Never the conversation. Without it, the screen ends as it always did. */
-  onConfirmed?: (result: ConfirmedForm) => void;
-  /** Called once for each form, when its first answer is written (never for a form that failed to open,
-   *  or one left before any answer). "New Form" after a finished form is a new form: it calls again at
-   *  its first answer. The kiosk counts a demo here. */
-  onFormStarted?: () => void;
-  /** Called when "New Form" starts another form after a finished one. */
-  onNewForm?: () => void;
-  /** After a finished form, "New Form" starts another. Set false when the kiosk has none to give: the
-   *  button then says "Done" and leaves. Default true. */
-  canFillAnother?: boolean;
-  /** The last line once confirmed, for a kiosk that knows whether the form really went anywhere.
-   *  With `onConfirmed` and no line, the screen claims nothing beyond "confirmed". */
-  confirmedLine?: string;
-  /** Returning to the kiosk is a state change, not a browser navigation. */
-  onExit?: () => void;
-  /** Assisa's voice is on. The kiosk's own voice setting is passed here so that one choice rules both;
-   *  without it the screen keeps the choice itself. Off, she is silent (no voice service is asked and the
-   *  browser's voice is not used) and the screen is captions only. It never stops her listening. */
-  voiceOn?: boolean;
-  /** The visitor turned Assisa's voice off or on from the form screen. */
-  onVoiceOnChange?: (on: boolean) => void;
-  /** The app really is in Bank Privacy Mode. Otherwise the menu says plainly where the voice goes. */
-  privacyMode?: boolean;
-  /** Where the customer's voice is turned into words. 'cloud' (the default): OpenAI. 'on-device' (the
-   *  bank's kiosk in Bank Privacy Mode): on this tablet only. Then no audio and no words are sent to any
-   *  service, the hosted understanding service is never asked, and if listening cannot be had (no model,
-   *  too slow) the screen turns to typing. It never falls back to the cloud. The menu says the voice
-   *  stays on the tablet only in this mode. */
-  listen?: ListenMode;
-  /** Hands-free conversation (the kiosk): after Assisa asks, listening opens by itself, the end of the
-   *  answer is heard and goes in with no tap, and the customer can talk over her. Without it (the
-   *  landing film, `/form-first/try`) the microphone only ever opens when it is tapped. */
-  handsFree?: boolean;
-  /** Someone is at the screen: called when Assisa speaks (while she does), an answer is heard or typed, a box is
-   *  tapped, and when hands-free hears speech. `reading` is true while the read-back is open (the customer reads
-   *  slowly and quietly there). The kiosk uses it to tell a customer who walked away from one who is there: it
-   *  never carries what was said or written. */
-  onActivity?: (state?: { reading: boolean }) => void;
-}
+export type { TryPageProps };
 
 export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, listen = 'cloud', handsFree = false, onActivity }: TryPageProps = {}) {
   const requestedFormId = useMemo(
@@ -225,8 +109,6 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const [refusal, setRefusal] = useState<string | null>(null);
   // Counts the boxes the customer tapped on the form: the typing box takes focus for each.
   const [focusNonce, setFocusNonce] = useState(0);
-  const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
-  const [isManualScroll, setIsManualScroll] = useState(false);
   // "Is this correct?": the page being read (from 0), and whether both pages are shown small instead.
   const [reviewPage, setReviewPage] = useState(0);
   const [reviewWhole, setReviewWhole] = useState(false);
@@ -321,138 +203,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const showPager = reviewing && form.pageCount > 1;
   const shownReviewPage = Math.min(reviewPage, Math.max(0, form.pageCount - 1));
 
-  // Layout & page-follow camera (only changes between acts/steps, never while typing/reading)
-  const layout = useMemo(
-    () =>
-      readablePage
-        ? computeReviewLayout(form, viewport.width, shownReviewPage)
-        : computePageLayout(form, viewport.width, viewport.height),
-    [form, viewport.width, viewport.height, readablePage, shownReviewPage]
-  );
-
-  const activeField = useMemo(
-    () => getFieldById(form, state.activeFieldId) ?? null,
-    [form, state.activeFieldId]
-  );
-
-  const stepFields = useMemo(() => {
-    if (state.phase === 'correcting' && activeField) return [activeField];
-    const step = form.steps[state.stepIndex];
-    if (!step) return activeField ? [activeField] : [];
-    return step.fieldIds
-      .map((id) => getFieldById(form, id))
-      .filter((f): f is FormField => Boolean(f));
-  }, [form, state.phase, state.stepIndex, activeField]);
-
-  // Reset manual scroll offset when Assisa moves to a new field or phase
-  useEffect(() => {
-    setScrollOffset({ x: 0, y: 0 });
-    setIsManualScroll(false);
-  }, [state.activeFieldId, state.phase, form.id]);
-
-  const baseCamera = useMemo(
-    () =>
-      computeCameraTarget({
-        form,
-        layout,
-        viewportWidth: viewport.width,
-        viewportHeight: viewport.height,
-        activeField,
-        stepFields,
-        isReadbackView,
-        reducedMotion,
-        fitWholeForm,
-        readablePage,
-        reviewBar: showPager,
-        embedded,
-      }),
-    [
-      form,
-      layout,
-      viewport.width,
-      viewport.height,
-      activeField,
-      stepFields,
-      isReadbackView,
-      reducedMotion,
-      fitWholeForm,
-      readablePage,
-      showPager,
-      embedded,
-    ]
-  );
-
-  const camera = useMemo(() => {
-    if (baseCamera.scrollable) return baseCamera;
-    return {
-      ...baseCamera,
-      translateX: baseCamera.translateX + scrollOffset.x,
-      translateY: baseCamera.translateY + scrollOffset.y,
-    };
-  }, [baseCamera, scrollOffset]);
-
-  const handleManualScroll = useCallback(
-    (deltaX: number, deltaY: number) => {
-      if (baseCamera.scrollable) return;
-      const scaledW = layout.worldWidth * baseCamera.scale;
-      const scaledH = layout.worldHeight * baseCamera.scale;
-
-      setIsManualScroll(true);
-      setScrollOffset((prev) => {
-        // Vertical bounds: allow scrolling from top of Page 1 to bottom of last page
-        const maxTy = Math.max(84, baseCamera.translateY);
-        const minTy = Math.min(viewport.height - 210 - scaledH, baseCamera.translateY);
-        const nextTy = clamp(baseCamera.translateY + prev.y + deltaY, minTy, maxTy);
-
-        // Horizontal bounds: allow panning horizontally when scaled pages exceed viewport width
-        let nextTx = baseCamera.translateX;
-        if (scaledW > viewport.width - 32) {
-          const maxTx = Math.max(24, baseCamera.translateX);
-          const minTx = Math.min(viewport.width - 24 - scaledW, baseCamera.translateX);
-          nextTx = clamp(baseCamera.translateX + prev.x + deltaX, minTx, maxTx);
-        }
-
-        return {
-          x: nextTx - baseCamera.translateX,
-          y: nextTy - baseCamera.translateY,
-        };
-      });
-    },
-    [baseCamera, layout.worldWidth, layout.worldHeight, viewport.width, viewport.height]
-  );
-
-  // Screen-space cursor position: translate + tip * scale
-  const cursorPosition = useMemo(() => {
-    if (!activeField || camera.scrollable || isReadbackView) return null;
-    return getFieldCursorScreenPoint(activeField, layout, camera);
-  }, [activeField, layout, camera, isReadbackView]);
-
-  // Where the "Assisa pilot" tag sits beside the pointer: inside the box, in its empty part to the right
-  // of the pointer, or below the box once it has writing; never over the label row or an option's words.
-  const cursorTag = useMemo(() => {
-    if (!cursorPosition || !activeField) return undefined;
-    const box = fieldScreenRect(activeField, layout, camera);
-    const written = state.values[activeField.id];
-    let writing = 0;
-    if (typeof written === 'string' && written.length > 0) {
-      if (activeField.type === 'text') {
-        const options = TEXT_INK;
-        const fit = fitInk(written, activeField.w, activeField.h, options, realFontMeasure());
-        writing = fit.wrap ? box.w : (inkWidth(written, fit.fontSize, options, realFontMeasure()) + 8) * camera.scale;
-      } else {
-        // A paragraph, cells and a signature fill their box's width as far as the tag is concerned.
-        writing = box.w;
-      }
-    }
-    return cursorTagSpot({
-      tip: cursorPosition,
-      box,
-      tick: activeField.type === 'tick',
-      inkWidth: writing,
-      avoid: printedWordZones(form.fields, activeField.page, layout, camera),
-      viewport,
-    });
-  }, [activeField, cursorPosition, layout, camera, form.fields, state.values, viewport]);
+  const { layout, activeField, camera, handleManualScroll, cursorPosition, cursorTag, isManualScroll } = useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded });
 
   const cursorVisible =
     !reducedMotion &&

@@ -158,18 +158,18 @@ Paths are from the repository root. S = `apps/staff-app`, F = `apps/form-first`.
 
 | Part | Where | Main function |
 | --- | --- | --- |
-| Welcome, tiles, situation picker | `S/src/ui/screens/KioskB.tsx` | `Welcome`, `KioskB` (`pickSituation`, `onOpenForm`) |
+| Welcome, tiles, situation picker | `S/src/ui/screens/KioskB.tsx` (the screen, its tiles and the situation picker); its parts in `S/src/ui/screens/kiosk/`: `Welcome.tsx`, `StaffChoice.tsx`, `Finish.tsx`, `Away.tsx`, `Handoff.tsx`, `EndBar.tsx`, `DemoClock.tsx`, `Dial.tsx`, `Now.tsx`, `icons.tsx`, `Svg.tsx`, `hooks.ts`, `shared.ts`, `usePaperFollow.ts`, `useSendState.ts` (`KioskB.tsx` re-exports `Away`, `DemoClock`, `Finish`, `StaffChoice`) | `Welcome`, `KioskB` (`pickSituation`, `onOpenForm`) |
 | The demo's door and handover | `S/src/ui/screens/KioskDemo.tsx` | `KioskDemo` (`confirmed`) |
 | What is handed over | `S/src/features/guest/formFirst.ts`, `formFirstForm.ts`, `complaintHandover.ts`; `S/src/data/complaintForm.ts` | `formFirstChoice`, `formFirstDefinition`, `complaintHandover`, `complaintSuggestions` |
-| The form screen | `F/src/pages/TryPage.tsx`, `F/src/components/FloatingControls.tsx`, `FormStage.tsx`, `AssisaCursor.tsx` | `TryPage`, `FloatingControls` |
+| The form screen | `F/src/pages/TryPage.tsx` (its props are in `F/src/pages/tryPage/props.ts`, the camera in `tryPage/useCamera.ts`, screen size and reduced motion in `tryPage/useViewport.ts`), `F/src/components/FloatingControls.tsx`, `FormStage.tsx`, `AssisaCursor.tsx` | `TryPage`, `FloatingControls` |
 | Choreography (steps, phases, captions) | `F/src/lib/choreography.ts` | `submitCustomerInput`, `completeCurrentAct`, `inputBoxOf`, `getAssisaCaption` |
 | Understanding an answer | `F/src/lib/understanding.ts`; the kiosk's reader `S/src/features/guest/formFirstUnderstand.ts`, `S/src/features/assistant/answers.ts` | `resolveAnswer`, `applyResolved`; `understandFor`, `parseAnswer` |
 | Guard and BVN | `F/src/lib/secrets.ts`, `F/src/lib/privateBox.ts`; `S/src/features/guest/formFirstGuard.ts` | `screenAnswer`, `spliceDigits`, `removeDigits`; `checkFormFirstAnswer` |
 | Voice | `F/src/lib/speech.ts`, `voiceEngine.ts`; `S/src/features/voice/settings.ts` | `speakAsAssisa`, `startVoiceCapture` |
 | Hands-free (listening opens by itself after each question; talk over her; silence, cost cap, refused mic; a capture closed by us is thrown away; one recorder and one microphone per form) | `F/src/lib/useHandsFree.ts`, `voiceEngine.ts` (`startVoiceCapture`, the one-recorder owner), `onDeviceListening.ts` (listening on the tablet), `S/src/features/voice/stt/micRecorder.ts` (`hold`, `createMicSession`), `echo.ts`; wired in `TryPage.tsx` (`hf`, `typedOnly`), mic button in `FloatingControls.tsx` | `useHandsFree`, `handsFreeLine`, `isTypedOnlyBox` |
 | Reading the form back (one page at a time, page controls) | `F/src/lib/camera.ts`, `F/src/components/ReviewPager.tsx`, `FormStage.tsx` | `computeReviewLayout`, `ReviewPager`, `onlyPage` |
-| Ending | `S/src/features/guest/formFirstEnd.ts`, `S/src/ui/screens/DemoFormEnd.tsx`, `KioskB.tsx` | `confirmedFromScreen`, `closingFor`, `formFirstFacts`, `Finish` |
-| The demo allowance (one demo = one form started, counted at the first answer written) | `S/src/features/guest/spent.ts`, `KioskDemo.tsx` (`formStarted`, from the form screen's `onFormStarted`), `KioskB.tsx` (`DemoClock`, `spentOut`) | `noteDemoStarted`, `demosLeft` |
+| Ending | `S/src/features/guest/formFirstEnd.ts`, `S/src/ui/screens/DemoFormEnd.tsx`, `S/src/ui/screens/kiosk/Finish.tsx` | `confirmedFromScreen`, `closingFor`, `formFirstFacts`, `Finish` |
+| The demo allowance (one demo = one form started, counted at the first answer written) | `S/src/features/guest/spent.ts`, `KioskDemo.tsx` (`formStarted`, from the form screen's `onFormStarted`), `KioskB.tsx` (`spentOut`), `kiosk/DemoClock.tsx` (`DemoClock`) | `noteDemoStarted`, `demosLeft` |
 | Staff side | `S/src/ui/organisms/DemoBankView.tsx` | `DemoBankView` (reached from `DemoFormEnd`) |
 | Feedback (opens by itself about 2 s after the ending, once; Skip; also for the drawn form, which made no request) | `S/src/ui/molecules/DemoFeedback.tsx`, `useFeedbackFlow.tsx`, `DemoEndedNote.tsx`, `S/src/ui/organisms/DemoEnd.tsx`, `S/src/features/guest/feedback.ts`; opened from `DemoFormEnd.tsx` and `KioskDemo.tsx` | `useFeedbackFlow`, `FeedbackDialog` |
 
