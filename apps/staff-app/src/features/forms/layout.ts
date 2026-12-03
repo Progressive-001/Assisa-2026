@@ -1054,7 +1054,7 @@ export function squareBy(t: Box, s: Box, ratio: number): number | undefined {
   return over ? Math.max(0, up) + 0.01 : undefined
 }
 
-export function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[], taken: Set<Spot>, ratio: number): boolean {
+export function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[], taken: Set<Spot>, ratio: number, far = 0.7): boolean {
   const options = f.options.length ? f.options : f.kind === 'yes_no' ? ['Yes', 'No'] : []
   type Pair = { option: string; spot: Spot; score: number }
   const pairs: Pair[] = []
@@ -1071,8 +1071,8 @@ export function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots
       const d = o ? Math.hypot(c.x - o.x, (c.y - o.y) * ratio) : 0
       return { ...h, d: d + (h.exact || h.whole ? 0 : 0.05) }
     })
-    near.set(option, hits.filter((h) => h.d < 0.7).map((h) => h.box))
-    for (const hit of hits.filter((h) => h.d < 0.7)) {
+    near.set(option, hits.filter((h) => h.d < far).map((h) => h.box))
+    for (const hit of hits.filter((h) => h.d < far)) {
       for (const spot of spots) {
         if (spot.kind !== 'tick' || taken.has(spot)) continue
         const gap = squareBy(hit.box, spot.box, ratio)

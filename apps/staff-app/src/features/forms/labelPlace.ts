@@ -77,7 +77,7 @@ type Page = {
 
 const isSquare = (b: Box, ratio: number) => b.w >= 0.012 && b.w <= 0.04 && b.h * ratio >= 0.012 && b.h * ratio <= 0.04 && b.w / (b.h * ratio) >= 0.7 && b.w / (b.h * ratio) <= 1.4
 
-function pageOf(layout: Layout, ratio: number): Page {
+export function pageOf(layout: Layout, ratio: number): Page {
   const rules = layout.rules ?? []
   const hs: Span[] = []
   const vs: Span[] = []
@@ -178,7 +178,7 @@ function bandAt(page: Page, lb: Box, x0: number, x1: number): { top?: Span; bot?
 type Found_ = { f: Found; hits: Hit[]; row?: number; k: number; heading: boolean }
 
 /** A column heading over ruled rows: its column, and the rows under it (the cells, top to bottom). */
-function gridOf(page: Page, h: Box): { x0: number; x1: number; rows: Box[] } | undefined {
+export function gridOf(page: Page, h: Box): { x0: number; x1: number; rows: Box[] } | undefined {
   const cy = h.y + h.h / 2
   const around = page.vs.filter((v) => v.y0 <= cy + 0.004 && v.y1 >= cy - 0.004)
   const left = around.filter((v) => v.x0 <= h.x + h.w / 2).sort((a, b) => b.x0 - a.x0)[0]
@@ -375,18 +375,19 @@ export function anchorByLabel(found: Found[], pages: { layout?: Layout; ratio: n
     for (const f of here) asked.set(labelOf(f), [...(asked.get(labelOf(f)) ?? []), f])
     const entries: Found_[] = []
     for (const f of here) {
-      let hits = f.printed_text ? find(f.printed_text, page.lines) : []
-      if (!hits.length) hits = find(f.label, page.lines)
       let row: number | undefined
       let heading = false
-      if (!hits.length) {
-        const n = numbered(f.printed_text || f.label)
-        const head = n && find(n.head, page.lines)
-        if (n && head?.length) {
-          hits = head
-          row = n.n
-          heading = true
-        }
+      let hits: Hit[] = []
+      // "Item 3" or "Qty 2": a column heading over ruled rows and a row number, if the heading is one.
+      const n = numbered(f.printed_text || f.label)
+      const head = n ? find(n.head, page.lines) : []
+      if (n && head.length && gridOf(page, head[0].box)) {
+        hits = head
+        row = n.n
+        heading = true
+      } else {
+        hits = f.printed_text ? find(f.printed_text, page.lines) : []
+        if (!hits.length) hits = find(f.label, page.lines)
       }
       const twins = asked.get(labelOf(f)) ?? [f]
       entries.push({ f, hits: hits.sort(inOrder), row, k: twins.indexOf(f), heading })
@@ -457,7 +458,7 @@ export function anchorByLabel(found: Found[], pages: { layout?: Layout; ratio: n
     for (const f of here) {
       const hit = labels.get(f)
       if (!hit || !TICKED.has(f.kind)) continue
-      if (ticks(f, hit.box, page.lines, page.spots, taken, entry.ratio) || ((f.options.length <= 1 || f.kind === 'yes_no') && lone(f, hit.box, page.spots, taken, entry.ratio))) done.add(f)
+      if (ticks(f, hit.box, page.lines, page.spots, taken, entry.ratio, 1.5) || ((f.options.length <= 1 || f.kind === 'yes_no') && lone(f, hit.box, page.spots, taken, entry.ratio))) done.add(f)
     }
   }
   // Not found on its page: no place at all, never the reading's guess.
