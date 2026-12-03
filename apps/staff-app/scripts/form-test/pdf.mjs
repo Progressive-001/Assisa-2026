@@ -27,7 +27,7 @@ export async function drawPage(page) {
   g.fillStyle = '#fff'
   g.fillRect(0, 0, canvas.width, canvas.height)
   await page.render({ canvas, canvasContext: g, viewport, background: '#ffffff' }).promise
-  return { canvas, viewport, base }
+  return { canvas, viewport }
 }
 
 /** A page's pixels as the layout code wants them. */

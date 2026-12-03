@@ -5,16 +5,13 @@
 // data: free, and never calls the reader.
 
 import { centre, holds, iou, type Box } from './geometry.ts'
+import { FULL_NAME, MAX_ASKED, MAX_FIELDS, NAME_PART, SECRET } from '../../src/features/forms/normalise.ts'
 
 /** The kinds of box an answer key names. "cells" is a row of letter cells; "office" is for the bank's use. */
-export const KEY_KINDS = ['text', 'date', 'number', 'cells', 'tick', 'signature', 'photo', 'office'] as const
-export type KeyKind = (typeof KEY_KINDS)[number]
+export type KeyKind = 'text' | 'date' | 'number' | 'cells' | 'tick' | 'signature' | 'photo' | 'office'
 
 /** One box on the real form. Its rectangle is in fractions of the page from its top left corner. */
 export type KeyBox = { id: string; page: number; box: Box; kind: KeyKind; label: string; group?: string; section?: string; source?: string; /** A cell in a repeated row grid. Set by hand, or found from the labels (tableCells). */ table?: boolean }
-
-/** The answer key for one form. `checked` stays false until a person has looked at every box. */
-export type Key = { form: string; units: string; checked: boolean; note?: string; pages?: { w: number; h: number }[]; boxes: KeyBox[] }
 
 /** A box the reader found, in the order it listed them. */
 export type ReadBox = { page: number; box: Box; kind: KeyKind; label: string; /** The reading itself leaves this box to the customer or the bank (a signature, a photo, a secret, the bank's space): it does not ask for it. */ byRule?: boolean }
@@ -77,7 +74,7 @@ export function readingBoxes(raw: unknown): ReadBox[] {
 }
 
 /** Whether the reader itself marks a field as one Assisa does not ask for. */
-const leftByRule = (f: { label?: string; sensitive?: string }, kind: KeyKind) => NEVER_KINDS.includes(kind) || (f.sensitive !== undefined && f.sensitive !== 'none') || NEVER_LABEL.test(f.label ?? '')
+const leftByRule = (f: { label?: string; sensitive?: string }, kind: KeyKind) => NEVER_KINDS.includes(kind) || (f.sensitive !== undefined && f.sensitive !== 'none') || SECRET.test(f.label ?? '')
 
 type Place = { page?: number; box?: RawBox; cells?: RawBox[]; ticks?: Record<string, RawBox> }
 type Def = { label?: string; kind?: string; place?: Place; route?: string }
@@ -111,16 +108,18 @@ export function placedBoxes(reading: unknown): ReadBox[] {
 
 /** Key boxes of these kinds are never filled by Assisa. */
 const NEVER_KINDS: KeyKind[] = ['signature', 'photo', 'office']
-/** A label for a BVN or NIN box: Assisa never fills those by rule (the bank's form asks for them by hand). */
-const NEVER_LABEL = /\b(bvn|nin|bank verification|national identif\w*)\b/i
+/** A key box Assisa never fills: a signature, a photo, the bank's own space, or a secret (a BVN, NIN, PIN,
+ *  password...: the app's own rule, SECRET in normalise.ts). These are not misses when the reading leaves
+ *  them out; the score asks only whether it wrongly asked for them. */
+export const neverFill = (k: { kind: KeyKind; label: string }) => NEVER_KINDS.includes(k.kind) || SECRET.test(k.label)
 
-/** A key box Assisa never fills: a signature, a photo, the bank's own space, or a BVN or NIN. These are
- *  not misses when the reading leaves them out; the score asks only whether it wrongly asked for them. */
-export const neverFill = (k: { kind: KeyKind; label: string }) => NEVER_KINDS.includes(k.kind) || NEVER_LABEL.test(k.label)
+/** How many numbered siblings make a table. */
+export const TABLE_ROWS = 3
 
 /** Which key boxes are cells in a table (a row grid that repeats): marked `table: true` by hand, or
- *  the same label with only a number changing ("Child 1: school fees", "Child 2: school fees"), at
- *  least twice, and the number is not the form's own question number at the start of the label. */
+ *  the same label with only a number changing ("Child 1: school fees", "Child 2: school fees",
+ *  "Child 3: school fees"), at least TABLE_ROWS numbered siblings ("Address line 1" and "2" are not a
+ *  table), and the number is not the form's own question number at the start of the label. */
 export function tableCells(keys: KeyBox[]): boolean[] {
   const pattern = (label: string) => {
     const nums: string[] = []
@@ -138,28 +137,38 @@ export function tableCells(keys: KeyBox[]): boolean[] {
     set.add(p.nums.join(','))
     groups.set(p.text, set)
   }
-  // A pattern counts once it has been seen with two different numbers; its own boxes are the cells.
-  return keys.map((k, i) => k.table === true || (list[i].nums.length > 0 && (groups.get(list[i].text)?.size ?? 0) >= 2))
+  // A pattern counts once it has been seen with TABLE_ROWS different numbers; its own boxes are the cells.
+  return keys.map((k, i) => k.table === true || (list[i].nums.length > 0 && (groups.get(list[i].text)?.size ?? 0) >= TABLE_ROWS))
 }
 
 // ── Labels ──
 
 const STOP = new Set(['the', 'a', 'an', 'of', 'and', 'or', 'if', 'in', 'to', 'for', 'your', 'please', 'is', 'are', 'on', 'at', 'with', 'by', 'any'])
 
-/** The words of a label for comparing: lower case, letters and digits, small joining words dropped,
- *  a plural "s" dropped. */
+/** The words of a label for comparing: lower case, letters and digits, the form's own list number at
+ *  the very start ("1. ", "2) ") dropped, small joining words dropped, a plural "s" dropped. When every
+ *  word is a small joining word ("Grade: A" has the option "A"), they are kept: it must match itself. */
 export function labelWords(label: string): string[] {
-  return label
+  const all = label
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
+    .replace(/^\s*\(?\d+\s*[.):-]*\s+(?=\S)/, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .split(' ')
-    .filter((w) => w && !STOP.has(w))
-    .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
+    .filter(Boolean)
+  const kept = all.filter((w) => !STOP.has(w))
+  return (kept.length ? kept : all).map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
 }
 
 const isNumber = (w: string) => /^\d+$/.test(w)
+
+/** Whether the numbers in two sets of words are the same, when both have any ("Child 1" and "Child 2" are not). */
+const numbersAgree = (a: string[], b: string[]) => {
+  const na = a.filter(isNumber)
+  const nb = b.filter(isNumber)
+  return !(na.length && nb.length && na.join() !== nb.join())
+}
 
 /** The share of the shorter label's words that the other has too (1 for one inside the other). */
 function sharedShare(a: string[], b: string[]): number {
@@ -170,8 +179,10 @@ function sharedShare(a: string[], b: string[]): number {
 
 /** The rule for "the label is right": a plain words comparison, not a reading of meaning.
  *   - Either label empty: nothing to contradict, so it matches.
+ *   - A list number at the very start ("1. Child 1 dob") is the form's own and is ignored.
  *   - Numbers in the two labels ("Child 1", "Child 2") must be the same, when both have any.
- *   - A tick box (`tick`: "Question: Option") is judged by its option's words alone: the same share as below.
+ *   - A tick box (`tick`: "Question: Option") follows the number rule on its question, and is judged by its
+ *     option's words: the same share as below.
  *   - Otherwise at least half of the shorter label's words (small joining words dropped, plurals
  *     folded) must be in the other label: "Date of birth" and "3. Date of Birth:" match; "Date" and
  *     "Date of birth" match; "Surname" and "First name" do not.
@@ -186,15 +197,15 @@ export function labelMatch(keyLabel: string, readLabel: string, tick = false): b
   const r = ticks(readLabel)
   if (tick && k && r && k.option.trim() && r.option.trim()) {
     const [a, b] = [labelWords(k.option), labelWords(r.option)]
+    const [ha, hb] = [labelWords(k.head), labelWords(r.head)]
+    if (!numbersAgree(ha, hb)) return false
     // A yes or no (or a very short option) says nothing alone: the question counts too.
     if (a.join('').length > 3 && b.join('').length > 3) return sharedShare(a, b) >= 0.5
-    return sharedShare(a, b) >= 0.5 && (!labelWords(k.head).length || !labelWords(r.head).length || sharedShare(labelWords(k.head), labelWords(r.head)) >= 0.5)
+    return sharedShare(a, b) >= 0.5 && (!ha.length || !hb.length || sharedShare(ha, hb) >= 0.5)
   }
   const [a, b] = [labelWords(keyLabel), labelWords(readLabel)]
   if (!a.length || !b.length) return true
-  const na = a.filter(isNumber)
-  const nb = b.filter(isNumber)
-  if (na.length && nb.length && na.join() !== nb.join()) return false
+  if (!numbersAgree(a, b)) return false
   return sharedShare(a, b) >= 0.5
 }
 
@@ -323,21 +334,36 @@ export function inReadingOrder<T extends { page: number; box: Box }>(boxes: T[])
 
 // ── The caps ──
 
-/** How many boxes the reading had before Assisa's two limits (at most 40 boxes kept, at most 30 questions
- *  for the customer), and how many each limit cut. */
+/** How many boxes the reading had before Assisa's two limits (MAX_FIELDS boxes kept, MAX_ASKED questions
+ *  for the customer: normalise.ts), and how many each limit cut. */
 export type Caps = { before: number; cutBoxes: number; cutAsked: number }
 
-type MadeForm = { ok?: boolean; form?: { fields?: { key?: string; label?: string; question?: string }[] }; left?: { why?: string }[] }
+type MadeField = { key?: string; label?: string; question?: string; place?: unknown }
+type MadeForm = { ok?: boolean; form?: { fields?: MadeField[] }; left?: { why?: string }[] }
 
-/** Read off the form Assisa made (normalise's result). The question for the customer's name that Assisa
- *  adds to every form is not counted: it was not in the reading. */
-export function capsOf(reading: unknown): Caps | undefined {
+/** The words normalise.ts leaves a box out with for each limit (built from the limits it uses). */
+const CUT_BOXES = `more than ${MAX_FIELDS} boxes`
+const CUT_ASKED = `asks at most ${MAX_ASKED} questions`
+
+/** Whether the reader's own answer has a box for the customer's name (the rule normalise.ts uses to ask the
+ *  name: a name-kind box, or a label such as "Surname" or "Full name", not one the bank's staff fill). */
+const readingHasName = (raw: unknown) =>
+  ((raw as { sections?: { fields?: RawField[] }[] } | null)?.sections ?? []).some((s) =>
+    (s?.fields ?? []).some((f) => f.who_fills !== 'bank_staff' && (f.kind === 'name' || NAME_PART.test((f.label ?? '').trim()) || FULL_NAME.test((f.label ?? '').trim()))),
+  )
+
+/** Read off the form Assisa made (normalise's result). Pass the reading's `raw` too: the question for the
+ *  customer's name that Assisa adds to every form is then left out of the count only when the reading had
+ *  no name box (it was not in the reading); a name box the form really has is counted. Without `raw` the
+ *  added question is taken to be the name that has no place on the page. */
+export function capsOf(reading: unknown, raw?: unknown): Caps | undefined {
   const r = reading as MadeForm | null
   if (!r?.ok || !r.form?.fields) return undefined
-  const cutBoxes = (r.left ?? []).filter((l) => /more than \d+ boxes/.test(l.why ?? '')).length
-  const cutAsked = (r.left ?? []).filter((l) => /asks at most \d+ questions/.test(l.why ?? '')).length
-  const ownName = (f: { key?: string; label?: string; question?: string }) => f.key === 'customerName' && f.label === 'Full name' && f.question === 'May I have your full name, please?'
-  const kept = r.form.fields.filter((f) => !ownName(f)).length
+  const cutBoxes = (r.left ?? []).filter((l) => (l.why ?? '').includes(CUT_BOXES)).length
+  const cutAsked = (r.left ?? []).filter((l) => (l.why ?? '').includes(CUT_ASKED)).length
+  const isName = (f: MadeField) => f.key === 'customerName' && f.label === 'Full name' && f.question === 'May I have your full name, please?'
+  const added = raw === undefined ? (f: MadeField) => isName(f) && !f.place : (f: MadeField) => isName(f) && !readingHasName(raw)
+  const kept = r.form.fields.filter((f) => !added(f)).length
   return { before: kept + cutBoxes + cutAsked, cutBoxes, cutAsked }
 }
 
@@ -359,7 +385,7 @@ export function row(name: string, s: Score, caps?: Caps): string {
     `extras ${String(s.extras).padStart(3)}`,
     `| table found ${of(s.table.found, s.table.keys)} placed ${of(s.table.placed, s.table.keys)}`,
     `| never-fill asked ${String(s.never.asked).padStart(2)} of ${String(s.never.keys).padStart(2)}`,
-    caps ? `| caps ${String(caps.before).padStart(3)} read, cut ${caps.cutBoxes} (40) + ${caps.cutAsked} (30)` : '| caps    -',
+    caps ? `| caps ${String(caps.before).padStart(3)} read, cut ${caps.cutBoxes} (${MAX_FIELDS}) + ${caps.cutAsked} (${MAX_ASKED})` : '| caps    -',
   ].join('  ')
 }
 

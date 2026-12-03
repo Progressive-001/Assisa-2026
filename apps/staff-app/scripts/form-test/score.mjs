@@ -3,8 +3,9 @@
 //
 //   node scripts/form-test/score.mjs [11 13 ...] [--mock] [--source raw|placed|replaced] [--file <reading.json>]
 //
-// For each form it takes its newest saved reading (a practice reading only with --mock) and the key in
-// keys/<form>.json.
+// For each form it takes its newest SUCCESSFUL saved reading (a practice reading only with --mock; a
+// failed one is passed over) and the key in keys/<form>.json. With --file <reading.json> it scores that
+// one file instead (it may be a failed reading, which is then said to have failed); name exactly one form.
 //   --source raw (default)  the boxes the reader drew
 //   --source placed         the boxes as Assisa put them on the page when the reading was made
 //   --source replaced       the boxes as Assisa's code puts them today: the saved `raw` reading is run
@@ -27,14 +28,23 @@ const app = await loadApp()
 const { readingBoxes, placedBoxes, scoreBoxes, total, totalCaps, capsOf, row } = await app.load('/scripts/form-test/score.ts')
 const { replace } = await app.load('/scripts/form-test/replace.ts')
 
-/** The newest saved reading of a form: a real one, or with --mock a practice one. */
+/** The newest saved reading of a form that worked: a real one, or with --mock a practice one. A reading
+ *  that failed (or a file that cannot be read) is passed over for the one before it. */
 function newest(form) {
   const dir = join(READINGS, form)
   if (!existsSync(dir)) return undefined
   const files = readdirSync(dir)
-    .filter((f) => f.endsWith('.json') && f.includes('-mock') === Boolean(flags.mock))
+    .filter((f) => f.endsWith('.json') && f !== 'ledger.json' && f.includes('-mock') === Boolean(flags.mock))
     .sort()
-  return files.length ? join(dir, files[files.length - 1]) : undefined
+    .reverse()
+  for (const f of files) {
+    try {
+      if (JSON.parse(readFileSync(join(dir, f), 'utf8')).ok === true) return join(dir, f)
+    } catch {
+      // not a reading: pass over it
+    }
+  }
+  return undefined
 }
 
 /** The prepared pages of a form (size, bytes, layout), as prepare.mjs saved them. */
@@ -48,6 +58,16 @@ function preparedPages(form) {
 }
 
 const forms = chooseForms(rest)
+if (flags.file !== undefined) {
+  if (typeof flags.file !== 'string' || !rest.length || forms.length !== 1) {
+    console.error('--file needs the path of one reading and exactly one form, for example: --file readings/11-oau-diploma/x.json 11')
+    process.exit(1)
+  }
+  if (!existsSync(flags.file)) {
+    console.error(`--file: no such file: ${flags.file}`)
+    process.exit(1)
+  }
+}
 const scores = []
 const caps = []
 console.log(`Scoring ${source} boxes${flags.mock ? ' (practice readings)' : ''}.`)
@@ -57,9 +77,9 @@ for (const form of forms) {
   const name = form.slice(0, 34)
   const keyPath = join(KEYS, `${form}.json`)
   const key = existsSync(keyPath) ? JSON.parse(readFileSync(keyPath, 'utf8')) : { boxes: [], checked: false }
-  const path = flags.file && forms.length === 1 ? String(flags.file) : newest(form)
+  const path = flags.file !== undefined ? flags.file : newest(form)
   if (!path || !existsSync(path)) {
-    console.log(`${name.padEnd(34)} no ${flags.mock ? 'practice ' : ''}reading saved yet`)
+    console.log(`${name.padEnd(34)} no ${flags.mock ? 'practice ' : ''}successful reading saved yet`)
     continue
   }
   const saved = JSON.parse(readFileSync(path, 'utf8'))
@@ -81,7 +101,7 @@ for (const form of forms) {
     reads = placedBoxes({ form: made.ok ? made.form : undefined })
   }
   const score = scoreBoxes(key.boxes ?? [], reads)
-  const cap = capsOf(made)
+  const cap = capsOf(made, saved.raw)
   scores.push(score)
   caps.push(cap)
   console.log(row(name, score, cap) + (key.boxes?.length && !key.checked ? '  (draft key)' : ''))

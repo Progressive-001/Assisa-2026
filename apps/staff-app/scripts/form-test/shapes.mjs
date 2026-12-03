@@ -141,11 +141,9 @@ export async function fieldsOf(page) {
       type: a.fieldType,
       name: String(a.fieldName ?? ''),
       tip: String(a.alternativeText ?? ''),
-      checkBox: Boolean(a.checkBox),
       radio: Boolean(a.radioButton),
       push: Boolean(a.pushButton),
       comb: Boolean(a.comb),
-      multiLine: Boolean(a.multiLine),
       option: a.buttonValue ?? a.exportValue ?? '',
     })
   }

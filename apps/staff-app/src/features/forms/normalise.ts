@@ -82,8 +82,8 @@ const PHOTO = /\b(passport photo(graph)?|photograph|photo)\b/i
 const BANK_USE = /\b(official use|for bank use|bank use only|for office use|office use only|staff use|for official|approved by|authori[sz]ed by|verified by|checked by)\b/i
 /** A box about someone other than the customer (their next of kin, a referee…). */
 const OTHER_PERSON = /\b(kin|referee|guarantor|beneficiar\w*|spouse|husband|wife|introducer|witness|mandate|signator\w*|parent|guardian|mother|father|employer|company|business)\b/i
-const NAME_PART = /^(surname|last name|family name|first name|given names?|forenames?|other names?|middle names?)$/i
-const FULL_NAME = /^(full name|name|names|name in full|full names|customer'?s? (full )?name|account (holder'?s? )?name|applicant'?s? (full )?name)$/i
+export const NAME_PART = /^(surname|last name|family name|first name|given names?|forenames?|other names?|middle names?)$/i
+export const FULL_NAME = /^(full name|name|names|name in full|full names|customer'?s? (full )?name|account (holder'?s? )?name|applicant'?s? (full )?name)$/i
 /** Keys the complaint form uses: an uploaded form's detail never shares one by accident. */
 const COMPLAINT_KEYS = new Set(['complaintType', 'amount', 'txnDate', 'txnType', 'channel', 'txnRef', 'resolution', 'description'])
 

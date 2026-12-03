@@ -38,20 +38,25 @@ Guards:
 
 - `--spend` is required for a real reading. Without it, or with `--mock`, nothing is sent.
 - `--max N` is required: the most readings one run may make. Choosing more forms than `--max` is refused.
-- `--budget` is the most all runs together may spend (default $1.50). The running total is in `readings/ledger.json`. Before each reading it keeps $0.15 in reserve (the most one reading can cost), so the total cannot pass the budget. A reading with no known price counts as $0.25, never as free.
+- `--budget` is the most all runs together may spend (default $1.50). The running total is in `readings/ledger.json`. Before each reading it keeps $0.25 in reserve: the larger of the most one reading can cost ($0.15) and the flat charge for a reading with no known price ($0.25, never free). So the total cannot pass the budget, however a reading ends.
+- The worst case ($0.25) is booked in the ledger and written to disk **before** each paid call, then settled to the real cost (or the flat charge) after it. A crash or Ctrl+C in between leaves the worst case booked.
+- A ledger that cannot be read, or has no sensible total (not a number of 0 or more), stops the run. It is never started again from 0: fix it by hand.
+- The run stops at the first reading that fails. Nothing more is sent after it.
+- A failed reading saves only its status and a short error, with anything that looks like an API key or a `Bearer` token removed. The request and its headers are never saved.
 - It prints counts and cost only.
+- Vite loads no env file here (`envDir: false`), and the tools refuse a `FORM_TEST_DIR` inside a git repository that does not ignore it.
 
 `--mock` makes a made-up reading for free (the sample form), to test the rest. Its numbers mean nothing against a real key.
 
 ## 4. score
 
-Compares each form's newest saved reading (a practice one only with `--mock`) with its key. Free: it never calls the reader.
+Compares each form's newest **successful** saved reading (a practice one only with `--mock`; a failed one is passed over) with its key. `--file <reading.json>` scores that one file instead, for exactly one named form. Free: it never calls the reader.
 
 **Which key boxes count.** Three kinds are kept apart, so the main numbers are fair:
 
 - **Boxes Assisa fills** (the main columns): everything except the two groups below.
-- **Never-fill boxes**: key boxes of kind `signature`, `photo` or `office`, and any box whose label is a BVN or NIN (Assisa never fills those by rule). Leaving them out is right, so they are never a miss. The score asks the other question: does the reading wrongly ask for one, or put an answer in it (a reading box that touches it and is not itself marked as left alone)? Column `never-fill asked`, out of how many the key has. Zero is the goal.
-- **Table cells**: key boxes in a repeated row grid. Found by label (the same label with only a number changing, at least twice: "Child 1: school fees", "Child 2: school fees"; a number at the very start is the form's own question number and does not count), or marked `"table": true` on the key box by hand. Reported in their own column (`table found / placed`), out of how many the key has.
+- **Never-fill boxes**: key boxes of kind `signature`, `photo` or `office`, and any box whose label is a secret by the app's own rule (`SECRET` in `normalise.ts`: a BVN, NIN, PIN, password, card number and so on; Assisa never fills those). Leaving them out is right, so they are never a miss. The score asks the other question: does the reading wrongly ask for one, or put an answer in it (a reading box that touches it and is not itself marked as left alone)? Column `never-fill asked`, out of how many the key has. Zero is the goal.
+- **Table cells**: key boxes in a repeated row grid. Found by label (the same label with only a number changing, at least three times: "Child 1: school fees", "Child 2: school fees", "Child 3: school fees"; "Address line 1" and "2" are not a table; a number at the very start is the form's own question number and does not count), or marked `"table": true` on the key box by hand. Reported in their own column (`table found / placed`), out of how many the key has.
 
 **The columns**
 
@@ -61,9 +66,9 @@ Compares each form's newest saved reading (a practice one only with `--mock`) wi
 - **kind**: of the found boxes, the share the reader called the right kind (a row of letter cells may be called text, a number or a date)
 - **order**: of the found boxes, the share in the right order (top to bottom), counted as the longest run in key order
 - **extras**: reading boxes that match no key box (a form with no key has no extras)
-- **caps**: how many boxes the reading had before Assisa's two limits (at most 40 boxes kept, at most 30 questions for the customer), and how many each cut. Counted from the form Assisa made; the full name question Assisa adds to every form is not counted.
+- **caps**: how many boxes the reading had before Assisa's two limits (`MAX_FIELDS` and `MAX_ASKED` in `normalise.ts`: at most 40 boxes kept, at most 30 questions for the customer), and how many each cut. Counted from the form Assisa made; the full name question Assisa adds to a form whose reading has no name box is not counted, but a name box the form really has is.
 
-**The label rule** (`labelMatch` in `score.ts`): a plain comparison of words, not a reading of meaning. Lower case, letters and digits only, small joining words dropped ("of", "the", "your"...), a plural "s" folded. Two labels match when at least half of the shorter one's words are in the other ("Date of birth" and "3. Date of Birth:" match; "Surname" and "First name" do not). If both labels have numbers they must be the same ("Child 1" and "Child 2" do not match). An empty label on either side matches (nothing to contradict). A tick box ("Question: Option") is judged by its option's words; a short option such as Yes or No needs the question to agree too. It is always used together with the overlap of 0.5, so it only has to stop a box in the right place with a plainly different label from counting as right. When two boxes touch the same key box, the one with the right label takes it.
+**The label rule** (`labelMatch` in `score.ts`): a plain comparison of words, not a reading of meaning. Lower case, letters and digits only, small joining words dropped ("of", "the", "your"...), a plural "s" folded, and a list number at the very start ("1. ") ignored. Two labels match when at least half of the shorter one's words are in the other ("Date of birth" and "3. Date of Birth:" match; "Surname" and "First name" do not). If both labels have numbers they must be the same ("Child 1" and "Child 2" do not match). An empty label on either side matches (nothing to contradict). A tick box ("Question: Option") is judged by its option's words (and its question's numbers follow the same rule); a short option such as Yes or No needs the question to agree too. It is always used together with the overlap of 0.5, so it only has to stop a box in the right place with a plainly different label from counting as right. When two boxes touch the same key box, the one with the right label takes it.
 
 **`--source`**
 
@@ -75,4 +80,4 @@ Numbers from a draft key (`"checked": false`) are only as good as the key.
 
 ## Tests
 
-`npm test --workspace=@assisa/staff-app -- tests/forms/formScoreboard.test.ts` covers the overlap maths, the matching, the label rule, the never-fill rule, table cells, the caps, re-placing a tiny made-up reading, the scores (including an empty key) and the spending guard. None of them calls a service.
+`npm test --workspace=@assisa/staff-app -- tests/forms/formScoreboard.test.ts` covers the overlap maths, the matching, the label rule, the never-fill rule, table cells, the caps (against the real `normalise`), re-placing a tiny made-up reading, the scores (including an empty key), the spending guard and the ledger, what a failed reading may keep, the env and git-ignore checks, and that the Node copies of `prepare.ts` (page sizes, limits, word finding) still match it. None of them calls a service.
