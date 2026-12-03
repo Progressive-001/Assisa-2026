@@ -71,7 +71,7 @@
   height: 20px;
   margin-top: 2px;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--accent-ink);
   box-shadow: inset 0 0 0 1px rgba(228, 242, 34, 0.45);
 }
@@ -183,7 +183,7 @@
   font-style: normal;
   padding: 2px 8px;
   border-radius: 9999px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-acid-lime-text);
   background: var(--color-acid-lime);
 }
@@ -241,7 +241,7 @@
   font-family: var(--font-mono);
   font-size: clamp(13px, 1vw, 15px);
   letter-spacing: 0.08em;
-  color: var(--color-ash);
+  color: var(--color-fog);
   transition: color 300ms ease;
 }
 .pr-k {

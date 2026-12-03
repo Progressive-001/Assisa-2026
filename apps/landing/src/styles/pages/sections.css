@@ -108,7 +108,7 @@
   display: block;
   margin-bottom: 12px;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--color-fog);
@@ -160,7 +160,7 @@
   height: 20px;
   margin-top: 1px;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--color-acid-lime-text);
   background: var(--color-acid-lime);

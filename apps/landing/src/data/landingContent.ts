@@ -76,7 +76,7 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'data',
     q: 'What about national ID numbers, PINs and passwords?',
-    a: 'Assisa Agent never asks for PINs, passwords, OTPs, BVNs or NINs. If a customer starts to share one, it is removed before the text is read, and they are gently warned. Spoken audio does reach the speech-to-text provider before that check, which is why voice is switched on only once you approve that provider. Identity checks stay in your own approved process, with your staff.',
+    a: 'Assisa Agent always refuses PINs, OTPs, passwords and card security codes. If a customer starts to share one, it is removed before the text is read, and they are gently warned. A BVN or NIN is taken only when your form has that box. It is typed by default, masked, never sent to the AI or the cloud voice, and read back as “ending 1234”. The customer can give it to staff instead. Identity checks stay in your own approved process, with your staff.',
   },
   {
     group: 'pilot',
@@ -106,7 +106,7 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'data',
     q: 'Is the customer’s voice recorded?',
-    a: 'Assisa Agent does not keep recordings. In the prototype, speech is sent to OpenAI to be turned into text before the text is redacted. For a pilot, voice is switched on only after your institution approves the speech provider, the cross-border data flow and its retention terms; until then, customers use text, touch or staff help.',
+    a: 'Assisa Agent does not keep recordings, and the conversation is not kept. Listening is hands-free: there is no tap to talk, and the customer can interrupt Assisa. On a bank’s signed-in kiosk (Bank Privacy Mode), listening happens on the tablet itself, and no audio leaves it. To be understood, only a sentence with the personal details taken out may be sent. On the public demo, listening happens on the visitor’s device when it can handle it (English). Otherwise the voice is sent to OpenAI to be understood, and Pidgin uses the cloud. For a pilot, cloud voice is switched on only after your institution approves the speech provider, the cross-border data flow and its retention terms. Until then, customers use text, touch or staff help, and Bank Privacy Mode keeps listening on the tablet.',
   },
   {
     group: 'data',

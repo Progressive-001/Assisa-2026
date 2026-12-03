@@ -23,13 +23,15 @@ a {
 button {
   font-family: inherit;
 }
+/* The keyboard's focus ring is an outline, so a control's own box-shadow can never replace it. */
 :focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--color-void), 0 0 0 4px var(--color-mist);
+  outline: 2px solid var(--color-mist);
+  outline-offset: 3px;
   border-radius: 6px;
 }
 .cust-mock :focus-visible {
-  box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--cust-focus);
+  outline: 3px solid var(--cust-focus);
+  outline-offset: 3px;
 }
 .skip {
   position: absolute;
@@ -53,11 +55,20 @@ button {
 }
 .kicker {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent-ink);
   margin-bottom: 14px;
+}
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
 }
 h1 {
   color: var(--color-paper);

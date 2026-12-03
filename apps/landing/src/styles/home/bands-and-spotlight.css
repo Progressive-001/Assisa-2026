@@ -53,6 +53,7 @@ section.statement {
   text-align: center;
   max-width: 18ch;
   margin: 0 auto;
+  text-wrap: balance;
 }
 .statement-q em {
   font-style: normal;
@@ -125,21 +126,40 @@ section.statement {
   }
 }
 
-/* Spotlight rows: cards keep their place; one is in focus, the others dim like the cards behind a stack.
-   Only on wide screens, where the cards sit side by side. */
+/* Spotlight rows: cards keep their place; one is in focus, the others recede like the cards behind a stack.
+   Only on wide screens, where the cards sit side by side. The card's surface and edge are dimmed by a
+   layer behind its words, never the words themselves, so the text stays readable in both themes. */
+.spot {
+  --spot-dim: rgb(0 0 0 / 0.4);
+}
 @media (min-width: 981px) {
   .spot > [data-spot] {
-    transition: opacity 600ms var(--deck-ease, ease), filter 600ms var(--deck-ease, ease), transform 320ms var(--deck-ease, ease), box-shadow 320ms ease;
+    position: relative;
+    isolation: isolate;
+    transition: transform 320ms var(--deck-ease, ease), box-shadow 320ms ease;
   }
-  .spot > [data-spot="off"] {
-    opacity: 0.5;
-    filter: brightness(0.85) saturate(0.8);
+  .spot > [data-spot]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: var(--spot-dim);
+    opacity: 0;
+    transition: opacity 600ms var(--deck-ease, ease);
   }
-  .spot > [data-spot="off"]:hover {
-    opacity: 0.85;
-  }
-  .spot > [data-spot="on"] {
+  .spot > [data-spot="off"]::before {
     opacity: 1;
-    filter: none;
+  }
+  .spot > [data-spot="off"]:hover::before {
+    opacity: 0;
+  }
+  .spot > [data-spot="off"] .step-visual {
+    opacity: 0.5;
+    transition: opacity 600ms var(--deck-ease, ease);
+  }
+  .spot > [data-spot="off"]:hover .step-visual {
+    opacity: 1;
   }
 }

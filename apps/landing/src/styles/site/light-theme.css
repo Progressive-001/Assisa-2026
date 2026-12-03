@@ -56,14 +56,13 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* Dimming darkens on black but muddies white: in the light theme, cards behind fade instead. */
+/* On white a dark layer looks muddy: in the light theme the cards behind get a pale surface and only a whisper of dimming. */
+:root[data-theme="light"] .deck-card {
+  --deck-dim-k: 0.15;
+}
 :root[data-theme="light"] .deck-card:is([data-depth="1"], [data-depth="2"], [data-depth="3"]) {
-  filter: none;
   background: var(--color-obsidian);
 }
-@media (min-width: 981px) {
-  :root[data-theme="light"] .spot > [data-spot="off"] {
-    filter: saturate(0.7);
-    opacity: 0.55;
-  }
+:root[data-theme="light"] .spot {
+  --spot-dim: rgb(var(--shade) / 0.1);
 }

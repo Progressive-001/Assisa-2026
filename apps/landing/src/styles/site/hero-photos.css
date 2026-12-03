@@ -79,7 +79,7 @@
 }
 .hp-tag i {
   font-family: var(--font-mono);
-  font-size: clamp(9px, 1.08cqw, 10.5px);
+  font-size: 12px;
   font-style: normal;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -231,7 +231,7 @@
   border: 0;
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #e5e5e6;
@@ -354,7 +354,7 @@
   .hp-stop {
     right: 10px;
     bottom: 10px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .hp-play {
     width: 68px;
