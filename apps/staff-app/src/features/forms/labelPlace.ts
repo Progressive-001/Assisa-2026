@@ -101,7 +101,9 @@ export function pageOf(layout: Layout, ratio: number): Page {
 
   // Small drawn squares are tick squares too, when the picture found none there.
   const spots = [...layout.spots]
-  for (const s of squares) if (!spots.some((o) => o.kind === 'tick' && shared(o.box, s) > 0.5)) spots.push({ kind: 'tick', box: s })
+  // (Not squares side by side: those are letter cells.)
+  const cell = (s: Box) => squares.some((o) => o !== s && Math.abs(o.y - s.y) < s.h * 0.3 && Math.abs(Math.abs(o.x - s.x) - s.w) <= 0.012 + s.w * 0.4)
+  for (const s of squares) if (!cell(s) && !spots.some((o) => o.kind === 'tick' && shared(o.box, s) > 0.5)) spots.push({ kind: 'tick', box: s })
 
   const { places, leader } = placesOn(spots, layout.words)
   const things: Thing[] = []
