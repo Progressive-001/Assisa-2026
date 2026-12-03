@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { linesFor, type Language } from '../../features/language/lines'
 import { ACCEPT, prepare, warmUp, closeReader } from '../../features/forms/prepare'
-import { OwnFormError, readOwnForm, type OwnForm } from '../../features/guest/demoForms'
+import { OwnFormError, placeOwnForm, readOwnForm, type OwnForm } from '../../features/guest/demoForms'
 
 // "Upload your own form", in "Try the demo".
 //
@@ -56,9 +56,11 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
         return setError(ready.error)
       }
       setBusy((b) => (b ? { ...b, step: 1 } : b))
+      // The boxes are found in the browser while the form is read; each answer is then put in its own box.
       void ready.layouts.catch(() => undefined)
       setBusy((b) => (b ? { ...b, step: 2 } : b))
-      const own = await readOwnForm(ready.files)
+      const read = await readOwnForm(ready.files)
+      const own = await placeOwnForm(read, ready.layouts)
       setBusy((b) => (b ? { ...b, step: 3 } : b))
       // Keep the exact pages in the same-tab handover before we leave the kiosk. The server's
       // temporary upload cache may not be shared between serverless invocations.
