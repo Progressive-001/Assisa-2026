@@ -24,7 +24,7 @@
   box-shadow: inset 0 0 0 1px var(--color-graphite);
   transform-origin: left center;
   transform: translate(calc(var(--d, 0) * var(--deck-shift) * 100% + var(--lift, 0px)), calc(var(--d, 0) * var(--deck-drop))) scale(calc(1 - var(--d, 0) * var(--deck-shrink)));
-  transition: transform 520ms var(--deck-ease), opacity 520ms var(--deck-ease), filter 520ms var(--deck-ease);
+  transition: transform 520ms var(--deck-ease), opacity 520ms var(--deck-ease);
 }
 .deck-card > * {
   transition: opacity 360ms ease;
@@ -36,13 +36,20 @@
 .deck-card:not([data-depth="0"]) {
   cursor: pointer;
 }
+.deck-card {
+  --deck-dim-k: 1;
+  isolation: isolate;
+}
+/* The cards behind the front one recede through their surface and edge: this layer sits behind the
+   words, so the words are never dimmed and stay readable in both themes. */
 .deck-card::after {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent 30%, var(--color-void) 100%), linear-gradient(180deg, transparent 55%, rgb(var(--page-rgb) / 0.7) 100%);
+  background: rgb(var(--shade) / calc(var(--deck-dim, 0) * var(--deck-dim-k))), linear-gradient(90deg, transparent 30%, var(--color-void) 100%), linear-gradient(180deg, transparent 55%, rgb(var(--page-rgb) / 0.7) 100%);
   opacity: 0;
   transition: opacity 520ms var(--deck-ease);
 }
@@ -50,28 +57,16 @@
   opacity: 1;
 }
 .deck-card[data-depth="1"] {
-  filter: brightness(0.8);
-}
-.deck-card[data-depth="1"] > * {
-  opacity: 0.55;
+  --deck-dim: 0.2;
 }
 .deck-card[data-depth="2"] {
-  filter: brightness(0.6);
-}
-.deck-card[data-depth="2"] > * {
-  opacity: 0.35;
+  --deck-dim: 0.4;
 }
 .deck-card[data-depth="3"] {
-  filter: brightness(0.5);
-}
-.deck-card[data-depth="3"] > * {
-  opacity: 0.25;
+  --deck-dim: 0.5;
 }
 .deck-card[data-depth="4"] {
-  filter: brightness(0.42);
-}
-.deck-card[data-depth="4"] > * {
-  opacity: 0.18;
+  --deck-dim: 0.58;
 }
 .deck-card[data-depth="hidden"] {
   opacity: 0;
@@ -79,7 +74,7 @@
 }
 .deck-card:not([data-depth="0"]):hover {
   --lift: 10px;
-  filter: brightness(1);
+  --deck-dim: 0;
 }
 .deck-card[role="button"]:focus-visible {
   border-radius: 14px;
@@ -91,6 +86,7 @@
   z-index: 10;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 18px 2px 0;
 }
@@ -154,9 +150,7 @@
   margin-left: 8px;
   font-size: 13px;
   color: var(--color-fog);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
 }
 .deck-now b {
   font-family: var(--font-mono);
@@ -190,7 +184,7 @@
   align-items: center;
   gap: 9px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent-ink);
@@ -217,10 +211,10 @@
   max-width: 52ch;
 }
 .deck-premium .deck-card[data-depth="1"] {
-  filter: brightness(0.9);
+  --deck-dim: 0.1;
 }
-.deck-premium .deck-card[data-depth="1"] > * {
-  opacity: 0.6;
+.deck-premium .deck-card:not([data-depth="0"]):hover {
+  --deck-dim: 0;
 }
 .pc-detail {
   margin-top: auto;
@@ -310,7 +304,7 @@
 }
 .pc-never span {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-red);
@@ -375,7 +369,7 @@
   display: flex;
   justify-content: space-between;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-fog);

@@ -123,7 +123,7 @@ export default function FilingScreen() {
               icon: 'steps',
               label: 'Set-up',
               title: 'One request type, one route.',
-              body: 'A single complaint workflow, configured to your rules and fields, filing through Option 1 or 2 — print or staff-mediated — so no integration is needed to start.',
+              body: 'A single complaint workflow, configured to your rules and fields, filing through Option 1 or 2 (print or staff-mediated), so no integration is needed to start.',
               children: (
                 <Points
                   items={[
@@ -143,8 +143,8 @@ export default function FilingScreen() {
               children: (
                 <Points
                   items={[
-                    'BVN and NIN never pass through the AI conversation',
-                    'Raw audio is not kept by default',
+                    'A BVN or NIN is never sent to the AI or the cloud voice',
+                    'The conversation is not kept',
                     'The pilot stops cleanly; your systems are untouched',
                   ]}
                 />

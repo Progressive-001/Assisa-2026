@@ -10,7 +10,7 @@ import { CONTACT_EMAIL } from '../../data/site'
 // (server/understand.ts, server/voiceProxy.ts), the counts (server/demoStats.ts) and the feedback
 // (server/feedbackStore.ts). Change this page when any of those change.
 
-const UPDATED = { iso: '2026-11-25', label: '25 November 2026' }
+const UPDATED = { iso: '2026-12-03', label: '3 December 2026' }
 
 const GLANCE = [
   { key: 'forms', label: 'Forms', title: 'Used only to reply to you', body: 'Emailed to our team. Not saved in a database, and never sold.' },
@@ -22,7 +22,7 @@ const GLANCE = [
 const PROVIDERS = [
   { name: 'Vercel', does: 'Hosts this website and our server', gets: 'Everything you send passes through it' },
   { name: 'Resend', does: 'Emails the forms and feedback to our team', gets: 'What you write in a form or in feedback' },
-  { name: 'OpenAI', does: 'Understands, transcribes and speaks in the demo', gets: 'Your message with private details removed, your spoken answers, Assisa Agent’s lines' },
+  { name: 'OpenAI', does: 'Understands, transcribes and speaks in the demo', gets: 'Your message with private details removed, your spoken answers (only when your device cannot listen itself, and always for Pidgin), Assisa Agent’s lines' },
   { name: 'Google (Gemini)', does: 'A second voice for Assisa Agent in the demo', gets: 'Assisa Agent’s lines' },
   { name: 'Upstash', does: 'Keeps the demo’s counts and feedback', gets: 'Counts, one-way codes, feedback' },
 ]
@@ -88,17 +88,18 @@ const PARTS: Part[] = [
         <dl className="pv-facts">
           <dt>What you type</dt>
           <dd>
-            Assisa Agent first reads your message in your browser and removes BVN, NIN, card numbers, PINs, OTPs and passwords. To understand what you
+            Assisa Agent first reads your message in your browser and removes card numbers, PINs, OTPs and passwords. A BVN or NIN is taken only when the form has that box: it is typed by default, masked, never sent to OpenAI or the cloud voice, and read back as “ending 1234”. To understand what you
             mean, a copy goes to OpenAI with long numbers replaced by “[number]”, and your phone, account number, email, address and reference
             shown only as “given”. Your name and what happened are sent, so Assisa Agent can follow the conversation. These requests ask OpenAI not
             to store them.
           </dd>
           <dt>What you say</dt>
           <dd>
-            If you talk, your browser records each answer until you pause and sends it to OpenAI to be turned into text. This happens before
-            private numbers are removed, so a number you say aloud reaches the speech service: one more reason to use made-up details. We
-            don’t keep the recording. If our speech service isn’t available, your browser’s own speech recognition may be used, which is run
-            by your browser’s maker.
+            If you talk, the demo listens without a tap, and you can interrupt Assisa. When your device can handle it (English), listening
+            happens on your device and your voice does not leave it; only the words of your answer may be sent to be understood. Otherwise
+            your browser records each answer until you pause and sends it to OpenAI to be turned into text, and Nigerian Pidgin always goes
+            this way. This happens before private numbers are removed, so a number you say aloud reaches the speech service: one more reason
+            to use made-up details. We don’t keep the recording. If listening isn’t available, you can type instead.
           </dd>
           <dt>Assisa Agent’s voice</dt>
           <dd>

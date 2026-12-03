@@ -19,7 +19,7 @@
   padding: 5px 10px;
   border-radius: 9999px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-fog);
@@ -96,7 +96,7 @@
   align-items: center;
   gap: 22px;
   padding: 14px 0;
-  color: var(--color-ash);
+  color: var(--color-fog);
   transition: color 300ms ease;
 }
 .sx-list b {
@@ -197,7 +197,7 @@
 }
 .sx-form-k {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #5b5f66;

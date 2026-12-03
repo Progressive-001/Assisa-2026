@@ -66,7 +66,7 @@ export const SITE_PAGES: SitePage[] = [
     screen: 'conversation',
     title: 'The conversation · Assisa Agent',
     description:
-      'A customer talks. A form gets filled. How Assisa Agent turns what someone says in their own words into the institution’s own form — one question at a time, read back before it counts, with the source of every value kept.',
+      'A customer talks. A form gets filled. How Assisa Agent turns what someone says in their own words into the institution’s own form. One question at a time, read back before it counts, and staff can see who gave each value.',
   },
   {
     path: '/products/assisa-agent/filing',

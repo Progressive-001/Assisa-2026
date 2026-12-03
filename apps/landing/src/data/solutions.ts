@@ -42,7 +42,7 @@ export const SOLUTIONS: Solution[] = [
     ],
     yours: [
       'Your core banking and complaint systems',
-      'KYC and identity checks: BVN and NIN go only through your approved secure process',
+      'KYC and identity checks, done in your approved process. A BVN or NIN is taken only where your form has that box',
       'Decisions on validity, refunds and account changes',
       'Reference numbers, issued only by your system',
     ],

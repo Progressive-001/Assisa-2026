@@ -39,23 +39,23 @@ const SENSITIVE: Feature[] = [
   {
     key: 'secrets',
     icon: 'shield',
-    label: 'Never requested',
-    title: 'PINs, passwords and OTPs',
-    body: 'If a customer starts to share one, it is removed from the text before Assisa Agent reads it, and the customer is gently warned.',
+    label: 'Always refused',
+    title: 'PINs, OTPs, passwords and card codes',
+    body: 'Assisa Agent never asks for one. If a customer starts to share one, it is removed from the text before Assisa Agent reads it, and the customer is gently warned.',
   },
   {
     key: 'identity',
     icon: 'check',
-    label: 'A separate route',
+    label: 'Only where the form asks',
     title: 'BVN, NIN and identity checks',
-    body: 'Assisa Agent never asks for identity numbers and removes them from the text if they are shared. Identity checks happen in your own approved process, with your staff.',
+    body: 'Taken only when the bank’s own form has that box. It is typed by default, masked, never sent to the AI or the cloud voice, and read back as “ending 1234”. The customer can give it to staff instead. Identity checks happen in your own approved process, with your staff.',
   },
   {
     key: 'audio',
     icon: 'wave',
-    label: 'Your approval first',
-    title: 'Voice recordings',
-    body: 'Speech is sent to a speech-to-text provider before the text is redacted. Voice is switched on only after you approve that provider, its data flow and retention. Until then, customers use text, touch or staff help.',
+    label: 'Listening',
+    title: 'Voice and recordings',
+    body: 'On a bank’s signed-in kiosk (Bank Privacy Mode), listening happens on the tablet itself, and no audio or customer words leave it. On the public demo, listening happens on the visitor’s device when it can handle it (English). Otherwise the voice is sent to OpenAI to be understood, and Pidgin uses the cloud. Recordings are not kept.',
   },
 ]
 
@@ -66,7 +66,7 @@ const PROCESSORS: Feature[] = [
     icon: 'wave',
     label: 'Speech to text',
     title: 'OpenAI',
-    body: 'Spoken answers are sent to OpenAI to be turned into text, before redaction. Requests ask OpenAI not to store them; OpenAI may keep API data for up to 30 days to check for abuse.',
+    body: 'On the public demo, listening happens on the visitor’s device when it can handle it (English). Otherwise spoken answers are sent to OpenAI to be turned into text, before redaction. Requests ask OpenAI not to store them; OpenAI may keep API data for up to 30 days to check for abuse.',
   },
   {
     key: 'understanding',
@@ -86,23 +86,23 @@ const PROCESSORS: Feature[] = [
     key: 'approval',
     icon: 'flag',
     label: 'Your approval gate',
-    title: 'Voice stays off until you approve',
-    body: 'In a pilot, voice is switched on only after your security team approves this list. If they say no, the pilot still runs on text, touch and staff help.',
+    title: 'Cloud voice stays off until you approve',
+    body: 'In a pilot, cloud voice is switched on only after your security team approves this list. If they say no, the pilot still runs on text, touch and staff help, and Bank Privacy Mode keeps listening on the tablet.',
   },
 ]
 
 const AUDIT = [
   ['09:41', 'Session started'],
   ['09:42', 'Approved notice shown; customer choice recorded'],
-  ['09:43', 'Customer statement captured'],
-  ['09:44', 'Complaint fields extracted'],
+  ['09:43', 'Customer’s answers filled into the form'],
+  ['09:44', 'Complaint boxes completed'],
   ['09:45', 'Staff corrected date'],
   ['09:46', 'Customer confirmed critical fields'],
   ['09:47', 'Institution acknowledged submission'],
   ['09:47', 'Institution reference received'],
 ]
 
-const SOURCES = ['Customer-provided', 'Transcribed', 'Understood by Assisa Agent', 'Staff-entered', 'System-generated', 'Verification result']
+const SOURCES = ['Given by the customer', 'Entered by staff', 'Corrected by the customer', 'Confirmed, with the time']
 
 const CONTROLS = [
   'Encryption in transit (TLS) and at rest',
@@ -137,18 +137,18 @@ export default function SecurityScreen() {
         <Compare left={AI_MAY} right={AI_NEVER} />
       </PageSection>
 
-      <PageSection kicker="Sensitive data" title="Sensitive data has hard boundaries." lede="Built into how data moves, not left to an instruction to Assisa Agent. One thing to know: spoken audio reaches the speech provider before redaction.">
+      <PageSection kicker="Sensitive data" title="Sensitive data has hard boundaries." lede="Built into how data moves, not left to an instruction to Assisa Agent. One thing to know: on the public demo, spoken audio can reach the speech provider before private numbers are removed. In Bank Privacy Mode it never leaves the tablet.">
         <Features columns={3} items={SENSITIVE} />
       </PageSection>
 
-      <PageSection kicker="Sub-processors" title="Who processes what." lede="A short list, named in full. In a pilot, you approve it before voice goes live.">
+      <PageSection kicker="Sub-processors" title="Who processes what." lede="A short list, named in full. In a pilot, you approve it before cloud voice goes live.">
         <Features columns={2} items={PROCESSORS} />
         <p className="fine-print">
           What each service receives from this website and the demo is set out in the <Link to="/privacy">privacy notice</Link>.
         </p>
       </PageSection>
 
-      <PageSection kicker="Audit trail" title="Every step leaves a trace." lede="Each step records who did what and when, and every field keeps its source, without copying sensitive values into the log. In the prototype the trail lives in the app; for a pilot it is stored durably in your approved system.">
+      <PageSection kicker="Audit trail" title="Every step leaves a trace." lede="Each step records who did what and when, and staff can see who gave each value, without copying sensitive values into the log. In the prototype the trail lives in the app; for a pilot it is stored durably in your approved system.">
         <div className="audit2 rv">
           <div className="audit-log" aria-label="Example audit trail (synthetic)">
             <div className="audit-log-top"><span>Request · audit trail</span><em>Synthetic example</em></div>
@@ -159,7 +159,7 @@ export default function SecurityScreen() {
             </ol>
           </div>
           <div className="audit-src">
-            <span className="ps-kicker">Every field keeps its source</span>
+            <span className="ps-kicker">What staff can see</span>
             <ul aria-label="Field sources">
               {SOURCES.map((source, index) => <li key={source} style={{ ['--i' as string]: index }}>{source}</li>)}
             </ul>
