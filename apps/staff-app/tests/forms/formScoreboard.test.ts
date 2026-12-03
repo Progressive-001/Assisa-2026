@@ -5,10 +5,11 @@ import { describe, expect, it } from 'vitest'
 import { area, iou, overlap, tidy } from '../../scripts/form-test/geometry.ts'
 import { charged, chargeFor, DEFAULT_BUDGET, emptyLedger, mayRead, mayStart, UNKNOWN_COST, WORST_CASE_READING, type Start } from '../../scripts/form-test/budget.ts'
 import { draftPage } from '../../scripts/form-test/draft.ts'
-import { inReadingOrder, kindOfField, longestRising, match, placedBoxes, readingBoxes, row, scoreBoxes, total, type KeyBox, type ReadBox } from '../../scripts/form-test/score.ts'
+import { capsOf, inReadingOrder, kindOfField, labelMatch, longestRising, match, neverFill, placedBoxes, readingBoxes, row, scoreBoxes, tableCells, total, totalCaps, type KeyBox, type ReadBox } from '../../scripts/form-test/score.ts'
+import { pagesFrom, replace } from '../../scripts/form-test/replace.ts'
 
 const key = (id: string, x: number, y: number, w = 0.2, h = 0.03, kind: KeyBox['kind'] = 'text', page = 1): KeyBox => ({ id, page, box: { x, y, w, h }, kind, label: id })
-const read = (x: number, y: number, w = 0.2, h = 0.03, kind: ReadBox['kind'] = 'text', page = 1): ReadBox => ({ page, box: { x, y, w, h }, kind, label: '' })
+const read = (x: number, y: number, w = 0.2, h = 0.03, kind: ReadBox['kind'] = 'text', page = 1, label = ''): ReadBox => ({ page, box: { x, y, w, h }, kind, label })
 
 describe('overlap of boxes (IoU)', () => {
   it('is 1 for the same box and 0 for boxes apart or only touching', () => {
@@ -71,7 +72,7 @@ describe('scoring', () => {
     const reads = keys.map((k) => ({ page: k.page, box: k.box, kind: k.kind, label: '' }) as ReadBox)
     const s = scoreBoxes(keys, reads)
     expect([s.found, s.placed, s.kindRight, s.orderRight, s.extras]).toEqual([4, 4, 4, 4, 0])
-    expect(s.rates).toEqual({ found: 1, placed: 1, kind: 1, order: 1 })
+    expect(s.rates).toEqual({ found: 1, placed: 1, wrongBox: 0, kind: 1, order: 1 })
   })
   it('says what was wrong: a missed box, a wrong kind, a wrong order, an invented box', () => {
     const reads = [
@@ -91,7 +92,7 @@ describe('scoring', () => {
     const s = scoreBoxes([], [read(0.1, 0.1), read(0.2, 0.2)])
     expect(s.keyCount).toBe(0)
     expect(s.found).toBe(0)
-    expect(s.rates).toEqual({ found: null, placed: null, kind: null, order: null })
+    expect(s.rates).toEqual({ found: null, placed: null, wrongBox: null, kind: null, order: null })
     expect(row('01-scan', s)).toContain('no key yet')
     expect(() => scoreBoxes([], [])).not.toThrow()
   })
@@ -107,6 +108,155 @@ describe('scoring', () => {
   it('puts a draft key in reading order: page, then top to bottom, then left to right', () => {
     const sorted = inReadingOrder([key('c', 0.5, 0.2), key('b', 0.1, 0.2), key('a', 0.1, 0.1), key('z', 0.1, 0.05, 0.2, 0.03, 'text', 2)])
     expect(sorted.map((k) => k.id)).toEqual(['a', 'b', 'c', 'z'])
+  })
+})
+
+describe('the label has to match too', () => {
+  it('matches the same words loosely, and not different ones', () => {
+    expect(labelMatch('Date of birth', '3. Date of Birth:')).toBe(true)
+    expect(labelMatch('Account name (surname, middle name, first name)', 'Account name')).toBe(true)
+    expect(labelMatch('Residential addresses', 'residential address')).toBe(true)
+    expect(labelMatch('Surname', 'First name')).toBe(false)
+    expect(labelMatch('Phone number', 'Date of birth')).toBe(false)
+  })
+  it('says no when the numbers differ, and yes when either label is empty', () => {
+    expect(labelMatch('Child 1: school fees', 'Child 2: school fees')).toBe(false)
+    expect(labelMatch('Child 2: school fees', 'Child 2 school fees')).toBe(true)
+    expect(labelMatch('Surname', '')).toBe(true)
+    expect(labelMatch('', 'Surname')).toBe(true)
+  })
+  it('judges a tick box by its option, not its question', () => {
+    expect(labelMatch('Gender: Male', 'Sex: Male', true)).toBe(true)
+    expect(labelMatch('Gender: Male', 'Gender: Female', true)).toBe(false)
+    // A short option like Yes or No needs the question to agree too.
+    expect(labelMatch('Smoker: Yes', 'Smoker: Yes', true)).toBe(true)
+    expect(labelMatch('Smoker: Yes', 'Drinker: Yes', true)).toBe(false)
+  })
+  it('counts a box in the right place with the wrong label as a wrong box, not as placed', () => {
+    const keys = [{ ...key('a', 0.1, 0.1), label: 'Surname' }]
+    const wrong = scoreBoxes(keys, [read(0.1, 0.1, 0.2, 0.03, 'text', 1, 'Phone number')])
+    expect([wrong.found, wrong.placed, wrong.wrongBox]).toEqual([1, 0, 1])
+    const right = scoreBoxes(keys, [read(0.1, 0.1, 0.2, 0.03, 'text', 1, 'Surname')])
+    expect([right.found, right.placed, right.wrongBox]).toEqual([1, 1, 0])
+  })
+  it('lets the right label take a box when two boxes overlap the same key box', () => {
+    const keys = [{ ...key('a', 0.1, 0.1), label: 'Surname' }]
+    const reads = [read(0.1, 0.1, 0.2, 0.03, 'text', 1, 'Phone number'), read(0.105, 0.1, 0.2, 0.03, 'text', 1, 'Surname')]
+    const s = scoreBoxes(keys, reads)
+    expect([s.placed, s.wrongBox, s.extras]).toEqual([1, 0, 1])
+  })
+})
+
+describe('boxes Assisa never fills', () => {
+  const keys = [
+    { ...key('name', 0.1, 0.1), label: 'Surname' },
+    { ...key('sign', 0.1, 0.3, 0.3, 0.05, 'signature'), label: 'Customer signature' },
+    { ...key('bank', 0.1, 0.5, 0.3, 0.05, 'office'), label: 'For official use' },
+    { ...key('bvn', 0.1, 0.7, 0.3, 0.03, 'cells'), label: 'Bank Verification Number (BVN)' },
+  ]
+  it('knows them by kind and by a BVN or NIN label', () => {
+    expect(keys.map(neverFill)).toEqual([false, true, true, true])
+    expect(neverFill({ kind: 'text', label: 'National Identification Number (NIN)' })).toBe(true)
+    expect(neverFill({ kind: 'text', label: 'ID type: National ID' })).toBe(false)
+    expect(neverFill({ kind: 'photo', label: 'Passport photograph' })).toBe(true)
+  })
+  it('does not count them as misses when the reading leaves them out', () => {
+    const s = scoreBoxes(keys, [read(0.1, 0.1, 0.2, 0.03, 'text', 1, 'Surname')])
+    expect(s.keyCount).toBe(4)
+    expect(s.fieldKeys).toBe(1)
+    expect(s.rates.found).toBe(1)
+    expect(s.never).toEqual({ keys: 3, asked: 0 })
+  })
+  it('says when the reading wrongly asks for one, but not when it only marks it as left alone', () => {
+    const asked = scoreBoxes(keys, [read(0.1, 0.3, 0.3, 0.05, 'text', 1, 'Sign here'), read(0.1, 0.7, 0.3, 0.03, 'number', 1, 'BVN'), read(0.1, 0.5, 0.3, 0.05, 'text', 1, 'Notes')])
+    expect(asked.never.asked).toBe(3)
+    expect(asked.extras).toBe(0)
+    const left = scoreBoxes(keys, [{ ...read(0.1, 0.3, 0.3, 0.05, 'signature', 1, 'Signature'), byRule: true }, { ...read(0.1, 0.7, 0.3, 0.03, 'number', 1, 'BVN'), byRule: true }])
+    expect(left.never.asked).toBe(0)
+  })
+  it('raw boxes: a signature, a photo, the bank’s space or a secret field counts as left alone', () => {
+    const raw = { sections: [{ fields: [
+      { label: 'Signature', kind: 'signature', who_fills: 'customer', sensitive: 'signature', page: 1, box: { x: 0.1, y: 0.3, w: 0.3, h: 0.05 } },
+      { label: 'BVN', kind: 'number', who_fills: 'customer', sensitive: 'national_id', page: 1, box: { x: 0.1, y: 0.7, w: 0.3, h: 0.03 } },
+      { label: 'Surname', kind: 'name', who_fills: 'customer', sensitive: 'none', page: 1, box: { x: 0.1, y: 0.1, w: 0.2, h: 0.03 } },
+    ] }] }
+    expect(readingBoxes(raw).map((b) => b.byRule)).toEqual([true, true, false])
+  })
+})
+
+describe('table cells', () => {
+  const labelled = (label: string, y: number, extra: Partial<KeyBox> = {}): KeyBox => ({ ...key(label, 0.1, y), label, ...extra })
+  it('finds the same label with only a number changing, at least twice', () => {
+    const keys = [labelled('Child 1: school fees', 0.1), labelled('Child 2: school fees', 0.2), labelled('Surname', 0.3), labelled('Vehicle 1: model', 0.4)]
+    expect(tableCells(keys)).toEqual([true, true, false, false])
+  })
+  it('does not take the form’s own question numbers for a table', () => {
+    expect(tableCells([labelled('1 Hobbies', 0.1), labelled('2 Hobbies', 0.2)])).toEqual([false, false])
+  })
+  it('takes a box marked table: true by hand', () => {
+    expect(tableCells([labelled('Surname', 0.1, { table: true }), labelled('Phone', 0.2)])).toEqual([true, false])
+  })
+  it('reports them in their own column, apart from the other boxes', () => {
+    const keys = [labelled('Surname', 0.1), labelled('Child 1: name', 0.2), labelled('Child 2: name', 0.3)]
+    const s = scoreBoxes(keys, [read(0.1, 0.1, 0.2, 0.03, 'text', 1, 'Surname'), read(0.1, 0.2, 0.2, 0.03, 'text', 1, 'Child 1 name')])
+    expect([s.fieldKeys, s.found, s.placed]).toEqual([1, 1, 1])
+    expect(s.table).toEqual({ keys: 2, found: 1, placed: 1, wrongBox: 0 })
+    expect(s.extras).toBe(0)
+  })
+})
+
+describe('the caps', () => {
+  const made = (n: number, left: string[]) => ({ ok: true, form: { fields: [{ key: 'customerName', label: 'Full name', question: 'May I have your full name, please?' }, ...Array.from({ length: n }, (_, i) => ({ key: `k${i}`, label: `L${i}` }))] }, left: left.map((why) => ({ why })) })
+  it('counts what the reading had before the 40-box and 30-question limits, and what each cut', () => {
+    const c = capsOf(made(30, ['The form has more than 40 boxes: this one was left out.', 'The form has more than 40 boxes: this one was left out.', 'Assisa asks at most 30 questions: this one was left for the staff member.', 'Signed by hand on the printed form.']))
+    expect(c).toEqual({ before: 33, cutBoxes: 2, cutAsked: 1 })
+  })
+  it('has nothing for a reading that failed, and adds up over forms', () => {
+    expect(capsOf({ ok: false, problems: ['x'] })).toBeUndefined()
+    expect(capsOf(null)).toBeUndefined()
+    expect(totalCaps([{ before: 5, cutBoxes: 1, cutAsked: 0 }, undefined, { before: 3, cutBoxes: 0, cutAsked: 2 }])).toEqual({ before: 8, cutBoxes: 1, cutAsked: 2 })
+  })
+  it('prints them in the row', () => {
+    const s = scoreBoxes([key('a', 0.1, 0.1)], [read(0.1, 0.1)])
+    expect(row('x', s, { before: 45, cutBoxes: 3, cutAsked: 2 })).toContain('cut 3 (40) + 2 (30)')
+  })
+})
+
+describe('re-placing a saved reading with the current code', () => {
+  // A tiny page: the word "Employer" and a line after it. The reader's own guess for its box is far off.
+  const layout = (lineY: number) => ({ words: [{ text: 'Employer', box: { x: 0.1, y: 0.1, w: 0.1, h: 0.02 } }], spots: [{ kind: 'line', box: { x: 0.25, y: lineY, w: 0.4, h: 0.02 } }] })
+  const raw = {
+    form_name: 'Tiny form',
+    readable: true,
+    sections: [{ title: 'Details', fields: [{ label: 'Employer', printed_text: 'Employer', kind: 'text', who_fills: 'customer', sensitive: 'none', required: true, options: [], question: 'Where do you work?', simpler: 'Where do you work?', page: 1, box: { x: 0.6, y: 0.8, w: 0.2, h: 0.03 }, option_boxes: [] }] }],
+  }
+  const file = (lineY: number) => ({ w: 800, h: 1000, bytes: 1000, layout: layout(lineY) })
+  const employer = (r: ReturnType<typeof replace>) => (r.ok ? r.form.fields.find((f) => f.label === 'Employer') : undefined)
+
+  it('puts each box on its printed spot from the saved reading and the prepared layout', () => {
+    const r = replace(raw, 'tiny', [file(0.1)])
+    expect(r.ok).toBe(true)
+    const box = employer(r)?.place?.box
+    expect(box).toBeDefined()
+    expect(Math.abs(box!.x - 0.25)).toBeLessThan(0.02)
+    expect(Math.abs(box!.y - 0.1)).toBeLessThan(0.03)
+  })
+  it('moves the box when the layout changes, with no new reading, and the score follows', () => {
+    const keyAt = (y: number): KeyBox => ({ id: 'k', page: 1, box: { x: 0.25, y, w: 0.4, h: 0.02 }, kind: 'text', label: 'Employer' })
+    const top = placedBoxes({ form: (replace(raw, 'tiny', [file(0.1)]) as { form: unknown }).form })
+    const lower = placedBoxes({ form: (replace(raw, 'tiny', [file(0.14)]) as { form: unknown }).form })
+    expect(scoreBoxes([keyAt(0.1)], top).placed).toBe(1)
+    expect(scoreBoxes([keyAt(0.1)], lower).placed).toBe(0)
+  })
+  it('gives no place when there are no prepared pages (a Word file, or a page too big to keep)', () => {
+    expect(pagesFrom([])).toEqual([])
+    expect(pagesFrom([{ w: 800, h: 1000, bytes: 99_999_999, layout: layout(0.1) }])).toEqual([])
+    expect(pagesFrom([{ bytes: 10 }])).toEqual([])
+    const r = replace(raw, 'tiny', [])
+    expect(placedBoxes({ form: r.ok ? r.form : undefined })).toEqual([])
+  })
+  it('never calls the reader: the same raw reading and pages always give the same form', () => {
+    expect(JSON.stringify(replace(raw, 'tiny', [file(0.1)]))).toBe(JSON.stringify(replace(raw, 'tiny', [file(0.1)])))
   })
 })
 

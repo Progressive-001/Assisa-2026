@@ -1,25 +1,31 @@
 // Step 4, score: compare saved readings with their answer keys. Free: it only reads files already
 // saved, and never calls the reader.
 //
-//   node scripts/form-test/score.mjs [11 13 ...] [--mock] [--source raw|placed] [--file <reading.json>]
+//   node scripts/form-test/score.mjs [11 13 ...] [--mock] [--source raw|placed|replaced] [--file <reading.json>]
 //
 // For each form it takes its newest saved reading (a practice reading only with --mock) and the key in
-// keys/<form>.json. --source raw (default) scores the boxes the reader drew; --source placed scores the
-// boxes as Assisa puts them on the page's own lines and squares, the way a customer would see them.
+// keys/<form>.json.
+//   --source raw (default)  the boxes the reader drew
+//   --source placed         the boxes as Assisa put them on the page when the reading was made
+//   --source replaced       the boxes as Assisa's code puts them today: the saved `raw` reading is run
+//                           through the app's current normalise and placement code, in memory, with the
+//                           freshly prepared layouts (prepared/<form>/). Use it to score a placement
+//                           change without a new paid reading.
 // A key that says "checked": false is a draft: the numbers are only as good as the key.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { chooseForms, KEYS, loadApp, options, READINGS } from './app.mjs'
+import { chooseForms, KEYS, loadApp, options, PREPARED, READINGS } from './app.mjs'
 
 const { flags, rest } = options(process.argv.slice(2), ['source', 'file'])
 const source = flags.source ?? 'raw'
-if (!['raw', 'placed'].includes(source)) {
-  console.error('--source must be raw or placed')
+if (!['raw', 'placed', 'replaced'].includes(source)) {
+  console.error('--source must be raw, placed or replaced')
   process.exit(1)
 }
 const app = await loadApp()
-const { readingBoxes, placedBoxes, scoreBoxes, total, row } = await app.load('/scripts/form-test/score.ts')
+const { readingBoxes, placedBoxes, scoreBoxes, total, totalCaps, capsOf, row } = await app.load('/scripts/form-test/score.ts')
+const { replace } = await app.load('/scripts/form-test/replace.ts')
 
 /** The newest saved reading of a form: a real one, or with --mock a practice one. */
 function newest(form) {
@@ -31,9 +37,22 @@ function newest(form) {
   return files.length ? join(dir, files[files.length - 1]) : undefined
 }
 
+/** The prepared pages of a form (size, bytes, layout), as prepare.mjs saved them. */
+function preparedPages(form) {
+  const dir = join(PREPARED, form)
+  const manifestPath = join(dir, 'manifest.json')
+  if (!existsSync(manifestPath)) return undefined
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  if (!manifest.ok) return undefined
+  return manifest.files.map((f) => ({ w: f.w, h: f.h, bytes: f.bytes, layout: f.layout && existsSync(join(dir, f.layout)) ? JSON.parse(readFileSync(join(dir, f.layout), 'utf8')) : undefined }))
+}
+
 const forms = chooseForms(rest)
 const scores = []
-console.log(`Scoring ${source} boxes${flags.mock ? ' (practice readings)' : ''}. found / placed are of the key's boxes; kind / order are of the found ones.\n`)
+const caps = []
+console.log(`Scoring ${source} boxes${flags.mock ? ' (practice readings)' : ''}.`)
+console.log('found / placed / wrong box are of the key boxes Assisa fills (not never-fill boxes, not table cells); placed needs overlap 0.5 and a matching label;')
+console.log('wrong box = overlap 0.5 but another label; kind / order are of the found ones; table cells and never-fill boxes are scored apart.\n')
 for (const form of forms) {
   const name = form.slice(0, 34)
   const keyPath = join(KEYS, `${form}.json`)
@@ -48,14 +67,28 @@ for (const form of forms) {
     console.log(`${name.padEnd(34)} the reading failed (${saved.error ?? 'no detail'})`)
     continue
   }
-  const reads = source === 'raw' ? readingBoxes(saved.raw) : placedBoxes(saved.reading)
+  let reads
+  let made = saved.reading
+  if (source === 'raw') reads = readingBoxes(saved.raw)
+  else if (source === 'placed') reads = placedBoxes(saved.reading)
+  else {
+    const pages = preparedPages(form)
+    if (!pages) {
+      console.log(`${name.padEnd(34)} not prepared yet (run prepare first)`)
+      continue
+    }
+    made = replace(saved.raw, form, pages)
+    reads = placedBoxes({ form: made.ok ? made.form : undefined })
+  }
   const score = scoreBoxes(key.boxes ?? [], reads)
+  const cap = capsOf(made)
   scores.push(score)
-  console.log(row(name, score) + (key.boxes?.length && !key.checked ? '  (draft key)' : ''))
+  caps.push(cap)
+  console.log(row(name, score, cap) + (key.boxes?.length && !key.checked ? '  (draft key)' : ''))
 }
 
 if (scores.some((s) => s.keyCount)) {
-  console.log('-'.repeat(120))
-  console.log(row('TOTAL (forms with a key)', total(scores)))
+  console.log('-'.repeat(200))
+  console.log(row('TOTAL (forms with a key)', total(scores), totalCaps(caps)))
 }
 await app.close()
