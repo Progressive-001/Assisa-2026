@@ -100,7 +100,8 @@ for (const form of chosen) {
   }
   writeFileSync(join(ensure(join(READINGS, form)), `${stamp()}${mock ? '-mock' : ''}.json`), JSON.stringify(saved, null, 1))
   // A reading that failed can still have cost something: it is counted all the same.
-  if (!mock && result.usage) {
+  // A reading cut off before it says what it used is counted at the flat charge, never as free.
+  if (!mock) {
     ledger = charged(ledger, form, dollars, at)
     writeFileSync(ledgerPath, JSON.stringify(ledger, null, 1))
     runCost += dollars ?? 0
