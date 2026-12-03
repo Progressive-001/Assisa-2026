@@ -173,7 +173,7 @@ function clip(box: Box, page: Page, skip: Box[], lb?: Box): Box | undefined {
 function stopAt(page: Page, line: { y0: number; y1: number }, from: number, skip: Box[]): number {
   let stop = 0.97
   for (const w of wordsIn(page, { x: from, y: line.y0, w: 1 - from, h: line.y1 - line.y0 }, skip)) if (w.box.x >= from - 0.002) stop = Math.min(stop, w.box.x - 0.006)
-  for (const s of page.spots) if (s.kind === 'tick' && s.box.x >= from - 0.002 && cover(s.box.y, bottom(s.box), line.y0, line.y1) > 0) stop = Math.min(stop, s.box.x - 0.008)
+  for (const s of page.spots) if (s.kind === 'tick' && s.box.x >= from - 0.002 && cover(s.box.y, bottom(s.box), line.y0, line.y1) >= Math.min(s.box.h, line.y1 - line.y0) * 0.4) stop = Math.min(stop, s.box.x - 0.008)
   return stop
 }
 
@@ -437,7 +437,9 @@ export function anchorByLabel(found: Found[], pages: { layout?: Layout; ratio: n
         continue
       }
       // The kth box with this label takes the kth printed one; a box with no printed one left has none.
-      const hit = e.hits[twins.length > 1 ? e.k : 0]
+      // A label printed in several places with one box: the one nearest the reader's guess (only to choose which label).
+      const near = (h: Hit) => (e.f.box ? Math.hypot(h.box.x + h.box.w / 2 - (e.f.box.x + e.f.box.w / 2), (h.box.y - e.f.box.y) * entry.ratio) : 0) + (h.whole ? 0 : 10)
+      const hit = twins.length > 1 ? e.hits[e.k] : [...e.hits].sort((a, b) => near(a) - near(b))[0]
       if (hit && (twins.length === 1 || e.k < e.hits.length)) labels.set(e.f, hit)
     }
 
