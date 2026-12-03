@@ -15,6 +15,10 @@
     "voice:compare": "node scripts/voice-compare.mjs",
     "listen:model": "node scripts/fetch-listening-model.mjs",
     "listen:measure": "node scripts/measure-listening.mjs",
+    "forms:prepare": "node scripts/form-test/prepare.mjs",
+    "forms:keys": "node scripts/form-test/keys.mjs",
+    "forms:read": "node scripts/form-test/read.mjs",
+    "forms:score": "node scripts/form-test/score.mjs",
     "tidy:visitor-codes": "node scripts/tidy-visitor-codes.mjs",
     "build:vercel": "npm run build --workspace=vite-react-ts && tsc -b && vite build && node scripts/vercel-output.mjs"
   },
