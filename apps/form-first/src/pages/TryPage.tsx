@@ -133,7 +133,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   // The form whose introduction is over (said, read, or skipped by the customer). Null: not yet.
   const [introDoneFor, setIntroDoneFor] = useState<string | null>(null);
   // The first question was not said aloud because the customer had already tapped the mic: it is on the screen.
-  const [quietQuestionKey, setQuietQuestionKey] = useState<string | null>(null);
+  const [quietLine, setQuietLine] = useState<string | null>(null);
 
   const rootRef = useRef<HTMLElement | null>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -247,6 +247,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     introText !== '' &&
     handedFormSettled &&
     !handoffError &&
+    !uploadError &&
     introDoneFor !== form.id &&
     state.phase === 'asking' &&
     state.stepIndex === 0 &&
@@ -255,9 +256,12 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   // What is said aloud, and by which voice: a line with any of the customer's answers in it stays on the
   // device; the guess check says only its fixed part ("Is that right?") and shows the value in the caption.
   const speech = useMemo(() => speechPlan(state, form, language), [state, form, language]);
-  // The introduction holds no customer words: the cloud voice may say it, as it says the questions.
+  // The introduction holds no customer words: the cloud voice may say it, as it says the questions. In Bank
+  // Privacy Mode the cloud voice says only approved fixed lines, so it is said on the device there.
   const spokenQuestion = introActive ? introText : speech.text;
-  const speakInCloud = introActive ? true : speech.cloud;
+  const speakInCloud = introActive ? !privacyMode : speech.cloud;
+  // Long enough to read it, even when her voice could not be played.
+  const introReadMs = Math.max(4000, introText.length * 45);
   const suggestion = getCurrentSuggestion(state, form, language);
 
   // The box being answered right now, and whether it is a BVN or NIN (typed, masked, never said).
@@ -311,7 +315,11 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     // Turned off: nothing is said, no voice service is asked and the browser's voice is not used.
     if (silent || !voiceOn || !handedFormSettled || !isQuestionPhase || uploadError || !spokenQuestion.trim()) return;
     // The customer reached for the mic during the introduction: the first question is on the screen, not said.
-    if (!introActive && quietQuestionKey === `${form.id}|${state.stepIndex}`) return;
+    // Only that line: anything she says after it (a simpler re-ask, a check, a correction) is said as always.
+    if (!introActive && quietLine !== null) {
+      if (quietLine === `${form.id}|${spokenQuestion}`) return;
+      setQuietLine(null);
+    }
 
     let live = true;
     let failed = false;
@@ -319,7 +327,6 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     // The introduction stays on screen at least long enough to read, even when her voice could not be played
     // (practice mode, a blocked speaker, a failed voice): speech "ending" at once must never skip it.
     const startedAt = Date.now();
-    const readMs = Math.max(4000, introText.length * 45);
     setVoiceError(null);
     setIsSpeaking(true);
     speakAsAssisa(
@@ -329,8 +336,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
         // The introduction is over: the first question comes next (its own effect keeps her speaking, with no gap
         // in which listening could open), once it has been on screen long enough to read.
         if (sayingIntro) {
-          const left = readMs - (Date.now() - startedAt);
-          if (left > 0) window.setTimeout(() => { if (live) setIntroDoneFor(form.id) }, left);
+          const left = introReadMs - (Date.now() - startedAt);
+          if (left > 0) window.setTimeout(() => { if (live) setIntroDoneFor(form.id); }, left);
           else setIntroDoneFor(form.id);
         } else setIsSpeaking(false);
         if (!failed) setVoiceUnavailable(false);
@@ -351,15 +358,16 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       stopSpeaking();
       setIsSpeaking(false);
     };
-  }, [silent, voiceOn, handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, speakInCloud, uploadError, language, introActive, introText, quietQuestionKey]);
+  }, [silent, voiceOn, handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, speakInCloud, uploadError, language, introActive, introReadMs, quietLine]);
 
   // The introduction is only read (her voice is off, or it could not be said): it stays long enough to read, then the
   // first question comes. Never a dead end.
+  // A voice that never ends (a request that hangs) cannot hold it either: it gives way after a generous wait.
   useEffect(() => {
-    if (!introActive || isSpeaking) return;
-    const timer = window.setTimeout(() => setIntroDoneFor(form.id), Math.max(4000, introText.length * 45));
+    if (!introActive) return;
+    const timer = window.setTimeout(() => setIntroDoneFor(form.id), isSpeaking ? introReadMs + 20_000 : introReadMs);
     return () => window.clearTimeout(timer);
-  }, [introActive, isSpeaking, introText, form.id]);
+  }, [introActive, isSpeaking, introReadMs, form.id]);
 
   const progressPercent = useMemo(() => {
     if (state.phase === 'confirmed' || state.phase === 'readback' || state.phase === 'choosing_correction') {
@@ -732,7 +740,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
 
     stopSpeaking();
     setIsSpeaking(false);
-    if (skippingIntro) setQuietQuestionKey(`${form.id}|${state.stepIndex}`);
+    if (skippingIntro) setQuietLine(`${form.id}|${speech.text}`);
     setVoiceError(null);
     setIsListening(true);
     const expect = expectOf(field, step);
@@ -762,7 +770,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       },
       onUnavailable: (reason) => setVoiceError(reason),
     });
-  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, introActive, isListening, language, listenNow, listenAtEnd, autoListen, micRefused, noteActivity, state]);
+  }, [answeringField, expectOf, form, handleSubmitText, handsFreeBusy, hf, introActive, isListening, language, listenNow, listenAtEnd, autoListen, micRefused, noteActivity, state, speech.text]);
 
   const handleReadToMe = useCallback(() => {
     if (isSpeaking) {
@@ -791,10 +799,17 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     setIsSpeaking(true);
     // A read-back contains customer answers, so keep that strictly on the device. Questions use
     // the shared OpenAI voice service, and failures are shown rather than switching voices silently.
-    const containsCustomerAnswers = state.phase === 'readback' || state.phase === 'confirmed' || (!introActive && !speech.cloud);
+    // The introduction stays on the device in Bank Privacy Mode, as it does when said by itself.
+    const containsCustomerAnswers =
+      state.phase === 'readback' || state.phase === 'confirmed' || (introActive ? privacyMode : !speech.cloud);
+    const readingIntro = introActive;
     speakAsAssisa(
       speechText,
-      () => setIsSpeaking(false),
+      () => {
+        setIsSpeaking(false);
+        // Heard in full on request: the first question comes next, with no second wait.
+        if (readingIntro) setIntroDoneFor(form.id);
+      },
       language,
       !containsCustomerAnswers,
       (reason) => {
@@ -804,7 +819,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       // The read-back holds the customer's answers: in Bank Privacy Mode only a voice on this device says it.
       onDeviceRef.current
     );
-  }, [isSpeaking, state, form, language, introActive, introText, speech.cloud, speech.text, voiceOn, onVoiceOnChange, silent, handedFormSettled, uploadError]);
+  }, [isSpeaking, state, form, language, introActive, introText, speech.cloud, speech.text, voiceOn, onVoiceOnChange, silent, handedFormSettled, uploadError, privacyMode]);
 
   // Turn Assisa's voice off or on. Off, what she was saying stops at once; she goes on listening.
   const handleToggleVoice = useCallback(() => {
@@ -903,7 +918,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     setInputValue('');
     // A new customer on this form hears its introduction again.
     setIntroDoneFor(null);
-    setQuietQuestionKey(null);
+    setQuietLine(null);
     howRef.current = { voice: false, text: false };
     answersRef.current = 0;
     resetListening();

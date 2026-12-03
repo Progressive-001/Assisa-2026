@@ -31,7 +31,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const INTRO = {
   en: 'This is the practice form. I will ask about 13 questions; it takes about 3 minutes. Let us start.',
-  pcm: 'Na the practice form be dis. I go ask you like 13 questions; e no pass 3 minutes. Make we start.',
+  pcm: 'Na the practice form be dis. I go ask you like 13 questions; e go take like 3 minutes. Make we start.',
 };
 const WITH_INTRO = { ...PRACTICE_WIRE, intro: INTRO };
 
@@ -151,6 +151,36 @@ describe('the introduction', () => {
     });
     await wait(4000);
     expect(box('dateOfBirth')).toContain('1990');
+  });
+
+  it('after the mic cut it short, what she says next on that question is still said', async () => {
+    open();
+    await wait(100);
+    fireEvent.click(screen.getByTestId('mic-button'));
+    await wait(100);
+    // Not a date: she asks again, out loud.
+    await act(async () => {
+      captures[captures.length - 1].onTranscript('banana');
+      captures[captures.length - 1].onEnd();
+    });
+    await wait(4000);
+    expect(said.length).toBeGreaterThan(1);
+  });
+
+  it('is said on the device in Bank Privacy Mode (the cloud voice there says only approved lines)', async () => {
+    open({ privacyMode: true });
+    await wait(100);
+    expect(said[0].text).toBe(INTRO.en);
+    expect(said[0].cloud).toBe(false);
+  });
+
+  it('gives way to the first question even when her voice never ends', async () => {
+    open();
+    await wait(100);
+    await wait(10_000);
+    expect(caption()).toContain(INTRO.en);
+    await wait(20_000);
+    expect(caption()).toMatch(/date of birth/i);
   });
 
   it('a tap on a box skips it and goes to that box', async () => {

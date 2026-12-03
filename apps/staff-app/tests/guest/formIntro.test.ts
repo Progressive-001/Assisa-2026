@@ -3,6 +3,7 @@
 // that in minutes. A visitor's own form gets a plain introduction by its title.
 import { describe, expect, it } from 'vitest'
 import { COMPLAINT_FORM } from '../../src/data/complaintForm'
+import { questionsIn } from '../../src/features/guest/demoForms'
 import { SAMPLE_FORM, SAMPLE_PAGES, sampleFormWithPidgin } from '../../src/data/sampleForm'
 import { complaintHandover } from '../../src/features/guest/complaintHandover'
 import { formFirstDefinition } from '../../src/features/guest/formFirstForm'
@@ -28,7 +29,7 @@ describe('the complaint form', () => {
       expect(n).toBe(COMPLAINT_FORM.fields.filter((f) => f.route !== 'staff-only').length)
       expect(handed.intro).toEqual({
         en: `This is Sandbox Bank's complaint form. It records what went wrong with your money so the bank can look into it. I'll ask about ${n} short questions; it takes about ${m} minutes. Let's start.`,
-        pcm: `Na Sandbox Bank complaint form be dis. E dey write wetin happen to your money so the bank fit check am. I go ask you like ${n} short questions; e no pass ${m} minutes. Make we start.`,
+        pcm: `Na Sandbox Bank complaint form be dis. E dey write wetin happen to your money so the bank fit check am. I go ask you like ${n} short questions; e go take like ${m} minutes. Make we start.`,
       })
     }
   })
@@ -42,7 +43,7 @@ describe('the account-opening form', () => {
     expect(n).toBeGreaterThan(5)
     expect(handed.intro).toEqual({
       en: `This is Sandbox Bank's account-opening form. It's how you open a new account. I'll ask about ${n} questions: your details, contact, work and next of kin. About ${m} minutes. Let's start.`,
-      pcm: `Na Sandbox Bank form for open account be dis. I go ask you like ${n} questions: your details, how we fit reach you, your work and your next of kin. E no pass ${m} minutes. Make we start.`,
+      pcm: `Na Sandbox Bank form for open account be dis. I go ask you like ${n} questions: your details, how we fit reach you, your work and your next of kin. E go take like ${m} minutes. Make we start.`,
     })
   })
 
@@ -69,7 +70,7 @@ describe("a visitor's own form, of any kind", () => {
     const m = minutesFor(n)
     expect(handed.intro).toEqual({
       en: `This is Lakeside Bank's KYC Update Form. Use it to update your details with the bank. I'll ask about ${n} questions, one at a time; it takes about ${m} minutes. Let's start.`,
-      pcm: `Na Lakeside Bank KYC Update Form be dis. Wetin e dey for: Use it to update your details with the bank. I go ask you like ${n} questions, one by one; e no pass ${m} minutes. Make we start.`,
+      pcm: `Na Lakeside Bank KYC Update Form be dis. Wetin e dey for: Use it to update your details with the bank. I go ask you like ${n} questions, one by one; e go take like ${m} minutes. Make we start.`,
     })
   })
 
@@ -86,6 +87,28 @@ describe("a visitor's own form, of any kind", () => {
   it('leaves out what it is for when the reader could not tell, and whose when no one is printed', () => {
     const intro = formIntro({ id: 'own-3', title: 'The Dollar Transfer Request', institution: null, summary: 'Uploaded form.' }, 1)
     expect(intro.en).toBe("This is the Dollar Transfer Request. I'll ask one question; it takes about 1 minute. Let's start.")
+  })
+
+  it('is tidy whatever the reader found: no long dash, no double full stop, no cut-off word', () => {
+    const intro = formIntro(
+      { id: 'own-4', title: 'Account Update Form.', institution: 'Access Holdings', summary: 'Updates your details \u2014 address and phone' },
+      6
+    )
+    expect(intro.en).toBe("This is Access Holdings' Account Update Form. Updates your details, address and phone. I'll ask about 6 questions, one at a time; it takes about 2 minutes. Let's start.")
+    expect(intro.pcm.startsWith('Na Access Holdings Account Update Form be dis.')).toBe(true)
+    const cut = `Opens a dollar account. ${'Then a long explanation that the reader cut off part'.padEnd(200 - 24, 'x')}`
+    expect(cut.length).toBe(200)
+    expect(formIntro({ id: 'own-5', title: 'Dollar Account', summary: cut }, 6).en).toContain('Dollar Account. Opens a dollar account. I\'ll ask')
+    expect(formIntro({ id: 'own-6', title: 'Dollar Account', summary: 'x'.repeat(200) }, 6).en.startsWith("This is the Dollar Account. I'll ask")).toBe(true)
+  })
+
+  it('names the bank once even when the title spells it differently', () => {
+    expect(formIntro({ id: 'own-7', title: 'FirstBank Account Opening Form', institution: 'First Bank' }, 6).en.startsWith('This is the FirstBank Account Opening Form.')).toBe(true)
+  })
+
+  it('agrees with the picker on how many questions there are', () => {
+    const handed = formFirstDefinition(SAMPLE_FORM, [], undefined, { includeCustomerName: true, nameInParts: true, noSuggestions: true })
+    expect(questionsIn(SAMPLE_FORM)).toBe(handed.steps.length)
   })
 
   it('has words even when the form has no name', () => {
