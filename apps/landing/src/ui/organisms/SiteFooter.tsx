@@ -6,7 +6,8 @@ import BrandLogo from '../molecules/BrandLogo'
 // The same pages as the top menu, in the same groups. Staff sign in is under the brand.
 const COLUMNS = [
   {
-    title: 'Product',
+    // Product, Solutions and Pilot together, in the menu's order (one column, so the footer keeps its three groups).
+    title: 'Explore',
     links: [
       ...PRODUCTS.map((product) => ({ label: product.name, to: product.to })),
       { label: 'How it works', to: `${ASSISA_AGENT.to}#how` },
