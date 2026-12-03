@@ -6,8 +6,7 @@
 
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { build } from 'vite'
-import { LISTENING_POLICY, LISTENING_WORKER } from './listening-policy.mjs'
-import { headerRoutes, inlineScriptHashes } from './security-headers.mjs'
+import { outputRoutes } from './vercel-routes.mjs'
 
 const OUT = '.vercel/output'
 const FN = `${OUT}/functions/api.func`
@@ -65,30 +64,13 @@ writeFileSync(
 // report-only for now. Its two inline scripts are allowed by hash, read from the built index.html.
 // Cross-origin isolation (COOP/COEP, in the same set) lets private listening (Whisper) use every core.
 // The listening model's runtime is in the build (dist/models/ort, server/listeningRuntime.ts).
+// The routes themselves are in scripts/vercel-routes.mjs, where the tests read them.
 writeFileSync(
   `${OUT}/config.json`,
   JSON.stringify(
     {
       version: 3,
-      routes: [
-        ...headerRoutes(inlineScriptHashes(readFileSync('dist/index.html', 'utf8'))),
-        // The on-device listening thread may reach this app and Hugging Face (for the model) only.
-        { src: LISTENING_WORKER, headers: { 'Content-Security-Policy': LISTENING_POLICY }, continue: true },
-        // Her recordings (public/voice): generic lines and pieces, nothing of anyone's, so a tablet may
-        // keep them (a day, then checked again in the background). Their list is checked every time.
-        { src: '^/voice/\\w+\\.(pcm|adpcm)$', headers: { 'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800' }, continue: true },
-        { src: '^/voice/index\\.json$', headers: { 'Cache-Control': 'no-cache' }, continue: true },
-        // The install-as-app manifest, with the type phones expect.
-        { src: '^/manifest\\.webmanifest$', headers: { 'Content-Type': 'application/manifest+json' }, continue: true },
-        { src: '^/api/(.*)$', dest: '/api?__path=$1' },
-        { handle: 'filesystem' },
-        // The form-first app is a second SPA mounted under /form-first. Once real assets have been
-        // served by the filesystem, route its deep links (/form-first/try and /form-first/staff) to
-        // its own index—not the staff app's index.html.
-        { src: '^/form-first(?:/.*)?$', dest: '/form-first/index.html' },
-        // The app's own pages (/try, /requests…) are all index.html.
-        { src: '/(.*)', dest: '/index.html' },
-      ],
+      routes: outputRoutes(readFileSync('dist/index.html', 'utf8')),
     },
     null,
     2,

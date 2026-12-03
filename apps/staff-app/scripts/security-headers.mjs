@@ -15,13 +15,25 @@ export const REPORT_PATH = '/api/csp-report'
  *  WebAssembly core and the English language file from here (tesseract.js 5 defaults, prepare.ts). */
 const TESSERACT_HOST = 'https://cdn.jsdelivr.net'
 
-/** The two inline scripts in index.html (theme before first paint, "browser too old"), as CSP hashes. */
+/** How many inline scripts index.html has: the theme before first paint, and "browser too old". */
+export const INLINE_SCRIPTS = 2
+
+/** The inline scripts in index.html as CSP hashes. Browsers read a script's line endings as LF
+ *  whatever the file has, so a file saved with CRLF (a Windows build) is hashed as LF. */
 export function inlineScriptHashes(html) {
   const hashes = []
   for (const m of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
-    hashes.push(`'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`)
+    const text = m[1].replace(/\r\n?/g, '\n')
+    hashes.push(`'sha256-${createHash('sha256').update(text).digest('base64')}'`)
   }
   return hashes
+}
+
+/** How many inline scripts the page has, counted from its tags (not by the pattern that hashes them). */
+export function countInlineScripts(html) {
+  const tags = html.match(/<script\b/gi)?.length ?? 0
+  const external = html.match(/<script\b[^>]*\bsrc\s*=/gi)?.length ?? 0
+  return tags - external
 }
 
 /**

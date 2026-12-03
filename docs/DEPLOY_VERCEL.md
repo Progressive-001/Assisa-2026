@@ -90,7 +90,7 @@ In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026
 
 ## Security headers on the staff app
 
-`apps/staff-app/scripts/security-headers.mjs` holds them, `scripts/vercel-output.mjs` lays them into the routes, and `tests/server/securityHeaders.test.ts` checks them. On every response:
+`apps/staff-app/scripts/security-headers.mjs` holds them, `scripts/vercel-routes.mjs` lays them into the routes (`scripts/vercel-output.mjs` writes them out), and `tests/server/securityHeaders.test.ts` checks them. On every response:
 
 | Header | Value |
 |---|---|
@@ -122,7 +122,7 @@ The on-device listening thread keeps its own, stricter, enforced policy (`script
 
 ### Reports, and switching to enforced
 
-Reports go to `/api/csp-report` (`server/cspReport.ts`). It keeps nothing: it counts reports by rule and outside host (for example `connect-src https://example.com count=4`) and writes that line to the function log the first time a pair is seen, then each time its count doubles. It never reads or logs the page's address, its text or the code sample a browser may attach. Look for `[csp-report]` in the Vercel function logs.
+Reports go to `/api/csp-report` (`server/cspReport.ts`). It counts reports by rule and outside host, one count per day, in the shared counters (Upstash when connected, memory otherwise), and the counts go after 30 days. It never reads or keeps the page's address, its text or the code sample a browser may attach. One visitor may send 60 reports an hour, and a day keeps at most 100 different rule and host pairs (a line in the function log says when it is reached). The owner reads the counts at `/api/demo/csp-reports?key=STATS_KEY&days=7` (JSON, by day, `days` up to 30).
 
 **Switch from Report-Only to enforced after a week with no reports.** Test the kiosk, `/try`, a form upload, and private listening on a real tablet first. Then change the header name to `Content-Security-Policy` in `headerRoutes` (`scripts/security-headers.mjs`) and update the test. Reports for host `inline` or `eval` mean the app has a script the policy doesn't know about: fix that before enforcing.
 

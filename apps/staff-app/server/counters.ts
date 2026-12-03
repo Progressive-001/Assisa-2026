@@ -20,6 +20,8 @@ export type Counters = {
   addSure(key: string, ttlSeconds: number, by?: number): Promise<number>
   /** As `read`, with the same difference: throws when the shared store can't be reached. */
   readSure(keys: string[]): Promise<number[]>
+  /** The keys that start with `prefix` and have not run out (for a count kept under a name that says what it counts). */
+  keys(prefix: string): Promise<string[]>
   /** Where the counts are kept, for the status endpoint. */
   readonly kind: 'shared' | 'memory'
 }
@@ -49,6 +51,10 @@ export function memoryCounters(now: () => number = Date.now): Counters {
         const seen = counts.get(k)
         return seen && seen.until > t ? seen.n : 0
       })
+    },
+    async keys(prefix) {
+      const t = now()
+      return [...counts].filter(([k, v]) => k.startsWith(prefix) && v.until > t).map(([k]) => k)
     },
   }
   return self
@@ -113,6 +119,32 @@ export function upstashCounters(url: string, token: string, fallback: Counters =
       } catch (e) {
         console.warn(`[limits] shared counters unavailable for reading: ${e instanceof Error ? e.message : String(e)}`)
         return fallback.read(keys)
+      }
+    },
+    async keys(prefix) {
+      try {
+        const found: string[] = []
+        let cursor = '0'
+        // A few hundred keys at most under one prefix: a handful of rounds.
+        for (let round = 0; round < 20; round++) {
+          const response = await fetch(`${url.replace(/\/$/, '')}/pipeline`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify([['SCAN', cursor, 'MATCH', `${prefix}*`, 'COUNT', '500']]),
+            signal: AbortSignal.timeout(4000),
+          })
+          if (!response.ok) throw new Error(`status ${response.status}`)
+          const out = (await response.json()) as { result?: unknown; error?: string }[]
+          const result = out[0]?.result
+          if (!Array.isArray(result) || !Array.isArray(result[1])) throw new Error(out[0]?.error ?? 'no keys')
+          found.push(...result[1].map(String))
+          cursor = String(result[0])
+          if (cursor === '0') break
+        }
+        return [...new Set(found)]
+      } catch (e) {
+        console.warn(`[limits] shared counters unavailable for listing: ${e instanceof Error ? e.message : String(e)}`)
+        return fallback.keys(prefix)
       }
     },
   }
