@@ -8,11 +8,12 @@
 .ps-head {
   margin-bottom: clamp(52px, 5.5vw, 88px);
 }
+/* The heading, with its short line directly under it (owner, 3 Dec 2026: never off to the side). */
 .ps-head.is-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  gap: 22px clamp(32px, 5vw, 96px);
-  align-items: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
 }
 .ps-head.is-center {
   display: flex;

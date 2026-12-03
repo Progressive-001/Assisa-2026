@@ -30,12 +30,12 @@ export function FaqScreen() {
   return (
     <>
       <PageHero
-        crumbs={[{ label: 'Resources' }, { label: 'FAQ' }]}
+        crumbs={[{ label: 'FAQ' }]}
         title={<>Questions institutions <em>ask.</em></>}
         lede="Straight answers on scope, data, identity, languages and what a pilot asks of your team."
         actions={
           <>
-            <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
+            <Link className="btn btn-primary btn-lg" to="/contact">Discuss a pilot <ArrowIcon /></Link>
             <Link className="btn btn-ghost btn-lg" to="/security">Security</Link>
           </>
         }
@@ -95,7 +95,7 @@ export function ContactScreen() {
         lede="Try Assisa Agent on one real workflow before anything is decided. In a 45-minute working session with your sponsor, compliance and operations leads, we map that workflow and agree what the pilot must prove, before it ever meets a real customer."
         aside={
           <div className="contact-card" id="pilot-contact">
-            <div className="pc-label">Request a pilot discussion</div>
+            <div className="pc-label">Discuss a pilot</div>
             <ContactForm />
           </div>
         }

@@ -355,7 +355,7 @@ export default function KioskStage({ first }: { first?: FirstFit }) {
     <div ref={shellRef} className={`kiosk-stage${full.open ? ' is-full' : ''}`} data-fullscreen={full.native ? 'native' : undefined}>
       {selfPlaying && (
         <p className="sr-only">
-          This demo plays by itself: choose English or Pidgin, then watch Assisa fill the transaction complaint and account-opening forms from the beginning. Pause to choose a form yourself.
+          This demo plays by itself: choose English or Pidgin, then watch Assisa Agent fill the transaction complaint and account-opening forms from the beginning. Pause to choose a form yourself.
         </p>
       )}
       {/* Playing by itself, the screen is the script's alone: not focusable, not pressable, not read out. */}

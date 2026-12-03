@@ -2,33 +2,35 @@ import { useState } from 'react'
 import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
 import NavIcon from '../atoms/NavIcon'
-import { SOLUTIONS } from '../../data/solutions'
 import { SECTOR_ICON } from '../atoms/sectorIcons'
+import type { Solution } from '../../data/solutions'
 
 /**
- * Sectors as a large index on the left; pointing at one (or focusing it) shows, on the right, what a
- * customer there might say and what Assisa Agent would fill in. Each name links to its page. Synthetic examples.
+ * The sectors as a large index on the left; pointing at one (or focusing or pressing it) shows, on the
+ * right, what a customer there might say and what Assisa Agent would fill in. Synthetic examples.
+ * The names are buttons, not links: a sector has no page of its own, only this example.
  */
-export default function SectorExplorer() {
+export default function SectorExplorer({ sectors }: { sectors: Solution[] }) {
   const [index, setIndex] = useState(0)
-  const sector = SOLUTIONS[index]
+  const sector = sectors[index]
 
   return (
     <div className="sx">
       <ul className="sx-list">
-        {SOLUTIONS.map((item, i) => (
+        {sectors.map((item, i) => (
           <li key={item.slug}>
-            <Link
-              to={`/solutions/${item.slug}`}
+            <button
+              type="button"
               className={i === index ? 'is-active' : undefined}
+              aria-current={i === index ? 'true' : undefined}
               onMouseEnter={() => setIndex(i)}
               onFocus={() => setIndex(i)}
+              onClick={() => setIndex(i)}
             >
               <span className="sx-ic" aria-hidden="true"><NavIcon name={SECTOR_ICON[item.slug] ?? 'question'} /></span>
               <b>{item.name}</b>
               <span className={`status-badge${item.status === 'Planned' ? ' is-planned' : ''}`}>{item.status}</span>
-              <span className="sx-go" aria-hidden="true"><ArrowIcon /></span>
-            </Link>
+            </button>
           </li>
         ))}
       </ul>
@@ -48,7 +50,7 @@ export default function SectorExplorer() {
               ))}
             </dl>
           </div>
-          <Link className="more-link" to={`/solutions/${sector.slug}`}>Explore {sector.name.toLowerCase()} <ArrowIcon /></Link>
+          <Link className="more-link" to="/contact">Discuss a pilot <ArrowIcon /></Link>
         </div>
       </div>
     </div>

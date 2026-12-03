@@ -1,7 +1,7 @@
 import { Component, Suspense, useEffect, type ReactNode } from 'react'
 import SiteLayout from '../ui/organisms/SiteLayout'
 import PageView from './PageView'
-import { findPage, pagePath } from './pages'
+import { findPage, movedTo, pagePath } from './pages'
 import { correctAddress, openAtAddressPart, usePageTitle, usePathname } from './router'
 import useReveal from '../lib/hooks/useReveal'
 
@@ -71,8 +71,9 @@ export default function App() {
   // A moved address is its new one.
   const path = pagePath(asked)
   useEffect(() => {
-    if (path !== asked) correctAddress(path)
-  }, [path, asked])
+    const moved = movedTo(asked)
+    if (moved) correctAddress(moved)
+  }, [asked])
   useEffect(openAtAddressPart, [])
   // The tab's title, from the same list that writes each page's own HTML (data/pages.ts).
   usePageTitle(findPage(path).page.title)

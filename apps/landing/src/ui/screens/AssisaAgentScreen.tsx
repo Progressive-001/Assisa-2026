@@ -1,6 +1,8 @@
 import ArrowIcon from '../atoms/ArrowIcon'
+import BeingBuilt from '../atoms/BeingBuilt'
 import Link from '../atoms/Link'
-import Features, { Points, type Feature } from '../molecules/Features'
+import Compare, { type CompareSide } from '../molecules/Compare'
+import Features, { type Feature } from '../molecules/Features'
 import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
 import PageSection from '../molecules/PageSection'
@@ -11,33 +13,62 @@ import StepScroller from '../organisms/StepScroller'
 import FlowVisual from '../organisms/visuals/FlowVisual'
 import { TRY_DEMO_URL } from '../../app/config'
 
-const MORE_PARTS: Feature[] = [
+// The one page for the product. It holds what used to be three: the product itself, "The conversation"
+// (kept: who gave each value) and "Filing & tracking" (kept: the before and after, and the routes).
+// Every claim here is something the working demo already does, except what carries the
+// "Being built for the pilot" mark: the manager dashboard, connecting to a bank's own systems, and the security controls.
+
+const PROVENANCE: Feature[] = [
   {
-    key: 'inputs',
-    id: 'inputs',
+    key: 'said',
     icon: 'wave',
-    label: 'Voice, text & touch',
-    title: 'Customers take part their own way.',
-    body: 'The customer chooses to speak, type, tap, or have staff enter it for them, and can switch mid-way without starting again. Declining voice is never penalised.',
-    children: <Points items={['English first', 'More languages only after native-speaker testing', 'Staff help always available']} />,
+    label: 'Given',
+    title: 'The customer gave it.',
   },
   {
-    key: 'dashboard',
-    id: 'dashboard',
-    icon: 'chart',
-    label: 'Manager dashboard',
-    title: 'Managers see what is working, by branch.',
-    body: 'Branch and operations managers follow requests, completion rates, processing time, errors and service demand, so the pilot is measured on evidence, not impressions.',
-    children: <Points items={['Completion and accuracy', 'Average processing time', 'Demand by service and branch']} />,
+    key: 'understood',
+    icon: 'check',
+    label: 'Corrected',
+    title: 'The customer corrected it.',
+  },
+  {
+    key: 'staff',
+    icon: 'console',
+    label: 'Entered',
+    title: 'Staff entered it.',
   },
 ]
+
+const BEFORE: CompareSide = {
+  label: 'The paper form',
+  title: 'Today, at the desk',
+  tone: 'no',
+  items: [
+    'The customer is sent to a queue to find out what the form wanted',
+    'The same details are given twice: once aloud, once on paper',
+    'Illegible handwriting and missing fields come back later',
+    'A misplaced form means starting the whole complaint again',
+    'Nobody can say where the request is, so the customer returns to ask',
+  ],
+}
+
+const AFTER: CompareSide = {
+  label: 'With Assisa Agent',
+  title: 'One conversation, one confirmed form',
+  tone: 'yes',
+  items: [
+    'The form is filled as the customer speaks, at the point of contact',
+    'Missing details are asked for once, in plain language, at the time',
+    'The request goes in through the route your institution approved',
+  ],
+}
 
 const HANDOFFS: SpectrumStop[] = [
   {
     key: 'print',
     tag: 'Option 1 · No integration',
     title: 'Printable form',
-    body: 'Assisa Agent fills your own form, ready to print. The customer signs it by hand and it joins your paper process. It shows as Submitted only once staff record your reference.',
+    body: 'Assisa Agent fills your own form, ready to print. The customer signs it by hand and it joins your paper process.',
   },
   {
     key: 'staff',
@@ -59,23 +90,51 @@ const HANDOFFS: SpectrumStop[] = [
   },
 ]
 
-const FACTS: Feature[] = [
-  { key: 'hw', icon: 'console', title: 'No new hardware', body: 'Runs in the browser on your existing laptops, desktops and tablets.' },
-  { key: 'safe', icon: 'bolt', title: 'Fails safely', body: 'If the network drops, the request is shown as not sent and duplicates are prevented.' },
-  { key: 'secure', icon: 'shield', title: 'Secure by design', body: 'Encrypted, role-based, and separated by organisation and branch.' },
+const AROUND: Feature[] = [
+  {
+    key: 'dashboard',
+    id: 'dashboard',
+    icon: 'chart',
+    label: 'Manager dashboard',
+    title: 'Managers will see what is working, by branch.',
+    body: 'Branch and operations managers will follow requests, completion rates, processing time, errors and service demand, so the pilot can be measured on evidence, not impressions.',
+    badge: <BeingBuilt />,
+  },
+  {
+    key: 'safe',
+    icon: 'bolt',
+    label: 'Failure',
+    title: 'Fails safely, and says so.',
+    body: 'If the network or your system is unavailable, the request shows as not sent. Stopping a retry from creating a duplicate is being built for the pilot.',
+  },
+  {
+    key: 'secure',
+    id: 'controls',
+    icon: 'shield',
+    label: 'Security controls',
+    title: 'Encryption, access roles and branch separation come before real data.',
+    badge: <BeingBuilt />,
+    body: (
+      <>
+        Encryption, role-based access, and separation by organisation and branch are release requirements: each must be in place and
+        tested before any real customer data is used. They are listed under{' '}
+        <Link className="inline-link" to="/security#release">Before any real customer data</Link>.
+      </>
+    ),
+  },
 ]
 
-/** The Assisa Agent page: what it does step by step, its two screens, how customers take part, how it connects. */
+/** The Assisa Agent page: how it works, its two screens, who gave each value, what it replaces, how a request gets in, and what surrounds it. */
 export default function AssisaAgentScreen() {
   return (
     <>
       <PageHero
-        crumbs={[{ label: 'Products' }, { label: 'Assisa Agent' }]}
+        crumbs={[{ label: 'Assisa Agent' }]}
         title={<>Assisa Agent: one conversation in, <em>the right form out.</em></>}
         lede="Our first product sits between your customers and your forms. Staff guide the request, customers explain it in their own words, and Assisa Agent turns it into the exact information your process requires, confirmed before it is sent."
         actions={
           <>
-            <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
+            <Link className="btn btn-primary btn-lg" to="/contact">Discuss a pilot <ArrowIcon /></Link>
             <a className="btn btn-ghost btn-lg" href={TRY_DEMO_URL}>Try the demo</a>
           </>
         }
@@ -86,17 +145,42 @@ export default function AssisaAgentScreen() {
 
       <ModesSection />
 
-      <PageSection id="parts" kicker="Inputs & reporting" title="Any input, full reporting." lede="Customers take part the way that suits them, and managers see what is working.">
-        <Features columns={2} items={MORE_PARTS} />
+      <PageSection
+        id="conversation"
+        kicker="The conversation"
+        title="Every value says where it came from."
+        lede="A bank’s reviewer needs to know, for each box, whether the customer gave it, corrected it, or staff entered it. A chat tool cannot show that."
+      >
+        <Features columns={3} items={PROVENANCE} />
+        <div id="inputs" className="ps-sub rv">
+          <div className="ps-sub-head">
+            <span className="ps-kicker">Voice, text &amp; touch</span>
+            <p>
+              The customer chooses to speak, type, tap, or have staff enter it for them, and can switch part-way without starting again.
+              Declining voice is never penalised. English comes first; other languages go live only after native-speaker testing. What
+              Assisa Agent will never ask for is on <Link className="inline-link" to="/security#sensitive">Security</Link>.
+            </p>
+          </div>
+        </div>
+      </PageSection>
+
+      <PageSection
+        id="replaces"
+        kicker="The alternative"
+        title="What this replaces."
+        lede="The comparison that matters is not another vendor. It is the desk, the queue and the paper form."
+      >
+        <Compare left={BEFORE} right={AFTER} glyph="swap" />
       </PageSection>
 
       <PageSection
         id="connect"
-        kicker="Integration"
-        title="Works with your systems."
-        lede="No core-system replacement. Before the pilot, your institution chooses one approved way for confirmed requests to reach your system."
+        kicker="Getting it in"
+        title="One approved route, chosen before the pilot."
+        lede="No core-system replacement. Your institution chooses one way for confirmed requests to reach your system, and nothing is written to it without your approval."
       >
         <Spectrum items={HANDOFFS} from="No integration needed" to="Direct connection" />
+        <BeingBuilt>Options 1 and 2 need no connection, so a pilot can start with them. Connecting to your own systems (options 3 and 4) is being built.</BeingBuilt>
 
         <div className="ps-sub rv">
           <div className="ps-sub-head">
@@ -105,12 +189,14 @@ export default function AssisaAgentScreen() {
           </div>
           <StatusFlow />
         </div>
+      </PageSection>
 
-        <Features columns={3} items={FACTS} />
+      <PageSection id="around" kicker="Around the form" title="Measured, and built to fail safely.">
+        <Features columns={3} items={AROUND} />
       </PageSection>
 
       <PageEnd
-        next={{ title: 'Solutions', desc: 'Where Assisa Agent fits, starting with banking.', to: '/solutions/banking' }}
+        next={{ title: 'Solutions', desc: 'Where Assisa Agent fits, starting with banking.', to: '/solutions' }}
         title="Try it on your workflow."
         desc="Bring one intake form, and we will show how Assisa Agent would fill it."
       />

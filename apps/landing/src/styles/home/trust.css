@@ -9,12 +9,6 @@
   color: var(--color-paper);
   font-weight: 510;
 }
-.trust-note {
-  display: block;
-  margin-top: 10px;
-  font-size: 13.5px;
-  color: var(--color-mist);
-}
 .trust-visual {
   min-height: 132px;
   margin-bottom: 26px;

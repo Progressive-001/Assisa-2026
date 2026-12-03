@@ -17,7 +17,7 @@ export default function HeroSection() {
             </div>
             <div className="trust-row" aria-label="Key assurances">
               <span className="chip"><span className="dot" />Customer confirms first</span>
-              <span className="chip"><span className="dot" />Works with your systems</span>
+              <span className="chip"><span className="dot" />Your process stays yours</span>
               <span className="chip"><span className="dot" />Never asks for a PIN</span>
             </div>
             <p className="hero-note">Assisa is preparing its first pilot.</p>

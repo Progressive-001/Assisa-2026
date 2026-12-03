@@ -94,47 +94,6 @@ main {
 .safeguard-line .more-link {
   margin-top: 0;
 }
-.sector-links {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px 18px;
-  margin-top: 28px;
-}
-.sector-links > span {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-fog);
-}
-.sector-links ul {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.sector-links a {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 9999px;
-  font-size: 14px;
-  color: var(--color-mist);
-  background: rgb(var(--ov) / 0.03);
-  box-shadow: inset 0 0 0 1px var(--color-graphite);
-  transition: color 150ms ease, box-shadow 150ms ease;
-}
-.sector-links a:hover {
-  color: var(--color-paper);
-  box-shadow: inset 0 0 0 1px var(--color-smoke);
-}
-.sector-links .status-badge {
-  font-style: normal;
-  font-size: 12px;
-  padding: 2px 7px;
-}
 .final .more-link {
   margin-top: 22px;
 }

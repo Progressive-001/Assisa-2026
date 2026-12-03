@@ -13,7 +13,7 @@ type PageEndProps = {
 }
 
 /** Every inner page ends the same way: a large, centred call to action, then a full-width "Up next" link. */
-export default function PageEnd({ next, title, desc, cta = 'Plan a trial', to = '/contact' }: PageEndProps) {
+export default function PageEnd({ next, title, desc, cta = 'Discuss a pilot', to = '/contact' }: PageEndProps) {
   return (
     <section className="pe">
       {title && (

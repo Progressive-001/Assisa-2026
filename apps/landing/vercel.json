@@ -5,7 +5,16 @@
   "trailingSlash": false,
   "redirects": [
     { "source": "/product", "destination": "/products/assisa-agent", "permanent": true },
-    { "source": "/products", "destination": "/products/assisa-agent", "permanent": false }
+    { "source": "/products", "destination": "/products/assisa-agent", "permanent": false },
+    { "source": "/products/assisa-agent/conversation", "destination": "/products/assisa-agent#conversation", "permanent": true },
+    { "source": "/products/assisa-agent/filing", "destination": "/products/assisa-agent#connect", "permanent": true },
+    { "source": "/solutions/banking", "destination": "/solutions#banking", "permanent": true },
+    { "source": "/solutions/insurance", "destination": "/solutions#next", "permanent": true },
+    { "source": "/solutions/healthcare", "destination": "/solutions#next", "permanent": true },
+    { "source": "/solutions/telecom", "destination": "/solutions#next", "permanent": true },
+    { "source": "/solutions/government", "destination": "/solutions#next", "permanent": true },
+    { "source": "/solutions/utilities", "destination": "/solutions#next", "permanent": true },
+    { "source": "/solutions/education", "destination": "/solutions#next", "permanent": true }
   ],
   "headers": [
     {

@@ -35,7 +35,7 @@ const PHASES: StepItem[] = [
 export default function PilotSection() {
   return (
     <>
-      <PageSection id="pilot" className="is-first" kicker="At a glance" title="The pilot at a glance." lede="Small enough to run safely, large enough to prove something. It connects to your existing system, the way you approve.">
+      <PageSection id="pilot" className="is-first" kicker="At a glance" title="The pilot at a glance." lede="Small enough to run safely, large enough to prove something. It starts on paper or staff entry. A direct connection to your system is being built.">
         <BigStats items={FACTS} />
       </PageSection>
 

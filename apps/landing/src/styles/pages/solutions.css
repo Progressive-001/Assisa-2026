@@ -69,16 +69,6 @@
   width: 20px;
   height: 20px;
 }
-.ps .sector-links {
-  margin-top: clamp(64px, 7vw, 104px);
-  padding-top: 36px;
-  border-top: 1px solid var(--color-graphite);
-}
-.sector-links a .nav-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--color-fog);
-}
 
 /* Sector index: names on the left, what Assisa fills on the right */
 .sx {
@@ -90,13 +80,19 @@
 .sx-list {
   list-style: none;
 }
-.sx-list a {
+.sx-list button {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 22px;
+  width: 100%;
   padding: 14px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
   color: var(--color-fog);
+  cursor: pointer;
   transition: color 300ms ease;
 }
 .sx-list b {
@@ -124,37 +120,21 @@
   opacity: 0.55;
   transition: opacity 300ms;
 }
-.sx-go {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  opacity: 0;
-  transform: translateX(-10px);
-  color: var(--color-acid-lime-text);
-  background: var(--color-acid-lime);
-  transition: opacity 300ms, transform 300ms;
-}
-.sx-go .arrow-icon {
-  width: 18px;
-  height: 18px;
-}
-.sx-list a.is-active,
-.sx-list a:hover {
+.sx-list button.is-active,
+.sx-list button:hover {
   color: var(--color-paper);
 }
-.sx-list a.is-active .sx-ic {
+.sx-list button.is-active .sx-ic {
   color: var(--accent-ink);
   box-shadow: inset 0 0 0 1px rgba(228, 242, 34, 0.5);
   background: rgba(228, 242, 34, 0.08);
 }
-.sx-list a.is-active .status-badge {
+.sx-list button.is-active .status-badge {
   opacity: 1;
 }
-.sx-list a.is-active .sx-go {
-  opacity: 1;
-  transform: none;
+/* The banking example above the list of requests, with room before it. */
+.ps .s2f2 {
+  margin-bottom: clamp(32px, 4vw, 56px);
 }
 .sx-preview {
   position: sticky;

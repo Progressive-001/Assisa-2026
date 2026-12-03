@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { FAQS } from '../../data/landingContent'
 import ArrowIcon from '../atoms/ArrowIcon'
 import Link from '../atoms/Link'
+import RichText from '../atoms/RichText'
 import SectionHead from '../molecules/SectionHead'
 
 type FaqSectionProps = {
@@ -33,7 +34,7 @@ export function FaqList({ items, id }: { items: { q: string; a: string }[]; id: 
           >
             <span>{item.q}</span><span>{openFaq === index ? '−' : '+'}</span>
           </button>
-          <div className="faq-a" id={`faq-answer-${id}-${index}`} hidden={openFaq !== index}>{item.a}</div>
+          <div className="faq-a" id={`faq-answer-${id}-${index}`} hidden={openFaq !== index}><RichText text={item.a} /></div>
         </div>
       ))}
     </div>

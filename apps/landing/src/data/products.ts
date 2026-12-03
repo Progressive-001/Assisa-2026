@@ -4,15 +4,12 @@
 export type Product = {
   slug: string
   name: string
-  /** One line for the menu. */
-  blurb: string
   to: string
 }
 
 export const ASSISA_AGENT: Product = {
   slug: 'assisa-agent',
   name: 'Assisa Agent',
-  blurb: 'Customers say what they need. It fills the bank’s form.',
   to: '/products/assisa-agent',
 }
 

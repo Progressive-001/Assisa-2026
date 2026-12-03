@@ -16,7 +16,7 @@ function StepPicture({ step }: { step: number }) {
 
       <div className={`sv-row sv-id${at(0)}`}>
         <span className="sv-dot is-ok">✓</span>
-        <div><b>Identity checked by staff</b><span>Your bank’s method · nothing stored by Assisa</span></div>
+        <div><b>Identity checked by staff</b><span>Your bank’s method · nothing stored by Assisa Agent</span></div>
       </div>
       <div className={`sv-row sv-mode${at(0)}`}>
         <span className="sv-chips"><i className="is-on">Voice</i><i>Text</i><i>Touch</i><i>Staff</i></span>
