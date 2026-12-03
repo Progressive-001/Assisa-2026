@@ -11,8 +11,8 @@ import { handleCases, NO_DEMO_ANSWERS, type CaseDeps } from '../../server/cases.
 import { memoryCounters, type Counters } from '../../server/counters.ts'
 import { memoryRequestStore, type SavedRequest } from '../../server/requestStore.ts'
 import { hashPassword } from '../../server/staffAccounts.ts'
-import { staffAuthFromEnv, TRY_SHORTLY } from '../../server/staffAuth.ts'
-import { forgetUrlKeyWarning, STATS_COOKIE, URL_KEY_WARNING } from '../../server/statsKey.ts'
+import { CANT_CHECK, SIGN_OUT_PARTLY, staffAuthFromEnv, TRY_SHORTLY } from '../../server/staffAuth.ts'
+import { forgetUrlKeyWarning, STATS_COOKIE, STATS_COOKIE_MS, statsAccess, statsCodeValid, statsCookie, URL_KEY_WARNING, WRONG_KEY } from '../../server/statsKey.ts'
 import { apiHandler, keysFromEnv } from '../../server/voiceProxy.ts'
 
 const realFetch = globalThis.fetch
@@ -149,21 +149,51 @@ describe('when the shared counters can’t be reached', () => {
     }
   })
 
-  it('a session is not taken for a live one when whether it was signed out can’t be checked', async () => {
+  it('"can’t check" is not "signed out": the session checks answer 503 "can’t check right now", never 401, and the session lives on', async () => {
     const s = await serve()
     try {
       const cookie = ((await s.signIn()).headers.getSetCookie()[0] ?? '').split(';')[0]
-      expect((await realFetch(`${s.base}/api/staff/me`, { headers: { Cookie: cookie } })).status).toBe(200)
+      const me = () => realFetch(`${s.base}/api/staff/me`, { headers: { Cookie: cookie } })
+      expect((await me()).status).toBe(200)
       s.take(true)
-      expect((await realFetch(`${s.base}/api/staff/me`, { headers: { Cookie: cookie } })).status).toBe(401)
+      const down = await me()
+      expect(down.status).toBe(503)
+      expect(down.headers.get('retry-after')).toBe('5')
+      expect(await down.json()).toMatchObject({ unavailable: true, error: CANT_CHECK })
+      // The other session checks say the same: the saved requests and the staff check.
+      for (const path of ['/api/requests', '/api/staff/check']) {
+        const other = await realFetch(`${s.base}${path}`, { headers: { Cookie: cookie } })
+        expect(other.status, path).toBe(503)
+        expect(((await other.json()) as { error: string }).error).toBe(CANT_CHECK)
+      }
+      // Without any session it is still a plain 401 (nobody is signed in).
       s.take(false)
-      expect((await realFetch(`${s.base}/api/staff/me`, { headers: { Cookie: cookie } })).status).toBe(200)
+      const none = await realFetch(`${s.base}/api/staff/me`)
+      expect(none.status).toBe(401)
+      // Back up: the same cookie works, nothing was lost.
+      expect((await me()).status).toBe(200)
     } finally {
       s.server.close()
     }
   })
 
-  it('sign-out always clears the cookie, even when they are down, and ends the session when they are up', async () => {
+  it('the shared passcode (no staff accounts) stays stateless: counters down changes nothing', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const f = flaky()
+    f.take(true)
+    const handle = apiHandler({ ...keysFromEnv({ VOICE_MOCK: '1', STAFF_PASSCODE: 'synthetic-passcode-1' }), counters: f.counters })
+    const api = await listen((req, res) => handle(req, res, () => { res.statusCode = 404; res.end() }))
+    try {
+      const ok = await realFetch(`${api.base}/api/staff/check`, { headers: { 'X-Assisa-Staff': 'synthetic-passcode-1' } })
+      expect(ok.status).toBe(200)
+      expect(await ok.json()).toMatchObject({ ok: true })
+    } finally {
+      api.server.close()
+    }
+  })
+
+  it('a sign-out that could not be recorded says so honestly, and still clears the cookie', async () => {
     const s = await serve()
     try {
       const cookie = ((await s.signIn()).headers.getSetCookie()[0] ?? '').split(';')[0]
@@ -171,12 +201,32 @@ describe('when the shared counters can’t be reached', () => {
       const down = await realFetch(`${s.base}/api/staff/sign-out`, { method: 'POST', headers: { Cookie: cookie } })
       expect(down.status).toBe(200)
       expect(down.headers.getSetCookie()[0]).toMatch(/^assisa_staff=; Path=\/; HttpOnly; SameSite=Lax; Max-Age=0$/)
-      // Up again, signing out as usual: the session is over everywhere.
+      expect(await down.json()).toEqual({ ok: true, everywhere: false, message: SIGN_OUT_PARTLY })
+      // Nothing was recorded, so the copied cookie is not ended: that is exactly what the message tells the person.
       s.take(false)
+      expect((await realFetch(`${s.base}/api/staff/me`, { headers: { Cookie: cookie } })).status).toBe(200)
+    } finally {
+      s.server.close()
+    }
+  })
+
+  it('a sign-out that is recorded ends the old cookie once the store is back (a short blip is retried)', async () => {
+    const s = await serve()
+    try {
+      const cookie = ((await s.signIn()).headers.getSetCookie()[0] ?? '').split(';')[0]
+      // Up: recorded at once.
       const up = await realFetch(`${s.base}/api/staff/sign-out`, { method: 'POST', headers: { Cookie: cookie } })
-      expect(up.status).toBe(200)
-      expect(up.headers.getSetCookie()[0]).toContain('Max-Age=0')
+      expect(await up.json()).toEqual({ ok: true })
       expect((await realFetch(`${s.base}/api/staff/me`, { headers: { Cookie: cookie } })).status).toBe(401)
+
+      // Down at first, back before the retries run out: recorded, with no warning.
+      const second = ((await s.signIn()).headers.getSetCookie()[0] ?? '').split(';')[0]
+      s.take(true)
+      setTimeout(() => s.take(false), 60)
+      const blip = await realFetch(`${s.base}/api/staff/sign-out`, { method: 'POST', headers: { Cookie: second } })
+      expect(blip.headers.getSetCookie()[0]).toContain('Max-Age=0')
+      expect(await blip.json()).toEqual({ ok: true })
+      expect((await realFetch(`${s.base}/api/staff/me`, { headers: { Cookie: second } })).status).toBe(401)
     } finally {
       s.server.close()
     }
@@ -206,7 +256,11 @@ describe('STATS_KEY', () => {
       expect((await get(s.base, '/api/demo/stats', { 'X-Stats-Key': KEY })).status).toBe(200)
       expect((await get(s.base, '/api/demo/stats', { Authorization: `Bearer ${KEY}` })).status).toBe(200)
       expect((await get(s.base, '/api/demo/feedback.csv', { 'X-Stats-Key': KEY })).status).toBe(200)
-      expect((await get(s.base, '/api/demo/stats', { 'X-Stats-Key': 'wrong' })).status).toBe(404)
+      // A wrong key gets a clear 401 and says why; no key at all is told nothing.
+      const wrong = await get(s.base, '/api/demo/stats', { 'X-Stats-Key': 'wrong' })
+      expect(wrong.status).toBe(401)
+      expect(await wrong.json()).toEqual({ error: WRONG_KEY })
+      expect((await get(s.base, '/api/demo/stats', { Authorization: 'Bearer wrong' })).status).toBe(401)
       expect((await get(s.base, '/api/demo/stats')).status).toBe(404)
       expect(s.warn).not.toHaveBeenCalled()
     } finally {
@@ -219,7 +273,13 @@ describe('STATS_KEY', () => {
     try {
       const json = await realFetch(`${s.base}/api/demo/stats`, { method: 'POST', headers: { ...outside, 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY }) })
       expect(json.status).toBe(200)
-      expect(await realFetch(`${s.base}/api/demo/stats`, { method: 'POST', headers: { ...outside, 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'wrong' }) }).then((r) => r.status)).toBe(404)
+      expect(await realFetch(`${s.base}/api/demo/stats`, { method: 'POST', headers: { ...outside, 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'wrong' }) }).then((r) => r.status)).toBe(401)
+      // A browser that types a wrong key is shown the form again, with the reason, and a 401.
+      const again = await realFetch(`${s.base}/api/demo/stats`, { method: 'POST', headers: { ...outside, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'text/html' }, body: new URLSearchParams({ key: 'wrong' }).toString() })
+      expect(again.status).toBe(401)
+      const againHtml = await again.text()
+      expect(againHtml).toContain('<form method="post" action="/api/demo/stats">')
+      expect(againHtml).toContain('That key isn’t right')
 
       // A browser with no key is offered the form; it is not a page of numbers.
       const form = await get(s.base, '/api/demo/stats', { Accept: 'text/html' })
@@ -232,7 +292,8 @@ describe('STATS_KEY', () => {
       expect(signed.status).toBe(303)
       expect(signed.headers.get('location')).toBe('/api/demo/stats')
       const cookie = signed.headers.getSetCookie()[0]
-      expect(cookie).toMatch(new RegExp(`^${STATS_COOKIE}=[0-9a-f]{64}; Path=/api/demo; HttpOnly; SameSite=Strict; `))
+      expect(cookie).toMatch(new RegExp(`^${STATS_COOKIE}=\\d+\\.[0-9a-f]{64}; Path=/api/demo; HttpOnly; SameSite=Strict; `))
+      expect(cookie).toContain('Max-Age=43200')
       expect(cookie).not.toContain(KEY)
       const page = await get(s.base, '/api/demo/stats', { Accept: 'text/html', Cookie: cookie.split(';')[0] })
       expect(page.status).toBe(200)
@@ -242,7 +303,9 @@ describe('STATS_KEY', () => {
       // The page's own numbers and the export open with the cookie too.
       expect((await get(s.base, '/api/demo/stats?parts=1', { Accept: 'application/json', Cookie: cookie.split(';')[0] })).status).toBe(200)
       expect((await get(s.base, '/api/demo/feedback.csv', { Cookie: cookie.split(';')[0] })).status).toBe(200)
-      expect((await get(s.base, '/api/demo/stats', { Cookie: `${STATS_COOKIE}=${'0'.repeat(64)}` })).status).toBe(404)
+      // A forged cookie is refused with a clear 401, not a 404.
+      expect((await get(s.base, '/api/demo/stats', { Cookie: `${STATS_COOKIE}=${Date.now() + 3_600_000}.${'0'.repeat(64)}` })).status).toBe(401)
+      expect((await get(s.base, '/api/demo/stats', { Cookie: `${STATS_COOKIE}=${'0'.repeat(64)}` })).status).toBe(401)
     } finally {
       s.server.close()
     }
@@ -253,7 +316,7 @@ describe('STATS_KEY', () => {
     try {
       expect((await get(s.base, `/api/demo/stats?key=${KEY}`)).status).toBe(200)
       expect((await get(s.base, `/api/demo/stats?key=${KEY}&days=7`)).status).toBe(200)
-      expect((await get(s.base, '/api/demo/stats?key=wrong')).status).toBe(404)
+      expect((await get(s.base, '/api/demo/stats?key=wrong')).status).toBe(401)
       const said = s.warn.mock.calls.map((c) => c.join(' ')).join('\n')
       expect(said).toContain(URL_KEY_WARNING)
       // Once, however often it is used; and the key is nowhere in anything logged.
@@ -272,6 +335,58 @@ describe('STATS_KEY', () => {
       expect(html).toContain(JSON.stringify(URL_KEY_WARNING))
     } finally {
       s.server.close()
+    }
+  })
+})
+
+describe('the stats cookie (an HMAC over an expiry time)', () => {
+  const KEY = 'owner-key-synthetic-0123456789'
+  const req = (cookie?: string) => ({ headers: { host: 'example.com', ...(cookie ? { cookie } : {}) }, method: 'GET', socket: {} }) as unknown as IncomingMessage
+  const valueOf = (setCookie: string) => setCookie.split(';')[0].slice(STATS_COOKIE.length + 1)
+  const T = Date.parse('2026-12-03T08:00:00Z')
+
+  it('holds an expiry and a code made from it with the key, never the key', () => {
+    const value = valueOf(statsCookie(req(), KEY, T))
+    expect(value).toMatch(/^\d+\.[0-9a-f]{64}$/)
+    expect(value).not.toContain(KEY)
+    expect(Number(value.split('.')[0])).toBe(T + STATS_COOKIE_MS)
+    expect(STATS_COOKIE_MS).toBe(12 * 60 * 60_000)
+    // Another key makes another code.
+    expect(valueOf(statsCookie(req(), 'a-different-key-0123456789', T))).not.toBe(value)
+  })
+
+  it('is accepted for 12 hours and refused after, with a clear "refused" (not just "no")', async () => {
+    const value = valueOf(statsCookie(req(), KEY, T))
+    expect(statsCodeValid(value, KEY, T + STATS_COOKIE_MS - 1)).toBe(true)
+    expect(statsCodeValid(value, KEY, T + STATS_COOKIE_MS)).toBe(false)
+    const query = new URLSearchParams()
+    expect(await statsAccess(req(`${STATS_COOKIE}=${value}`), query, KEY, T + 1000)).toMatchObject({ ok: true, via: 'cookie' })
+    expect(await statsAccess(req(`${STATS_COOKIE}=${value}`), query, KEY, T + STATS_COOKIE_MS + 1)).toEqual({ ok: false, refused: true })
+    expect(await statsAccess(req(), query, KEY, T)).toEqual({ ok: false })
+  })
+
+  it('cannot be forged, stretched or used with another key', () => {
+    const [expires, code] = valueOf(statsCookie(req(), KEY, T)).split('.')
+    // A later expiry with the old code, a made-up code, the wrong key, junk.
+    expect(statsCodeValid(`${Number(expires) + 86_400_000}.${code}`, KEY, T)).toBe(false)
+    expect(statsCodeValid(`${expires}.${'a'.repeat(64)}`, KEY, T)).toBe(false)
+    expect(statsCodeValid(`${expires}.${code}`, 'a-different-key-0123456789', T)).toBe(false)
+    for (const junk of ['', 'x', '1.2', `${expires}.`, `.${code}`, `${expires}.${code}0`, code]) expect(statsCodeValid(junk, KEY, T), junk).toBe(false)
+  })
+
+  it('an expired cookie gets the clear 401 over HTTP', async () => {
+    forgetUrlKeyWarning()
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const handle = apiHandler(keysFromEnv({ VOICE_MOCK: '1', STATS_KEY: KEY }))
+    const api = await listen((request, res) => handle(request, res, () => { res.statusCode = 404; res.end() }))
+    try {
+      const run = valueOf(statsCookie(req(), KEY, Date.now() - STATS_COOKIE_MS - 60_000))
+      const res = await realFetch(`${api.base}/api/demo/stats`, { headers: { 'X-Forwarded-For': '203.0.113.9', Cookie: `${STATS_COOKIE}=${run}` } })
+      expect(res.status).toBe(401)
+      expect(await res.json()).toEqual({ error: WRONG_KEY })
+    } finally {
+      api.server.close()
     }
   })
 })

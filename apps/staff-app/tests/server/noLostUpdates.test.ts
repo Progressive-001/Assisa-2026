@@ -210,8 +210,8 @@ describe('a save from a screen while a refund is being approved', () => {
       racing.justBeforeTheNextWrite(async () => {
         approved = (await (await call(`/api/cases/${r.id}/approve`, { method: 'POST', body: JSON.stringify({ channel: 'console' }) })).json()) as { ok?: boolean }
       })
-      const staffChecks = [...(seen.staffChecks ?? []), { key: 'customerName', said: 'Please take your reference to the desk.', at: Date.now() }]
-      const audit = [...seen.audit, { at: Date.now(), actor: 'A. Johnson', action: 'Showed the reference' }]
+      const staffChecks = [...(seen.staffChecks ?? []), { key: 'desk-reference', at: Date.now() }]
+      const audit = [...seen.audit, { at: Date.now(), actor: 'A. Johnson', action: 'Printed the form' }]
       const save = await call(`/api/requests/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { staffChecks, audit, reason: 'Typed at the kiosk' } }) })
       expect(save.status).toBe(200)
       expect(approved.ok).toBe(true)
@@ -221,8 +221,8 @@ describe('a save from a screen while a refund is being approved', () => {
       expect(now.caseFile).toMatchObject({ state: 'done', outcome: 'refunded', action: { approvedBy: 'A. Johnson' } })
       expect(now.audit.filter((a) => a.action === 'Approved the refund')).toHaveLength(1)
       // …and the save was not lost either.
-      expect(now.staffChecks?.map((m) => m.said)).toEqual(['Please take your reference to the desk.'])
-      expect(now.audit.map((a) => a.action)).toContain('Showed the reference')
+      expect(now.staffChecks?.map((m) => m.key)).toEqual(['desk-reference'])
+      expect(now.audit.map((a) => a.action)).toContain('Printed the form')
       expect(now.reason).toBe('Typed at the kiosk')
       // Each write has its own revision, in order, in the request's history.
       const history = await racing.store.history(r.id)
@@ -240,16 +240,16 @@ describe('a save from a screen while a refund is being approved', () => {
       const r = complaint({ status: 'draft', phase: 'story', confirmedVersion: null })
       await call('', { method: 'POST', body: JSON.stringify({ request: r }) })
       // The desk adds a line to the staff checks.
-      const first = { key: 'customerName', said: 'First', at: 1 }
-      const desk = [first, { key: 'customerName', said: 'A staff member is with you.', at: Date.now() }]
+      const first = { key: 'First', at: 1 }
+      const desk = [first, { key: 'A staff member is with you.', at: Date.now() }]
       expect((await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { staffChecks: desk }, was: { staffChecks: stampOf(undefined) } }) })).status).toBe(200)
       // The kiosk, which hasn't seen it, saves its own line over what it thinks is there.
-      const kiosk = [first, { key: 'customerName', said: 'It was a transfer.', at: Date.now() }]
+      const kiosk = [first, { key: 'It was a transfer.', at: Date.now() }]
       const stale = await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { staffChecks: kiosk, reason: 'It was a transfer.' }, was: { staffChecks: stampOf(undefined), reason: stampOf(undefined) } }) })
       expect(stale.status).toBe(409)
       const told = (await stale.json()) as { stale: boolean; fields: string[]; request: Saved; error: string }
       expect(told).toMatchObject({ stale: true, fields: ['staffChecks'], error: 'This request was changed on another screen. Please try again' })
-      expect(told.request.staffChecks?.map((m) => m.said)).toEqual(['First', 'A staff member is with you.'])
+      expect(told.request.staffChecks?.map((m) => m.key)).toEqual(['First', 'A staff member is with you.'])
       // Nothing of the stale save was written, not even the part that was fine.
       const kept = ((await (await call(`/${r.id}`)).json()) as { request: Saved }).request
       expect(kept.reason).toBeUndefined()
@@ -258,7 +258,7 @@ describe('a save from a screen while a refund is being approved', () => {
       const merged = [...(told.request.staffChecks ?? []), kiosk[1]]
       const again = await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { staffChecks: merged, reason: 'It was a transfer.' }, was: { staffChecks: stampOf(told.request.staffChecks), reason: stampOf(told.request.reason) } }) })
       expect(again.status).toBe(200)
-      expect(((await again.json()) as { request: Saved }).request.staffChecks?.map((m) => m.said)).toEqual(['First', 'A staff member is with you.', 'It was a transfer.'])
+      expect(((await again.json()) as { request: Saved }).request.staffChecks?.map((m) => m.key)).toEqual(['First', 'A staff member is with you.', 'It was a transfer.'])
     } finally {
       api.server.close()
     }

@@ -16,6 +16,12 @@ export type SignInMode =
   | { mode: 'demo' }
   /** The server couldn't be reached. */
   | { mode: 'offline' }
+  /** The server is there but can't check the sign-in right now (503). NOT "signed out": keep what is
+   *  on screen and ask again after a pause. */
+  | { mode: 'unavailable' }
+
+/** How long to wait before asking again after "can't check right now": 5 s, doubling, up to a minute. */
+export const reconnectDelay = (attempt: number) => Math.min(60_000, 5_000 * 2 ** Math.max(0, attempt))
 
 // The loading screen once kept a hint here that a staff session was open (to draw the console's frame
 // while it loaded). It has no frame now: the hint is no longer written, and an old one is cleared.
@@ -37,6 +43,7 @@ export async function fetchMe(): Promise<SignInMode> {
   await ending
   try {
     const res = await fetch('/api/staff/me', { cache: 'no-store' })
+    if (res.status === 503) return { mode: 'unavailable' }
     const data = (await res.json().catch(() => ({}))) as MeAnswer
     // The most a staff member may approve here (the screens say "needs a manager" above it).
     if (data.mode === 'demo' || data.mode === 'accounts') noteApprovalLimit(data.approvalLimit)
@@ -75,11 +82,16 @@ export async function signInWithPassword(email: string, password: string): Promi
   }
 }
 
-/** Ends the session on the server (and clears its cookie). Never throws. */
-export function signOutOnServer(): Promise<void> {
-  ending = fetch('/api/staff/sign-out', { method: 'POST', keepalive: true }).then(
-    () => undefined,
+/** Ends the session on the server (and clears its cookie). Never throws. Gives back what the server
+ *  said when it could not end the session everywhere (to show), otherwise nothing. */
+export function signOutOnServer(): Promise<string | undefined> {
+  const done = fetch('/api/staff/sign-out', { method: 'POST', keepalive: true }).then(
+    async (res) => {
+      const data = (await res.json().catch(() => ({}))) as { everywhere?: boolean; message?: string }
+      return data.everywhere === false && typeof data.message === 'string' ? data.message : undefined
+    },
     () => undefined, // offline: the session still ends on its own after the idle timeout
   )
-  return ending
+  ending = done.then(() => undefined)
+  return done
 }

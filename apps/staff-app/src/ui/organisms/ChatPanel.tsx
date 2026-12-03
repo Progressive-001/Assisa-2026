@@ -270,7 +270,9 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
   const lastAssistantId = request.chat.filter((m) => m.from === 'assistant').at(-1)?.id ?? 0
   const allShown = shownUpTo >= lastAssistantId
   // A guest ("Try the demo") has no staff member beside them and no paper form: speak or type.
-  const replies = allShown ? quickReplies(request).filter((r) => !isGuest() || !/staff|paper/i.test(r)) : []
+  // Never "All correct" (or its pair) before the read-back card they confirm is in the conversation.
+  const cardMissing = (request.phase === 'readback' || request.phase === 'correct') && !request.chat.some((m) => m.readback)
+  const replies = allShown && !cardMissing ? quickReplies(request).filter((r) => !isGuest() || !/staff|paper/i.test(r)) : []
   /*
    * The answers to tap light up as they appear under her question (one after another, a "tap one of
    * these"), and settle after a few seconds or once one is tapped. Every time new answers appear,

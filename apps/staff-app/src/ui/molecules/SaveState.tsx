@@ -33,3 +33,16 @@ export function SaveBanner() {
     </div>
   )
 }
+
+/** A calm line while the server can't check the sign-in: nothing is lost, and Assisa is asking again. */
+export function ReconnectNote() {
+  const { reconnecting } = useStore()
+  if (!reconnecting) return null
+  return (
+    <div className="save-bar is-reconnecting" role="status" aria-live="polite">
+      <p>
+        <b>Reconnecting…</b> Your work is still here. Assisa is checking your sign-in again.
+      </p>
+    </div>
+  )
+}

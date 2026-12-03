@@ -62,8 +62,8 @@ async function call<T>(staff: Staff, path: string, init: RequestInit = {}): Prom
 
 /** What is saved of a request: everything but the message Assisa is still reading, and everything of
  *  the conversation. The server keeps no conversation (server/conversation.ts), so none is sent: the
- *  chat, the customer's words (`narrative`), the words an answer was taken from (`heard`) and the
- *  detail of an audit line stay in this browser, for the live session only. */
+ *  chat, the customer's words (`narrative`), the words an answer was taken from (`heard`), what a
+ *  staff check says the customer said (`said`) and the detail of an audit line stay in this browser, for the live session only. */
 export function savedForm(r: AssistedRequest): Record<string, unknown> {
   const { pending: _pending, ...rest } = r
   const form = JSON.parse(JSON.stringify(rest)) as Record<string, unknown>
@@ -71,6 +71,8 @@ export function savedForm(r: AssistedRequest): Record<string, unknown> {
   form.narrative = ''
   for (const v of Object.values((form.values ?? {}) as Record<string, Record<string, unknown>>)) delete v.heard
   form.audit = ((form.audit ?? []) as Record<string, unknown>[]).map(({ detail: _detail, ...line }) => line)
+  // A staff check keeps what was checked and when, never what the customer said.
+  if (Array.isArray(form.staffChecks)) form.staffChecks = (form.staffChecks as Record<string, unknown>[]).map(({ said: _said, ...check }) => check)
   return form
 }
 
@@ -84,7 +86,12 @@ function withConversation(now: AssistedRequest, here: AssistedRequest): Assisted
       return [key, was?.heard !== undefined && was.value === v.value ? { ...v, heard: was.heard } : v]
     }),
   )
-  return { ...now, chat: here.chat, narrative: here.narrative, values }
+  // A staff check keeps what the customer said only here, while the same check is on screen.
+  const staffChecks = now.staffChecks?.map((c) => {
+    const said = here.staffChecks?.find((h) => h.key === c.key && h.at === c.at)?.said
+    return said !== undefined && c.said === undefined ? { ...c, said } : c
+  })
+  return { ...now, chat: here.chat, narrative: here.narrative, values, ...(staffChecks ? { staffChecks } : {}) }
 }
 
 /** The requests the server has in the very version the customer confirmed (`onServer`: each as the

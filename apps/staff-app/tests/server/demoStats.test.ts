@@ -225,7 +225,9 @@ describe('the endpoints', () => {
   })
 
   it('without the key, neither the page nor the spreadsheet is there', async () => {
-    expect((await fetch(`${base}/api/demo/stats?key=wrong`, { headers: outside })).status).toBe(404)
+    // A wrong key is told so (a clear 401); no key at all is told nothing.
+    expect((await fetch(`${base}/api/demo/stats?key=wrong`, { headers: outside })).status).toBe(401)
+    expect((await fetch(`${base}/api/demo/stats`, { headers: outside })).status).toBe(404)
     expect((await fetch(`${base}/api/demo/feedback.csv`, { headers: outside })).status).toBe(404)
   })
 

@@ -30,8 +30,11 @@
 //
 // When the shared counters can't be reached, this fails CLOSED (counters.ts: readSure, addSure): nobody
 // is let in on a count that can't be checked ("Please try again shortly"), and a session is not taken
-// for a live one when whether it was signed out can't be checked. Signing out always clears the cookie,
-// whatever the counters do.
+// for a live one when whether it was signed out can't be checked. That is NOT the same as "signed out":
+// the check throws SessionCheckUnavailable, and the server answers 503 "can't check right now" (never
+// 401), so a screen keeps what it has and asks again. Signing out always clears the cookie, whatever the
+// counters do; if the sign-out can't be recorded for every copy of the server (after a few quick tries),
+// the answer says so honestly.
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { IDLE_MS, MAX_SESSION_MS } from '../src/features/staff/access.ts'
@@ -80,20 +83,35 @@ export const MAX_FAILS_ADDRESS = 30 // per address, across emails
 const failKeys = (email: string, visitor: string) => [`assisa:staff:fail:${visitorKey(`${email}|${visitor}`)}`, `assisa:staff:fail-ip:${visitorKey(visitor)}`]
 const endedKey = (sid: string) => `assisa:staff:ended:${sid}`
 
+/** Said (with a 503) when whether a session was signed out can't be checked: not "signed out", only "not now". */
+export const CANT_CHECK = 'Assisa can’t check your sign-in right now. Please wait a moment.'
+/** Said when a sign-out could not be recorded on every copy of the server. */
+export const SIGN_OUT_PARTLY = 'Signed out on this device. We could not confirm sign-out everywhere; please sign out again shortly.'
+
+/** The shared store could not be read, so whether this session was signed out is not known. */
+export class SessionCheckUnavailable extends Error {
+  constructor() {
+    super(CANT_CHECK)
+    this.name = 'SessionCheckUnavailable'
+  }
+}
+
 /** The signed-in staff member behind this request, or undefined (no cookie, tampered, timed out,
- *  signed out, or the account was removed or its password changed). */
+ *  signed out, or the account was removed or its password changed). THROWS SessionCheckUnavailable when
+ *  the rest is fine but whether it was signed out can't be read: the caller says 503, never 401. */
 export async function staffOf(auth: StaffAuth, counters: Counters, req: IncomingMessage, now = Date.now()): Promise<{ account: StaffAccount; note: SessionNote } | undefined> {
   if (!auth.ready) return undefined
   const check = readSession(sessionToken(req), auth.secrets, now)
   if (!check.ok) return undefined
   const account = auth.accounts.find((a) => a.email === check.note.e)
   if (!account || passwordFingerprint(account.password) !== check.note.pw) return undefined
-  // Signed out? If that can't be checked, the session isn't trusted (a signed-out one must never come back to life).
+  // Signed out? If that can't be checked, the session isn't trusted for now (a signed-out one must never
+  // come back to life), and nobody is told they are signed out either.
   const ended = await counters.readSure([endedKey(check.note.sid)]).then(
     ([n]) => n,
     (e: unknown) => {
-      console.warn(`[staff] couldn’t check whether a session was signed out, so it is not accepted: ${e instanceof Error ? e.message : String(e)}`)
-      return 1
+      console.warn(`[staff] couldn’t check whether a session was signed out, so it is not accepted for now: ${e instanceof Error ? e.message : String(e)}`)
+      throw new SessionCheckUnavailable()
     },
   )
   return ended ? undefined : { account, note: check.note }
@@ -111,6 +129,27 @@ function crossSite(req: IncomingMessage) {
 }
 
 const noStore = (res: ServerResponse) => res.setHeader('Cache-Control', 'no-store')
+
+/** Pauses between the tries at recording a sign-out (a blip in the shared store is usually over in a moment). */
+export const SIGN_OUT_RETRY_MS = [120, 300, 600]
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+
+/** Records that this session is over, on every copy of the server. Tried a few times; true when it held. */
+async function recordSignOut(counters: Counters, sid: string): Promise<boolean> {
+  const ttl = Math.ceil(MAX_SESSION_MS / 1000)
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await counters.addSure(endedKey(sid), ttl)
+      return true
+    } catch (e) {
+      if (attempt >= SIGN_OUT_RETRY_MS.length) {
+        console.warn(`[staff] sign-out couldn't be shared with the other copies of the server: ${e instanceof Error ? e.message : String(e)}`)
+        return false
+      }
+      await pause(SIGN_OUT_RETRY_MS[attempt])
+    }
+  }
+}
 
 /** Told of each sign-in (not the kiosk's): the staff member is on duty today (staffDuty.ts). */
 export type OnSignIn = (account: StaffAccount) => Promise<void>
@@ -173,7 +212,15 @@ export function handleStaffAuth(auth: StaffAuth | undefined, counters: Counters,
     if (url === '/api/staff/me') {
       if (req.method !== 'GET') return json(res, 405, { error: 'GET only' })
       if (!auth) return json(res, 200, { mode: 'demo', approvalLimit })
-      const who = await staffOf(auth, counters, req)
+      const who = await staffOf(auth, counters, req).catch((e: unknown) => {
+        if (e instanceof SessionCheckUnavailable) return null
+        throw e
+      })
+      // Can't tell right now: the screen keeps its session and asks again (never "signed out").
+      if (who === null) {
+        res.setHeader('Retry-After', '5')
+        return json(res, 503, { mode: 'accounts', ready: auth.ready, unavailable: true, error: CANT_CHECK, approvalLimit })
+      }
       if (!who) return json(res, 401, { mode: 'accounts', ready: auth.ready, signedIn: false, approvalLimit })
       // Activity: the idle clock starts again.
       const note = touched(who.note)
@@ -186,21 +233,16 @@ export function handleStaffAuth(auth: StaffAuth | undefined, counters: Counters,
     if (url === '/api/staff/sign-in') return signIn(auth, counters, req, res, onSignIn)
     // Signing out ends this session everywhere (it's remembered until it would have run out anyway), and
     // always clears the cookie, even when the counters can't be reached: this browser is signed out
-    // whatever happens. While they can't be, staffOf accepts no session (above); if the mark could only be
-    // kept in this copy's memory, it is kept there.
+    // whatever happens. The mark is tried a few times; if it still can't be recorded, the answer says so
+    // (a copied cookie could still work until the shared store is back and the person signs out again).
+    let everywhere = true
     try {
       const note = readSession(sessionToken(req), auth.secrets, Date.now())
-      if (note.ok) {
-        const ttl = Math.ceil(MAX_SESSION_MS / 1000)
-        await counters.addSure(endedKey(note.note.sid), ttl).catch(async (e: unknown) => {
-          console.warn(`[staff] sign-out couldn't be shared with the other copies of the server: ${e instanceof Error ? e.message : String(e)}`)
-          await counters.add(endedKey(note.note.sid), ttl)
-        })
-      }
+      if (note.ok) everywhere = await recordSignOut(counters, note.note.sid)
     } catch (e) {
       console.warn(`[staff] sign-out: ${e instanceof Error ? e.message : String(e)}`)
     }
     res.setHeader('Set-Cookie', clearedCookie(req))
-    return json(res, 200, { ok: true })
+    return json(res, 200, everywhere ? { ok: true } : { ok: true, everywhere: false, message: SIGN_OUT_PARTLY })
   })()
 }

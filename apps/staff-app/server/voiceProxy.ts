@@ -10,9 +10,9 @@ import { costNoter, costReport, costStoreFromEnv, memoryCostStore, practiceListe
 import { demoStats, noteFeedback, noteStep, type Space } from './demoStats.ts'
 import { dashboardParts, feedbackCsv, loadingPage, periodStart, statsPage, viewOf } from './statsPage.ts'
 import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from './feedbackStore.ts'
-import { handleStaffAuth, staffAuthFromEnv, staffOf, type StaffAuth } from './staffAuth.ts'
+import { CANT_CHECK, handleStaffAuth, SessionCheckUnavailable, staffAuthFromEnv, staffOf, type StaffAuth } from './staffAuth.ts'
 import { kioskKeyOf } from './staffSession.ts'
-import { demoActorOf, FIELD_KEYS, handleRequests, isRequestsPath, type Access, type FormKeys } from './requests.ts'
+import { demoActorOf, FIELD_KEYS, handleRequests, isRequestsPath, type Access, type FormKeys, type FormLabels } from './requests.ts'
 import { handleForms, isFormsPath } from './forms.ts'
 import { findDemoForm, handleDemoForms, isDemoFormsPath } from './demoForms.ts'
 import { handleGuestForm, isDemoFormPath } from './guestForms.ts'
@@ -24,7 +24,7 @@ import { checkKioskEvent, MAX_KIOSK_EVENT, noteKioskEvent } from './kioskStats.t
 import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
 import { dutyStoreFromEnv, handleDuty, isDutyPath, markOnDuty, memoryDutyStore, type DutyStore, type Rostered } from './staffDuty.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
-import { signInPage, statsAccess, statsCookie, warnUrlKey } from './statsKey.ts'
+import { signInPage, statsAccess, statsCookie, warnUrlKey, WRONG_KEY } from './statsKey.ts'
 import { handleCases, isCasesPath, type CaseDeps } from './cases.ts'
 import { locksFromEnv, memoryLocks, type Locks } from './requestWrites.ts'
 import { approvalLimitFrom, STAFF_APPROVAL_LIMIT } from '../src/features/case/approvalLimit.ts'
@@ -683,6 +683,14 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, o
 /** The API's request handler, for the Vite servers and for the Vercel Function. */
 export function apiHandler(keys: VoiceKeys) {
   const fail = (res: ServerResponse) => (e: unknown) => {
+    // Whether a session was signed out can't be read right now: "not now", never "signed out" (staffAuth.ts).
+    if (e instanceof SessionCheckUnavailable) {
+      if (!res.headersSent) {
+        res.setHeader('Retry-After', '5')
+        json(res, 503, { error: CANT_CHECK, status: 503, detail: CANT_CHECK })
+      } else res.end()
+      return
+    }
     // The code's error only (never what the customer said).
     console.error(`[voice] error: ${e instanceof Error ? e.message : String(e)}`)
     if (!res.headersSent) json(res, 500, { error: 'Voice service error' })
@@ -732,6 +740,8 @@ export function apiHandler(keys: VoiceKeys) {
     if (!record || record.status === 'draft' || (forNew && record.status !== 'published')) return undefined
     return new Set(record.form.fields.map((f) => f.key))
   }
+  /** The labels of a form's details, for the audit lines of its requests (they may name only these). */
+  const formLabels: FormLabels = async (id) => (id === WORKFLOW.id ? new Set(WORKFLOW.fields.map((f) => f.label)) : new Set((await formStore.get(id))?.form.fields.map((f) => f.label) ?? []))
   const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const url = (req.url ?? '').split('?')[0]
     if (url === '/api/voice/status') {
@@ -755,7 +765,8 @@ export function apiHandler(keys: VoiceKeys) {
         res.setHeader('Cache-Control', 'no-store')
         return void staffOf(keys.staff, counters, req)
           .then((who) => status(!who))
-          .catch(fail(res))
+          // Can't tell who is signed in just now: no voice they might not be sent to is offered.
+          .catch((e: unknown) => (e instanceof SessionCheckUnavailable ? status(false) : fail(res)(e)))
       }
       return status(set)
     }
@@ -786,7 +797,7 @@ export function apiHandler(keys: VoiceKeys) {
     // The staff console's saved requests and their history (requests.ts). Never for demo guests.
     if (isRequestsPath(url)) {
       return void requestsAccess(keys, counters, req)
-        .then((access) => handleRequests(requestStore, access, req, res, url, formKeys))
+        .then((access) => handleRequests(requestStore, access, req, res, url, formKeys, formLabels))
         .catch(fail(res))
     }
     // Assisa's casework (cases.ts): looking into a complaint, and approving or declining what she
@@ -861,8 +872,16 @@ export function apiHandler(keys: VoiceKeys) {
       return void (async () => {
         const access = await statsAccess(req, query, keys.statsKey)
         if (!local && !access.ok) {
+          // Not set up on this deployment: nothing here.
+          if (!keys.statsKey) return next()
+          const browser = url === '/api/demo/stats' && String(req.headers.accept ?? '').includes('text/html')
+          // A key was given and it is wrong (or the sign-in has run out): said so, clearly, never a bare 404.
+          if (access.refused) {
+            res.setHeader('Cache-Control', 'no-store')
+            return browser ? signInPage(res, randomBytes(16).toString('base64'), 401, WRONG_KEY) : json(res, 401, { error: WRONG_KEY })
+          }
           // A browser with no key is given the sign-in form; anything else sees nothing here.
-          if (keys.statsKey && url === '/api/demo/stats' && req.method !== 'POST' && String(req.headers.accept ?? '').includes('text/html')) return signInPage(res, randomBytes(16).toString('base64'))
+          if (browser && req.method !== 'POST') return signInPage(res, randomBytes(16).toString('base64'))
           return next()
         }
         if (access.via === 'url') warnUrlKey()

@@ -3,7 +3,7 @@ import { STAFF } from '../../data/workflow'
 import { useStore } from '../../app/store'
 import { checkStaffPass, setStaffPass } from '../../features/guest/guest'
 import { IDLE_MS } from '../../features/staff/access'
-import { fetchMe, signInWithPassword, type SignInMode } from '../../features/staff/staffApi'
+import { fetchMe, reconnectDelay, signInWithPassword, type SignInMode } from '../../features/staff/staffApi'
 import ThemeToggle from '../atoms/ThemeToggle'
 
 // Staff sign-in. With staff accounts on the server (a pilot): work email and password, for the
@@ -21,14 +21,27 @@ export default function LoginScreen() {
 
   useEffect(() => {
     let live = true
-    void fetchMe().then((me) => {
-      if (!live) return
-      // A session that is still open (a reload): straight back in.
-      if (me.mode === 'accounts' && me.staff) signIn(me.staff)
-      else setMode(me)
-    })
+    let timer = 0
+    let tries = 0
+    const check = () =>
+      void fetchMe().then((me) => {
+        if (!live) return
+        // The server can't check the sign-in just now: this is not "signed out". Say so calmly and ask
+        // again, with a longer pause each time.
+        if (me.mode === 'unavailable') {
+          setMode(me)
+          timer = window.setTimeout(check, reconnectDelay(tries))
+          tries += 1
+          return
+        }
+        // A session that is still open (a reload): straight back in.
+        if (me.mode === 'accounts' && me.staff) signIn(me.staff)
+        else setMode(me)
+      })
+    check()
     return () => {
       live = false
+      window.clearTimeout(timer)
     }
   }, [signIn, attempt])
 
@@ -45,6 +58,15 @@ export default function LoginScreen() {
         )}
         {mode?.mode === 'accounts' && <AccountSignIn ready={mode.ready} notice={notice} />}
         {mode?.mode === 'demo' && <DemoSignIn notice={notice} />}
+        {mode?.mode === 'unavailable' && (
+          <>
+            <h1>Staff sign-in</h1>
+            <p className="login-checking muted" role="status">
+              <span className="login-spinner" aria-hidden="true" />
+              Reconnecting… Assisa can’t check your sign-in right now. This page will try again by itself.
+            </p>
+          </>
+        )}
         {mode?.mode === 'offline' && (
           <>
             <h1>Staff sign-in</h1>

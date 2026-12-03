@@ -256,7 +256,7 @@ describe('with the demo sign-in (practice mode)', () => {
       // Nothing new: the very same list.
       expect(addAuditLines(stored, [stored[0]], { name: 'A. Johnson' }, 99)).toBe(stored)
       // From the kiosk's tablet a line never carries a staff member's name.
-      expect(addAuditLines([], [{ at: 1, actor: 'N. Musa', action: 'Asked for help' }], { name: 'N. Musa', kiosk: true }, 99)).toEqual([{ at: 1, actor: 'Kiosk', action: 'Asked for help', by: 'Kiosk', saved: 99 }])
+      expect(addAuditLines([], [{ at: 1, actor: 'N. Musa', action: 'Asked for help' }], { name: 'N. Musa', kiosk: true }, 99)).toEqual([{ at: 1, actor: 'Kiosk', action: 'Updated the request', by: 'Kiosk', saved: 99 }])
     })
   })
 

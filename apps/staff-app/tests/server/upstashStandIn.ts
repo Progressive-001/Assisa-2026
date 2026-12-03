@@ -1,6 +1,8 @@
 // A stand-in for Upstash's REST API, for tests: just the commands the server uses, kept in Maps.
 // Nothing is sent anywhere. The four scripts the server runs there (requestStore.ts, requestWrites.ts)
-// are done here in plain code, step for step: each runs alone, as a script does in Redis.
+// are done here in plain code, step for step: each runs alone, as a script does in Redis. (No Lua runner is
+// available to the tests, so each mirror is kept in step by hand; tests/server/cleanScript.test.ts checks the
+// script's text, and what it must do, against this mirror.)
 //
 // A key given a time to go (PEXPIREAT) is gone once the stand-in's clock (`now`) passes it, as in
 // Redis: tests move the clock to see what a retention period really removes.
@@ -39,7 +41,8 @@ export function upstashStandIn(realFetch: typeof fetch = globalThis.fetch, now: 
         // SET key value NX EX seconds: only if there is none (the time limit isn't acted out here).
         if (args.includes('NX') && strings.has(key)) return null
         strings.set(key, args[0])
-        expires.delete(key)
+        // KEEPTTL keeps the key's own time to go; a plain SET clears it, as in Redis.
+        if (!args.includes('KEEPTTL')) expires.delete(key)
         return 'OK'
       }
       case 'GET':
@@ -130,11 +133,9 @@ export function upstashStandIn(realFetch: typeof fetch = globalThis.fetch, now: 
           return 1
         }
         if (script === CLEAN_IF) {
-          // A cleaned request is written back with the time it had left.
+          // A cleaned request is written back with the time it had left (SET ... KEEPTTL).
           if (strings.get(keys[0]) !== argv[0]) return 0
-          const left = expires.has(keys[0]) ? Math.max(0, expires.get(keys[0])! - now()) : -1
-          run(['SET', keys[0], argv[1]])
-          if (left > 0) run(['PEXPIREAT', keys[0], String(now() + left)])
+          run(['SET', keys[0], argv[1], 'KEEPTTL'])
           return 1
         }
         if (script === UNLOCK_IF) return strings.get(keys[0]) === argv[0] ? run(['DEL', keys[0]]) : 0

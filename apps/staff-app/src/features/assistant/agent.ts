@@ -233,6 +233,36 @@ function openQuestion(request: AssistedRequest, form: Workflow): string {
 }
 
 /**
+ * A draft opened again with NO conversation (a reload, another screen: what was said is never kept on the
+ * server). The step it is at, rebuilt from the request alone: the open question, or the read-back card
+ * (never "All correct" on a card nobody has seen). It goes through the same gate as a hand-back to the
+ * read-back: if something is still missing, that is asked instead. Nothing when there is no step to show
+ * (not started, waiting for the bank's check, confirmed or closed). Run inside `speaking(language, …)`.
+ */
+export function reopenedStep(request: AssistedRequest): Turn | undefined {
+  const form = formOf(request)
+  switch (request.phase) {
+    case 'readback':
+    case 'correct': {
+      const step = nextStep(request.values, form)
+      if (!step.readback) return step
+      // The card shows the whole read-back (and, while correcting, asks what else); `phase` stays as it was.
+      return { ...readback(request.values, form), phase: request.phase, asking: request.asking }
+    }
+    case 'other':
+      return { say: [isComplaint(form) ? L.haveComplaint : L.carryOnForm({ form: formTitle(form) })], phase: request.phase, asking: request.asking }
+    case 'name':
+    case 'story':
+    case 'ask': {
+      const question = openQuestion(request, form)
+      return question ? { say: [question], phase: request.phase, asking: request.asking } : undefined
+    }
+    default:
+      return undefined
+  }
+}
+
+/**
  * The customer changed the language part-way through (the kiosk's menu): from here on she speaks
  * it. One short line saying so, then the question that is open, asked again in the language they
  * chose — it was last asked in the one they are leaving. At the read-back she reads everything

@@ -206,6 +206,7 @@ export function DemoStore({ children, onChange, onReady }: {
       // Nothing of the demo is saved, so there is nothing to delete on a server.
       erase: () => Promise.resolve(undefined),
       remaining: 0,
+      reconnecting: false,
       saving: { state: 'off', savedIds: new Set(), confirmedIds: new Set(), unsaved: 0, savedAt: 0 },
       retrySave: noop,
       refresh: () => Promise.resolve(false),

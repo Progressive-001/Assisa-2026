@@ -78,7 +78,7 @@ import { auditKey } from '../src/features/request/mergeAudit.ts'
 import type { AuditEvent } from '../src/types.ts'
 import { stampOf } from '../src/features/request/stamp.ts'
 import { json, readBody } from './http.ts'
-import { CONVERSATION_PARTS, ID_CHECK_ACTION, SERVER_ACTIONS, withoutConversation } from './conversation.ts'
+import { CONVERSATION_PARTS, ID_CHECK_ACTION, knownAction, SERVER_ACTIONS, withoutConversation } from './conversation.ts'
 import { isMark, type AuditEntry, type RequestStore, type SavedRequest } from './requestStore.ts'
 import { update, type Step } from './requestWrites.ts'
 
@@ -357,7 +357,7 @@ const NARRATORS = new Set(['Customer', 'Assisa', 'Assisa assistant', 'System', '
 export { ID_CHECK_ACTION }
 
 /** Who is saving: the signed-in person, or the kiosk's tablet. */
-export type Writer = { name: string; kiosk?: boolean }
+export type Writer = { name: string; kiosk?: boolean; /** The labels of the request's own form: the only details a line's action may name. */ labels?: ReadonlySet<string> }
 
 /** The audit trail with a screen's new lines added. Lines already saved stay exactly as they are (a
  *  screen can't change or drop one); each new line gets the signed-in person's name unless it is
@@ -367,11 +367,14 @@ export function addAuditLines(stored: readonly AuditEvent[], sent: readonly Audi
   const by = writer.kiosk ? 'Kiosk' : writer.name
   const added: AuditEvent[] = []
   for (const line of sent) {
-    const key = auditKey(line)
-    if (seen.has(key) || SERVER_ACTIONS.has(line.action)) continue
+    if (SERVER_ACTIONS.has(line.action)) continue
+    // What it did is one of the known names, never free text (conversation.ts); the same line is the same line either way.
+    const action = knownAction(line.action, writer.labels)
+    const key = auditKey({ at: line.at, action })
+    if (seen.has(key)) continue
     seen.add(key)
     // A line from a screen never keeps its detail: that is where values and free text went (conversation.ts).
-    added.push({ at: line.at, actor: NARRATORS.has(line.actor) ? line.actor : by, action: line.action, by, saved: now })
+    added.push({ at: line.at, actor: NARRATORS.has(line.actor) ? line.actor : by, action, by, saved: now })
   }
   if (!added.length) return stored as AuditEvent[]
   return [...stored, ...added].map((line, i) => ({ line, i })).sort((a, b) => a.line.at - b.line.at || a.i - b.i).map((x) => x.line)
@@ -471,9 +474,13 @@ export function isRequestsPath(url: string) {
 /** A form's details, by its ID: the complaint form's, or a published form's (`forNew`: only a form
  *  new requests may use; otherwise a retired one too, for requests already on it). */
 export type FormKeys = (id: string, forNew: boolean) => Promise<Set<string> | undefined>
+/** The labels of a form's details (what an audit line may name). */
+export type FormLabels = (id: string) => Promise<ReadonlySet<string>>
+const COMPLAINT_LABELS: ReadonlySet<string> = new Set(WORKFLOW.fields.map((f) => f.label))
+const complaintLabels: FormLabels = async () => COMPLAINT_LABELS
 const complaintOnly: FormKeys = async (id) => (id === WORKFLOW.id ? FIELD_KEYS : undefined)
 
-export async function handleRequests(store: RequestStore, access: Access, req: IncomingMessage, res: ServerResponse, url: string, formKeys: FormKeys = complaintOnly): Promise<void> {
+export async function handleRequests(store: RequestStore, access: Access, req: IncomingMessage, res: ServerResponse, url: string, formKeys: FormKeys = complaintOnly, formLabels: FormLabels = complaintLabels): Promise<void> {
   res.setHeader('Cache-Control', 'no-store')
   const route = url.match(ROUTE)
   if (!route) return json(res, 404, { error: 'Not found' })
@@ -547,7 +554,7 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         Object.assign(request, { makers: [actor.id] })
         // Who started it is whoever is signed in; nobody's ID is checked yet (only POST …/identity
         // records that); and its first audit lines are saved under the signed-in person's name.
-        Object.assign(request, { staffName: actor.name, identity: { state: 'not-checked' }, audit: addAuditLines([], Array.isArray(request.audit) ? (request.audit as AuditEvent[]) : [], writer) })
+        Object.assign(request, { staffName: actor.name, identity: { state: 'not-checked' }, audit: addAuditLines([], Array.isArray(request.audit) ? (request.audit as AuditEvent[]) : [], { ...writer, labels: await formLabels(String(request.workflowId)) }) })
         if (request.example) return json(res, 400, { error: 'Example requests can’t be saved' })
         // Only if there is none with this ID (two screens saving the same new request: one is told).
         const made = await update<Answer>(store, request.id, (latest) =>
@@ -640,6 +647,7 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
       const checked = checkChange(plain(given) ? given.change : undefined, keys)
       if (!checked.ok) return json(res, 400, { error: checked.error })
       const change = checked.value
+      const labelled: Writer = { ...writer, labels: await formLabels(String(request.workflowId)) }
       /** What the screen thought the server had, part by part (stamp.ts). */
       const was = plain(given) && plain(given.was) ? given.was : {}
       // Applied to the request as it is at the moment of saving (it may have changed since it was read
@@ -652,7 +660,7 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         const stale = Object.keys(change).filter((key) => !SERVER_ONLY.has(key) && !MERGED.has(key) && !CONVERSATION_PARTS.has(key) && typeof was[key] === 'string' && was[key] !== stampOf(latest[key]))
         if (stale.length) return answer(409, { error: CHANGED_ELSEWHERE, stale: true, fields: stale, request: latest })
         // Never the conversation: taken out before looking at what changed, so it is never a "change".
-        const next = withoutConversation(applyChange(latest, change, writer))
+        const next = withoutConversation(applyChange(latest, change, labelled))
         const fields = changedFields(latest, next)
         const status = next.status !== latest.status ? { from: latest.status, to: next.status } : undefined
         // A status only moves forward: nothing goes back to a draft, or on from "submitted".

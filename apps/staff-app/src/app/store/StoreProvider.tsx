@@ -7,7 +7,7 @@ import { interpret, wantsAI } from '../../features/assistant/interpret'
 import { replyFor, wantsReply } from '../../features/assistant/converse'
 import { redact } from '../../features/assistant/understand'
 import { needsCheck } from '../../features/request/fields'
-import { addAudit, addMessages, applyIdentity, applyTurn, deskIdentity, inLanguage, resolveIdentity, withValue } from '../../features/request/requestOps'
+import { addAudit, addMessages, applyIdentity, applyTurn, deskIdentity, inLanguage, reopened, resolveIdentity, withValue } from '../../features/request/requestOps'
 import { takeOver } from '../../features/kiosk/desk'
 import { sendDuty } from '../../features/staff/duty'
 import { setAddress, viewAt, viewHere } from '../address'
@@ -16,7 +16,7 @@ import type { AssistedRequest, Staff } from '../../types'
 import { scrollToTop } from '../../lib/smoothScroll'
 import { setGuest } from '../../features/guest/guest'
 import { visibleRequests } from '../../features/staff/access'
-import { fetchMe, signOutOnServer } from '../../features/staff/staffApi'
+import { fetchMe, reconnectDelay, signOutOnServer } from '../../features/staff/staffApi'
 import { changeRequest, changeToSave, confirmedOn, createRequest, discardRequest, eraseRequest, goneFrom, loadRequests, mergeSaved, newRequestId, savedForm, SaveError, type Storage } from '../../features/request/saved'
 import { lines, speaking, type Language } from '../../features/language/lines'
 import type { DemoAnswer } from '../../features/resolve/investigate'
@@ -99,6 +99,11 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
   // (at most every 30 s) so both time out together, and ended there on sign-out.
   const accountSession = useRef(false)
   const lastPing = useRef(0)
+  // "Can't check your sign-in right now" (503) is not "signed out": the session, the drafts and the
+  // conversation stay as they are, a calm note shows, and the check is asked again with a longer pause each time.
+  const [reconnecting, setReconnecting] = useState(false)
+  const reconnectTimer = useRef(0)
+  const reconnectTries = useRef(0)
 
   // ── Saving (not in the demo) ──
   const [saving, setSaving] = useState<SaveStatus>(NOT_SAVING)
@@ -149,7 +154,7 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
       // Anything started while the server couldn't be reached stays, alongside what it has.
       setRequests((here) => {
         const ids = new Set(here.map((r) => r.id))
-        return [...here, ...got.requests.filter((r) => !ids.has(r.id))]
+        return [...here, ...got.requests.filter((r) => !ids.has(r.id)).map(reopened)]
       })
     }
     for (const id of [...toDiscard.current]) {
@@ -335,6 +340,9 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
       accountSession.current = false
       staffRef.current = null
       window.clearTimeout(retryTimer.current)
+      window.clearTimeout(reconnectTimer.current)
+      reconnectTries.current = 0
+      setReconnecting(false)
       setSession(null)
       setRequests([]) // drafts and conversations leave the browser's memory with the session
       show({ name: 'dashboard' }, 'replace') // and the address bar no longer names a request
@@ -344,7 +352,11 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
       clearForms()
       window.speechSynthesis?.cancel()
       if (!staff || guest || !wasLoaded) {
-        if (account) void signOutOnServer()
+        if (account) {
+          void signOutOnServer().then((partly) => {
+            if (partly && !staffRef.current) setNotice(`${reason ?? 'Signed out.'} ${partly}`)
+          })
+        }
         return
       }
       // Save the last changes first (after any save already on its way), then end the session on the
@@ -353,12 +365,33 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
         .then(() => save(staff, last))
         .catch(() => false)
         .then(async (ok) => {
-          if (account) await signOutOnServer()
+          const partly = account ? await signOutOnServer() : undefined
           if (staffRef.current) return // someone signed in again meanwhile
-          setNotice(`${reason ?? 'Signed out.'} ${ok ? 'Your requests are saved.' : 'Some recent changes couldn’t be saved.'}`)
+          setNotice(`${reason ?? 'Signed out.'} ${ok ? 'Your requests are saved.' : 'Some recent changes couldn’t be saved.'}${partly ? ` ${partly}` : ''}`)
         })
     },
     [guest, save, show],
+  )
+
+  /** Ask whether the server still has this session. Signed out only when it SAYS so; when it can't tell
+   *  (503), nothing is lost or paused: a note shows and the question is asked again, after a longer pause each time. */
+  const checkSession = useCallback(
+    function check(ended: string) {
+      window.clearTimeout(reconnectTimer.current)
+      void fetchMe().then((me) => {
+        if (!accountSession.current) return
+        if (me.mode === 'unavailable') {
+          setReconnecting(true)
+          reconnectTimer.current = window.setTimeout(() => check(ended), reconnectDelay(reconnectTries.current))
+          reconnectTries.current += 1
+          return
+        }
+        reconnectTries.current = 0
+        setReconnecting(false)
+        if (me.mode === 'accounts' && !me.staff) signOut(ended)
+      })
+    },
+    [signOut],
   )
 
   // The kiosk: no inactivity sign-out (it waits for customers all day; it wipes each customer's form
@@ -369,15 +402,14 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
     setKiosk(true)
     const timer = window.setInterval(() => {
       if (!accountSession.current) return
-      void fetchMe().then((me) => {
-        if (accountSession.current && me.mode === 'accounts' && !me.staff) signOut('The kiosk is paused: a staff member needs to sign in again.')
-      })
+      checkSession('The kiosk is paused: a staff member needs to sign in again.')
     }, KEEP_ALIVE_MS)
     return () => {
       window.clearInterval(timer)
+      window.clearTimeout(reconnectTimer.current)
       setKiosk(false)
     }
-  }, [session, kiosk, signOut])
+  }, [session, kiosk, signOut, checkSession])
 
   // Inactivity timeout (PRD v1.2 §11, session timeout and safe screen lock). Not for a guest: the
   // demo has its own time limit, and nothing real is on screen. Not for the kiosk (above).
@@ -395,17 +427,16 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
       if (left <= 0) return signOut(`Signed out after ${Math.round(TIMEOUT_MS / 60_000)} minutes without activity.`)
       if (accountSession.current && lastActive.current > lastPing.current && now - lastPing.current >= 30_000) {
         lastPing.current = now
-        void fetchMe().then((me) => {
-          // The server ended the session (timed out, signed out elsewhere, or the account changed).
-          if (accountSession.current && me.mode === 'accounts' && !me.staff) signOut('Your session ended. Please sign in again.')
-        })
+        // The server ended the session (timed out, signed out elsewhere, or the account changed).
+        checkSession('Your session ended. Please sign in again.')
       }
     }, 1000)
     return () => {
       events.forEach((e) => window.removeEventListener(e, touch))
       window.clearInterval(timer)
+      window.clearTimeout(reconnectTimer.current)
     }
-  }, [session, signOut, guest, kiosk])
+  }, [session, signOut, guest, kiosk, checkSession])
 
   const go = useCallback((next: View) => {
     show(next)
@@ -800,7 +831,8 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
     setRequests((all) => {
       if (all !== here) return all
       onServer.current = merged.saved
-      return merged.requests
+      // A draft that came back with no conversation shows its step again (the open question or the read-back).
+      return merged.requests.map(reopened)
     })
     return true
   }, [guest, kiosk])
@@ -823,7 +855,7 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
       for (const r of fresh) onServer.current.set(r.id, savedForm(r))
       setRequests((here) => {
         const ids = new Set(here.map((r) => r.id))
-        const add = fresh.filter((r) => !ids.has(r.id))
+        const add = fresh.filter((r) => !ids.has(r.id)).map(reopened)
         return add.length ? [...here, ...add] : here
       })
       setSaving((s) => ({ ...s, savedIds: new Set(onServer.current.keys()), confirmedIds: confirmedOn(onServer.current) }))
@@ -885,8 +917,8 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
   const forms = useForms().records
 
   const value = useMemo<Store>(
-    () => ({ session, signIn, signOut, notice, requests: scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, erase, remaining, saving, retrySave, refresh, older, showOlder, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer }),
-    [session, signIn, signOut, notice, scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, erase, remaining, saving, retrySave, refresh, older, showOlder, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer],
+    () => ({ session, signIn, signOut, notice, reconnecting, requests: scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, erase, remaining, saving, retrySave, refresh, older, showOlder, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer }),
+    [session, signIn, signOut, notice, reconnecting, scoped, forms, view, go, startRequest, startKiosk, wipe, patch, setValue, converse, say, identity, reviewName, readBack, resume, discard, erase, remaining, saving, retrySave, refresh, older, showOlder, take, duty, setDuty, approveCase, declineCase, demoAnswers, setDemoAnswer],
   )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
