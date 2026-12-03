@@ -57,6 +57,23 @@ export function resetGuestForms() {
 /** How many forms this visitor is holding now (they may try again the next day). */
 const heldBy = (owner: string) => [...HELD.values()].filter((g) => g.owner === owner).length
 
+/** What a box on the reading holds. Every one is a word printed on the blank form, a question about
+ *  it, or where it is: the reading has nowhere to put what a customer wrote or typed (formReader.ts
+ *  asks for the blank form, and never anything filled in). Only these are kept, so nothing else the
+ *  reader added can go back to the browser. */
+const BOX_KEYS = ['label', 'printed_text', 'kind', 'who_fills', 'sensitive', 'required', 'options', 'question', 'simpler', 'ask_for', 'only_if', 'inferred', 'page', 'box', 'option_boxes']
+
+/** The reading as the browser needs it to place each answer: the form's sections and their boxes. */
+export function blankReading(raw: unknown): unknown {
+  const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+  if (!plain(raw)) return null
+  const sections = (Array.isArray(raw.sections) ? raw.sections : []).filter(plain).map((s) => ({
+    title: s.title,
+    fields: (Array.isArray(s.fields) ? s.fields : []).filter(plain).map((f) => Object.fromEntries(BOX_KEYS.filter((k) => k in f).map((k) => [k, f[k]]))),
+  }))
+  return { form_name: raw.form_name, readable: raw.readable, problems: raw.problems, sections }
+}
+
 export type GuestFormsDeps = {
   key?: string
   model: string
@@ -187,6 +204,9 @@ export async function handleGuestForm(deps: GuestFormsDeps, req: IncomingMessage
   SEEN.add(id)
   console.info(`[forms] demo form read: ${entry.form.fields.length} details, ${entry.left.length} left out${deps.mock ? ' (practice)' : ''}`)
   // What the visitor needs to fill it in: the questions, and what was deliberately left out. Never
-  // the owner code, and never another visitor's form.
-  return json(res, 201, { form: { ...entry.form, id }, left: entry.left })
+  // the owner code, and never another visitor's form. The reading and the page sizes come too: the
+  // browser finds each box on the real page and places the answers there itself (place.ts), because a
+  // serverless function may not remember this form until the next call. Practice mode shows the
+  // sample form's own pages, so it says so and nothing is placed.
+  return json(res, 201, { form: { ...entry.form, id }, left: entry.left, raw: blankReading(read.raw), pages: read.pages.map((p) => ({ w: p.w, h: p.h })), practice: deps.mock })
 }

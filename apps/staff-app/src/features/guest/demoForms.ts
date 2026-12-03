@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react'
 import { askOrder, isComplaint, registerForms } from '../../data/forms'
 import type { Workflow } from '../../types'
+import { placedOnPages } from '../forms/place'
 import { GUEST_LIMITS, guestHeaders } from './guest'
 
 type State = { forms: Workflow[] }
@@ -79,7 +80,15 @@ export const DEMO_PERSON = [
 // with the institution's forms, and it never appears for anyone else (server/guestForms.ts).
 
 /** A visitor's reading of their own form, once it is done: the form, and what was left out. */
-export type OwnForm = { form: Workflow; left: { label: string }[] }
+export type OwnForm = {
+  form: Workflow
+  left: { label: string }[]
+  /** The blank form's reading and each page's size, to place each answer in its box (place.ts). */
+  raw?: unknown
+  pages?: { w: number; h: number }[]
+  /** Practice mode shows the sample form's own pages: nothing to place. */
+  practice?: boolean
+}
 
 /** Read the form the visitor chose. Throws `OwnFormError` with a line to show them. */
 export async function readOwnForm(files: unknown[]): Promise<OwnForm> {
@@ -98,7 +107,33 @@ export async function readOwnForm(files: unknown[]): Promise<OwnForm> {
   if (!res.ok) throw new OwnFormError(body.error ?? `Status ${res.status}`, body.problems ?? [])
   if (!body.form) throw new OwnFormError('Assisa couldn’t read that form.')
   registerForms([body.form])
-  return { form: body.form, left: body.left ?? [] }
+  return { form: body.form, left: body.left ?? [], raw: body.raw, pages: body.pages, practice: body.practice }
+}
+
+/** How long to wait for the page's boxes to be found before the form opens as it was read. */
+export const PLACE_WAIT_MS = 8000
+
+/** The visitor's form with each answer set at its box on the real page, as the staff upload does.
+ *  Whatever goes wrong (no layouts, too slow, nothing to place), the form opens as it was read. */
+export async function placeOwnForm(own: OwnForm, layouts: Promise<unknown[]>, waitMs = PLACE_WAIT_MS): Promise<OwnForm> {
+  if (own.practice || !own.form.pages?.length || !own.pages?.length) return own
+  let stop = () => {}
+  const late = new Promise<undefined>((done) => {
+    const timer = setTimeout(done, waitMs)
+    stop = () => clearTimeout(timer)
+  })
+  try {
+    const found = await Promise.race([layouts, late])
+    if (!found?.some(Boolean)) return own
+    const form = placedOnPages(own.form, own.raw, own.pages, found)
+    if (!form) return own
+    registerForms([form])
+    return { ...own, form }
+  } catch {
+    return own
+  } finally {
+    stop()
+  }
 }
 
 /** Something about the visitor's form that the demo says out loud, in the visitor's words. */

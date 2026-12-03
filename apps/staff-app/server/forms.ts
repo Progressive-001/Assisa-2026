@@ -22,8 +22,8 @@
 
 import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { layoutFrom } from '../src/features/forms/layout.ts'
-import { applyEdit, needsPidgin, normalise, withPidgin } from '../src/features/forms/normalise.ts'
+import { placedOnPages } from '../src/features/forms/place.ts'
+import { applyEdit, needsPidgin, withPidgin } from '../src/features/forms/normalise.ts'
 import { costOf, type Usage } from './costs.ts'
 import type { Space } from './demoStats.ts'
 import type { FormReading, FormUsageStore } from './formUsage.ts'
@@ -191,11 +191,9 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
       if (!list || !kept || !record.form.pages?.length || list.length !== kept.pages.length) return json(res, 400, { error: 'One layout for each page of the form' })
       // Practice mode shows the sample form's own pages, not the file chosen: nothing to place.
       if (record.reading.practice) return json(res, 200, { form: record })
-      const read = normalise(kept.raw, id, kept.pages.map((p, i) => ({ ...p, layout: layoutFrom(list[i]) })))
-      if (!read.ok) return json(res, 200, { form: record })
-      // The same reading gives the same questions: only where each one is written changes.
-      const places = new Map(read.form.fields.map((f) => [f.key, f.place]))
-      const placed: FormRecord = { ...record, form: { ...record.form, fields: record.form.fields.map((f) => (places.get(f.key) ? { ...f, place: places.get(f.key) } : f)) } }
+      const form = placedOnPages(record.form, kept.raw, kept.pages, list)
+      if (!form) return json(res, 200, { form: record })
+      const placed: FormRecord = { ...record, form }
       await store.put(placed)
       return json(res, 200, { form: placed })
     }

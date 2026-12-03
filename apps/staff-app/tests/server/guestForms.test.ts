@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { apiHandler, keysFromEnv } from '../../server/voiceProxy.ts'
 import { memoryRequestStore } from '../../server/requestStore.ts'
 import { memoryFormStore } from '../../server/formStore.ts'
-import { resetGuestForms } from '../../server/guestForms.ts'
+import { blankReading, resetGuestForms } from '../../server/guestForms.ts'
 import { memoryCounters } from '../../server/counters.ts'
 
 const realFetch = globalThis.fetch
@@ -71,6 +71,26 @@ describe('a visitor’s own form', () => {
     expect(Array.isArray(got.left)).toBe(true)
     // The owner code is never handed to the browser.
     expect(JSON.stringify(got)).not.toContain('owner')
+  })
+
+  it('comes with the blank reading and the page sizes, so the browser can place each answer', async () => {
+    await start()
+    const got = (await (await post('10.0.0.9')).json()) as { raw: { sections: { fields: { label: string; box: unknown }[] }[] }; pages: { w: number; h: number }[]; practice: boolean }
+    expect(got.practice).toBe(true)
+    expect(got.pages.length).toBeGreaterThan(0)
+    expect(got.pages[0]).toEqual({ w: expect.any(Number), h: expect.any(Number) })
+    expect(got.raw.sections.flatMap((s) => s.fields).length).toBeGreaterThan(0)
+  })
+
+  it('only the printed words, questions and places of the blank form go back, nothing else', () => {
+    const kept = blankReading({
+      form_name: 'Card', summary: 'x', identity_reason: 'secret reason', secret: 'x',
+      sections: [{ title: 'Details', extra: 1, fields: [{ label: 'BVN', kind: 'text', sensitive: 'national_id', value: '22212345678', answer: '0803', page: 1, box: { x: 0.1, y: 0.1, w: 0.2, h: 0.02 } }] }],
+    })
+    const text = JSON.stringify(kept)
+    expect(text).not.toMatch(/22212345678|0803|secret|extra/)
+    expect(text).toContain('BVN')
+    expect(blankReading('nothing')).toBeNull()
   })
 
   it('can be filled in: its questions are set up for the conversation', async () => {
