@@ -130,11 +130,11 @@ export function pageOf(layout: Layout, ratio: number): Page {
 // ── What stops a write space ──
 
 /** Printed words that overlap this stretch of the page (not the label's own, and not a currency mark). */
-function wordsIn(page: Page, area: Box, skip: Box[] = []): Word[] {
+function wordsIn(page: Page, area: Box, skip: Box[] = [], frac = 0.3): Word[] {
   return page.words.filter((w) => {
     if (MARK.test(w.text.trim())) return false
     if (skip.some((s) => inside(w.box, s, 0.003))) return false
-    return cover(w.box.x, right(w.box), area.x, right(area)) > 0 && cover(w.box.y, bottom(w.box), area.y, bottom(area)) >= Math.min(w.box.h, area.h) * 0.3
+    return cover(w.box.x, right(w.box), area.x, right(area)) > 0 && cover(w.box.y, bottom(w.box), area.y, bottom(area)) >= Math.min(w.box.h, area.h) * frac
   })
 }
 
@@ -173,7 +173,7 @@ function clip(box: Box, page: Page, skip: Box[], lb?: Box): Box | undefined {
 /** A tick square or printed word on a line that stops the writing, after `from`. */
 function stopAt(page: Page, line: { y0: number; y1: number }, from: number, skip: Box[]): number {
   let stop = 0.97
-  for (const w of wordsIn(page, { x: from, y: line.y0, w: 1 - from, h: line.y1 - line.y0 }, skip)) if (w.box.x >= from - 0.002) stop = Math.min(stop, w.box.x - 0.006)
+  for (const w of wordsIn(page, { x: from, y: line.y0, w: 1 - from, h: line.y1 - line.y0 }, skip, 0.55)) if (w.box.x >= from - 0.002) stop = Math.min(stop, w.box.x - 0.006)
   for (const s of page.spots) if (s.kind === 'tick' && s.box.x >= from - 0.002 && cover(s.box.y, bottom(s.box), line.y0, line.y1) >= Math.min(s.box.h, line.y1 - line.y0) * 0.4) stop = Math.min(stop, s.box.x - 0.008)
   return stop
 }
@@ -293,6 +293,19 @@ function rightOf(page: Page, lb: Box, skip: Box[], free: (b: Box) => boolean, ta
   let xe = stop
   const side = sideAfter(page, line, xs + 0.01)
   if (side) xe = Math.min(xe, side.x0)
+  // A run of dividers close together is a row of cells (not drawn as a comb): the space is the whole row.
+  if (side && side.x0 < stop) {
+    const mid = (line.y0 + line.y1) / 2
+    const run = page.vs.filter((v) => v.x0 >= side.x0 && v.x0 < stop && v.y0 <= mid && v.y1 >= mid).sort((a, b) => a.x0 - b.x0)
+    let last = run[0]
+    let count = 1
+    for (const v of run.slice(1)) {
+      if (v.x0 - last.x1 > 0.09) break
+      last = v
+      count++
+    }
+    if (count >= 3) xe = Math.min(stop, last.x1)
+  }
   if (xe - xs < NARROW) return undefined
   const { top, bot } = bandAt(page, lb, xs, xe)
   if (!bot) return undefined
