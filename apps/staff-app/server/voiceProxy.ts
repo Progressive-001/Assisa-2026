@@ -4,6 +4,7 @@ import type { Plugin } from 'vite'
 import { guestAllowed, setCounters, setVisitorSecret, visitorSecretFrom, type GuestService } from './guestLimits.ts'
 import { countersFromEnv, memoryCounters, type Counters } from './counters.ts'
 import { contactFromEnv, handleContact, type ContactSettings } from './contact.ts'
+import { cspSummary, handleCspReport } from './cspReport.ts'
 import { handleFeedback, type Feedback } from './feedback.ts'
 import { json, readBody, visitorOf } from './http.ts'
 import { costNoter, costReport, costStoreFromEnv, memoryCostStore, practiceListening, practiceSpeaking, usageFromRealtime, usageFromSpeechAudio, usageFromTranscription, type CostStore, type Usage } from './costs.ts'
@@ -769,6 +770,25 @@ export function apiHandler(keys: VoiceKeys) {
           .catch((e: unknown) => (e instanceof SessionCheckUnavailable ? status(false) : fail(res)(e)))
       }
       return status(set)
+    }
+    // The browser's report of what the page policy would have blocked: counts only (cspReport.ts).
+    if (url === '/api/csp-report') return void handleCspReport(counters, req, res).catch(fail(res))
+    // What it has counted, for the owner only (this machine, or the STATS_KEY): a week with nothing is the sign to enforce.
+    if (url === '/api/demo/csp-reports') {
+      // The same owner sign-in as the stats pages (statsKey.ts): a header, or the stats cookie; the address
+      // form only for one more release, with a warning.
+      const query = new URL(req.url ?? '/', 'http://local').searchParams
+      return void (async () => {
+        if (!fromThisMachine(req)) {
+          const access = await statsAccess(req, query, keys.statsKey)
+          if (!access.ok) return access.refused ? json(res, 401, { error: WRONG_KEY }) : next()
+          if (access.via === 'url') warnUrlKey()
+        }
+        res.setHeader('X-Robots-Tag', 'noindex')
+        res.setHeader('Cache-Control', 'no-store')
+        const days = Math.min(30, Math.max(1, Math.floor(Number(query.get('days'))) || 7))
+        json(res, 200, await cspSummary(counters, days))
+      })().catch(fail(res))
     }
     // The contact forms (the website's and the demo's "Get started"): emailed to the team.
     if (url === '/api/contact') return void handleContact(keys.contact, counters, !!keys.mock, req, res).catch(fail(res))

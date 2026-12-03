@@ -96,6 +96,7 @@ describe('when the shared counters can’t be reached', () => {
     let down = false
     const counters: Counters = {
       kind: 'shared',
+      keys: (prefix) => shared.keys(prefix),
       async addSure(key, ttl, by) {
         if (down) throw new Error('Upstash is down')
         return shared.add(key, ttl, by)

@@ -44,7 +44,7 @@ describe('the spoken request stays on the tablet', () => {
 
 describe('only her generic recordings may be kept', () => {
   it('the deployment lets a tablet keep /voice files for a day, and checks their list every time', () => {
-    const out = src('scripts', 'vercel-output.mjs')
+    const out = src('scripts', 'vercel-routes.mjs')
     expect(out).toContain(String.raw`src: '^/voice/\\w+\\.(pcm|adpcm)$', headers: { 'Cache-Control': 'public, max-age=86400`)
     expect(out).toContain(String.raw`src: '^/voice/index\\.json$', headers: { 'Cache-Control': 'no-cache' }`)
   })

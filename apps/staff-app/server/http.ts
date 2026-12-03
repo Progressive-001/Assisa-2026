@@ -20,6 +20,10 @@ export function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
 export function json(res: ServerResponse, status: number, data: unknown) {
   res.statusCode = status
   res.setHeader('Content-Type', 'application/json')
+  // Answers can hold a customer's words and details: no browser or shared cache keeps a copy
+  // (unless the caller has said otherwise first).
+  if (!res.getHeader('Cache-Control')) res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
   res.end(JSON.stringify(data))
 }
 

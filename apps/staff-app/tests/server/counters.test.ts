@@ -16,6 +16,34 @@ describe('counts in memory', () => {
   })
 })
 
+describe('listing counts by their name', () => {
+  it('memory lists the keys that start with a prefix and have not run out', async () => {
+    let t = 0
+    const c = memoryCounters(() => t)
+    await c.add('a:1', 60)
+    await c.add('a:2', 600)
+    await c.add('b:1', 600)
+    expect((await c.keys('a:')).sort()).toEqual(['a:1', 'a:2'])
+    t = 61_000
+    expect(await c.keys('a:')).toEqual(['a:2'])
+  })
+
+  it('Upstash is scanned until it says it is done, and falls back to memory when it is down', async () => {
+    const bodies: unknown[] = []
+    const pages = [{ result: ['17', ['a:1', 'a:2']] }, { result: ['0', ['a:2', 'a:3']] }]
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)))
+      return new Response(JSON.stringify([pages[bodies.length - 1]]))
+    })
+    const c = upstashCounters('https://example.upstash.io', 't')
+    expect(await c.keys('a:')).toEqual(['a:1', 'a:2', 'a:3'])
+    expect(bodies).toEqual([[['SCAN', '0', 'MATCH', 'a:*', 'COUNT', '500']], [['SCAN', '17', 'MATCH', 'a:*', 'COUNT', '500']]])
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubGlobal('fetch', async () => new Response('down', { status: 503 }))
+    expect(await c.keys('a:')).toEqual([])
+  })
+})
+
 describe('counts in Upstash', () => {
   it('one request per count: add one, and set it to expire', async () => {
     const calls: { url: string; body: unknown; auth: string }[] = []
