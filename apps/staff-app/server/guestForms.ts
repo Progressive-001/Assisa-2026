@@ -161,7 +161,7 @@ export async function handleGuestForm(deps: GuestFormsDeps, req: IncomingMessage
   // uploading again and again. (The owner's earlier forms are dropped below, when a new one is held.)
   if (!deps.isOwner && heldBy(owner) >= READS_PER_VISITOR) {
     return json(res, 429, {
-      error: 'You’ve already tried your own form today. You can have one more read tomorrow — the example forms in the demo work as often as you like.',
+      error: 'You’ve already tried your own form today. You can have one more read tomorrow. The example forms in the demo work as often as you like.',
       limit: 'visitor',
     })
   }
@@ -194,7 +194,7 @@ export async function handleGuestForm(deps: GuestFormsDeps, req: IncomingMessage
     const reads = await deps.counters.add(`assisa:demoform:reads:${day}:${owner}`, 2 * 86_400)
     if (reads > READS_PER_VISITOR) {
       return json(res, 429, {
-        error: 'You’ve already tried your own form today. You can have one more read tomorrow — the example forms in the demo work as often as you like.',
+        error: 'You’ve already tried your own form today. You can have one more read tomorrow. The example forms in the demo work as often as you like.',
         limit: 'visitor',
       })
     }
