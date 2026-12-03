@@ -16,6 +16,10 @@ import TrustSection from '../organisms/TrustSection'
 const HOME_FAQS = [
   'Can we try Assisa Agent before we commit?',
   'Does Assisa Agent replace our core or case-management system?',
+  'What about national ID numbers, PINs and passwords?',
+  'Is the customer’s voice recorded?',
+  'Which languages does Assisa Agent support?',
+  'Do we need new hardware?',
 ]
 
 export default function LandingScreen() {
