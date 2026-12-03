@@ -183,7 +183,6 @@
 .trust-grid > *,
 .tl-cards > *,
 .cards > *,
-.steps > *,
-.pt > * {
+.steps > * {
   min-width: 0;
 }

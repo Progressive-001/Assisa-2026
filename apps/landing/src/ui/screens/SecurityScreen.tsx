@@ -1,4 +1,5 @@
 import ArrowIcon from '../atoms/ArrowIcon'
+import BeingBuilt from '../atoms/BeingBuilt'
 import Link from '../atoms/Link'
 import Compare, { type CompareSide } from '../molecules/Compare'
 import Features, { type Feature } from '../molecules/Features'
@@ -121,12 +122,12 @@ export default function SecurityScreen() {
   return (
     <>
       <PageHero
-        crumbs={[{ label: 'Resources' }, { label: 'Security' }]}
+        crumbs={[{ label: 'Security' }]}
         title={<>Assisa Agent organises. <em>People decide.</em></>}
         lede="Built for your security, privacy and compliance teams. Here is what it does, what it never asks for, and what must be in place before any real customer data is used."
         actions={
           <>
-            <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
+            <Link className="btn btn-primary btn-lg" to="/contact">Discuss a pilot <ArrowIcon /></Link>
             <Link className="btn btn-ghost btn-lg" to="/faq">Read the FAQ</Link>
           </>
         }
@@ -137,11 +138,11 @@ export default function SecurityScreen() {
         <Compare left={AI_MAY} right={AI_NEVER} />
       </PageSection>
 
-      <PageSection kicker="Sensitive data" title="Sensitive data has hard boundaries." lede="Built into how data moves, not left to an instruction to Assisa Agent. One thing to know: on the public demo, spoken audio can reach the speech provider before private numbers are removed. In Bank Privacy Mode it never leaves the tablet.">
+      <PageSection id="sensitive" kicker="Sensitive data" title="Sensitive data has hard boundaries." lede="Built into how data moves, not left to an instruction to Assisa Agent. One thing to know: on the public demo, spoken audio can reach the speech provider before private numbers are removed. In Bank Privacy Mode it never leaves the tablet.">
         <Features columns={3} items={SENSITIVE} />
       </PageSection>
 
-      <PageSection kicker="Sub-processors" title="Who processes what." lede="A short list, named in full. In a pilot, you approve it before cloud voice goes live.">
+      <PageSection id="sub-processors" kicker="Sub-processors" title="Who processes what." lede="A short list, named in full. In a pilot, you approve it before cloud voice goes live.">
         <Features columns={2} items={PROCESSORS} />
         <p className="fine-print">
           What each service receives from this website and the demo is set out in the <Link to="/privacy">privacy notice</Link>.
@@ -167,7 +168,8 @@ export default function SecurityScreen() {
         </div>
       </PageSection>
 
-      <PageSection kicker="Release requirements" title="Before any real customer data." lede="Assisa Agent is a working prototype, not yet a live bank service. Each control below must be in place and tested before a pilot uses real customer data.">
+      <PageSection id="release" kicker="Release requirements" title="Before any real customer data." lede="Assisa Agent is a working prototype, not yet a live bank service. Each control below must be in place and tested before a pilot uses real customer data.">
+        <BeingBuilt>These are requirements, not finished controls. Encryption, role-based access, and separation by organisation and branch are among them.</BeingBuilt>
         <ol className="checks">
           {CONTROLS.map((control, index) => (
             <li key={control} className="rv" style={{ ['--d' as string]: `${(index % 2) * 60}ms` }}>

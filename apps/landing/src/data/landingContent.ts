@@ -61,27 +61,33 @@ export const FAQ_GROUPS: { id: FaqGroup; title: string; lede: string }[] = [
   { id: 'customers', title: 'Customers and languages.', lede: 'How every customer can take part.' },
 ]
 
-/** All questions, each asked once. (PRD v1.2 §7, §9, §10, §14, §17, §21, §22) */
+/**
+ * All questions, each asked once. (PRD v1.2 §7, §9, §10, §14, §17, §21, §22)
+ *
+ * An answer is a few plain sentences, and may hold links written [words](/pilot): the FAQ gives the
+ * short answer and points at the page where the fact is written in full (Security for the data rules,
+ * Pilot for the plan and its numbers), so a fact is never written out twice.
+ */
 export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'pilot',
     q: 'Can we try Assisa Agent before we commit?',
-    a: 'Yes. Anyone can try the demo on this site, with made-up details. For your institution, we start with a trial: one type of request in 2–3 branches, about 11 weeks, using the forms and systems you already have. At the end, you decide to continue, change it or stop.',
+    a: 'Yes. Anyone can try the demo on this site, with made-up details. For your institution, we start with a small pilot on the forms and systems you already have. At the end, you decide to continue, change it or stop. The plan is on the [Pilot page](/pilot).',
   },
   {
     group: 'product',
     q: 'Does Assisa Agent replace our core or case-management system?',
-    a: 'No. It is the entry layer at the front desk. Your workflow, case system and reference numbers remain yours. The pilot uses the handoff your institution approves: a printed copy of your own form, staff-mediated entry, a secure structured export, or an authorised API when your team is ready.',
+    a: 'No. It is the entry layer at the front desk. Your workflow, case system and reference numbers stay yours. The pilot uses the handoff your institution approves: see [the four routes](/products/assisa-agent#connect).',
   },
   {
     group: 'data',
     q: 'What about national ID numbers, PINs and passwords?',
-    a: 'Assisa Agent always refuses PINs, OTPs, passwords and card security codes. If a customer starts to share one, it is removed before the text is read, and they are gently warned. A BVN or NIN is taken only when your form has that box. It is typed by default, masked, never sent to the AI or the cloud voice, and read back as “ending 1234”. The customer can give it to staff instead. Identity checks stay in your own approved process, with your staff.',
+    a: 'Assisa Agent never asks for a PIN, OTP, password or card security code. It takes a BVN or NIN only where your form has that box, and keeps it away from the AI and the cloud voice. The full rules are on [Security](/security#sensitive).',
   },
   {
     group: 'pilot',
     q: 'What if we have no API ready?',
-    a: 'Then the pilot does not wait for one. The default pilot modes are a printed, signed copy of your own form, staff-mediated transfer into your existing system, or an approved secure export. An API is a later step, behind the same honest submission states.',
+    a: 'Then the pilot does not wait for one. It starts with a printed copy of your own form, or staff entering the request into your system. A direct connection is a later step, behind the same honest submission states. See [the routes](/products/assisa-agent#connect).',
   },
   {
     group: 'product',
@@ -91,7 +97,7 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'pilot',
     q: 'What does the pilot cost us in staff time?',
-    a: 'A sponsor and compliance/infosec reviewers for approvals, a small group of frontline staff for training (in the 1–2 week preparation phase), and a weekly 30-minute review during the live pilot. In return the pilot measures, against your own baseline, whether assisted intake saves staff time per request.',
+    a: 'About 30 minutes a week of a manager’s time while the pilot is live. Before that, approvals from your sponsor and your compliance reviewers, and training for a small group of frontline staff. The [Pilot page](/pilot) has the detail.',
   },
   {
     group: 'data',
@@ -106,12 +112,12 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'data',
     q: 'Is the customer’s voice recorded?',
-    a: 'Assisa Agent does not keep recordings, and the conversation is not kept. Listening is hands-free: there is no tap to talk, and the customer can interrupt Assisa. On a bank’s signed-in kiosk (Bank Privacy Mode), listening happens on the tablet itself, and no audio leaves it. To be understood, only a sentence with the personal details taken out may be sent. On the public demo, listening happens on the visitor’s device when it can handle it (English). Otherwise the voice is sent to OpenAI to be understood, and Pidgin uses the cloud. For a pilot, cloud voice is switched on only after your institution approves the speech provider, the cross-border data flow and its retention terms. Until then, customers use text, touch or staff help, and Bank Privacy Mode keeps listening on the tablet.',
+    a: 'No. Assisa Agent does not keep recordings, and the conversation is not kept. On a bank’s own kiosk, listening stays on the tablet. For a pilot, cloud voice is switched on only after your institution approves it. How voice works on the demo, and who handles it, is on [Security](/security#sensitive).',
   },
   {
     group: 'data',
     q: 'Who are your sub-processors?',
-    a: 'The current list is on our security page and in the privacy notice, and we send it in writing as part of pilot due diligence. For a pilot it changes only with your approval.',
+    a: 'The current list is on [Security](/security#sub-processors), and we send it in writing as part of pilot due diligence. For a pilot it changes only with your approval.',
   },
   {
     group: 'pilot',

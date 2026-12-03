@@ -6,7 +6,8 @@ import { SECTOR_ICON } from '../atoms/sectorIcons'
 
 // Banking is the first pilot and stays put; the sectors that come next drift past on a loop, out on
 // the left and back in on the right, so the eye catches them. The motion pauses under the pointer or
-// keyboard focus (to click one), and stops for visitors who ask for less motion. Each links to its page.
+// keyboard focus (to click one), and stops for visitors who ask for less motion. Banking links to its
+// part of the Solutions page, and the others to "what comes next" on the same page.
 const [first, ...rest] = SOLUTIONS
 
 export default function SectorsStrip() {
@@ -15,7 +16,7 @@ export default function SectorsStrip() {
       <div className="wrap sectors-in">
         <p className="sectors-label">For every institution that runs on forms</p>
         <div className="sectors-row">
-          <Link className="sectors-first" to={`/solutions/${first.slug}`}>
+          <Link className="sectors-first" to="/solutions#banking">
             <span className="sectors-ic"><NavIcon name={SECTOR_ICON[first.slug] ?? 'question'} /></span>
             {first.name}
             <span className="sectors-badge">First pilot</span>
@@ -27,7 +28,7 @@ export default function SectorsStrip() {
                 <ul key={copy} aria-hidden={copy === 1 || undefined}>
                   {rest.map((sector) => (
                     <li key={sector.slug}>
-                      <Link to={`/solutions/${sector.slug}`} tabIndex={copy === 1 ? -1 : undefined}>
+                      <Link to="/solutions#next" tabIndex={copy === 1 ? -1 : undefined}>
                         <span className="sectors-ic"><NavIcon name={SECTOR_ICON[sector.slug] ?? 'question'} /></span>
                         {sector.name}
                       </Link>

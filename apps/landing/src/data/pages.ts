@@ -21,10 +21,7 @@ import { SOLUTIONS } from './solutions.ts'
 export const SCREEN_FILES = {
   landing: 'LandingScreen',
   assisaAgent: 'AssisaAgentScreen',
-  conversation: 'ConversationScreen',
-  filing: 'FilingScreen',
-  solutionsIndex: 'SolutionScreen',
-  solution: 'SolutionScreen',
+  solutions: 'SolutionsScreen',
   security: 'SecurityScreen',
   pilot: 'PilotScreen',
   company: 'CompanyScreen',
@@ -44,8 +41,6 @@ export type SitePage = {
   title: string
   /** One or two sentences under the title of a shared link and a search result. */
   description: string
-  /** For a sector's page: which one. */
-  solution?: string
 }
 
 export const SITE_PAGES: SitePage[] = [
@@ -62,32 +57,11 @@ export const SITE_PAGES: SitePage[] = [
     description: 'Our first product sits between your customers and your forms. Staff guide the request, customers explain it in their own words, and Assisa Agent turns it into the exact information your process requires, confirmed before it is sent.',
   },
   {
-    path: '/products/assisa-agent/conversation',
-    screen: 'conversation',
-    title: 'The conversation · Assisa Agent',
-    description:
-      'A customer talks. A form gets filled. How Assisa Agent turns what someone says in their own words into the institution’s own form. One question at a time, read back before it counts, and staff can see who gave each value.',
-  },
-  {
-    path: '/products/assisa-agent/filing',
-    screen: 'filing',
-    title: 'Filing & tracking · Assisa Agent',
-    description:
-      'A confirmed form is only half the job. The four handoff routes an institution can approve, and honest status: a request shows as Submitted only after your system acknowledges it.',
-  },
-  {
     path: '/solutions',
-    screen: 'solutionsIndex',
+    screen: 'solutions',
     title: 'Solutions · Assisa',
     description: 'Banks are our first pilot. The same assisted-service layer is designed for any institution where people must fill a form before they can get help.',
   },
-  ...SOLUTIONS.map((solution): SitePage => ({
-    path: `/solutions/${solution.slug}`,
-    screen: 'solution',
-    title: `${solution.name} · Assisa`,
-    description: solution.lede,
-    solution: solution.slug,
-  })),
   {
     path: '/security',
     screen: 'security',
@@ -103,7 +77,7 @@ export const SITE_PAGES: SitePage[] = [
   {
     path: '/company',
     screen: 'company',
-    title: 'Company · Assisa',
+    title: 'About · Assisa',
     description: 'Assisa is building an accessibility layer between people and institutions. The institution defines the information it needs. The customer explains what they need. Assisa Agent, our first product, translates between the two.',
   },
   {
@@ -125,6 +99,24 @@ export const SITE_PAGES: SitePage[] = [
     description: 'A plain account of what this website and “Try the demo” collect, why, where it goes and how long it is kept.',
   },
 ]
+
+/**
+ * Addresses that used to be pages, and where each one goes now. A link someone shared keeps working:
+ * the app opens the new page and corrects the address bar (app/pages.ts), and vercel.json redirects the
+ * same addresses for a visitor, or a program, arriving on one from outside. The part after "#" is the
+ * part of the new page that took over the old one. `npm run check:links` fails if vercel.json and this
+ * list ever differ, or if a destination is not a page.
+ */
+export const MOVED_PAGES: Record<string, string> = {
+  '/product': ASSISA_AGENT.to,
+  // Until there is a second product, "Products" is the one product's page.
+  '/products': ASSISA_AGENT.to,
+  // The two sub-pages became parts of the Assisa Agent page.
+  [`${ASSISA_AGENT.to}/conversation`]: `${ASSISA_AGENT.to}#conversation`,
+  [`${ASSISA_AGENT.to}/filing`]: `${ASSISA_AGENT.to}#connect`,
+  // The sector pages became parts of the one Solutions page.
+  ...Object.fromEntries(SOLUTIONS.map((solution) => [`/solutions/${solution.slug}`, solution.status === 'First pilot' ? `/solutions#${solution.slug}` : '/solutions#next'])),
+}
 
 /**
  * What an address that is not a page gets: no canonical link, no share preview, and not for search

@@ -51,7 +51,7 @@ const PARTS: Part[] = [
         <dl className="pv-facts">
           <dt>What we collect</dt>
           <dd>
-            From <b>Request a pilot discussion</b>: your institution, your name and role, and your work email. From <b>Get started</b>, at
+            From <b>Discuss a pilot</b>: your institution, your name and role, your work email, and a message if you write one. From <b>Get started</b>, at
             the end of the demo: the same, plus the request you would start with and how many locations. With each, the page you sent it from.
           </dd>
           <dt>Why</dt>
@@ -88,7 +88,7 @@ const PARTS: Part[] = [
         <dl className="pv-facts">
           <dt>What you type</dt>
           <dd>
-            Assisa Agent first reads your message in your browser and removes card numbers, PINs, OTPs and passwords. A BVN or NIN is taken only when the form has that box: it is typed by default, masked, never sent to OpenAI or the cloud voice, and read back as “ending 1234”. To understand what you
+            Assisa Agent first reads your message in your browser and removes card numbers, PINs, OTPs and passwords. A BVN or NIN is never sent to OpenAI or the cloud voice (the full rules are on <Link to="/security#sensitive">Security</Link>). To understand what you
             mean, a copy goes to OpenAI with long numbers replaced by “[number]”, and your phone, account number, email, address and reference
             shown only as “given”. Your name and what happened are sent, so Assisa Agent can follow the conversation. These requests ask OpenAI not
             to store them.
@@ -236,7 +236,7 @@ export default function PrivacyScreen() {
   return (
     <>
       <PageHero
-        crumbs={[{ label: 'Resources' }, { label: 'Privacy' }]}
+        crumbs={[{ label: 'Privacy' }]}
         title={<>Your details, <em>and what we do with them.</em></>}
         lede="A plain account of what this website and “Try the demo” collect, why, where it goes and how long it is kept."
         note={<>Last updated <time dateTime={UPDATED.iso}>{UPDATED.label}</time></>}
@@ -292,9 +292,6 @@ export default function PrivacyScreen() {
 
       <PageEnd
         next={{ title: 'Security', desc: 'What Assisa Agent may do with customer data, and what it never touches.', to: '/security' }}
-        title="A question about your details?"
-        desc="Ask us. We would rather answer it before you need to."
-        cta="Contact us"
       />
     </>
   )

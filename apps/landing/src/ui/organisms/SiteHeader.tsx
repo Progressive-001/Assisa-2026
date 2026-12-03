@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { STAFF_APP_URL, TRY_DEMO_URL } from '../../app/config'
+import { TRY_DEMO_URL } from '../../app/config'
 import { NAV, type NavEntry, type NavItem } from '../../data/siteNav'
 import Link from '../atoms/Link'
 import { usePathname } from '../../app/router'
@@ -11,26 +11,22 @@ import { useScrollLock } from '../../lib/smoothScroll'
 
 const pathOf = (to: string) => to.split('#')[0]
 
-// Pages that have their own top-level link (Pilot, Company) highlight only that link,
-// not also the dropdown that happens to list them.
+// Pages that have their own top-level link (Product, Solutions, Pilot) highlight only that link.
 const TOP_LEVEL_PATHS = new Set(NAV.flatMap((entry) => ('to' in entry ? [entry.to] : [])))
 
 function isActive(entry: NavEntry, path: string) {
   if ('to' in entry) return path === entry.to
   if (TOP_LEVEL_PATHS.has(path)) return false
-  return entry.groups.some((group) => [group.lead, ...group.items].some((item) => item && pathOf(item.to) === path))
+  return entry.groups.some((group) => group.items.some((item) => pathOf(item.to) === path))
 }
 
-/** One link in a menu panel. A product's own link (`lead`) stands above the parts of its page. */
-function MegaLink({ item, lead, onClick }: { item: NavItem; lead?: boolean; onClick: () => void }) {
+/** One link in a menu panel. */
+function MegaLink({ item, onClick }: { item: NavItem; onClick: () => void }) {
   return (
-    <Link to={item.to} className={`mega-item${lead ? ' mega-lead' : ''}`} onClick={onClick}>
+    <Link to={item.to} className="mega-item" onClick={onClick}>
       <span className="mega-ic"><NavIcon name={item.icon} /></span>
       <span className="mega-txt">
-        <b>
-          {item.label}
-          {item.badge && <em className="mega-badge">{item.badge}</em>}
-        </b>
+        <b>{item.label}</b>
         <small>{item.desc}</small>
       </span>
     </Link>
@@ -43,6 +39,9 @@ export default function SiteHeader() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [lastPath, setLastPath] = useState(path)
   const closeTimer = useRef<number | undefined>(undefined)
+  // The menu a mouse opened by pointing at it. Pressing its button then keeps it open (the press is
+  // meant to confirm it, not undo it); pressing again closes it.
+  const openedByHover = useRef<string | null>(null)
   const headerRef = useRef<HTMLElement>(null)
 
   // Close every menu when the page changes (including the browser back button).
@@ -103,12 +102,24 @@ export default function SiteHeader() {
   const onEnter = (id: string) => (event: PointerEvent) => {
     if (event.pointerType !== 'mouse') return
     window.clearTimeout(closeTimer.current)
+    if (open !== id) openedByHover.current = id
     setOpen(id)
   }
   const onLeave = (event: PointerEvent) => {
     if (event.pointerType !== 'mouse') return
     window.clearTimeout(closeTimer.current)
-    closeTimer.current = window.setTimeout(() => setOpen(null), 180)
+    closeTimer.current = window.setTimeout(() => {
+      openedByHover.current = null
+      setOpen(null)
+    }, 180)
+  }
+  const onTriggerClick = (id: string) => {
+    if (open === id && openedByHover.current === id) {
+      openedByHover.current = null
+      return
+    }
+    openedByHover.current = null
+    setOpen(open === id ? null : id)
   }
   const onTriggerKey = (id: string) => (event: KeyboardEvent) => {
     if (event.key !== 'ArrowDown') return
@@ -153,7 +164,7 @@ export default function SiteHeader() {
                       className={`nav-link nav-trigger${active ? ' is-active' : ''}`}
                       aria-expanded={isOpen}
                       aria-controls={`nav-panel-${entry.id}`}
-                      onClick={() => setOpen(isOpen ? null : entry.id)}
+                      onClick={() => onTriggerClick(entry.id)}
                       onKeyDown={onTriggerKey(entry.id)}
                     >
                       {entry.label}
@@ -163,9 +174,8 @@ export default function SiteHeader() {
                     <div id={`nav-panel-${entry.id}`} className={`mega${isOpen ? ' is-open' : ''}`} hidden={!isOpen}>
                       <div className="mega-groups">
                         {entry.groups.map((group, index) => (
-                          <div className="mega-group" key={group.lead?.to ?? index}>
-                            {group.lead && <MegaLink item={group.lead} lead onClick={closeAll} />}
-                            <ul className={`mega-items${entry.columns === 2 ? ' cols-2' : ''}`} aria-label={group.lead?.label}>
+                          <div className="mega-group" key={index}>
+                            <ul className="mega-items">
                               {group.items.map((item) => (
                                 <li key={item.to}><MegaLink item={item} onClick={closeAll} /></li>
                               ))}
@@ -188,7 +198,6 @@ export default function SiteHeader() {
 
           <div className="nav-right">
             <ThemeToggle />
-            <a className="nav-signin" href={STAFF_APP_URL}>Sign in</a>
             <a className="btn btn-white" href={TRY_DEMO_URL}>Try the demo</a>
             <button
               id="nav-burger"
@@ -213,13 +222,12 @@ export default function SiteHeader() {
                 <div className="mnav-group" key={entry.id}>
                   <h3>{entry.label}</h3>
                   {entry.groups.map((group, index) => (
-                    <ul key={group.lead?.to ?? index} className={group.lead ? 'has-lead' : undefined}>
-                      {[group.lead, ...group.items].map((item) => item && (
+                    <ul key={index}>
+                      {group.items.map((item) => (
                         <li key={item.to}>
                           <Link to={item.to} onClick={closeAll}>
                             <NavIcon name={item.icon} />
                             {item.label}
-                            {item.badge && <em className="mega-badge">{item.badge}</em>}
                           </Link>
                         </li>
                       ))}
@@ -229,7 +237,6 @@ export default function SiteHeader() {
               ),
             )}
             <div className="mnav-actions">
-              <a className="btn btn-ghost" href={STAFF_APP_URL}>Sign in</a>
               <a className="btn btn-primary" href={TRY_DEMO_URL} onClick={closeAll}>Try the demo <ArrowIcon /></a>
             </div>
           </div>

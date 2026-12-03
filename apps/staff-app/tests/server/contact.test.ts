@@ -121,4 +121,16 @@ describe('the email', () => {
     if ('problem' in form) return
     expect(contactEmail(form).subject).toBe('Pilot discussion: Bank Bcc: x@example.com')
   })
+
+  it('carries the visitor’s whole message, on one line and within its limit', () => {
+    const long = 'We run 40 branches.\nComplaints take too long. '.repeat(60)
+    const form = readContact({ ...pilot, message: long })
+    if ('problem' in form) throw new Error(form.problem)
+    expect(form.message.length).toBe(1000)
+    expect(form.message).not.toMatch(/\n/)
+    expect(contactEmail(form).text).toContain('Message: We run 40 branches. Complaints take too long.')
+    const none = readContact({ ...pilot })
+    if ('problem' in none) throw new Error(none.problem)
+    expect(contactEmail(none).text).not.toContain('Message:')
+  })
 })

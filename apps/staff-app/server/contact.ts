@@ -2,7 +2,7 @@
 // Each one is emailed to the team through Resend (https://resend.com), with the visitor's email as
 // the reply-to address, so answering is just "Reply".
 //
-//   POST /api/contact  { kind, institution, name, email, role?, startWith?, locations?, page? } → { sent }
+//   POST /api/contact  { kind, institution, name, email, role?, startWith?, message?, locations?, page? } → { sent }
 //
 // Settings (Vercel's environment variables, never in the code):
 //   RESEND_API_KEY  the Resend key
@@ -41,7 +41,7 @@ const KINDS = { pilot: 'Pilot discussion', 'get-started': 'Get started' } as con
 type Kind = keyof typeof KINDS
 
 /** The form's fields, tidied: one line each, a sensible length. */
-export type ContactForm = { kind: Kind; institution: string; name: string; email: string; role: string; startWith: string; locations: string; page: string }
+export type ContactForm = { kind: Kind; institution: string; name: string; email: string; role: string; startWith: string; message: string; locations: string; page: string }
 
 /** Faster than any person can fill the form in (it counts from when the form appeared). */
 export const MIN_FILL_MS = 1500
@@ -59,6 +59,8 @@ export function readContact(data: Record<string, unknown>): ContactForm | { prob
     email: line(data.email, 254),
     role: line(data.role),
     startWith: line(data.startWith, 80),
+    // An optional note from the visitor: kept as one line (no markup is ever read), up to 1,000 characters.
+    message: line(data.message, 1000),
     locations: line(data.locations, 40),
     page: line(data.page, 200),
   }
@@ -76,6 +78,7 @@ export function contactEmail(form: ContactForm) {
     ['Role', form.role],
     ['Email', form.email],
     ['Start with', form.startWith],
+    ['Message', form.message],
     ['Locations to start', form.locations],
     ['Sent from', form.page],
   ]

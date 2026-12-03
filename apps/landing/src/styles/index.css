@@ -38,7 +38,6 @@
 @import "./site/inner-pages.css"; /* Page header, section header, cards, tiles, page ending */
 @import "./site/page-pieces.css"; /* Product, Solutions, Security, Company, Contact */
 @import "./site/page-ends.css"; /* 404, footer extras, responsive, industry pages */
-@import "./site/home-pilot.css"; /* Short pilot summary on the home page */
 @import "./site/light-theme.css"; /* Light-theme touches */
 @import "./site/hero-photos.css"; /* Hero photos */
 @import "./site/utilities.css"; /* Small helpers */

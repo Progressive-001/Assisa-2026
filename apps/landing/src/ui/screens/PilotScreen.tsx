@@ -17,7 +17,7 @@ const GIVE: CompareSide = {
     'An executive sponsor who owns the decision',
     'Compliance, privacy and security reviewers to approve notices and data flows',
     '2–3 branches and a small group of frontline staff',
-    '30 minutes a week for the live-pilot review',
+    'About 30 minutes a week of a manager’s time, for the weekly review while the pilot is live',
   ],
 }
 
@@ -43,7 +43,7 @@ export default function PilotScreen() {
         lede="No big launch and no new hardware. We start with one type of request in 2–3 branches, on the laptops and tablets they already have. We time your current process first, so you can see exactly what Assisa Agent improves."
         actions={
           <>
-            <Link className="btn btn-primary btn-lg" to="/contact">Plan a trial <ArrowIcon /></Link>
+            <Link className="btn btn-primary btn-lg" to="/contact">Discuss a pilot <ArrowIcon /></Link>
             <Link className="btn btn-ghost btn-lg" to="#pilot-plan">See the timeline</Link>
           </>
         }
@@ -52,7 +52,7 @@ export default function PilotScreen() {
 
       <PilotSection />
 
-      <PageSection kicker="The exchange" title="What you give and get." lede="A pilot asks for a few hours of your team’s time a week, and gives you evidence instead of promises.">
+      <PageSection kicker="The exchange" title="What you give and get." lede="A pilot asks for about 30 minutes a week of a manager’s time once it is live, plus approvals and staff training up front. It gives you evidence instead of promises.">
         <Compare left={GIVE} right={GET} glyph="swap" />
       </PageSection>
 

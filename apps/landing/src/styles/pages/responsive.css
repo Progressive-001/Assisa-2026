@@ -289,14 +289,13 @@
   .ps-head h2 {
     font-size: 32px;
   }
-  .sx-list a {
+  .sx-list button {
     gap: 14px;
   }
   .sx-list b {
     font-size: 28px;
   }
-  .sx-ic,
-  .sx-go {
+  .sx-ic {
     width: 36px;
     height: 36px;
   }

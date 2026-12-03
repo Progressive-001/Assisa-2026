@@ -3,37 +3,31 @@ import { ASSISA_AGENT, PRODUCTS } from '../../data/products'
 import Link from '../atoms/Link'
 import BrandLogo from '../molecules/BrandLogo'
 
+// The same pages as the top menu, in the same groups. Staff sign in is under the brand.
 const COLUMNS = [
   {
-    title: 'Products',
+    title: 'Product',
     links: [
       ...PRODUCTS.map((product) => ({ label: product.name, to: product.to })),
       { label: 'How it works', to: `${ASSISA_AGENT.to}#how` },
       { label: 'Live demo', to: '/#demo' },
-      { label: 'Integrations', to: `${ASSISA_AGENT.to}#connect` },
-      { label: 'The conversation', to: `${ASSISA_AGENT.to}/conversation` },
-      { label: 'Filing & tracking', to: `${ASSISA_AGENT.to}/filing` },
-      { label: 'Security', to: '/security' },
+      { label: 'Solutions', to: '/solutions' },
+      { label: 'Pilot programme', to: '/pilot' },
     ],
   },
   {
-    title: 'Solutions',
+    title: 'Resources',
     links: [
-      { label: 'Banking', to: '/solutions/banking' },
-      { label: 'Insurance', to: '/solutions/insurance' },
-      { label: 'Healthcare', to: '/solutions/healthcare' },
-      { label: 'Government', to: '/solutions/government' },
-      { label: 'All sectors', to: '/solutions' },
+      { label: 'Security', to: '/security' },
+      { label: 'FAQ', to: '/faq' },
+      { label: 'Privacy notice', to: '/privacy' },
     ],
   },
   {
     title: 'Company',
     links: [
-      { label: 'Home', to: '/' },
       { label: 'About', to: '/company' },
       { label: 'Roadmap', to: '/company#roadmap' },
-      { label: 'Pilot programme', to: '/pilot' },
-      { label: 'FAQ', to: '/faq' },
       { label: 'Contact', to: '/contact' },
     ],
   },

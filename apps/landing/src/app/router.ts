@@ -95,9 +95,14 @@ export function openAtAddressPart() {
   else go()
 }
 
-/** Swaps the address shown for the page's current one, without a new history entry (a moved page). */
-export function correctAddress(pathname: string) {
-  window.history.replaceState(window.history.state, '', pathname + window.location.search + window.location.hash)
+/**
+ * Swaps the address shown for the page's current one, without a new history entry (a moved page).
+ * `to` may end in "#part": the part of the new page that took over, used when the link names none.
+ */
+export function correctAddress(to: string) {
+  const [pathname, part] = to.split('#')
+  const hash = window.location.hash || (part ? `#${part}` : '')
+  window.history.replaceState(window.history.state, '', pathname + window.location.search + hash)
   listeners.forEach((listener) => listener())
 }
 

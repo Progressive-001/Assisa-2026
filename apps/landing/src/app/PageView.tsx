@@ -12,10 +12,9 @@ import { findPage } from './pages'
 export default function PageView({ path }: { path: string }) {
   // Decided once, as the page is drawn, so a screen is never swapped for itself part-way.
   const [found] = useState(() => {
-    const page = findPage(path)
-    return { page, ready: !!page.screen.ready() }
+    const { screen } = findPage(path)
+    return { screen, ready: !!screen.ready() }
   })
-  const { page, ready } = found
-  if (page.kind === 'solution') return createElement((ready && page.screen.ready()) || page.screen.waiting, { solution: page.solution })
-  return createElement((ready && page.screen.ready()) || page.screen.waiting)
+  const { screen, ready } = found
+  return createElement((ready && screen.ready()) || screen.waiting)
 }

@@ -41,7 +41,7 @@ export default function TrustSection() {
             </div>
             <div className="pc-label">Secrets are never collected</div>
             <h3>No PIN, OTP, password or card code. Ever.</h3>
-            <p>If a customer starts to share one, Assisa Agent removes it and warns them. A BVN or NIN is taken only where the bank’s form has that box, masked and never sent to the AI. <span className="trust-note">On a bank’s own kiosk, listening stays on the tablet.</span></p>
+            <p>If a customer starts to share one, Assisa Agent removes it and warns them. The full rules, for BVN and NIN too, are on Security.</p>
           </article>
 
           <article className="mode mode-dark trust-card" {...cardProps(2)}>

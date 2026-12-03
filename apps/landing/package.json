@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "check:staff-url": "node --experimental-strip-types scripts/staff-app-url.check.ts",
+    "check:links": "node --experimental-strip-types scripts/site-links.check.ts",
     "kiosk:css": "node scripts/kiosk-css.mjs",
     "preview": "vite preview"
   },
