@@ -12,17 +12,17 @@ type Problem = {
 const PROBLEMS: Problem[] = [
   {
     id: 'who',
-    label: 'Who struggles',
-    title: 'People who find forms hard',
-    body: 'Forms assume everyone reads and writes formal language with ease. Many customers can’t.',
+    label: 'Who it’s for',
+    title: 'Every customer',
+    body: 'Anyone would rather say what they need than work out a form. For some customers, it is the difference between getting help and giving up.',
     detail: (
       <ul className="pc-chips">
+        <li>Busy customers</li>
+        <li>First-time customers</li>
+        <li>People who’d rather talk</li>
         <li>Elderly customers</li>
-        <li>Low literacy</li>
-        <li>Difficulty writing</li>
-        <li>Visual disabilities</li>
-        <li>Physical disabilities</li>
-        <li>Uneasy with formal language</li>
+        <li>Low literacy or difficulty writing</li>
+        <li>Visual or physical disabilities</li>
       </ul>
     ),
   },
