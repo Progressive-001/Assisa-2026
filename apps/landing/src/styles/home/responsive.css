@@ -94,7 +94,7 @@
     --deck-shrink: 0.05;
   }
   .deck-card::after {
-    background: rgb(var(--shade) / calc(var(--deck-dim, 0) * var(--deck-dim-k))), linear-gradient(180deg, transparent 55%, rgb(var(--page-rgb) / 0.6) 100%);
+    background: linear-gradient(rgb(var(--shade) / calc(var(--deck-dim, 0) * var(--deck-dim-k))) 0 0), linear-gradient(180deg, transparent 55%, rgb(var(--page-rgb) / 0.6) 100%);
   }
   .deck-premium {
     margin-top: 26px;

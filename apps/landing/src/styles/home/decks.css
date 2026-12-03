@@ -49,7 +49,7 @@
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  background: rgb(var(--shade) / calc(var(--deck-dim, 0) * var(--deck-dim-k))), linear-gradient(90deg, transparent 30%, var(--color-void) 100%), linear-gradient(180deg, transparent 55%, rgb(var(--page-rgb) / 0.7) 100%);
+  background: linear-gradient(rgb(var(--shade) / calc(var(--deck-dim, 0) * var(--deck-dim-k))) 0 0), linear-gradient(90deg, transparent 30%, var(--color-void) 100%), linear-gradient(180deg, transparent 55%, rgb(var(--page-rgb) / 0.7) 100%);
   opacity: 0;
   transition: opacity 520ms var(--deck-ease);
 }

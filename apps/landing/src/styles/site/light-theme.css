@@ -64,5 +64,5 @@
   background: var(--color-obsidian);
 }
 :root[data-theme="light"] .spot {
-  --spot-dim: rgb(var(--shade) / 0.14);
+  --spot-dim: rgb(var(--shade) / 0.1);
 }

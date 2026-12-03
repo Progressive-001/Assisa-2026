@@ -55,7 +55,7 @@ const SENSITIVE: Feature[] = [
     icon: 'wave',
     label: 'Listening',
     title: 'Voice and recordings',
-    body: 'On a bank’s signed-in kiosk (Bank Privacy Mode), listening happens on the tablet itself, and no audio or customer words leave it. On the public demo, listening happens on the visitor’s device when it can handle it (English). Otherwise the voice is sent to OpenAI to be understood, and Pidgin uses the cloud. Recordings are not kept.',
+    body: 'On a bank’s signed-in kiosk (Bank Privacy Mode), listening happens on the tablet itself, and no audio leaves it. To be understood, only a sentence with the personal details taken out may be sent. On the public demo, listening happens on the visitor’s device when it can handle it (English). Otherwise the voice is sent to OpenAI to be understood, and Pidgin uses the cloud. Recordings are not kept.',
   },
 ]
 

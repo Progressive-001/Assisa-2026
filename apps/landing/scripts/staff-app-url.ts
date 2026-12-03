@@ -11,9 +11,10 @@ type Env = { VITE_STAFF_APP_URL?: string; VERCEL_ENV?: string }
 /** A plain sentence saying what is wrong, or null when the build may go on. */
 export function staffAppUrlProblem(env: Env): string | null {
   if (env.VERCEL_ENV !== 'production') return null
-  if (env.VITE_STAFF_APP_URL?.trim()) return null
+  const url = env.VITE_STAFF_APP_URL?.trim() ?? ''
+  if (/^https?:\/\//.test(url) && URL.canParse(url)) return null
   return (
-    'The build was stopped: VITE_STAFF_APP_URL is not set. On the live site it is the address of the staff app,' +
+    'The build was stopped: VITE_STAFF_APP_URL is not set to a full web address (https://…). On the live site it is the address of the staff app, ' +
     'and without it "Sign in", "Try the demo" and the contact form do not work. ' +
     'Add it in the Vercel project (Settings, Environment Variables, Production), ending in /, then deploy again.'
   )

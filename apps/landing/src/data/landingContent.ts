@@ -106,7 +106,7 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'data',
     q: 'Is the customer’s voice recorded?',
-    a: 'Assisa Agent does not keep recordings, and the conversation is not kept. Listening is hands-free: there is no tap to talk, and the customer can interrupt Assisa. On a bank’s signed-in kiosk (Bank Privacy Mode), listening happens on the tablet itself, and no audio or customer words leave it. On the public demo, listening happens on the visitor’s device when it can handle it (English). Otherwise the voice is sent to OpenAI to be understood, and Pidgin uses the cloud. For a pilot, cloud voice is switched on only after your institution approves the speech provider, the cross-border data flow and its retention terms. Until then, customers use text, touch or staff help.',
+    a: 'Assisa Agent does not keep recordings, and the conversation is not kept. Listening is hands-free: there is no tap to talk, and the customer can interrupt Assisa. On a bank’s signed-in kiosk (Bank Privacy Mode), listening happens on the tablet itself, and no audio leaves it. To be understood, only a sentence with the personal details taken out may be sent. On the public demo, listening happens on the visitor’s device when it can handle it (English). Otherwise the voice is sent to OpenAI to be understood, and Pidgin uses the cloud. For a pilot, cloud voice is switched on only after your institution approves the speech provider, the cross-border data flow and its retention terms. Until then, customers use text, touch or staff help, and Bank Privacy Mode keeps listening on the tablet.',
   },
   {
     group: 'data',
