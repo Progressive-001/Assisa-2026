@@ -1,5 +1,5 @@
 // The prepared layout of the test order form (form 15): the page draws grey rules under each row and
-// the table's dividers, words printed letter-spaced are mended, and what a banner hides is gone.
+// the table's dividers, words are kept as printed (a spaced label is matched when it is looked up), and what a banner hides is gone.
 // Needs the git-ignored test forms (docs/private/test-forms, or FORM_TEST_DIR) prepared with
 // `npm run forms:prepare -- 15`; without them the check is skipped (CI has no such files).
 import { existsSync, readFileSync } from 'node:fs'
@@ -31,11 +31,10 @@ describe.skipIf(!layout)('the prepared order form layout', () => {
     for (const x of [0.575, 0.707, 0.838]) expect(verticals.filter((r) => Math.abs(r.box.x - x) < 0.004).length).toBeGreaterThanOrEqual(5)
   })
 
-  it('has CITY, QTY and TAX mended, and nothing from under the demo banner', () => {
-    expect(words).toContain('CITY:')
-    expect(words).toContain('QTY')
-    expect(words).toContain('TAX')
-    expect(words).not.toContain('CIT Y:')
+  it('keeps the words as printed, and nothing from under the demo banner', () => {
+    // (Letter-spaced words are not rewritten: `find` matches "CIT Y:" to "city" when a label is looked up.)
+    const squashed = (w: string) => w.replace(/\s+/g, '')
+    for (const w of ['CITY:', 'QTY', 'TAX']) expect(words.some((t) => squashed(t) === w)).toBe(true)
     expect(words.join(' ')).not.toMatch(/SIGNATURE/)
     expect(words).not.toContain('SHIPPING METHOD:')
     expect(words).toContain('PAYMENT METHOD:')

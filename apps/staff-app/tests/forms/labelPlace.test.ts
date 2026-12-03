@@ -183,3 +183,63 @@ describe('label first: wiring', () => {
     expect(f.box).toBeNull()
   })
 })
+
+describe('label first: review fixes', () => {
+  const grid: Layout = {
+    spots: [],
+    words: [word('ITEM', 0.28, 0.376, 0.04), word('QTY', 0.62, 0.376, 0.034)],
+    rules: [rect(0.029, 0.364, 0.942, 0.3), v(0.575, 0.364, 0.3), h(0.029, 0.402, 0.942), h(0.029, 0.441, 0.942), h(0.029, 0.479, 0.942), h(0.029, 0.518, 0.942)],
+  }
+  it('a single "Item" box never lands in the heading row', () => {
+    const f = found('Item', 'ITEM', 'text')
+    place([f], grid)
+    if (f.box) expect(f.box.y).toBeGreaterThan(0.402)
+  })
+  it('"Item 9" past the last row has no place', () => {
+    const f = found('Item 9', 'ITEM 9:', 'text')
+    place([f], grid)
+    expect(f.box).toBeNull()
+  })
+  it('a label with its own comb to the right is not a column heading', () => {
+    const layout: Layout = {
+      spots: [{ kind: 'comb', box: { x: 0.583, y: 0.48, w: 0.356, h: 0.012 }, cells: [0, 1, 2].map((i) => ({ x: 0.583 + i * 0.03, y: 0.48, w: 0.03, h: 0.012 })) }],
+      words: [word('ESTATE/STREET', 0.466, 0.478, 0.096)],
+      rules: [h(0.583, 0.492, 0.358), h(0.583, 0.478, 0.358), v(0.581, 0.478, 0.048), h(0.255, 0.52, 0.686), h(0.255, 0.55, 0.686), v(0.253, 0.5, 0.06), v(0.94, 0.5, 0.06)],
+    }
+    const f = found('Estate or street', 'ESTATE/STREET')
+    place([f], layout)
+    expect(f.box).not.toBeNull()
+    expect(f.box!.x).toBeGreaterThan(0.56)
+  })
+  it('a box holding another printed word is not a place to write', () => {
+    const layout: Layout = {
+      spots: [],
+      words: [word('NAME:', 0.05, 0.3, 0.05), word('PERSONAL DETAILS', 0.06, 0.27, 0.2)],
+      rules: [rect(0.04, 0.26, 0.9, 0.03), h(0.05, 0.325, 0.5)],
+    }
+    const f = found('Name', 'NAME:')
+    place([f], layout)
+    if (f.box) expect(touching(f.box, layout.words[1].box)).toBe(false)
+  })
+  it('options are found by their own words when the question is not printed', () => {
+    const layout: Layout = {
+      spots: [tick(0.345, 0.72), tick(0.468, 0.72)],
+      words: [word('MALE', 0.387, 0.721, 0.04), word('FEMALE', 0.509, 0.721, 0.06)],
+      rules: [h(0.038, 0.7, 0.9)],
+    }
+    const f = found('Gender', 'GENDER', 'choice', ['Male', 'Female'])
+    place([f], layout)
+    expect(f.option_boxes).toHaveLength(2)
+  })
+  it('a label printed after its dots takes the dots before it', () => {
+    const layout: Layout = {
+      spots: [{ kind: 'line', box: { x: 0.1, y: 0.2, w: 0.3, h: 0.012 }, dots: true } as Spot],
+      words: [word('(ACCOUNT NAME)', 0.41, 0.2, 0.15)],
+      rules: [h(0.1, 0.213, 0.3), h(0.05, 0.4, 0.9)],
+    }
+    const f = found('Account name', '(ACCOUNT NAME)')
+    place([f], layout)
+    expect(f.box).not.toBeNull()
+    expect(f.box!.x + f.box!.w).toBeLessThan(0.41)
+  })
+})

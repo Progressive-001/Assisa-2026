@@ -16,6 +16,7 @@
 
 import type { Box } from '../../types.ts'
 import {
+  copies,
   find,
   MARK,
   overlap,
@@ -55,6 +56,11 @@ const inside = (a: Box, b: Box, tol = 0.004) => a.x >= b.x - tol && a.y >= b.y -
 const touch = (a: Box, b: Box) => cover(a.x, right(a), b.x, right(b)) > 0 && cover(a.y, bottom(a), b.y, bottom(b)) > 0
 /** How much of the smaller box is covered by the other (0 to 1). */
 const shared = (a: Box, b: Box) => overlap(a, b)
+
+/** A drawn box that holds printed words other than the label's own (a section bar with its title, a panel): no place to write. */
+function holdsWords(page: Page, box: Box, skip: Box[]): boolean {
+  return wordsIn(page, box, skip, 0.5).length > 0
+}
 
 /** A thing drawn to write in, found right of, below or above a label. */
 type Thing = { kind: 'comb' | 'dots' | 'line' | 'box'; box: Box; spot?: Spot; /** Leader dots on the way to this box. */ lead?: Box }
@@ -277,17 +283,23 @@ function rightOf(page: Page, lb: Box, skip: Box[], free: (b: Box) => boolean, ta
   // A rule right after the label is its cell's edge: the answer is in the next cell.
   const edge = page.vs.filter((v) => v.x0 >= right(lb) - 0.002 && v.y0 <= cy && v.y1 >= cy).sort((a, b) => a.x0 - b.x0)[0]
   const cell = !!edge && edge.x0 - right(lb) <= CELL_EDGE
-  if (cell) xs = edge!.x1 + 0.003
-  const stop = stopAt(page, line, xs - 0.004, skip)
 
   // 1. Letter cells, leader dots, a box or a line, the nearest first.
-  const things = page.things
-    .filter((t) => !taken.has(t) && t.box.x >= xs - 0.006 && (t.lead ?? t.box).x < stop - 0.002)
-    // (A box at the end of leader dots is reached through the dots or by itself, whichever is on the label's line.)
-    .filter((t) => [t.box, t.lead].some((b) => b && reach(lb, b, page.ratio)?.how === 'row'))
-    .sort((a, b) => (a.lead ?? a.box).x - (b.lead ?? b.box).x)
-  const thing = things[0]
-  if (thing && free(thing.box)) return { box: thing.box, thing }
+  const thingFrom = (from: number) => {
+    const stopHere = stopAt(page, line, from - 0.004, skip)
+    return page.things
+      .filter((t) => !taken.has(t) && t.box.x >= from - 0.006 && (t.lead ?? t.box).x < stopHere - 0.002 && !holdsWords(page, t.box, skip))
+      // (A box at the end of leader dots is reached through the dots or by itself, whichever is on the label's line.)
+      .filter((t) => [t.box, t.lead].some((b) => b && reach(lb, b, page.ratio)?.how === 'row'))
+      .sort((a, b) => (a.lead ?? a.box).x - (b.lead ?? b.box).x)[0]
+  }
+  // (Letter cells that start right after the label are not a label cell: the rule is their first divider.)
+  const early = cell ? thingFrom(xs) : undefined
+  const thing = early && (early.lead ?? early.box).x <= edge!.x1 + 0.01 ? early : undefined
+  if (cell && !thing) xs = edge!.x1 + 0.003
+  const stop = stopAt(page, line, xs - 0.004, skip)
+  const found = thing ?? thingFrom(xs)
+  if (found && free(found.box)) return { box: found.box, thing: found }
 
   // 2. The rule under the band.
   let xe = stop
@@ -331,13 +343,13 @@ function below(page: Page, lb: Box, skip: Box[], taken: Set<Thing>): Candidate[]
   // The label runs on to the next line, which ends in leader dots and a box ("Income in respect of other
   // profits arising / from sources not included above ......… N [box]"): that box is its answer.
   for (const t of page.things) {
-    if (taken.has(t) || !t.lead || t.lead.y < bottom(lb) - lb.h * 0.5 || t.lead.y - bottom(lb) > 0.03) continue
+    if (taken.has(t) || !t.lead || t.lead.y < bottom(lb) - lb.h * 0.5 || t.lead.y - bottom(lb) > 0.03 || holdsWords(page, t.box, skip)) continue
     const lead = t.lead
     if (page.words.some((w) => Math.abs(w.box.x - lb.x) <= 0.02 && cover(w.box.y, bottom(w.box), lead.y - 0.004, bottom(lead) + 0.004) > 0 && right(w.box) <= lead.x + 0.01)) out.push({ box: t.box, thing: t, d: lead.y - bottom(lb) })
   }
   // A thing drawn under the label and lined up with it.
   for (const t of page.things) {
-    if (taken.has(t) || t.box.y < bottom(lb) - lb.h * 0.5 || t.box.y - bottom(lb) > 0.07) continue
+    if (taken.has(t) || t.box.y < bottom(lb) - lb.h * 0.5 || t.box.y - bottom(lb) > 0.07 || holdsWords(page, t.box, skip)) continue
     if (cover(t.box.x, right(t.box), lb.x, right(lb)) > 0 || Math.abs(t.box.x - lb.x) <= 0.04) out.push({ box: t.box, thing: t, d: Math.max(0, t.box.y - bottom(lb)) })
   }
   // The rule under it.
@@ -363,7 +375,7 @@ function below(page: Page, lb: Box, skip: Box[], taken: Set<Thing>): Candidate[]
 function above(page: Page, lb: Box, skip: Box[], taken: Set<Thing>): Candidate[] {
   const out: Candidate[] = []
   for (const t of page.things) {
-    if (taken.has(t) || bottom(t.box) > lb.y + lb.h * 0.3 || lb.y - bottom(t.box) > 0.04) continue
+    if (taken.has(t) || bottom(t.box) > lb.y + lb.h * 0.3 || lb.y - bottom(t.box) > 0.04 || holdsWords(page, t.box, skip)) continue
     if (cover(t.box.x, right(t.box), lb.x, right(lb)) > Math.min(lb.w, t.box.w) * 0.3) out.push({ box: t.box, thing: t, d: Math.max(0, lb.y - bottom(t.box)) })
   }
   // (Only a label printed right under the rule: one with a gap above it is a label of its own row.)
@@ -387,6 +399,16 @@ function above(page: Page, lb: Box, skip: Box[], taken: Set<Thing>): Candidate[]
     if (box && box.w >= NARROW) out.push({ box, d: lb.y - rule.y1 + 0.05 })
   }
   return out
+}
+
+/** Dots (or a line) just before the label ("……… (ACCOUNT NAME)"): the label names what is written on them. */
+function beforeOf(page: Page, lb: Box, skip: Box[], free: (b: Box) => boolean, taken: Set<Thing>): Place | undefined {
+  const near = page.things
+    .filter((t) => !taken.has(t) && !holdsWords(page, t.box, skip))
+    .map((t) => ({ t, r: reach(lb, t.lead ?? t.box, page.ratio) }))
+    .filter((x) => x.r?.how === 'before')
+    .sort((a, b) => a.r!.d - b.r!.d)[0]
+  return near && free(near.t.box) ? { box: near.t.box, thing: near.t } : undefined
 }
 
 /** Nothing drawn at all: the empty gap right of the label, the height of a line of writing. */
@@ -473,6 +495,7 @@ export function anchorByLabel(found: Found[], pages: { layout?: Layout; ratio: n
 
     const labels = new Map<Found, Hit>()
     const cells = new Map<Found, Box>()
+    const gridBoxes = new Set<Found>()
     for (const e of entries) {
       if (!e.hits.length) continue
       const headings = e.hits.flatMap((h) => {
@@ -481,10 +504,14 @@ export function anchorByLabel(found: Found[], pages: { layout?: Layout; ratio: n
       })
       const twins = asked.get(labelOf(e.f))!
       // A heading over ruled rows: this box is a cell of that column (row 3 for "Item 3", else the kth).
-      if (headings.length && (e.heading || twins.length > headings.length)) {
+      // A heading takes its row's cell or no place at all, never the heading row itself.
+      // (A lone label over rows is a heading only if nothing is drawn to write in on its own line: "Estate/street" has its comb.)
+      const bare = (h: Hit) => !page.things.some((t) => t.box.x >= right(h.box) - 0.006 && reach(h.box, t.box, page.ratio)?.how === 'row')
+      if (headings.length && (e.heading || twins.length > headings.length || (twins.length === 1 && headings.length === e.hits.length && bare(headings[0].hit)))) {
         const { hit, grid } = headings[0]
         const cell = grid.rows[(e.row ?? e.k + 1) - 1]
         labels.set(e.f, hit)
+        gridBoxes.add(e.f)
         if (cell && !TICKED.has(e.f.kind)) cells.set(e.f, { ...cell, x: r4(cell.x + 0.0015), w: r4(cell.w - 0.002) })
         continue
       }
@@ -496,7 +523,7 @@ export function anchorByLabel(found: Found[], pages: { layout?: Layout; ratio: n
     }
 
     // 2. The write spaces, in order: right of the label for every box, then below, above, then the bare gap.
-    const left = here.filter((f) => labels.has(f) && !TICKED.has(f.kind) && !cells.has(f))
+    const left = here.filter((f) => labels.has(f) && !TICKED.has(f.kind) && !gridBoxes.has(f))
     const skipOf = (f: Found) => [...labels.values()].filter((h) => h === labels.get(f)).map((h) => h.box)
     const result = new Map<Found, Place>()
     for (const [f, cell] of cells) {
@@ -540,6 +567,7 @@ export function anchorByLabel(found: Found[], pages: { layout?: Layout; ratio: n
       spaces.push(b)
       if (c.thing) takenThings.add(c.thing)
     }
+    pass((pg, lb, skip, fr, tk) => beforeOf(pg, lb, skip, fr, tk))
     pass((pg, lb, skip, fr) => gap(pg, lb, skip, fr))
 
     // 3. Write each one.
@@ -553,12 +581,17 @@ export function anchorByLabel(found: Found[], pages: { layout?: Layout; ratio: n
       done.add(f)
     }
     // Ticks: each option's own square; a lone square beside its label.
+    // (A question that is not printed ("Gender") still finds its squares by its options' words.)
     for (const f of here) {
+      if (!TICKED.has(f.kind)) continue
       const hit = labels.get(f)
-      if (!hit || !TICKED.has(f.kind)) continue
-      if (ticks(f, hit.box, page.lines, page.spots, taken, entry.ratio, 1.5) || ((f.options.length <= 1 || f.kind === 'yes_no') && lone(f, hit.box, page.spots, taken, entry.ratio))) done.add(f)
+      if (ticks(f, hit?.box, page.lines, page.spots, taken, entry.ratio, 1.5) || (hit && (f.options.length <= 1 || f.kind === 'yes_no') && lone(f, hit.box, page.spots, taken, entry.ratio))) done.add(f)
     }
+    // Spots now holding an answer are not free for `copies` (a detail asked for again further on).
+    for (const s of page.spots) if (spaces.some((b) => shared(b, s.box) > 0.5)) taken.add(s)
   }
+  // A detail asked for again further on ("I, ………  (ACCOUNT NAME)"), on the pages placed by label.
+  copies(found, pages.map((pg, i) => (placed.has(i) ? { layout: { ...pg.layout!, spots: placed.get(i)!.spots } } : {})), taken)
   // Not found on its page: no place at all, never the reading's guess.
   for (const f of found) {
     if (done.has(f) || !placed.has(f.page - 1)) continue
