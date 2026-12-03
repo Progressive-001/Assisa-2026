@@ -22,7 +22,7 @@
 
 import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { placedOnPages } from '../src/features/forms/place.ts'
+import { oneForEachPage, placedOnPages } from '../src/features/forms/place.ts'
 import { applyEdit, needsPidgin, withPidgin } from '../src/features/forms/normalise.ts'
 import { costOf, type Usage } from './costs.ts'
 import type { Space } from './demoStats.ts'
@@ -188,10 +188,10 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
       const given = (await body(MAX_LAYOUTS)) as { layouts?: unknown } | null
       const list = Array.isArray(given?.layouts) ? given.layouts : undefined
       const kept = await store.reading(id)
-      if (!list || !kept || !record.form.pages?.length || list.length !== kept.pages.length) return json(res, 400, { error: 'One layout for each page of the form' })
+      if (!list || !kept || !oneForEachPage(record.form, list)) return json(res, 400, { error: 'One layout for each page of the form' })
       // Practice mode shows the sample form's own pages, not the file chosen: nothing to place.
       if (record.reading.practice) return json(res, 200, { form: record })
-      const form = placedOnPages(record.form, kept.raw, kept.pages, list)
+      const form = placedOnPages(record.form, kept.raw, list)
       if (!form) return json(res, 200, { form: record })
       const placed: FormRecord = { ...record, form }
       await store.put(placed)

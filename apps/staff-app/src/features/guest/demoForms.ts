@@ -83,9 +83,8 @@ export const DEMO_PERSON = [
 export type OwnForm = {
   form: Workflow
   left: { label: string }[]
-  /** The blank form's reading and each page's size, to place each answer in its box (place.ts). */
+  /** The blank form's reading, to place each answer in its box (place.ts). */
   raw?: unknown
-  pages?: { w: number; h: number }[]
   /** Practice mode shows the sample form's own pages: nothing to place. */
   practice?: boolean
 }
@@ -107,7 +106,7 @@ export async function readOwnForm(files: unknown[]): Promise<OwnForm> {
   if (!res.ok) throw new OwnFormError(body.error ?? `Status ${res.status}`, body.problems ?? [])
   if (!body.form) throw new OwnFormError('Assisa couldn’t read that form.')
   registerForms([body.form])
-  return { form: body.form, left: body.left ?? [], raw: body.raw, pages: body.pages, practice: body.practice }
+  return { form: body.form, left: body.left ?? [], raw: body.raw, practice: body.practice }
 }
 
 /** How long to wait for the page's boxes to be found before the form opens as it was read. */
@@ -116,7 +115,7 @@ export const PLACE_WAIT_MS = 8000
 /** The visitor's form with each answer set at its box on the real page, as the staff upload does.
  *  Whatever goes wrong (no layouts, too slow, nothing to place), the form opens as it was read. */
 export async function placeOwnForm(own: OwnForm, layouts: Promise<unknown[]>, waitMs = PLACE_WAIT_MS): Promise<OwnForm> {
-  if (own.practice || !own.form.pages?.length || !own.pages?.length) return own
+  if (own.practice || !own.form.pages?.length) return own
   let stop = () => {}
   const late = new Promise<undefined>((done) => {
     const timer = setTimeout(done, waitMs)
@@ -125,7 +124,7 @@ export async function placeOwnForm(own: OwnForm, layouts: Promise<unknown[]>, wa
   try {
     const found = await Promise.race([layouts, late])
     if (!found?.some(Boolean)) return own
-    const form = placedOnPages(own.form, own.raw, own.pages, found)
+    const form = placedOnPages(own.form, own.raw, found)
     if (!form) return own
     registerForms([form])
     return { ...own, form }

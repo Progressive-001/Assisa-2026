@@ -8,17 +8,34 @@ import type { FieldDef, Workflow } from '../../types.ts'
 import { layoutFrom } from './layout.ts'
 import { normalise } from './normalise.ts'
 
-/** The form with each question written at its new place. A question with no new place is left as it was. */
-export function withPlaces(form: Workflow, fresh: Workflow): Workflow {
+/** One layout for each page of the form: nothing else can be matched to its pages. */
+export const oneForEachPage = (form: Workflow, layouts: unknown[]) => !!form.pages?.length && layouts.length === form.pages.length
+
+/** The form with each question written at its new place. A box not found on a page that was looked at
+ *  gets no place at all (never the reader's guess, which is often rows off): staff put it on the page,
+ *  and until then it is still asked and answered. A page that was not looked at (`looked`) keeps what
+ *  the reader said. */
+export function withPlaces(form: Workflow, fresh: Workflow, looked: boolean[] = []): Workflow {
   // The same reading gives the same questions: only where each one is written changes.
   const places = new Map(fresh.fields.map((f: FieldDef) => [f.key, f.place] as const))
-  return { ...form, fields: form.fields.map((f) => (places.get(f.key) ? { ...f, place: places.get(f.key) } : f)) }
+  const move = (f: FieldDef): FieldDef => {
+    const place = places.get(f.key)
+    if (place) return { ...f, place }
+    if (f.place && looked[f.place.page - 1]) {
+      const { place: _guess, ...rest } = f
+      return rest
+    }
+    return f
+  }
+  return { ...form, fields: form.fields.map(move) }
 }
 
 /** The blank form's reading, read again with what the browser found on each page. Undefined when
- *  that reading can't be made, so the form stays as it was. `layouts` is one for each page, as sent
- *  by the browser (anything that isn't a layout is the same as none). */
-export function placedOnPages(form: Workflow, raw: unknown, pages: { w: number; h: number }[], layouts: unknown[]): Workflow | undefined {
-  const read = normalise(raw, form.id, pages.map((p, i) => ({ ...p, layout: layoutFrom(layouts[i]) })))
-  return read.ok ? withPlaces(form, read.form) : undefined
+ *  that can't be done (not one layout for each page, or no reading), so the form stays as it was.
+ *  `layouts` is as sent by the browser: anything that isn't a layout is the same as none. */
+export function placedOnPages(form: Workflow, raw: unknown, layouts: unknown[]): Workflow | undefined {
+  if (!oneForEachPage(form, layouts)) return undefined
+  const found = layouts.map(layoutFrom)
+  const read = normalise(raw, form.id, form.pages!.map((p, i) => ({ ...p, layout: found[i] })))
+  return read.ok ? withPlaces(form, read.form, found.map(Boolean)) : undefined
 }

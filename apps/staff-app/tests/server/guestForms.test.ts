@@ -73,23 +73,34 @@ describe('a visitor’s own form', () => {
     expect(JSON.stringify(got)).not.toContain('owner')
   })
 
-  it('comes with the blank reading and the page sizes, so the browser can place each answer', async () => {
+  it('comes with the blank reading, so the browser can place each answer', async () => {
     await start()
-    const got = (await (await post('10.0.0.9')).json()) as { raw: { sections: { fields: { label: string; box: unknown }[] }[] }; pages: { w: number; h: number }[]; practice: boolean }
+    const got = (await (await post('10.0.0.9')).json()) as { raw: { sections: { fields: { label: string; box: unknown }[] }[] }; practice: boolean }
     expect(got.practice).toBe(true)
-    expect(got.pages.length).toBeGreaterThan(0)
-    expect(got.pages[0]).toEqual({ w: expect.any(Number), h: expect.any(Number) })
     expect(got.raw.sections.flatMap((s) => s.fields).length).toBeGreaterThan(0)
   })
 
-  it('only the printed words, questions and places of the blank form go back, nothing else', () => {
+  it('sends only what placing a box needs, and no long number a customer could have written', () => {
     const kept = blankReading({
-      form_name: 'Card', summary: 'x', identity_reason: 'secret reason', secret: 'x',
-      sections: [{ title: 'Details', extra: 1, fields: [{ label: 'BVN', kind: 'text', sensitive: 'national_id', value: '22212345678', answer: '0803', page: 1, box: { x: 0.1, y: 0.1, w: 0.2, h: 0.02 } }] }],
+      form_name: 'Card for 08031234567', summary: 'x', identity_reason: 'secret reason', secret: 'x',
+      readable: false, problems: ['BVN 22212345678 was written in'],
+      sections: [{ title: 'Details 99887766', extra: 1, fields: [{
+        label: 'Account 0123456789', printed_text: 'BVN 22212345678', kind: 'text', who_fills: 'customer', sensitive: 'national_id',
+        required: true, question: 'Is it 0123456789?', simpler: 'x', ask_for: 'x', value: '22212345678', answer: '0803',
+        options: ['Phone 08031234567', 'Savings'], only_if: { box: 'Ref 12345678', answer: 'Yes' }, page: 1, box: { x: 0.1, y: 0.1, w: 0.2, h: 0.02, text: 'hidden' },
+        option_boxes: [{ option: 'Phone 08031234567', x: 0.1, y: 0.2, w: 0.01, h: 0.01, note: 'hidden' }],
+      }] }],
     })
     const text = JSON.stringify(kept)
-    expect(text).not.toMatch(/22212345678|0803|secret|extra/)
-    expect(text).toContain('BVN')
+    // Every run of six or more digits is zeros of the same length (kept, so the same boxes are kept).
+    expect(text).not.toMatch(/[1-9]\d{5}|\d{5}[1-9]/)
+    expect(text).toContain('Account 0000000000')
+    expect(text).toContain('BVN 00000000000')
+    expect(text).toContain('Phone 00000000000')
+    expect(text).toContain('Ref 00000000')
+    expect(text).toContain('Details 00000000')
+    // Not what placing never reads, and no key that was not asked for.
+    expect(text).not.toMatch(/secret|extra|hidden|0803|problems|form_name|readable|question|simpler|ask_for|"value"|Is it/)
     expect(blankReading('nothing')).toBeNull()
   })
 
