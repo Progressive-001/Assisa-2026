@@ -295,6 +295,8 @@ function rightOf(page: Page, lb: Box, skip: Box[], free: (b: Box) => boolean, ta
   // A label at the top of a tall band has its space under it, not beside it.
   const tall = top ? bot.y0 - top.y1 > CAP : false
   if (tall && lb.y - top!.y1 <= 0.02) return undefined
+  // A label hugging the rule above it is printed under that rule: it belongs to what is above it.
+  if (top && !cell && lb.y - top.y1 < lb.h * 0.35) return undefined
   if (bot.y0 - lb.y > 0.1) return undefined
   const y1 = bot.y0 - 0.001
   const y0 = top && !tall ? top.y1 + 0.002 : Math.max(y1 - CAP, lb.y - 0.01)
@@ -348,6 +350,18 @@ function above(page: Page, lb: Box, skip: Box[], taken: Set<Thing>): Candidate[]
     if (cover(t.box.x, right(t.box), lb.x, right(lb)) > Math.min(lb.w, t.box.w) * 0.3) out.push({ box: t.box, thing: t, d: Math.max(0, lb.y - bottom(t.box)) })
   }
   const rule = page.hs.filter((e) => e.y1 <= lb.y + 0.002 && lb.y - e.y1 <= 0.03 && cover(e.x0, e.x1, lb.x, right(lb)) > lb.w * 0.5).sort((a, b) => b.y1 - a.y1)[0]
+  // A box open at the top, drawn as a floor and two sides, with the label under it: the cell between the sides.
+  if (rule) {
+    const cx = lb.x + lb.w / 2
+    const sides = page.vs.filter((v) => Math.abs(v.y1 - rule.y1) <= 0.006 && v.y1 - v.y0 >= 0.006 && v.y1 - v.y0 <= 0.08)
+    const l = sides.filter((v) => v.x1 <= cx + 0.002).sort((a, b) => b.x1 - a.x1)[0]
+    const r = sides.filter((v) => v.x0 >= cx - 0.002).sort((a, b) => a.x0 - b.x0)[0]
+    if (l && r && r.x0 - l.x1 > NARROW && cover(rule.x0, rule.x1, l.x1, r.x0) >= (r.x0 - l.x1) * 0.8) {
+      const box = boxOf({ x0: l.x1 + 0.001, x1: r.x0 - 0.001, y0: Math.max(l.y0, r.y0) + 0.001, y1: rule.y0 - 0.001 })
+      out.push({ box, d: Math.max(0, lb.y - rule.y1) })
+      return out
+    }
+  }
   if (rule) {
     const x0 = Math.max(rule.x0, lb.x - 0.001)
     const x1 = Math.min(rule.x1, stopAt(page, { y0: rule.y0 - CAP, y1: rule.y0 }, x0, skip))
