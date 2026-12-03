@@ -86,7 +86,10 @@ const endedKey = (sid: string) => `assisa:staff:ended:${sid}`
 /** Said (with a 503) when whether a session was signed out can't be checked: not "signed out", only "not now". */
 export const CANT_CHECK = 'Assisa can’t check your sign-in right now. Please wait a moment.'
 /** Said when a sign-out could not be recorded on every copy of the server. */
-export const SIGN_OUT_PARTLY = 'Signed out on this device. We could not confirm sign-out everywhere; please sign out again shortly.'
+/** Said when a sign-out could not be recorded for the other devices. (The cookie here is already cleared.) */
+export const SIGN_OUT_PARTLY = 'You are signed out on this device. We could not confirm the sign-out on other devices just now. If this device was shared, change the passcode or tell your manager.'
+/** The marker in a 503 body that says only "the session could not be checked right now" (a temporary error). */
+export const SESSION_CHECK_CODE = 'session-check-unavailable'
 
 /** The shared store could not be read, so whether this session was signed out is not known. */
 export class SessionCheckUnavailable extends Error {
@@ -234,7 +237,8 @@ export function handleStaffAuth(auth: StaffAuth | undefined, counters: Counters,
     // Signing out ends this session everywhere (it's remembered until it would have run out anyway), and
     // always clears the cookie, even when the counters can't be reached: this browser is signed out
     // whatever happens. The mark is tried a few times; if it still can't be recorded, the answer says so
-    // (a copied cookie could still work until the shared store is back and the person signs out again).
+    // (a copy of the cookie on another device could still work, so the message tells the person to change the
+    // passcode or tell their manager: signing out here again would record nothing).
     let everywhere = true
     try {
       const note = readSession(sessionToken(req), auth.secrets, Date.now())

@@ -11,7 +11,7 @@ import { handleCases, NO_DEMO_ANSWERS, type CaseDeps } from '../../server/cases.
 import { memoryCounters, type Counters } from '../../server/counters.ts'
 import { memoryRequestStore, type SavedRequest } from '../../server/requestStore.ts'
 import { hashPassword } from '../../server/staffAccounts.ts'
-import { CANT_CHECK, SIGN_OUT_PARTLY, staffAuthFromEnv, TRY_SHORTLY } from '../../server/staffAuth.ts'
+import { CANT_CHECK, SESSION_CHECK_CODE, SIGN_OUT_PARTLY, staffAuthFromEnv, TRY_SHORTLY } from '../../server/staffAuth.ts'
 import { forgetUrlKeyWarning, STATS_COOKIE, STATS_COOKIE_MS, statsAccess, statsCodeValid, statsCookie, URL_KEY_WARNING, WRONG_KEY } from '../../server/statsKey.ts'
 import { apiHandler, keysFromEnv } from '../../server/voiceProxy.ts'
 
@@ -164,8 +164,15 @@ describe('when the shared counters can’t be reached', () => {
       for (const path of ['/api/requests', '/api/staff/check']) {
         const other = await realFetch(`${s.base}${path}`, { headers: { Cookie: cookie } })
         expect(other.status, path).toBe(503)
-        expect(((await other.json()) as { error: string }).error).toBe(CANT_CHECK)
+        const body = (await other.json()) as { error: string; code?: string }
+        expect(body.error).toBe(CANT_CHECK)
+        // Marked, so a listening screen can tell it from "not set up" (cloudStt.ts).
+        expect(body.code).toBe(SESSION_CHECK_CODE)
       }
+      // The kiosk's visit counts say the same (503, not 400).
+      const event = await realFetch(`${s.base}/api/kiosk/event`, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'start', visit: 'visit-0001', design: 'B' }) })
+      expect(event.status).toBe(503)
+      expect(((await event.json()) as { code?: string }).code).toBe(SESSION_CHECK_CODE)
       // Without any session it is still a plain 401 (nobody is signed in).
       s.take(false)
       const none = await realFetch(`${s.base}/api/staff/me`)
@@ -202,6 +209,9 @@ describe('when the shared counters can’t be reached', () => {
       expect(down.status).toBe(200)
       expect(down.headers.getSetCookie()[0]).toMatch(/^assisa_staff=; Path=\/; HttpOnly; SameSite=Lax; Max-Age=0$/)
       expect(await down.json()).toEqual({ ok: true, everywhere: false, message: SIGN_OUT_PARTLY })
+      // Honest: it does not ask for a second sign-out here (that would record nothing: the cookie is already cleared).
+      expect(SIGN_OUT_PARTLY).not.toMatch(/sign out again/i)
+      expect(SIGN_OUT_PARTLY).toContain('change the passcode or tell your manager')
       // Nothing was recorded, so the copied cookie is not ended: that is exactly what the message tells the person.
       s.take(false)
       expect((await realFetch(`${s.base}/api/staff/me`, { headers: { Cookie: cookie } })).status).toBe(200)

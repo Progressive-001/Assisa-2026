@@ -487,11 +487,21 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
       let gone = 0
       let seen = 0
       let all = false
-      for (let offset = 0; seen < SWEEP_MOST; ) {
-        const [found] = await call([['ZRANGE', INDEX_KEY, '-inf', upTo, 'BYSCORE', 'LIMIT', String(offset), String(SWEEP_BATCH), 'WITHSCORES']])
-        const rows = pairs(found).map((r) => ({ id: r.id, started: r.at }))
-        all = rows.length < SWEEP_BATCH
+      // Paged by score (the time each was started), never by offset: if a record is removed while the sweep runs,
+      // an offset would slide past the next one. Each page starts at the last score reached (included, because
+      // several records can share one score) and skips the IDs already done at that score, so none is skipped.
+      let from = '-inf'
+      let doneAtFrom = new Set<string>()
+      for (; seen < SWEEP_MOST; ) {
+        const wanted = SWEEP_BATCH + doneAtFrom.size
+        const [found] = await call([['ZRANGE', INDEX_KEY, from, upTo, 'BYSCORE', 'LIMIT', '0', String(wanted), 'WITHSCORES']])
+        const fetched = pairs(found)
+        all = fetched.length < wanted
+        const rows = fetched.filter((r) => !doneAtFrom.has(r.id)).map((r) => ({ id: r.id, started: r.at }))
         if (!rows.length) break
+        const reached = String(rows[rows.length - 1].started)
+        doneAtFrom = new Set([...(reached === from ? doneAtFrom : []), ...rows.filter((r) => String(r.started) === reached).map((r) => r.id)])
+        from = reached
         seen += rows.length
         if (!tidy) {
           const [saved] = await call([['MGET', ...rows.map((r) => requestKey(r.id))]])
@@ -522,8 +532,6 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
         }
         if (out.length) await call([['ZREM', INDEX_KEY, ...out]])
         gone += out.length
-        // Those taken out no longer count in the range.
-        offset += rows.length - out.length
         if (all) break
       }
       // Then each branch's own index: an ID whose request has gone is taken out of it too.

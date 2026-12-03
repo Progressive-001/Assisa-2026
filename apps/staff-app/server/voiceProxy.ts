@@ -10,7 +10,7 @@ import { costNoter, costReport, costStoreFromEnv, memoryCostStore, practiceListe
 import { demoStats, noteFeedback, noteStep, type Space } from './demoStats.ts'
 import { dashboardParts, feedbackCsv, loadingPage, periodStart, statsPage, viewOf } from './statsPage.ts'
 import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from './feedbackStore.ts'
-import { CANT_CHECK, handleStaffAuth, SessionCheckUnavailable, staffAuthFromEnv, staffOf, type StaffAuth } from './staffAuth.ts'
+import { CANT_CHECK, SESSION_CHECK_CODE, handleStaffAuth, SessionCheckUnavailable, staffAuthFromEnv, staffOf, type StaffAuth } from './staffAuth.ts'
 import { kioskKeyOf } from './staffSession.ts'
 import { demoActorOf, FIELD_KEYS, handleRequests, isRequestsPath, type Access, type FormKeys, type FormLabels } from './requests.ts'
 import { handleForms, isFormsPath } from './forms.ts'
@@ -687,7 +687,7 @@ export function apiHandler(keys: VoiceKeys) {
     if (e instanceof SessionCheckUnavailable) {
       if (!res.headersSent) {
         res.setHeader('Retry-After', '5')
-        json(res, 503, { error: CANT_CHECK, status: 503, detail: CANT_CHECK })
+        json(res, 503, { error: CANT_CHECK, code: SESSION_CHECK_CODE, status: 503, detail: CANT_CHECK })
       } else res.end()
       return
     }
@@ -846,7 +846,9 @@ export function apiHandler(keys: VoiceKeys) {
           await noteKioskEvent(counters, { space: spaceOf(req), practice: !!keys.mock }, event)
           return json(res, 200, { ok: true })
         })
-        .catch(() => {
+        .catch((e: unknown) => {
+          // Whether the session was signed out can't be read right now: 503 like the other routes, not 400.
+          if (e instanceof SessionCheckUnavailable) return fail(res)(e)
           if (!res.headersSent) json(res, 400, { error: 'Bad request' })
         })
     }

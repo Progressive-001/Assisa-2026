@@ -51,8 +51,13 @@ export async function transcribeCloud(samples: Float32Array, hint?: { expect: st
   const body = lineIsSlow() ? new Blob([encodeFloat(samples, 'mulaw') as Uint8Array<ArrayBuffer>], { type: 'audio/x-mulaw' }) : toWav(samples)
   const res = await fetch(`/api/stt?${q}`, { method: 'POST', headers: { 'Content-Type': body.type, ...guestHeaders() }, body, signal })
   if (!res.ok) {
-    // 429: no credit left or rate-limited; 503: not set up.
-    if (res.status === 503) throw new ListeningUnavailable('not-set-up')
+    // 429: no credit left or rate-limited; 503: not set up, except the server saying it could not check
+    // the sign-in just now: that one is only a temporary error (no long rest, no "not set up").
+    if (res.status === 503) {
+      const why = (await res.json().catch(() => ({}))) as { code?: string }
+      if (why.code === 'session-check-unavailable') throw new Error(`listening service ${res.status}`)
+      throw new ListeningUnavailable('not-set-up')
+    }
     if (res.status === 429) {
       const why = (await res.json().catch(() => ({}))) as { detail?: string; error?: string }
       throw new ListeningUnavailable(refusalOf(`${why.error ?? ''} ${why.detail ?? ''}`))

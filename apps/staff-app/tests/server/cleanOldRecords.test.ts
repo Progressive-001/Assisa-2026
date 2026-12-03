@@ -3,7 +3,7 @@
 // opens are cleaned as well. Cleaning never changes when a record expires (CLEAN_IF: SET ... KEEPTTL).
 // Upstash is played by a stand-in whose clock the tests move: nothing is sent anywhere. All details are synthetic.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CLEAN_CHUNK, CLEAN_IF, CLEANED_KEY, requestKey, upstashRequestStore, type SavedRequest } from '../../server/requestStore.ts'
+import { CLEAN_CHUNK, CLEAN_IF, CLEANED_KEY, INDEX_KEY, requestKey, upstashRequestStore, type SavedRequest } from '../../server/requestStore.ts'
 import { upstashStandIn, UPSTASH_URL } from './upstashStandIn.ts'
 
 const realFetch = globalThis.fetch
@@ -104,6 +104,46 @@ describe('the sweep cleans the records nobody reads', () => {
     expect(fake.strings.has(CLEANED_KEY)).toBe(false)
     expect(dirty(fake)).toBeGreaterThan(0)
     fail = false
+    await store.sweep(true)
+    expect(dirty(fake)).toBe(0)
+    expect(fake.strings.get(CLEANED_KEY)).toBe('1')
+  })
+})
+
+describe('the sweep pages by score, so no record is skipped', () => {
+  /** Between the sweep's first page and its second, `gone` records of the first page are removed from the store (as
+   *  another copy of the server, or the end of their time, would): an offset would then slide past that many records. */
+  const removeAfterFirstPage = (fake: ReturnType<typeof upstashStandIn>, gone: string[]) => {
+    const standIn = globalThis.fetch
+    let pages = 0
+    vi.stubGlobal('fetch', async (url: string | URL | Request, init?: RequestInit) => {
+      const commands = JSON.parse(String(init?.body ?? '[]')) as string[][]
+      if (commands[0]?.[0] === 'ZRANGE' && commands[0][1] === INDEX_KEY && commands[0].includes('BYSCORE') && (pages += 1) === 2) {
+        const keys = gone.flatMap((id) => [['DEL', requestKey(id)], ['ZREM', INDEX_KEY, id]])
+        await standIn(url, { ...init, body: JSON.stringify(keys) })
+      }
+      return standIn(url, init)
+    })
+    return fake
+  }
+
+  it('a record removed while the sweep runs does not make it skip the next ones', async () => {
+    const { fake, store, records } = await setup(450)
+    removeAfterFirstPage(fake, records.slice(0, 60).map((r) => r.id))
+    await store.sweep(true)
+    expect(dirty(fake)).toBe(0)
+    expect(fake.strings.get(CLEANED_KEY)).toBe('1')
+  })
+
+  it('records that share one start time (more than a page of them) are all reached', async () => {
+    const clock = { at: T0 }
+    const fake = upstashStandIn(realFetch, () => clock.at)
+    const store = upstashRequestStore(`${UPSTASH_URL}/`, 't', { now: () => clock.at })
+    for (let i = 0; i < 450; i += 1) {
+      const r = { ...old(i), createdAt: T0 }
+      await store.put(r, { at: T0, requestId: r.id, branch: r.branch, actor: { id: 'aj', name: 'A. Johnson' }, action: 'created' })
+    }
+    expect(dirty(fake)).toBe(450)
     await store.sweep(true)
     expect(dirty(fake)).toBe(0)
     expect(fake.strings.get(CLEANED_KEY)).toBe('1')

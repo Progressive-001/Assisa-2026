@@ -234,3 +234,15 @@ describe('a request saved before this rule', () => {
     }
   })
 })
+
+describe('the name a customer disputed is kept on purpose (an owner decision)', () => {
+  // `identity.disputedName` is the name the customer gave when it did not match the bank's account. Staff need it for the
+  // identity check, and it is the answer to the form's name question, not conversation (server/conversation.ts).
+  it('stays when the conversation is taken out, while the words of the conversation do not', () => {
+    const r = desk(T0, { identity: { state: 'needs-review', bankName: 'Adaeze Okafor', disputedName: 'Ada Eze', disputes: 1 } })
+    const clean = withoutConversation(r as unknown as Record<string, unknown>) as unknown as typeof r
+    expect(clean.identity).toEqual({ state: 'needs-review', bankName: 'Adaeze Okafor', disputedName: 'Ada Eze', disputes: 1 })
+    expect(clean.chat).toEqual([])
+    expect(JSON.stringify(clean)).not.toMatch(PRIVATE)
+  })
+})

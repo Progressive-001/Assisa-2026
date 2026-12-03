@@ -12,7 +12,11 @@
 //     (a line that names a form's own detail, "Changed Amount", keeps the name only if it is one of that form's
 //     labels, else only the verb: "Changed a detail"). An action that is none of these is saved as "Updated the request";
 //   · a staff check (`staffChecks`) keeps what was checked and the result, never what the customer said
-//     (`said`): the name the customer gave is on the form, and the bank's own record is `identity`.
+//     (`said`): the name the customer gave is on the form, and the bank's own record is `identity`;
+//   · EXCEPTION, kept on purpose (the owner's decision): `identity.disputedName` is KEPT. It is the name the customer
+//     gave when it did not match the bank's account, which staff need for the identity check, and it is the answer
+//     to the form's name question, not conversation. It is the one place a name the customer gave is saved outside
+//     `values`; nothing else they said is. A test pins it (tests/server/hardening.test.ts).
 //
 // The browser may keep the conversation in memory for the live session. Requests saved before this
 // rule are cleaned whenever they are read (requestStore.ts), without changing when they expire.
