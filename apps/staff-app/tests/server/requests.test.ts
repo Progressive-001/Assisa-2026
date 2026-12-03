@@ -78,7 +78,8 @@ describe('saved requests (kept in memory)', () => {
     // As sent, with what the server adds: its revision (1 for a new one; it goes up with every save),
     // who made it (whoever is signed in), and on each audit line who saved it and when.
     const audit = r.audit.map((line) => ({ ...line, by: 'A. Johnson', saved: expect.any(Number) }))
-    expect(((await (await call(`/${r.id}`)).json()) as { request: unknown }).request).toEqual({ ...r, audit, makers: ['aj'], rev: 1 })
+    // The conversation is never kept: the chat and the narrative are saved empty.
+    expect(((await (await call(`/${r.id}`)).json()) as { request: unknown }).request).toEqual({ ...r, chat: [], narrative: '', audit, makers: ['aj'], rev: 1 })
     expect(created.headers.get('cache-control')).toBe('no-store')
   })
 
@@ -124,7 +125,8 @@ describe('saved requests (kept in memory)', () => {
     const raw = await (await call(`/${r.id}/audit`)).text()
     for (const secret of [NAME, PHONE, ACCOUNT, AMOUNT, '0800 555 0123', '9876543210', 'Changed words', 'A reason', 'My name is']) expect(raw).not.toContain(secret)
     const { entries } = JSON.parse(raw) as { entries: { fields?: string[] }[] }
-    expect(entries[1].fields).toEqual(expect.arrayContaining(['values.customerName', 'values.phone', 'values.accountNumber', 'chat', 'narrative', 'reason']))
+    // The conversation is never kept, so it is never a change either.
+    expect(entries[1].fields).toEqual(['values.customerName', 'values.phone', 'values.accountNumber', 'reason'])
   })
 
   it('a draft can be discarded; the record of it stays', async () => {

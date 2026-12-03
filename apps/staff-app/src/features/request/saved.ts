@@ -60,10 +60,31 @@ async function call<T>(staff: Staff, path: string, init: RequestInit = {}): Prom
   return body
 }
 
-/** What is saved of a request: everything but the message Assisa is still reading. */
+/** What is saved of a request: everything but the message Assisa is still reading, and everything of
+ *  the conversation. The server keeps no conversation (server/conversation.ts), so none is sent: the
+ *  chat, the customer's words (`narrative`), the words an answer was taken from (`heard`) and the
+ *  detail of an audit line stay in this browser, for the live session only. */
 export function savedForm(r: AssistedRequest): Record<string, unknown> {
   const { pending: _pending, ...rest } = r
-  return JSON.parse(JSON.stringify(rest)) as Record<string, unknown>
+  const form = JSON.parse(JSON.stringify(rest)) as Record<string, unknown>
+  form.chat = []
+  form.narrative = ''
+  for (const v of Object.values((form.values ?? {}) as Record<string, Record<string, unknown>>)) delete v.heard
+  form.audit = ((form.audit ?? []) as Record<string, unknown>[]).map(({ detail: _detail, ...line }) => line)
+  return form
+}
+
+/** `now` (as the server has it), with the conversation `here` has in memory: the server holds none, so
+ *  a request taken from it must not wipe what is on screen. An answer keeps its `heard` only while it
+ *  is still the same answer. */
+function withConversation(now: AssistedRequest, here: AssistedRequest): AssistedRequest {
+  const values = Object.fromEntries(
+    Object.entries(now.values ?? {}).map(([key, v]) => {
+      const was = here.values?.[key]
+      return [key, was?.heard !== undefined && was.value === v.value ? { ...v, heard: was.heard } : v]
+    }),
+  )
+  return { ...now, chat: here.chat, narrative: here.narrative, values }
 }
 
 /** The requests the server has in the very version the customer confirmed (`onServer`: each as the
@@ -107,7 +128,7 @@ export function mergeSaved(here: AssistedRequest[], fromServer: AssistedRequest[
     const now = fresh.get(r.id)
     if (now) saved.set(r.id, savedForm(now))
     else if (gone(r)) saved.delete(r.id)
-    return now ? [now] : gone(r) ? [] : [r]
+    return now ? [withConversation(now, r)] : gone(r) ? [] : [r]
   })
   for (const r of fromServer) {
     if (known.has(r.id) || discarding.has(r.id)) continue

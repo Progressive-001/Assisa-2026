@@ -27,6 +27,11 @@
 // Every refusal says the same thing ("That email and password don't match"), whether the email is
 // unknown, outside the bank's domains or the password is wrong, and takes about as long. Failed tries
 // are counted per email and address (5 per 15 minutes) and per address (30), in the shared counters.
+//
+// When the shared counters can't be reached, this fails CLOSED (counters.ts: readSure, addSure): nobody
+// is let in on a count that can't be checked ("Please try again shortly"), and a session is not taken
+// for a live one when whether it was signed out can't be checked. Signing out always clears the cookie,
+// whatever the counters do.
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { IDLE_MS, MAX_SESSION_MS } from '../src/features/staff/access.ts'
@@ -64,6 +69,8 @@ export function staffAuthFromEnv(env: Record<string, string | undefined>, warn =
 
 export const MISMATCH = 'That email and password don’t match. Please check them and try again.'
 export const TOO_MANY = 'Too many tries. Please wait 15 minutes, then try again.'
+/** Said when the lockout count can't be checked: nobody is let in on a guess. */
+export const TRY_SHORTLY = 'Sign-in is paused for a moment. Please try again shortly.'
 const NOT_READY = 'Staff sign-in isn’t ready on this server yet. Please tell the Assisa team.'
 
 const FAIL_WINDOW = 15 * 60 // seconds
@@ -81,7 +88,14 @@ export async function staffOf(auth: StaffAuth, counters: Counters, req: Incoming
   if (!check.ok) return undefined
   const account = auth.accounts.find((a) => a.email === check.note.e)
   if (!account || passwordFingerprint(account.password) !== check.note.pw) return undefined
-  const [ended] = await counters.read([endedKey(check.note.sid)])
+  // Signed out? If that can't be checked, the session isn't trusted (a signed-out one must never come back to life).
+  const ended = await counters.readSure([endedKey(check.note.sid)]).then(
+    ([n]) => n,
+    (e: unknown) => {
+      console.warn(`[staff] couldn’t check whether a session was signed out, so it is not accepted: ${e instanceof Error ? e.message : String(e)}`)
+      return 1
+    },
+  )
   return ended ? undefined : { account, note: check.note }
 }
 
@@ -116,7 +130,16 @@ async function signIn(auth: StaffAuth, counters: Counters, req: IncomingMessage,
 
   const visitor = visitorOf(req)
   const keys = failKeys(email, visitor)
-  const [mine, address] = await counters.read(keys)
+  // The tries so far, from the shared counters: if they can't be read, nobody is let in (a lockout that can't be checked is no lockout).
+  const tries = await counters.readSure(keys).catch((e: unknown) => {
+    console.warn(`[staff] sign-in paused, the try counts can't be read: ${e instanceof Error ? e.message : String(e)}`)
+    return undefined
+  })
+  if (!tries) {
+    res.setHeader('Retry-After', '30')
+    return json(res, 503, { error: TRY_SHORTLY })
+  }
+  const [mine, address] = tries
   if (mine >= MAX_FAILS || address >= MAX_FAILS_ADDRESS) {
     console.info('[staff] sign-in paused: too many tries')
     res.setHeader('Retry-After', String(FAIL_WINDOW))
@@ -126,7 +149,9 @@ async function signIn(auth: StaffAuth, counters: Counters, req: IncomingMessage,
   const account = domainAllowed(email, auth.domains) ? auth.accounts.find((a) => a.email === email) : undefined
   const matches = await verifyPassword(password.slice(0, MAX_PASSWORD + 1), account?.password ?? (await decoyHash()))
   if (!account || !matches) {
-    await Promise.all(keys.map((k) => counters.add(k, FAIL_WINDOW)))
+    // Counted for every copy of the server. If it can't be, this try is refused all the same, and the next
+    // one finds the counters unreachable and is paused (above).
+    await Promise.all(keys.map((k) => counters.addSure(k, FAIL_WINDOW))).catch((e: unknown) => console.warn(`[staff] a failed try couldn't be counted: ${e instanceof Error ? e.message : String(e)}`))
     console.info('[staff] sign-in refused')
     return json(res, 401, { error: MISMATCH })
   }
@@ -159,9 +184,22 @@ export function handleStaffAuth(auth: StaffAuth | undefined, counters: Counters,
     if (crossSite(req)) return json(res, 403, { error: 'Not allowed' })
     if (!auth) return json(res, 404, { error: 'Staff accounts are not set up on this server.' })
     if (url === '/api/staff/sign-in') return signIn(auth, counters, req, res, onSignIn)
-    // Signing out ends this session everywhere (it's remembered until it would have run out anyway).
-    const who = await staffOf(auth, counters, req)
-    if (who) await counters.add(endedKey(who.note.sid), Math.ceil(MAX_SESSION_MS / 1000))
+    // Signing out ends this session everywhere (it's remembered until it would have run out anyway), and
+    // always clears the cookie, even when the counters can't be reached: this browser is signed out
+    // whatever happens. While they can't be, staffOf accepts no session (above); if the mark could only be
+    // kept in this copy's memory, it is kept there.
+    try {
+      const note = readSession(sessionToken(req), auth.secrets, Date.now())
+      if (note.ok) {
+        const ttl = Math.ceil(MAX_SESSION_MS / 1000)
+        await counters.addSure(endedKey(note.note.sid), ttl).catch(async (e: unknown) => {
+          console.warn(`[staff] sign-out couldn't be shared with the other copies of the server: ${e instanceof Error ? e.message : String(e)}`)
+          await counters.add(endedKey(note.note.sid), ttl)
+        })
+      }
+    } catch (e) {
+      console.warn(`[staff] sign-out: ${e instanceof Error ? e.message : String(e)}`)
+    }
     res.setHeader('Set-Cookie', clearedCookie(req))
     return json(res, 200, { ok: true })
   })()

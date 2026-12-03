@@ -113,7 +113,7 @@ describe('a copy of everything held on a request', () => {
 
   it('a manager at the request’s branch gets one readable document: the request and its history', async () => {
     const r = await api.saved()
-    await api.call('staff', 'PATCH', `/${r.id}`, { change: { narrative: 'More of the story' } })
+    await api.call('staff', 'PATCH', `/${r.id}`, { change: { reason: 'More of the story' } })
     const res = await api.call('manager', 'GET', `/${r.id}/export`)
     expect(res.status).toBe(200)
     expect(res.headers.get('Content-Type')).toMatch(/^application\/json/)
@@ -123,15 +123,17 @@ describe('a copy of everything held on a request', () => {
     // Written out for a person to read, not on one line.
     expect(text.split('\n').length).toBeGreaterThan(30)
     const doc = JSON.parse(text) as Exported
-    expect(doc.about).toBe(`Everything Assisa holds on request ${r.id}`)
+    expect(doc.about).toContain(`Everything Assisa holds on request ${r.id}`)
     expect(doc.exported.by).toBe('M. Ikoyi')
     expect(Date.parse(doc.exported.at)).toBeGreaterThan(Date.now() - 60_000)
     expect(doc.kept.days).toBe(90)
     // Everything: exactly what is stored, with every detail and the conversation.
     expect(doc.request).toEqual(await store.get(r.id))
     expect(doc.request.values).toMatchObject({ customerName: { value: NAME }, phone: { value: PHONE }, accountNumber: { value: ACCOUNT }, address: { value: ADDRESS } })
-    expect(doc.request.chat[0].text).toContain(NAME)
-    expect(doc.request.narrative).toBe('More of the story')
+    // The conversation is not kept, so it is not in the copy.
+    expect(doc.request.chat).toEqual([])
+    expect(doc.request.narrative).toBe('')
+    expect(doc.request.reason).toBe('More of the story')
     expect(doc.history.map((e) => e.action)).toEqual(['created', 'changed', 'exported'])
   })
 

@@ -189,9 +189,28 @@ describe('the request page', () => {
     // The case panel further down points up to it instead of showing the buttons again.
     expect(html.match(/>Approve</g)).toHaveLength(1)
     expect(html).toContain('in the bar at the top')
-    expect(html).toContain('<details class="rq-fold"><summary><span>Conversation</span><span class="rq-fold-count">2</span>')
+    // Staff see the filled form, never the conversation (it is not kept): even a chat still in memory is not shown.
+    expect(html).not.toContain('Conversation')
+    expect(html).not.toContain('Hi</span>')
     expect(html).toContain('<span>Audit trail</span><span class="rq-fold-count">0</span>')
     expect(html).not.toContain('<details class="rq-fold" open')
+  })
+
+  it('renders with an empty conversation: the filled form, who corrected what, and when the customer confirmed', () => {
+    // As the server holds it: no chat, no customer's words, no "heard", and audit lines with no detail.
+    const confirmedAt = T0 + 5 * MIN
+    const r = request(done(MIN), {
+      chat: [],
+      narrative: '',
+      values: { customerName: v('Kehinde Ade'), amount: { value: '250000', source: 'customer', at: 1, corrected: true }, accountNumber: v('0123456789') },
+      audit: [{ at: T0, actor: 'Customer', action: 'Corrected Amount' }, { at: confirmedAt, actor: 'Customer', action: 'Confirmed the read-back' }],
+    })
+    const html = withStore({ requests: [r] }, createElement(RequestDetailScreen, { id: r.id }))
+    expect(html).toContain('Kehinde Ade')
+    expect(html).toContain('Yes · version 3 · ')
+    expect(html).toContain('Corrected Amount')
+    expect(html).toContain('<span>Audit trail</span><span class="rq-fold-count">2</span>')
+    expect(html).not.toContain('Conversation')
   })
 
   it('has no approval link before the request is saved, and no bar once decided', () => {

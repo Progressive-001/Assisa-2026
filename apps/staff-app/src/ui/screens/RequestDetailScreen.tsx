@@ -73,6 +73,8 @@ function Check({ label, ok, children }: { label: string; ok: boolean; children: 
 
 function Checks({ request: r }: { request: AssistedRequest }) {
   const confirmed = r.confirmedVersion !== null && r.confirmedVersion === r.version
+  // When the customer said yes: from the audit trail (the server keeps who, what and when, never the words).
+  const confirmedAt = confirmed ? [...r.audit].reverse().find((a) => a.action === 'Confirmed the read-back')?.at : undefined
   const verified = r.identity.state === 'verified' || r.identity.state === 'needs-review'
   return (
     <section className="rq-side-block" aria-labelledby="rq-checks">
@@ -83,7 +85,7 @@ function Checks({ request: r }: { request: AssistedRequest }) {
           {IDENTITY[r.identity.state]}
           {r.identity.ref && <small className="mono-ref">{r.identity.ref}</small>}
         </Check>
-        <Check label="Confirmed" ok={confirmed}>{confirmed ? `Yes · version ${r.confirmedVersion}` : 'Not yet'}</Check>
+        <Check label="Confirmed" ok={confirmed}>{confirmed ? `Yes · version ${r.confirmedVersion}${confirmedAt ? ` · ${formatDateTime(confirmedAt)}` : ''}` : 'Not yet'}</Check>
         <Check label="Hidden from Assisa" ok>{r.quarantined ? count(r.quarantined, 'value') : 'Nothing'}</Check>
       </ul>
     </section>
@@ -180,25 +182,10 @@ export default function RequestDetailScreen({ id }: { id: string }) {
               <FieldList request={request} />
             </section>
 
-            {/* The record, folded away: the case and what to do come first. */}
+            {/* The record, folded away: the case and what to do come first. There is no conversation
+                here: it is never kept, so staff see the filled form, which boxes the customer corrected,
+                and when they confirmed it. */}
             <div className="rq-folds">
-              {request.chat.length > 0 && (
-                <details className="rq-fold">
-                  <summary>
-                    <span>Conversation</span>
-                    <span className="rq-fold-count">{request.chat.length}</span>
-                  </summary>
-                  <p className="small muted">As the customer saw it. Sensitive numbers were removed first.</p>
-                  <ol className="transcript">
-                    {request.chat.map((m) => (
-                      <li key={m.id} className={`t-${m.from}`}>
-                        <b>{m.from === 'assistant' ? 'Assisa' : 'Customer'}</b>
-                        <span>{m.text}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-              )}
               <details className="rq-fold">
                 <summary>
                   <span>Audit trail</span>

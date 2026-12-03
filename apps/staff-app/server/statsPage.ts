@@ -16,6 +16,7 @@ import type { CostReport } from './costs.ts'
 import { COST_SKELETON, COST_STYLE, costSection } from './costPage.ts'
 import type { FormUsageReport } from './formUsage.ts'
 import { FORMS_SKELETON, FORMS_STYLE, formsSection } from './formUsagePage.ts'
+import { URL_KEY_WARNING } from './statsKey.ts'
 
 export const PERIODS = [7, 14, 30, 90] as const
 export type Period = (typeof PERIODS)[number]
@@ -463,7 +464,7 @@ parts.forEach((el,i)=>setTimeout(()=>{el.innerHTML=d.parts[el.dataset.part]||'';
 if(i===parts.length-1){if(status)status.textContent='The dashboard has loaded.';if(location.hash){const t=document.getElementById(location.hash.slice(1));t&&t.scrollIntoView()}}},i*gap))}).catch(fail)})()`
 
 // The hover layer: one tooltip, its text put in with textContent (never as markup).
-const SCRIPT = `(()=>{const t=document.createElement('div');t.className='tip';t.setAttribute('role','tooltip');document.body.append(t);
+const SCRIPT = `(()=>{if(new URL(location.href).searchParams.has('key'))console.warn(${JSON.stringify(URL_KEY_WARNING)});const t=document.createElement('div');t.className='tip';t.setAttribute('role','tooltip');document.body.append(t);
 const fill=el=>{const s=(el.getAttribute('data-tip')||'').split('|');t.textContent='';const b=document.createElement('b');b.textContent=s[0];const p=document.createElement('span');p.textContent=s.slice(1).join('|');t.append(b,p)};
 const place=(x,y)=>{const r=t.getBoundingClientRect();let l=x+14,tp=y-r.height-12;if(l+r.width>innerWidth-8)l=x-r.width-14;if(tp<8)tp=y+16;t.style.left=l+'px';t.style.top=tp+'px'};
 let on=null;const show=(el,x,y)=>{if(on!==el){on&&on.classList.remove('hover');on=el;el.classList.add('hover');fill(el)}t.classList.add('on');place(x,y)};

@@ -6,6 +6,9 @@
 // accounts, passwords, secrets and customer details here are made up.
 import { createServer, type Server } from 'node:http'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { createPretendBank } from '../../src/features/bank/pretendBank.ts'
+import { storyOf } from '../../src/features/resolve/investigate.ts'
+import type { CaseDeps } from '../../server/cases.ts'
 import { apiHandler, keysFromEnv } from '../../server/voiceProxy.ts'
 import { memoryRequestStore, type SavedRequest } from '../../server/requestStore.ts'
 import { makersOf } from '../../server/cases.ts'
@@ -14,6 +17,9 @@ import { memoryUsedLinks } from '../../server/caseLinks.ts'
 import { hashPassword } from '../../server/staffAccounts.ts'
 import { staffAuthFromEnv } from '../../server/staffAuth.ts'
 import type { AuditEvent, CaseFile } from '../../src/types.ts'
+
+/** With real staff accounts a screen's "demo" answer is refused (server/cases.ts): the bank answers. This one says "failed". */
+const failedBank: NonNullable<CaseDeps['bank']> = (r) => createPretendBank({ story: storyOf(r), demo: 'failed' })
 
 const SECRET = 'test-only-secret-not-real-0123456789abcdef'
 const PASSWORD = 'synthetic-pass-maker-1'
@@ -83,7 +89,7 @@ describe('maker-checker, with staff accounts', () => {
     const r = complaint(over)
     const made = await call(who, 'POST', '/requests', { request: r })
     expect(made.status).toBe(201)
-    expect((await call(who, 'POST', '/cases/investigate', { request: { id: r.id }, demo: 'failed' })).status).toBe(200)
+    expect((await call(who, 'POST', '/cases/investigate', { request: { id: r.id } })).status).toBe(200)
     expect((await saved(r.id)).caseFile).toMatchObject({ state: 'approval', action: { kind: 'refund', amount: 250000 } })
     return { r, made: await requestOf(made) }
   }
@@ -108,7 +114,7 @@ describe('maker-checker, with staff accounts', () => {
       () => {},
     )
     // Staff may approve up to ₦1,000,000 here, so only maker-checker stands between a person and a refund.
-    const handle = apiHandler({ ...keysFromEnv({ VOICE_MOCK: '1' }), requestStore: store, linkSecret: 'test-only-link-secret-not-real-0123456789', usedLinks: memoryUsedLinks(), approvalLimit: 1_000_000, staff })
+    const handle = apiHandler({ ...keysFromEnv({ VOICE_MOCK: '1' }), bank: failedBank, requestStore: store, linkSecret: 'test-only-link-secret-not-real-0123456789', usedLinks: memoryUsedLinks(), approvalLimit: 1_000_000, staff })
     server = createServer((req, res) => handle(req, res, () => {
       res.statusCode = 404
       res.end()

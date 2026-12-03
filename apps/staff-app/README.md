@@ -785,7 +785,7 @@ costs in OpenAI services, so the daily guest cap and pricing can be set from rea
    share them.
 2. On the live site, run three full demos with **Try the demo**: talk to the end and confirm the
    form (Done), speaking rather than typing, as a guest would. Use a different situation each time.
-3. Open `/api/demo/stats?key=<STATS_KEY>` and read **Cost per conversation**: the average per full
+3. Open `/api/demo/stats` (type the STATS_KEY in the box) and read **Cost per conversation**: the average per full
    demo is the number to plan with; the highest shows how far one demo can go.
 4. To size the cap, compare the most a day with what you are willing to spend, and change
    `GUEST_DAILY_LIMIT` in Vercel's settings if needed.

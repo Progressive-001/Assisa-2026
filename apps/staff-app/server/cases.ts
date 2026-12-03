@@ -86,6 +86,9 @@ const noBank = (deps: CaseDeps) => !deps.bank && !deps.practice
 export type Decision = { ok: true; caseFile: CaseFile; audit: AuditEvent } | { ok: false; refusal: DecisionRefusal; caseFile?: CaseFile }
 type Channel = 'console' | 'link' | 'bank-system'
 
+/** What a signed-in screen is told when it sends a "demo" answer while real staff accounts are on. */
+export const NO_DEMO_ANSWERS = 'Demo answers aren’t used with real staff accounts'
+
 /** Per visitor, per day: plenty to try every situation more than once. */
 const GUEST_INVESTIGATIONS = 30
 const GUEST_DECISIONS = 60
@@ -100,6 +103,8 @@ export const isCasesPath = (url: string) => ROUTE.test(url)
 
 const plain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const demoOf = (v: unknown): DemoAnswer | undefined => (typeof v === 'string' && DEMO_ANSWERS.has(v) ? (v as DemoAnswer) : undefined)
+/** The body names a demo answer (what the pretend bank should say). */
+const demoSent = (given: unknown) => plain(given) && given.demo !== undefined && given.demo !== null
 const asRequest = (r: SavedRequest) => r as unknown as AssistedRequest
 const amountOf = (c: CaseFile) => c.action?.amount ?? c.txn?.amount ?? 0
 
@@ -301,6 +306,8 @@ export async function handleCases(deps: CaseDeps, access: Access, req: IncomingM
       if (!notStarted(r)) return json(res, 409, { ...looked, ...(r.caseFile ? { caseFile: r.caseFile } : {}) })
       const fresh = { ...r, caseFile: undefined }
       if (!canInvestigate(fresh)) return json(res, 409, { error: 'Assisa can’t look into this one' })
+      // With real staff accounts the bank answers, never a screen: a demo answer is refused, not ignored.
+      if (deps.accounts && demoSent(given)) return json(res, 400, { error: NO_DEMO_ANSWERS })
       const demo = demoOf(plain(given) ? given.demo : undefined)
       const release = await (deps.locks ?? localLocks).take(busyKey(id), BUSY_SECONDS)
       if (!release) return json(res, 409, looked)
@@ -364,6 +371,7 @@ export async function handleCases(deps: CaseDeps, access: Access, req: IncomingM
 
     // ── Approve or decline, from the console ──
     const given = await readJson(req)
+    if (deps.accounts && demoSent(given)) return json(res, 400, { error: NO_DEMO_ANSWERS })
     const demo = demoOf(plain(given) ? given.demo : undefined)
     return json(res, 200, await decide(deps, r, act as 'approve' | 'decline', decider, 'console', { demo }))
   } catch (e) {

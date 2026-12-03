@@ -57,7 +57,7 @@ In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026
 | `STAFF_ACCOUNTS` | the line `npm run staff:add` prints | Optional: turns on staff sign-in (work email and password) for a pilot. Then the next two are needed too. See the staff app's README, "Staff sign-in". |
 | `ALLOWED_STAFF_DOMAINS` | the bank's email domains, e.g. `examplebank.com` | Only these may sign in. |
 | `STAFF_SESSION_SECRET` | 32+ random characters (`openssl rand -base64 48`) | Signs the session cookie. Keep it private; changing it signs everyone out (see the README for rotating it). |
-| `STATS_KEY` | any long random text | Opens the demo dashboard (who used it, and their feedback) at `/api/demo/stats?key=…`. Keep it private: anyone with it can read the feedback. |
+| `STATS_KEY` | any long random text | Opens the demo dashboard (who used it, and their feedback) at `/api/demo/stats`. Open the page and type the key in the box, or send it in the `X-Stats-Key` header. Keep it out of the address: `?key=…` still works for one more release, with a warning, and then stops. Keep it private: anyone with it can read the feedback. |
 | `VITE_SITE_URL` | the site's address from step 1, ending in `/` | For the demo's "Exit" and "Back to the site" links. |
 | `GEMINI_API_KEY` | optional | Only if you use the Gemini voice. It is given to "Try the demo" visitors only: signed-in staff and the branch kiosk never get it. |
 | `GEMINI_STAFF_VOICE` | leave out, or `on` | Optional. `on` lets signed-in staff and the branch kiosk use the Gemini voice too. Only once the bank has agreed to Google's data terms. |
@@ -84,7 +84,7 @@ In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026
 - Site: open the address; "Try the demo" should open the demo.
 - Demo: pick a situation, choose **Type**, and tap the name when Assisa asks.
 - Staff console: open the staff app's address. Without staff accounts it asks for the passcode, then shows the demo staff list; with them, it asks for a work email and password, and the header shows who is signed in.
-- Demo dashboard: open `https://<staff address>/api/demo/stats?key=<STATS_KEY>` in the browser. It shows how many people used the demo, how far their demos got, charts by day, what the feedback says, and everything people wrote (newest first, with filters), plus **Download feedback (CSV)** for Excel or Google Sheets. Feedback is kept for 12 months, then removed; nothing anyone said in the demo is kept. Each feedback is also emailed to `CONTACT_TO`. On your own machine, `http://localhost:<port>/api/demo/stats` shows that machine's tries, and `?live=1` the live site's.
+- Demo dashboard: open `https://<staff address>/api/demo/stats` in the browser and type the `STATS_KEY` in the box. It shows how many people used the demo, how far their demos got, charts by day, what the feedback says, and everything people wrote (newest first, with filters), plus **Download feedback (CSV)** for Excel or Google Sheets. Feedback is kept for 12 months, then removed; nothing anyone said in the demo is kept. Each feedback is also emailed to `CONTACT_TO`. On your own machine, `http://localhost:<port>/api/demo/stats` shows that machine's tries, and `?live=1` the live site's.
 - Settings: `https://<staff address>/api/voice/status` shows `"limits": "shared"` once Upstash is connected, and `"contact": { "configured": true }` once the email settings are in.
 - Contact form: send one from the site's Contact page; the email arrives at `CONTACT_TO`.
 

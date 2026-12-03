@@ -27,9 +27,15 @@
 // saved before there was a period (counted from its last history line; gone at once if that has
 // passed already). In memory the same times are kept and acted on.
 //
+// The conversation is never kept (conversation.ts). A request saved before that rule is cleaned the
+// first time it is read: its chat, narrative and what was heard are taken out and it is written back
+// WITHOUT changing when it expires (in Upstash, CLEAN_IF keeps the key's own remaining time; in
+// memory the time is kept apart from the request). Reading never extends the retention period.
+//
 // Unlike the demo's counters, a request is never quietly kept in memory when Upstash can't be
 // reached: the API answers 503, so the console knows it isn't saved and keeps it on screen to retry.
 
+import { withoutConversation } from './conversation.ts'
 import { upstashFromEnv } from './counters.ts'
 import { seedRequests } from '../src/data/seed.ts'
 
@@ -170,6 +176,15 @@ redis.call('PEXPIREAT', KEYS[1], ARGV[7])
 redis.call('PEXPIREAT', KEYS[2], ARGV[7])
 redis.call('PEXPIREAT', KEYS[4], ARGV[7])
 return 1`
+/** A request cleaned of its conversation, written back with the time it had left (a read never extends
+ *  it). KEYS: the request. ARGV: the request exactly as it was read, the cleaned request. 1: written;
+ *  0: it had changed since it was read (nothing is written; the next read cleans it). */
+export const CLEAN_IF = `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+local left = redis.call('PTTL', KEYS[1])
+redis.call('SET', KEYS[1], ARGV[2])
+if left > 0 then redis.call('PEXPIRE', KEYS[1], left) end
+return 1`
 /** ARGV: the revision it was made from, its id, the history entry, when the history goes (ms). */
 export const REMOVE_IF = `
 local rev = redis.call('GET', KEYS[2])
@@ -213,6 +228,12 @@ export function memoryRequestStore(examples: SavedRequest[] = [], options: Store
     return gone
   }
   const copy = <T>(v: T): T => structuredClone(v)
+  /** What is read: without a conversation, and kept that way (its time to go is in `until`, not touched). */
+  const cleaned = (r: SavedRequest) => {
+    const next = withoutConversation(r)
+    if (next !== r) requests.set(r.id, next)
+    return next
+  }
   return {
     kind: 'memory',
     retentionDays,
@@ -228,12 +249,12 @@ export function memoryRequestStore(examples: SavedRequest[] = [], options: Store
       const page = rest.slice(0, limit)
       const last = page.at(-1)?.createdAt
       const next = rest.length > page.length && last !== undefined ? markAfter(mark, last, page.filter((r) => r.createdAt === last).length) : undefined
-      return { requests: page.map(copy), ...(next ? { next } : {}) }
+      return { requests: page.map((r) => copy(cleaned(r))), ...(next ? { next } : {}) }
     },
     async get(id) {
       expire()
       const r = requests.get(id)
-      return r && copy(r)
+      return r && copy(cleaned(r))
     },
     // One step each (nothing is awaited between the check and the write).
     async put(request, entry, expect) {
@@ -298,6 +319,15 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
       return undefined
     }
   }
+  /** What is read, without a conversation. A request saved before that rule is written back cleaned,
+   *  with the time it had left (CLEAN_IF); if that can't be done now it is only returned cleaned, and
+   *  cleaned again by the next read. */
+  const cleaned = (raw: unknown): { request?: SavedRequest; fix?: string[] } => {
+    const request = parse<SavedRequest>(raw)
+    if (!request) return {}
+    const next = withoutConversation(request)
+    return next === request ? { request } : { request: next, fix: ['EVAL', CLEAN_IF, '1', requestKey(request.id), String(raw), JSON.stringify(next)] }
+  }
   /** A sorted set's answer WITHSCORES, as pairs. */
   const pairs = (found: unknown) => {
     const flat = Array.isArray(found) ? found : []
@@ -347,10 +377,14 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
           break
         }
         const [saved] = await call([['MGET', ...page.map((r) => requestKey(r.id))]])
+        const fixes: string[][] = []
         for (const row of Array.isArray(saved) ? saved : []) {
-          const r = parse<SavedRequest>(row)
-          if (r && typeof r.id === 'string' && (branch === undefined || r.branch === branch)) requests.push(r)
+          const { request: r, fix } = cleaned(row)
+          if (!r || typeof r.id !== 'string' || (branch !== undefined && r.branch !== branch)) continue
+          requests.push(r)
+          if (fix) fixes.push(fix)
         }
+        if (fixes.length) await call(fixes).catch(() => undefined)
         const last = page[page.length - 1].at
         next = markAfter(mark, last, page.filter((r) => r.at === last).length)
         mark = readMark(next)
@@ -363,7 +397,9 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
     },
     async get(id) {
       const [row] = await call([['GET', requestKey(id)]])
-      return parse<SavedRequest>(row)
+      const { request, fix } = cleaned(row)
+      if (fix) await call([fix]).catch(() => undefined)
+      return request
     },
     async put(request, entry, expect) {
       if (expect !== undefined) {

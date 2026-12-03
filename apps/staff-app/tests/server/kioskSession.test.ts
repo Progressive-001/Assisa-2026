@@ -5,6 +5,9 @@
 // accounts, passwords, secrets and customer details here are made up.
 import { createServer, type Server } from 'node:http'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { createPretendBank } from '../../src/features/bank/pretendBank.ts'
+import { storyOf } from '../../src/features/resolve/investigate.ts'
+import type { CaseDeps } from '../../server/cases.ts'
 import { apiHandler, keysFromEnv } from '../../server/voiceProxy.ts'
 import { memoryRequestStore, type SavedRequest } from '../../server/requestStore.ts'
 import { memoryFormStore, type FormRecord } from '../../server/formStore.ts'
@@ -15,6 +18,9 @@ import { staffAuthFromEnv } from '../../server/staffAuth.ts'
 import { kioskKeyOf, newSession, readSession, signSession, touched } from '../../server/staffSession.ts'
 import { KIOSK_ONLY, KIOSK_OPEN_MS, mayOpen, openToKiosk } from '../../server/requests.ts'
 import type { CaseFile } from '../../src/types.ts'
+
+/** With real staff accounts a screen's "demo" answer is refused (server/cases.ts): the bank answers. This one says "failed". */
+const failedBank: NonNullable<CaseDeps['bank']> = (r) => createPretendBank({ story: storyOf(r), demo: 'failed' })
 
 const SECRET = 'test-only-secret-not-real-0123456789abcdef'
 const PASSWORD = 'synthetic-pass-kiosk-1'
@@ -115,7 +121,7 @@ describe('the kiosk’s session', () => {
       },
       () => {},
     )
-    const handle = apiHandler({ ...keysFromEnv({ VOICE_MOCK: '1' }), requestStore: store, formStore, dutyStore: memoryDutyStore(), linkSecret: 'test-only-link-secret-not-real-0123456789', usedLinks: memoryUsedLinks(), approvalLimit: 1_000_000, staff })
+    const handle = apiHandler({ ...keysFromEnv({ VOICE_MOCK: '1' }), bank: failedBank, requestStore: store, formStore, dutyStore: memoryDutyStore(), linkSecret: 'test-only-link-secret-not-real-0123456789', usedLinks: memoryUsedLinks(), approvalLimit: 1_000_000, staff })
     server = createServer((req, res) => handle(req, res, () => {
       res.statusCode = 404
       res.end()
@@ -189,9 +195,9 @@ describe('the kiosk’s session', () => {
     it('reads, saves and discards that form', async () => {
       const { r } = await started(kiosk, { phase: 'story', confirmedVersion: null })
       expect((await as(kiosk, `/api/requests/${r.id}`)).status).toBe(200)
-      const saved = await send(kiosk, 'PATCH', `/api/requests/${r.id}`, { change: { narrative: 'It was a transfer.' } })
+      const saved = await send(kiosk, 'PATCH', `/api/requests/${r.id}`, { change: { reason: 'It was a transfer.' } })
       expect(saved.status).toBe(200)
-      expect(((await saved.json()) as { request: Saved }).request.narrative).toBe('It was a transfer.')
+      expect(((await saved.json()) as { request: Saved }).request.reason).toBe('It was a transfer.')
       expect((await store.history(r.id)).at(-1)).toMatchObject({ action: 'changed', kiosk: true })
       // The customer walked away: the half-filled form is removed.
       expect((await send(kiosk, 'DELETE', `/api/requests/${r.id}`)).status).toBe(200)
@@ -200,7 +206,7 @@ describe('the kiosk’s session', () => {
 
     it('has Assisa look into it, and reads that one case (to tell the customer what was decided)', async () => {
       const { r } = await started()
-      const looked = await send(kiosk, 'POST', '/api/cases/investigate', { request: { id: r.id }, demo: 'failed' })
+      const looked = await send(kiosk, 'POST', '/api/cases/investigate', { request: { id: r.id } })
       expect(looked.status).toBe(200)
       const now = (await (await as(kiosk, `/api/cases/${r.id}`)).json()) as { caseFile: CaseFile }
       expect(now.caseFile.state).toBe('approval')
@@ -258,7 +264,7 @@ describe('the kiosk’s session', () => {
 
     it('never approves or declines, and never makes or uses a one-tap link (not even for its own form)', async () => {
       const { r } = await started()
-      expect((await send(kiosk, 'POST', '/api/cases/investigate', { request: { id: r.id }, demo: 'failed' })).status).toBe(200)
+      expect((await send(kiosk, 'POST', '/api/cases/investigate', { request: { id: r.id } })).status).toBe(200)
       for (const act of ['approve', 'decline', 'link']) {
         const res = await send(kiosk, 'POST', `/api/cases/${r.id}/${act}`, { channel: 'console' })
         expect(res.status).toBe(403)

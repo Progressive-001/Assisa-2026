@@ -9,6 +9,7 @@
 // is connected (a lock kept in one copy's memory doesn't stop another copy). In memory otherwise.
 
 import { randomBytes } from 'node:crypto'
+import { withoutConversation } from './conversation.ts'
 import { upstashFromEnv } from './counters.ts'
 import { revOf, type AuditEntry, type RequestStore, type SavedRequest } from './requestStore.ts'
 
@@ -43,7 +44,8 @@ export async function update<R>(store: RequestStore, id: string, step: (latest: 
       continue
     }
     const rev = revOf(latest) + 1
-    const saved: SavedRequest = { ...next.write, rev }
+    // Whatever is written, the conversation is never kept (conversation.ts).
+    const saved: SavedRequest = { ...withoutConversation(next.write), rev }
     if (await store.put(saved, { ...next.entry, rev }, latest ? revOf(latest) : 'new')) return next.done(saved)
   }
   throw new Contended()

@@ -19,7 +19,8 @@
 //                                    server writes its result, its reference, who and when
 //   GET    /api/requests/:id/audit  → { entries }  who did what, when (field names, never values)
 //   GET    /api/requests/:id/export → a JSON document: everything held on the request (the request
-//                                    itself and its history), for a customer who asks for their data
+//                                    itself and its history), for a customer who asks for their data.
+//                                    There is no conversation in it: none is kept (conversation.ts)
 //   POST   /api/requests/:id/erase  → { ok }   the request is deleted, with every detail of the
 //                                    customer in it (a customer asked for their data to be deleted)
 //
@@ -58,6 +59,10 @@
 // who did it and when, and nothing of what was copied or deleted. After a deletion the request is
 // gone from storage; its history stays one retention period more, as the record that it was done.
 //
+// The conversation is never kept (conversation.ts): whatever a screen sends, `chat` is saved as [],
+// `narrative` as '', an answer's `heard` is dropped, and an audit line keeps who, what and when, not
+// its detail. The request's shape stays valid, so old and new screens both work.
+//
 // Nothing is kept for ever: a request and its history go REQUEST_RETENTION_DAYS after the last thing
 // recorded in its history (requestStore.ts). The history holds who did what and the NAMES of what
 // changed, never a customer's details, and goes with the request.
@@ -73,6 +78,7 @@ import { auditKey } from '../src/features/request/mergeAudit.ts'
 import type { AuditEvent } from '../src/types.ts'
 import { stampOf } from '../src/features/request/stamp.ts'
 import { json, readBody } from './http.ts'
+import { CONVERSATION_PARTS, ID_CHECK_ACTION, SERVER_ACTIONS, withoutConversation } from './conversation.ts'
 import { isMark, type AuditEntry, type RequestStore, type SavedRequest } from './requestStore.ts'
 import { update, type Step } from './requestWrites.ts'
 
@@ -347,10 +353,8 @@ const statusWords = (s: string) => STATUS_WORDS[s] ?? s
 /** Who wrote a line when it isn't a person: the conversation's own narration. Any other name a
  *  screen sends is replaced by the signed-in person's. */
 const NARRATORS = new Set(['Customer', 'Assisa', 'Assisa assistant', 'System', 'Kiosk', 'Bank identity check (mock)', 'Bank system', 'Complaints system (pretend bank)'])
-/** What the audit line of a recorded ID check says. */
-export const ID_CHECK_ACTION = 'Recorded the ID check'
-/** Lines only the server writes (cases.ts, and the ID check here): never taken from a screen. */
-const SERVER_ACTIONS = new Set(['Approved the refund', 'Chose to handle it', ID_CHECK_ACTION])
+/** What the audit line of a recorded ID check says (conversation.ts). */
+export { ID_CHECK_ACTION }
 
 /** Who is saving: the signed-in person, or the kiosk's tablet. */
 export type Writer = { name: string; kiosk?: boolean }
@@ -366,7 +370,8 @@ export function addAuditLines(stored: readonly AuditEvent[], sent: readonly Audi
     const key = auditKey(line)
     if (seen.has(key) || SERVER_ACTIONS.has(line.action)) continue
     seen.add(key)
-    added.push({ at: line.at, actor: NARRATORS.has(line.actor) ? line.actor : by, action: line.action, ...(line.detail !== undefined ? { detail: line.detail } : {}), by, saved: now })
+    // A line from a screen never keeps its detail: that is where values and free text went (conversation.ts).
+    added.push({ at: line.at, actor: NARRATORS.has(line.actor) ? line.actor : by, action: line.action, by, saved: now })
   }
   if (!added.length) return stored as AuditEvent[]
   return [...stored, ...added].map((line, i) => ({ line, i })).sort((a, b) => a.line.at - b.line.at || a.i - b.i).map((x) => x.line)
@@ -448,11 +453,12 @@ const DAY_MS = 24 * 60 * 60_000
  *  form's details, the conversation, the checks, Assisa's case, its audit trail) and its history. */
 export function exportOf(request: SavedRequest, history: readonly AuditEntry[], by: { name: string }, at: number, retentionDays: number) {
   return {
-    about: `Everything Assisa holds on request ${request.id}`,
+    about: `Everything Assisa holds on request ${request.id}. The conversation is not kept, so it is not here`,
     exported: { at: new Date(at).toISOString(), by: by.name },
     kept: { days: retentionDays, until: new Date(at + retentionDays * DAY_MS).toISOString(), note: 'Deleted this many days after the last thing recorded in its history' },
     times: 'Times inside "request" and "history" are milliseconds since 1 January 1970, UTC',
-    request,
+    // Never a conversation: the server does not keep one (conversation.ts).
+    request: withoutConversation(request),
     history,
   }
 }
@@ -643,9 +649,10 @@ export async function handleRequests(store: RequestStore, access: Access, req: I
         if (latest.example) return answer(400, { error: 'Example requests can’t be changed' })
         // A part that changed on another screen since this one last had it: nothing is saved, and the
         // screen gets the request as it is now, to merge with and send again.
-        const stale = Object.keys(change).filter((key) => !SERVER_ONLY.has(key) && !MERGED.has(key) && typeof was[key] === 'string' && was[key] !== stampOf(latest[key]))
+        const stale = Object.keys(change).filter((key) => !SERVER_ONLY.has(key) && !MERGED.has(key) && !CONVERSATION_PARTS.has(key) && typeof was[key] === 'string' && was[key] !== stampOf(latest[key]))
         if (stale.length) return answer(409, { error: CHANGED_ELSEWHERE, stale: true, fields: stale, request: latest })
-        const next = applyChange(latest, change, writer)
+        // Never the conversation: taken out before looking at what changed, so it is never a "change".
+        const next = withoutConversation(applyChange(latest, change, writer))
         const fields = changedFields(latest, next)
         const status = next.status !== latest.status ? { from: latest.status, to: next.status } : undefined
         // A status only moves forward: nothing goes back to a draft, or on from "submitted".
