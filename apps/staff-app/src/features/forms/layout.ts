@@ -745,7 +745,7 @@ function reach(label: Box, spot: Box, ratio: number, far = false): { d: number; 
 }
 
 /** A currency mark printed between leader dots and their box. */
-const MARK = /^[N₦$]$/
+const MARK = /^=?[N₦$]=?$/
 
 /** The spots a label's answer may go in. A frame that holds other boxes (a panel round a section) is
  *  no place to write. A line of leader dots with a box at its end ("Salary ……… N [   ]") is the way
@@ -795,6 +795,7 @@ const TICKED = new Set(['choice', 'multi_choice', 'yes_no'])
 export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }[]): void {
   const taken = new Set<Spot>()
   const labelsUsed = new Set<string>()
+  const users = new Map<string, number>()
   // Each box put in a place found on its page; any other is never left at the reading's guess.
   const anchored = new Set<Found>()
   type Pair = { f: Found; spot: Spot; score: number; label?: Box }
@@ -826,7 +827,7 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
       const inOrder = (a: Hit, b: Hit) => Math.floor(centre(a.box).x * 2) - Math.floor(centre(b.box).x * 2) || a.box.y - b.box.y
       // A label printed once for several boxes in a row ("Salary …… 2022 | 2023 | 2024"): each box
       // shares it, and takes the next place along the row.
-      const sharing = twins.length > hits.length
+      const sharing = hits.length > 0 && twins.length > hits.length
       const shared = sharing ? hits.sort((a, b) => near(a) - near(b))[0] : undefined
       const hit = twins.length > 1 && free.length >= twins.length - twins.indexOf(f) ? free.sort(inOrder)[0] : free.sort((a, b) => near(a) - near(b))[0] ?? shared
       const row = hit !== undefined && hit === shared
@@ -834,7 +835,10 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
       // the label's own row, up to the next printed label: never one under it or further off.
       const reuse = row && free.length === 0
       const stop = hit && reuse ? Math.min(1, ...layout.words.filter((w) => w.box.x >= hit.box.x + hit.box.w - 0.002 && Math.abs(w.box.y + w.box.h / 2 - (hit.box.y + hit.box.h / 2)) < hit.box.h && !MARK.test(w.text.trim())).map((w) => w.box.x)) : 1
+      // Which box this is among those using the same printed label (the first uses it first).
+      const nth = hit ? (users.get(`${p}:${hit.at}`) ?? 0) : 0
       if (hit) {
+        users.set(`${p}:${hit.at}`, nth + 1)
         labelsUsed.add(`${p}:${hit.at}`)
         labelOf.set(f, hit.box)
       }
@@ -861,6 +865,11 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
       // A box after the label on its own line is the label's. One just below it belongs to the row
       // under it, and one just before it to the label on its left.
       // (A "before" box only loses to one that directly adjoins the label: "(ACCOUNT NAME) of ……" does not.)
+      // A box sharing the label takes the place along the row that is its turn (the kth for the kth), or none.
+      if (reuse) {
+        const turn = reached.filter((r) => r.how === 'row').sort((a, b) => a.spot.box.x - b.spot.box.x)[nth]
+        reached.splice(0, reached.length, ...(turn ? [turn] : []))
+      }
       const onLine = reached.some((r) => r.how === 'row' && r.d <= 0.3)
       const next = reached.some((r) => r.how === 'row' && r.d <= 0.3 && r.adjoins)
       for (const r of reached) pairs.push({ f, spot: r.spot, score: r.d + r.tie + ((onLine && r.how === 'below') || (next && r.how === 'before') ? 0.1 : 0), label: hit?.box })
@@ -960,7 +969,8 @@ function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken:
       const row = (s: Spot, b: Box) => s.kind === 'comb' && !taken.has(s) && Math.abs(s.box.y - b.y) < b.h * 0.4
       let last = spot.box
       while (cells.length < 8) {
-        const next = spots.find((s) => row(s, last) && s.box.x > last.x + last.w && s.box.x - (last.x + last.w) < 0.07)
+        // (The nearest group each time, so the cells stay in reading order.)
+        const next = spots.filter((s) => row(s, last) && s.box.x > last.x + last.w && s.box.x - (last.x + last.w) < 0.07).sort((a, b) => a.box.x - b.box.x)[0]
         if (!next) break
         taken.add(next)
         cells = cells.concat(next.cells ?? [])
@@ -969,7 +979,7 @@ function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken:
       }
       let first = spot.box
       while (cells.length < 8) {
-        const before = spots.find((s) => row(s, first) && s.box.x + s.box.w < first.x && first.x - (s.box.x + s.box.w) < 0.07 && cells.length + (s.cells?.length ?? 0) <= 8)
+        const before = spots.filter((s) => row(s, first) && s.box.x + s.box.w < first.x && first.x - (s.box.x + s.box.w) < 0.07 && cells.length + (s.cells?.length ?? 0) <= 8).sort((a, b) => b.box.x - a.box.x)[0]
         if (!before) break
         taken.add(before)
         cells = (before.cells ?? []).concat(cells)
@@ -980,7 +990,8 @@ function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken:
     // An address, a long answer or a name runs over the rows of cells straight under this one too
     // (lined up with it at the start, or at the end when this one starts further right, after its
     // label), but not a row with a label of its own (Address / City / State, one row each).
-    if (f.kind === 'address' || f.kind === 'longtext' || f.kind === 'name') {
+    // (A name only where the page has words to show the row below has no label of its own.)
+    if (f.kind === 'address' || f.kind === 'longtext' || (f.kind === 'name' && printed.length > 0)) {
       let last = spot.box
       const labelled = (s: Spot) => printed.some((w) => w.box.x + w.box.w <= s.box.x + 0.005 && w.box.x > s.box.x - 0.45 && Math.abs(w.box.y + w.box.h / 2 - (s.box.y + s.box.h / 2)) < s.box.h * 0.6)
       for (let n = 0; n < 3; n++) {

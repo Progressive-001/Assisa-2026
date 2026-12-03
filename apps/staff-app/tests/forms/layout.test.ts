@@ -369,6 +369,37 @@ describe('each box in the place its label says', () => {
     expect(list.map((f) => f.box?.x)).toEqual([0.46, 0.62, 0.75])
   })
 
+  it('a date in groups, its label not found: the guess still picks the first group, and the cells go left to right', () => {
+    const layout: Layout = { words: [word('Branch', box(0.1, 0.1, 0.05, 0.01))], spots: [spot('comb', box(0.2, 0.3, 0.08, 0.013), 4), spot('comb', box(0.1, 0.3, 0.04, 0.013), 2), spot('comb', box(0.15, 0.3, 0.04, 0.013), 2)] }
+    const [date] = on(layout, [found('Form date', 'date', { box: box(0.095, 0.295, 0.19, 0.025) })])
+    expect(date.cells).toHaveLength(8)
+    expect(date.box!.x).toBe(0.1)
+    expect(date.cells!.map((c) => c.x)).toEqual([...date.cells!.map((c) => c.x)].sort((a, b) => a - b))
+  })
+
+  it('on a page with no words nothing proves the next row has no label: a name takes only its own row', () => {
+    const rows = [0.3, 0.3135, 0.327].map((y) => spot('comb', box(0.25, y, 0.6, 0.012), 20))
+    const [first] = on({ words: [], spots: rows }, [found('First name', 'name', { box: box(0.25, 0.3, 0.6, 0.012) })])
+    expect(first.cells).toHaveLength(20)
+    expect(first.box!.y).toBe(0.3)
+  })
+
+  it('boxes sharing a label along a row: the kth takes the kth place on the row, or none', () => {
+    const layout: Layout = {
+      words: [word('Pension', box(0.1, 0.3, 0.05, 0.01)), word('2023', box(0.62, 0.26, 0.04, 0.01))],
+      spots: [spot('line', box(0.46, 0.29, 0.14, 0.02)), spot('line', box(0.62, 0.29, 0.12, 0.02)), spot('line', box(0.75, 0.29, 0.12, 0.02))],
+    }
+    // Another box already has the middle place (the heading over it is its label).
+    const list = on(layout, [found('Heading', 'text', { printed_text: '2023' }), ...[2022, 2023, 2024].map((y) => found(`Pension ${y}`, 'money', { printed_text: 'Pension' }))])
+    expect(list.map((f) => f.box?.x)).toEqual([0.62, 0.46, undefined, 0.75])
+  })
+
+  it('a currency mark with equals signs (=N=) between dots and their box does not stop them', () => {
+    const layout: Layout = { words: [word('Total', box(0.05, 0.3, 0.05, 0.01)), word('=N=', box(0.57, 0.3, 0.03, 0.01))], spots: [{ kind: 'line', dots: true, box: box(0.12, 0.294, 0.44, 0.016) }, spot('line', box(0.6, 0.294, 0.2, 0.016))] }
+    const [total] = on(layout, [found('Total', 'money')])
+    expect(total.box!.x).toBe(0.6)
+  })
+
   it('a photo has no words: the guess moves onto the place it overlaps', () => {
     const line = spot('line', box(0.2, 0.3, 0.4, 0.02))
     const [occupation] = on({ words: [], spots: [line, spot('line', box(0.2, 0.5, 0.4, 0.02))] }, [found('Occupation', 'text', { box: box(0.25, 0.295, 0.3, 0.03) })])
