@@ -10,7 +10,8 @@
 // uses them to put each answer exactly in its spot (layout.ts).
 import type { Prepared } from './formsApi'
 import type { Box } from '../../types'
-import { findBlocks, findSpots, leaderSpots, type Layout, type Word } from './layout'
+import { findBlocks, findSpots, leaderSpots, type Layout, type Rule, type Word } from './layout'
+import { rulesFrom, shapesFrom, tidyWords } from './drawn'
 
 /** The files together (the server allows a little more). */
 export const MAX_BYTES = 3_100_000
@@ -217,10 +218,10 @@ const pixelsOf = (canvas: HTMLCanvasElement) => canvas.getContext('2d')!.getImag
 const spotsOf = (canvas: HTMLCanvasElement) => findSpots(pixelsOf(canvas))
 
 /** Where each printed word of a PDF page is, as fractions of the page. */
-async function wordsOf(page: import('pdfjs-dist').PDFPageProxy, viewport: import('pdfjs-dist').PageViewport): Promise<{ words: Word[]; runs: Box[] }> {
+async function wordsOf(page: import('pdfjs-dist').PDFPageProxy, viewport: import('pdfjs-dist').PageViewport): Promise<{ words: Word[]; runs: (Box & { dots: boolean })[] }> {
   const content = await page.getTextContent()
   const out: Word[] = []
-  const runs: Box[] = []
+  const runs: (Box & { dots: boolean })[] = []
   // How far along an item's text a piece starts, by the width of its letters (a dot is far narrower
   // than a capital), not by counting them.
   const ruler = document.createElement('canvas').getContext('2d')!
@@ -244,7 +245,7 @@ async function wordsOf(page: import('pdfjs-dist').PDFPageProxy, viewport: import
       if (m[0].replace(/\s/g, '').replace(/…/g, '...').length < 2) continue
       const from = at(m.index)
       const to = at(m.index + m[0].length)
-      runs.push({ x: x + w * from, y, w: w * (to - from), h })
+      runs.push({ x: x + w * from, y, w: w * (to - from), h, dots: /[.…]/.test(m[0]) })
     }
     // Dots printed as a line to write on ("DATE: …………") aren't words: each run of words keeps its
     // own part of the width, so the label ends where its words end.
@@ -257,6 +258,18 @@ async function wordsOf(page: import('pdfjs-dist').PDFPageProxy, viewport: import
     }
   }
   return { words: out.slice(0, 900), runs }
+}
+
+/** The lines and boxes a PDF page draws, from its drawing commands (drawn.ts). Needs the page open, so it is
+ *  read while the file is; a page that won't be read has none, and the layout goes without. */
+async function rulesOf(page: import('pdfjs-dist').PDFPageProxy, pdfjs: PdfJs): Promise<Rule[]> {
+  try {
+    const view = page.getViewport({ scale: 1 })
+    const shapes = shapesFrom(await page.getOperatorList({ annotationMode: 0 }), pdfjs.OPS as unknown as Record<string, number>, (x, y) => view.convertToViewportPoint(x, y) as number[])
+    return rulesFrom(shapes, { w: view.width, h: view.height })
+  } catch {
+    return []
+  }
 }
 
 /** Each page of a PDF, drawn as an image (pdf.js is loaded when the upload box opens, or now). */
@@ -286,6 +299,8 @@ async function pdfPages(file: File, ocr: Ocr): Promise<Drawn[] | string> {
     const text = await wordsOf(page, viewport)
     const drawnWords = text.words.length < 5
     if (drawnWords) ocr.warm()
+    // A typed page's drawn rules are read now, while the file is open (a scan has none to read).
+    const rules = drawnWords ? [] : await rulesOf(page, pdfjs)
     const preview = previewOf(canvas)
     pages.push({
       page: { ...(await pageOf(canvas, `${file.name.replace(/\.pdf$/i, '')} page ${n}.jpg`)), preview },
@@ -293,7 +308,8 @@ async function pdfPages(file: File, ocr: Ocr): Promise<Drawn[] | string> {
       layout: async () => {
         const pixels = pixelsOf(canvas)
         const spots = leaderSpots(text.runs, findSpots(pixels), pixels)
-        return { spots, words: drawnWords ? await ocr.read(canvas) : text.words }
+        // A typed page's words: as printed, ones with no ink on the page (under a banner) left out.
+        return { spots, words: drawnWords ? await ocr.read(canvas) : tidyWords(text.words, pixels), ...(rules.length ? { rules } : {}) }
       },
     })
   }

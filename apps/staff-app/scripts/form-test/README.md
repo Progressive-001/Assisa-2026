@@ -16,7 +16,7 @@ Forms are named by their number (`01` to `13`). Leave the numbers out to run eve
 
 ## 1. prepare
 
-Makes exactly what the browser sends for each form: the page images (JPEG, at most 2000 tall) and, for each page, its layout (lines, boxes, letter cells and tick squares found in its pixels, and where each printed word is). It reuses the app's own `findSpots`, `leaderSpots` and `findBlocks` (`src/features/forms/layout.ts`). Drawing a PDF and finding its words are Node versions of `prepare.ts`, which needs a browser; they use pdf.js and its optional `@napi-rs/canvas`, both already installed. Scans with no text layer are read with Tesseract (`tesseract.js`, already a dependency); the first time it fetches its English data (about 4 MB) into `test-forms/.tesseract/`. `--no-ocr` skips that.
+Makes exactly what the browser sends for each form: the page images (JPEG, at most 2000 tall) and, for each page, its layout (lines, boxes, letter cells and tick squares found in its pixels, and where each printed word is). It reuses the app's own `findSpots`, `leaderSpots` and `findBlocks` (`src/features/forms/layout.ts`). Drawing a PDF and finding its words are Node versions of `prepare.ts`, which needs a browser; they use pdf.js and its optional `@napi-rs/canvas`, both already installed. A typed PDF's layout also carries `rules`: the lines and rectangles the file itself draws (read from its drawing commands, in `src/features/forms/drawn.ts`, the same code the browser uses; dashed pieces joined, a comb's many dividers made one strip, page-size fills left out) (a fillable field's own box is not drawn into them), and words with no ink on the drawn page left out (text hidden under a banner; words stay as printed, and a letter-spaced "CIT Y" is matched to "CITY" when the label is looked for). The manifest says how many (`rules`, `wordsDropped`, `rulesMs`). Scans with no text layer are read with Tesseract (`tesseract.js`, already a dependency); the first time it fetches its English data (about 4 MB) into `test-forms/.tesseract/`. `--no-ocr` skips that.
 
 It checks the limits (6 pages, 3.1 MB of files, 4.3 MB sent, 700 KB a page) and runs the server's own `uploadsFrom` check. A PDF with more than 6 pages gets its first 6 only (the browser would refuse it); `--all-pages` prepares them all. Out: `prepared/<form>/manifest.json`, `page-N.jpg`, `page-N.layout.json`.
 
@@ -70,6 +70,10 @@ Compares each form's newest saved reading (a practice one only with `--mock`) wi
 - `raw` (default): the boxes the reader drew
 - `placed`: the boxes after Assisa moved each onto the page's own lines and squares, as saved when the reading was made
 - `replaced`: re-place. Runs the saved `raw` reading through the app's **current** normalise and placement code (`normalise`, `layoutFrom`, `anchor`), in memory, with the freshly prepared layouts in `prepared/<form>/`, and scores that. Change the placement code, run `npm run forms:prepare` if the layout code changed, then `npm run forms:score -- --source replaced`: the effect is scored with no new paid reading. It keeps the real code's rules (a Word file or an oversize page gets no places; a box not found on its page gets none). `placed` shows what was saved; `replaced` shows what the code does now.
+
+**Seeing it.** `node scripts/form-test/draw.mjs [15 06 ...] [--file <reading.json>] [--out <folder>]` runs a form's saved reading through the current placement code (as `--source replaced` does) and draws every box, named, over its page, with the key's boxes as thin grey outlines. Out: `overlays/label-first/<form>/page-N.png` (or `--out`). Free.
+
+Typed PDFs (pages with drawn `rules` and words) are placed by label first (`src/features/forms/labelPlace.ts`); scans keep the older rule (`anchor` in `layout.ts`).
 
 Numbers from a draft key (`"checked": false`) are only as good as the key.
 

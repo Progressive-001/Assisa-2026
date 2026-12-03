@@ -63,7 +63,7 @@ export async function wordsOf(page, viewport) {
       if (m[0].replace(/\s/g, '').replace(/…/g, '...').length < 2) continue
       const from = at(m.index)
       const to = at(m.index + m[0].length)
-      runs.push({ x: x + w * from, y, w: w * (to - from), h })
+      runs.push({ x: x + w * from, y, w: w * (to - from), h, dots: /[.…]/.test(m[0]) })
     }
     for (const m of str.matchAll(/[^.…_]+|[.…_]{1,2}/g)) {
       const text = m[0].trim()

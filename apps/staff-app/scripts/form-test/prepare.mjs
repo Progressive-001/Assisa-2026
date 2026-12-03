@@ -13,6 +13,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chooseForms, ensure, loadApp, options, PREPARED, SOURCES } from './app.mjs'
 import { keptPage, drawPage, openPdf, pixelsOf, wordsOf } from './pdf.mjs'
+import { drawnShapes } from './shapes.mjs'
 
 const { flags, rest } = options(process.argv.slice(2))
 // The browser's own limits (src/features/forms/prepare.ts): the files together, the request, a page, the pages.
@@ -22,6 +23,7 @@ const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
 const app = await loadApp()
 const { findSpots, leaderSpots, findBlocks } = await app.load('/src/features/forms/layout.ts')
 const { uploadsFrom, MAX_FILES, MAX_UPLOAD } = await app.load('/server/formReader.ts')
+const drawn = await app.load('/src/features/forms/drawn.ts')
 
 let ocr
 const getOcr = async () => {
@@ -54,10 +56,14 @@ for (const form of chooseForms(rest)) {
       const wordsFrom = new Set()
       for (let n = 1; n <= count; n++) {
         const page = await doc.getPage(n)
-        const { canvas, viewport } = await drawPage(page)
+        const { canvas, viewport, base } = await drawPage(page)
         const text = await wordsOf(page, viewport)
+        const pixels = pixelsOf(canvas)
         // The PDF's own words; with (almost) none, its words are drawn: read them off the picture.
         let words = text.words
+        let rules = []
+        let dropped = 0
+        const timing = Date.now()
         if (text.words.length < 5) {
           if (flags['no-ocr']) {
             words = []
@@ -66,8 +72,14 @@ for (const form of chooseForms(rest)) {
             words = await (await getOcr()).read(canvas)
             wordsFrom.add('ocr')
           }
-        } else wordsFrom.add('text layer')
-        const pixels = pixelsOf(canvas)
+        } else {
+          wordsFrom.add('text layer')
+          // The same two steps the browser takes (prepare.ts): the drawn rules, and the words tidied.
+          rules = drawn.rulesFrom(await drawnShapes(page, page.getViewport({ scale: 1 }), drawn), { w: base.width, h: base.height })
+          words = drawn.tidyWords(text.words, pixels)
+          dropped = text.words.length - words.length
+        }
+        const drawnMs = Date.now() - timing
         const spots = leaderSpots(text.runs, findSpots(pixels), pixels)
         const kept = keptPage(canvas, BROWSER.maxPageBytes)
         if (!kept) {
@@ -76,8 +88,8 @@ for (const form of chooseForms(rest)) {
         }
         const image = `page-${n}.jpg`
         writeFileSync(join(out, image), kept.data)
-        writeFileSync(join(out, `page-${n}.layout.json`), JSON.stringify({ spots, words }))
-        manifest.files.push({ name: `${form} page ${n}.jpg`, type: 'image/jpeg', file: image, bytes: kept.data.length, w: kept.w, h: kept.h, layout: `page-${n}.layout.json`, spots: spots.length, words: words.length })
+        writeFileSync(join(out, `page-${n}.layout.json`), JSON.stringify({ spots, words, ...(rules.length ? { rules } : {}) }))
+        manifest.files.push({ name: `${form} page ${n}.jpg`, type: 'image/jpeg', file: image, bytes: kept.data.length, w: kept.w, h: kept.h, layout: `page-${n}.layout.json`, spots: spots.length, words: words.length, rules: rules.length, wordsDropped: dropped, rulesMs: drawnMs })
         if (kept.data.length > BROWSER.maxPageBytes * 0.95) manifest.notes.push(`page ${n} is ${kb(kept.data.length)}, close to the ${kb(BROWSER.maxPageBytes)} page limit`)
       }
       manifest.words = [...wordsFrom].join(', ')

@@ -15,16 +15,20 @@ import type { Box } from '../../types.ts'
 
 export type SpotKind = 'line' | 'box' | 'comb' | 'tick'
 /** A place on the page made to be written in. A comb's cells are its letter cells, row by row. */
-export type Spot = { kind: SpotKind; box: Box; cells?: Box[] }
+export type Spot = { kind: SpotKind; box: Box; cells?: Box[]; /** A line made of dots typed on the form ("Salary ………"): the way to a box at its end, not a place of its own. */ dots?: boolean }
 /** A printed word (or a run of words), where it is on the page. */
 export type Word = { text: string; box: Box }
-export type Layout = { spots: Spot[]; words: Word[] }
+/** A line or box the PDF itself draws (read from its drawing commands, not its pixels): a horizontal rule
+ *  ('h', a thin box), a vertical rule ('v') or a rectangle. Dashed pieces are one rule. */
+export type Rule = { kind: 'h' | 'v' | 'rect'; box: Box }
+export type Layout = { spots: Spot[]; words: Word[]; /** Drawn rules and rectangles: only a typed PDF has them. */ rules?: Rule[] }
 
 /** A page's pixels, as a canvas gives them (RGBA). */
 export type Pixels = { data: Uint8ClampedArray; width: number; height: number }
 
 const MAX_SPOTS = 500
 const MAX_WORDS = 900
+const MAX_RULES = 460
 const MAX_CELLS = 80
 
 const r4 = (n: number) => Math.round(n * 10000) / 10000
@@ -34,11 +38,21 @@ const r4 = (n: number) => Math.round(n * 10000) / 10000
 /** A run of dots or underscores typed as a line to write on ("DATE: …………", "………(ACCOUNT NAME)"),
  *  as a PDF's own text gives it. In the picture these are too faint and too spaced out to be found
  *  as a line, but the text says exactly where each one is. Several pieces on one row are one line. */
-export function leaderSpots(runs: Box[], spots: Spot[], img?: Pixels): Spot[] {
-  const sorted = [...runs].filter((b) => b.w > 0 && b.h > 0).sort((a, b) => a.y + a.h - (b.y + b.h) || a.x - b.x)
-  const merged: Box[] = []
-  for (const b of sorted) {
-    const last = merged.find((m) => Math.abs(m.y + m.h - (b.y + b.h)) < Math.min(m.h, b.h) * 0.5 && b.x - (m.x + m.w) < Math.max(m.h, b.h) * 2 && b.x + b.w > m.x)
+export function leaderSpots(runs: (Box & { dots?: boolean })[], spots: Spot[], img?: Pixels): Spot[] {
+  const all = [...runs].filter((b) => b.w > 0 && b.h > 0).sort((a, b) => a.y + a.h - (b.y + b.h) || a.x - b.x)
+  // A run that is a line of the picture (the box beside the dots, drawn as underscores) is that line,
+  // not more of the dots before it: the dots stop where it starts, and are not joined to it.
+  const sameRow = (a: Box, b: Box) => Math.abs(a.y + a.h - (b.y + b.h)) < Math.min(a.h, b.h) * 0.5
+  const own = (b: Box) => spots.some((s) => s.kind === 'line' && Math.abs(s.box.x - b.x) <= 0.006 && Math.abs(s.box.w - b.w) <= b.w * 0.15 && s.box.y < b.y + b.h && s.box.y + s.box.h > b.y)
+  const sorted = all.map((b) => {
+    if (own(b)) return b
+    const next = all.filter((o) => o !== b && own(o) && sameRow(o, b) && o.x > b.x + 0.02 && o.x < b.x + b.w).sort((p, q) => p.x - q.x)[0]
+    return next ? { ...b, w: next.x - b.x } : b
+  })
+  const merged: (Box & { dots?: boolean })[] = []
+  const ownRuns = new Set(all.filter(own))
+  for (const [i, b] of sorted.entries()) {
+    const last = ownRuns.has(all[i]) ? undefined : merged.find((m) => Math.abs(m.y + m.h - (b.y + b.h)) < Math.min(m.h, b.h) * 0.5 && b.x - (m.x + m.w) < Math.max(m.h, b.h) * 2 && b.x + b.w > m.x)
     if (!last) {
       merged.push({ ...b })
       continue
@@ -46,15 +60,17 @@ export function leaderSpots(runs: Box[], spots: Spot[], img?: Pixels): Spot[] {
     const x1 = Math.max(last.x + last.w, b.x + b.w)
     last.x = Math.min(last.x, b.x)
     last.w = x1 - last.x
+    last.dots = last.dots !== false || b.dots !== false
   }
   const lines: Spot[] = merged
-    .map((b) => (img ? onPage(b, img) : b))
-    .filter((b) => b.w >= 0.04)
-    .map((b) => {
+    // Underscores (`dots: false`) are a line to write on; only dots lead to a box at their end.
+    .map((m) => ({ b: img ? onPage(m, img) : m, dots: m.dots !== false }))
+    .filter(({ b }) => b.w >= 0.04)
+    .map(({ b, dots }) => {
       // The dots sit on the line the text is printed on; the writing goes in a band above them.
       const floor = b.y + b.h
       const band = Math.min(0.025, Math.max(b.h * 1.6, 0.016))
-      return { kind: 'line' as const, box: { x: r4(b.x), y: r4(Math.max(0, floor - band)), w: r4(b.w), h: r4(Math.min(band, floor)) } }
+      return { kind: 'line' as const, ...(dots ? { dots: true } : {}), box: { x: r4(b.x), y: r4(Math.max(0, floor - band)), w: r4(b.w), h: r4(Math.min(band, floor)) } }
     })
   // A dotted line also found in the picture is the same line: the text's one is exact.
   const same = (a: Box, b: Box) => {
@@ -63,7 +79,43 @@ export function leaderSpots(runs: Box[], spots: Spot[], img?: Pixels): Spot[] {
     return dx > Math.min(a.w, b.w) * 0.5 && dy > 0
   }
   const kept = spots.filter((s) => s.kind !== 'line' || !lines.some((l) => same(l.box, s.box)))
-  return [...kept, ...lines].slice(0, MAX_SPOTS)
+  return capSpots([...kept, ...lines])
+}
+
+/** At most MAX_SPOTS spots. On a page with more, rows of letter cells and tick squares are kept first
+ *  (the answers that are hardest to find again), then boxes, then lines; each group in page order. */
+export function capSpots(spots: Spot[]): Spot[] {
+  if (spots.length <= MAX_SPOTS) return spots
+  const rank = { comb: 0, tick: 0, box: 1, line: 2 }
+  const keep = new Set(
+    spots
+      .map((s, i) => ({ s, i }))
+      .sort((a, b) => rank[a.s.kind] - rank[b.s.kind] || a.i - b.i)
+      .slice(0, MAX_SPOTS)
+      .map((x) => x.s),
+  )
+  return spots.filter((s) => keep.has(s))
+}
+
+/** At most MAX_CELLS letter cells, kept in whole rows: a row is never cut in the middle (unless it is
+ *  longer than the cap by itself), so a dense page keeps the rows it has. */
+export function capCells(cells: Box[]): Box[] {
+  if (cells.length <= MAX_CELLS) return cells
+  const rows: Box[][] = []
+  for (const c of cells) {
+    const row = rows[rows.length - 1]
+    if (row && Math.abs(c.y - row[0].y) < row[0].h * 0.5) row.push(c)
+    else rows.push([c])
+  }
+  const out: Box[] = []
+  for (const row of rows) {
+    if (out.length + row.length > MAX_CELLS) {
+      if (!out.length) out.push(...row.slice(0, MAX_CELLS))
+      break
+    }
+    out.push(...row)
+  }
+  return out
 }
 
 /** Where a run of dots really starts and ends. The text gives one width for "DATE: ……", shared out
@@ -147,30 +199,11 @@ export function findSpots(img: Pixels): Spot[] {
     }
     rows.push(row)
   }
-  // Rows of cells stacked one under another, starting at the same place: one comb, several rows.
-  const combs: Rect[][][] = []
-  const stacked = new Set<Rect[]>()
+  // Every row of cells is its own place, even rows directly under each other ("First name", "Middle
+  // name", "Surname"). An answer that runs over several rows is put together from them by anchor.
   for (const row of rows.filter((r) => r.length >= 2)) {
-    if (stacked.has(row)) continue
-    const comb = [row]
-    stacked.add(row)
-    for (;;) {
-      const last = comb[comb.length - 1]
-      const h = last[0].y1 - last[0].y0
-      // Lined up at the start, or at the end (a first row after a label, the next one full width).
-      // (A row starting further right is the start of the next answer, after its own label.)
-      const aligned = (r: Rect[]) => Math.abs(r[0].x0 - last[0].x0) <= 5 || (Math.abs(r[r.length - 1].x1 - last[last.length - 1].x1) <= 5 && r[0].x0 < last[0].x0)
-      const next = rows.find((r) => r.length >= 2 && !stacked.has(r) && aligned(r) && r[0].y0 > last[0].y1 && r[0].y0 - last[0].y1 <= Math.max(6, h * 0.6))
-      if (!next) break
-      comb.push(next)
-      stacked.add(next)
-    }
-    combs.push(comb)
-  }
-  for (const comb of combs) {
-    const cells = comb.flat()
-    const all = { x0: Math.min(...cells.map((c) => c.x0)), y0: cells[0].y0, x1: Math.max(...cells.map((c) => c.x1)), y1: cells[cells.length - 1].y1 }
-    spots.push({ kind: 'comb', box: frac(all), cells: cells.slice(0, MAX_CELLS).map(frac) })
+    const all = { x0: Math.min(...row.map((c) => c.x0)), y0: row[0].y0, x1: Math.max(...row.map((c) => c.x1)), y1: row[0].y1 }
+    spots.push({ kind: 'comb', box: frac(all), cells: row.slice(0, MAX_CELLS).map(frac) })
   }
   // A small box on its own: a tick square (or, if long and flat, a short box to write in).
   for (const row of rows.filter((r) => r.length === 1)) {
@@ -181,7 +214,7 @@ export function findSpots(img: Pixels): Spot[] {
   for (const r of big) spots.push({ kind: 'box', box: frac(r) })
 
   for (const line of lines(ink, W, H, rects)) spots.push({ kind: 'line', box: frac(line) })
-  return spots.slice(0, MAX_SPOTS)
+  return capSpots(spots)
 }
 
 /** Solid coloured tabs and bars, which may hold light words ("Account Name" in white on red): their
@@ -531,24 +564,32 @@ export function boxIn(v: unknown): Box | undefined {
 }
 
 const KINDS: SpotKind[] = ['line', 'box', 'comb', 'tick']
+const RULE_KINDS: Rule['kind'][] = ['h', 'v', 'rect']
 
 /** A page's layout as sent by the browser, checked: at most so many spots and words, all inside the page. */
 export function layoutFrom(v: unknown): Layout | undefined {
   if (!plain(v) || !Array.isArray(v.spots) || !Array.isArray(v.words)) return undefined
-  const spots = v.spots.slice(0, MAX_SPOTS).flatMap((s): Spot[] => {
+  const checked = v.spots.slice(0, MAX_SPOTS * 2).flatMap((s): Spot[] => {
     if (!plain(s) || !KINDS.includes(s.kind as SpotKind)) return []
     const box = boxIn(s.box)
     if (!box) return []
-    const cells = s.kind === 'comb' && Array.isArray(s.cells) ? s.cells.slice(0, MAX_CELLS).map(boxIn).filter((c): c is Box => !!c) : undefined
-    return [{ kind: s.kind as SpotKind, box, ...(cells?.length ? { cells } : {}) }]
+    const cells = s.kind === 'comb' && Array.isArray(s.cells) ? capCells(s.cells.slice(0, MAX_CELLS * 4).map(boxIn).filter((c): c is Box => !!c)) : undefined
+    return [{ kind: s.kind as SpotKind, box, ...(cells?.length ? { cells } : {}), ...(s.kind === 'line' && s.dots === true ? { dots: true } : {}) }]
   })
+  const spots = capSpots(checked)
   const words = v.words.slice(0, MAX_WORDS).flatMap((w): Word[] => {
     if (!plain(w) || typeof w.text !== 'string') return []
     const text = w.text.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)
     const box = boxIn(w.box)
     return text && box ? [{ text, box }] : []
   })
-  return { spots, words }
+  const rules = Array.isArray(v.rules)
+    ? v.rules.slice(0, MAX_RULES).flatMap((r): Rule[] => {
+        const box = plain(r) ? boxIn(r.box) : undefined
+        return plain(r) && box && RULE_KINDS.includes(r.kind as Rule['kind']) ? [{ kind: r.kind as Rule['kind'], box }] : []
+      })
+    : []
+  return { spots, words, ...(rules.length ? { rules } : {}) }
 }
 
 // ── Putting each box in its place ──
@@ -578,10 +619,10 @@ export const words = (s: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
 
-type TextLine = { text: string; parts: { from: number; to: number; box: Box }[] }
+export type TextLine = { text: string; parts: { from: number; to: number; box: Box }[] }
 
 /** The page's words in lines, left to right (a wide gap starts a new run: another column). */
-function textLines(list: Word[], ratio: number): TextLine[] {
+export function textLines(list: Word[], ratio: number): TextLine[] {
   const all = list.map((w) => ({ ...w, norm: words(w.text), mid: w.box.y + w.box.h / 2 })).filter((w) => w.norm).sort((a, b) => a.mid - b.mid)
   // Rows first (a word with a "g" or a "y" sits a little lower: still the same row)…
   const rows: (typeof all)[] = []
@@ -617,7 +658,7 @@ function textLines(list: Word[], ratio: number): TextLine[] {
   })
 }
 
-const union = (list: Box[]): Box => {
+export const union = (list: Box[]): Box => {
   const x0 = Math.min(...list.map((b) => b.x))
   const y0 = Math.min(...list.map((b) => b.y))
   const x1 = Math.max(...list.map((b) => b.x + b.w))
@@ -626,7 +667,7 @@ const union = (list: Box[]): Box => {
 }
 
 /** Where a label is printed. exact: it is one printed word or phrase; whole: nothing else is on its line. */
-type Hit = { box: Box; exact: boolean; whole: boolean; at: string; /** One letter off in a word ("AUTORISED"). */ close?: boolean }
+export type Hit = { box: Box; exact: boolean; whole: boolean; at: string; /** One letter off in a word ("AUTORISED"). */ close?: boolean }
 
 /** The same word, or one letter off in a longer word: a misprint on the form ("AUTORISED") or a
  *  letter misread off the page. */
@@ -658,9 +699,38 @@ function closeHits(all: string[], lines: TextLine[], skip: Set<string>): Hit[] {
   return hits
 }
 
+/** The label run together, where the page prints it spaced out ("CIT Y" for "CITY", "S U R N A M E"): the words side by
+ *  side that, with their spaces taken out, are the label's letters, and one of them is a single letter. Real words
+ *  ("SEX M", "TAX N") are never joined: the label has to be all of the run. */
+function squashed(all: string[], lines: TextLine[]): Hit[] {
+  const want = all.join('')
+  if (want.length < 3) return []
+  const hits: Hit[] = []
+  lines.forEach((line, li) => {
+    const tokens: { w: string; from: number; part: number }[] = []
+    line.parts.forEach((p, part) => {
+      for (const m of line.text.slice(p.from, p.to).matchAll(/\S+/g)) tokens.push({ w: m[0], from: p.from + m.index, part })
+    })
+    for (let t = 0; t < tokens.length; t++) {
+      let run = ''
+      for (let e = t; e < tokens.length && run.length < want.length; e++) {
+        run += tokens[e].w
+        if (run !== want) continue
+        const piece = tokens.slice(t, e + 1)
+        // Only a run with a single letter in it is a spaced-out word, and only one that is not the label's own plain words.
+        if (piece.length < 2 || !piece.some((x) => x.w.length === 1) || piece.map((x) => x.w).join(' ') === all.join(' ')) break
+        const covered = line.parts.filter((p) => p.to > piece[0].from && p.from < piece[piece.length - 1].from + piece[piece.length - 1].w.length)
+        hits.push({ box: union(covered.map((p) => p.box)), exact: false, whole: t === 0 && e === tokens.length - 1, at: `${li}:${piece[0].from}`, close: true })
+        break
+      }
+    }
+  })
+  return hits
+}
+
 /** Where these words are printed on the page: every place, as whole words. A long label that isn't
  *  found whole is looked for by its first words (it may run onto a second line). */
-function find(text: string, lines: TextLine[]): Hit[] {
+export function find(text: string, lines: TextLine[]): Hit[] {
   const all = words(text).split(' ').filter(Boolean)
   for (let n = all.length; n >= Math.min(2, all.length) && n > 0; n--) {
     const q = all.slice(0, n).join(' ')
@@ -679,29 +749,29 @@ function find(text: string, lines: TextLine[]): Hit[] {
     if (n === all.length) hits.push(...closeHits(all, lines, new Set(hits.map((h) => h.at))))
     if (hits.length) return hits
   }
-  return []
+  return squashed(all, lines)
 }
 
 const centre = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
 
 /** How far a spot is from a label, if it is where that label's answer goes (beside it on its line,
- *  just below it, or around it); undefined if it isn't. Distances in page widths. */
-function reach(label: Box, spot: Box, ratio: number): number | undefined {
+ *  just below it, or around it), and which of those it is; undefined if it isn't. Distances in page widths. */
+export function reach(label: Box, spot: Box, ratio: number, far = false): { d: number; how: 'in' | 'row' | 'before' | 'below' } | undefined {
   const l = { x0: label.x, x1: label.x + label.w, y0: label.y * ratio, y1: (label.y + label.h) * ratio }
   const s = { x0: spot.x, x1: spot.x + spot.w, y0: spot.y * ratio, y1: (spot.y + spot.h) * ratio }
   const lh = l.y1 - l.y0
   // The label is printed inside the box.
-  if (s.x0 <= l.x0 + 0.004 && s.x1 >= l.x1 - 0.004 && s.y0 <= l.y0 + lh * 0.6 && s.y1 >= l.y1 - lh * 0.6) return 0.002
+  if (s.x0 <= l.x0 + 0.004 && s.x1 >= l.x1 - 0.004 && s.y0 <= l.y0 + lh * 0.6 && s.y1 >= l.y1 - lh * 0.6) return { d: 0.002, how: 'in' }
   const across = Math.min(l.y1, s.y1) - Math.max(l.y0, s.y0)
   // On the label's line, after it.
   if (across >= 0.3 * Math.min(lh, s.y1 - s.y0) && s.x0 >= l.x1 - lh) {
     const dx = Math.max(0, s.x0 - l.x1)
-    return dx <= 0.45 ? dx : undefined
+    return dx <= (far ? 0.8 : 0.45) ? { d: dx, how: 'row' } : undefined
   }
   // Just before the label on its line ("………… (ACCOUNT NAME)"): a little less likely.
   if (across >= 0.3 * Math.min(lh, s.y1 - s.y0) && s.x1 <= l.x0 + lh) {
     const dx = Math.max(0, l.x0 - s.x1)
-    return dx <= 0.02 ? dx + 0.01 : undefined
+    return dx <= 0.02 ? { d: dx + 0.01, how: 'before' } : undefined
   }
   // Below the label, under it or starting near it.
   if (s.y0 >= l.y0 + lh * 0.5) {
@@ -709,20 +779,52 @@ function reach(label: Box, spot: Box, ratio: number): number | undefined {
     const over = Math.min(l.x1, s.x1) - Math.max(l.x0, s.x0)
     const dx = over > 0 ? 0 : s.x0 > l.x1 ? s.x0 - l.x1 : l.x0 - s.x1
     if (dy > 0.09 || dx > 0.04) return undefined
-    return dy * 1.3 + dx * 2 + 0.004
+    return { d: dy * 1.3 + dx * 2 + 0.004, how: 'below' }
   }
   return undefined
 }
 
+/** A currency mark printed between leader dots and their box. */
+export const MARK = /^=?[N₦$]=?$/
+
+/** The spots a label's answer may go in. A frame that holds other boxes (a panel round a section) is
+ *  no place to write. A line of leader dots with a box at its end ("Salary ……… N [   ]") is the way
+ *  to that box, not a place of its own: the box is where the answer goes, reached through its dots. */
+export function placesOn(spots: Spot[], printed: Word[]): { places: Spot[]; leader: Map<Spot, Spot> } {
+  const inside = (a: Box, b: Box) => a.x >= b.x - 0.004 && a.y >= b.y - 0.004 && a.x + a.w <= b.x + b.w + 0.004 && a.y + a.h <= b.y + b.h + 0.004
+  const panel = (s: Spot) => s.kind === 'box' && spots.filter((o) => o !== s && o.kind !== 'line' && inside(o.box, s.box)).length >= 2
+  const targets = spots.filter((s) => s.kind !== 'tick' && !panel(s))
+  const leader = new Map<Spot, Spot>()
+  const leaders = new Set<Spot>()
+  for (const line of spots.filter((s) => s.kind === 'line' && s.dots)) {
+    const end = line.box.x + line.box.w
+    const to = targets
+      .filter((b) => {
+        // Not another line of dots, and not a tall box (a photo): the way to a line or a short box only.
+        if (b === line || b.dots || b.box.h > line.box.h * 2) return false
+        const across = Math.min(line.box.y + line.box.h, b.box.y + b.box.h) - Math.max(line.box.y, b.box.y)
+        if (b.box.x - end < -0.01 || b.box.x - end > 0.05 || across < 0.3 * Math.min(line.box.h, b.box.h)) return false
+        // Nothing printed between them but one currency mark (the "N" for naira): any other word is
+        // another label, and the dots are not the way to a box beyond it.
+        return !printed.some((w) => w.box.x + w.box.w > end && w.box.x < b.box.x && w.box.y < line.box.y + line.box.h && w.box.y + w.box.h > line.box.y && !MARK.test(w.text.trim()))
+      })
+      .sort((a, b) => a.box.x - b.box.x)[0]
+    if (!to || leader.has(to)) continue
+    leader.set(to, line)
+    leaders.add(line)
+  }
+  return { places: spots.filter((s) => s.kind !== 'tick' && !panel(s) && !leaders.has(s)), leader }
+}
+
 /** A box the reading service found and the spot it overlaps most (for a page without words). */
-function overlap(a: Box, b: Box): number {
+export function overlap(a: Box, b: Box): number {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
   const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)
   if (w <= 0 || h <= 0) return 0
   return (w * h) / Math.min(a.w * a.h, b.w * b.h)
 }
 
-const TICKED = new Set(['choice', 'multi_choice', 'yes_no'])
+export const TICKED = new Set(['choice', 'multi_choice', 'yes_no'])
 
 /**
  * Put every box the reading service found in its place on the page, using what is printed there:
@@ -733,6 +835,7 @@ const TICKED = new Set(['choice', 'multi_choice', 'yes_no'])
 export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }[]): void {
   const taken = new Set<Spot>()
   const labelsUsed = new Set<string>()
+  const users = new Map<string, number>()
   // Each box put in a place found on its page; any other is never left at the reading's guess.
   const anchored = new Set<Found>()
   type Pair = { f: Found; spot: Spot; score: number; label?: Box }
@@ -741,6 +844,7 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
     if (!layout) continue
     const here = found.filter((f) => f.page === p + 1)
     const lines = textLines(layout.words, page.ratio)
+    const { places, leader } = placesOn(layout.spots, layout.words)
     const pairs: Pair[] = []
     const labelOf = new Map<Found, Box>()
     // The same label printed more than once ("Please indicate account number" in three sections):
@@ -761,24 +865,54 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
       const free = hits.filter((h) => !labelsUsed.has(`${p}:${h.at}`))
       const twins = repeated.get(words(f.printed_text || f.label)) ?? []
       const inOrder = (a: Hit, b: Hit) => Math.floor(centre(a.box).x * 2) - Math.floor(centre(b.box).x * 2) || a.box.y - b.box.y
-      const hit = twins.length > 1 && free.length >= twins.length - twins.indexOf(f) ? free.sort(inOrder)[0] : free.sort((a, b) => near(a) - near(b))[0]
+      // A label printed once for several boxes in a row ("Salary …… 2022 | 2023 | 2024"): each box
+      // shares it, and takes the next place along the row.
+      const sharing = hits.length > 0 && twins.length > hits.length
+      const shared = sharing ? hits.sort((a, b) => near(a) - near(b))[0] : undefined
+      const hit = twins.length > 1 && free.length >= twins.length - twins.indexOf(f) ? free.sort(inOrder)[0] : free.sort((a, b) => near(a) - near(b))[0] ?? shared
+      const row = hit !== undefined && hit === shared
+      // A box with no label of its own left (the third "Date" of two printed) takes only a place along
+      // the label's own row, up to the next printed label: never one under it or further off.
+      const reuse = row && free.length === 0
+      const stop = hit && reuse ? Math.min(1, ...layout.words.filter((w) => w.box.x >= hit.box.x + hit.box.w - 0.002 && Math.abs(w.box.y + w.box.h / 2 - (hit.box.y + hit.box.h / 2)) < hit.box.h && !MARK.test(w.text.trim())).map((w) => w.box.x)) : 1
+      // Which box this is among those using the same printed label (the first uses it first).
+      const nth = hit ? (users.get(`${p}:${hit.at}`) ?? 0) : 0
       if (hit) {
+        users.set(`${p}:${hit.at}`, nth + 1)
         labelsUsed.add(`${p}:${hit.at}`)
         labelOf.set(f, hit.box)
       }
       if (TICKED.has(f.kind)) continue
-      for (const spot of layout.spots) {
-        if (spot.kind === 'tick') continue
+      const reached: { spot: Spot; d: number; how: string; tie: number; adjoins: boolean }[] = []
+      for (const spot of places) {
         // The guess only breaks a tie: it is often far off, so it must never outweigh what is printed.
-        const tie = guess ? 0.05 * Math.hypot(centre(spot.box).x - guess.x, (centre(spot.box).y - guess.y) * page.ratio) : 0
+        // (Boxes sharing one label along a row go left to right in the order listed, not by their guesses.)
+        const tie = guess && !sharing ? 0.05 * Math.hypot(centre(spot.box).x - guess.x, (centre(spot.box).y - guess.y) * page.ratio) : 0
         if (hit) {
-          const d = reach(hit.box, spot.box, page.ratio)
-          if (d !== undefined) pairs.push({ f, spot, score: d + tie, label: hit.box })
+          // A box at the end of leader dots is reached through them.
+          const dots = leader.get(spot)
+          const ways = [{ r: reach(hit.box, spot.box, page.ratio, row), at: spot.box }, ...(dots ? [{ r: reach(hit.box, dots.box, page.ratio, row), at: dots.box }] : [])]
+          const best = ways.filter((w) => w.r !== undefined).sort((a, b) => a.r!.d - b.r!.d)[0]
+          if (!best?.r || (reuse && (best.r.how !== 'row' || spot.box.x >= stop))) continue
+          // Directly after the label: nothing printed between them but a currency mark.
+          const adjoins = best.r.how === 'row' && best.at.x - (hit.box.x + hit.box.w) <= 0.06 && !layout.words.some((w) => w.box.x >= hit.box.x + hit.box.w - 0.002 && w.box.x + w.box.w <= best.at.x + 0.002 && Math.abs(w.box.y + w.box.h / 2 - (hit.box.y + hit.box.h / 2)) < hit.box.h && !MARK.test(w.text.trim()))
+          reached.push({ spot, d: best.r.d, how: best.r.how, tie, adjoins })
         } else if (f.box) {
           const o = overlap(f.box, spot.box)
           if (o > 0.15) pairs.push({ f, spot, score: 1 + (1 - o) + tie })
         }
       }
+      // A box after the label on its own line is the label's. One just below it belongs to the row
+      // under it, and one just before it to the label on its left.
+      // (A "before" box only loses to one that directly adjoins the label: "(ACCOUNT NAME) of ……" does not.)
+      // A box sharing the label takes the place along the row that is its turn (the kth for the kth), or none.
+      if (reuse) {
+        const turn = reached.filter((r) => r.how === 'row').sort((a, b) => a.spot.box.x - b.spot.box.x)[nth]
+        reached.splice(0, reached.length, ...(turn ? [turn] : []))
+      }
+      const onLine = reached.some((r) => r.how === 'row' && r.d <= 0.3)
+      const next = reached.some((r) => r.how === 'row' && r.d <= 0.3 && r.adjoins)
+      for (const r of reached) pairs.push({ f, spot: r.spot, score: r.d + r.tie + ((onLine && r.how === 'below') || (next && r.how === 'before') ? 0.1 : 0), label: hit?.box })
     }
     // The closest pairs first: each box gets one spot, each spot one box.
     const placed = new Set<Found>()
@@ -786,7 +920,7 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
       if (placed.has(pair.f) || taken.has(pair.spot)) continue
       placed.add(pair.f)
       taken.add(pair.spot)
-      put(pair.f, pair.spot, pair.label, layout.spots, taken)
+      put(pair.f, pair.spot, pair.label, layout.spots, taken, layout.words)
       anchored.add(pair.f)
     }
     // Tick boxes: each option's square, beside the option's words.
@@ -805,7 +939,7 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
 /** A detail asked for again further on, with no box of its own in the reading ("I, …………
  *  (ACCOUNT NAME)" at the end of the terms): a line nobody has, right beside a printed label that is
  *  exactly one box's own label, gets the same answer. Never a label two boxes share ("Date"). */
-function copies(found: Found[], pages: { layout?: Layout }[], taken: Set<Spot>) {
+export function copies(found: Found[], pages: { layout?: Layout }[], taken: Set<Spot>) {
   const owners = new Map<string, Found[]>()
   for (const f of found) {
     const k = words(f.printed_text)
@@ -855,7 +989,7 @@ function lineAbove(spot: Spot, spots: Spot[], taken: Set<Spot>): Spot | undefine
   return spots.find((o) => o.kind === 'line' && o !== spot && !taken.has(o) && o.box.y < s.y && s.y - (o.box.y + o.box.h) <= 0.02 && Math.abs(o.box.x - s.x) <= 0.02 && o.box.w >= s.w * 0.6)
 }
 
-function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken: Set<Spot>) {
+export function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken: Set<Spot>, printed: Word[] = []) {
   // Its label printed after it: start on the line above, when there is one lined up with it.
   if (label && spot.kind === 'line' && label.x >= spot.box.x + spot.box.w - 0.01) {
     const start = lineAbove(spot, spots, taken)
@@ -875,7 +1009,8 @@ function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken:
       const row = (s: Spot, b: Box) => s.kind === 'comb' && !taken.has(s) && Math.abs(s.box.y - b.y) < b.h * 0.4
       let last = spot.box
       while (cells.length < 8) {
-        const next = spots.find((s) => row(s, last) && s.box.x > last.x + last.w && s.box.x - (last.x + last.w) < 0.07)
+        // (The nearest group each time, so the cells stay in reading order.)
+        const next = spots.filter((s) => row(s, last) && s.box.x > last.x + last.w && s.box.x - (last.x + last.w) < 0.07).sort((a, b) => a.box.x - b.box.x)[0]
         if (!next) break
         taken.add(next)
         cells = cells.concat(next.cells ?? [])
@@ -884,12 +1019,29 @@ function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken:
       }
       let first = spot.box
       while (cells.length < 8) {
-        const before = spots.find((s) => row(s, first) && s.box.x + s.box.w < first.x && first.x - (s.box.x + s.box.w) < 0.07 && cells.length + (s.cells?.length ?? 0) <= 8)
+        const before = spots.filter((s) => row(s, first) && s.box.x + s.box.w < first.x && first.x - (s.box.x + s.box.w) < 0.07 && cells.length + (s.cells?.length ?? 0) <= 8).sort((a, b) => b.box.x - a.box.x)[0]
         if (!before) break
         taken.add(before)
         cells = (before.cells ?? []).concat(cells)
         all.unshift(before.box)
         first = before.box
+      }
+    }
+    // An address, a long answer or a name runs over the rows of cells straight under this one too
+    // (lined up with it at the start, or at the end when this one starts further right, after its
+    // label), but not a row with a label of its own (Address / City / State, one row each).
+    // (A name only where the page has words to show the row below has no label of its own.)
+    if (f.kind === 'address' || f.kind === 'longtext' || (f.kind === 'name' && printed.length > 0)) {
+      let last = spot.box
+      const labelled = (s: Spot) => printed.some((w) => w.box.x + w.box.w <= s.box.x + 0.005 && w.box.x > s.box.x - 0.45 && Math.abs(w.box.y + w.box.h / 2 - (s.box.y + s.box.h / 2)) < s.box.h * 0.6)
+      for (let n = 0; n < 3; n++) {
+        const gap = (s: Spot) => s.box.y - (last.y + last.h)
+        const next = spots.find((s) => s.kind === 'comb' && !taken.has(s) && !labelled(s) && s !== spot && gap(s) >= -0.002 && gap(s) < Math.max(0.006, last.h * 0.6) && (Math.abs(s.box.x - last.x) < 0.01 || (Math.abs(s.box.x + s.box.w - (last.x + last.w)) < 0.01 && s.box.x < last.x)))
+        if (!next) break
+        taken.add(next)
+        cells = cells.concat(next.cells ?? [])
+        all.push(next.box)
+        last = next.box
       }
     }
     f.cells = cells
@@ -918,7 +1070,7 @@ function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken:
 /** Each option's tick square: the one right beside the option's printed words. */
 /** How far a tick square is from the words it belongs to: beside them (before or after), or just
  *  above them. Undefined when it isn't theirs. */
-function squareBy(t: Box, s: Box, ratio: number): number | undefined {
+export function squareBy(t: Box, s: Box, ratio: number): number | undefined {
   const mid = s.y + s.h / 2
   const centre_ = s.x + s.w / 2
   const level = mid >= t.y - t.h * 0.6 && mid <= t.y + t.h * 1.6
@@ -931,7 +1083,7 @@ function squareBy(t: Box, s: Box, ratio: number): number | undefined {
   return over ? Math.max(0, up) + 0.01 : undefined
 }
 
-function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[], taken: Set<Spot>, ratio: number): boolean {
+export function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[], taken: Set<Spot>, ratio: number, far = 0.7): boolean {
   const options = f.options.length ? f.options : f.kind === 'yes_no' ? ['Yes', 'No'] : []
   type Pair = { option: string; spot: Spot; score: number }
   const pairs: Pair[] = []
@@ -948,8 +1100,8 @@ function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[
       const d = o ? Math.hypot(c.x - o.x, (c.y - o.y) * ratio) : 0
       return { ...h, d: d + (h.exact || h.whole ? 0 : 0.05) }
     })
-    near.set(option, hits.filter((h) => h.d < 0.7).map((h) => h.box))
-    for (const hit of hits.filter((h) => h.d < 0.7)) {
+    near.set(option, hits.filter((h) => h.d < far).map((h) => h.box))
+    for (const hit of hits.filter((h) => h.d < far)) {
       for (const spot of spots) {
         if (spot.kind !== 'tick' || taken.has(spot)) continue
         const gap = squareBy(hit.box, spot.box, ratio)
