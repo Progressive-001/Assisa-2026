@@ -217,6 +217,9 @@ export function gridOf(page: Page, h: Box): { x0: number; x1: number; rows: Box[
     const cell = { x: r4(x0), y: r4(top), w: r4(x1 - x0), h: r4(e.y0 - top) }
     const prev = rows[rows.length - 1]
     if (cell.h < 0.012 || cell.h > 0.08 || (prev && (cell.h > prev.h * 1.8 || cell.h < prev.h / 1.8))) break
+    // The column's sides go on down beside the row, as the sides of a table do.
+    const side = (x: number) => page.vs.some((v) => Math.abs((v.x0 + v.x1) / 2 - x) <= 0.006 && cover(v.y0, v.y1, cell.y, cell.y + cell.h) >= cell.h * 0.6)
+    if (!side(x0) || !side(x1)) break
     // A row with printing in it is no longer part of the rows.
     if (wordsIn(page, cell).length) break
     rows.push(cell)
@@ -459,12 +462,16 @@ export function anchorByLabel(found: Found[], pages: { layout?: Layout; ratio: n
     const cells = new Map<Found, Box>()
     for (const e of entries) {
       if (!e.hits.length) continue
-      const grid = gridOf(page, e.hits[0].box)
+      const headings = e.hits.flatMap((h) => {
+        const g = gridOf(page, h.box)
+        return g ? [{ hit: h, grid: g }] : []
+      })
       const twins = asked.get(labelOf(e.f))!
       // A heading over ruled rows: this box is a cell of that column (row 3 for "Item 3", else the kth).
-      if (grid && (e.heading || twins.length > e.hits.length)) {
+      if (headings.length && (e.heading || twins.length > headings.length)) {
+        const { hit, grid } = headings[0]
         const cell = grid.rows[(e.row ?? e.k + 1) - 1]
-        labels.set(e.f, e.hits[0])
+        labels.set(e.f, hit)
         if (cell && !TICKED.has(e.f.kind)) cells.set(e.f, { ...cell, x: r4(cell.x + 0.0015), w: r4(cell.w - 0.002) })
         continue
       }
