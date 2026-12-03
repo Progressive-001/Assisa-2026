@@ -18,13 +18,17 @@ export type SpotKind = 'line' | 'box' | 'comb' | 'tick'
 export type Spot = { kind: SpotKind; box: Box; cells?: Box[]; /** A line made of dots typed on the form ("Salary ………"): the way to a box at its end, not a place of its own. */ dots?: boolean }
 /** A printed word (or a run of words), where it is on the page. */
 export type Word = { text: string; box: Box }
-export type Layout = { spots: Spot[]; words: Word[] }
+/** A line or box the PDF itself draws (read from its drawing commands, not its pixels): a horizontal rule
+ *  ('h', a thin box), a vertical rule ('v') or a rectangle. Dashed pieces are one rule. */
+export type Rule = { kind: 'h' | 'v' | 'rect'; box: Box }
+export type Layout = { spots: Spot[]; words: Word[]; /** Drawn rules and rectangles: only a typed PDF has them. */ rules?: Rule[] }
 
 /** A page's pixels, as a canvas gives them (RGBA). */
 export type Pixels = { data: Uint8ClampedArray; width: number; height: number }
 
 const MAX_SPOTS = 500
 const MAX_WORDS = 900
+const MAX_RULES = 460
 const MAX_CELLS = 80
 
 const r4 = (n: number) => Math.round(n * 10000) / 10000
@@ -560,6 +564,7 @@ export function boxIn(v: unknown): Box | undefined {
 }
 
 const KINDS: SpotKind[] = ['line', 'box', 'comb', 'tick']
+const RULE_KINDS: Rule['kind'][] = ['h', 'v', 'rect']
 
 /** A page's layout as sent by the browser, checked: at most so many spots and words, all inside the page. */
 export function layoutFrom(v: unknown): Layout | undefined {
@@ -578,7 +583,13 @@ export function layoutFrom(v: unknown): Layout | undefined {
     const box = boxIn(w.box)
     return text && box ? [{ text, box }] : []
   })
-  return { spots, words }
+  const rules = Array.isArray(v.rules)
+    ? v.rules.slice(0, MAX_RULES).flatMap((r): Rule[] => {
+        const box = plain(r) ? boxIn(r.box) : undefined
+        return plain(r) && box && RULE_KINDS.includes(r.kind as Rule['kind']) ? [{ kind: r.kind as Rule['kind'], box }] : []
+      })
+    : []
+  return { spots, words, ...(rules.length ? { rules } : {}) }
 }
 
 // ── Putting each box in its place ──
