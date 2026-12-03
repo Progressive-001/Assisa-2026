@@ -9,7 +9,8 @@ const { OPS } = pdfjs
 /** The page's drawn lines and rectangles, in points from the top left. The reading of the drawing
  *  commands is the app's own (`drawn.ts`, also used by the browser): pass that module as `drawn`. */
 export async function drawnShapes(page, viewport, drawn) {
-  const list = await page.getOperatorList()
+  // annotationMode 0: the page's own drawing only (fillable fields' widgets are not part of it).
+  const list = await page.getOperatorList({ annotationMode: 0 })
   return drawn.shapesFrom(list, OPS, (x, y) => viewport.convertToViewportPoint(x, y))
 }
 

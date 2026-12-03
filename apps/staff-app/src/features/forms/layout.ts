@@ -699,6 +699,35 @@ function closeHits(all: string[], lines: TextLine[], skip: Set<string>): Hit[] {
   return hits
 }
 
+/** The label run together, where the page prints it spaced out ("CIT Y" for "CITY", "S U R N A M E"): the words side by
+ *  side that, with their spaces taken out, are the label's letters, and one of them is a single letter. Real words
+ *  ("SEX M", "TAX N") are never joined: the label has to be all of the run. */
+function squashed(all: string[], lines: TextLine[]): Hit[] {
+  const want = all.join('')
+  if (want.length < 3) return []
+  const hits: Hit[] = []
+  lines.forEach((line, li) => {
+    const tokens: { w: string; from: number; part: number }[] = []
+    line.parts.forEach((p, part) => {
+      for (const m of line.text.slice(p.from, p.to).matchAll(/\S+/g)) tokens.push({ w: m[0], from: p.from + m.index, part })
+    })
+    for (let t = 0; t < tokens.length; t++) {
+      let run = ''
+      for (let e = t; e < tokens.length && run.length < want.length; e++) {
+        run += tokens[e].w
+        if (run !== want) continue
+        const piece = tokens.slice(t, e + 1)
+        // Only a run with a single letter in it is a spaced-out word, and only one that is not the label's own plain words.
+        if (piece.length < 2 || !piece.some((x) => x.w.length === 1) || piece.map((x) => x.w).join(' ') === all.join(' ')) break
+        const covered = line.parts.filter((p) => p.to > piece[0].from && p.from < piece[piece.length - 1].from + piece[piece.length - 1].w.length)
+        hits.push({ box: union(covered.map((p) => p.box)), exact: false, whole: t === 0 && e === tokens.length - 1, at: `${li}:${piece[0].from}`, close: true })
+        break
+      }
+    }
+  })
+  return hits
+}
+
 /** Where these words are printed on the page: every place, as whole words. A long label that isn't
  *  found whole is looked for by its first words (it may run onto a second line). */
 export function find(text: string, lines: TextLine[]): Hit[] {
@@ -720,7 +749,7 @@ export function find(text: string, lines: TextLine[]): Hit[] {
     if (n === all.length) hits.push(...closeHits(all, lines, new Set(hits.map((h) => h.at))))
     if (hits.length) return hits
   }
-  return []
+  return squashed(all, lines)
 }
 
 const centre = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })

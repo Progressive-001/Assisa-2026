@@ -6,8 +6,7 @@
 // 2. rulesFrom turns those into the layout's `rules`: dashed or broken pieces on one line become one
 //    rule, a comb's many short dividers are one strip, page-size fills are left out, and there is a
 //    cap on each kind, so a page full of dividers stays small.
-// 3. joinLetters mends printed words that were spaced out letter by letter ("CIT Y" is "CITY").
-// 4. dropHidden leaves out words with no ink on the drawn page (text covered by a banner).
+// 3. dropHidden leaves out words with no ink on the drawn page (text covered by a banner).
 // Pure functions: the browser (prepare.ts) and the form-test tools (scripts/form-test) use the same ones.
 
 import type { Box } from '../../types.ts'
@@ -94,15 +93,22 @@ export function shapesFrom(list: OperatorList, ops: Record<string, number>, toPa
     else if (fn === ops.constructPath && Array.isArray(args)) {
       const paint = args[0] as number
       if (!strokes.has(paint) && !fills.has(paint)) continue
-      const data = (Array.isArray(args[1]) ? args[1] : [args[1]]).flatMap((a) => Array.from(a as ArrayLike<number>))
+      const data = (Array.isArray(args[1]) ? args[1] : [args[1]]).flatMap((a) => (a ? Array.from(a as ArrayLike<number>) : []))
       for (const p of subpaths(data)) {
         // A box drawn with curves along its straight sides (many forms do): a box if every point sits on its edge.
         const pts = (p.curved ? p.all : p.points).map(([x, y]) => point(x, y))
         const dark = fills.has(paint) && !strokes.has(paint) && fill < 0.35
         if (p.curved) {
-          const cx = pts.map((c) => c[0])
-          const cy = pts.map((c) => c[1])
-          const [bx0, bx1, by0, by1] = [Math.min(...cx), Math.max(...cx), Math.min(...cy), Math.max(...cy)]
+          let [bx0, bx1, by0, by1] = [Infinity, -Infinity, Infinity, -Infinity]
+          for (const c of pts) {
+            bx0 = Math.min(bx0, c[0])
+            bx1 = Math.max(bx1, c[0])
+            by0 = Math.min(by0, c[1])
+            by1 = Math.max(by1, c[1])
+          }
+          // A circle or an ellipse is not a box: it has no straight side and no point at a corner.
+          const corner = (c: number[]) => (Math.abs(c[0] - bx0) < 0.6 || Math.abs(c[0] - bx1) < 0.6) && (Math.abs(c[1] - by0) < 0.6 || Math.abs(c[1] - by1) < 0.6)
+          if (p.points.length < 3 && pts.filter(corner).length < 3) continue
           if (bx1 - bx0 < THIN || by1 - by0 < THIN || !pts.every((c) => Math.abs(c[0] - bx0) < 0.6 || Math.abs(c[0] - bx1) < 0.6 || Math.abs(c[1] - by0) < 0.6 || Math.abs(c[1] - by1) < 0.6)) continue
           rects.push({ x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0, filled: fills.has(paint), stroked: strokes.has(paint), dark })
           continue
@@ -154,6 +160,8 @@ const COMB_PIECES = 8
 const COMB_HEIGHT = 22
 /** The most rules of each kind kept on a page (the longest). */
 export const RULE_CAPS = { h: 200, v: 120, rect: 100 }
+/** A box no longer than this (in points) either way is small: a tick square or a letter cell. */
+const SMALL_BOX = 30
 /** The thickness given to a line's box, as a fraction of the page. */
 const THICK = 0.0015
 
@@ -194,6 +202,17 @@ const longest = <T>(list: T[], size: (t: T) => number, max: number) => {
   return list.filter((t) => keep.has(t))
 }
 
+/** At most `max` boxes, in their first order: the small ones first (tick squares and letter cells are the
+ *  hardest to find again), then the largest of the rest. */
+function keepSmall(list: { x: number; y: number; w: number; h: number }[], max: number) {
+  if (list.length <= max) return list
+  const small = (r: { w: number; h: number }) => Math.max(r.w, r.h) <= SMALL_BOX
+  const smalls = list.filter(small).sort((p, q) => q.w * q.h - p.w * p.h).slice(0, max)
+  const rest = list.filter((r) => !small(r)).sort((p, q) => q.w * q.h - p.w * p.h).slice(0, max - smalls.length)
+  const keep = new Set([...smalls, ...rest])
+  return list.filter((r) => keep.has(r))
+}
+
 /** The page's drawn lines and boxes as layout rules, in fractions of the page. `page` is its size
  *  in the same unit as the shapes (points). */
 export function rulesFrom(shapes: DrawnShapes, page: { w: number; h: number }): Rule[] {
@@ -229,6 +248,8 @@ export function rulesFrom(shapes: DrawnShapes, page: { w: number; h: number }): 
   const seen = new Set<string>()
   const boxes = shapes.rects.filter((r) => {
     if (r.w * r.h >= W * H * 0.45) return false
+    // A solid dark bar (a section title bar) is no box to write in.
+    if (r.dark) return false
     if (r.filled && !r.stroked && r.w >= W * 0.9 && r.h >= H * 0.25) return false
     const key = [r.x, r.y, r.w, r.h].map((n) => Math.round(n * 2)).join(':')
     if (seen.has(key)) return false
@@ -239,48 +260,12 @@ export function rulesFrom(shapes: DrawnShapes, page: { w: number; h: number }): 
   for (const l of longest(hs, (l) => l.b - l.a, RULE_CAPS.h)) put('h', l.a, l.at - (THICK * H) / 2, l.b - l.a, THICK * H)
   for (const l of longest(vs, (l) => l.b - l.a, RULE_CAPS.v)) put('v', l.at - (THICK * W) / 2, l.a, THICK * W, l.b - l.a)
   const all = [...strips.map((s) => ({ x: s.x0, y: s.y0, w: s.x1 - s.x0, h: s.y1 - s.y0 })), ...boxes]
-  for (const r of longest(all, (r) => r.w * r.h, RULE_CAPS.rect)) put('rect', r.x, r.y, r.w, r.h)
+  for (const r of keepSmall(all, RULE_CAPS.rect)) put('rect', r.x, r.y, r.w, r.h)
   // Top to bottom, left to right: the order a person reads the page.
   return rules.sort((p, q) => p.box.y - q.box.y || p.box.x - q.box.x)
 }
 
-// ── Words: letter-spaced runs, and words that are not on the page ──
-
-/** One letter that makes a word with the letters before it ("CIT Y"), not a word of its own. "A" and "I" are words. */
-const STRAY = /^([A-Z]{2,3}) ([B-HJ-Z])(\W*)$/
-const lonely = (t: string) => /^[A-Za-z]$/.test(t)
-
-/** Words spaced out letter by letter, mended: "CIT Y:" is "CITY:", "S U R N A M E" is "SURNAME", and
- *  pieces that are a single letter each, close together on one baseline, are one word. `ratio` is
- *  the page's width over its height (the word boxes are fractions of each). */
-export function joinLetters(list: Word[], ratio: number): Word[] {
-  // Inside one word: an all-capitals fragment and one stray letter, or four or more single capitals.
-  const mended = list.map((w): Word => {
-    const t = w.text
-    const stray = STRAY.exec(t)
-    if (stray) return { ...w, text: stray[1] + stray[2] + stray[3] }
-    const parts = t.split(' ')
-    if (parts.length >= 4 && parts.every((p) => /^[A-Z]$/.test(p))) return { ...w, text: parts.join('') }
-    return w
-  })
-  // Between words: single letters side by side, closer than a fifth of their height, on one baseline.
-  const out: (Word | null)[] = [...mended]
-  const mid = (b: Box) => b.y + b.h / 2
-  const near = (a: Word, b: Word) => Math.abs(mid(a.box) - mid(b.box)) < a.box.h * 0.3 && b.box.x >= a.box.x + a.box.w - 0.001 && b.box.x - (a.box.x + a.box.w) < (a.box.h / ratio) * 0.2
-  for (const [i, first] of mended.entries()) {
-    if (!out[i] || !lonely(first.text)) continue
-    let run = first
-    for (let j = 0; j < mended.length; j++) {
-      const next = mended[j]
-      if (j === i || !out[j] || !lonely(next.text) || !near(run, next)) continue
-      out[j] = null
-      run = { text: run.text + next.text, box: { x: first.box.x, y: Math.min(first.box.y, next.box.y), w: next.box.x + next.box.w - first.box.x, h: Math.max(first.box.h, next.box.h) } }
-      j = -1
-    }
-    out[i] = run
-  }
-  return out.filter((w): w is Word => w !== null)
-}
+// ── Words: ones that are not on the page ──
 
 /** Dark-on-light or light-on-dark, a word has ink: some of its box differs from the box's usual
  *  colour. A word with none is hidden (under a banner or a white shape). */
@@ -319,10 +304,12 @@ export function dropHidden(list: Word[], img: Pixels): Word[] {
     const { ink, all } = inkIn(img, w.box)
     return all < 12 || ink >= INK_MIN || ink >= all * INK_SHARE
   })
-  return shown.filter((w, i) => !shown.some((o, j) => j > i && o.text !== w.text && overlap(w.box, o.box) >= Math.min(w.box.w * w.box.h, o.box.w * o.box.h) * 0.5))
+  // (Only a word of about the same size: a big word printed later is a watermark, and the labels under it stay.)
+  const alike = (a: Box, b: Box) => a.h <= b.h * 2 && b.h <= a.h * 2
+  return shown.filter((w, i) => !shown.some((o, j) => j > i && o.text !== w.text && alike(w.box, o.box) && overlap(w.box, o.box) >= Math.min(w.box.w * w.box.h, o.box.w * o.box.h) * 0.5))
 }
 
-/** A typed page's words as the layout keeps them: letter-spaced words joined, hidden ones left out. */
+/** A typed page's words as the layout keeps them: as printed, with hidden ones left out. */
 export function tidyWords(list: Word[], img: Pixels): Word[] {
-  return dropHidden(joinLetters(list, img.width / img.height), img)
+  return dropHidden(list, img)
 }

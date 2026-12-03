@@ -265,7 +265,7 @@ async function wordsOf(page: import('pdfjs-dist').PDFPageProxy, viewport: import
 async function rulesOf(page: import('pdfjs-dist').PDFPageProxy, pdfjs: PdfJs): Promise<Rule[]> {
   try {
     const view = page.getViewport({ scale: 1 })
-    const shapes = shapesFrom(await page.getOperatorList(), pdfjs.OPS as unknown as Record<string, number>, (x, y) => view.convertToViewportPoint(x, y) as number[])
+    const shapes = shapesFrom(await page.getOperatorList({ annotationMode: 0 }), pdfjs.OPS as unknown as Record<string, number>, (x, y) => view.convertToViewportPoint(x, y) as number[])
     return rulesFrom(shapes, { w: view.width, h: view.height })
   } catch {
     return []
@@ -308,7 +308,7 @@ async function pdfPages(file: File, ocr: Ocr): Promise<Drawn[] | string> {
       layout: async () => {
         const pixels = pixelsOf(canvas)
         const spots = leaderSpots(text.runs, findSpots(pixels), pixels)
-        // A typed page's words: letter-spaced ones joined, ones with no ink on the page (under a banner) left out.
+        // A typed page's words: as printed, ones with no ink on the page (under a banner) left out.
         return { spots, words: drawnWords ? await ocr.read(canvas) : tidyWords(text.words, pixels), ...(rules.length ? { rules } : {}) }
       },
     })

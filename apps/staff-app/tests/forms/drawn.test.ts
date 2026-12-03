@@ -1,8 +1,8 @@
 // What a typed PDF page draws and prints: its lines and boxes, letter-spaced words mended, and words
 // that are hidden under a banner left out. Small made-up pages; no PDF is opened.
 import { describe, expect, it } from 'vitest'
-import { dropHidden, joinLetters, rulesFrom, shapesFrom, type DrawnShapes } from '../../src/features/forms/drawn'
-import { layoutFrom, type Pixels, type Word } from '../../src/features/forms/layout'
+import { dropHidden, rulesFrom, shapesFrom, type DrawnShapes } from '../../src/features/forms/drawn'
+import { find, layoutFrom, textLines, type Pixels, type Word } from '../../src/features/forms/layout'
 
 const page = { w: 600, h: 800 }
 const none: DrawnShapes = { rects: [], hlines: [], vlines: [] }
@@ -61,13 +61,26 @@ describe('drawn rules', () => {
     expect(rules.some((r) => r.box.h > 0.3)).toBe(true)
   })
 
+  it('keeps the small tick squares when a page has more boxes than the cap, and drops the largest', () => {
+    const squares = Array.from({ length: 120 }, (_, i) => ({ x: 20 + (i % 20) * 25, y: 20 + Math.floor(i / 20) * 40, w: 14, h: 14, filled: false, stroked: true, dark: false }))
+    const big = Array.from({ length: 20 }, (_, i) => ({ x: 20, y: 300 + i * 20, w: 500 - i, h: 15, filled: false, stroked: true, dark: false }))
+    const rules = rulesFrom({ ...none, rects: [...big, ...squares] }, page)
+    expect(rules.filter((r) => r.kind === 'rect')).toHaveLength(100)
+    expect(rules.filter((r) => r.kind === 'rect' && r.box.w < 0.05)).toHaveLength(100)
+  })
+
+  it('a solid dark bar is not a box', () => {
+    const bar = { x: 50, y: 100, w: 400, h: 20, filled: true, stroked: false, dark: true }
+    expect(rulesFrom({ ...none, rects: [bar] }, page)).toHaveLength(0)
+  })
+
   it('layoutFrom keeps rules, checks them, and does not need them', () => {
     const base = { spots: [], words: [] }
     const kept = layoutFrom({ ...base, rules: [{ kind: 'h', box: { x: 0.1, y: 0.2, w: 0.5, h: 0.002 } }, { kind: 'x', box: { x: 0.1, y: 0.2, w: 0.5, h: 0.2 } }, { kind: 'v', box: { x: 2, y: 0.2, w: 0.5, h: 0.2 } }] })
     expect(kept?.rules).toEqual([{ kind: 'h', box: { x: 0.1, y: 0.2, w: 0.5, h: 0.002 } }])
     expect(layoutFrom(base)?.rules).toBeUndefined()
     const many = layoutFrom({ ...base, rules: Array.from({ length: 2000 }, () => ({ kind: 'rect', box: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 } })) })
-    expect(many!.rules!.length).toBeLessThanOrEqual(500)
+    expect(many!.rules!.length).toBeLessThanOrEqual(460)
   })
 })
 
@@ -88,6 +101,20 @@ describe('reading the drawing commands', () => {
     expect(hlines[1]).toMatchObject({ x0: 0, x1: 200, y: 790 })
   })
 
+  it('a paint with no path does not stop the page being read', () => {
+    const list = { fnArray: [ops.constructPath, ops.constructPath], argsArray: [[ops.stroke, [null], null], [ops.stroke, [line(0, 0, 100, 0)]]] }
+    expect(shapesFrom(list, ops, toPage).hlines).toHaveLength(1)
+  })
+
+  it('a circle is not a box, and a box drawn with straight curves is', () => {
+    const k = 0.5523
+    const circle = [0, 100, 50, 2, 100, 50 + 50 * k, 50 + 50 * k, 100, 50, 100, 2, 50 - 50 * k, 100, 0, 50 + 50 * k, 0, 50, 2, 0, 50 - 50 * k, 50 - 50 * k, 0, 50, 0, 2, 50 + 50 * k, 0, 100, 50 - 50 * k, 100, 50]
+    const curve = (x0: number, y0: number, x1: number, y1: number) => [2, x0, y0, x1, y1, x1, y1]
+    const box = [0, 0, 0, ...curve(40, 0, 40, 0), ...curve(40, 20, 40, 20), ...curve(0, 20, 0, 20), ...curve(0, 0, 0, 0)]
+    const list = { fnArray: [ops.constructPath, ops.constructPath], argsArray: [[ops.stroke, [circle]], [ops.stroke, [box]]] }
+    expect(shapesFrom(list, ops, toPage).rects).toHaveLength(1)
+  })
+
   it('a transform before a line scales it, and restore undoes it', () => {
     const list = {
       fnArray: [ops.save, ops.transform, ops.constructPath, ops.restore, ops.constructPath],
@@ -98,17 +125,20 @@ describe('reading the drawing commands', () => {
   })
 })
 
-describe('letter-spaced words', () => {
-  it('mends "CIT Y", "QT Y" and "TA X", and leaves real words and one-letter words alone', () => {
-    const out = joinLetters([word('CIT Y:', 0.1, 0.1), word('QT Y', 0.1, 0.2), word('TA X', 0.1, 0.3), word('TO A', 0.1, 0.4), word('SECTION B', 0.1, 0.5), word('SUB TOTAL', 0.1, 0.6), word('S U R N A M E', 0.1, 0.7)], 0.75)
-    expect(out.map((w) => w.text)).toEqual(['CITY:', 'QTY', 'TAX', 'TO A', 'SECTION B', 'SUB TOTAL', 'SURNAME'])
+describe('letter-spaced words are matched, not rewritten', () => {
+  const lines = (list: Word[]) => textLines(list, 1.414)
+  it('"CIT Y:", "QT Y" and "S U R N A M E" are found by their labels', () => {
+    const list = [word('CIT Y:', 0.1, 0.1), word('QT Y', 0.1, 0.2), word('S U R N A M E', 0.1, 0.3)]
+    expect(find('city', lines(list))).toHaveLength(1)
+    expect(find('qty', lines(list))).toHaveLength(1)
+    expect(find('surname', lines(list))).toHaveLength(1)
   })
 
-  it('single letters close together on one baseline are one word; far apart ones are not', () => {
-    const out = joinLetters([word('N', 0.1, 0.1, 0.01), word('A', 0.112, 0.1, 0.01), word('M', 0.124, 0.1, 0.01), word('E', 0.136, 0.1, 0.01), word('X', 0.5, 0.1, 0.01), word('Y', 0.5, 0.3, 0.01)], 0.75)
-    expect(out.map((w) => w.text)).toEqual(['NAME', 'X', 'Y'])
-    expect(out[0].box.x).toBeCloseTo(0.1, 4)
-    expect(out[0].box.w).toBeCloseTo(0.046, 3)
+  it('real words keep their own labels: "SEX M" is found as "Sex", "TAX N" as "Tax"', () => {
+    const list = [word('SEX M', 0.1, 0.1), word('TAX N', 0.1, 0.2), word('BOX B', 0.1, 0.3), word('A B C D', 0.1, 0.4)]
+    expect(find('sex', lines(list))).toHaveLength(1)
+    expect(find('tax', lines(list))).toHaveLength(1)
+    expect(find('box', lines(list))).toHaveLength(1)
   })
 })
 
@@ -143,5 +173,13 @@ describe('words with no ink on the page', () => {
     const over = word('Hey there, this covers it all', 0.05, 0.1, 0.5, 0.03)
     expect(dropHidden([under, over], img).map((w) => w.text)).toEqual(['Hey there, this covers it all'])
     expect(dropHidden([under, { ...under }], img)).toHaveLength(2)
+  })
+
+  it('a big word printed later (a watermark) does not drop the small labels under it', () => {
+    const img = blank()
+    for (let x = 0; x < W; x += 4) ink(img, x, 0, x + 2, H)
+    const label = word('NAME:', 0.1, 0.1, 0.1, 0.02)
+    const watermark = word('DEMO VERSION', 0.0, 0.0, 1, 0.3)
+    expect(dropHidden([label, watermark], img)).toHaveLength(2)
   })
 })
