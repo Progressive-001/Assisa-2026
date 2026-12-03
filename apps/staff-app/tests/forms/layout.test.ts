@@ -99,13 +99,52 @@ describe('finding the places to write on a page', () => {
     expect(lines[0].box.w).toBeCloseTo(0.255, 4)
   })
 
-  it('two rows of cells, the second wrapping under a label, are one place', () => {
+  it('rows of cells directly under each other (first name, middle name, surname) are each their own place', () => {
+    const { img, outline } = page()
+    for (const y of [300, 326, 352]) for (let i = 0; i < 10; i++) outline(200 + i * 24, y, 224 + i * 24, y + 24)
+    const comb = findSpots(img).filter((s) => s.kind === 'comb')
+    expect(comb).toHaveLength(3)
+    expect(comb.map((c) => c.cells?.length)).toEqual([10, 10, 10])
+    expect(comb[0].box.y + comb[0].box.h).toBeLessThanOrEqual(comb[1].box.y + 0.003)
+  })
+
+  it('a short first row and a longer one under it are two places too', () => {
     const { img, outline } = page()
     for (let i = 0; i < 4; i++) outline(300 + i * 24, 300, 324 + i * 24, 324)
     for (let i = 0; i < 8; i++) outline(204 + i * 24, 330, 228 + i * 24, 354)
     const comb = findSpots(img).filter((s) => s.kind === 'comb')
-    expect(comb).toHaveLength(1)
-    expect(comb[0].cells).toHaveLength(12)
+    expect(comb.map((c) => c.cells?.length)).toEqual([4, 8])
+  })
+
+  it('a pale box with only its underline drawn, beside leader dots typed in the text: the dots stop where the box starts', () => {
+    const { img, ink } = page()
+    ink(500, 600, 600, 601) // the box's underline
+    // The text says the dots run into the box (its width is a guess), and the box itself is typed as underscores.
+    const dots = leaderSpots([box(0.15, 0.59, 0.5, 0.01), box(0.625, 0.59, 0.125, 0.01)], [spot('line', box(0.625, 0.58, 0.125, 0.02))], img).filter((s) => s.kind === 'line')
+    expect(dots).toHaveLength(2)
+    const [leader, writing] = dots.sort((a, b) => a.box.x - b.box.x)
+    expect(leader.dots).toBe(true)
+    expect(leader.box.x + leader.box.w).toBeLessThanOrEqual(writing.box.x + 0.001)
+  })
+})
+
+describe('a page with too many places keeps the hardest to find again', () => {
+  it('letter cells and tick squares first, then boxes, then lines; cells in whole rows', () => {
+    const sent = [
+      ...Array.from({ length: 450 }, (_, i) => ({ kind: 'line', box: box(0.1, 0.001 + i * 0.002, 0.3, 0.0015) })),
+      ...Array.from({ length: 100 }, (_, i) => ({ kind: 'box', box: box(0.5, 0.001 + i * 0.002, 0.3, 0.0015) })),
+      { kind: 'comb', box: box(0.2, 0.9, 0.4, 0.01), cells: Array.from({ length: 30 }, (_, i) => box(0.2 + i * 0.01, 0.9, 0.01, 0.01)) },
+    ]
+    const layout = layoutFrom({ spots: sent, words: [] })!
+    expect(layout.spots).toHaveLength(500)
+    expect(layout.spots.some((s) => s.kind === 'comb')).toBe(true)
+    expect(layout.spots.filter((s) => s.kind === 'box')).toHaveLength(100)
+    expect(layout.spots.filter((s) => s.kind === 'line')).toHaveLength(399)
+    // Three rows of 30 cells in one comb sent by an older page: two whole rows are kept, not 80 cells.
+    const cells = [0.1, 0.2, 0.3].flatMap((y) => Array.from({ length: 30 }, (_, i) => box(0.05 + i * 0.02, y, 0.02, 0.02)))
+    const kept = layoutFrom({ spots: [{ kind: 'comb', box: box(0.05, 0.1, 0.6, 0.22), cells }], words: [] })!.spots[0].cells!
+    expect(kept).toHaveLength(60)
+    expect(kept.every((c) => c.y <= 0.2)).toBe(true)
   })
 })
 
@@ -196,6 +235,68 @@ describe('each box in the place its label says', () => {
     expect(usd.option_boxes.map((b) => [b.option, b.x])).toEqual([['Yes', 0.34]])
   })
 
+  it('a box on the label’s own line wins over one just below the label', () => {
+    // "Date of birth ▭" with a second box just under the label, which belongs to the row below.
+    const layout: Layout = {
+      words: [word('Date of birth', box(0.1, 0.3, 0.1, 0.01)), word('Town', box(0.1, 0.34, 0.05, 0.01))],
+      spots: [spot('comb', box(0.1, 0.312, 0.2, 0.012), 8), spot('comb', box(0.26, 0.296, 0.2, 0.014), 8)],
+    }
+    const [birth] = on(layout, [found('Date of birth', 'text', { printed_text: 'Date of birth' })])
+    expect(birth.box!.x).toBe(0.26)
+  })
+
+  it('a box just before the label is the label on its left’s: the one after it is this label’s', () => {
+    const layout: Layout = {
+      words: [word('Town', box(0.05, 0.3, 0.04, 0.01)), word('LGA', box(0.5, 0.3, 0.04, 0.01))],
+      spots: [spot('comb', box(0.2, 0.298, 0.29, 0.014), 10), spot('comb', box(0.6, 0.298, 0.24, 0.014), 8)],
+    }
+    const [town, lga] = on(layout, [found('Town', 'text'), found('LGA', 'text')])
+    expect(town.box!.x).toBe(0.2)
+    expect(lga.box!.x).toBe(0.6)
+    // Alone, a label with nothing after it still takes the box printed just before it.
+    const [only] = on({ words: [word('(ACCOUNT NAME)', box(0.5, 0.3, 0.12, 0.01))], spots: [spot('line', box(0.2, 0.296, 0.29, 0.016))] }, [found('Account name', 'name', { printed_text: '(ACCOUNT NAME)' })])
+    expect(only.box!.x).toBe(0.2)
+  })
+
+  it('a box at the end of leader dots is the answer, not the dots', () => {
+    const dots: Spot = { kind: 'line', dots: true, box: box(0.15, 0.288, 0.5, 0.016) }
+    const writing = spot('line', box(0.671, 0.288, 0.149, 0.016))
+    const layout: Layout = { words: [word('Salary', box(0.1, 0.294, 0.04, 0.01)), word('N', box(0.655, 0.294, 0.01, 0.01))], spots: [dots, writing] }
+    const [salary] = on(layout, [found('Salary', 'money')])
+    expect(salary.box).toEqual(writing.box)
+    // Dots with nothing at their end are still a line to write on.
+    const [lone] = on({ words: layout.words.slice(0, 1), spots: [dots] }, [found('Salary', 'money')])
+    expect(lone.box).toEqual(dots.box)
+  })
+
+  it('a frame round a whole section is not a place to write', () => {
+    const frame = spot('box', box(0.05, 0.4, 0.9, 0.06))
+    const layout: Layout = {
+      words: [word('Other specify', box(0.3, 0.44, 0.08, 0.01))],
+      spots: [frame, spot('tick', box(0.2, 0.42, 0.02, 0.012)), spot('tick', box(0.5, 0.42, 0.02, 0.012)), spot('line', box(0.4, 0.43, 0.3, 0.02))],
+    }
+    const [other] = on(layout, [found('Other', 'text', { printed_text: 'Other specify' })])
+    expect(other.box).toEqual(box(0.4, 0.43, 0.3, 0.02))
+  })
+
+  it('one label for a row of boxes (2022, 2023, 2024): each takes the next box along the row', () => {
+    const layout: Layout = {
+      words: [word('Salary', box(0.1, 0.3, 0.05, 0.01))],
+      spots: [spot('line', box(0.46, 0.29, 0.14, 0.02)), spot('line', box(0.62, 0.29, 0.12, 0.02)), spot('line', box(0.75, 0.29, 0.12, 0.02))],
+    }
+    const list = on(layout, [2022, 2023, 2024].map((y) => found(`Salary ${y}`, 'money', { printed_text: 'Salary' })))
+    expect(list.map((f) => f.box?.x)).toEqual([0.46, 0.62, 0.75])
+  })
+
+  it('an address takes the rows of cells under its first row; a name takes only its own', () => {
+    const rows = [0.3, 0.3 + 0.0135, 0.3 + 0.027].map((y) => spot('comb', box(0.25, y, 0.6, 0.012), 20))
+    const layout: Layout = { words: [word('Address', box(0.05, 0.3, 0.06, 0.01))], spots: rows }
+    const [address] = on(layout, [found('Address', 'address')])
+    expect(address.cells).toHaveLength(60)
+    const [name] = on({ words: [word('Name', box(0.05, 0.3, 0.04, 0.01))], spots: rows.map((r) => ({ ...r })) }, [found('Name', 'name')])
+    expect(name.cells).toHaveLength(20)
+  })
+
   it('a photo has no words: the guess moves onto the place it overlaps', () => {
     const line = spot('line', box(0.2, 0.3, 0.4, 0.02))
     const [occupation] = on({ words: [], spots: [line, spot('line', box(0.2, 0.5, 0.4, 0.02))] }, [found('Occupation', 'text', { box: box(0.25, 0.295, 0.3, 0.03) })])
@@ -211,7 +312,7 @@ describe('each box in the place its label says', () => {
 describe('what the browser sends is checked', () => {
   it('only known kinds, boxes on the page, and not too many', () => {
     const layout = layoutFrom({
-      spots: [{ kind: 'line', box: box(0.1, 0.1, 0.3, 0.02) }, { kind: 'script', box: box(0.1, 0.1, 0.3, 0.02) }, { kind: 'box', box: box(1.2, 0.1, 0.3, 0.02) }, ...Array(600).fill({ kind: 'tick', box: box(0.5, 0.5, 0.01, 0.01) })],
+      spots: [{ kind: 'line', box: box(0.1, 0.1, 0.3, 0.02) }, { kind: 'script', box: box(0.1, 0.1, 0.3, 0.02) }, { kind: 'box', box: box(1.2, 0.1, 0.3, 0.02) }, ...Array(600).fill({ kind: 'line', box: box(0.5, 0.5, 0.3, 0.01) })],
       words: [{ text: 'Name\u0000<b>', box: box(0.1, 0.1, 0.05, 0.01) }, { text: 42, box: box(0.1, 0.1, 0.05, 0.01) }],
     })
     expect(layout?.spots[0]).toEqual({ kind: 'line', box: box(0.1, 0.1, 0.3, 0.02) })

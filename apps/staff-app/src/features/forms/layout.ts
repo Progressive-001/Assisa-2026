@@ -73,7 +73,43 @@ export function leaderSpots(runs: Box[], spots: Spot[], img?: Pixels): Spot[] {
     return dx > Math.min(a.w, b.w) * 0.5 && dy > 0
   }
   const kept = spots.filter((s) => s.kind !== 'line' || !lines.some((l) => same(l.box, s.box)))
-  return [...kept, ...lines].slice(0, MAX_SPOTS)
+  return capSpots([...kept, ...lines])
+}
+
+/** At most MAX_SPOTS spots. On a page with more, rows of letter cells and tick squares are kept first
+ *  (the answers that are hardest to find again), then boxes, then lines; each group in page order. */
+export function capSpots(spots: Spot[]): Spot[] {
+  if (spots.length <= MAX_SPOTS) return spots
+  const rank = { comb: 0, tick: 0, box: 1, line: 2 }
+  const keep = new Set(
+    spots
+      .map((s, i) => ({ s, i }))
+      .sort((a, b) => rank[a.s.kind] - rank[b.s.kind] || a.i - b.i)
+      .slice(0, MAX_SPOTS)
+      .map((x) => x.s),
+  )
+  return spots.filter((s) => keep.has(s))
+}
+
+/** At most MAX_CELLS letter cells, kept in whole rows: a row is never cut in the middle (unless it is
+ *  longer than the cap by itself), so a dense page keeps the rows it has. */
+export function capCells(cells: Box[]): Box[] {
+  if (cells.length <= MAX_CELLS) return cells
+  const rows: Box[][] = []
+  for (const c of cells) {
+    const row = rows[rows.length - 1]
+    if (row && Math.abs(c.y - row[0].y) < row[0].h * 0.5) row.push(c)
+    else rows.push([c])
+  }
+  const out: Box[] = []
+  for (const row of rows) {
+    if (out.length + row.length > MAX_CELLS) {
+      if (!out.length) out.push(...row.slice(0, MAX_CELLS))
+      break
+    }
+    out.push(...row)
+  }
+  return out
 }
 
 /** Where a run of dots really starts and ends. The text gives one width for "DATE: ……", shared out
@@ -172,7 +208,7 @@ export function findSpots(img: Pixels): Spot[] {
   for (const r of big) spots.push({ kind: 'box', box: frac(r) })
 
   for (const line of lines(ink, W, H, rects)) spots.push({ kind: 'line', box: frac(line) })
-  return spots.slice(0, MAX_SPOTS)
+  return capSpots(spots)
 }
 
 /** Solid coloured tabs and bars, which may hold light words ("Account Name" in white on red): their
@@ -526,13 +562,14 @@ const KINDS: SpotKind[] = ['line', 'box', 'comb', 'tick']
 /** A page's layout as sent by the browser, checked: at most so many spots and words, all inside the page. */
 export function layoutFrom(v: unknown): Layout | undefined {
   if (!plain(v) || !Array.isArray(v.spots) || !Array.isArray(v.words)) return undefined
-  const spots = v.spots.slice(0, MAX_SPOTS).flatMap((s): Spot[] => {
+  const checked = v.spots.slice(0, MAX_SPOTS * 2).flatMap((s): Spot[] => {
     if (!plain(s) || !KINDS.includes(s.kind as SpotKind)) return []
     const box = boxIn(s.box)
     if (!box) return []
-    const cells = s.kind === 'comb' && Array.isArray(s.cells) ? s.cells.slice(0, MAX_CELLS).map(boxIn).filter((c): c is Box => !!c) : undefined
+    const cells = s.kind === 'comb' && Array.isArray(s.cells) ? capCells(s.cells.slice(0, MAX_CELLS * 4).map(boxIn).filter((c): c is Box => !!c)) : undefined
     return [{ kind: s.kind as SpotKind, box, ...(cells?.length ? { cells } : {}), ...(s.kind === 'line' && s.dots === true ? { dots: true } : {}) }]
   })
+  const spots = capSpots(checked)
   const words = v.words.slice(0, MAX_WORDS).flatMap((w): Word[] => {
     if (!plain(w) || typeof w.text !== 'string') return []
     const text = w.text.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)
