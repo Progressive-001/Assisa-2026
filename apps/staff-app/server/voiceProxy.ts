@@ -775,12 +775,20 @@ export function apiHandler(keys: VoiceKeys) {
     if (url === '/api/csp-report') return void handleCspReport(counters, req, res).catch(fail(res))
     // What it has counted, for the owner only (this machine, or the STATS_KEY): a week with nothing is the sign to enforce.
     if (url === '/api/demo/csp-reports') {
+      // The same owner sign-in as the stats pages (statsKey.ts): a header, or the stats cookie; the address
+      // form only for one more release, with a warning.
       const query = new URL(req.url ?? '/', 'http://local').searchParams
-      const key = query.get('key') ?? ''
-      if (!fromThisMachine(req) && !(keys.statsKey && key && sameSecret(key, keys.statsKey))) return next()
-      res.setHeader('X-Robots-Tag', 'noindex')
-      const days = Math.min(30, Math.max(1, Math.floor(Number(query.get('days'))) || 7))
-      return void cspSummary(counters, days).then((summary) => json(res, 200, summary)).catch(fail(res))
+      return void (async () => {
+        if (!fromThisMachine(req)) {
+          const access = await statsAccess(req, query, keys.statsKey)
+          if (!access.ok) return access.refused ? json(res, 401, { error: WRONG_KEY }) : next()
+          if (access.via === 'url') warnUrlKey()
+        }
+        res.setHeader('X-Robots-Tag', 'noindex')
+        res.setHeader('Cache-Control', 'no-store')
+        const days = Math.min(30, Math.max(1, Math.floor(Number(query.get('days'))) || 7))
+        json(res, 200, await cspSummary(counters, days))
+      })().catch(fail(res))
     }
     // The contact forms (the website's and the demo's "Get started"): emailed to the team.
     if (url === '/api/contact') return void handleContact(keys.contact, counters, !!keys.mock, req, res).catch(fail(res))

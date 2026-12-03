@@ -188,10 +188,14 @@ describe('the API', () => {
     expect((await send('10.0.0.1', 'not json')).status).toBe(204)
   })
 
-  it('shows the owner the counts, and only with the key', async () => {
-    const asked = (qs: string) => fetch(`${base}/api/demo/csp-reports${qs}`, { headers: { 'x-forwarded-for': '10.0.0.9' } })
+  it('shows the owner the counts, and only with the key (the same sign-in as the stats pages)', async () => {
+    const asked = (qs: string, headers: Record<string, string> = {}) => fetch(`${base}/api/demo/csp-reports${qs}`, { headers: { 'x-forwarded-for': '10.0.0.9', ...headers } })
     expect((await asked('')).status).toBe(404)
-    expect((await asked('?key=wrong')).status).toBe(404)
+    expect((await asked('?key=wrong')).status).toBe(401)
+    expect((await asked('', { 'x-stats-key': 'wrong' })).status).toBe(401)
+    const byHeader = await asked('?days=3', { 'x-stats-key': 'owner-key' })
+    expect(byHeader.status).toBe(200)
+    expect(byHeader.headers.get('cache-control')).toBe('no-store')
     const r = await asked('?key=owner-key&days=3')
     expect(r.status).toBe(200)
     const body = (await r.json()) as { store: string; days: { date: string; total: number }[] }
