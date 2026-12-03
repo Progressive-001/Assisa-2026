@@ -223,8 +223,18 @@ export function gridOf(page: Page, h: Box): { x0: number; x1: number; rows: Box[
   return rows.length >= 2 ? { x0, x1, rows } : undefined
 }
 
-/** The same label twice in a row of boxes: reading order is by column halves, then down (as the old rule did). */
-const inOrder = (a: Hit, b: Hit) => Math.floor((a.box.x + a.box.w / 2) * 2) - Math.floor((b.box.x + b.box.w / 2) * 2) || a.box.y - b.box.y
+/** Reading order: top to bottom, then left to right (a line's words share a row). */
+const inOrder = (a: Hit, b: Hit) => (Math.abs(a.box.y - b.box.y) < Math.min(a.box.h, b.box.h) * 0.6 ? a.box.x - b.box.x : a.box.y - b.box.y)
+
+/** The label's places on the page, the plainest first: a printed word or phrase of its own, a line of its own, then any run
+ *  that starts with these words. Only the plainest are kept when there are enough of them for every box with this label. */
+function plainest(hits: Hit[], boxes: number): Hit[] {
+  for (const keep of [(h: Hit) => h.exact && h.whole, (h: Hit) => h.exact, (h: Hit) => h.whole]) {
+    const some = hits.filter(keep)
+    if (some.length >= boxes) return some
+  }
+  return hits
+}
 
 /** A printed label and its row number: "item 3" is "item" and 3. */
 function numbered(text: string): { head: string; n: number } | undefined {
@@ -420,7 +430,7 @@ export function anchorByLabel(found: Found[], pages: { layout?: Layout; ratio: n
         if (!hits.length) hits = find(f.label, page.lines)
       }
       const twins = asked.get(labelOf(f)) ?? [f]
-      entries.push({ f, hits: hits.sort(inOrder), row, k: twins.indexOf(f), heading })
+      entries.push({ f, hits: plainest(hits, twins.length).sort(inOrder), row, k: twins.indexOf(f), heading })
     }
 
     const labels = new Map<Found, Hit>()
