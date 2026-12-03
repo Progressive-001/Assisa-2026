@@ -10,7 +10,8 @@
 // uses them to put each answer exactly in its spot (layout.ts).
 import type { Prepared } from './formsApi'
 import type { Box } from '../../types'
-import { findBlocks, findSpots, leaderSpots, type Layout, type Word } from './layout'
+import { findBlocks, findSpots, leaderSpots, type Layout, type Rule, type Word } from './layout'
+import { rulesFrom, shapesFrom, tidyWords } from './drawn'
 
 /** The files together (the server allows a little more). */
 export const MAX_BYTES = 3_100_000
@@ -259,6 +260,18 @@ async function wordsOf(page: import('pdfjs-dist').PDFPageProxy, viewport: import
   return { words: out.slice(0, 900), runs }
 }
 
+/** The lines and boxes a PDF page draws, from its drawing commands (drawn.ts). Needs the page open, so it is
+ *  read while the file is; a page that won't be read has none, and the layout goes without. */
+async function rulesOf(page: import('pdfjs-dist').PDFPageProxy, pdfjs: PdfJs): Promise<Rule[]> {
+  try {
+    const view = page.getViewport({ scale: 1 })
+    const shapes = shapesFrom(await page.getOperatorList(), pdfjs.OPS as unknown as Record<string, number>, (x, y) => view.convertToViewportPoint(x, y) as number[])
+    return rulesFrom(shapes, { w: view.width, h: view.height })
+  } catch {
+    return []
+  }
+}
+
 /** Each page of a PDF, drawn as an image (pdf.js is loaded when the upload box opens, or now). */
 async function pdfPages(file: File, ocr: Ocr): Promise<Drawn[] | string> {
   let pdfjs: PdfJs
@@ -286,6 +299,8 @@ async function pdfPages(file: File, ocr: Ocr): Promise<Drawn[] | string> {
     const text = await wordsOf(page, viewport)
     const drawnWords = text.words.length < 5
     if (drawnWords) ocr.warm()
+    // A typed page's drawn rules are read now, while the file is open (a scan has none to read).
+    const rules = drawnWords ? [] : await rulesOf(page, pdfjs)
     const preview = previewOf(canvas)
     pages.push({
       page: { ...(await pageOf(canvas, `${file.name.replace(/\.pdf$/i, '')} page ${n}.jpg`)), preview },
@@ -293,7 +308,8 @@ async function pdfPages(file: File, ocr: Ocr): Promise<Drawn[] | string> {
       layout: async () => {
         const pixels = pixelsOf(canvas)
         const spots = leaderSpots(text.runs, findSpots(pixels), pixels)
-        return { spots, words: drawnWords ? await ocr.read(canvas) : text.words }
+        // A typed page's words: letter-spaced ones joined, ones with no ink on the page (under a banner) left out.
+        return { spots, words: drawnWords ? await ocr.read(canvas) : tidyWords(text.words, pixels), ...(rules.length ? { rules } : {}) }
       },
     })
   }
