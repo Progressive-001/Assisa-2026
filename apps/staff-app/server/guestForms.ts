@@ -97,7 +97,7 @@ export type GuestFormsDeps = {
   key?: string
   model: string
   mock: boolean
-  counters: { add(key: string, ttlSeconds: number): Promise<number> }
+  counters: { add(key: string, ttlSeconds: number): Promise<number>; addSure?(key: string, ttlSeconds: number): Promise<number> }
   /** All guests together, a day: the same cap the paid services share (GUEST_DAILY_LIMIT). */
   dailyLimit: number
   /** The request carries the owner's sign-in cookie (statsKey.ts ownerByCookie): the visitor limits do not apply. */
@@ -186,7 +186,10 @@ export async function handleGuestForm(deps: GuestFormsDeps, req: IncomingMessage
   const day = new Date().toISOString().slice(0, 10)
   if (deps.isOwner) {
     // The owner is counted on their own: a high daily limit, and nothing taken from the visitors' cap.
-    const mine = await deps.counters.add(`assisa:demoform:owner:${day}`, 2 * 86_400)
+    // Counted only where every server shares the count (addSure): if it can't be reached, no reading.
+    const sure = deps.counters.addSure?.bind(deps.counters) ?? deps.counters.add.bind(deps.counters)
+    const mine = await sure(`assisa:demoform:owner:${day}`, 2 * 86_400).catch(() => undefined)
+    if (mine === undefined) return json(res, 503, { error: 'Today’s count can’t be checked just now. Please try again in a minute.' })
     if (mine > READS_PER_OWNER) {
       return json(res, 429, { error: `You’ve had ${READS_PER_OWNER} forms read today. Please try again tomorrow.`, limit: 'owner' })
     }
