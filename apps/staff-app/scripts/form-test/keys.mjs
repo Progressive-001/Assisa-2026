@@ -30,6 +30,7 @@ const app = await loadApp()
 const { draftPage, kindFrom, labelFor } = await app.load('/scripts/form-test/draft.ts')
 const { tidy } = await app.load('/scripts/form-test/geometry.ts')
 const { inReadingOrder } = await app.load('/scripts/form-test/score.ts')
+const drawn = await app.load('/src/features/forms/drawn.ts')
 
 const UNITS = 'Fractions of the page (0 to 1): x and y of the box’s top left corner from the page’s top left, w and h its width and height.'
 const COLOURS = { text: '#d11a2a', date: '#b5179e', number: '#1565c0', cells: '#e07a00', tick: '#0a8a3a', signature: '#6a1b9a', photo: '#00838f', office: '#666666' }
@@ -105,7 +106,7 @@ for (const form of chooseForms(rest)) {
     const perPage = []
     for (let n = 1; n <= count; n++) {
       const page = await doc.getPage(n)
-      const shapes = await pageShapes(page)
+      const shapes = await pageShapes(page, drawn)
       key.pages.push({ w: Math.round(shapes.size.w * 100) / 100, h: Math.round(shapes.size.h * 100) / 100 })
       const fields = await fieldsOf(page)
       fieldCount += fields.filter((f) => !f.push).length
