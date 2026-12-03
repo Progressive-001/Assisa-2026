@@ -689,6 +689,59 @@ button.cf-tick:hover i {
   height: 100%;
   display: block;
 }
+/* The details that have no box on the form: listed after the pages, one to a row, on a sheet of their own. */
+.rf-extra {
+  padding: 28px 7%;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(16, 20, 24, 0.18), 0 0 0 1px rgba(16, 20, 24, 0.06);
+  color: #1a1f26;
+}
+.rf-extra h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.rf-extra p {
+  margin: 4px 0 14px;
+  color: #6b7280;
+  font-size: 12px;
+}
+.rf-extra dl {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.rf-extra-row dt {
+  color: #4b5563;
+  font-size: 11px;
+}
+.rf-extra-row dd {
+  min-height: 24px;
+  margin: 2px 0 0;
+  padding-bottom: 3px;
+  border-bottom: 1px solid #9aa3ad;
+  font-size: 14px;
+}
+.rf-extra-answer {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rf-extra-edit {
+  margin-top: 6px;
+}
+@media print {
+  .cf-real .rf-extra {
+    break-before: page;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
 /* A page whose picture is on its way: the shape of a form, soft and out of focus, with the loader
    over it near the top (where a short preview of the page shows too). Never a blank sheet. */
 .rf-loading {

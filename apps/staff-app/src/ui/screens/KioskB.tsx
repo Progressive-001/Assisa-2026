@@ -178,7 +178,8 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
     // images directly. No storage round-trip or second network request before the visitor sees it.
     const directForm = formFirstDefinition(
       own.form,
-      pages.map((page) => ({ kind: 'image' as const, url: `data:${page.type};base64,${page.data}` })),
+      // Only a picture is a page: a Word file has none, so its form is the extra pages alone (never a broken image).
+      pages.filter((page) => page.type.startsWith('image/')).map((page) => ({ kind: 'image' as const, url: `data:${page.type};base64,${page.data}` })),
       undefined,
       { includeCustomerName: true, nameInParts: true },
     )

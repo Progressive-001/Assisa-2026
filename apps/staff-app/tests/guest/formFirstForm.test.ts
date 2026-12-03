@@ -5,6 +5,9 @@
 import { describe, expect, it } from 'vitest'
 import { MERIDIAN_FORM, MERIDIAN_PAGES } from '../../src/data/meridianForm'
 import { SAMPLE_FORM, SAMPLE_PAGES, sampleFormWithPidgin } from '../../src/data/sampleForm'
+import { COMPLAINT_PAGES } from '../../src/data/complaintForm'
+import { complaintHandover } from '../../src/features/guest/complaintHandover'
+import type { FieldDef, Workflow } from '../../src/types'
 import { A4_HEIGHT, A4_WIDTH, formFirstDefinition } from '../../src/features/guest/formFirstForm'
 import {
   beginFieldCorrection,
@@ -278,5 +281,210 @@ describe('the answer offered for a box suits that box', () => {
       .filter((s) => s.answer?.kind === 'text' && !/date|birth/i.test(s.id))
       .map((s) => s.suggestionEn.toLowerCase())
     expect(new Set(written).size).toBe(written.length)
+  })
+})
+
+// A detail whose box was not found is never written over the printed form: it goes on extra pages.
+describe('details with no box on the form go on extra pages', () => {
+  const field = (key: string, label: string, extra: Partial<FieldDef> = {}): FieldDef => ({
+    key,
+    label,
+    kind: 'text',
+    route: 'ai',
+    required: false,
+    critical: false,
+    ...extra,
+  })
+  const placed = field('surname', 'Surname', { place: { page: 1, box: { x: 0.1, y: 0.2, w: 0.5, h: 0.03 } } })
+  const formOf = (fields: FieldDef[], pages = 1): Workflow =>
+    ({ ...SAMPLE_FORM, id: 'own-extra', name: 'My form', fields, pages: Array.from({ length: pages }, () => ({ w: 1240, h: 1754 })) }) as Workflow
+  const svgOf = (screen: ReturnType<typeof formFirstDefinition>, page: number) => {
+    const d = screen.drawings?.[page]
+    return d?.kind === 'svg' ? d.svg : ''
+  }
+
+  it('puts an unplaced answer on the extra page, and leaves a placed one where it is', () => {
+    const screen = formFirstDefinition(formOf([placed, field('note', 'Anything else')]), [{ kind: 'image', url: '/p/1' }])
+    const a = screen.fields.find((f) => f.id === 'surname')!
+    const b = screen.fields.find((f) => f.id === 'note')!
+    expect(a.page).toBe(0)
+    expect(a.x).toBe(Math.round(0.1 * screen.pageWidth))
+    expect(b.page).toBe(1)
+    expect(screen.pageCount).toBe(2)
+    expect(screen.drawings).toHaveLength(2)
+    expect(screen.drawings?.[0]).toEqual({ kind: 'image', url: '/p/1' })
+    expect(svgOf(screen, 1)).toContain('Extra details')
+    expect(svgOf(screen, 1)).toContain('Answers that have no box on the form')
+    expect(svgOf(screen, 1)).toContain('Anything else')
+  })
+
+  it('lands on the extra page index even when no page was drawn', () => {
+    // The kiosk hands over `[]` for a form it holds: its own pages stay blank, the extra page is last.
+    const screen = formFirstDefinition(formOf([placed, field('note', 'Anything else')], 3), [])
+    expect(screen.pageCount).toBe(4)
+    expect(screen.drawings).toHaveLength(4)
+    expect(screen.fields.find((f) => f.id === 'note')!.page).toBe(3)
+    expect(svgOf(screen, 0)).toBe('')
+    expect(svgOf(screen, 3)).toContain('Anything else')
+  })
+
+  it('writes the answer on its own line, below the label, inside the page', () => {
+    const screen = formFirstDefinition(formOf([field('a', 'First'), field('b', 'Second')]))
+    const [a, b] = ['a', 'b'].map((id) => screen.fields.find((f) => f.id === id)!)
+    expect(b.y - a.y).toBe(34)
+    for (const f of [a, b]) {
+      expect(f.x).toBeGreaterThanOrEqual(0)
+      expect(f.x + f.w).toBeLessThanOrEqual(screen.pageWidth)
+      expect(f.y + f.h).toBeLessThanOrEqual(screen.pageHeight)
+    }
+  })
+
+  it('gives a long answer a taller row', () => {
+    const screen = formFirstDefinition(formOf([field('a', 'First'), field('story', 'Tell us more', { kind: 'longtext' }), field('b', 'Last')]))
+    const [a, story, b] = ['a', 'story', 'b'].map((id) => screen.fields.find((f) => f.id === id)!)
+    expect(story.type).toBe('textarea')
+    expect(story.h).toBeGreaterThan(a.h * 2)
+    expect(b.y - story.y).toBe(68)
+  })
+
+  it('has no page of its own for a form with no pages and no boxes: the extra pages are the only pages', () => {
+    const own = { ...formOf([field('a', 'First'), field('b', 'Second')]), pages: undefined } as unknown as Workflow
+    const screen = formFirstDefinition(own, [])
+    expect(screen.pageCount).toBe(1)
+    expect(screen.drawings).toHaveLength(1)
+    expect(svgOf(screen, 0)).toContain('Extra details')
+    expect(screen.fields.every((f) => f.page === 0)).toBe(true)
+    // With enough details to need a second sheet, there are two pages and no blank one before them.
+    const many = { ...own, fields: Array.from({ length: 30 }, (_, i) => field(`d${i}`, `Detail ${i}`)) } as unknown as Workflow
+    const long = formFirstDefinition(many, [])
+    expect(long.pageCount).toBe(2)
+    expect(svgOf(long, 0)).toContain('Detail 0')
+  })
+
+  it('keeps one blank page for a placed box when no page was drawn or counted', () => {
+    const own = { ...formOf([placed, field('note', 'Anything else')]), pages: undefined } as unknown as Workflow
+    const screen = formFirstDefinition(own, [])
+    expect(screen.pageCount).toBe(2)
+    expect(screen.fields.find((f) => f.id === 'surname')!.page).toBe(0)
+    expect(screen.fields.find((f) => f.id === 'note')!.page).toBe(1)
+    expect(svgOf(screen, 0)).toBe('')
+  })
+
+  it('has no extra page when every detail is placed', () => {
+    const screen = formFirstDefinition(formOf([placed]), [{ kind: 'image', url: '/p/1' }])
+    expect(screen.pageCount).toBe(1)
+    expect(screen.drawings).toEqual([{ kind: 'image', url: '/p/1' }])
+  })
+
+  it('has no extra page on the built-in demo forms', () => {
+    for (const [form, pages] of [[MERIDIAN_FORM, MERIDIAN_PAGES], [SAMPLE_FORM, SAMPLE_PAGES]] as const) {
+      const screen = formFirstDefinition(form, svgs(pages), undefined, { includeCustomerName: true, nameInParts: true })
+      expect(screen.pageCount).toBe(pages.length)
+      expect(screen.drawings).toHaveLength(pages.length)
+      for (const f of screen.fields) expect(f.page).toBeLessThan(pages.length)
+    }
+    const complaint = complaintHandover(null)
+    expect(complaint.pageCount).toBe(COMPLAINT_PAGES.length)
+    expect(complaint.drawings).toHaveLength(COMPLAINT_PAGES.length)
+  })
+
+  it('spills onto a second extra page when the first is full', () => {
+    const many = Array.from({ length: 30 }, (_, i) => field(`d${i}`, `Detail ${i}`))
+    const screen = formFirstDefinition(formOf([placed, ...many]), [{ kind: 'image', url: '/p/1' }])
+    const pagesUsed = new Set(screen.fields.filter((f) => f.id.startsWith('d')).map((f) => f.page))
+    expect([...pagesUsed].sort()).toEqual([1, 2])
+    expect(screen.pageCount).toBe(3)
+    expect(screen.drawings).toHaveLength(3)
+    expect(svgOf(screen, 2)).toContain('Extra details')
+    // No answer sits past the foot of its page.
+    for (const f of screen.fields) expect(f.y + f.h).toBeLessThanOrEqual(screen.pageHeight)
+    // Every extra page is drawn with its own rows only.
+    expect(svgOf(screen, 1)).toContain('Detail 0')
+    expect(svgOf(screen, 1)).not.toContain('Detail 29')
+    expect(svgOf(screen, 2)).toContain('Detail 29')
+  })
+
+  it('escapes a label that comes from an uploaded form, and cuts a long one', () => {
+    const nasty = `<script>alert(1)</script> & "Tom's" box`
+    const long = 'x'.repeat(100)
+    const screen = formFirstDefinition(formOf([field('n', nasty), field('l', long)]))
+    const svg = svgOf(screen, 1)
+    expect(svg).not.toContain('<script>')
+    expect(svg).toContain('&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;Tom&#39;s&quot; box')
+    expect(svg).not.toContain(long)
+    expect(svg).toContain(`${'x'.repeat(57)}...`)
+    // The question the visitor hears keeps the form's own words.
+    expect(screen.steps.find((s) => s.id === 'n-step')!.label).toBe(nasty)
+  })
+})
+
+describe('the answer offered fits the box', () => {
+  const offer = (label: string, extra: Partial<FieldDef> = {}) => {
+    const f: FieldDef = { key: label.replace(/\W+/g, ''), label, kind: 'text', route: 'ai', required: false, critical: false, ...extra }
+    const form = { ...SAMPLE_FORM, id: 'own-offer', name: 'F', fields: [f], pages: undefined } as unknown as Workflow
+    return formFirstDefinition(form).steps[0].suggestionEn
+  }
+  const dispute = 'Money left my account yesterday, but I did not make the payment.'
+
+  it('offers the dispute sentence only for a box about a complaint', () => {
+    expect(offer('What happened, in the customer’s words', { key: 'description', kind: 'longtext' })).toBe(dispute)
+    expect(offer('Describe the issue', { kind: 'longtext' })).toBe(dispute)
+    expect(offer('Nature of the dispute', { kind: 'longtext' })).toBe(dispute)
+    expect(offer('Delivery instructions', { kind: 'longtext' })).toBe('Please call me before delivery.')
+    expect(offer('Anything else we should know', { kind: 'longtext' })).toBe('Please call me if you need more details.')
+  })
+
+  it('offers an item, a quantity, a price, a postcode, an order number and a note', () => {
+    expect(offer('Item')).toBe('Rice, 50 kg bag')
+    expect(offer('Product description')).toBe('Rice, 50 kg bag')
+    expect(offer('Quantity')).toBe('2')
+    expect(offer('Qty')).toBe('2')
+    for (const label of ['Price', 'Unit price', 'Subtotal', 'Sub total', 'Total', 'Tax', 'Shipping', 'Discount', 'Fee', 'Amount due']) {
+      expect(offer(label)).toBe('₦25,000')
+    }
+    expect(offer('ZIP code')).toBe('100001')
+    expect(offer('Postal code')).toBe('100001')
+    expect(offer('Order number')).toBe('ORD-10482')
+    expect(offer('Invoice no.')).toBe('ORD-10482')
+    expect(offer('Notes')).toBe('Please call me if you need more details.')
+    expect(offer('Comments')).toBe('Please call me if you need more details.')
+    expect(offer('Remarks')).toBe('Please call me if you need more details.')
+  })
+
+  it('keeps delivery wording for boxes about delivery or an order', () => {
+    expect(offer('Order notes')).toBe('Please call me before delivery.')
+    expect(offer('Shipping remarks')).toBe('Please call me before delivery.')
+    expect(offer('Notes')).not.toMatch(/delivery/)
+  })
+
+  it('tests quantity and price before the item', () => {
+    expect(offer('Item price')).toBe('₦25,000')
+    expect(offer('Item 1 quantity')).toBe('2')
+    expect(offer('Total items')).toBe('2')
+    expect(offer('Item description')).toBe('Rice, 50 kg bag')
+  })
+
+  it('does not offer money for a shipping method, a shipping address or a discount code', () => {
+    for (const label of ['Shipping method', 'Shipping address', 'Discount code']) expect(offer(label)).not.toBe('₦25,000')
+    expect(offer('Shipping method')).not.toBe('••••')
+    expect(offer('Shipping address')).toMatch(/Lagos/)
+    expect(offer('Shipping cost')).toBe('₦25,000')
+  })
+
+  it('offers a phone number or an email for a plain-text box that asks for one', () => {
+    expect(offer('Phone')).toMatch(/^0\d{3} \d{3} \d{4}$/)
+    expect(offer('Telephone')).toMatch(/^0\d{3} /)
+    expect(offer('Mobile number')).toMatch(/^0\d{3} /)
+    expect(offer('GSM')).toMatch(/^0\d{3} /)
+    expect(offer('Email/PayPal')).toMatch(/@mail\.ng$/)
+    expect(offer('E-mail')).toMatch(/@mail\.ng$/)
+  })
+
+  it('does not break the rules that were already there', () => {
+    expect(offer('Order date')).toBe('Yesterday')
+    expect(offer('State of origin')).toBe('Lagos')
+    expect(offer('Full name')).toBe('Adaeze Okafor')
+    expect(offer('Tax ID number')).not.toBe('₦25,000')
+    expect(offer('Amount', { kind: 'money' })).toBe('₦50,000')
   })
 })

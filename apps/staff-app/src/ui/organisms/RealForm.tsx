@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { at, fit, nameParts, tickedFor, usePages, writtenOnScreen } from '../../features/forms/realPage'
+import { at, fit, nameParts, tickedFor, unplacedAnswers, usePages, writtenOnScreen } from '../../features/forms/realPage'
 import { inBoxes } from '../../features/forms/cells'
 import type { AssistedRequest, FieldDef, Workflow } from '../../types'
 
@@ -78,6 +78,8 @@ export default function RealForm({ request, form, live, hide = false, canEdit, o
   /** What is written in a box: the answer as on paper, a private detail masked on a public screen. */
   const inked = (def: FieldDef) => writtenOnScreen(def, request.values[def.key], hide)
   const pages = form.pages ?? []
+  // Details Assisa could not find a box for are not written on the pages: they are listed after them.
+  const extra = unplacedAnswers(form, request)
   return (
     <div className="rf">
       {pages.map((size, i) => {
@@ -185,6 +187,34 @@ export default function RealForm({ request, form, live, hide = false, canEdit, o
           </RealPage>
         )
       })}
+      {extra.length > 0 && (
+        <section className="rf-extra" aria-label="Extra details">
+          <h3>Extra details</h3>
+          <p>Answers that have no box on the form</p>
+          <dl>
+            {extra.map((def) => {
+              const text = inked(def)
+              const said = request.values[def.key]
+              const shown = text || (said?.skipped ? 'Skipped' : 'Not answered')
+              return (
+                <div key={def.key} className="rf-extra-row" data-cf={def.key}>
+                  <dt>{def.label}</dt>
+                  <dd>
+                    {canEdit ? (
+                      <button type="button" className="rf-extra-answer" title={`${def.label}: correct this`} onClick={() => onEditKey(def.key)}>
+                        {shown}
+                      </button>
+                    ) : (
+                      shown
+                    )}
+                    {editing === def.key && <div className="rf-extra-edit">{editor(def)}</div>}
+                  </dd>
+                </div>
+              )
+            })}
+          </dl>
+        </section>
+      )}
     </div>
   )
 }

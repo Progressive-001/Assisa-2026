@@ -9,8 +9,8 @@
 // every form a visitor can pick is shown on that screen, not only the drawn Meridian one.
 //
 // It is a translation, never a second reading: nothing here guesses a box. A detail whose box the
-// kiosk does not know is still asked — at the bottom of the page that holds it — exactly as the
-// kiosk would have asked it beside the paper.
+// kiosk does not know is still asked, and is written on an extra page after the form's own ("Extra
+// details"), never over the printed form.
 
 import type { FieldDef, Place, Workflow } from '../../types.ts'
 import { formIntro, type FormIntro } from './formIntro.ts'
@@ -161,18 +161,45 @@ function suggestionOf(f: FieldDef, step: number, taken: ReadonlySet<string> = ne
   if (f.kind === 'account') return pick('0123456789', '0234567891')
   if (f.kind === 'address') return other ? pick('7 Adeola Odeku St, Victoria Island, Lagos') : pick('18 Bode Thomas St, Surulere, Lagos', '24 Allen Ave, Ikeja, Lagos')
   if (f.kind === 'reference') return `MTB-${String(step + 1).padStart(4, '0')}`
-  if (f.kind === 'longtext') return 'Money left my account yesterday, but I did not make the payment.'
+  // A plain note suits any long box that is not about a complaint; it talks of delivery only where the
+  // box's words do.
+  const deliveryWords = /\b(deliver|delivery|ship|shipping|order)\b/.test(words)
+  const note = () =>
+    deliveryWords
+      ? pick('Please call me before delivery.', 'Please leave it with the security desk.')
+      : pick('Please call me if you need more details.', 'Please reach me by phone.')
+  if (f.kind === 'longtext') {
+    // The bank-dispute sentence only suits a box about a complaint.
+    return f.key === 'description' || /complain|dispute|happen|issue|problem|incident/.test(words)
+      ? 'Money left my account yesterday, but I did not make the payment.'
+      : note()
+  }
   // A question with no shape of its own: answer it in its own words, never with a "Yes" that would be
   // written into a box meant for a place or a name. An employer is a place of work, not a job.
   if (/employer|company|business|organi[sz]ation|workplace/.test(words)) return pick('Greenfield Pharmacy', 'Lagos Island Clinic')
   if (/state|origin|place|city|town|lga/.test(words)) return pick('Lagos', 'Ogun State', 'Enugu')
   if (/date|dob|born/.test(words)) return /dob|born|birth/.test(words) ? '14 March 1991' : 'Yesterday'
+  // A phone or an email asked as plain text is still a phone or an email, never a place.
+  if (/\b(phone|telephone|mobile|gsm|whatsapp)\b/.test(words)) return other ? pick('0805 217 6643', '0902 335 1180') : pick('0803 412 8891', '0813 774 2206')
+  if (/\be-?mail\b/.test(words)) return other ? pick('ifeoma.okafor@mail.ng') : pick('adaeze.okafor@mail.ng', 'adaeze.o@mail.ng')
+  // The lines of an order or an invoice, which an uploaded form may have. Quantity and price come before
+  // the item ("Item price" is an amount), and all of them before the name and PIN rules: "shipping"
+  // holds "pin", and "item name" is not a person's name.
+  if (/\b(notes?|comments?|remarks?)\b/.test(words)) return note()
+  if (/\b(quantity|qty)\b|\b(total|number of) (items|units)\b/.test(words)) return '2'
+  if (/\b(price|amount|total|sub ?total|tax(?! ?(id|number|no\b))|shipping(?! ?(method|address|code))|discount(?! ?(code|coupon))|fee)\b/.test(words)) return '₦25,000'
+  if (/\b(shipping|delivery) method\b/.test(words)) return 'Standard delivery'
+  if (/\b(discount|promo|coupon) code\b/.test(words)) return 'SAVE10'
+  if (/\b(item|items|product|products|goods)\b/.test(words)) return 'Rice, 50 kg bag'
+  if (/\b(zip|postcode|postal)\b/.test(words)) return '100001'
+  if (/\b(order|invoice)\s*(no\b|number|num\b|id\b|#)/.test(words)) return 'ORD-10482'
+  if (/\baddress\b/.test(words)) return other ? pick('7 Adeola Odeku St, Victoria Island, Lagos') : pick('18 Bode Thomas St, Surulere, Lagos', '24 Allen Ave, Ikeja, Lagos')
   if (/name/.test(words)) return other ? pick('Ifeoma Okafor', 'Obinna Okafor') : pick('Adaeze Okafor', 'Adaeze Chidinma Okafor')
   if (/relationship|kin/.test(words)) return 'Sister'
   if (/occupation|job|work|employ/.test(words)) return pick('Clinical Pharmacist', 'Pharmacy Technician')
   if (/gender|sex/.test(words)) return 'Female'
   if (/marital/.test(words)) return 'Single'
-  if (/pin|password/.test(words)) return '••••'
+  if (/\b(pin|password)\b/.test(words)) return '••••'
   // Never a placeholder ("Answer 12"): a believable place, which suits the boxes left (a branch, a town).
   return pick('Ikeja, Lagos', 'Yaba, Lagos', 'Lekki, Lagos', 'Abuja')
 }
@@ -217,6 +244,52 @@ const NAME_PARTS = {
   other: { label: 'Other names', en: 'Do you have other names? It’s fine to skip this one.', pcm: 'You get other names? If you no get, no wahala.', suggestion: 'Chidinma', required: false },
 } as const
 
+// ── The extra pages: where an answer goes when the form has no box for it ──
+//
+// A detail whose box was not found is never written over the printed form. It goes on trailing pages
+// of its own, "Extra details": its label printed small, and a line to write on, one row to a detail.
+
+const EXTRA_MARGIN = 48
+const EXTRA_TOP = 120
+const EXTRA_ROW = 34
+const EXTRA_LABEL_MAX = 60
+
+type ExtraRow = { label: string; top: number; tall: boolean }
+
+/** Text made safe to print inside an SVG: labels come from an uploaded form. */
+const escapeSvg = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+
+/** A label as printed on the extra page: one short line, cut with "..." when it runs long. */
+const clipLabel = (label: string) => {
+  const one = label.replace(/\s+/g, ' ').trim()
+  return one.length > EXTRA_LABEL_MAX ? `${one.slice(0, EXTRA_LABEL_MAX - 3).trimEnd()}...` : one
+}
+
+/** One "Extra details" page, as an SVG the size of the screen's page. */
+function extraPageSvg(w: number, h: number, rows: ExtraRow[]): string {
+  const right = w - EXTRA_MARGIN
+  const lines = rows
+    .map((row) => {
+      const rule = (y: number) => `<line x1="${EXTRA_MARGIN}" y1="${y}" x2="${right}" y2="${y}" stroke="#9aa3ad" stroke-width="0.75"/>`
+      return (
+        `<text x="${EXTRA_MARGIN}" y="${row.top + 9}" font-family="Helvetica, Arial, sans-serif" font-size="9" fill="#4b5563">${escapeSvg(clipLabel(row.label))}</text>` +
+        rule(row.top + 31) +
+        (row.tall ? rule(row.top + 31 + EXTRA_ROW) : '')
+      )
+    })
+    .join('')
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">` +
+    `<rect width="${w}" height="${h}" fill="#ffffff"/>` +
+    `<text x="${EXTRA_MARGIN}" y="62" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1a1f26">Extra details</text>` +
+    `<text x="${EXTRA_MARGIN}" y="84" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#6b7280">Answers that have no box on the form</text>` +
+    `<line x1="${EXTRA_MARGIN}" y1="98" x2="${right}" y2="98" stroke="#d1d5db" stroke-width="0.75"/>` +
+    lines +
+    `</svg>`
+  )
+}
+
 export function formFirstDefinition(
   form: Workflow,
   pages: PageDrawing[] = [],
@@ -225,17 +298,39 @@ export function formFirstDefinition(
 ): ScreenForm {
   const pageW = Math.round(pageSize?.w ?? A4_WIDTH)
   const pageH = Math.round(pageSize?.h ?? A4_HEIGHT)
-  const pageCount = Math.max(1, pages.length || form.pages?.length || 1)
+  // What the customer is asked, in the kiosk's order.
+  const asked = form.fields.filter((f) => f.route !== 'staff-only' && (options.includeCustomerName || f.key !== 'customerName'))
+  // The form's own pages. A form with none (a Word upload, nothing drawn) and no box anywhere has no page
+  // of its own: its extra pages are the only pages. With a box but no page, one blank page holds it.
+  const ownCount = pages.length || form.pages?.length || (asked.some((f) => f.place) ? 1 : 0)
+  const pageCount = Math.max(1, ownCount)
 
   const fields: ScreenField[] = []
   const steps: ScreenStep[] = []
   // What the questions so far offer to be tapped: a box is never offered what already fills another.
   const taken = new Set<string>()
+  // The extra pages for details with no box on the form, filled row by row as they are met.
+  const extraPages: ExtraRow[][] = []
+  let cursor = EXTRA_TOP
+  const extraSlot = (label: string, tall: boolean) => {
+    const height = tall ? EXTRA_ROW * 2 : EXTRA_ROW
+    if (!extraPages.length || cursor + height > pageH - EXTRA_MARGIN) {
+      extraPages.push([])
+      cursor = EXTRA_TOP
+    }
+    const top = cursor
+    cursor += height
+    extraPages[extraPages.length - 1].push({ label, top, tall })
+    return {
+      // After every page the form has: the extra pages are the last ones.
+      page: ownCount + extraPages.length - 1,
+      box: { x: EXTRA_MARGIN, y: top + 11, w: pageW - EXTRA_MARGIN * 2, h: tall ? EXTRA_ROW * 2 - 14 : 20 },
+    }
+  }
 
   // Asked in the order the kiosk asks it, in the kiosk's own words — the form's own question first,
   // then its simple words, then the Pidgin the form was read into.
-  form.fields
-    .filter((f) => f.route !== 'staff-only' && (options.includeCustomerName || f.key !== 'customerName'))
+  asked
     .forEach((f, i) => {
       const place = f.place
       // The name printed in parts (surname, first name, other names): each part is asked, in the order
@@ -273,14 +368,14 @@ export function formFirstDefinition(
         }
         return
       }
-      const page = pageOf(place, pageCount)
       const type = typeOf(f, place)
+      // A detail the kiosk has no box for is asked as ever, and written on an extra page: never over the form.
+      const extra = place ? undefined : extraSlot(f.label, type === 'textarea')
+      const page = extra ? extra.page : pageOf(place, pageCount)
       const sensitive = f.spoken === 'omit' || f.shown === 'masked'
       // The squares printed beside the options, if this detail has any.
       const tickOptions = Object.keys(place?.ticks ?? {})
-      // A detail the kiosk has no box for goes at the foot of its page: still asked, still written.
-      const fallback = { x: 48, y: 120 + (i % 14) * 34, w: pageW - 96, h: 28 }
-      const box = place ? at(place.box, pageW, pageH) : fallback
+      const box = place ? at(place.box, pageW, pageH) : extra!.box
       const id = f.key
       const tickFieldIds = tickOptions.map((option) => `${id}:${option}`)
 
@@ -372,6 +467,16 @@ export function formFirstDefinition(
       })
     })
 
+  // The extra pages come after the form's own. A form's own pages that were not drawn (none handed
+  // over) are left blank, so the extra pages land on their own page numbers.
+  const drawings = extraPages.length
+    ? [
+        ...pages,
+        ...Array.from({ length: Math.max(0, ownCount - pages.length) }, (): PageDrawing => ({ kind: 'svg', svg: '' })),
+        ...extraPages.map((rows): PageDrawing => ({ kind: 'svg', svg: extraPageSvg(pageW, pageH, rows) })),
+      ]
+    : pages
+
   // The pages travel with the definition: the screen draws them where it draws any page.
   return {
     id: form.id,
@@ -381,10 +486,10 @@ export function formFirstDefinition(
     kind: 'uploaded-pdf',
     pageWidth: pageW,
     pageHeight: pageH,
-    pageCount,
+    pageCount: Math.max(1, ownCount + extraPages.length),
     fields,
     steps,
-    drawings: pages,
+    drawings,
     // Counted from the questions the customer will really be asked (steps), never staff-only boxes.
     intro: formIntro({ id: form.id, title: form.name, institution: form.institution, summary: form.summary }, steps.length),
   } as ScreenForm

@@ -7,7 +7,7 @@ import { pageUrl } from './formsApi'
 import { display } from '../request/fields'
 import { isHidden, onScreen } from '../kiosk/reveal'
 import { formatMoney } from '../../lib/format'
-import type { Box, FieldDef, FieldValue, Workflow } from '../../types'
+import type { AssistedRequest, Box, FieldDef, FieldValue, Workflow } from '../../types'
 
 /** A box's place on the page, in percent. */
 export const at = (b: Box): CSSProperties => ({ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` })
@@ -95,4 +95,9 @@ export function usePages(form: Workflow): (string | undefined)[] {
     }
   }, [session, form.id, count])
   return urls
+}
+
+/** The details the customer was asked that have no box on the pages, and have an answer (or were skipped). */
+export function unplacedAnswers(form: Workflow, request: Pick<AssistedRequest, 'values'>): FieldDef[] {
+  return form.fields.filter((def) => !def.place && def.route !== 'staff-only' && !!request.values[def.key])
 }
