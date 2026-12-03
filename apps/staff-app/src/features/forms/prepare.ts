@@ -217,10 +217,10 @@ const pixelsOf = (canvas: HTMLCanvasElement) => canvas.getContext('2d')!.getImag
 const spotsOf = (canvas: HTMLCanvasElement) => findSpots(pixelsOf(canvas))
 
 /** Where each printed word of a PDF page is, as fractions of the page. */
-async function wordsOf(page: import('pdfjs-dist').PDFPageProxy, viewport: import('pdfjs-dist').PageViewport): Promise<{ words: Word[]; runs: Box[] }> {
+async function wordsOf(page: import('pdfjs-dist').PDFPageProxy, viewport: import('pdfjs-dist').PageViewport): Promise<{ words: Word[]; runs: (Box & { dots: boolean })[] }> {
   const content = await page.getTextContent()
   const out: Word[] = []
-  const runs: Box[] = []
+  const runs: (Box & { dots: boolean })[] = []
   // How far along an item's text a piece starts, by the width of its letters (a dot is far narrower
   // than a capital), not by counting them.
   const ruler = document.createElement('canvas').getContext('2d')!
@@ -244,7 +244,7 @@ async function wordsOf(page: import('pdfjs-dist').PDFPageProxy, viewport: import
       if (m[0].replace(/\s/g, '').replace(/…/g, '...').length < 2) continue
       const from = at(m.index)
       const to = at(m.index + m[0].length)
-      runs.push({ x: x + w * from, y, w: w * (to - from), h })
+      runs.push({ x: x + w * from, y, w: w * (to - from), h, dots: /[.…]/.test(m[0]) })
     }
     // Dots printed as a line to write on ("DATE: …………") aren't words: each run of words keeps its
     // own part of the width, so the label ends where its words end.

@@ -288,13 +288,85 @@ describe('each box in the place its label says', () => {
     expect(list.map((f) => f.box?.x)).toEqual([0.46, 0.62, 0.75])
   })
 
-  it('an address takes the rows of cells under its first row; a name takes only its own', () => {
+  it('an address takes the rows of cells under its first row; a phone number takes only its own', () => {
     const rows = [0.3, 0.3 + 0.0135, 0.3 + 0.027].map((y) => spot('comb', box(0.25, y, 0.6, 0.012), 20))
     const layout: Layout = { words: [word('Address', box(0.05, 0.3, 0.06, 0.01))], spots: rows }
     const [address] = on(layout, [found('Address', 'address')])
     expect(address.cells).toHaveLength(60)
-    const [name] = on({ words: [word('Name', box(0.05, 0.3, 0.04, 0.01))], spots: rows.map((r) => ({ ...r })) }, [found('Name', 'name')])
-    expect(name.cells).toHaveLength(20)
+    const [phone] = on({ words: [word('Phone', box(0.05, 0.3, 0.05, 0.01))], spots: rows.map((r) => ({ ...r })) }, [found('Phone', 'phone')])
+    expect(phone.cells).toHaveLength(20)
+  })
+
+  describe('leader dots lead to a box only when it is that label’s own', () => {
+    const dots = (x: number, w: number, y = 0.3): Spot => ({ kind: 'line', dots: true, box: box(x, y - 0.006, w, 0.016) })
+
+    it('two labels with dots each: every label keeps its own dots', () => {
+      const layout: Layout = { words: [word('Town', box(0.05, 0.3, 0.04, 0.01)), word('LGA', box(0.405, 0.3, 0.03, 0.01))], spots: [dots(0.1, 0.3), dots(0.44, 0.35)] }
+      const [town, lga] = on(layout, [found('Town', 'text'), found('LGA', 'text')])
+      expect(town.box!.x).toBe(0.1)
+      expect(lga.box!.x).toBe(0.44)
+    })
+
+    it('a short label printed after the dots (an “Age” not asked for) stops them leading on', () => {
+      const layout: Layout = { words: [word('Surname', box(0.05, 0.3, 0.06, 0.01)), word('Age', box(0.46, 0.3, 0.03, 0.01))], spots: [dots(0.12, 0.33), spot('line', box(0.5, 0.294, 0.2, 0.016))] }
+      const [surname] = on(layout, [found('Surname', 'name')])
+      expect(surname.box!.x).toBe(0.12)
+    })
+
+    it('a tall box at the end of the dots (a photo) is not the answer', () => {
+      const layout: Layout = { words: [word('Signature', box(0.05, 0.3, 0.08, 0.01))], spots: [dots(0.15, 0.3), spot('box', box(0.47, 0.25, 0.2, 0.12))] }
+      const [sign] = on(layout, [found('Signature', 'text')])
+      expect(sign.box!.x).toBe(0.15)
+    })
+
+    it('blanks typed as underscores are lines, not dots, so three in a row are not chained', () => {
+      const runs = [box(0.1, 0.3, 0.2, 0.01), box(0.35, 0.3, 0.2, 0.01), box(0.6, 0.3, 0.2, 0.01)].map((b) => ({ ...b, dots: false }))
+      const lines = leaderSpots(runs, [])
+      expect(lines).toHaveLength(3)
+      expect(lines.some((l) => l.dots)).toBe(false)
+      // Dots, and runs that don't say, are dots.
+      expect(leaderSpots([box(0.1, 0.3, 0.2, 0.01)], [])[0].dots).toBe(true)
+    })
+  })
+
+  it('an address takes the rows under it, but not a row with its own label; a name takes a second row with none', () => {
+    const rows = [0.3, 0.3 + 0.0135, 0.3 + 0.027].map((y) => spot('comb', box(0.25, y, 0.6, 0.012), 20))
+    const layout: Layout = { words: [word('Address', box(0.05, 0.3, 0.06, 0.01)), word('City', box(0.05, 0.3135, 0.04, 0.01)), word('State', box(0.05, 0.327, 0.05, 0.01))], spots: rows }
+    const [address, city, state] = on(layout, [found('Address', 'address'), found('City', 'text'), found('State', 'text')])
+    expect(address.cells).toHaveLength(20)
+    expect(city.box!.y).toBe(0.3135)
+    expect(state.box!.y).toBe(0.327)
+    const two = [0.3, 0.3 + 0.0135].map((y) => spot('comb', box(0.25, y, 0.6, 0.012), 20))
+    const [name] = on({ words: [word('Full name', box(0.05, 0.3, 0.08, 0.01))], spots: two }, [found('Full name', 'name')])
+    expect(name.cells).toHaveLength(40)
+  })
+
+  it('a box just before the label is not penalised for a line after a word that follows the label', () => {
+    // "I, ……… (ACCOUNT NAME) of ………": the name goes before its label; the line after “of” is not the label’s.
+    const layout: Layout = {
+      words: [word('I,', box(0.05, 0.3, 0.02, 0.01)), word('(ACCOUNT NAME)', box(0.5, 0.3, 0.12, 0.01)), word('of', box(0.64, 0.3, 0.02, 0.01))],
+      spots: [spot('line', box(0.1, 0.296, 0.39, 0.016)), spot('line', box(0.7, 0.296, 0.25, 0.016))],
+    }
+    const [name] = on(layout, [found('Account name', 'name', { printed_text: '(ACCOUNT NAME)' })])
+    expect(name.box!.x).toBe(0.1)
+  })
+
+  it('a label printed twice, asked three times: the third gets no place (never one that is not its row)', () => {
+    const layout: Layout = {
+      words: [word('Date', box(0.1, 0.3, 0.04, 0.01)), word('Date', box(0.1, 0.5, 0.04, 0.01))],
+      spots: [spot('line', box(0.2, 0.296, 0.2, 0.016)), spot('line', box(0.2, 0.496, 0.2, 0.016)), spot('line', box(0.1, 0.32, 0.3, 0.016))],
+    }
+    const list = on(layout, [found('Date one', 'date', { printed_text: 'Date' }), found('Date two', 'date', { printed_text: 'Date' }), found('Date three', 'date', { printed_text: 'Date' })])
+    expect(list.map((f) => f.box?.y)).toEqual([0.296, 0.496, undefined])
+  })
+
+  it('boxes sharing a label along a row go left to right in the order listed, whatever the guesses said', () => {
+    const layout: Layout = {
+      words: [word('Salary', box(0.1, 0.3, 0.05, 0.01))],
+      spots: [spot('line', box(0.46, 0.29, 0.14, 0.02)), spot('line', box(0.62, 0.29, 0.12, 0.02)), spot('line', box(0.75, 0.29, 0.12, 0.02))],
+    }
+    const list = on(layout, [2022, 2023, 2024].map((y, i) => found(`Salary ${y}`, 'money', { printed_text: 'Salary', box: box(0.8 - i * 0.15, 0.3, 0.1, 0.02) })))
+    expect(list.map((f) => f.box?.x)).toEqual([0.46, 0.62, 0.75])
   })
 
   it('a photo has no words: the guess moves onto the place it overlaps', () => {
