@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { useStore, WARN_MS, type View } from '../../app/store'
 import { getTheme, setTheme, subscribe } from '../../features/theme/theme'
 import { useVoicePreload } from '../../features/voice/useVoice'
-import { SaveBanner } from '../molecules/SaveState'
+import { ReconnectNote, SaveBanner } from '../molecules/SaveState'
 import NewRequestButton from '../molecules/NewRequestButton'
 import DutySwitch from '../molecules/DutySwitch'
 
@@ -212,6 +212,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             No activity for a while. You will be signed out in {Math.max(0, Math.ceil(remaining / 1000))}s and this screen will be cleared. Move the mouse or press a key to stay signed in.
           </div>
         )}
+        <ReconnectNote />
         <SaveBanner />
         <main className="main" id="main">{children}</main>
       </div>

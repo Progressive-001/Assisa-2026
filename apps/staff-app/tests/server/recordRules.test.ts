@@ -5,6 +5,9 @@
 // Practice mode: nothing is sent anywhere but this test's own server. All details are synthetic.
 import { createServer, type Server } from 'node:http'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { createPretendBank } from '../../src/features/bank/pretendBank.ts'
+import { storyOf } from '../../src/features/resolve/investigate.ts'
+import type { CaseDeps } from '../../server/cases.ts'
 import { apiHandler, keysFromEnv, type VoiceKeys } from '../../server/voiceProxy.ts'
 import { memoryRequestStore, type RequestStore, type SavedRequest } from '../../server/requestStore.ts'
 import { addAuditLines, ID_CHECK_ACTION, mayMove, NEXT_STATUS } from '../../server/requests.ts'
@@ -13,11 +16,14 @@ import { hashPassword } from '../../server/staffAccounts.ts'
 import { staffAuthFromEnv } from '../../server/staffAuth.ts'
 import type { AuditEvent, CaseFile } from '../../src/types.ts'
 
+/** With real staff accounts a screen's "demo" answer is refused (server/cases.ts): the bank answers. This one says "failed". */
+const failedBank: NonNullable<CaseDeps['bank']> = (r) => createPretendBank({ story: storyOf(r), demo: 'failed' })
+
 const realFetch = globalThis.fetch
 
 async function serve(keys: Partial<VoiceKeys> = {}) {
   const store: RequestStore = memoryRequestStore()
-  const handle = apiHandler({ ...keysFromEnv({ VOICE_MOCK: '1' }), requestStore: store, linkSecret: 'test-only-link-secret-not-real-0123456789', usedLinks: memoryUsedLinks(), approvalLimit: 1_000_000, ...keys })
+  const handle = apiHandler({ ...keysFromEnv({ VOICE_MOCK: '1' }), bank: failedBank, requestStore: store, linkSecret: 'test-only-link-secret-not-real-0123456789', usedLinks: memoryUsedLinks(), approvalLimit: 1_000_000, ...keys })
   const server: Server = createServer((req, res) => handle(req, res, () => {
     res.statusCode = 404
     res.end()
@@ -117,8 +123,10 @@ describe('with the demo sign-in (practice mode)', () => {
 
     it('nor is anything else saved along with a status that goes backwards', async () => {
       const { r } = await create({ status: 'printed' })
-      expect((await change(r.id, { status: 'draft', narrative: 'slipped in' })).status).toBe(409)
-      expect(await saved(r.id)).toMatchObject({ status: 'printed', narrative: '' })
+      expect((await change(r.id, { status: 'draft', reason: 'slipped in' })).status).toBe(409)
+      const now = await saved(r.id)
+      expect(now.status).toBe('printed')
+      expect(now.reason).toBeUndefined()
     })
 
     it('the steps staff really take are all allowed', async () => {
@@ -161,7 +169,7 @@ describe('with the demo sign-in (practice mode)', () => {
 
     it('a complaint Assisa has looked into can’t be discarded, even while it is still a draft', async () => {
       const { r } = await create()
-      expect((await call('POST', '/cases/investigate', { request: { id: r.id }, demo: 'failed' })).status).toBe(200)
+      expect((await call('POST', '/cases/investigate', { request: { id: r.id } })).status).toBe(200)
       const refused = await call('DELETE', `/requests/${r.id}`)
       expect(refused.status).toBe(409)
       expect((await saved(r.id)).caseFile?.state).toBe('approval')
@@ -175,7 +183,9 @@ describe('with the demo sign-in (practice mode)', () => {
       const before = Date.now()
       const now = await requestOf(await change(r.id, { audit: [...made.audit, forged] }))
       const line = now.audit.find((a) => a.action === 'Printed the form')!
-      expect(line).toMatchObject({ at: forged.at, actor: 'A. Johnson', by: 'A. Johnson', detail: 'forged' })
+      // A line from a screen keeps who, what and when: never its detail (that is where free text went).
+      expect(line).toMatchObject({ at: forged.at, actor: 'A. Johnson', by: 'A. Johnson' })
+      expect(line.detail).toBeUndefined()
       expect(line.saved).toBeGreaterThanOrEqual(before)
       expect(JSON.stringify(now.audit)).not.toContain('H. Office')
       // Whatever `by` and `saved` a screen sends are ignored too.
@@ -209,7 +219,7 @@ describe('with the demo sign-in (practice mode)', () => {
       const mine = { at: Date.now(), actor: 'A. Johnson', action: 'Printed the form', detail: 'Printed, not yet submitted' }
       const first = await requestOf(await change(r.id, { audit: [...made.audit, mine] }))
       // Another staff member sends the same line as someone else's, and leaves the rest out.
-      const rewritten = await requestOf(await change(r.id, { audit: [{ ...mine, actor: 'Someone Else' }], narrative: 'x' }, { ...AJ, 'X-Assisa-Staff-Id': 'fo' }))
+      const rewritten = await requestOf(await change(r.id, { audit: [{ ...mine, actor: 'Someone Else' }], reason: 'x' }, { ...AJ, 'X-Assisa-Staff-Id': 'fo' }))
       expect(rewritten.audit).toEqual(first.audit)
       // An empty trail removes nothing either.
       expect((await requestOf(await change(r.id, { audit: [] }))).audit).toEqual(first.audit)
@@ -222,7 +232,7 @@ describe('with the demo sign-in (practice mode)', () => {
         { at: Date.now() + 1, actor: 'Assisa', action: 'Chose to handle it' },
         { at: Date.now() + 2, actor: 'H. Office', action: ID_CHECK_ACTION, detail: 'Verified · reference IDV-FORGED' },
       ]
-      const res = await change(r.id, { audit: [...made.audit, ...forged], narrative: 'y' })
+      const res = await change(r.id, { audit: [...made.audit, ...forged], reason: 'y' })
       expect(res.status).toBe(200)
       expect((await requestOf(res)).audit.map((a) => a.action)).toEqual(['Request started'])
       // Nor at the start of a new request.
@@ -241,12 +251,12 @@ describe('with the demo sign-in (practice mode)', () => {
       expect(addAuditLines(stored, sent, { name: 'A. Johnson' }, 99)).toEqual([
         { at: 5, actor: 'Kiosk', action: 'Started at the kiosk', by: 'A. Johnson', saved: 99 },
         stored[0],
-        { at: 20, actor: 'A. Johnson', action: 'Took this one', detail: 'From the kiosk', by: 'A. Johnson', saved: 99 },
+        { at: 20, actor: 'A. Johnson', action: 'Took this one', by: 'A. Johnson', saved: 99 },
       ])
       // Nothing new: the very same list.
       expect(addAuditLines(stored, [stored[0]], { name: 'A. Johnson' }, 99)).toBe(stored)
       // From the kiosk's tablet a line never carries a staff member's name.
-      expect(addAuditLines([], [{ at: 1, actor: 'N. Musa', action: 'Asked for help' }], { name: 'N. Musa', kiosk: true }, 99)).toEqual([{ at: 1, actor: 'Kiosk', action: 'Asked for help', by: 'Kiosk', saved: 99 }])
+      expect(addAuditLines([], [{ at: 1, actor: 'N. Musa', action: 'Asked for help' }], { name: 'N. Musa', kiosk: true }, 99)).toEqual([{ at: 1, actor: 'Kiosk', action: 'Updated the request', by: 'Kiosk', saved: 99 }])
     })
   })
 
@@ -370,7 +380,7 @@ describe('with staff accounts', () => {
     const own = complaint({ handoff: 'print' })
     expect((await call('kiosk', 'POST', '/requests', { request: own })).status).toBe(201)
     expect((await call('kiosk', 'POST', `/requests/${own.id}/identity`, { state: 'verified' })).status).toBe(403)
-    const saved = await requestOf(await call('kiosk', 'PATCH', `/requests/${own.id}`, { change: { identity: { state: 'verified' }, narrative: 'z' } }))
+    const saved = await requestOf(await call('kiosk', 'PATCH', `/requests/${own.id}`, { change: { identity: { state: 'verified' }, reason: 'z' } }))
     expect(saved.identity).toEqual({ state: 'not-checked' })
   })
 
@@ -378,7 +388,7 @@ describe('with staff accounts', () => {
     const own = complaint({ handoff: 'print' })
     await call('kiosk', 'POST', '/requests', { request: own })
     for (const status of ['submitted', 'printed', 'pending']) expect((await call('kiosk', 'PATCH', `/requests/${own.id}`, { change: { status } })).status).toBe(403)
-    expect((await call('kiosk', 'POST', '/cases/investigate', { request: { id: own.id }, demo: 'failed' })).status).toBe(200)
+    expect((await call('kiosk', 'POST', '/cases/investigate', { request: { id: own.id } })).status).toBe(200)
     expect((await call('kiosk', 'PATCH', `/requests/${own.id}`, { change: { status: 'printed' } })).status).toBe(403)
     const logged = await call('kiosk', 'PATCH', `/requests/${own.id}`, { change: { status: 'submitted' } })
     expect(logged.status).toBe(200)

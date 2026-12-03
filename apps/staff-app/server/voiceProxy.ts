@@ -10,9 +10,9 @@ import { costNoter, costReport, costStoreFromEnv, memoryCostStore, practiceListe
 import { demoStats, noteFeedback, noteStep, type Space } from './demoStats.ts'
 import { dashboardParts, feedbackCsv, loadingPage, periodStart, statsPage, viewOf } from './statsPage.ts'
 import { feedbackStoreFromEnv, memoryFeedbackStore, type FeedbackStore } from './feedbackStore.ts'
-import { handleStaffAuth, staffAuthFromEnv, staffOf, type StaffAuth } from './staffAuth.ts'
+import { CANT_CHECK, SESSION_CHECK_CODE, handleStaffAuth, SessionCheckUnavailable, staffAuthFromEnv, staffOf, type StaffAuth } from './staffAuth.ts'
 import { kioskKeyOf } from './staffSession.ts'
-import { demoActorOf, FIELD_KEYS, handleRequests, isRequestsPath, type Access, type FormKeys } from './requests.ts'
+import { demoActorOf, FIELD_KEYS, handleRequests, isRequestsPath, type Access, type FormKeys, type FormLabels } from './requests.ts'
 import { handleForms, isFormsPath } from './forms.ts'
 import { findDemoForm, handleDemoForms, isDemoFormsPath } from './demoForms.ts'
 import { handleGuestForm, isDemoFormPath } from './guestForms.ts'
@@ -24,6 +24,7 @@ import { checkKioskEvent, MAX_KIOSK_EVENT, noteKioskEvent } from './kioskStats.t
 import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
 import { dutyStoreFromEnv, handleDuty, isDutyPath, markOnDuty, memoryDutyStore, type DutyStore, type Rostered } from './staffDuty.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
+import { signInPage, statsAccess, statsCookie, warnUrlKey, WRONG_KEY } from './statsKey.ts'
 import { handleCases, isCasesPath, type CaseDeps } from './cases.ts'
 import { locksFromEnv, memoryLocks, type Locks } from './requestWrites.ts'
 import { approvalLimitFrom, STAFF_APPROVAL_LIMIT } from '../src/features/case/approvalLimit.ts'
@@ -682,6 +683,14 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, o
 /** The API's request handler, for the Vite servers and for the Vercel Function. */
 export function apiHandler(keys: VoiceKeys) {
   const fail = (res: ServerResponse) => (e: unknown) => {
+    // Whether a session was signed out can't be read right now: "not now", never "signed out" (staffAuth.ts).
+    if (e instanceof SessionCheckUnavailable) {
+      if (!res.headersSent) {
+        res.setHeader('Retry-After', '5')
+        json(res, 503, { error: CANT_CHECK, code: SESSION_CHECK_CODE, status: 503, detail: CANT_CHECK })
+      } else res.end()
+      return
+    }
     // The code's error only (never what the customer said).
     console.error(`[voice] error: ${e instanceof Error ? e.message : String(e)}`)
     if (!res.headersSent) json(res, 500, { error: 'Voice service error' })
@@ -731,6 +740,8 @@ export function apiHandler(keys: VoiceKeys) {
     if (!record || record.status === 'draft' || (forNew && record.status !== 'published')) return undefined
     return new Set(record.form.fields.map((f) => f.key))
   }
+  /** The labels of a form's details, for the audit lines of its requests (they may name only these). */
+  const formLabels: FormLabels = async (id) => (id === WORKFLOW.id ? new Set(WORKFLOW.fields.map((f) => f.label)) : new Set((await formStore.get(id))?.form.fields.map((f) => f.label) ?? []))
   const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const url = (req.url ?? '').split('?')[0]
     if (url === '/api/voice/status') {
@@ -754,7 +765,8 @@ export function apiHandler(keys: VoiceKeys) {
         res.setHeader('Cache-Control', 'no-store')
         return void staffOf(keys.staff, counters, req)
           .then((who) => status(!who))
-          .catch(fail(res))
+          // Can't tell who is signed in just now: no voice they might not be sent to is offered.
+          .catch((e: unknown) => (e instanceof SessionCheckUnavailable ? status(false) : fail(res)(e)))
       }
       return status(set)
     }
@@ -785,7 +797,7 @@ export function apiHandler(keys: VoiceKeys) {
     // The staff console's saved requests and their history (requests.ts). Never for demo guests.
     if (isRequestsPath(url)) {
       return void requestsAccess(keys, counters, req)
-        .then((access) => handleRequests(requestStore, access, req, res, url, formKeys))
+        .then((access) => handleRequests(requestStore, access, req, res, url, formKeys, formLabels))
         .catch(fail(res))
     }
     // Assisa's casework (cases.ts): looking into a complaint, and approving or declining what she
@@ -834,7 +846,9 @@ export function apiHandler(keys: VoiceKeys) {
           await noteKioskEvent(counters, { space: spaceOf(req), practice: !!keys.mock }, event)
           return json(res, 200, { ok: true })
         })
-        .catch(() => {
+        .catch((e: unknown) => {
+          // Whether the session was signed out can't be read right now: 503 like the other routes, not 400.
+          if (e instanceof SessionCheckUnavailable) return fail(res)(e)
           if (!res.headersSent) json(res, 400, { error: 'Bad request' })
         })
     }
@@ -853,54 +867,79 @@ export function apiHandler(keys: VoiceKeys) {
         .catch(() => json(res, 400, { error: 'Bad request' }))
     }
     if (url === '/api/demo/stats' || url === '/api/demo/feedback.csv') {
-      // Only for the owner: on this machine, or with the STATS_KEY on a deployment.
+      // Only for the owner: on this machine, or with the STATS_KEY on a deployment (statsKey.ts: in a
+      // header, or the sign-in form; in the address for one more release, with a warning).
       const query = new URL(req.url ?? '/', 'http://local').searchParams
-      const key = query.get('key') ?? ''
-      if (!fromThisMachine(req) && !(keys.statsKey && key && sameSecret(key, keys.statsKey))) return next()
-      // ?live=1 on this machine shows the live site's.
-      const view = viewOf(query, query.get('live') === '1' ? 'demo' : spaceOf(req), fromThisMachine(req))
-      res.setHeader('Cache-Control', 'no-store')
-      res.setHeader('X-Robots-Tag', 'noindex')
-      if (url === '/api/demo/feedback.csv') {
-        return void feedbackStore
-          .list(view.space, 2000)
-          .then((all) => {
-            // The period shown on the page (?days=…), or all 12 months without it.
-            const rows = query.has('days') ? all.filter((r) => r.at >= periodStart(view.days)) : all
-            res.statusCode = 200
-            res.setHeader('Content-Type', 'text/csv; charset=utf-8')
-            res.setHeader('Content-Disposition', `attachment; filename="assisa-demo-feedback-${new Date().toISOString().slice(0, 10)}.csv"`)
-            res.end(feedbackCsv(rows))
+      const local = fromThisMachine(req)
+      return void (async () => {
+        const access = await statsAccess(req, query, keys.statsKey)
+        if (!local && !access.ok) {
+          // Not set up on this deployment: nothing here.
+          if (!keys.statsKey) return next()
+          const browser = url === '/api/demo/stats' && String(req.headers.accept ?? '').includes('text/html')
+          // A key was given and it is wrong (or the sign-in has run out): said so, clearly, never a bare 404.
+          if (access.refused) {
+            res.setHeader('Cache-Control', 'no-store')
+            return browser ? signInPage(res, randomBytes(16).toString('base64'), 401, WRONG_KEY) : json(res, 401, { error: WRONG_KEY })
+          }
+          // A browser with no key is given the sign-in form; anything else sees nothing here.
+          if (browser && req.method !== 'POST') return signInPage(res, randomBytes(16).toString('base64'))
+          return next()
+        }
+        if (access.via === 'url') warnUrlKey()
+        // The form was filled in: the cookie stands in for the key from here on, and the page opens without it.
+        if (access.form && keys.statsKey) {
+          res.statusCode = 303
+          res.setHeader('Set-Cookie', statsCookie(req, keys.statsKey))
+          res.setHeader('Location', '/api/demo/stats')
+          res.setHeader('Cache-Control', 'no-store')
+          return void res.end()
+        }
+        // ?live=1 on this machine shows the live site's. The key is only carried in the page's links when it came in the address.
+        const view = { ...viewOf(query, query.get('live') === '1' ? 'demo' : spaceOf(req), local), key: access.inUrl ?? '' }
+        res.setHeader('Cache-Control', 'no-store')
+        res.setHeader('X-Robots-Tag', 'noindex')
+        if (url === '/api/demo/feedback.csv') {
+          return void feedbackStore
+            .list(view.space, 2000)
+            .then((all) => {
+              // The period shown on the page (?days=…), or all 12 months without it.
+              const rows = query.has('days') ? all.filter((r) => r.at >= periodStart(view.days)) : all
+              res.statusCode = 200
+              res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+              res.setHeader('Content-Disposition', `attachment; filename="assisa-demo-feedback-${new Date().toISOString().slice(0, 10)}.csv"`)
+              res.end(feedbackCsv(rows))
+            })
+            .catch(fail(res))
+        }
+        const html = String(req.headers.accept ?? '').includes('text/html')
+        // Only the page's own script runs (by its nonce), it may ask only this server for the numbers,
+        // and nothing is loaded from elsewhere: what people wrote can't do anything there.
+        const page = (body: (nonce: string) => string) => {
+          const nonce = randomBytes(16).toString('base64')
+          res.statusCode = 200
+          res.setHeader('Content-Type', 'text/html; charset=utf-8')
+          res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'`)
+          res.end(body(nonce))
+        }
+        // In the browser the page opens at once, with a skeleton of each section; it then asks for the
+        // sections (?parts=1). ?static=1 draws it all on the server (for a browser without scripts).
+        if (html && query.get('static') !== '1' && query.get('parts') !== '1') return page((nonce) => loadingPage(view, nonce))
+        // Twice the period: this one, and the one before it for the changes.
+        // What a conversation costs: practice numbers in practice mode, kept apart from the real ones.
+        const capPerDay = keys.guestUnlimited ? undefined : (keys.guestDailyLimit ?? 500)
+        // Forms read: if the store can't be reached, the rest of the page still shows.
+        const formsRead = formUsage.summary(view.space).catch(() => undefined)
+        return void Promise.all([demoStats(counters, view.space, Date.now(), view.days * 2), feedbackStore.list(view.space, 2000), costStore.summary(view.space, !!keys.mock), formsRead])
+          .then(([stats, feedback, costSummary, formsSummary]) => {
+            const costs = costReport(costSummary, capPerDay)
+            const forms = formsSummary && formUsageReport(formsSummary, view.days)
+            if (query.get('parts') === '1') return json(res, 200, dashboardParts(stats, feedback, view, Date.now(), costs, forms))
+            if (!html) return json(res, 200, { ...stats, feedback, costs, forms })
+            page((nonce) => statsPage(stats, feedback, view, nonce, Date.now(), costs, forms))
           })
           .catch(fail(res))
-      }
-      const html = String(req.headers.accept ?? '').includes('text/html')
-      // Only the page's own script runs (by its nonce), it may ask only this server for the numbers,
-      // and nothing is loaded from elsewhere: what people wrote can't do anything there.
-      const page = (body: (nonce: string) => string) => {
-        const nonce = randomBytes(16).toString('base64')
-        res.statusCode = 200
-        res.setHeader('Content-Type', 'text/html; charset=utf-8')
-        res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'`)
-        res.end(body(nonce))
-      }
-      // In the browser the page opens at once, with a skeleton of each section; it then asks for the
-      // sections (?parts=1). ?static=1 draws it all on the server (for a browser without scripts).
-      if (html && query.get('static') !== '1' && query.get('parts') !== '1') return page((nonce) => loadingPage(view, nonce))
-      // Twice the period: this one, and the one before it for the changes.
-      // What a conversation costs: practice numbers in practice mode, kept apart from the real ones.
-      const capPerDay = keys.guestUnlimited ? undefined : (keys.guestDailyLimit ?? 500)
-      // Forms read: if the store can't be reached, the rest of the page still shows.
-      const formsRead = formUsage.summary(view.space).catch(() => undefined)
-      return void Promise.all([demoStats(counters, view.space, Date.now(), view.days * 2), feedbackStore.list(view.space, 2000), costStore.summary(view.space, !!keys.mock), formsRead])
-        .then(([stats, feedback, costSummary, formsSummary]) => {
-          const costs = costReport(costSummary, capPerDay)
-          const forms = formsSummary && formUsageReport(formsSummary, view.days)
-          if (query.get('parts') === '1') return json(res, 200, dashboardParts(stats, feedback, view, Date.now(), costs, forms))
-          if (!html) return json(res, 200, { ...stats, feedback, costs, forms })
-          page((nonce) => statsPage(stats, feedback, view, nonce, Date.now(), costs, forms))
-        })
-        .catch(fail(res))
+      })().catch(fail(res))
     }
     // Guests ("Try the demo") are capped per visitor and per day, before any paid call; anyone else
     // is the staff console, which needs a staff session (or, without staff accounts, the passcode).

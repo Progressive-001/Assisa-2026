@@ -49,6 +49,10 @@ export default function RequestScreen({ id }: { id: string }) {
           <p className="muted">
             {formOf(request).name} · <span className="mono-ref">{request.id}</span> · Turn the screen to the customer. You can step in at any time.
           </p>
+          {/* A draft opened again (a reload, another screen): the form is saved, the conversation never is. */}
+          {request.status === 'draft' && request.chat[0]?.restored && (
+            <p className="muted small">What was said isn’t kept, so the chat starts again here. The form so far is saved.</p>
+          )}
         </div>
         <div className="top-actions">
           <StatusBadge status={request.status} />

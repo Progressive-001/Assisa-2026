@@ -1,11 +1,13 @@
 // A stand-in for Upstash's REST API, for tests: just the commands the server uses, kept in Maps.
-// Nothing is sent anywhere. The three scripts the server runs there (requestStore.ts, requestWrites.ts)
-// are done here in plain code, step for step: each runs alone, as a script does in Redis.
+// Nothing is sent anywhere. The four scripts the server runs there (requestStore.ts, requestWrites.ts)
+// are done here in plain code, step for step: each runs alone, as a script does in Redis. (No Lua runner is
+// available to the tests, so each mirror is kept in step by hand; tests/server/cleanScript.test.ts checks the
+// script's text, and what it must do, against this mirror.)
 //
 // A key given a time to go (PEXPIREAT) is gone once the stand-in's clock (`now`) passes it, as in
 // Redis: tests move the clock to see what a retention period really removes.
 import { expect, vi } from 'vitest'
-import { PUT_IF, REMOVE_IF } from '../../server/requestStore.ts'
+import { CLEAN_IF, PUT_IF, REMOVE_IF } from '../../server/requestStore.ts'
 import { UNLOCK_IF } from '../../server/requestWrites.ts'
 
 export const UPSTASH_URL = 'https://example.upstash.io'
@@ -39,7 +41,8 @@ export function upstashStandIn(realFetch: typeof fetch = globalThis.fetch, now: 
         // SET key value NX EX seconds: only if there is none (the time limit isn't acted out here).
         if (args.includes('NX') && strings.has(key)) return null
         strings.set(key, args[0])
-        expires.delete(key)
+        // KEEPTTL keeps the key's own time to go; a plain SET clears it, as in Redis.
+        if (!args.includes('KEEPTTL')) expires.delete(key)
         return 'OK'
       }
       case 'GET':
@@ -127,6 +130,12 @@ export function upstashStandIn(realFetch: typeof fetch = globalThis.fetch, now: 
           if (branch) run(['ZREM', branch, id])
           run(['RPUSH', history, entry])
           run(['PEXPIREAT', history, goes])
+          return 1
+        }
+        if (script === CLEAN_IF) {
+          // A cleaned request is written back with the time it had left (SET ... KEEPTTL).
+          if (strings.get(keys[0]) !== argv[0]) return 0
+          run(['SET', keys[0], argv[1], 'KEEPTTL'])
           return 1
         }
         if (script === UNLOCK_IF) return strings.get(keys[0]) === argv[0] ? run(['DEL', keys[0]]) : 0

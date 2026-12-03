@@ -27,9 +27,15 @@
 // saved before there was a period (counted from its last history line; gone at once if that has
 // passed already). In memory the same times are kept and acted on.
 //
+// The conversation is never kept (conversation.ts). A request saved before that rule is cleaned the
+// first time it is read: its chat, narrative and what was heard are taken out and it is written back
+// WITHOUT changing when it expires (in Upstash, CLEAN_IF keeps the key's own remaining time; in
+// memory the time is kept apart from the request). Reading never extends the retention period.
+//
 // Unlike the demo's counters, a request is never quietly kept in memory when Upstash can't be
 // reached: the API answers 503, so the console knows it isn't saved and keeps it on screen to retry.
 
+import { withoutConversation } from './conversation.ts'
 import { upstashFromEnv } from './counters.ts'
 import { seedRequests } from '../src/data/seed.ts'
 
@@ -143,6 +149,10 @@ export type StoreOptions = {
 export const CLOCKED_KEY = `${PREFIX}:clocked`
 /** Held while a sweep was done lately, so every copy of the server together sweeps once an hour. */
 export const SWEPT_KEY = `${PREFIX}:swept`
+/** Set once a sweep has gone through the whole index and cleaned every record of its conversation. */
+export const CLEANED_KEY = `${PREFIX}:cleaned`
+/** Cleaning fixes are sent a few at a time, so one slow or failed call never holds up (or loses) the rest. */
+export const CLEAN_CHUNK = 20
 const SWEEP_EVERY_MS = 60 * 60_000
 const SWEEP_BATCH = 200
 const SWEEP_MOST = 20_000 // the most index entries looked at in one sweep
@@ -169,6 +179,16 @@ redis.call('RPUSH', KEYS[4], ARGV[6])
 redis.call('PEXPIREAT', KEYS[1], ARGV[7])
 redis.call('PEXPIREAT', KEYS[2], ARGV[7])
 redis.call('PEXPIREAT', KEYS[4], ARGV[7])
+return 1`
+/** A request cleaned of its conversation, written back with the time it had left (a read never extends
+ *  it). KEYS: the request. ARGV: the request exactly as it was read, the cleaned request. 1: written;
+ *  0: it had changed since it was read (nothing is written; the next read cleans it).
+ *  SET ... KEEPTTL keeps the key's own expiry as it is (and none stays none): no time is read and put
+ *  back, so there is nothing to get wrong (a time of 0 is not "no expiry"). Needs Redis 6 or later
+ *  (Upstash has it). */
+export const CLEAN_IF = `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+redis.call('SET', KEYS[1], ARGV[2], 'KEEPTTL')
 return 1`
 /** ARGV: the revision it was made from, its id, the history entry, when the history goes (ms). */
 export const REMOVE_IF = `
@@ -213,6 +233,12 @@ export function memoryRequestStore(examples: SavedRequest[] = [], options: Store
     return gone
   }
   const copy = <T>(v: T): T => structuredClone(v)
+  /** What is read: without a conversation, and kept that way (its time to go is in `until`, not touched). */
+  const cleaned = (r: SavedRequest) => {
+    const next = withoutConversation(r)
+    if (next !== r) requests.set(r.id, next)
+    return next
+  }
   return {
     kind: 'memory',
     retentionDays,
@@ -228,12 +254,12 @@ export function memoryRequestStore(examples: SavedRequest[] = [], options: Store
       const page = rest.slice(0, limit)
       const last = page.at(-1)?.createdAt
       const next = rest.length > page.length && last !== undefined ? markAfter(mark, last, page.filter((r) => r.createdAt === last).length) : undefined
-      return { requests: page.map(copy), ...(next ? { next } : {}) }
+      return { requests: page.map((r) => copy(cleaned(r))), ...(next ? { next } : {}) }
     },
     async get(id) {
       expire()
       const r = requests.get(id)
-      return r && copy(r)
+      return r && copy(cleaned(r))
     },
     // One step each (nothing is awaited between the check and the write).
     async put(request, entry, expect) {
@@ -298,6 +324,33 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
       return undefined
     }
   }
+  /** What is read, without a conversation. A request saved before that rule is written back cleaned,
+   *  with the time it had left (CLEAN_IF); if that can't be done now it is only returned cleaned, and
+   *  cleaned again by the next read. */
+  const cleaned = (raw: unknown): { request?: SavedRequest; fix?: string[] } => {
+    const request = parse<SavedRequest>(raw)
+    if (!request) return {}
+    const next = withoutConversation(request)
+    return next === request ? { request } : { request: next, fix: ['EVAL', CLEAN_IF, '1', requestKey(request.id), String(raw), JSON.stringify(next)] }
+  }
+  /** Why a call failed, in a form that can be logged: never a request's content. */
+  const reasonOf = (e: unknown) => (e instanceof Error && /^Upstash status \d+$/.test(e.message) ? e.message : e instanceof Error ? e.name : 'error')
+  /** Send cleaning fixes in small chunks (CLEAN_CHUNK each). A chunk that fails is logged (how many records, and why, never what
+   *  they hold) and the others still go; the records are cleaned again the next time they are read or swept.
+   *  True when every chunk went through. */
+  const applyFixes = async (fixes: string[][]) => {
+    let ok = true
+    for (let i = 0; i < fixes.length; i += CLEAN_CHUNK) {
+      const chunk = fixes.slice(i, i + CLEAN_CHUNK)
+      try {
+        await call(chunk)
+      } catch (e) {
+        ok = false
+        console.warn(`[requests] couldn’t clean ${chunk.length} saved request${chunk.length === 1 ? '' : 's'} of their conversation just now (${reasonOf(e)}); they are cleaned when next read or swept`)
+      }
+    }
+    return ok
+  }
   /** A sorted set's answer WITHSCORES, as pairs. */
   const pairs = (found: unknown) => {
     const flat = Array.isArray(found) ? found : []
@@ -347,10 +400,14 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
           break
         }
         const [saved] = await call([['MGET', ...page.map((r) => requestKey(r.id))]])
+        const fixes: string[][] = []
         for (const row of Array.isArray(saved) ? saved : []) {
-          const r = parse<SavedRequest>(row)
-          if (r && typeof r.id === 'string' && (branch === undefined || r.branch === branch)) requests.push(r)
+          const { request: r, fix } = cleaned(row)
+          if (!r || typeof r.id !== 'string' || (branch !== undefined && r.branch !== branch)) continue
+          requests.push(r)
+          if (fix) fixes.push(fix)
         }
+        await applyFixes(fixes)
         const last = page[page.length - 1].at
         next = markAfter(mark, last, page.filter((r) => r.at === last).length)
         mark = readMark(next)
@@ -363,7 +420,9 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
     },
     async get(id) {
       const [row] = await call([['GET', requestKey(id)]])
-      return parse<SavedRequest>(row)
+      const { request, fix } = cleaned(row)
+      if (fix) await applyFixes([fix])
+      return request
     },
     async put(request, entry, expect) {
       if (expect !== undefined) {
@@ -420,17 +479,38 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
       // through once; after that, only the requests started longer ago than the period (one that has
       // gone was started at least that long ago).
       await branched()
-      const [clocked, branches] = await call([['GET', CLOCKED_KEY], ['SMEMBERS', BRANCHES_KEY]])
-      const upTo = clocked ? String(at - keep) : '+inf'
+      const [clocked, branches, tidy] = await call([['GET', CLOCKED_KEY], ['SMEMBERS', BRANCHES_KEY], ['GET', CLEANED_KEY]])
+      // Until every record has been cleaned of any conversation it was saved with (once, whether or not anyone
+      // opens it), the whole index is gone through, not only the old part. Cleaning never changes when a record expires.
+      const upTo = clocked && tidy ? String(at - keep) : '+inf'
+      let cleanFailed = false
       let gone = 0
       let seen = 0
       let all = false
-      for (let offset = 0; seen < SWEEP_MOST; ) {
-        const [found] = await call([['ZRANGE', INDEX_KEY, '-inf', upTo, 'BYSCORE', 'LIMIT', String(offset), String(SWEEP_BATCH), 'WITHSCORES']])
-        const rows = pairs(found).map((r) => ({ id: r.id, started: r.at }))
-        all = rows.length < SWEEP_BATCH
+      // Paged by score (the time each was started), never by offset: if a record is removed while the sweep runs,
+      // an offset would slide past the next one. Each page starts at the last score reached (included, because
+      // several records can share one score) and skips the IDs already done at that score, so none is skipped.
+      let from = '-inf'
+      let doneAtFrom = new Set<string>()
+      for (; seen < SWEEP_MOST; ) {
+        const wanted = SWEEP_BATCH + doneAtFrom.size
+        const [found] = await call([['ZRANGE', INDEX_KEY, from, upTo, 'BYSCORE', 'LIMIT', '0', String(wanted), 'WITHSCORES']])
+        const fetched = pairs(found)
+        all = fetched.length < wanted
+        const rows = fetched.filter((r) => !doneAtFrom.has(r.id)).map((r) => ({ id: r.id, started: r.at }))
         if (!rows.length) break
+        const reached = String(rows[rows.length - 1].started)
+        doneAtFrom = new Set([...(reached === from ? doneAtFrom : []), ...rows.filter((r) => String(r.started) === reached).map((r) => r.id)])
+        from = reached
         seen += rows.length
+        if (!tidy) {
+          const [saved] = await call([['MGET', ...rows.map((r) => requestKey(r.id))]])
+          const fixes = (Array.isArray(saved) ? saved : []).flatMap((raw) => {
+            const { fix } = cleaned(raw)
+            return fix ? [fix] : []
+          })
+          if (!(await applyFixes(fixes))) cleanFailed = true
+        }
         const left = (await call(rows.map((r) => ['PTTL', requestKey(r.id)]))).map(Number)
         // Gone already (its time came): only its ID is left, in the index.
         const out = rows.filter((_, i) => left[i] === -2).map((r) => r.id)
@@ -452,8 +532,6 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
         }
         if (out.length) await call([['ZREM', INDEX_KEY, ...out]])
         gone += out.length
-        // Those taken out no longer count in the range.
-        offset += rows.length - out.length
         if (all) break
       }
       // Then each branch's own index: an ID whose request has gone is taken out of it too.
@@ -471,6 +549,8 @@ export function upstashRequestStore(url: string, token: string, options: StoreOp
         }
       }
       if (all && !clocked) await call([['SET', CLOCKED_KEY, '1']])
+      // Every record seen and cleaned: from now on a sweep only looks at the old ones (new saves hold no conversation).
+      if (all && !tidy && !cleanFailed) await call([['SET', CLEANED_KEY, '1']])
       return gone
     },
   }

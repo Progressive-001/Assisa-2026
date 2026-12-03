@@ -1,7 +1,7 @@
 // Pure updates to a request. The store applies them; nothing here touches React.
 import { field, formOf } from '../../data/forms'
 import type { AssistedRequest, ChatMessage, FieldValue, IdentityState } from '../../types'
-import { afterIdentity, inNewLanguage, opening, type Turn } from '../assistant/agent'
+import { afterIdentity, inNewLanguage, opening, reopenedStep, type Turn } from '../assistant/agent'
 import { sourceLabel, withCorrection } from './fields'
 import { splitTitle } from '../language/names'
 import { speaking } from '../language/lines'
@@ -166,5 +166,21 @@ export function inLanguage(before: AssistedRequest, next: AssistedRequest): Assi
     if (before.phase === 'greet' && !before.chat.some((m) => m.from === 'customer')) return applyTurn({ ...next, chat: [] }, opening())
     const turn = inNewLanguage(next)
     return turn ? applyTurn(next, turn) : next
+  })
+}
+
+/**
+ * A draft that comes back from the server has no conversation (what was said is never kept there). The
+ * step it was at is rebuilt here from the request alone, as one line from Assisa (marked `restored`):
+ * the open question, or the read-back card, so the customer always sees what they are asked to check
+ * before they can confirm it. Anything else comes back as it is.
+ */
+export function reopened(r: AssistedRequest): AssistedRequest {
+  if (r.status !== 'draft' || r.example || r.chat.length) return r
+  return speaking(r.language, () => {
+    const turn = reopenedStep(r)
+    if (!turn) return r
+    const next = applyTurn(r, turn)
+    return { ...next, chat: next.chat.map((m) => ({ ...m, restored: true })) }
   })
 }

@@ -94,6 +94,8 @@ export type Store = {
    *  otherwise why not, in words. */
   erase: (id: string) => Promise<string | undefined>
   remaining: number
+  /** The server can't check the sign-in just now (not signed out): the screen keeps everything and asks again. */
+  reconnecting: boolean
   saving: SaveStatus
   /** Try saving again now (and again what the server refused). */
   retrySave: () => void

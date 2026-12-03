@@ -81,7 +81,7 @@ function complaint(over: Record<string, unknown> = {}) {
 }
 
 const AJ = { 'X-Assisa-Staff-Id': 'aj', 'Content-Type': 'application/json' } // A. Johnson, Ikoyi Branch
-type Saved = SavedRequest & { caseFile?: CaseFile; audit: AuditEvent[]; chat: { id: number; text: string }[]; rev: number }
+type Saved = SavedRequest & { caseFile?: CaseFile; audit: AuditEvent[]; staffChecks?: { key: string; said?: string; at: number }[]; rev: number }
 const entryFor = (r: { id: string; branch: string }, action: AuditEntry['action'] = 'changed'): AuditEntry => ({ at: 1, requestId: r.id, branch: r.branch, actor: { id: 'aj', name: 'A. Johnson' }, action })
 
 describe.each([
@@ -99,9 +99,9 @@ describe.each([
     const r = { ...complaint(), rev: 1 } as unknown as SavedRequest
     expect(await store.put(r, entryFor(r, 'created'), 'new')).toBe(true)
     // Two screens (or two copies of the server) read revision 1, and both save.
-    expect(await store.put({ ...r, narrative: 'first', rev: 2 }, entryFor(r), 1)).toBe(true)
-    expect(await store.put({ ...r, narrative: 'second', rev: 2 }, entryFor(r), 1)).toBe(false)
-    expect(await store.get(r.id)).toMatchObject({ narrative: 'first', rev: 2 })
+    expect(await store.put({ ...r, reason: 'first', rev: 2 }, entryFor(r), 1)).toBe(true)
+    expect(await store.put({ ...r, reason: 'second', rev: 2 }, entryFor(r), 1)).toBe(false)
+    expect(await store.get(r.id)).toMatchObject({ reason: 'first', rev: 2 })
     // Nothing of the refused save reached the history either.
     expect((await store.history(r.id)).map((e) => e.action)).toEqual(['created', 'changed'])
   })
@@ -110,8 +110,8 @@ describe.each([
     const store = make()
     const r = { ...complaint(), rev: 1 } as unknown as SavedRequest
     expect(await store.put(r, entryFor(r, 'created'), 'new')).toBe(true)
-    expect(await store.put({ ...r, narrative: 'again' }, entryFor(r, 'created'), 'new')).toBe(false)
-    expect((await store.get(r.id))?.narrative).toBe('')
+    expect(await store.put({ ...r, reason: 'again' }, entryFor(r, 'created'), 'new')).toBe(false)
+    expect((await store.get(r.id))?.reason).toBeUndefined()
   })
 
   it('a draft changed since it was read is not removed; nor is one that is gone already changed', async () => {
@@ -130,8 +130,8 @@ describe.each([
     const store = make()
     const old = complaint() as unknown as SavedRequest
     await store.put(old, entryFor(old, 'created')) // as it was saved before: no revision, no check
-    expect(await store.put({ ...old, narrative: 'now', rev: 1 }, entryFor(old), 0)).toBe(true)
-    expect(await store.put({ ...old, narrative: 'late', rev: 1 }, entryFor(old), 0)).toBe(false)
+    expect(await store.put({ ...old, reason: 'now', rev: 1 }, entryFor(old), 0)).toBe(true)
+    expect(await store.put({ ...old, reason: 'late', rev: 1 }, entryFor(old), 0)).toBe(false)
   })
 
   it('`update` redoes its change on top of a save that came in between', async () => {
@@ -143,11 +143,11 @@ describe.each([
       // Someone else saves just after this one read the request.
       if (first) {
         first = false
-        await store.put({ ...latest!, narrative: 'theirs', rev: 2 }, entryFor(r), 1)
+        await store.put({ ...latest!, reason: 'theirs', rev: 2 }, entryFor(r), 1)
       }
       return { write: { ...latest!, otherService: 'mine' }, entry: entryFor(r), done: (s) => s }
     })
-    expect(saved).toMatchObject({ narrative: 'theirs', otherService: 'mine', rev: 3 })
+    expect(saved).toMatchObject({ reason: 'theirs', otherService: 'mine', rev: 3 })
     expect(await store.get(r.id)).toEqual(saved)
   })
 })
@@ -171,10 +171,10 @@ describe('saved requests in Upstash: the check and the write are one step', () =
     const racing = update(store, r.id, async (latest) => {
       await store.put({ ...latest!, rev: rev + 1 }, entryFor(r), rev)
       rev += 1
-      return { write: { ...latest!, narrative: 'never lands' }, entry: entryFor(r), done: () => undefined }
+      return { write: { ...latest!, reason: 'never lands' }, entry: entryFor(r), done: () => undefined }
     })
     await expect(racing).rejects.toBeInstanceOf(Contended)
-    expect((await store.get(r.id))?.narrative).toBe('')
+    expect((await store.get(r.id))?.reason).toBeUndefined()
   })
 })
 
@@ -194,7 +194,7 @@ describe('a save from a screen while a refund is being approved', () => {
     return { store: wrapped, justBeforeTheNextWrite: (what: () => Promise<unknown>) => void (moment = what) }
   }
 
-  it('the kiosk’s save lands during the approval: the approval stands, and no chat or audit line is lost', async () => {
+  it('the kiosk’s save lands during the approval: the approval stands, and no staff check or audit line is lost', async () => {
     const racing = withMoment(memoryRequestStore())
     const api = await serve(racing.store)
     try {
@@ -210,9 +210,9 @@ describe('a save from a screen while a refund is being approved', () => {
       racing.justBeforeTheNextWrite(async () => {
         approved = (await (await call(`/api/cases/${r.id}/approve`, { method: 'POST', body: JSON.stringify({ channel: 'console' }) })).json()) as { ok?: boolean }
       })
-      const chat = [...seen.chat, { id: 2, from: 'assistant', text: 'Please take your reference to the desk.', at: Date.now() }]
-      const audit = [...seen.audit, { at: Date.now(), actor: 'A. Johnson', action: 'Showed the reference' }]
-      const save = await call(`/api/requests/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { chat, audit, narrative: 'Typed at the kiosk' } }) })
+      const staffChecks = [...(seen.staffChecks ?? []), { key: 'desk-reference', at: Date.now() }]
+      const audit = [...seen.audit, { at: Date.now(), actor: 'A. Johnson', action: 'Printed the form' }]
+      const save = await call(`/api/requests/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { staffChecks, audit, reason: 'Typed at the kiosk' } }) })
       expect(save.status).toBe(200)
       expect(approved.ok).toBe(true)
 
@@ -221,9 +221,9 @@ describe('a save from a screen while a refund is being approved', () => {
       expect(now.caseFile).toMatchObject({ state: 'done', outcome: 'refunded', action: { approvedBy: 'A. Johnson' } })
       expect(now.audit.filter((a) => a.action === 'Approved the refund')).toHaveLength(1)
       // …and the save was not lost either.
-      expect(now.chat.map((m) => m.text)).toEqual(['Thank you for confirming.', 'Please take your reference to the desk.'])
-      expect(now.audit.map((a) => a.action)).toContain('Showed the reference')
-      expect(now.narrative).toBe('Typed at the kiosk')
+      expect(now.staffChecks?.map((m) => m.key)).toEqual(['desk-reference'])
+      expect(now.audit.map((a) => a.action)).toContain('Printed the form')
+      expect(now.reason).toBe('Typed at the kiosk')
       // Each write has its own revision, in order, in the request's history.
       const history = await racing.store.history(r.id)
       expect(history.map((e) => e.rev)).toEqual([1, 2, 3, 4])
@@ -239,25 +239,26 @@ describe('a save from a screen while a refund is being approved', () => {
       const call = (path: string, init: RequestInit = {}) => fetch(`${api.base}/api/requests${path}`, { ...init, headers: AJ })
       const r = complaint({ status: 'draft', phase: 'story', confirmedVersion: null })
       await call('', { method: 'POST', body: JSON.stringify({ request: r }) })
-      // The desk adds a line to the conversation.
-      const desk = [...r.chat, { id: 2, from: 'assistant', text: 'A staff member is with you.', at: Date.now() }]
-      expect((await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { chat: desk }, was: { chat: stampOf(r.chat) } }) })).status).toBe(200)
+      // The desk adds a line to the staff checks.
+      const first = { key: 'First', at: 1 }
+      const desk = [first, { key: 'A staff member is with you.', at: Date.now() }]
+      expect((await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { staffChecks: desk }, was: { staffChecks: stampOf(undefined) } }) })).status).toBe(200)
       // The kiosk, which hasn't seen it, saves its own line over what it thinks is there.
-      const kiosk = [...r.chat, { id: 2, from: 'customer', text: 'It was a transfer.', at: Date.now() }]
-      const stale = await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { chat: kiosk, narrative: 'It was a transfer.' }, was: { chat: stampOf(r.chat), narrative: stampOf(r.narrative) } }) })
+      const kiosk = [first, { key: 'It was a transfer.', at: Date.now() }]
+      const stale = await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { staffChecks: kiosk, reason: 'It was a transfer.' }, was: { staffChecks: stampOf(undefined), reason: stampOf(undefined) } }) })
       expect(stale.status).toBe(409)
       const told = (await stale.json()) as { stale: boolean; fields: string[]; request: Saved; error: string }
-      expect(told).toMatchObject({ stale: true, fields: ['chat'], error: 'This request was changed on another screen. Please try again' })
-      expect(told.request.chat.map((m) => m.text)).toEqual(['Thank you for confirming.', 'A staff member is with you.'])
+      expect(told).toMatchObject({ stale: true, fields: ['staffChecks'], error: 'This request was changed on another screen. Please try again' })
+      expect(told.request.staffChecks?.map((m) => m.key)).toEqual(['First', 'A staff member is with you.'])
       // Nothing of the stale save was written, not even the part that was fine.
       const kept = ((await (await call(`/${r.id}`)).json()) as { request: Saved }).request
-      expect(kept.narrative).toBe('')
+      expect(kept.reason).toBeUndefined()
       expect(kept.rev).toBe(2)
       // Merged with what is there now and sent again: both lines are kept.
-      const merged = [...told.request.chat, kiosk[1]]
-      const again = await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { chat: merged, narrative: 'It was a transfer.' }, was: { chat: stampOf(told.request.chat), narrative: stampOf(told.request.narrative) } }) })
+      const merged = [...(told.request.staffChecks ?? []), kiosk[1]]
+      const again = await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { staffChecks: merged, reason: 'It was a transfer.' }, was: { staffChecks: stampOf(told.request.staffChecks), reason: stampOf(told.request.reason) } }) })
       expect(again.status).toBe(200)
-      expect(((await again.json()) as { request: Saved }).request.chat.map((m) => m.text)).toEqual(['Thank you for confirming.', 'A staff member is with you.', 'It was a transfer.'])
+      expect(((await again.json()) as { request: Saved }).request.staffChecks?.map((m) => m.key)).toEqual(['First', 'A staff member is with you.', 'It was a transfer.'])
     } finally {
       api.server.close()
     }
@@ -270,7 +271,7 @@ describe('a save from a screen while a refund is being approved', () => {
       const r = complaint()
       const made = ((await (await call('', { method: 'POST', body: JSON.stringify({ request: { ...r, rev: 40 } }) })).json()) as { request: Saved }).request
       expect(made.rev).toBe(1)
-      const saved = ((await (await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { rev: 99, narrative: 'x' } }) })).json()) as { request: Saved }).request
+      const saved = ((await (await call(`/${r.id}`, { method: 'PATCH', body: JSON.stringify({ change: { rev: 99, reason: 'x' } }) })).json()) as { request: Saved }).request
       expect(saved.rev).toBe(2)
     } finally {
       api.server.close()

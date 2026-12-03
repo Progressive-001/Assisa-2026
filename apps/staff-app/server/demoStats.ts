@@ -7,7 +7,7 @@
 // in memory. Counts from this machine (a laptop) are kept apart from the live site's.
 //
 // The owner reads them at /api/demo/stats (the page is statsPage.ts; JSON for anything but a
-// browser), with the feedback itself (feedbackStore.ts): on this machine, or with ?key=STATS_KEY.
+// browser), with the feedback itself (feedbackStore.ts): on this machine, or with the STATS_KEY (statsKey.ts).
 
 import type { Counters } from './counters.ts'
 import { visitorKey } from './guestLimits.ts'

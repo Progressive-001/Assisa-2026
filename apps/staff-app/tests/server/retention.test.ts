@@ -88,10 +88,10 @@ describe.each(KINDS)('a request kept %s', (_kind, make) => {
     expect(await update(store, r.id, () => ({ write: r, entry: line(r, T0, 'created'), done: () => true }))).toBe(true)
     // Changed ten days on: the 90 days start again from there.
     clock.at = T0 + 10 * DAY
-    await update(store, r.id, (latest) => ({ write: { ...latest!, narrative: 'More of the story' }, entry: line(r, clock.at), done: () => true }))
+    await update(store, r.id, (latest) => ({ write: { ...latest!, reason: 'More of the story' }, entry: line(r, clock.at), done: () => true }))
 
     clock.at = T0 + 99 * DAY
-    expect((await store.get(r.id))?.narrative).toBe('More of the story')
+    expect((await store.get(r.id))?.reason).toBe('More of the story')
     expect((await store.list({ limit: 10 })).requests.map((x) => x.id)).toEqual([r.id])
     expect(await store.history(r.id)).toHaveLength(2)
 
@@ -241,8 +241,8 @@ describe('through the API', () => {
       expect((await realFetch(`${api.base}/api/requests/${r.id}`, { headers: AJ })).status).toBe(404)
       expect((await realFetch(`${api.base}/api/requests/${r.id}/audit`, { headers: AJ })).status).toBe(404)
       // Its ID can be used again: nothing of the old request is in the way.
-      expect((await realFetch(`${api.base}/api/requests`, { method: 'POST', headers: AJ, body: JSON.stringify({ request: { ...r, narrative: 'A new one' } }) })).status).toBe(201)
-      if (fake) expect(JSON.parse(fake.strings.get(requestKey(r.id))!)).toMatchObject({ narrative: 'A new one', rev: 1 })
+      expect((await realFetch(`${api.base}/api/requests`, { method: 'POST', headers: AJ, body: JSON.stringify({ request: { ...r, reason: 'A new one' } }) })).status).toBe(201)
+      if (fake) expect(JSON.parse(fake.strings.get(requestKey(r.id))!)).toMatchObject({ reason: 'A new one', rev: 1 })
     } finally {
       api.server.close()
     }

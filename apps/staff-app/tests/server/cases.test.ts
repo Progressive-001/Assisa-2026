@@ -358,7 +358,8 @@ describe('maker-checker with staff accounts', () => {
       },
       () => {},
     )
-    api = await serve({ staff })
+    // With real accounts a screen's "demo" answer is refused (cases.ts): the bank answers. This one says "failed".
+    api = await serve({ staff, bank: (r) => createPretendBank({ story: storyOf(r), demo: 'failed' }) })
     onlyHere(api.base)
     for (const [who, email, password] of [['staff', 'a.johnson@examplebank.com', 'synthetic-pass-ikoyi-1'], ['manager', 'h.office@examplebank.com', 'synthetic-pass-head-2']]) {
       const res = await fetch(`${api.base}/api/staff/sign-in`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) })
@@ -376,7 +377,7 @@ describe('maker-checker with staff accounts', () => {
   it('the staff member who helped the customer can’t approve it; another can', async () => {
     const r = complaint()
     await post('staff', '/api/requests', { request: r })
-    await post('staff', '/api/cases/investigate', { request: { id: r.id }, demo: 'failed' })
+    await post('staff', '/api/cases/investigate', { request: { id: r.id } })
     expect(await post('staff', `/api/cases/${r.id}/approve`, { channel: 'console' })).toMatchObject({ ok: false, refusal: 'same-person', caseFile: { state: 'approval' } })
     // Nor by a link they made themselves.
     const { url } = (await post('staff', `/api/cases/${r.id}/link`, {})) as unknown as { url: string }
@@ -392,7 +393,7 @@ describe('maker-checker with staff accounts', () => {
     // makerChecker.test.ts and kioskSession.test.ts): the mark is dropped, and they are its maker.
     const r = complaint({ channel: 'kiosk', handoff: 'print', identity: { state: 'not-checked' } })
     expect(((await post('staff', '/api/requests', { request: r })) as unknown as Saved).request.channel).toBeUndefined()
-    await post('staff', '/api/cases/investigate', { request: { id: r.id }, demo: 'failed' })
+    await post('staff', '/api/cases/investigate', { request: { id: r.id } })
     const checked = await fetch(`${api.base}/api/requests/${r.id}/identity`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookies.staff }, body: JSON.stringify({ state: 'verified' }) })
     expect(checked.status).toBe(200)
     // Marking a form "from the kiosk" is no way round the second person.

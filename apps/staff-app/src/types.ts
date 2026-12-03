@@ -166,6 +166,8 @@ export type ChatMessage = {
   at: number
   /** The read-back card. */
   readback?: boolean
+  /** Rebuilt after a reload from the request alone (the conversation itself is never kept). */
+  restored?: boolean
   /** The case card: what Assisa is checking and doing about the complaint, live (request.caseFile). */
   caseCard?: boolean
 }

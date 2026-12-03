@@ -1500,21 +1500,3 @@
 .staff .send-status {
   flex-direction: column;
 }
-.transcript {
-  list-style: none;
-  display: grid;
-  gap: 8px;
-}
-.transcript li {
-  display: grid;
-  grid-template-columns: 70px 1fr;
-  gap: 10px;
-  font-size: 14px;
-}
-.transcript b {
-  font-weight: 510;
-  color: var(--color-fog);
-}
-.transcript .t-customer b {
-  color: var(--color-paper);
-}
