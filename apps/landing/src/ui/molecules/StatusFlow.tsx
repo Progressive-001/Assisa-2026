@@ -7,7 +7,7 @@ import ArrowIcon from '../atoms/ArrowIcon'
 const OUTCOMES = [
   { key: 'submitted', name: 'Submitted', when: 'Your system acknowledges it', then: 'Your own reference number is shown.' },
   { key: 'rejected', name: 'Rejected', when: 'Your system declines it', then: 'The reason is shown; staff follow your next step.' },
-  { key: 'failed', name: 'Failed', when: 'Network or system unavailable', then: 'Not sent, never duplicated. Retry, or staff use your normal process.' },
+  { key: 'failed', name: 'Failed', when: 'Network or system unavailable', then: 'Not sent. Retry, or staff use your normal process. Duplicate prevention is being built.' },
 ]
 
 type Geometry = { width: number; height: number; start: number; ends: number[] }

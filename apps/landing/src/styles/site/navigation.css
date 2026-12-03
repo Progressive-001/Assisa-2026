@@ -88,28 +88,12 @@
   gap: 8px;
   align-items: start;
 }
-.mega-lead .mega-ic {
-  color: var(--accent-ink);
-  box-shadow: inset 0 0 0 1px rgba(228, 242, 34, 0.35);
-}
-.mega-lead .mega-txt b {
-  font-size: 14.5px;
-}
-.mega-lead + .mega-items {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 0.5px solid var(--color-graphite);
-}
 .mega-items {
   list-style: none;
   display: grid;
   gap: 2px;
   width: 336px;
   align-content: start;
-}
-.mega-items.cols-2 {
-  grid-template-columns: 1fr 1fr;
-  width: 560px;
 }
 .mega-item {
   display: flex;
@@ -160,18 +144,6 @@
   font-size: 12.5px;
   line-height: 1.4;
   color: var(--color-fog);
-}
-.mega-badge {
-  font-style: normal;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-acid-lime-text);
-  background: var(--color-acid-lime);
-  padding: 2px 6px;
-  border-radius: 9999px;
 }
 .mega-feature {
   display: flex;
@@ -333,18 +305,9 @@
 .mnav-group a .nav-icon {
   color: var(--color-fog);
 }
-/* A product, then the parts of its page: set in under its name. */
+/* A group with more than one list: space between them. */
 .mnav-group ul + ul {
   margin-top: 14px;
-}
-.mnav-group .has-lead li:first-child a {
-  font-weight: 510;
-}
-.mnav-group .has-lead li:first-child a .nav-icon {
-  color: var(--accent-ink);
-}
-.mnav-group .has-lead li + li a {
-  padding-left: 29px;
 }
 .mnav-top {
   font-size: 20px;

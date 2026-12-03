@@ -18,7 +18,10 @@ const SOONEST_MS = 1600
 /** The same test the server makes (EMAIL in server/contact.ts), so a form it would refuse is caught here first. */
 const EMAIL = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]+$/
 
-/** The server's request limit is 4096 bytes: these keep a form with long text, in any script, well inside it. */
+/**
+ * The server's request limit is 8192 bytes (server/contact.ts). With every box full in a script that takes 3 bytes a
+ * character (such as Chinese or Japanese), the form is about 4,600 bytes, and about 5,100 with a non-ASCII email: well inside it.
+ */
 const MAX = { org: 150, name: 100, role: 100, email: 254, message: 1000 }
 
 type Field = 'org' | 'name' | 'role' | 'email'
@@ -51,6 +54,8 @@ export default function ContactForm() {
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState<'sent' | 'failed' | null>(null)
   const [errors, setErrors] = useState<Errors>({})
+  // Counts the sends that found a problem, so an error that is still there is announced again.
+  const [attempt, setAttempt] = useState(0)
   // When the form appeared: one sent faster than a person could fill it in is taken for a spam bot.
   const opened = useRef(0)
   useEffect(() => {
@@ -66,6 +71,8 @@ export default function ContactForm() {
     setResult(null)
     const first = FIELDS.find((field) => found[field])
     if (first) {
+      setAttempt((n) => n + 1)
+      // The error is drawn after this runs, so it is announced by its own alert role; this moves focus to the box.
       form.querySelector<HTMLElement>(`#${first}`)?.focus()
       return
     }
@@ -85,7 +92,7 @@ export default function ContactForm() {
           role: data.role.trim(),
           email: data.email.trim(),
           ...(message ? { message } : {}),
-          page: location.href,
+          page: `${location.origin}${location.pathname}`.slice(0, 200),
           took: Date.now() - opened.current,
         }),
       })
@@ -111,7 +118,13 @@ export default function ContactForm() {
       if (errors[field]) setErrors((now) => ({ ...now, [field]: undefined }))
     },
   })
-  const note = (field: Field) => errors[field] && <p className="field-error" id={`${field}-error`}>{errors[field]}</p>
+  // role="alert": the message is announced when it appears, even though focus moved before it was drawn, or was already in the box.
+  const note = (field: Field) =>
+    errors[field] && (
+      <p className="field-error" id={`${field}-error`} key={attempt} role="alert">
+        {errors[field]}
+      </p>
+    )
 
   return (
     <form className="contact-form" onSubmit={onInterest} noValidate>

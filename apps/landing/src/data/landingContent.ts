@@ -23,7 +23,7 @@ export const STEPS: Step[] = [
     tabText: 'The customer speaks or types naturally, in plain words.',
     title: 'Explain, in the customer’s own words',
     body: '“₦50,000 was deducted from my account yesterday and I don’t know why.” That is enough to start, and the customer can pause, listen back, or switch to typing without restarting.',
-    never: 'Ask for a PIN or password. Customers are reminded never to say one aloud.',
+    never: 'Make the customer start again after a pause or a switch to typing.',
   },
   {
     n: '03',
@@ -92,7 +92,7 @@ export const FAQS: { group: FaqGroup; q: string; a: string }[] = [
   {
     group: 'product',
     q: 'What happens if the network or our system goes down?',
-    a: 'Assisa Agent fails honestly. If the network or your system is down, the request stays unsubmitted, nothing is sent twice, and staff carry on with your existing process. “Submitted” appears only after your system acknowledges the request.',
+    a: 'Assisa Agent fails honestly. If the network or your system is down, the request stays unsubmitted and staff carry on with your existing process. Stopping a retry from creating a duplicate is being built for the pilot. “Submitted” appears only after your system acknowledges the request.',
   },
   {
     group: 'pilot',

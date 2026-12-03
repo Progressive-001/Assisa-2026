@@ -113,6 +113,12 @@
 .feat-i .status-badge.being-built {
   margin-top: 14px;
 }
+.feat-i .feat-badge {
+  margin-bottom: 14px;
+}
+.feat-i .feat-badge .status-badge.being-built {
+  margin-top: 0;
+}
 .page-note {
   max-width: 640px;
   margin-top: 22px;

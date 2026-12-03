@@ -6,6 +6,8 @@ export type Feature = {
   icon?: NavIconName
   /** Short label above the title. */
   label?: string
+  /** A mark shown first, above everything else in the column (for example the "Being built" badge). */
+  badge?: ReactNode
   title: string
   body?: ReactNode
   /** Extra content under the body: points, a link. */
@@ -22,6 +24,7 @@ export default function Features({ items, columns = 3 }: { items: Feature[]; col
           {item.icon && (
             <span className="feat-ic" aria-hidden="true"><NavIcon name={item.icon} /></span>
           )}
+          {item.badge && <div className="feat-badge">{item.badge}</div>}
           {item.label && <span className="feat-label">{item.label}</span>}
           <h3>{item.title}</h3>
           {item.body && <p>{item.body}</p>}

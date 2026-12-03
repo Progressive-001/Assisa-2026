@@ -91,6 +91,25 @@ describe('the contact forms', () => {
     expect(emails).toHaveLength(1)
   })
 
+  it('a full form in a script that takes 3 bytes a character is accepted, not cut off by the size limit', async () => {
+    const c = 'あ'
+    const full = {
+      kind: 'pilot',
+      institution: c.repeat(150),
+      name: c.repeat(100),
+      role: c.repeat(100),
+      email: `${'a'.repeat(240)}@example.com`,
+      message: c.repeat(1000),
+      page: `https://www.example.com/${'p'.repeat(175)}`,
+      took: 20_000,
+    }
+    expect(Buffer.byteLength(JSON.stringify(full))).toBeGreaterThan(4096)
+    const r = await send(live.base, full)
+    expect(r.status).toBe(200)
+    expect(emails).toHaveLength(1)
+    expect(String(emails[0].body.text)).toContain(`Message: ${c.repeat(1000)}`)
+  })
+
   it('at most 5 messages per visitor an hour', async () => {
     const same = { 'X-Forwarded-For': '192.0.2.50' }
     for (let i = 0; i < 5; i++) expect((await send(live.base, pilot, same)).status).toBe(200)

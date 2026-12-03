@@ -95,7 +95,7 @@ const PARTS: Part[] = [
           </dd>
           <dt>What you say</dt>
           <dd>
-            If you talk, the demo listens without a tap, and you can interrupt Assisa. When your device can handle it (English), listening
+            If you talk, the demo listens without a tap, and you can interrupt Assisa Agent. When your device can handle it (English), listening
             happens on your device and your voice does not leave it; only the words of your answer may be sent to be understood. Otherwise
             your browser records each answer until you pause and sends it to OpenAI to be turned into text, and Nigerian Pidgin always goes
             this way. This happens before private numbers are removed, so a number you say aloud reaches the speech service: one more reason

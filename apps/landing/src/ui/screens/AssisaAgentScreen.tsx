@@ -2,7 +2,7 @@ import ArrowIcon from '../atoms/ArrowIcon'
 import BeingBuilt from '../atoms/BeingBuilt'
 import Link from '../atoms/Link'
 import Compare, { type CompareSide } from '../molecules/Compare'
-import Features, { Points, type Feature } from '../molecules/Features'
+import Features, { type Feature } from '../molecules/Features'
 import PageEnd from '../molecules/PageEnd'
 import PageHero from '../molecules/PageHero'
 import PageSection from '../molecules/PageSection'
@@ -24,21 +24,18 @@ const PROVENANCE: Feature[] = [
     icon: 'wave',
     label: 'Given',
     title: 'The customer gave it.',
-    body: 'Filled in from what the customer said or typed, and read back to them before it counts.',
   },
   {
     key: 'understood',
     icon: 'check',
     label: 'Corrected',
     title: 'The customer corrected it.',
-    body: 'Staff can see which boxes the customer changed before they confirmed.',
   },
   {
     key: 'staff',
     icon: 'console',
     label: 'Entered',
     title: 'Staff entered it.',
-    body: 'Typed in by a member of staff, and always shown as staff input.',
   },
 ]
 
@@ -61,10 +58,8 @@ const AFTER: CompareSide = {
   tone: 'yes',
   items: [
     'The form is filled as the customer speaks, at the point of contact',
-    'Staff can see who gave each value: the customer, or the staff member who entered it',
     'Missing details are asked for once, in plain language, at the time',
-    'The request is filed once, through the route your institution approved',
-    'Status and reference are the institution’s own, and the customer is told exactly that',
+    'The request goes in through the route your institution approved',
   ],
 }
 
@@ -73,7 +68,7 @@ const HANDOFFS: SpectrumStop[] = [
     key: 'print',
     tag: 'Option 1 · No integration',
     title: 'Printable form',
-    body: 'Assisa Agent fills your own form, ready to print. The customer signs it by hand and it joins your paper process. It shows as Submitted only once staff record your reference.',
+    body: 'Assisa Agent fills your own form, ready to print. The customer signs it by hand and it joins your paper process.',
   },
   {
     key: 'staff',
@@ -101,28 +96,24 @@ const AROUND: Feature[] = [
     id: 'dashboard',
     icon: 'chart',
     label: 'Manager dashboard',
-    title: 'Managers see what is working, by branch.',
-    body: 'Branch and operations managers follow requests, completion rates, processing time, errors and service demand, so the pilot is measured on evidence, not impressions.',
-    children: (
-      <>
-        <Points items={['Completion and accuracy', 'Average processing time', 'Demand by service and branch']} />
-        <BeingBuilt />
-      </>
-    ),
+    title: 'Managers will see what is working, by branch.',
+    body: 'Branch and operations managers will follow requests, completion rates, processing time, errors and service demand, so the pilot can be measured on evidence, not impressions.',
+    badge: <BeingBuilt />,
   },
   {
     key: 'safe',
     icon: 'bolt',
     label: 'Failure',
-    title: 'Fails safely, never twice.',
-    body: 'If the network or your system is unavailable, the request shows as not sent, and a duplicate cannot be created by retrying.',
+    title: 'Fails safely, and says so.',
+    body: 'If the network or your system is unavailable, the request shows as not sent. Stopping a retry from creating a duplicate is being built for the pilot.',
   },
   {
     key: 'secure',
     id: 'controls',
     icon: 'shield',
     label: 'Security controls',
-    title: 'Encrypted, role-based, separated by branch.',
+    title: 'Encryption, access roles and branch separation come before real data.',
+    badge: <BeingBuilt />,
     body: (
       <>
         Encryption, role-based access, and separation by organisation and branch are release requirements: each must be in place and
@@ -130,7 +121,6 @@ const AROUND: Feature[] = [
         <Link className="inline-link" to="/security#release">Before any real customer data</Link>.
       </>
     ),
-    children: <BeingBuilt />,
   },
 ]
 

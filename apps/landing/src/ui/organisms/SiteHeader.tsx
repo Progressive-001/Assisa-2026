@@ -52,6 +52,7 @@ export default function SiteHeader() {
   }
 
   const closeAll = () => {
+    openedByHover.current = null
     setOpen(null)
     setMobileOpen(false)
   }
@@ -86,6 +87,27 @@ export default function SiteHeader() {
     return () => {
       document.body.style.overflow = previous
     }
+  }, [mobileOpen])
+
+  // While the phone menu is open, the page behind it cannot be reached with the Tab key or a screen reader.
+  useEffect(() => {
+    const header = headerRef.current
+    if (!mobileOpen || !header?.parentElement) return
+    const behind = [...header.parentElement.children].filter((el) => el !== header && !el.classList.contains('skip') && !el.hasAttribute('inert'))
+    behind.forEach((el) => el.setAttribute('inert', ''))
+    return () => behind.forEach((el) => el.removeAttribute('inert'))
+  }, [mobileOpen])
+
+  // The phone menu is only for narrow windows. If the window grows past that while it is open, close it,
+  // so the page is not left locked with no menu to show for it. (980px: the same as the menu's CSS.)
+  useEffect(() => {
+    if (!mobileOpen) return
+    const wide = window.matchMedia('(min-width: 981px)')
+    const onChange = () => {
+      if (wide.matches) setMobileOpen(false)
+    }
+    wide.addEventListener('change', onChange)
+    return () => wide.removeEventListener('change', onChange)
   }, [mobileOpen])
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), [])

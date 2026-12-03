@@ -41,7 +41,7 @@ export default function TrustSection() {
             </div>
             <div className="pc-label">Secrets are never collected</div>
             <h3>No PIN, OTP, password or card code. Ever.</h3>
-            <p>If a customer starts to share one, Assisa Agent removes it and warns them. The full rules, for BVN and NIN too, are on Security.</p>
+            <p>If a customer starts to share one, Assisa Agent removes it and warns them. The full rules, for BVN and NIN too, are on <Link className="inline-link" to="/security#sensitive">Security</Link>.</p>
           </article>
 
           <article className="mode mode-dark trust-card" {...cardProps(2)}>

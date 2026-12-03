@@ -1,4 +1,4 @@
-// The contact forms: the website's "Request a pilot discussion" and the demo's "Get started".
+// The contact forms: the website's "Discuss a pilot" and the demo's "Get started".
 // Each one is emailed to the team through Resend (https://resend.com), with the visitor's email as
 // the reply-to address, so answering is just "Reply".
 //
@@ -27,6 +27,9 @@ export type ContactSettings = { resendKey?: string; to?: string; from: string; o
 const RESEND = 'https://api.resend.com/emails'
 const SITE = 'https://assisa-site.vercel.app'
 const PER_HOUR = 5
+
+/** The most a form may send, in bytes. Every box full in a 3-byte script (such as Chinese or Japanese) is about 5,100 bytes. */
+const MAX_BODY = 8192
 
 export function contactFromEnv(env: Record<string, string | undefined>): ContactSettings {
   return {
@@ -118,7 +121,7 @@ export async function handleContact(settings: ContactSettings | undefined, count
 
   let data: Record<string, unknown>
   try {
-    data = JSON.parse((await readBody(req, 4096)).toString('utf8') || '{}') as Record<string, unknown>
+    data = JSON.parse((await readBody(req, MAX_BODY)).toString('utf8') || '{}') as Record<string, unknown>
   } catch {
     return json(res, 400, { error: 'Bad request' })
   }
