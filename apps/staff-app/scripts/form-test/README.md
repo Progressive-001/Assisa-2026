@@ -71,6 +71,10 @@ Compares each form's newest saved reading (a practice one only with `--mock`) wi
 - `placed`: the boxes after Assisa moved each onto the page's own lines and squares, as saved when the reading was made
 - `replaced`: re-place. Runs the saved `raw` reading through the app's **current** normalise and placement code (`normalise`, `layoutFrom`, `anchor`), in memory, with the freshly prepared layouts in `prepared/<form>/`, and scores that. Change the placement code, run `npm run forms:prepare` if the layout code changed, then `npm run forms:score -- --source replaced`: the effect is scored with no new paid reading. It keeps the real code's rules (a Word file or an oversize page gets no places; a box not found on its page gets none). `placed` shows what was saved; `replaced` shows what the code does now.
 
+**Seeing it.** `node scripts/form-test/draw.mjs [15 06 ...] [--file <reading.json>] [--out <folder>]` runs a form's saved reading through the current placement code (as `--source replaced` does) and draws every box, named, over its page, with the key's boxes as thin grey outlines. Out: `overlays/label-first/<form>/page-N.png` (or `--out`). Free.
+
+Typed PDFs (pages with drawn `rules` and words) are placed by label first (`src/features/forms/labelPlace.ts`); scans keep the older rule (`anchor` in `layout.ts`).
+
 Numbers from a draft key (`"checked": false`) are only as good as the key.
 
 ## Tests

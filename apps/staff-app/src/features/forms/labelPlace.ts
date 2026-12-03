@@ -16,7 +16,6 @@
 
 import type { Box } from '../../types.ts'
 import {
-  copies,
   find,
   MARK,
   overlap,
@@ -354,7 +353,8 @@ function above(page: Page, lb: Box, skip: Box[], taken: Set<Thing>): Candidate[]
     if (taken.has(t) || bottom(t.box) > lb.y + lb.h * 0.3 || lb.y - bottom(t.box) > 0.04) continue
     if (cover(t.box.x, right(t.box), lb.x, right(lb)) > Math.min(lb.w, t.box.w) * 0.3) out.push({ box: t.box, thing: t, d: Math.max(0, lb.y - bottom(t.box)) })
   }
-  const rule = page.hs.filter((e) => e.y1 <= lb.y + 0.002 && lb.y - e.y1 <= 0.03 && cover(e.x0, e.x1, lb.x, right(lb)) > lb.w * 0.5).sort((a, b) => b.y1 - a.y1)[0]
+  // (Only a label printed right under the rule: one with a gap above it is a label of its own row.)
+  const rule = page.hs.filter((e) => e.y1 <= lb.y + 0.002 && lb.y - e.y1 <= lb.h * 0.5 && cover(e.x0, e.x1, lb.x, right(lb)) > lb.w * 0.5).sort((a, b) => b.y1 - a.y1)[0]
   // A box open at the top, drawn as a floor and two sides, with the label under it: the cell between the sides.
   if (rule) {
     const cx = lb.x + lb.w / 2
@@ -552,7 +552,6 @@ export function anchorByLabel(found: Found[], pages: { layout?: Layout; ratio: n
     f.box = null
     f.option_boxes = []
   }
-  void copies
 }
 
 /**
