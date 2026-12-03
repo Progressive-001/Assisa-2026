@@ -44,8 +44,15 @@ export function useDemoForms(): State {
 /** Where a demo form's page image is (page `n`, from 1). */
 export const demoPagePath = (formId: string, n: number) => `/api/demo/forms/${encodeURIComponent(formId)}/pages/${n}`
 
-/** How many questions Assisa asks on a form. */
-export const questionsIn = (form: Workflow) => askOrder(form).filter((k) => form.fields.find((f) => f.key === k)?.route !== 'staff-only').length
+/** How many questions Assisa asks on a form: a name printed in parts (surname, first name, other names) is
+ *  asked part by part, so it counts once per part, as the form screen and her introduction count it. */
+export const questionsIn = (form: Workflow) =>
+  askOrder(form).reduce((count, k) => {
+    const field = form.fields.find((f) => f.key === k)
+    if (!field || field.route === 'staff-only') return count
+    const parts = field.key === 'customerName' ? field.place?.parts?.length ?? 0 : 0
+    return count + (parts > 1 ? parts : 1)
+  }, 0)
 
 /** The demo's limits for a form: the usual allowance of answers, and for a longer form of the
  *  bank's own enough to answer every question (never more than 40). The time figure is only the

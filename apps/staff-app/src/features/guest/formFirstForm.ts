@@ -386,6 +386,6 @@ export function formFirstDefinition(
     steps,
     drawings: pages,
     // Counted from the questions the customer will really be asked (steps), never staff-only boxes.
-    intro: formIntro({ id: form.id, title: form.name }, steps.length),
+    intro: formIntro({ id: form.id, title: form.name, institution: form.institution, summary: form.summary }, steps.length),
   } as ScreenForm
 }

@@ -316,6 +316,10 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     let live = true;
     let failed = false;
     const sayingIntro = introActive;
+    // The introduction stays on screen at least long enough to read, even when her voice could not be played
+    // (practice mode, a blocked speaker, a failed voice): speech "ending" at once must never skip it.
+    const startedAt = Date.now();
+    const readMs = Math.max(4000, introText.length * 45);
     setVoiceError(null);
     setIsSpeaking(true);
     speakAsAssisa(
@@ -323,9 +327,12 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       () => {
         if (!live) return;
         // The introduction is over: the first question comes next (its own effect keeps her speaking, with no gap
-        // in which listening could open).
-        if (sayingIntro) setIntroDoneFor(form.id);
-        else setIsSpeaking(false);
+        // in which listening could open), once it has been on screen long enough to read.
+        if (sayingIntro) {
+          const left = readMs - (Date.now() - startedAt);
+          if (left > 0) window.setTimeout(() => { if (live) setIntroDoneFor(form.id) }, left);
+          else setIntroDoneFor(form.id);
+        } else setIsSpeaking(false);
         if (!failed) setVoiceUnavailable(false);
       },
       language,
@@ -344,7 +351,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       stopSpeaking();
       setIsSpeaking(false);
     };
-  }, [silent, voiceOn, handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, speakInCloud, uploadError, language, introActive, quietQuestionKey]);
+  }, [silent, voiceOn, handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, speakInCloud, uploadError, language, introActive, introText, quietQuestionKey]);
 
   // The introduction is only read (her voice is off, or it could not be said): it stays long enough to read, then the
   // first question comes. Never a dead end.

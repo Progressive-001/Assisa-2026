@@ -55,19 +55,41 @@ describe('the account-opening form', () => {
   })
 })
 
-describe("a visitor's own form", () => {
-  it('is introduced plainly by its title, in both languages', () => {
-    const own = { ...SAMPLE_FORM, id: 'own-123', name: 'KYC Update Form' }
-    const handed = formFirstDefinition(own, [], undefined, { includeCustomerName: true, nameInParts: true, noSuggestions: true })
+describe("a visitor's own form, of any kind", () => {
+  const own = (name: string, institution: string | null, summary: string) =>
+    formFirstDefinition({ ...SAMPLE_FORM, id: 'own-123', name, institution, summary } as typeof SAMPLE_FORM, [], undefined, {
+      includeCustomerName: true,
+      nameInParts: true,
+      noSuggestions: true,
+    })
+
+  it('says whose form it is, what it is for and how long it takes, in both languages', () => {
+    const handed = own('KYC Update Form', 'Lakeside Bank', 'Use it to update your details with the bank')
     const n = handed.steps.length
+    const m = minutesFor(n)
     expect(handed.intro).toEqual({
-      en: `This is KYC Update Form. I'll ask about ${n} questions, one at a time. Let's start.`,
-      pcm: `Na KYC Update Form be dis. I go ask you like ${n} questions, one by one. Make we start.`,
+      en: `This is Lakeside Bank's KYC Update Form. Use it to update your details with the bank. I'll ask about ${n} questions, one at a time; it takes about ${m} minutes. Let's start.`,
+      pcm: `Na Lakeside Bank KYC Update Form be dis. Wetin e dey for: Use it to update your details with the bank. I go ask you like ${n} questions, one by one; e no pass ${m} minutes. Make we start.`,
     })
   })
 
+  it('works for forms that are not bank forms too', () => {
+    const intro = formIntro({ id: 'own-1', title: 'Patient Registration Form', institution: 'Hillview Clinic', summary: 'Registers a new patient at the clinic.' }, 9)
+    expect(intro.en).toBe("This is Hillview Clinic's Patient Registration Form. Registers a new patient at the clinic. I'll ask about 9 questions, one at a time; it takes about 2 minutes. Let's start.")
+  })
+
+  it('does not name the bank twice when the title already has it', () => {
+    const intro = formIntro({ id: 'own-2', title: 'Lakeside Bank Loan Application', institution: 'Lakeside Bank', summary: 'Applies for a personal loan.' }, 4)
+    expect(intro.en.startsWith('This is the Lakeside Bank Loan Application. Applies for a personal loan.')).toBe(true)
+  })
+
+  it('leaves out what it is for when the reader could not tell, and whose when no one is printed', () => {
+    const intro = formIntro({ id: 'own-3', title: 'The Dollar Transfer Request', institution: null, summary: 'Uploaded form.' }, 1)
+    expect(intro.en).toBe("This is the Dollar Transfer Request. I'll ask one question; it takes about 1 minute. Let's start.")
+  })
+
   it('has words even when the form has no name', () => {
-    expect(formIntro({ id: 'x', title: '  ' }, 5).en).toBe("This is your form. I'll ask about 5 questions, one at a time. Let's start.")
+    expect(formIntro({ id: 'x', title: '  ' }, 5).en).toBe("This is the form. I'll ask about 5 questions, one at a time; it takes about 1 minute. Let's start.")
   })
 })
 

@@ -87,12 +87,22 @@ describe('the introduction', () => {
     expect(said.map((s) => s.text)).toEqual([INTRO.en]);
     expect(said[0].cloud).toBe(true);
     await finishSpeaking();
-    await wait(100);
+    await wait(5000); // it stays long enough to read, even when her voice ends at once
     expect(caption()).toMatch(/date of birth/i);
     expect(said.map((s) => s.text)).toEqual([INTRO.en, 'What is your date of birth?']);
     // Never again for this form: not after the next question, not after time passes.
     await wait(20_000);
     expect(said.filter((s) => s.text === INTRO.en)).toHaveLength(1);
+  });
+
+  it('stays long enough to read when her voice ends at once (no voice, a blocked speaker)', async () => {
+    open();
+    await wait(100);
+    await finishSpeaking();
+    await wait(2000);
+    expect(caption()).toContain(INTRO.en);
+    await wait(3000);
+    expect(caption()).toMatch(/date of birth/i);
   });
 
   it('is said in Pidgin when the visitor chose Pidgin', async () => {
@@ -107,7 +117,7 @@ describe('the introduction', () => {
     await wait(500);
     expect(captures).toHaveLength(0);
     await finishSpeaking();
-    await wait(100);
+    await wait(5000);
     // The first question is now being said; listening is held for it as it always was.
     expect(said[said.length - 1].text).toMatch(/date of birth/i);
     expect(captures.length).toBeGreaterThan(0);
@@ -167,7 +177,7 @@ describe('the introduction', () => {
     open();
     await wait(100);
     await finishSpeaking();
-    await wait(100);
+    await wait(5000);
     expect(caption()).toMatch(/date of birth/i);
     fireEvent.click(screen.getByLabelText('Form details and Read it to me'));
     fireEvent.click(screen.getByLabelText(/Start over|Return to bank form/));
