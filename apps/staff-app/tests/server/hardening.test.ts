@@ -12,7 +12,7 @@ import { memoryCounters, type Counters } from '../../server/counters.ts'
 import { memoryRequestStore, type SavedRequest } from '../../server/requestStore.ts'
 import { hashPassword } from '../../server/staffAccounts.ts'
 import { CANT_CHECK, SESSION_CHECK_CODE, SIGN_OUT_PARTLY, staffAuthFromEnv, TRY_SHORTLY } from '../../server/staffAuth.ts'
-import { forgetUrlKeyWarning, STATS_COOKIE, STATS_COOKIE_MS, statsAccess, statsCodeValid, statsCookie, URL_KEY_WARNING, WRONG_KEY } from '../../server/statsKey.ts'
+import { forgetUrlKeyWarning, STATS_COOKIE, STATS_COOKIE_MS, ownerByCookie, statsAccess, statsCodeValid, statsCookie, URL_KEY_WARNING, WRONG_KEY } from '../../server/statsKey.ts'
 import { apiHandler, keysFromEnv } from '../../server/voiceProxy.ts'
 
 const realFetch = globalThis.fetch
@@ -355,6 +355,17 @@ describe('the stats cookie (an HMAC over an expiry time)', () => {
   const req = (cookie?: string) => ({ headers: { host: 'example.com', ...(cookie ? { cookie } : {}) }, method: 'GET', socket: {} }) as unknown as IncomingMessage
   const valueOf = (setCookie: string) => setCookie.split(';')[0].slice(STATS_COOKIE.length + 1)
   const T = Date.parse('2026-12-03T08:00:00Z')
+
+  it('ownerByCookie accepts only a genuine, unexpired cookie, and never reads a body', () => {
+    const value = valueOf(statsCookie(req(), KEY, T))
+    const withCookie = (v: string) => req(`${STATS_COOKIE}=${v}`)
+    expect(ownerByCookie(withCookie(value), KEY, T)).toBe(true)
+    expect(ownerByCookie(withCookie(value), KEY, T + STATS_COOKIE_MS)).toBe(false)
+    expect(ownerByCookie(withCookie(value), 'a-different-key-0123456789', T)).toBe(false)
+    expect(ownerByCookie(withCookie(`${T + 1000}.${'a'.repeat(64)}`), KEY, T)).toBe(false)
+    expect(ownerByCookie(req(), KEY, T)).toBe(false)
+    expect(ownerByCookie(withCookie(value), undefined, T)).toBe(false)
+  })
 
   it('holds an expiry and a code made from it with the key, never the key', () => {
     const value = valueOf(statsCookie(req(), KEY, T))

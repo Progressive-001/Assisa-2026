@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { linesFor, type Language } from '../../features/language/lines'
 import { ACCEPT, prepare, warmUp, closeReader } from '../../features/forms/prepare'
+import { loadOwner, useOwner } from '../../features/guest/owner'
 import { OwnFormError, placeOwnForm, readOwnForm, type OwnForm } from '../../features/guest/demoForms'
 
 // "Upload your own form", in "Try the demo".
@@ -30,6 +31,11 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
     return () => window.clearInterval(timer)
   }, [busy])
   const [spent, setSpent] = useState(false)
+  // The owner tries this many times a day: only the server's own limit (its message is shown) stops them.
+  const owner = useOwner()
+  useEffect(() => {
+    loadOwner()
+  }, [])
   const [error, setError] = useState<string | null>(null)
 
   // The PDF opener is fetched while the visitor is still choosing the file.
@@ -69,7 +75,7 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
       setBusy(null)
       // Out of readings for today: say so plainly, and offer the example instead of a dead end.
       if (e instanceof OwnFormError) {
-        if (/today|tomorrow/i.test(e.message)) setSpent(true)
+        if (!owner && /today|tomorrow/i.test(e.message)) setSpent(true)
         setError(e.message)
       } else setError('The form couldn’t be read just now. Please try again.')
     }
@@ -156,10 +162,10 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
       />
       {error && (
         <p className="kdo-error" role="alert">
-          {spent ? T.demoOwnFormSpent : error}
+          {spent && !owner ? T.demoOwnFormSpent : error}
         </p>
       )}
-      {spent && (
+      {spent && !owner && (
         <button type="button" className="kdo-back" onClick={onSkip}>
           {T.demoOwnFormBack}
         </button>

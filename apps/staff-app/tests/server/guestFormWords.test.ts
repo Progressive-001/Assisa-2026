@@ -50,3 +50,12 @@ describe('a visitor is told about their form in their own words', () => {
     expect(got.body.error).toMatch(/money problem|example/i)
   })
 })
+
+describe('the owner’s daily count', () => {
+  it('reads nothing when the shared count can’t be reached, and says so in plain words', async () => {
+    const down = { ...memoryCounters(), addSure: () => Promise.reject(new Error('store down')) }
+    const got = await ask({ isOwner: true, mock: true, counters: down })
+    expect(got.status).toBe(503)
+    expect(got.body.error).toBe('Today’s count can’t be checked just now. Please try again in a minute.')
+  })
+})

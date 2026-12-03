@@ -2,13 +2,14 @@
 // in by talking. What matters here is not that reading works (forms.test.ts covers that) but that a
 // public upload box is safe: one read a visitor a day, a day's cap for everyone, only their own form
 // served back, and never mixed into the institution's forms. Practice mode only: nothing paid.
-import { createServer, type Server } from 'node:http'
+import { createServer, type IncomingMessage, type Server } from 'node:http'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { apiHandler, keysFromEnv } from '../../server/voiceProxy.ts'
 import { memoryRequestStore } from '../../server/requestStore.ts'
 import { memoryFormStore } from '../../server/formStore.ts'
-import { blankReading, resetGuestForms } from '../../server/guestForms.ts'
+import { blankReading, READS_PER_OWNER, resetGuestForms } from '../../server/guestForms.ts'
 import { memoryCounters } from '../../server/counters.ts'
+import { STATS_COOKIE, STATS_COOKIE_MS, statsCookie } from '../../server/statsKey.ts'
 
 const realFetch = globalThis.fetch
 let base = ''
@@ -16,9 +17,9 @@ const outside: string[] = []
 const servers: Server[] = []
 
 /** A demo server of its own, with its own counts: each test is a fresh day for a fresh visitor. */
-async function start(dailyLimit = 25) {
+async function start(dailyLimit = 25, statsKey?: string) {
   const handle = apiHandler({
-    ...keysFromEnv({ VOICE_MOCK: '1' }),
+    ...keysFromEnv({ VOICE_MOCK: '1', ...(statsKey ? { STATS_KEY: statsKey } : {}) }),
     requestStore: memoryRequestStore(),
     formStore: memoryFormStore(),
     counters: memoryCounters(),
@@ -188,5 +189,87 @@ describe('a visitor’s own form', () => {
     await start()
     const read = await fetch(`${base}/api/demo/form/read`, { headers: { 'X-Assisa-Guest': '1', 'X-Forwarded-For': '10.0.6.1' } })
     expect(read.status).toBe(405)
+  })
+})
+
+describe('the owner testing their own forms', () => {
+  const KEY = 'owner-key-synthetic-0123456789'
+  const asReq = () => ({ headers: { host: 'example.com' }, method: 'GET', socket: {} }) as unknown as IncomingMessage
+  /** The cookie the stats sign-in gives, as a browser sends it back. */
+  const cookieAt = (key: string, at = Date.now()) => statsCookie(asReq(), key, at).split(';')[0]
+  const postAs = (ip: string, cookie?: string) =>
+    fetch(`${base}/api/demo/form/read`, {
+      method: 'POST',
+      headers: { 'X-Assisa-Guest': '1', 'X-Forwarded-For': ip, 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+      body: body(),
+    })
+  const ownerFlag = async (ip: string, cookie?: string) =>
+    (await (await fetch(`${base}/api/demo/form`, { headers: { 'X-Assisa-Guest': '1', 'X-Forwarded-For': ip, ...(cookie ? { Cookie: cookie } : {}) } })).json()) as { owner: boolean }
+
+  it('may have a 2nd to a 20th form read, and is refused the 21st in plain words', async () => {
+    await start(25, KEY)
+    const cookie = cookieAt(KEY)
+    for (let i = 1; i <= READS_PER_OWNER; i++) expect((await postAs('10.2.0.1', cookie)).status).toBe(201)
+    const over = await postAs('10.2.0.1', cookie)
+    expect(over.status).toBe(429)
+    const got = (await over.json()) as { error: string }
+    expect(got.error).toBe('You’ve had 20 forms read today. Please try again tomorrow.')
+  })
+
+  it('does not use up the visitors’ cap', async () => {
+    await start(2, KEY)
+    const cookie = cookieAt(KEY)
+    for (let i = 0; i < 5; i++) expect((await postAs('10.2.1.1', cookie)).status).toBe(201)
+    expect((await post('10.2.1.2')).status).toBe(201)
+    expect((await post('10.2.1.3')).status).toBe(201)
+  })
+
+  it('leaves visitors as they were: the second read is still refused', async () => {
+    await start(25, KEY)
+    expect((await post('10.2.2.1')).status).toBe(201)
+    expect((await post('10.2.2.1')).status).toBe(429)
+  })
+
+  it('treats a wrong, forged or expired cookie as a visitor', async () => {
+    await start(25, KEY)
+    const forged = `${STATS_COOKIE}=${Date.now() + 3_600_000}.${'a'.repeat(64)}`
+    const other = cookieAt('a-different-key-0123456789')
+    const expired = cookieAt(KEY, Date.now() - STATS_COOKIE_MS - 1000)
+    const wrong = `${STATS_COOKIE}=nonsense`
+    for (const [i, cookie] of [forged, other, expired, wrong].entries()) {
+      const ip = `10.2.3.${i + 1}`
+      expect((await postAs(ip, cookie)).status).toBe(201)
+      expect((await postAs(ip, cookie)).status).toBe(429)
+      expect((await ownerFlag(ip, cookie)).owner).toBe(false)
+    }
+  })
+
+  it('is a visitor when no key is set on the server, whatever the cookie says', async () => {
+    await start()
+    const cookie = cookieAt(KEY)
+    expect((await postAs('10.2.4.1', cookie)).status).toBe(201)
+    expect((await postAs('10.2.4.1', cookie)).status).toBe(429)
+  })
+
+  it('is told by a GET: owner true with the cookie, false without, and nothing else', async () => {
+    await start(25, KEY)
+    const yes = await fetch(`${base}/api/demo/form`, { headers: { 'X-Assisa-Guest': '1', Cookie: cookieAt(KEY) } })
+    expect(yes.status).toBe(200)
+    expect(await yes.json()).toEqual({ owner: true })
+    expect(yes.headers.get('cache-control')).toContain('no-store')
+    expect(await ownerFlag('10.2.5.1')).toEqual({ owner: false })
+    // The read route still answers GET with 405.
+    expect((await fetch(`${base}/api/demo/form/read`, { headers: { 'X-Assisa-Guest': '1' } })).status).toBe(405)
+  })
+
+  it('keeps only the latest form for a visitor key: the earlier ones are dropped', async () => {
+    await start(25, KEY)
+    const cookie = cookieAt(KEY)
+    const ids: string[] = []
+    for (let i = 0; i < 3; i++) ids.push(((await (await postAs('10.2.6.1', cookie)).json()) as { form: { id: string } }).form.id)
+    const page = (id: string) => get('10.2.6.1', `/api/demo/form/${id}/pages/1`)
+    expect((await page(ids[0])).status).toBe(404)
+    expect((await page(ids[1])).status).toBe(404)
+    expect((await page(ids[2])).status).toBe(200)
   })
 })

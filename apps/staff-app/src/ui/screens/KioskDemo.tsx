@@ -7,6 +7,7 @@ import '../../features/guest/formFirstListening'
 import { understandFor } from '../../features/guest/formFirstUnderstand'
 import { formFilled, workflowFor } from '../../features/guest/formFirstWorkflow'
 import { exitUrl } from '../../features/guest/site'
+import { loadOwner } from '../../features/guest/owner'
 import { demosLeft, noteDemoStarted, spentDemos, watchSpent } from '../../features/guest/spent'
 import type { DemoFacts } from '../../features/guest/feedback'
 import type { Language } from '../../features/language/lines'
@@ -33,6 +34,11 @@ export default function KioskDemo() {
   // make them wait for its lazy-loaded bundle for the first time.
   useEffect(() => {
     void loadFormFirstScreen().catch(() => undefined)
+  }, [])
+
+  // Whether this is the owner (they may try their own forms many times: owner.ts, spent.ts).
+  useEffect(() => {
+    loadOwner()
   }, [])
 
   // Redraw when the allowance changes (a demo spent at the first answer, or in another tab): whether

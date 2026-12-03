@@ -15,6 +15,8 @@
 // A spent demo is put back after `RESET_HOURS`, so a visitor who tries it today can try it again
 // tomorrow rather than being locked out for ever.
 
+import { isOwner, watchOwner } from './owner'
+
 /** When a visitor's spent demos are put back: the same hourly rhythm the server's guest caps use. */
 export const RESET_HOURS = 1
 
@@ -59,8 +61,10 @@ function write(spent: Spent) {
 
 const listeners = new Set<() => void>()
 
-/** What the visitor has spent, as of `now`: nothing once the reset has passed. */
+/** What the visitor has spent, as of `now`: nothing once the reset has passed, and never anything for the
+ *  owner (owner.ts; the server's own limits still apply). */
 export function spentDemos(now = Date.now()): Spent {
+  if (isOwner()) return empty
   const spent = memo ?? read()
   memo = spent
   if (!spent.at) return empty
@@ -96,6 +100,7 @@ export const demosBackAt = (spent: Spent): number => (spent.demos && spent.at ? 
 /** Watching it, so the pill redraws when another tab spends something too. */
 export function watchSpent(listener: () => void): () => void {
   listeners.add(listener)
+  const stopOwner = watchOwner(listener)
   const onStorage = (e: StorageEvent) => {
     // Another tab changed it: this page's copy is out of date, so it is read again from storage.
     if (e.key === KEY || e.key === null) {
@@ -106,6 +111,7 @@ export function watchSpent(listener: () => void): () => void {
   if (typeof window !== 'undefined') window.addEventListener('storage', onStorage)
   return () => {
     listeners.delete(listener)
+    stopOwner()
     if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage)
   }
 }

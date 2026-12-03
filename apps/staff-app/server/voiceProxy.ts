@@ -25,7 +25,7 @@ import { checkKioskEvent, MAX_KIOSK_EVENT, noteKioskEvent } from './kioskStats.t
 import { STAFF, WORKFLOW } from '../src/data/workflow.ts'
 import { dutyStoreFromEnv, handleDuty, isDutyPath, markOnDuty, memoryDutyStore, type DutyStore, type Rostered } from './staffDuty.ts'
 import { memoryRequestStore, requestStoreFromEnv, type RequestStore } from './requestStore.ts'
-import { signInPage, statsAccess, statsCookie, warnUrlKey, WRONG_KEY } from './statsKey.ts'
+import { ownerByCookie, signInPage, statsAccess, statsCookie, warnUrlKey, WRONG_KEY } from './statsKey.ts'
 import { handleCases, isCasesPath, type CaseDeps } from './cases.ts'
 import { locksFromEnv, memoryLocks, type Locks } from './requestWrites.ts'
 import { approvalLimitFrom, STAFF_APPROVAL_LIMIT } from '../src/features/case/approvalLimit.ts'
@@ -834,7 +834,7 @@ export function apiHandler(keys: VoiceKeys) {
       // "Try the demo" is switched off here (bankPrivacy.ts): no visitor's form is read.
       if (!guestDemoOpen(keys)) return json(res, 403, { error: DEMO_OFF, status: 403, detail: DEMO_OFF })
       // `counters` is this handler's own store (below): the same counts the paid services use.
-      const deps = { key: keys.openai, model: keys.formModel || DEFAULT_FORM_MODEL, mock: !!keys.mock, counters, dailyLimit: keys.guestDailyLimit ?? 500 }
+      const deps = { key: keys.openai, model: keys.formModel || DEFAULT_FORM_MODEL, mock: !!keys.mock, counters, dailyLimit: keys.guestDailyLimit ?? 500, isOwner: ownerByCookie(req, keys.statsKey) }
       return void handleGuestForm(deps, req, res, url).catch(fail(res))
     }
     // The form the visitor chose, described for the form-first screen it is handed over to
