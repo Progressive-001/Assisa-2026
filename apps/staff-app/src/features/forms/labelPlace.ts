@@ -1,0 +1,481 @@
+// Label first: where each box goes on a typed PDF's page, found from the page's own print.
+//
+// 1. The label: the box's printed words are looked for among the page's words (whole runs first, case,
+//    spacing and colons folded). A label printed twice is taken in reading order: the kth box with that
+//    label takes the kth one printed.
+// 2. The write space, by what is drawn, in this order: right of the label on its line (letter cells,
+//    dotted leader, a box, or the rule under it), then below the label, then above it (a label printed
+//    under its box), and only when nothing at all is drawn, the empty gap right of the label.
+//    A vertical rule right after a label is the edge of the label's own cell: the space is the next cell.
+//    The space stops at the next printed word, rule or tick square, is as tall as the band between the
+//    rules above and below, and never covers a printed word or the label itself.
+// 3. A column heading over ruled rows ("Item 3" over the "Item" column): the heading's column, row 3.
+// 4. Ticks: the square nearest the option's words on its line; a lone square beside its own label.
+// 5. A label not found: no place. The reading's own box is never used.
+// Pure functions of the page's words, spots and rules: no pixels, no services.
+
+import type { Box } from '../../types.ts'
+import {
+  copies,
+  find,
+  MARK,
+  overlap,
+  placesOn,
+  put,
+  reach,
+  squareBy,
+  textLines,
+  TICKED,
+  ticks,
+  union,
+  words,
+  anchor,
+  type Found,
+  type Hit,
+  type Layout,
+  type Spot,
+  type Word,
+} from './layout.ts'
+
+const r4 = (n: number) => Math.round(n * 10000) / 10000
+/** The tallest a one-line write space is (a page's height as 1): a band taller than this is cut to it, at its foot. */
+const CAP = 0.05
+/** A rule this close after a label is its own cell's edge, not the start of its answer. */
+const CELL_EDGE = 0.035
+/** The narrowest write space worth having (a page's width as 1). */
+const NARROW = 0.02
+/** The narrowest empty gap that is used when nothing is drawn. */
+const GAP = 0.06
+
+type Span = { x0: number; x1: number; y0: number; y1: number }
+const right = (b: Box) => b.x + b.w
+const bottom = (b: Box) => b.y + b.h
+const cover = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0)
+const boxOf = (s: Span): Box => ({ x: r4(s.x0), y: r4(s.y0), w: r4(s.x1 - s.x0), h: r4(s.y1 - s.y0) })
+const inside = (a: Box, b: Box, tol = 0.004) => a.x >= b.x - tol && a.y >= b.y - tol && right(a) <= right(b) + tol && bottom(a) <= bottom(b) + tol
+const touch = (a: Box, b: Box) => cover(a.x, right(a), b.x, right(b)) > 0 && cover(a.y, bottom(a), b.y, bottom(b)) > 0
+/** How much of the smaller box is covered by the other (0 to 1). */
+const shared = (a: Box, b: Box) => overlap(a, b)
+
+/** A thing drawn to write in, found right of, below or above a label. */
+type Thing = { kind: 'comb' | 'dots' | 'line' | 'box'; box: Box; spot?: Spot; /** Leader dots on the way to this box. */ lead?: Box }
+
+/** Everything about a page the rule needs, worked out once. */
+type Page = {
+  words: Word[]
+  lines: ReturnType<typeof textLines>
+  ratio: number
+  /** Horizontal and vertical drawn edges: rules, and the sides of frames and boxes. */
+  hs: Span[]
+  vs: Span[]
+  /** Drawn boxes that are places to write (not frames round other things). */
+  boxes: Box[]
+  /** Spots with the small drawn squares added as tick squares. */
+  spots: Spot[]
+  things: Thing[]
+}
+
+const isSquare = (b: Box, ratio: number) => b.w >= 0.012 && b.w <= 0.04 && b.h * ratio >= 0.012 && b.h * ratio <= 0.04 && b.w / (b.h * ratio) >= 0.7 && b.w / (b.h * ratio) <= 1.4
+
+function pageOf(layout: Layout, ratio: number): Page {
+  const rules = layout.rules ?? []
+  const hs: Span[] = []
+  const vs: Span[] = []
+  const rects: Box[] = []
+  const squares: Box[] = []
+  for (const { kind, box: b } of rules) {
+    if (kind === 'h') hs.push({ x0: b.x, x1: right(b), y0: b.y, y1: bottom(b) })
+    else if (kind === 'v') vs.push({ x0: b.x, x1: right(b), y0: b.y, y1: bottom(b) })
+    else if (isSquare(b, ratio)) squares.push(b)
+    else if (b.w >= 0.05) {
+      rects.push(b)
+      const t = 0.002
+      hs.push({ x0: b.x, x1: right(b), y0: b.y, y1: b.y + t }, { x0: b.x, x1: right(b), y0: bottom(b) - t, y1: bottom(b) })
+      vs.push({ x0: b.x, x1: b.x + t, y0: b.y, y1: bottom(b) }, { x0: right(b) - t, x1: right(b), y0: b.y, y1: bottom(b) })
+    }
+  }
+  const lines = textLines(layout.words, ratio)
+  const groups = lines.map((l) => union(l.parts.map((p) => p.box)))
+  // A frame round several labels or squares is no place to write: only a box with at most one text in it.
+  const boxes = rects.filter((r) => groups.filter((g) => inside(g, r)).length < 2 && squares.filter((s) => inside(s, r)).length < 2)
+
+  // Small drawn squares are tick squares too, when the picture found none there.
+  const spots = [...layout.spots]
+  for (const s of squares) if (!spots.some((o) => o.kind === 'tick' && shared(o.box, s) > 0.5)) spots.push({ kind: 'tick', box: s })
+
+  const { places, leader } = placesOn(spots, layout.words)
+  const things: Thing[] = []
+  const used = new Set<Spot>()
+  for (const b of boxes) {
+    const twin = places.find((s) => s.kind === 'box' && shared(s.box, b) > 0.6)
+    if (twin) used.add(twin)
+    const dots = twin && leader.get(twin)
+    things.push({ kind: 'box', box: b, ...(twin ? { spot: twin } : {}), ...(dots ? { lead: dots.box } : {}) })
+  }
+  const onRule = (s: Spot) => hs.some((e) => Math.abs(bottom(s.box) - e.y0) <= 0.014 && cover(s.box.x, right(s.box), e.x0, e.x1) > s.box.w * 0.5)
+  for (const s of places) {
+    if (used.has(s)) continue
+    if (s.kind === 'comb') things.push({ kind: 'comb', box: s.box, spot: s })
+    else if (s.kind === 'line' && s.dots) things.push({ kind: 'dots', box: s.box, spot: s })
+    // A box or line the picture found where the drawing has none (a printed line of underscores).
+    else if (s.kind === 'line' && !onRule(s)) things.push({ kind: 'line', box: s.box, spot: s })
+    else if (s.kind === 'box' && !rects.some((r) => shared(s.box, r) > 0.5) && !leader.has(s)) things.push({ kind: 'box', box: s.box, spot: s })
+    if (s.kind === 'box' && leader.has(s) && !used.has(s)) things.push({ kind: 'box', box: s.box, spot: s, lead: leader.get(s)!.box })
+  }
+  return { words: layout.words, lines, ratio, hs, vs, boxes, spots, things }
+}
+
+// ── What stops a write space ──
+
+/** Printed words that overlap this stretch of the page (not the label's own, and not a currency mark). */
+function wordsIn(page: Page, area: Box, skip: Box[] = []): Word[] {
+  return page.words.filter((w) => {
+    if (MARK.test(w.text.trim())) return false
+    if (skip.some((s) => inside(w.box, s, 0.003))) return false
+    return cover(w.box.x, right(w.box), area.x, right(area)) > 0 && cover(w.box.y, bottom(w.box), area.y, bottom(area)) >= Math.min(w.box.h, area.h) * 0.3
+  })
+}
+
+/** Cut a write space so it covers no printed word: the part before the word if it is wide enough, else the part after. */
+function clip(box: Box, page: Page, skip: Box[]): Box | undefined {
+  let b = box
+  for (let n = 0; n < 12; n++) {
+    const hit = wordsIn(page, b, skip).sort((p, q) => p.box.x - q.box.x)[0]
+    if (!hit) return b
+    const before = hit.box.x - 0.005 - b.x
+    const after = right(b) - (right(hit.box) + 0.004)
+    if (before >= NARROW && (before >= after || hit.box.x > b.x + b.w * 0.2)) b = { ...b, w: r4(before) }
+    else if (after >= NARROW) b = { ...b, x: r4(right(hit.box) + 0.004), w: r4(after) }
+    else return undefined
+  }
+  return b
+}
+
+/** A tick square or printed word on a line that stops the writing, after `from`. */
+function stopAt(page: Page, line: { y0: number; y1: number }, from: number, skip: Box[]): number {
+  let stop = 0.97
+  for (const w of wordsIn(page, { x: from, y: line.y0, w: 1 - from, h: line.y1 - line.y0 }, skip)) if (w.box.x >= from - 0.002) stop = Math.min(stop, w.box.x - 0.006)
+  for (const s of page.spots) if (s.kind === 'tick' && s.box.x >= from - 0.002 && cover(s.box.y, bottom(s.box), line.y0, line.y1) > 0) stop = Math.min(stop, s.box.x - 0.008)
+  return stop
+}
+
+/** The nearest vertical rule or frame side on a line after x. */
+function sideAfter(page: Page, line: { y0: number; y1: number }, x: number): Span | undefined {
+  return page.vs.filter((v) => v.x0 >= x && v.y0 <= (line.y0 + line.y1) / 2 && v.y1 >= (line.y0 + line.y1) / 2).sort((a, b) => a.x0 - b.x0)[0]
+}
+
+/** The rules above and below a stretch of a line: the band to write in. Undefined sides are not drawn. */
+function bandAt(page: Page, lb: Box, x0: number, x1: number): { top?: Span; bot?: Span } {
+  const need = Math.max(0.02, (x1 - x0) * 0.5)
+  const covers = (e: Span) => cover(e.x0, e.x1, x0, x1) >= need
+  const top = page.hs.filter((e) => e.y1 <= lb.y + lb.h * 0.5 && covers(e)).sort((a, b) => b.y1 - a.y1)[0]
+  const bot = page.hs.filter((e) => e.y0 >= lb.y + lb.h * 0.7 && covers(e)).sort((a, b) => a.y0 - b.y0)[0]
+  return { top, bot }
+}
+
+// ── Where each label is ──
+
+type Found_ = { f: Found; hits: Hit[]; row?: number; k: number; heading: boolean }
+
+/** A column heading over ruled rows: its column, and the rows under it (the cells, top to bottom). */
+function gridOf(page: Page, h: Box): { x0: number; x1: number; rows: Box[] } | undefined {
+  const cy = h.y + h.h / 2
+  const around = page.vs.filter((v) => v.y0 <= cy + 0.004 && v.y1 >= cy - 0.004)
+  const left = around.filter((v) => v.x0 <= h.x + h.w / 2).sort((a, b) => b.x0 - a.x0)[0]
+  const rightSide = around.filter((v) => v.x1 >= h.x + h.w / 2).sort((a, b) => a.x1 - b.x1)[0]
+  if (!left || !rightSide) return undefined
+  const x0 = left.x1
+  const x1 = rightSide.x0
+  if (x1 - x0 < 0.04 || x1 - x0 > 0.7) return undefined
+  const under = page.hs.filter((e) => e.y0 >= bottom(h) - 0.002 && cover(e.x0, e.x1, x0, x1) >= (x1 - x0) * 0.6).sort((a, b) => a.y0 - b.y0)
+  const edges: Span[] = []
+  for (const e of under) if (!edges.length || e.y0 - edges[edges.length - 1].y1 > 0.008) edges.push(e)
+  // The rule just under the heading closes the heading's own row; if there is none, the rows start at the heading.
+  const rows: Box[] = []
+  let top = edges.length && edges[0].y0 - bottom(h) <= 0.03 ? edges[0].y1 : bottom(h) + 0.002
+  for (const e of edges.slice(edges.length && edges[0].y0 - bottom(h) <= 0.03 ? 1 : 0)) {
+    const cell = { x: r4(x0), y: r4(top), w: r4(x1 - x0), h: r4(e.y0 - top) }
+    const prev = rows[rows.length - 1]
+    if (cell.h < 0.012 || cell.h > 0.08 || (prev && (cell.h > prev.h * 1.8 || cell.h < prev.h / 1.8))) break
+    // A row with printing in it is no longer part of the rows.
+    if (wordsIn(page, cell).length) break
+    rows.push(cell)
+    top = e.y1
+  }
+  return rows.length >= 2 ? { x0, x1, rows } : undefined
+}
+
+/** The same label twice in a row of boxes: reading order is by column halves, then down (as the old rule did). */
+const inOrder = (a: Hit, b: Hit) => Math.floor((a.box.x + a.box.w / 2) * 2) - Math.floor((b.box.x + b.box.w / 2) * 2) || a.box.y - b.box.y
+
+/** A printed label and its row number: "item 3" is "item" and 3. */
+function numbered(text: string): { head: string; n: number } | undefined {
+  const m = /^(.*\S)\s+(\d{1,2})$/.exec(words(text))
+  return m ? { head: m[1], n: Number(m[2]) } : undefined
+}
+
+const labelOf = (f: Found) => words(f.printed_text || f.label)
+
+// ── The write space for one label ──
+
+type Place = { box: Box; thing?: Thing }
+
+/** The line a label is printed on, with a little room. */
+const lineOf = (lb: Box) => ({ y0: lb.y - lb.h * 0.4, y1: bottom(lb) + lb.h * 0.4 })
+
+/** A box with the label printed inside it: write after the label if there is room beside it, else under it. */
+function insideBox(page: Page, lb: Box): Place | undefined {
+  const box = page.boxes.filter((b) => inside(lb, b, 0.004)).sort((a, b) => a.w * a.h - b.w * b.h)[0]
+  if (!box) return undefined
+  const after = right(lb) + 0.006
+  if (right(box) - after >= box.w * 0.4 && right(box) - after >= 0.04) return { box: boxOf({ x0: after, x1: right(box) - 0.003, y0: box.y + 0.003, y1: bottom(box) - 0.003 }) }
+  if (bottom(box) - bottom(lb) > lb.h) return { box: boxOf({ x0: box.x + 0.003, x1: right(box) - 0.003, y0: bottom(lb) + 0.002, y1: bottom(box) - 0.003 }) }
+  return undefined
+}
+
+/** Right of the label on its line: what is drawn there. */
+function rightOf(page: Page, lb: Box, skip: Box[], free: (b: Box) => boolean, taken: Set<Thing>): Place | undefined {
+  const line = lineOf(lb)
+  const cy = lb.y + lb.h / 2
+  let xs = right(lb) + 0.005
+  // A rule right after the label is its cell's edge: the answer is in the next cell.
+  const edge = page.vs.filter((v) => v.x0 >= right(lb) - 0.002 && v.y0 <= cy && v.y1 >= cy).sort((a, b) => a.x0 - b.x0)[0]
+  const cell = !!edge && edge.x0 - right(lb) <= CELL_EDGE
+  if (cell) xs = edge!.x1 + 0.003
+  const stop = stopAt(page, line, xs - 0.004, skip)
+
+  // 1. Letter cells, leader dots, a box or a line, the nearest first.
+  const things = page.things
+    .filter((t) => !taken.has(t) && t.box.x >= xs - 0.006 - (t.lead ? 0 : 0) && (t.lead ?? t.box).x < stop + 0.006)
+    .filter((t) => reach(lb, t.lead ?? t.box, page.ratio)?.how === 'row')
+    .sort((a, b) => (a.lead ?? a.box).x - (b.lead ?? b.box).x)
+  const thing = things[0]
+  if (thing && free(thing.box)) return { box: thing.box, thing }
+
+  // 2. The rule under the band.
+  let xe = stop
+  const side = sideAfter(page, line, xs + 0.01)
+  if (side) xe = Math.min(xe, side.x0)
+  if (xe - xs < NARROW) return undefined
+  const { top, bot } = bandAt(page, lb, xs, xe)
+  if (!bot) return undefined
+  // A label at the top of a tall band has its space under it, not beside it.
+  const tall = top ? bot.y0 - top.y1 > CAP : false
+  if (tall && lb.y - top!.y1 <= 0.02) return undefined
+  if (bot.y0 - lb.y > 0.1) return undefined
+  const y1 = bot.y0 - 0.001
+  const y0 = top && !tall ? top.y1 + 0.002 : Math.max(y1 - CAP, lb.y - 0.01)
+  const end = bot.x1 < xe && bot.x1 > xs + 0.02 ? bot.x1 : xe
+  const box = clip(boxOf({ x0: xs, x1: end, y0, y1 }), page, skip)
+  return box && free(box) ? { box } : undefined
+}
+
+/** Below the label: a drawn thing under it, or the band under it down to the rule. */
+function below(page: Page, lb: Box, skip: Box[], free: (b: Box) => boolean, taken: Set<Thing>): Place | undefined {
+  // A thing drawn under the label and lined up with it.
+  const things = page.things
+    .filter((t) => !taken.has(t) && t.box.y >= bottom(lb) - lb.h * 0.5 && t.box.y - bottom(lb) <= 0.07 && (cover(t.box.x, right(t.box), lb.x, right(lb)) > 0 || Math.abs(t.box.x - lb.x) <= 0.04))
+    .sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x)
+  const thing = things[0]
+  if (thing && free(thing.box)) return { box: thing.box, thing }
+  // The rule under it.
+  const x0 = lb.x - 0.001
+  const probe = { x0, x1: Math.min(0.97, x0 + 0.15) }
+  const need = 0.08
+  const rules = page.hs.filter((e) => e.y0 >= bottom(lb) + 0.004 && e.y0 - bottom(lb) <= 0.14 && cover(e.x0, e.x1, probe.x0, probe.x1) >= need).sort((a, b) => a.y0 - b.y0)
+  const bot = rules[0]
+  if (!bot) return undefined
+  const { top } = bandAt(page, lb, x0, probe.x1)
+  const nearTop = top ? lb.y - top.y1 <= 0.02 : false
+  const y1 = bot.y0 - 0.001
+  const y0 = nearTop ? bottom(lb) + 0.004 : Math.max(bottom(lb) + 0.003, y1 - CAP)
+  let xe = Math.min(0.97, bot.x1)
+  const side = page.vs.filter((v) => v.x0 > x0 + 0.04 && cover(v.y0, v.y1, y0, y1) > (y1 - y0) * 0.5).sort((a, b) => a.x0 - b.x0)[0]
+  if (side) xe = Math.min(xe, side.x0)
+  const box = clip(boxOf({ x0: Math.max(x0, bot.x0 < x0 ? x0 : bot.x0), x1: xe, y0, y1 }), page, skip)
+  return box && free(box) ? { box } : undefined
+}
+
+/** Above the label (a label printed under its box, or under a rule it belongs to). */
+function above(page: Page, lb: Box, skip: Box[], free: (b: Box) => boolean, taken: Set<Thing>): Place | undefined {
+  const things = page.things
+    .filter((t) => !taken.has(t) && bottom(t.box) <= lb.y + lb.h * 0.3 && lb.y - bottom(t.box) <= 0.04 && cover(t.box.x, right(t.box), lb.x, right(lb)) > Math.min(lb.w, t.box.w) * 0.3)
+    .sort((a, b) => bottom(b.box) - bottom(a.box))
+  const thing = things[0]
+  if (thing && free(thing.box)) return { box: thing.box, thing }
+  const rule = page.hs.filter((e) => e.y1 <= lb.y + 0.002 && lb.y - e.y1 <= 0.03 && cover(e.x0, e.x1, lb.x, right(lb)) > lb.w * 0.5).sort((a, b) => b.y1 - a.y1)[0]
+  if (!rule) return undefined
+  const x0 = Math.max(rule.x0, lb.x - 0.001)
+  const x1 = Math.min(rule.x1, stopAt(page, { y0: rule.y0 - CAP, y1: rule.y0 }, x0, skip))
+  const box = clip(boxOf({ x0, x1: Math.max(x1, x0), y0: rule.y0 - CAP, y1: rule.y0 - 0.001 }), page, skip)
+  return box && box.w >= NARROW && free(box) ? { box } : undefined
+}
+
+/** Nothing drawn at all: the empty gap right of the label, the height of a line of writing. */
+function gap(page: Page, lb: Box, skip: Box[], free: (b: Box) => boolean): Place | undefined {
+  const line = lineOf(lb)
+  const xs = right(lb) + 0.005
+  const stop = Math.min(stopAt(page, line, xs - 0.004, skip), sideAfter(page, line, xs)?.x0 ?? 1)
+  if (stop - xs < GAP) return undefined
+  const h = Math.min(CAP, lb.h * 1.8)
+  const cy = lb.y + lb.h / 2
+  const box = clip(boxOf({ x0: xs, x1: stop, y0: cy - h / 2, y1: cy + h / 2 }), page, skip)
+  return box && free(box) ? { box } : undefined
+}
+
+/** A box never covers the label it belongs to: it starts after it, or under it. */
+function offLabel(b: Box, lb: Box): Box | undefined {
+  if (!touch(b, lb)) return b
+  const after = right(lb) + 0.005
+  if (right(b) - after >= NARROW) return { ...b, x: r4(after), w: r4(right(b) - after) }
+  const under = bottom(lb) + 0.002
+  if (bottom(b) - under >= 0.012) return { ...b, y: r4(under), h: r4(bottom(b) - under) }
+  return undefined
+}
+
+// ── A lone square beside its label ──
+
+function lone(f: Found, label: Box, spots: Spot[], taken: Set<Spot>, ratio: number): boolean {
+  let best: { s: Spot; d: number } | undefined
+  for (const s of spots) {
+    if (s.kind !== 'tick' || taken.has(s)) continue
+    const d = squareBy(label, s.box, ratio)
+    if (d !== undefined && (!best || d < best.d)) best = { s, d }
+  }
+  if (!best) return false
+  taken.add(best.s)
+  f.option_boxes = [{ option: f.options[0] ?? 'Yes', ...best.s.box }]
+  f.box = union([label, best.s.box])
+  return true
+}
+
+// ── Putting every box on its page ──
+
+/**
+ * Put every box the reading found in its place by its printed label. A page with no drawn rules or
+ * words (a scan) is not touched: use `anchor` for it. A box whose label is not on its page gets no
+ * place. Changes the boxes in place, as `anchor` does.
+ */
+export function anchorByLabel(found: Found[], pages: { layout?: Layout; ratio: number }[]): void {
+  const done = new Set<Found>()
+  const taken = new Set<Spot>()
+  const placed = new Map<number, Page>()
+  for (const [p, entry] of pages.entries()) {
+    const layout = entry.layout
+    if (!layout?.rules?.length || !layout.words.length) continue
+    const page = pageOf(layout, entry.ratio)
+    placed.set(p, page)
+    const here = found.filter((f) => f.page === p + 1)
+    const spaces: Box[] = []
+    const takenThings = new Set<Thing>()
+    const free = (b: Box) => !spaces.some((s) => shared(s, b) > 0.4)
+
+    // 1. The label of each box. Twins take the printed ones in reading order.
+    const asked = new Map<string, Found[]>()
+    for (const f of here) asked.set(labelOf(f), [...(asked.get(labelOf(f)) ?? []), f])
+    const entries: Found_[] = []
+    for (const f of here) {
+      let hits = f.printed_text ? find(f.printed_text, page.lines) : []
+      if (!hits.length) hits = find(f.label, page.lines)
+      let row: number | undefined
+      let heading = false
+      if (!hits.length) {
+        const n = numbered(f.printed_text || f.label)
+        const head = n && find(n.head, page.lines)
+        if (n && head?.length) {
+          hits = head
+          row = n.n
+          heading = true
+        }
+      }
+      const twins = asked.get(labelOf(f)) ?? [f]
+      entries.push({ f, hits: hits.sort(inOrder), row, k: twins.indexOf(f), heading })
+    }
+
+    const labels = new Map<Found, Hit>()
+    const cells = new Map<Found, Box>()
+    for (const e of entries) {
+      if (!e.hits.length) continue
+      const grid = gridOf(page, e.hits[0].box)
+      const twins = asked.get(labelOf(e.f))!
+      // A heading over ruled rows: this box is a cell of that column (row 3 for "Item 3", else the kth).
+      if (grid && (e.heading || twins.length > e.hits.length)) {
+        const cell = grid.rows[(e.row ?? e.k + 1) - 1]
+        labels.set(e.f, e.hits[0])
+        if (cell && !TICKED.has(e.f.kind)) cells.set(e.f, { ...cell, x: r4(cell.x + 0.0015), w: r4(cell.w - 0.002) })
+        continue
+      }
+      // The kth box with this label takes the kth printed one; a box with no printed one left has none.
+      const hit = e.hits[twins.length > 1 ? e.k : 0]
+      if (hit && (twins.length === 1 || e.k < e.hits.length)) labels.set(e.f, hit)
+    }
+
+    // 2. The write spaces, in order: right of the label for every box, then below, above, then the bare gap.
+    const left = here.filter((f) => labels.has(f) && !TICKED.has(f.kind) && !cells.has(f))
+    const skipOf = (f: Found) => [...labels.values()].filter((h) => h === labels.get(f)).map((h) => h.box)
+    const result = new Map<Found, Place>()
+    for (const [f, cell] of cells) {
+      const c = clip(cell, page, [])
+      if (c) {
+        result.set(f, { box: c })
+        spaces.push(c)
+      }
+    }
+    const around = (f: Found) => {
+      const lb = labels.get(f)!.box
+      return { lb, skip: skipOf(f) }
+    }
+    const pass = (find_: (page: Page, lb: Box, skip: Box[], free: (b: Box) => boolean, taken: Set<Thing>) => Place | undefined, first?: boolean) => {
+      for (const f of left) {
+        if (result.has(f)) continue
+        const { lb, skip } = around(f)
+        const place = first ? (() => { const i = insideBox(page, lb); return i && free(i.box) ? i : find_(page, lb, skip, free, takenThings) })() : find_(page, lb, skip, free, takenThings)
+        if (!place) continue
+        const b = offLabel(place.box, lb)
+        if (!b || b.w < NARROW) continue
+        result.set(f, { ...place, box: b })
+        spaces.push(b)
+        if (place.thing) takenThings.add(place.thing)
+      }
+    }
+    pass(rightOf, true)
+    pass(below)
+    pass(above)
+    pass((pg, lb, skip, fr) => gap(pg, lb, skip, fr))
+
+    // 3. Write each one.
+    for (const [f, place] of result) {
+      const lb = labels.get(f)!.box
+      const spot = place.thing?.spot
+      if (spot && spot.kind !== 'box') {
+        taken.add(spot)
+        put(f, spot, lb, page.spots, taken, layout.words)
+      } else f.box = place.box
+      done.add(f)
+    }
+    // Ticks: each option's own square; a lone square beside its label.
+    for (const f of here) {
+      const hit = labels.get(f)
+      if (!hit || !TICKED.has(f.kind)) continue
+      if (ticks(f, hit.box, page.lines, page.spots, taken, entry.ratio) || ((f.options.length <= 1 || f.kind === 'yes_no') && lone(f, hit.box, page.spots, taken, entry.ratio))) done.add(f)
+    }
+  }
+  // Not found on its page: no place at all, never the reading's guess.
+  for (const f of found) {
+    if (done.has(f) || !placed.has(f.page - 1)) continue
+    f.box = null
+    f.option_boxes = []
+  }
+  void copies
+}
+
+/**
+ * Where boxes go: by label on every page that has drawn rules and words, and by `anchor` (the older
+ * rule, from the page's pixels) on a page without them.
+ */
+export function anchorAll(found: Found[], pages: { layout?: Layout; ratio: number }[]): void {
+  const byLabel = pages.map((p) => !!p.layout?.rules?.length && !!p.layout.words.length)
+  if (byLabel.some(Boolean)) anchorByLabel(found, pages)
+  if (byLabel.every(Boolean)) return
+  anchor(found, pages.map((p, i) => (byLabel[i] ? { ratio: p.ratio } : p)))
+}

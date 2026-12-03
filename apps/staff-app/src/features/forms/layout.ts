@@ -619,10 +619,10 @@ export const words = (s: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
 
-type TextLine = { text: string; parts: { from: number; to: number; box: Box }[] }
+export type TextLine = { text: string; parts: { from: number; to: number; box: Box }[] }
 
 /** The page's words in lines, left to right (a wide gap starts a new run: another column). */
-function textLines(list: Word[], ratio: number): TextLine[] {
+export function textLines(list: Word[], ratio: number): TextLine[] {
   const all = list.map((w) => ({ ...w, norm: words(w.text), mid: w.box.y + w.box.h / 2 })).filter((w) => w.norm).sort((a, b) => a.mid - b.mid)
   // Rows first (a word with a "g" or a "y" sits a little lower: still the same row)…
   const rows: (typeof all)[] = []
@@ -658,7 +658,7 @@ function textLines(list: Word[], ratio: number): TextLine[] {
   })
 }
 
-const union = (list: Box[]): Box => {
+export const union = (list: Box[]): Box => {
   const x0 = Math.min(...list.map((b) => b.x))
   const y0 = Math.min(...list.map((b) => b.y))
   const x1 = Math.max(...list.map((b) => b.x + b.w))
@@ -667,7 +667,7 @@ const union = (list: Box[]): Box => {
 }
 
 /** Where a label is printed. exact: it is one printed word or phrase; whole: nothing else is on its line. */
-type Hit = { box: Box; exact: boolean; whole: boolean; at: string; /** One letter off in a word ("AUTORISED"). */ close?: boolean }
+export type Hit = { box: Box; exact: boolean; whole: boolean; at: string; /** One letter off in a word ("AUTORISED"). */ close?: boolean }
 
 /** The same word, or one letter off in a longer word: a misprint on the form ("AUTORISED") or a
  *  letter misread off the page. */
@@ -701,7 +701,7 @@ function closeHits(all: string[], lines: TextLine[], skip: Set<string>): Hit[] {
 
 /** Where these words are printed on the page: every place, as whole words. A long label that isn't
  *  found whole is looked for by its first words (it may run onto a second line). */
-function find(text: string, lines: TextLine[]): Hit[] {
+export function find(text: string, lines: TextLine[]): Hit[] {
   const all = words(text).split(' ').filter(Boolean)
   for (let n = all.length; n >= Math.min(2, all.length) && n > 0; n--) {
     const q = all.slice(0, n).join(' ')
@@ -727,7 +727,7 @@ const centre = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
 
 /** How far a spot is from a label, if it is where that label's answer goes (beside it on its line,
  *  just below it, or around it), and which of those it is; undefined if it isn't. Distances in page widths. */
-function reach(label: Box, spot: Box, ratio: number, far = false): { d: number; how: 'in' | 'row' | 'before' | 'below' } | undefined {
+export function reach(label: Box, spot: Box, ratio: number, far = false): { d: number; how: 'in' | 'row' | 'before' | 'below' } | undefined {
   const l = { x0: label.x, x1: label.x + label.w, y0: label.y * ratio, y1: (label.y + label.h) * ratio }
   const s = { x0: spot.x, x1: spot.x + spot.w, y0: spot.y * ratio, y1: (spot.y + spot.h) * ratio }
   const lh = l.y1 - l.y0
@@ -756,12 +756,12 @@ function reach(label: Box, spot: Box, ratio: number, far = false): { d: number; 
 }
 
 /** A currency mark printed between leader dots and their box. */
-const MARK = /^=?[N₦$]=?$/
+export const MARK = /^=?[N₦$]=?$/
 
 /** The spots a label's answer may go in. A frame that holds other boxes (a panel round a section) is
  *  no place to write. A line of leader dots with a box at its end ("Salary ……… N [   ]") is the way
  *  to that box, not a place of its own: the box is where the answer goes, reached through its dots. */
-function placesOn(spots: Spot[], printed: Word[]): { places: Spot[]; leader: Map<Spot, Spot> } {
+export function placesOn(spots: Spot[], printed: Word[]): { places: Spot[]; leader: Map<Spot, Spot> } {
   const inside = (a: Box, b: Box) => a.x >= b.x - 0.004 && a.y >= b.y - 0.004 && a.x + a.w <= b.x + b.w + 0.004 && a.y + a.h <= b.y + b.h + 0.004
   const panel = (s: Spot) => s.kind === 'box' && spots.filter((o) => o !== s && o.kind !== 'line' && inside(o.box, s.box)).length >= 2
   const targets = spots.filter((s) => s.kind !== 'tick' && !panel(s))
@@ -788,14 +788,14 @@ function placesOn(spots: Spot[], printed: Word[]): { places: Spot[]; leader: Map
 }
 
 /** A box the reading service found and the spot it overlaps most (for a page without words). */
-function overlap(a: Box, b: Box): number {
+export function overlap(a: Box, b: Box): number {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
   const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)
   if (w <= 0 || h <= 0) return 0
   return (w * h) / Math.min(a.w * a.h, b.w * b.h)
 }
 
-const TICKED = new Set(['choice', 'multi_choice', 'yes_no'])
+export const TICKED = new Set(['choice', 'multi_choice', 'yes_no'])
 
 /**
  * Put every box the reading service found in its place on the page, using what is printed there:
@@ -910,7 +910,7 @@ export function anchor(found: Found[], pages: { layout?: Layout; ratio: number }
 /** A detail asked for again further on, with no box of its own in the reading ("I, …………
  *  (ACCOUNT NAME)" at the end of the terms): a line nobody has, right beside a printed label that is
  *  exactly one box's own label, gets the same answer. Never a label two boxes share ("Date"). */
-function copies(found: Found[], pages: { layout?: Layout }[], taken: Set<Spot>) {
+export function copies(found: Found[], pages: { layout?: Layout }[], taken: Set<Spot>) {
   const owners = new Map<string, Found[]>()
   for (const f of found) {
     const k = words(f.printed_text)
@@ -960,7 +960,7 @@ function lineAbove(spot: Spot, spots: Spot[], taken: Set<Spot>): Spot | undefine
   return spots.find((o) => o.kind === 'line' && o !== spot && !taken.has(o) && o.box.y < s.y && s.y - (o.box.y + o.box.h) <= 0.02 && Math.abs(o.box.x - s.x) <= 0.02 && o.box.w >= s.w * 0.6)
 }
 
-function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken: Set<Spot>, printed: Word[] = []) {
+export function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken: Set<Spot>, printed: Word[] = []) {
   // Its label printed after it: start on the line above, when there is one lined up with it.
   if (label && spot.kind === 'line' && label.x >= spot.box.x + spot.box.w - 0.01) {
     const start = lineAbove(spot, spots, taken)
@@ -1041,7 +1041,7 @@ function put(f: Found, spot: Spot, label: Box | undefined, spots: Spot[], taken:
 /** Each option's tick square: the one right beside the option's printed words. */
 /** How far a tick square is from the words it belongs to: beside them (before or after), or just
  *  above them. Undefined when it isn't theirs. */
-function squareBy(t: Box, s: Box, ratio: number): number | undefined {
+export function squareBy(t: Box, s: Box, ratio: number): number | undefined {
   const mid = s.y + s.h / 2
   const centre_ = s.x + s.w / 2
   const level = mid >= t.y - t.h * 0.6 && mid <= t.y + t.h * 1.6
@@ -1054,7 +1054,7 @@ function squareBy(t: Box, s: Box, ratio: number): number | undefined {
   return over ? Math.max(0, up) + 0.01 : undefined
 }
 
-function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[], taken: Set<Spot>, ratio: number): boolean {
+export function ticks(f: Found, label: Box | undefined, lines: TextLine[], spots: Spot[], taken: Set<Spot>, ratio: number): boolean {
   const options = f.options.length ? f.options : f.kind === 'yes_no' ? ['Yes', 'No'] : []
   type Pair = { option: string; spot: Spot; score: number }
   const pairs: Pair[] = []

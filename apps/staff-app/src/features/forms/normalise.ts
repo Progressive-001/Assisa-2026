@@ -11,7 +11,8 @@
 // - A question that mentions a secret, holds long numbers, a link, or "AI" is replaced by a plain one.
 
 import type { Box, FieldDef, FieldKind, FieldWording, Place, Workflow } from '../../types.ts'
-import { anchor, words, type Layout } from './layout.ts'
+import { words, type Layout } from './layout.ts'
+import { anchorAll } from './labelPlace.ts'
 
 // ── What the reading service returns ──
 
@@ -295,7 +296,7 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
   const pages = pageList.map(({ w, h }) => ({ w, h }))
   // Every box, read; then each put in its place on the page from what is printed there (layout.ts).
   const read = sectionsIn.map((s) => oneEach((Array.isArray(s.fields) ? s.fields : []).map(rawField).filter((f): f is RawField => !!f)))
-  if (pageList.some((p) => p.layout)) anchor(read.flat(), pageList.map((p) => ({ layout: p.layout, ratio: p.h / p.w })))
+  if (pageList.some((p) => p.layout)) anchorAll(read.flat(), pageList.map((p) => ({ layout: p.layout, ratio: p.h / p.w })))
 
   const fields: FieldDef[] = []
   const sections: { title: string; keys: string[] }[] = []
