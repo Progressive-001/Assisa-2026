@@ -161,31 +161,45 @@ function suggestionOf(f: FieldDef, step: number, taken: ReadonlySet<string> = ne
   if (f.kind === 'account') return pick('0123456789', '0234567891')
   if (f.kind === 'address') return other ? pick('7 Adeola Odeku St, Victoria Island, Lagos') : pick('18 Bode Thomas St, Surulere, Lagos', '24 Allen Ave, Ikeja, Lagos')
   if (f.kind === 'reference') return `MTB-${String(step + 1).padStart(4, '0')}`
+  // A plain note suits any long box that is not about a complaint; it talks of delivery only where the
+  // box's words do.
+  const deliveryWords = /\b(deliver|delivery|ship|shipping|order)\b/.test(words)
+  const note = () =>
+    deliveryWords
+      ? pick('Please call me before delivery.', 'Please leave it with the security desk.')
+      : pick('Please call me if you need more details.', 'Please reach me by phone.')
   if (f.kind === 'longtext') {
-    // The bank-dispute sentence only suits a box about a complaint; any other long box gets a plain note.
+    // The bank-dispute sentence only suits a box about a complaint.
     return f.key === 'description' || /complain|dispute|happen|issue|problem|incident/.test(words)
       ? 'Money left my account yesterday, but I did not make the payment.'
-      : pick('Please call me before delivery.', 'Please leave it with the security desk.')
+      : note()
   }
   // A question with no shape of its own: answer it in its own words, never with a "Yes" that would be
   // written into a box meant for a place or a name. An employer is a place of work, not a job.
   if (/employer|company|business|organi[sz]ation|workplace/.test(words)) return pick('Greenfield Pharmacy', 'Lagos Island Clinic')
   if (/state|origin|place|city|town|lga/.test(words)) return pick('Lagos', 'Ogun State', 'Enugu')
   if (/date|dob|born/.test(words)) return /dob|born|birth/.test(words) ? '14 March 1991' : 'Yesterday'
-  // The lines of an order or an invoice, which an uploaded form may have. Before the name and PIN rules:
-  // "shipping" holds "pin", and "item name" is not a person's name.
+  // A phone or an email asked as plain text is still a phone or an email, never a place.
+  if (/\b(phone|telephone|mobile|gsm|whatsapp)\b/.test(words)) return other ? pick('0805 217 6643', '0902 335 1180') : pick('0803 412 8891', '0813 774 2206')
+  if (/\be-?mail\b/.test(words)) return other ? pick('ifeoma.okafor@mail.ng') : pick('adaeze.okafor@mail.ng', 'adaeze.o@mail.ng')
+  // The lines of an order or an invoice, which an uploaded form may have. Quantity and price come before
+  // the item ("Item price" is an amount), and all of them before the name and PIN rules: "shipping"
+  // holds "pin", and "item name" is not a person's name.
+  if (/\b(notes?|comments?|remarks?)\b/.test(words)) return note()
+  if (/\b(quantity|qty)\b|\b(total|number of) (items|units)\b/.test(words)) return '2'
+  if (/\b(price|amount|total|sub ?total|tax(?! ?(id|number|no\b))|shipping(?! ?(method|address|code))|discount(?! ?(code|coupon))|fee)\b/.test(words)) return '₦25,000'
+  if (/\b(shipping|delivery) method\b/.test(words)) return 'Standard delivery'
+  if (/\b(discount|promo|coupon) code\b/.test(words)) return 'SAVE10'
   if (/\b(item|items|product|products|goods)\b/.test(words)) return 'Rice, 50 kg bag'
-  if (/\b(quantity|qty)\b/.test(words)) return '2'
-  if (/\b(price|amount|total|sub ?total|tax(?! ?(id|number|no\b))|shipping|discount|fee)\b/.test(words)) return '₦25,000'
   if (/\b(zip|postcode|postal)\b/.test(words)) return '100001'
   if (/\b(order|invoice)\s*(no\b|number|num\b|id\b|#)/.test(words)) return 'ORD-10482'
-  if (/\b(notes?|comments?|remarks?)\b/.test(words)) return pick('Please call me before delivery.', 'Please leave it with the security desk.')
+  if (/\baddress\b/.test(words)) return other ? pick('7 Adeola Odeku St, Victoria Island, Lagos') : pick('18 Bode Thomas St, Surulere, Lagos', '24 Allen Ave, Ikeja, Lagos')
   if (/name/.test(words)) return other ? pick('Ifeoma Okafor', 'Obinna Okafor') : pick('Adaeze Okafor', 'Adaeze Chidinma Okafor')
   if (/relationship|kin/.test(words)) return 'Sister'
   if (/occupation|job|work|employ/.test(words)) return pick('Clinical Pharmacist', 'Pharmacy Technician')
   if (/gender|sex/.test(words)) return 'Female'
   if (/marital/.test(words)) return 'Single'
-  if (/pin|password/.test(words)) return '••••'
+  if (/\b(pin|password)\b/.test(words)) return '••••'
   // Never a placeholder ("Answer 12"): a believable place, which suits the boxes left (a branch, a town).
   return pick('Ikeja, Lagos', 'Yaba, Lagos', 'Lekki, Lagos', 'Abuja')
 }
@@ -243,7 +257,7 @@ const EXTRA_LABEL_MAX = 60
 type ExtraRow = { label: string; top: number; tall: boolean }
 
 /** Text made safe to print inside an SVG: labels come from an uploaded form. */
-export const escapeSvg = (text: string) =>
+const escapeSvg = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
 /** A label as printed on the extra page: one short line, cut with "..." when it runs long. */
@@ -253,7 +267,7 @@ const clipLabel = (label: string) => {
 }
 
 /** One "Extra details" page, as an SVG the size of the screen's page. */
-export function extraPageSvg(w: number, h: number, rows: ExtraRow[]): string {
+function extraPageSvg(w: number, h: number, rows: ExtraRow[]): string {
   const right = w - EXTRA_MARGIN
   const lines = rows
     .map((row) => {
@@ -284,7 +298,12 @@ export function formFirstDefinition(
 ): ScreenForm {
   const pageW = Math.round(pageSize?.w ?? A4_WIDTH)
   const pageH = Math.round(pageSize?.h ?? A4_HEIGHT)
-  const pageCount = Math.max(1, pages.length || form.pages?.length || 1)
+  // What the customer is asked, in the kiosk's order.
+  const asked = form.fields.filter((f) => f.route !== 'staff-only' && (options.includeCustomerName || f.key !== 'customerName'))
+  // The form's own pages. A form with none (a Word upload, nothing drawn) and no box anywhere has no page
+  // of its own: its extra pages are the only pages. With a box but no page, one blank page holds it.
+  const ownCount = pages.length || form.pages?.length || (asked.some((f) => f.place) ? 1 : 0)
+  const pageCount = Math.max(1, ownCount)
 
   const fields: ScreenField[] = []
   const steps: ScreenStep[] = []
@@ -304,15 +323,14 @@ export function formFirstDefinition(
     extraPages[extraPages.length - 1].push({ label, top, tall })
     return {
       // After every page the form has: the extra pages are the last ones.
-      page: pageCount + extraPages.length - 1,
+      page: ownCount + extraPages.length - 1,
       box: { x: EXTRA_MARGIN, y: top + 11, w: pageW - EXTRA_MARGIN * 2, h: tall ? EXTRA_ROW * 2 - 14 : 20 },
     }
   }
 
   // Asked in the order the kiosk asks it, in the kiosk's own words — the form's own question first,
   // then its simple words, then the Pidgin the form was read into.
-  form.fields
-    .filter((f) => f.route !== 'staff-only' && (options.includeCustomerName || f.key !== 'customerName'))
+  asked
     .forEach((f, i) => {
       const place = f.place
       // The name printed in parts (surname, first name, other names): each part is asked, in the order
@@ -454,7 +472,7 @@ export function formFirstDefinition(
   const drawings = extraPages.length
     ? [
         ...pages,
-        ...Array.from({ length: Math.max(0, pageCount - pages.length) }, (): PageDrawing => ({ kind: 'svg', svg: '' })),
+        ...Array.from({ length: Math.max(0, ownCount - pages.length) }, (): PageDrawing => ({ kind: 'svg', svg: '' })),
         ...extraPages.map((rows): PageDrawing => ({ kind: 'svg', svg: extraPageSvg(pageW, pageH, rows) })),
       ]
     : pages
@@ -468,7 +486,7 @@ export function formFirstDefinition(
     kind: 'uploaded-pdf',
     pageWidth: pageW,
     pageHeight: pageH,
-    pageCount: pageCount + extraPages.length,
+    pageCount: Math.max(1, ownCount + extraPages.length),
     fields,
     steps,
     drawings,

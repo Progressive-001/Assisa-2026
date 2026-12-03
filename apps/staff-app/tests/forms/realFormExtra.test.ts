@@ -15,13 +15,13 @@ const loose = def('note', 'Delivery note')
 const staffOnly = def('officer', 'Officer', { route: 'staff-only' })
 const form = (fields: FieldDef[]) => ({ id: 'own-1', name: 'My form', fields, pages: [] }) as unknown as Workflow
 const request = (values: AssistedRequest['values']) => ({ id: 'r1', values }) as unknown as AssistedRequest
-const html = (fields: FieldDef[], values: AssistedRequest['values']) =>
+const html = (fields: FieldDef[], values: AssistedRequest['values'], canEdit = false) =>
   renderToStaticMarkup(
     createElement(RealForm, {
       request: request(values),
       form: form(fields),
       live: false,
-      canEdit: false,
+      canEdit,
       onEditKey: () => {},
       editing: null,
       editor: () => null,
@@ -41,8 +41,19 @@ describe('the extra details on the staff form', () => {
     expect(out).not.toContain('>Surname<')
   })
 
-  it('says a skipped detail was skipped', () => {
+  it('says a skipped detail was skipped, and an empty one was not answered', () => {
     expect(html([loose], { note: said('', { skipped: true }) })).toContain('Skipped')
+    const empty = html([loose], { note: said('') })
+    expect(empty).toContain('Not answered')
+    expect(empty).not.toContain('Skipped')
+  })
+
+  it('offers a button to correct an answer only when staff may edit', () => {
+    const values = { note: said('Please call me.') }
+    const editable = html([loose], values, true)
+    expect(editable).toContain('<button')
+    expect(editable).toContain('Delivery note: correct this')
+    expect(html([loose], values, false)).not.toContain('<button')
   })
 
   it('is not there when every detail has a box, or nothing unplaced was answered', () => {

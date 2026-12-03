@@ -347,6 +347,29 @@ describe('details with no box on the form go on extra pages', () => {
     expect(b.y - story.y).toBe(68)
   })
 
+  it('has no page of its own for a form with no pages and no boxes: the extra pages are the only pages', () => {
+    const own = { ...formOf([field('a', 'First'), field('b', 'Second')]), pages: undefined } as unknown as Workflow
+    const screen = formFirstDefinition(own, [])
+    expect(screen.pageCount).toBe(1)
+    expect(screen.drawings).toHaveLength(1)
+    expect(svgOf(screen, 0)).toContain('Extra details')
+    expect(screen.fields.every((f) => f.page === 0)).toBe(true)
+    // With enough details to need a second sheet, there are two pages and no blank one before them.
+    const many = { ...own, fields: Array.from({ length: 30 }, (_, i) => field(`d${i}`, `Detail ${i}`)) } as unknown as Workflow
+    const long = formFirstDefinition(many, [])
+    expect(long.pageCount).toBe(2)
+    expect(svgOf(long, 0)).toContain('Detail 0')
+  })
+
+  it('keeps one blank page for a placed box when no page was drawn or counted', () => {
+    const own = { ...formOf([placed, field('note', 'Anything else')]), pages: undefined } as unknown as Workflow
+    const screen = formFirstDefinition(own, [])
+    expect(screen.pageCount).toBe(2)
+    expect(screen.fields.find((f) => f.id === 'surname')!.page).toBe(0)
+    expect(screen.fields.find((f) => f.id === 'note')!.page).toBe(1)
+    expect(svgOf(screen, 0)).toBe('')
+  })
+
   it('has no extra page when every detail is placed', () => {
     const screen = formFirstDefinition(formOf([placed]), [{ kind: 'image', url: '/p/1' }])
     expect(screen.pageCount).toBe(1)
@@ -408,7 +431,7 @@ describe('the answer offered fits the box', () => {
     expect(offer('Describe the issue', { kind: 'longtext' })).toBe(dispute)
     expect(offer('Nature of the dispute', { kind: 'longtext' })).toBe(dispute)
     expect(offer('Delivery instructions', { kind: 'longtext' })).toBe('Please call me before delivery.')
-    expect(offer('Anything else we should know', { kind: 'longtext' })).not.toBe(dispute)
+    expect(offer('Anything else we should know', { kind: 'longtext' })).toBe('Please call me if you need more details.')
   })
 
   it('offers an item, a quantity, a price, a postcode, an order number and a note', () => {
@@ -423,9 +446,38 @@ describe('the answer offered fits the box', () => {
     expect(offer('Postal code')).toBe('100001')
     expect(offer('Order number')).toBe('ORD-10482')
     expect(offer('Invoice no.')).toBe('ORD-10482')
-    expect(offer('Notes')).toBe('Please call me before delivery.')
-    expect(offer('Comments')).toBe('Please call me before delivery.')
-    expect(offer('Remarks')).toBe('Please call me before delivery.')
+    expect(offer('Notes')).toBe('Please call me if you need more details.')
+    expect(offer('Comments')).toBe('Please call me if you need more details.')
+    expect(offer('Remarks')).toBe('Please call me if you need more details.')
+  })
+
+  it('keeps delivery wording for boxes about delivery or an order', () => {
+    expect(offer('Order notes')).toBe('Please call me before delivery.')
+    expect(offer('Shipping remarks')).toBe('Please call me before delivery.')
+    expect(offer('Notes')).not.toMatch(/delivery/)
+  })
+
+  it('tests quantity and price before the item', () => {
+    expect(offer('Item price')).toBe('₦25,000')
+    expect(offer('Item 1 quantity')).toBe('2')
+    expect(offer('Total items')).toBe('2')
+    expect(offer('Item description')).toBe('Rice, 50 kg bag')
+  })
+
+  it('does not offer money for a shipping method, a shipping address or a discount code', () => {
+    for (const label of ['Shipping method', 'Shipping address', 'Discount code']) expect(offer(label)).not.toBe('₦25,000')
+    expect(offer('Shipping method')).not.toBe('••••')
+    expect(offer('Shipping address')).toMatch(/Lagos/)
+    expect(offer('Shipping cost')).toBe('₦25,000')
+  })
+
+  it('offers a phone number or an email for a plain-text box that asks for one', () => {
+    expect(offer('Phone')).toMatch(/^0\d{3} \d{3} \d{4}$/)
+    expect(offer('Telephone')).toMatch(/^0\d{3} /)
+    expect(offer('Mobile number')).toMatch(/^0\d{3} /)
+    expect(offer('GSM')).toMatch(/^0\d{3} /)
+    expect(offer('Email/PayPal')).toMatch(/@mail\.ng$/)
+    expect(offer('E-mail')).toMatch(/@mail\.ng$/)
   })
 
   it('does not break the rules that were already there', () => {

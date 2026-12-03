@@ -194,16 +194,18 @@ export default function RealForm({ request, form, live, hide = false, canEdit, o
           <dl>
             {extra.map((def) => {
               const text = inked(def)
+              const said = request.values[def.key]
+              const shown = text || (said?.skipped ? 'Skipped' : 'Not answered')
               return (
                 <div key={def.key} className="rf-extra-row" data-cf={def.key}>
                   <dt>{def.label}</dt>
                   <dd>
-                    {canEdit && live ? (
+                    {canEdit ? (
                       <button type="button" className="rf-extra-answer" title={`${def.label}: correct this`} onClick={() => onEditKey(def.key)}>
-                        {text || 'Skipped'}
+                        {shown}
                       </button>
                     ) : (
-                      text || 'Skipped'
+                      shown
                     )}
                     {editing === def.key && <div className="rf-extra-edit">{editor(def)}</div>}
                   </dd>

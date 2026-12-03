@@ -691,7 +691,7 @@ button.cf-tick:hover i {
 }
 /* The details that have no box on the form: listed after the pages, one to a row, on a sheet of their own. */
 .rf-extra {
-  padding: 5cqw 6cqw;
+  padding: 28px 7%;
   border-radius: 4px;
   background: #fff;
   box-shadow: 0 1px 3px rgba(16, 20, 24, 0.18), 0 0 0 1px rgba(16, 20, 24, 0.06);
