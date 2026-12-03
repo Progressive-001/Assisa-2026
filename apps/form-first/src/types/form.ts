@@ -138,6 +138,15 @@ export interface FormDefinition {
   pdfData?: UploadedPdfData;
   /** The pages as pictures, when the form did not come from this app's own PDF upload. */
   drawings?: PageDrawing[];
+  /** What Assisa says before the first question: what the form is, what it is for, how long it takes.
+   *  Holds no customer words. Absent: she goes straight to the first question. */
+  intro?: FormIntro;
+}
+
+/** The introduction to a form, in each language. */
+export interface FormIntro {
+  en: string;
+  pcm: string;
 }
 
 export type ChoreographyPhase =

@@ -133,6 +133,18 @@ a practice run and never for a private box), then the question again in simpler 
 reader is unsure of is checked once with the customer. An answer that arrives while Assisa is writing, or
 while another is being understood, is held and goes to its own question.
 
+## The introduction before the first question
+
+Before the first question Assisa says, in one or two short sentences, what the form is, what it is for and
+roughly how long it takes (about a quarter of the question count in minutes). The words are the form's
+`intro` (`{ en, pcm }`), made by `S/src/features/guest/formIntro.ts` inside `formFirstDefinition`, with `n` counted
+from the steps the customer is really asked. The complaint and the account-opening form have their own words; any
+other form gets a plain one by its title. In `TryPage.tsx` it is the caption and is spoken once per form, in the
+current language, by the same voice as the questions (it holds no customer words). While it plays no listening opens
+(hands-free or not). A typed or spoken answer, or a tap on the mic, ends it and goes to the first question; a tap on a
+box skips to that box. With her voice off it is the caption only, long enough to read, then the first question. A form
+with no `intro`, and the landing film (`embedded`, `silent`), go straight to the first question.
+
 ## The ending and the staff side
 
 When the customer says yes, `KioskDemo` makes the request the way the kiosk does
@@ -204,7 +216,7 @@ Paths are from the repository root. S = `apps/staff-app`, F = `apps/form-first`.
 | Demo allowance | `S/tests/guest/spent.test.ts`, `demosSpent.test.ts`, `demoAllowance.test.ts` | `cd apps/staff-app && npx vitest run tests/guest/spent.test.ts tests/guest/demosSpent.test.ts tests/guest/demoAllowance.test.ts` |
 | Feedback | `S/tests/server/feedback.test.ts` | `cd apps/staff-app && npx vitest run tests/server/feedback.test.ts` |
 | Choreography, understanding, BVN digits, cursor tag (`cursorTag.test.ts`), handwriting fit (`ink.test.ts`) | `F/src/lib/__tests__/*.test.ts` | `cd apps/form-first && npx vitest run src/lib` |
-| The screen as drawn (BVN never in the page, mute, notices, held answers, the read-back's pages) | `F/src/pages/__tests__/TryPage.dom.test.tsx`, `TryPage.batchC.dom.test.tsx`, `TryPage.review.dom.test.tsx` | `cd apps/form-first && npx vitest run src/pages` |
+| The screen as drawn (BVN never in the page, mute, notices, held answers, the read-back's pages, the introduction) | `F/src/pages/__tests__/TryPage.dom.test.tsx`, `TryPage.batchC.dom.test.tsx`, `TryPage.review.dom.test.tsx`, `TryPage.intro.dom.test.tsx`; the words: `S/tests/guest/formIntro.test.ts` | `cd apps/form-first && npx vitest run src/pages` |
 | Hands-free listening (the hook, the capture, talking over her, the screen) | `F/src/lib/__tests__/useHandsFree.test.tsx`, `voiceCapture.test.ts`; `S/tests/voice/bargeIn.test.ts`, `micCapture.test.ts` (fake microphone, real recorder and turn), `echo.test.ts`; `F/src/pages/__tests__/TryPage.handsFree.dom.test.tsx`, `TryPage.oneRecorder.dom.test.tsx` | `cd apps/form-first && npx vitest run src/lib/__tests__/useHandsFree.test.tsx src/lib/__tests__/voiceCapture.test.ts src/pages/__tests__/TryPage.handsFree.dom.test.tsx src/pages/__tests__/TryPage.oneRecorder.dom.test.tsx`; `cd apps/staff-app && npx vitest run tests/voice/bargeIn.test.ts tests/voice/micCapture.test.ts tests/voice/echo.test.ts` |
 | Listening on the tablet (the model, slow and missing, never the cloud, the capture, Pidgin, the menu, her local voice, the standalone page, the measuring script) | `F/src/lib/__tests__/onDeviceListening.test.ts`, `autoListening.test.ts`, `voiceCapture.auto.test.ts`, `voiceCapture.onDevice.test.ts`, `speech.localVoice.test.ts`, `standaloneMode.test.ts`; `F/src/pages/__tests__/TryPage.onDevice.dom.test.tsx`, `TryPage.auto.dom.test.tsx`, `App.standalone.dom.test.tsx`; `S/tests/voice/listeningOwnServer.test.ts`, `whisperClientOwnOnly.test.ts`, `whisperLoad.test.ts`, `whisperClientRecovery.test.ts`, `measureListening.test.ts`; `F/src/lib/__tests__/voiceEngine.kiosk.test.ts`, `F/src/pages/__tests__/TryPage.activity.dom.test.tsx` | `cd apps/form-first && npx vitest run src/lib/__tests__/onDeviceListening.test.ts src/lib/__tests__/voiceCapture.onDevice.test.ts src/lib/__tests__/speech.localVoice.test.ts src/lib/__tests__/standaloneMode.test.ts src/pages/__tests__/TryPage.onDevice.dom.test.tsx src/pages/__tests__/App.standalone.dom.test.tsx src/lib/__tests__/voiceEngine.kiosk.test.ts src/pages/__tests__/TryPage.activity.dom.test.tsx`; `cd apps/staff-app && npx vitest run tests/voice/listeningOwnServer.test.ts tests/voice/whisperClientOwnOnly.test.ts tests/voice/whisperLoad.test.ts tests/voice/whisperClientRecovery.test.ts tests/voice/measureListening.test.ts` |
 | The signed-in kiosk's form screen (listening follows Bank Privacy Mode, unknown is on-device, the real request and its ending, the walk-away watch, who attends; the real welcome and tiles) | `S/tests/guest/kioskFormFirst.test.ts`, `kioskScreenFormFirst.test.ts` | `cd apps/staff-app && npx vitest run tests/guest/kioskFormFirst.test.ts tests/guest/kioskScreenFormFirst.test.ts` |
