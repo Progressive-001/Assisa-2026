@@ -60,6 +60,15 @@ function cookieOf(req: IncomingMessage, name: string): string | undefined {
   return undefined
 }
 
+/** Whether the request carries the owner's genuine, unexpired sign-in cookie. Looks at nothing else and never
+ *  reads the body, so a route that has its own body (an upload) can ask it. A wrong, forged or expired
+ *  cookie, or no key set on this deployment, is a visitor. */
+export function ownerByCookie(req: IncomingMessage, expected: string | undefined, now = Date.now()): boolean {
+  if (!expected) return false
+  const code = cookieOf(req, STATS_COOKIE)
+  return !!code && statsCodeValid(code, expected, now)
+}
+
 /** Whether, and how, the request gave the right key. Reads a POST's body (small, never kept). */
 export async function statsAccess(req: IncomingMessage, query: URLSearchParams, expected: string | undefined, now = Date.now()): Promise<StatsAccess> {
   if (!expected) return { ok: false }

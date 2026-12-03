@@ -27,6 +27,8 @@ export const isDemoFormPath = (url: string) => ROUTE.test(url)
 
 /** Forms read for visitors in a day: the running cost of a public upload box, held down. */
 export const READS_PER_DAY = 25
+/** The owner tests this box many times a day; still counted, because every reading is paid. */
+export const READS_PER_OWNER = 20
 /** A visitor may have one form read a day. Reading is paid, and one is enough to try it out. */
 export const READS_PER_VISITOR = 1
 
@@ -98,6 +100,8 @@ export type GuestFormsDeps = {
   counters: { add(key: string, ttlSeconds: number): Promise<number> }
   /** All guests together, a day: the same cap the paid services share (GUEST_DAILY_LIMIT). */
   dailyLimit: number
+  /** The request carries the owner's sign-in cookie (statsKey.ts ownerByCookie): the visitor limits do not apply. */
+  isOwner?: boolean
 }
 
 /** One page of a visitor's own form, for the public demo-forms route to serve. Only the visitor who
@@ -146,11 +150,16 @@ export async function handleGuestForm(deps: GuestFormsDeps, req: IncomingMessage
     return void res.end(page.data)
   }
 
+  // Asked up front by the browser, so it need not stop the owner from trying again: nothing but yes or no.
+  if (method === 'GET' && !/\/read\/?$/.test(url)) {
+    res.setHeader('Cache-Control', 'private, no-store')
+    return json(res, 200, { owner: !!deps.isOwner })
+  }
   if (method !== 'POST') return json(res, 405, { error: 'POST only' })
 
   // One at a time for each visitor: the previous one goes, so a visitor can't fill the server by
-  // uploading again and again.
-  if (heldBy(owner) >= READS_PER_VISITOR) {
+  // uploading again and again. (The owner's earlier forms are dropped below, when a new one is held.)
+  if (!deps.isOwner && heldBy(owner) >= READS_PER_VISITOR) {
     return json(res, 429, {
       error: 'You’ve already tried your own form today. You can have one more read tomorrow — the example forms in the demo work as often as you like.',
       limit: 'visitor',
@@ -175,19 +184,27 @@ export async function handleGuestForm(deps: GuestFormsDeps, req: IncomingMessage
   // Reading is paid, so it is counted before it is done: once per visitor a day, and the day's
   // running total for everyone (shared with the other paid services).
   const day = new Date().toISOString().slice(0, 10)
-  const reads = await deps.counters.add(`assisa:demoform:reads:${day}:${owner}`, 2 * 86_400)
-  if (reads > READS_PER_VISITOR) {
-    return json(res, 429, {
-      error: 'You’ve already tried your own form today. You can have one more read tomorrow — the example forms in the demo work as often as you like.',
-      limit: 'visitor',
-    })
-  }
-  const everyone = await deps.counters.add(`assisa:demoform:day:${day}`, 2 * 86_400)
-  if (everyone > Math.min(READS_PER_DAY, deps.dailyLimit)) {
-    return json(res, 429, {
-      error: 'A lot of visitors are trying their own forms today, so this one will have to wait until tomorrow. The example forms still work.',
-      limit: 'day',
-    })
+  if (deps.isOwner) {
+    // The owner is counted on their own: a high daily limit, and nothing taken from the visitors' cap.
+    const mine = await deps.counters.add(`assisa:demoform:owner:${day}`, 2 * 86_400)
+    if (mine > READS_PER_OWNER) {
+      return json(res, 429, { error: `You’ve had ${READS_PER_OWNER} forms read today. Please try again tomorrow.`, limit: 'owner' })
+    }
+  } else {
+    const reads = await deps.counters.add(`assisa:demoform:reads:${day}:${owner}`, 2 * 86_400)
+    if (reads > READS_PER_VISITOR) {
+      return json(res, 429, {
+        error: 'You’ve already tried your own form today. You can have one more read tomorrow — the example forms in the demo work as often as you like.',
+        limit: 'visitor',
+      })
+    }
+    const everyone = await deps.counters.add(`assisa:demoform:day:${day}`, 2 * 86_400)
+    if (everyone > Math.min(READS_PER_DAY, deps.dailyLimit)) {
+      return json(res, 429, {
+        error: 'A lot of visitors are trying their own forms today, so this one will have to wait until tomorrow. The example forms still work.',
+        limit: 'day',
+      })
+    }
   }
 
   // No key: the demo can't read a visitor's own form. That is a fact about the deployment, not
@@ -217,6 +234,8 @@ export async function handleGuestForm(deps: GuestFormsDeps, req: IncomingMessage
     // Only what the visitor gave, and only until it is swept.
     pages: read.pages.map((p) => ({ type: p.type, data: p.data })),
   }
+  // This visitor's earlier forms go first, so repeated uploads (the owner's) never pile up in memory.
+  for (const [heldId, g] of HELD) if (g.owner === owner) HELD.delete(heldId)
   HELD.set(id, entry)
   SEEN.add(id)
   console.info(`[forms] demo form read: ${entry.form.fields.length} details, ${entry.left.length} left out${deps.mock ? ' (practice)' : ''}`)
