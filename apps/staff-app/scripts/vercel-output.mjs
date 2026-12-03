@@ -4,9 +4,10 @@
 //   .vercel/output/config.json         routes: /api/… to the function, everything else to the app
 // Run after `vite build` (npm run build:vercel). Vercel uses .vercel/output as the deployment.
 
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { build } from 'vite'
 import { LISTENING_POLICY, LISTENING_WORKER } from './listening-policy.mjs'
+import { headerRoutes, inlineScriptHashes } from './security-headers.mjs'
 
 const OUT = '.vercel/output'
 const FN = `${OUT}/functions/api.func`
@@ -60,7 +61,9 @@ writeFileSync(
   ),
 )
 
-// 3. Routes. Cross-origin isolation (COOP/COEP) lets private listening (Whisper) use every core.
+// 3. Routes. The security headers (scripts/security-headers.mjs) go on everything: the page policy is
+// report-only for now. Its two inline scripts are allowed by hash, read from the built index.html.
+// Cross-origin isolation (COOP/COEP, in the same set) lets private listening (Whisper) use every core.
 // The listening model's runtime is in the build (dist/models/ort, server/listeningRuntime.ts).
 writeFileSync(
   `${OUT}/config.json`,
@@ -68,11 +71,7 @@ writeFileSync(
     {
       version: 3,
       routes: [
-        {
-          src: '/(.*)',
-          headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' },
-          continue: true,
-        },
+        ...headerRoutes(inlineScriptHashes(readFileSync('dist/index.html', 'utf8'))),
         // The on-device listening thread may reach this app and Hugging Face (for the model) only.
         { src: LISTENING_WORKER, headers: { 'Content-Security-Policy': LISTENING_POLICY }, continue: true },
         // Her recordings (public/voice): generic lines and pieces, nothing of anyone's, so a tablet may

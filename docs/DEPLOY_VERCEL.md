@@ -88,6 +88,46 @@ In Vercel, go to **Add New → Project** and import `Progressive-001/Assisa-2026
 - Settings: `https://<staff address>/api/voice/status` shows `"limits": "shared"` once Upstash is connected, and `"contact": { "configured": true }` once the email settings are in.
 - Contact form: send one from the site's Contact page; the email arrives at `CONTACT_TO`.
 
+## Security headers on the staff app
+
+`apps/staff-app/scripts/security-headers.mjs` holds them, `scripts/vercel-output.mjs` lays them into the routes, and `tests/server/securityHeaders.test.ts` checks them. On every response:
+
+| Header | Value |
+|---|---|
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | the microphone for this app only (`microphone=(self)`); camera, location, payment, USB, Bluetooth, sensors and screen capture off |
+| `X-Frame-Options` | `DENY`. Nothing embeds the staff app: the website only links to it ("Sign in", "Try the demo") and posts its contact form to `/api/contact`. |
+| `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy` | `same-origin`, `credentialless`: as before, so private listening can use every core |
+
+On every page (not on `/api`), as **`Content-Security-Policy-Report-Only`**. The browser reports what it would block and blocks nothing:
+
+| Rule | Allows | Why |
+|---|---|---|
+| `default-src` | `'self'` | The base: this app only. |
+| `script-src` | `'self'`, `'wasm-unsafe-eval'`, `https://cdn.jsdelivr.net`, two hashes | WebAssembly for on-device listening (Whisper) and the form reader. jsDelivr is where Tesseract (the form reader, only when a form is uploaded) takes its worker script and core. The two hashes are the inline scripts in `index.html` (theme before first paint, "browser too old"), worked out from the built page. No `'unsafe-inline'`. |
+| `worker-src` | `'self'`, `blob:` | The listening and pdf.js workers are this app's own files. Tesseract starts its worker from a blob. |
+| `connect-src` | `'self'`, `https://huggingface.co`, `https://*.huggingface.co`, `https://*.hf.co`, `https://cdn.jsdelivr.net` | Our own `/api`. The on-device model from Hugging Face (`/try`, when the app's own `/models/` has none), which hands large files to its download hosts under `hf.co`. Tesseract's WebAssembly and English language file. |
+| `img-src`, `media-src` | `'self'`, `data:`, `blob:` | Form pages and recordings made in the browser. |
+| `style-src` | `'self'`, `'unsafe-inline'` | Inline style attributes and the loader's style block. |
+| `font-src` | `'self'`, `data:` | The app has no outside fonts. |
+| `frame-ancestors` | `'none'` | Nobody may frame the app. |
+| `object-src`, `base-uri`, `form-action` | `'none'`, `'self'`, `'self'` | No plug-ins, no changed base address, forms post only to this app. |
+| `report-uri` | `/api/csp-report` | See below. |
+
+The on-device listening thread keeps its own, stricter, enforced policy (`scripts/listening-policy.mjs`). It is a different header, `Content-Security-Policy`, on that one file.
+
+`/api` answers: JSON replies carry `Cache-Control: no-store` (unless the route has set its own, like the public example form pages) and `X-Content-Type-Options: nosniff`.
+
+### Reports, and switching to enforced
+
+Reports go to `/api/csp-report` (`server/cspReport.ts`). It keeps nothing: it counts reports by rule and outside host (for example `connect-src https://example.com count=4`) and writes that line to the function log the first time a pair is seen, then each time its count doubles. It never reads or logs the page's address, its text or the code sample a browser may attach. Look for `[csp-report]` in the Vercel function logs.
+
+**Switch from Report-Only to enforced after a week with no reports.** Test the kiosk, `/try`, a form upload, and private listening on a real tablet first. Then change the header name to `Content-Security-Policy` in `headerRoutes` (`scripts/security-headers.mjs`) and update the test. Reports for host `inline` or `eval` mean the app has a script the policy doesn't know about: fix that before enforcing.
+
+The separate `assisa-form-first` project (apps/form-first on its own address) is not covered by this: it has its own `vercel.json`.
+
 ## The site does not ship private listening
 
 The site's "Watch it fill the form" section mounts the staff app's real kiosk, which brings its voice

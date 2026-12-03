@@ -4,6 +4,7 @@ import type { Plugin } from 'vite'
 import { guestAllowed, setCounters, setVisitorSecret, visitorSecretFrom, type GuestService } from './guestLimits.ts'
 import { countersFromEnv, memoryCounters, type Counters } from './counters.ts'
 import { contactFromEnv, handleContact, type ContactSettings } from './contact.ts'
+import { handleCspReport } from './cspReport.ts'
 import { handleFeedback, type Feedback } from './feedback.ts'
 import { json, readBody, visitorOf } from './http.ts'
 import { costNoter, costReport, costStoreFromEnv, memoryCostStore, practiceListening, practiceSpeaking, usageFromRealtime, usageFromSpeechAudio, usageFromTranscription, type CostStore, type Usage } from './costs.ts'
@@ -770,6 +771,8 @@ export function apiHandler(keys: VoiceKeys) {
       }
       return status(set)
     }
+    // The browser's report of what the page policy would have blocked: counts only (cspReport.ts).
+    if (url === '/api/csp-report') return void handleCspReport(req, res)
     // The contact forms (the website's and the demo's "Get started"): emailed to the team.
     if (url === '/api/contact') return void handleContact(keys.contact, counters, !!keys.mock, req, res).catch(fail(res))
     // Feedback from "Try the demo": emailed to the team too.
