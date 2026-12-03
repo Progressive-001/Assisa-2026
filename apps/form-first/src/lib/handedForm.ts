@@ -117,8 +117,15 @@ export function fromHandedForm(wire: unknown): FormDefinition | null {
   if (!Array.isArray(form.fields) || !form.fields.length) return null;
   if (!Array.isArray(form.steps) || !form.steps.length) return null;
   const steps: FormStep[] = form.steps.map((s) => ({ ...s, parseAnswer: parseFor(s) }));
+  // The introduction is kept only when it is whole: both languages, as words.
+  const given = (form as { intro?: unknown }).intro as Partial<Record<'en' | 'pcm', unknown>> | undefined;
+  const intro =
+    given && typeof given.en === 'string' && given.en.trim() && typeof given.pcm === 'string' && given.pcm.trim()
+      ? { en: given.en, pcm: given.pcm }
+      : undefined;
   return {
     ...form,
+    intro,
     // Drawn pages, not a PDF of its own: the screen draws them as pictures (DrawnFormPage).
     kind: 'uploaded-pdf',
     // Every field the notice asks about exists: a group's boxes are its options, not its own id.

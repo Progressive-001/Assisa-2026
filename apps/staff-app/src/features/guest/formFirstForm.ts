@@ -13,6 +13,7 @@
 // kiosk would have asked it beside the paper.
 
 import type { FieldDef, Place, Workflow } from '../../types.ts'
+import { formIntro, type FormIntro } from './formIntro.ts'
 
 // ── What the screen accepts (apps/form-first/src/types/form.ts) ──
 //
@@ -93,6 +94,9 @@ export type ScreenForm = {
   fields: ScreenField[]
   steps: ScreenStep[]
   drawings?: PageDrawing[]
+  /** What Assisa says before the first question: what the form is, what it is for, how long it takes.
+   *  No customer words in it. Absent: she goes straight to the first question. */
+  intro?: FormIntro
 }
 
 
@@ -381,5 +385,7 @@ export function formFirstDefinition(
     fields,
     steps,
     drawings: pages,
+    // Counted from the questions the customer will really be asked (steps), never staff-only boxes.
+    intro: formIntro({ id: form.id, title: form.name }, steps.length),
   } as ScreenForm
 }
