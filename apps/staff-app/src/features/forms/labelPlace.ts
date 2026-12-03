@@ -303,52 +303,58 @@ function rightOf(page: Page, lb: Box, skip: Box[], free: (b: Box) => boolean, ta
   return box && free(box) ? { box } : undefined
 }
 
-/** Below the label: a drawn thing under it, or the band under it down to the rule. */
-function below(page: Page, lb: Box, skip: Box[], free: (b: Box) => boolean, taken: Set<Thing>): Place | undefined {
+/** A place for a label, with how far off it is (a page's height as 1): the nearest wins when two labels want one box. */
+type Candidate = Place & { d: number }
+
+/** Below the label: things drawn under it (the nearest first), and the band under it down to a rule. */
+function below(page: Page, lb: Box, skip: Box[], taken: Set<Thing>): Candidate[] {
+  const out: Candidate[] = []
   // The label runs on to the next line, which ends in leader dots and a box ("Income in respect of other
   // profits arising / from sources not included above ......… N [box]"): that box is its answer.
-  const next = page.things
-    .filter((t) => !taken.has(t) && t.lead && t.lead.y >= bottom(lb) - lb.h * 0.5 && t.lead.y - bottom(lb) <= 0.03)
-    .filter((t) => page.words.some((w) => Math.abs(w.box.x - lb.x) <= 0.02 && cover(w.box.y, bottom(w.box), t.lead!.y - 0.004, bottom(t.lead!) + 0.004) > 0 && right(w.box) <= t.lead!.x + 0.01))
-    .sort((a, b) => a.lead!.y - b.lead!.y)[0]
-  if (next && free(next.box)) return { box: next.box, thing: next }
+  for (const t of page.things) {
+    if (taken.has(t) || !t.lead || t.lead.y < bottom(lb) - lb.h * 0.5 || t.lead.y - bottom(lb) > 0.03) continue
+    const lead = t.lead
+    if (page.words.some((w) => Math.abs(w.box.x - lb.x) <= 0.02 && cover(w.box.y, bottom(w.box), lead.y - 0.004, bottom(lead) + 0.004) > 0 && right(w.box) <= lead.x + 0.01)) out.push({ box: t.box, thing: t, d: lead.y - bottom(lb) })
+  }
   // A thing drawn under the label and lined up with it.
-  const things = page.things
-    .filter((t) => !taken.has(t) && t.box.y >= bottom(lb) - lb.h * 0.5 && t.box.y - bottom(lb) <= 0.07 && (cover(t.box.x, right(t.box), lb.x, right(lb)) > 0 || Math.abs(t.box.x - lb.x) <= 0.04))
-    .sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x)
-  const thing = things[0]
-  if (thing && free(thing.box)) return { box: thing.box, thing }
+  for (const t of page.things) {
+    if (taken.has(t) || t.box.y < bottom(lb) - lb.h * 0.5 || t.box.y - bottom(lb) > 0.07) continue
+    if (cover(t.box.x, right(t.box), lb.x, right(lb)) > 0 || Math.abs(t.box.x - lb.x) <= 0.04) out.push({ box: t.box, thing: t, d: Math.max(0, t.box.y - bottom(lb)) })
+  }
   // The rule under it.
   const x0 = lb.x - 0.001
   const probe = { x0, x1: Math.min(0.97, x0 + 0.15) }
-  const need = 0.08
-  const rules = page.hs.filter((e) => e.y0 >= bottom(lb) + 0.004 && e.y0 - bottom(lb) <= 0.14 && cover(e.x0, e.x1, probe.x0, probe.x1) >= need).sort((a, b) => a.y0 - b.y0)
-  const bot = rules[0]
-  if (!bot) return undefined
-  const { top } = bandAt(page, lb, x0, probe.x1)
-  const nearTop = top ? lb.y - top.y1 <= 0.02 : false
-  const y1 = bot.y0 - 0.001
-  const y0 = nearTop ? bottom(lb) + 0.004 : Math.max(bottom(lb) + 0.003, y1 - CAP)
-  let xe = Math.min(0.97, bot.x1)
-  const side = page.vs.filter((v) => v.x0 > x0 + 0.04 && cover(v.y0, v.y1, y0, y1) > (y1 - y0) * 0.5).sort((a, b) => a.x0 - b.x0)[0]
-  if (side) xe = Math.min(xe, side.x0)
-  const box = clip(boxOf({ x0: Math.max(x0, bot.x0 < x0 ? x0 : bot.x0), x1: xe, y0, y1 }), page, skip, lb)
-  return box && free(box) ? { box } : undefined
+  const bot = page.hs.filter((e) => e.y0 >= bottom(lb) + 0.004 && e.y0 - bottom(lb) <= 0.14 && cover(e.x0, e.x1, probe.x0, probe.x1) >= 0.08).sort((a, b) => a.y0 - b.y0)[0]
+  if (bot) {
+    const { top } = bandAt(page, lb, x0, probe.x1)
+    const nearTop = top ? lb.y - top.y1 <= 0.02 : false
+    const y1 = bot.y0 - 0.001
+    const y0 = nearTop ? bottom(lb) + 0.004 : Math.max(bottom(lb) + 0.003, y1 - CAP)
+    let xe = Math.min(0.97, bot.x1)
+    const side = page.vs.filter((v) => v.x0 > x0 + 0.04 && cover(v.y0, v.y1, y0, y1) > (y1 - y0) * 0.5).sort((a, b) => a.x0 - b.x0)[0]
+    if (side) xe = Math.min(xe, side.x0)
+    const box = clip(boxOf({ x0: Math.max(x0, bot.x0 < x0 ? x0 : bot.x0), x1: xe, y0, y1 }), page, skip, lb)
+    // (A drawn box is a surer answer than the space over a rule: it is a little further.)
+    if (box) out.push({ box, d: bot.y0 - bottom(lb) + 0.05 })
+  }
+  return out
 }
 
 /** Above the label (a label printed under its box, or under a rule it belongs to). */
-function above(page: Page, lb: Box, skip: Box[], free: (b: Box) => boolean, taken: Set<Thing>): Place | undefined {
-  const things = page.things
-    .filter((t) => !taken.has(t) && bottom(t.box) <= lb.y + lb.h * 0.3 && lb.y - bottom(t.box) <= 0.04 && cover(t.box.x, right(t.box), lb.x, right(lb)) > Math.min(lb.w, t.box.w) * 0.3)
-    .sort((a, b) => bottom(b.box) - bottom(a.box))
-  const thing = things[0]
-  if (thing && free(thing.box)) return { box: thing.box, thing }
+function above(page: Page, lb: Box, skip: Box[], taken: Set<Thing>): Candidate[] {
+  const out: Candidate[] = []
+  for (const t of page.things) {
+    if (taken.has(t) || bottom(t.box) > lb.y + lb.h * 0.3 || lb.y - bottom(t.box) > 0.04) continue
+    if (cover(t.box.x, right(t.box), lb.x, right(lb)) > Math.min(lb.w, t.box.w) * 0.3) out.push({ box: t.box, thing: t, d: Math.max(0, lb.y - bottom(t.box)) })
+  }
   const rule = page.hs.filter((e) => e.y1 <= lb.y + 0.002 && lb.y - e.y1 <= 0.03 && cover(e.x0, e.x1, lb.x, right(lb)) > lb.w * 0.5).sort((a, b) => b.y1 - a.y1)[0]
-  if (!rule) return undefined
-  const x0 = Math.max(rule.x0, lb.x - 0.001)
-  const x1 = Math.min(rule.x1, stopAt(page, { y0: rule.y0 - CAP, y1: rule.y0 }, x0, skip))
-  const box = clip(boxOf({ x0, x1: Math.max(x1, x0), y0: rule.y0 - CAP, y1: rule.y0 - 0.001 }), page, skip, lb)
-  return box && box.w >= NARROW && free(box) ? { box } : undefined
+  if (rule) {
+    const x0 = Math.max(rule.x0, lb.x - 0.001)
+    const x1 = Math.min(rule.x1, stopAt(page, { y0: rule.y0 - CAP, y1: rule.y0 }, x0, skip))
+    const box = clip(boxOf({ x0, x1: Math.max(x1, x0), y0: rule.y0 - CAP, y1: rule.y0 - 0.001 }), page, skip, lb)
+    if (box && box.w >= NARROW) out.push({ box, d: lb.y - rule.y1 + 0.05 })
+  }
+  return out
 }
 
 /** Nothing drawn at all: the empty gap right of the label, the height of a line of writing. */
@@ -482,8 +488,22 @@ export function anchorByLabel(found: Found[], pages: { layout?: Layout; ratio: n
       }
     }
     pass(rightOf, true)
-    pass(below)
-    pass(above)
+    // Below or above: the nearest drawn box to each label first, so a label printed under its box (form 08) does not
+    // take the box of the label under it.
+    const near: { f: Found; c: Candidate }[] = []
+    for (const f of left) {
+      if (result.has(f)) continue
+      const { lb, skip } = around(f)
+      for (const c of [...below(page, lb, skip, takenThings), ...above(page, lb, skip, takenThings)]) near.push({ f, c })
+    }
+    for (const { f, c } of near.sort((a, b) => a.c.d - b.c.d)) {
+      if (result.has(f)) continue
+      const b = offLabel(c.box, labels.get(f)!.box)
+      if (!b || b.w < NARROW || !free(b) || (c.thing && takenThings.has(c.thing))) continue
+      result.set(f, { box: b, ...(c.thing ? { thing: c.thing } : {}) })
+      spaces.push(b)
+      if (c.thing) takenThings.add(c.thing)
+    }
     pass((pg, lb, skip, fr) => gap(pg, lb, skip, fr))
 
     // 3. Write each one.
