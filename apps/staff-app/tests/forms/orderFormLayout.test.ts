@@ -10,10 +10,12 @@ import { layoutFrom } from '../../src/features/forms/layout'
 const root = resolve(process.env.FORM_TEST_DIR ?? join(__dirname, '..', '..', '..', '..', 'docs', 'private', 'test-forms'))
 const file = join(root, 'prepared', '15-order-form', 'page-1.layout.json')
 
-describe.skipIf(!existsSync(file))('the prepared order form layout', () => {
-  const layout = layoutFrom(JSON.parse(readFileSync(file, 'utf8')))!
-  const rules = layout.rules ?? []
-  const words = layout.words.map((w) => w.text)
+// (skipIf still runs the body, so the file is only read when it is there.)
+const layout = existsSync(file) ? layoutFrom(JSON.parse(readFileSync(file, 'utf8'))) : undefined
+
+describe.skipIf(!layout)('the prepared order form layout', () => {
+  const rules = layout?.rules ?? []
+  const words = (layout?.words ?? []).map((w) => w.text)
 
   it('has a grey rule under each row of the customer and order boxes, and under each table row', () => {
     const rows = rules.filter((r) => r.kind === 'h' && r.box.w > 0.8)
