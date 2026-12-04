@@ -119,6 +119,84 @@ export function slotOf(state: ChoreographyState, form: FormDefinition): string {
   }
 }
 
+const plainWords = (text: string) => ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+
+/** What an earlier detail was answered with, as words: what was written, or for a group of tick boxes
+ *  the words of the options ticked. Empty when it has not been answered. */
+function answerWords(form: FormDefinition, fieldId: string, values: FormValues): string {
+  const group = form.fields.filter((f) => f.tickGroup === fieldId);
+  if (group.length) {
+    return group
+      .filter((f) => values[f.id] === true)
+      .map((f) => f.tickOptionLabel ?? f.label)
+      .join(' ');
+  }
+  const value = values[fieldId];
+  return typeof value === 'string' ? value : '';
+}
+
+/**
+ * Does this step still apply? A step with no condition always does. One asked `when` an earlier answer
+ * holds certain words ("Others" ticked) or has been answered at all (the next row of a table) does not
+ * until it does: it is passed over, its boxes stay empty, and it is never counted as missing.
+ */
+export function stepApplies(form: FormDefinition, step: FormStep, values: FormValues): boolean {
+  const when = step.askWhen;
+  if (!when) return true;
+  const said = answerWords(form, when.fieldId, values);
+  if (when.filled) return said.trim().length > 0;
+  if (!when.is) return true;
+  return plainWords(said).includes(plainWords(when.is));
+}
+
+/** The boxes of the steps that do not apply on these answers. */
+function inapplicableFieldIds(form: FormDefinition, values: FormValues): Set<string> {
+  const ids = new Set<string>();
+  for (const step of form.steps) {
+    if (stepApplies(form, step, values)) continue;
+    for (const id of step.fieldIds) ids.add(id);
+  }
+  return ids;
+}
+
+/**
+ * The answers after a change, with those of steps that no longer apply taken out: the customer changed
+ * "Others" to "MasterCard", so what they wrote beside "Others" is not kept. Only a step that applied
+ * before the change and does not now is cleared: a box the customer chose to answer out of turn stays.
+ */
+export function withoutStaleAnswers(before: FormValues, after: FormValues, form: FormDefinition): FormValues {
+  let values = after;
+  // A cleared answer can make the next one stale (the rows of a table), so go on until nothing changes.
+  for (let pass = 0; pass < form.steps.length; pass++) {
+    let changed = false;
+    for (const step of form.steps) {
+      if (!step.askWhen || stepApplies(form, step, values) || !stepApplies(form, step, before)) continue;
+      for (const id of step.fieldIds) {
+        if (values[id] === undefined || values[id] === false || values[id] === '') continue;
+        values = { ...values };
+        delete values[id];
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  return values;
+}
+
+/** How far along the form is: the steps to ask, and how many of them are behind. A step that does not
+ *  apply is not counted, and a table counts as its first row (the rows after it are asked only if the
+ *  one before was filled in). */
+export function progressOf(form: FormDefinition, values: FormValues, stepIndex: number): { done: number; total: number } {
+  let done = 0;
+  let total = 0;
+  form.steps.forEach((step, i) => {
+    if (!stepApplies(form, step, values)) return;
+    total++;
+    if (i < stepIndex) done++;
+  });
+  return { done, total };
+}
+
 /**
  * The first step, from the top of the form, that is still unanswered; -1 when nothing is left.
  * `countAsAnswered` is a step that was just answered, whatever its boxes now hold.
@@ -128,7 +206,9 @@ export function firstUnansweredStepIndex(
   form: FormDefinition,
   countAsAnswered = -1
 ): number {
-  return form.steps.findIndex((step, i) => i !== countAsAnswered && !isStepAnswered(state, form, step));
+  return form.steps.findIndex(
+    (step, i) => i !== countAsAnswered && stepApplies(form, step, state.values) && !isStepAnswered(state, form, step)
+  );
 }
 
 /** The name of the step's detail as the form prints it ("Date of birth"). */
@@ -150,8 +230,9 @@ export function missingRequiredLabels(
 ): string[] {
   const seen = new Set<string>();
   const missing: string[] = [];
+  const notAsked = inapplicableFieldIds(form, values);
   for (const field of form.fields) {
-    if (field.required !== true || forStaff.includes(field.id)) continue;
+    if (field.required !== true || forStaff.includes(field.id) || notAsked.has(field.id)) continue;
     const key = field.tickGroup ?? field.id;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -404,7 +485,7 @@ export function toggleTickFieldDirectly(
 
   const toggled: ChoreographyState = {
     ...state,
-    values: nextValues,
+    values: withoutStaleAnswers(state.values, nextValues, form),
     animatedFieldIds: {
       ...state.animatedFieldIds,
       [fieldId]: (state.animatedFieldIds[fieldId] ?? 0) + 1,
@@ -739,7 +820,7 @@ export function markCurrentActWriting(state: ChoreographyState, form: FormDefini
   const act = state.pendingActs[state.pendingActIndex];
   if (!act) return state;
 
-  const nextValues = applyActToValues(state.values, act, form);
+  const nextValues = withoutStaleAnswers(state.values, applyActToValues(state.values, act, form), form);
   return {
     ...state,
     writingFieldId: act[0],

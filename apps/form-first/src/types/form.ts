@@ -89,6 +89,15 @@ export interface ConfirmedForm {
 /** How a customer gave their answers on this screen. */
 export type AnswerHow = 'voice' | 'text' | 'both';
 
+/** When a step is asked: `fieldId` is an earlier detail's id (for a group of tick boxes, the group's id).
+ *  `is`: its answer holds these words (for ticks, the words of a ticked option). `filled`: it has been
+ *  answered at all. A step whose condition is not met is passed over and its boxes stay empty. */
+export interface AskWhen {
+  fieldId: string;
+  is?: string;
+  filled?: boolean;
+}
+
 export interface FormStep {
   id: string;
   section: number;
@@ -104,6 +113,8 @@ export interface FormStep {
   /** The same question in simpler words, asked again when an answer was not understood. */
   simplerEn?: string;
   simplerPidgin?: string;
+  /** Asked only when this holds on the answers so far. Absent: always asked. */
+  askWhen?: AskWhen;
   parseAnswer: (rawInput: string, currentValues: FormValues) => Act[];
 }
 

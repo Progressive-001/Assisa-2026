@@ -28,6 +28,7 @@ import {
   isSkipIntent,
   openBoxOfStep,
   slotOf,
+  stepApplies,
   stepIndexOfField,
   submitCustomerInput,
 } from './choreography';
@@ -370,8 +371,13 @@ export function confirmedForm(
 ): ConfirmedForm | null {
   if (state.phase !== 'confirmed') return null;
   const values: ConfirmedForm['values'] = {};
+  // A box of a step that did not apply (the next row of a table left out, a write-in beside an option
+  // that was not ticked) is never sent, even if something was written there before the answer changed.
+  const notAsked = new Set(
+    form.steps.filter((step) => !stepApplies(form, step, state.values)).flatMap((step) => step.fieldIds)
+  );
   for (const field of form.fields) {
-    if (!isFieldFilled(field, state.values)) continue;
+    if (notAsked.has(field.id) || !isFieldFilled(field, state.values)) continue;
     values[field.id] = field.type === 'tick' ? true : String(state.values[field.id]);
   }
   return {
