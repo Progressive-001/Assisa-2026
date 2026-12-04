@@ -470,6 +470,11 @@ describe('the answer offered fits the box', () => {
     expect(offer('Item 1')).toBe('Rice, 50 kg bag')
     expect(offer('Item 2')).toBe('Vegetable oil, 5 litres')
     expect(offer('Item 3', { kind: 'longtext' })).toBe('Sugar, 1 bag')
+    // Five rows, five different things.
+    expect(new Set([1, 2, 3, 4, 5].map((n) => offer(`Item ${n}`))).size).toBe(5)
+    // A tax, a price or a count of items is never an item.
+    expect(offer('Item 1 tax')).toBe('₦25,000')
+    expect(offer('Number of items')).toBe('2')
     // A complaint's words still come first for a long box.
     expect(offer('Item in dispute', { kind: 'longtext' })).toBe(dispute)
   })

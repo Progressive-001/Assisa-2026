@@ -81,6 +81,9 @@ export type ScreenStep = {
   /** Asked only when this condition holds on the answers so far. Otherwise the screen passes over it
    *  and its box stays empty. Absent: always asked. */
   askWhen?: AskWhen
+  /** The first box of a later row of a table ("Any other item?"): a no ends the table, and a bare yes is
+   *  answered with these lines ("What is the item?") instead of being written. */
+  another?: { askEn: string; askPcm: string }
   /** What the answer is written as. The screen turns this into the step's own parser
    *  (`parseAnswer`), which is the one part of a step that cannot travel as JSON. For a choice, each
    *  option's own tick box, so the answer ticks the square the option is printed beside. */
@@ -148,7 +151,7 @@ function cellFormatOf(f: FieldDef): CellFormat | undefined {
 }
 
 /** What an item box is offered, row by row. */
-const ITEM_SAMPLES = ['Rice, 50 kg bag', 'Vegetable oil, 5 litres', 'Sugar, 1 bag']
+const ITEM_SAMPLES = ['Rice, 50 kg bag', 'Vegetable oil, 5 litres', 'Sugar, 1 bag', 'Tomato paste, 12 tins', 'Spaghetti, 1 carton']
 
 /**
  * What the dock offers to press: the first option, or a made-up answer of the right shape. Never
@@ -184,7 +187,7 @@ function suggestionOf(f: FieldDef, step: number, taken: ReadonlySet<string> = ne
   }
   // An item, product or goods box is a thing to buy, even when the reader called it a long answer. Its
   // quantity, price and notes are other boxes, and keep their own samples below.
-  if (/\b(item|items|product|products|goods)\b/.test(words) && !/\b(quantity|qty|price|amount|total|sub ?total|notes?|comments?|remarks?)\b/.test(words)) {
+  if (/\b(item|items|product|products|goods)\b/.test(words) && !/\b(quantity|qty|price|amount|total|sub ?total|tax|fee|cost|discount|shipping|number of|no of|count|notes?|comments?|remarks?)\b/.test(words)) {
     // "Item 2" is the second row of a table: each row gets a different thing.
     const row = Number(/\b(\d{1,2})\b/.exec(f.label)?.[1])
     return row >= 1 ? ITEM_SAMPLES[(row - 1) % ITEM_SAMPLES.length] : pick(...ITEM_SAMPLES)
@@ -226,6 +229,14 @@ function askWhen(f: FieldDef, askedKeys: ReadonlySet<string>): AskWhen | undefin
   if (!w || w.key === 'customerName' || !askedKeys.has(w.key)) return undefined
   if (w.filled) return { fieldId: w.key, filled: true }
   return w.is ? { fieldId: w.key, is: w.is } : undefined
+}
+
+/** What is said when a visitor answers "Any other item?" with a yes that names nothing. */
+function anotherOf(f: FieldDef): { askEn: string; askPcm: string } | undefined {
+  if (!f.another) return undefined
+  const { head, person } = f.another
+  if (head === 'entry') return { askEn: 'What is it?', askPcm: 'Wetin be am?' }
+  return person ? { askEn: `Who is the ${head}?`, askPcm: `Who be the ${head}?` } : { askEn: `What is the ${head}?`, askPcm: `Wetin be the ${head}?` }
 }
 
 /** A long answer ("What happened, in the customer's words") is asked as a real question; the form
@@ -463,8 +474,11 @@ export function formFirstDefinition(
         })
       }
       const offered = options.suggestions?.[f.key]
-      const suggested = options.noSuggestions ? '' : offered?.en ?? tickOptions[0] ?? suggestionOf(f, i, taken)
-      taken.add(suggested.toLowerCase())
+      const when = askWhen(f, askedKeys)
+      // "Any other item?": the one tap on offer is "No", so a visitor who taps through gets one row, not five.
+      const another = when?.filled ? anotherOf(f) : undefined
+      const suggested = options.noSuggestions ? '' : another ? 'No' : offered?.en ?? tickOptions[0] ?? suggestionOf(f, i, taken)
+      if (!another) taken.add(suggested.toLowerCase())
 
       steps.push({
         id: `${id}-step`,
@@ -475,7 +489,8 @@ export function formFirstDefinition(
         suggestionPidgin: options.noSuggestions ? '' : offered?.pcm ?? suggested,
         simplerEn: f.simpler,
         simplerPidgin: f.pcm?.simpler,
-        ...(askWhen(f, askedKeys) ? { askWhen: askWhen(f, askedKeys) } : {}),
+        ...(when ? { askWhen: when } : {}),
+        ...(another ? { another } : {}),
         fieldIds: tickFieldIds.length ? tickFieldIds : [id],
         primaryFieldId: tickOptions.length ? `${id}:${tickOptions[0]}` : id,
         sensitive: f.spoken === 'omit',

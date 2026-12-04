@@ -41,6 +41,7 @@ interface WireStep {
   simplerEn?: string;
   simplerPidgin?: string;
   askWhen?: AskWhen;
+  another?: { askEn: string; askPcm: string };
   answer?:
     | { kind: 'text' }
     | { kind: 'choice'; multi: boolean; options: { label: string; fieldId: string }[] };
@@ -132,6 +133,9 @@ export function fromHandedForm(wire: unknown): FormDefinition | null {
     const askWhen = askWhenOf(s.askWhen);
     if (askWhen) step.askWhen = askWhen;
     else delete step.askWhen;
+    const another = s.another as Partial<Record<'askEn' | 'askPcm', unknown>> | undefined;
+    if (another && typeof another.askEn === 'string' && typeof another.askPcm === 'string') step.another = { askEn: another.askEn, askPcm: another.askPcm };
+    else delete step.another;
     return step;
   });
   // The introduction is kept only when it is whole: both languages, as words.

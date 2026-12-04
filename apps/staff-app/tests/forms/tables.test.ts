@@ -52,9 +52,16 @@ describe('finding a table from its labels', () => {
     expect(byLabel(made.fields, 'Item 1').question).not.toMatch(/Any other/)
   })
 
-  it('uses the heading word of a row of children, and a plain word when there is none', () => {
+  it('uses the heading word of a row, asks "who" for a person, and a plain word when there is none', () => {
     const children = [f('Child 1: name'), f('Child 2: name'), f('Child 3: name')]
-    expect(byLabel(read(children).form.fields, 'Child 2: name').question).toBe('Any other child? If so, what is it?')
+    const second = byLabel(read(children).form.fields, 'Child 2: name')
+    expect(second.question).toBe('Any other child? If so, who?')
+    expect(second.pcm?.question).toBe('You get any other child? If you get, who be am?')
+    expect(second.another).toEqual({ head: 'child', person: true })
+    const kin = [f('Next of kin 1'), f('Next of kin 2'), f('Next of kin 3')]
+    expect(byLabel(read(kin).form.fields, 'Next of kin 2').question).toBe('Any other next of kin? If so, who?')
+    const things = byLabel(read(rows(3)).form.fields, 'Item 2')
+    expect(things.another).toEqual({ head: 'item', person: false })
     const bare = [f('Name 1'), f('Name 2'), f('Name 3')]
     expect(byLabel(read(bare).form.fields, 'Name 2').question).toBe('Any other entry? If so, what is it?')
   })
@@ -169,6 +176,37 @@ describe('a condition on the form screen', () => {
   })
 })
 
+describe('removing a box that others waited for (more)', () => {
+  it('the boxes that waited for it wait for what it waited for', () => {
+    const { form: made } = read(rows(3))
+    const edited = applyEdit(made, { key: byLabel(made.fields, 'Item 2').key, remove: true })
+    if (!edited.ok) throw new Error(edited.error)
+    const item1 = byLabel(made.fields, 'Item 1').key
+    expect(byLabel(edited.form.fields, 'Item 3').when).toEqual({ key: item1, filled: true })
+    expect(byLabel(edited.form.fields, 'Qty 2').when).toEqual({ key: item1, filled: true })
+  })
+})
+
+describe('matching an "only if" answer to the box it waits for', () => {
+  const box = (...options: string[]) => f('Card type', 'choice', { options, required: true })
+  const after = (controller: RawField, answer: string) => {
+    const r = read([controller, f('Details', 'text', { only_if: { box: 'Card type', answer } })])
+    return byLabel(r.form.fields, 'Details').when
+  }
+
+  it('finds the option whatever its case, plural or trailing words', () => {
+    const key = 'cardType'
+    expect(after(box('Visa', 'MasterCard', 'Others'), 'Others (Specify)')).toEqual({ key, is: 'Others' })
+    expect(after(box('Visa', 'MasterCard', 'Other'), 'others')).toEqual({ key, is: 'Other' })
+    expect(after(box('Visa', 'MasterCard', 'Others'), 'OTHER.')).toEqual({ key, is: 'Others' })
+    expect(after(box('Yes', 'No'), 'yes')).toEqual({ key, is: 'Yes' })
+  })
+
+  it('asks the box always when no option can match, rather than keeping a condition that never holds', () => {
+    expect(after(box('Visa', 'MasterCard'), 'Gold')).toBeUndefined()
+  })
+})
+
 describe('removing a box that others waited for', () => {
   it('asks the boxes that waited for it always, rather than waiting for nothing', () => {
     const { form: made } = read(rows(3))
@@ -177,5 +215,36 @@ describe('removing a box that others waited for', () => {
     if (!edited.ok) throw new Error(edited.error)
     expect(byLabel(edited.form.fields, 'Item 2').when).toBeUndefined()
     expect(byLabel(edited.form.fields, 'Item 3').when).toEqual({ key: byLabel(made.fields, 'Item 2').key, filled: true })
+  })
+})
+
+describe('"Any other item?" on the form screen', () => {
+  it('flags the first box of each later row, offers "No" as its one tap, and a "no" there ends the table', () => {
+    const r = normalise(form([...rows(3), f('Notes', 'longtext')]), 'orders')
+    if (!r.ok) throw new Error(r.problems.join())
+    const screen = formFirstDefinition(r.form)
+    const byId = (id: string) => screen.steps.find((s) => s.id === `${id}-step`)!
+    const first = r.form.fields.find((d) => d.label === 'Item 1')!.key
+    const second = r.form.fields.find((d) => d.label === 'Item 2')!.key
+    expect(byId(first).another).toBeUndefined()
+    expect(byId(second).another).toEqual({ askEn: 'What is the item?', askPcm: 'Wetin be the item?' })
+    expect(byId(second)).toMatchObject({ suggestionEn: 'No', suggestionPidgin: 'No' })
+    // Qty 2 waits for the box before it, but is not itself "Any other item?".
+    const qtyTwo = r.form.fields.find((d) => d.label === 'Qty 2')!.key
+    expect(byId(qtyTwo).another).toBeUndefined()
+    expect(byId(qtyTwo).askWhen).toEqual({ fieldId: second, filled: true })
+
+    const handed = fromHandedForm(JSON.parse(JSON.stringify(screen)))!
+    const say = (state: ChoreographyState, words: string) => {
+      let s = submitCustomerInput(state, handed, words)
+      for (let guard = 0; s.phase === 'performing' && guard < 20; guard++) s = completeCurrentAct(markCurrentActWriting(s, handed), handed)
+      return s
+    }
+    let state = createInitialChoreographyState(handed)
+    for (const said of ['Rice', 'skip', 'skip', 'skip']) state = say(state, said)
+    expect(handed.steps[state.stepIndex].id).toBe(`${second}-step`)
+    // Tapping the one offered answer gives one row, not three.
+    state = say(state, byId(second).suggestionEn)
+    expect(handed.steps[state.stepIndex].id).toMatch(/^notes/)
   })
 })

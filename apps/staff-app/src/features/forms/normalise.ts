@@ -281,6 +281,18 @@ function rawField(v: unknown): RawField | undefined {
   }
 }
 
+/** The option an answer means, loosely: case and punctuation folded, a plural as the singular, and an option
+ *  whose words start the answer ("Others" for "Others (Specify)"). The longest such option wins. */
+function matchOption(options: string[], answer: string): string | undefined {
+  const fold = (s: string) => words(s).split(' ').map((w) => w.replace(/(?<=\w\w)s$/, '')).join(' ')
+  const said = fold(answer)
+  const exact = options.find((o) => fold(o) === said)
+  if (exact) return exact
+  return options
+    .filter((o) => fold(o) && (said.startsWith(`${fold(o)} `) || fold(o).startsWith(`${said} `)))
+    .sort((a, b) => b.length - a.length)[0]
+}
+
 // ── Tables: a grid of rows, asked one row at a time ──
 //
 // A form can print a row several times ("Item 1", "Qty 1", "Price 1", then "Item 2", "Qty 2"...). Asking
@@ -308,13 +320,18 @@ function rowOf(label: string): { pattern: string; n: number; head: string } | un
   const at = parts.indexOf(numbers[0])
   const n = Number(numbers[0])
   if (at === 0 || numbers[0].length > 2 || n < 1) return undefined
-  return { pattern: parts.map((p, i) => (i === at ? '#' : p)).join(' '), n, head: parts[at - 1] }
+  const kin = parts.slice(Math.max(0, at - 3), at).join(' ') === 'next of kin'
+  return { pattern: parts.map((p, i) => (i === at ? '#' : p)).join(' '), n, head: kin ? 'next of kin' : parts[at - 1] }
 }
 
+/** Rows that are people: the next one is asked as "who", not "what". */
+const PEOPLE = new Set(['child', 'children', 'person', 'beneficiary', 'member', 'guest', 'dependant', 'dependent', 'nominee', 'next of kin'])
+
 /** The word that names a row ("item", "child"), for the question that asks for the next one. */
-function rowHead(label: string): string {
+function rowHead(label: string): { head: string; person: boolean } {
   const head = rowOf(label)?.head ?? ''
-  return /^[a-z]{3,}$/.test(head) && !NOT_A_HEAD.has(head) && sayable(`Any other ${head}?`) ? head : 'entry'
+  const ok = (/^[a-z]{3,}$/.test(head) || head === 'next of kin') && !NOT_A_HEAD.has(head) && sayable(`Any other ${head}?`)
+  return ok ? { head, person: PEOPLE.has(head) } : { head: 'entry', person: false }
 }
 
 /**
@@ -324,13 +341,15 @@ function rowHead(label: string): string {
  * the rows past the fifth left for staff, and the rows kept, to be asked one at a time later.
  */
 function findTables(section: RawField[], left: LeftOut[]): { fields: RawField[]; tables: RawField[][][] } {
+  const rowInfo = new Map(section.map((f) => [f, rowOf(f.label)]))
+  const rowIn = (f: RawField) => rowInfo.get(f)!
   const candidate = (f: RawField) =>
     f.who_fills === 'customer' &&
     f.sensitive === 'none' &&
     !['signature', 'photo', 'stamp', 'address', 'phone', 'email', 'account'].includes(f.kind) &&
     !NOT_A_ROW.test(words(f.label)) &&
     !SECRET.test(f.label) &&
-    !!rowOf(f.label)
+    !!rowIn(f)
   const out: RawField[] = []
   const tables: RawField[][][] = []
   for (let i = 0; i < section.length; ) {
@@ -344,7 +363,7 @@ function findTables(section: RawField[], left: LeftOut[]): { fields: RawField[];
     i = end
     const names = new Map<string, number[]>()
     for (const f of run) {
-      const { pattern, n } = rowOf(f.label)!
+      const { pattern, n } = rowIn(f)!
       names.set(pattern, [...(names.get(pattern) ?? []), n])
     }
     const whole = [...names.values()].every((ns) => ns.length >= MIN_ROWS && [...ns].sort((a, b) => a - b).every((n, k) => n === k + 1))
@@ -352,8 +371,8 @@ function findTables(section: RawField[], left: LeftOut[]): { fields: RawField[];
       out.push(...run)
       continue
     }
-    const count = Math.max(...run.map((f) => rowOf(f.label)!.n))
-    const rows = Array.from({ length: count }, (_, k) => run.filter((f) => rowOf(f.label)!.n === k + 1))
+    const count = Math.max(...run.map((f) => rowIn(f)!.n))
+    const rows = Array.from({ length: count }, (_, k) => run.filter((f) => rowIn(f)!.n === k + 1))
     for (const f of rows.slice(MAX_ROWS).flat()) left.push({ label: f.label, why: `A table asks at most ${MAX_ROWS} rows: this one was left for the staff member.` })
     const kept = rows.slice(0, MAX_ROWS)
     tables.push(kept)
@@ -397,6 +416,8 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
   const onlyIf: [FieldDef, { box: string; answer: string }][] = []
   // The detail each box of the reading became, to find a table's boxes again.
   const defOf = new Map<RawField, FieldDef>()
+  // The printed options of each detail that is answered by ticking, to match an "only if" answer to one.
+  const optionsOf = new Map<FieldDef, string[]>()
   let nameParts = 0
   // The printed label of the box the customer's name goes in ("Account Name"), to know it again.
   let namePrinted = ''
@@ -523,6 +544,7 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
       }
       fields.push(def)
       defOf.set(f, def)
+      if (ticked?.length) optionsOf.set(def, ticked)
       keys.push(key)
       keyByLabel.set(words(f.label), key)
       if (f.printed_text) keyByLabel.set(words(f.printed_text), keyByLabel.get(words(f.printed_text)) ?? key)
@@ -540,8 +562,13 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
   for (const [def, link] of onlyIf) {
     const key = keyByLabel.get(words(link.box))
     const on = key && key !== def.key ? fields.find((d) => d.key === key) : undefined
-    const answer = on?.options?.find((o) => words(o) === words(link.answer)) ?? (on && link.answer)
-    if (on && answer && fields.indexOf(on) < fields.indexOf(def)) def.when = { key: on.key, is: answer }
+    if (!on || fields.indexOf(on) > fields.indexOf(def)) continue
+    // The answer is the option as the reading words it: "Others (Specify)" is the option "Others". A detail with
+    // no printed options is matched on the words said; one with options and no match is always asked, since an
+    // answer that can never be matched would never ask it.
+    const options = optionsOf.get(on) ?? on.options ?? []
+    const answer = options.length ? matchOption(options, link.answer) : link.answer
+    if (answer) def.when = { key: on.key, is: answer }
   }
 
   // Two questions asked in the same words ("What is the date?" for each signatory): each says which.
@@ -567,10 +594,11 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
       // A row that holds a required box, or a box already tied to an answer, is always asked; so is a row
       // whose first box is not something written ("Any other item?" would not fit it).
       if (!before || !first || row.some((c) => c.def.required || c.def.when) || !WRITTEN_KINDS.has(first.raw.kind)) continue
-      const head = rowHead(first.raw.label)
-      first.def.question = `Any other ${head}? If so, what is it?`
+      const { head, person } = rowHead(first.raw.label)
+      first.def.question = `Any other ${head}? If so, ${person ? 'who' : 'what is it'}?`
       first.def.simpler = `Is there another ${head}? You can say no.`
-      first.def.pcm = { question: `You get any other ${head}? If you get, wetin be am?`, simpler: `Another ${head} dey? You fit talk say no.` }
+      first.def.pcm = { question: `You get any other ${head}? If you get, ${person ? 'who be am' : 'wetin be am'}?`, simpler: `Another ${head} dey? You fit talk say no.` }
+      first.def.another = { head, person }
       delete first.def.askFor
       row.forEach((c, i) => {
         c.def.when = { key: i === 0 ? before.key : first.def.key, filled: true }
@@ -745,8 +773,11 @@ export function applyEdit(form: Workflow, edit: unknown): { ok: true; form: Work
   }
   if (edit.remove === true) {
     if (key === 'customerName') return { ok: false, error: 'Assisa always asks the customer’s name' }
-    // A box that waited for the removed one is asked always, rather than waiting for nothing.
-    const rest = form.fields.filter((f) => f.key !== key).map((f) => (f.when?.key === key ? withoutWhen(f) : f))
+    // A box that waited for the removed one waits for whatever the removed one waited for (or for nothing).
+    const gone = form.fields[at]
+    const rest = form.fields
+      .filter((f) => f.key !== key)
+      .map((f) => (f.when?.key === key ? (gone.when ? { ...f, when: gone.when } : withoutWhen(f)) : f))
     return { ok: true, form: { ...form, fields: rest, sections: form.sections?.map((s) => ({ ...s, keys: s.keys.filter((k) => k !== key) })) } }
   }
   for (const part of ['question', 'simpler'] as const) {

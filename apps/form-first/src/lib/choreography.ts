@@ -204,10 +204,16 @@ export function progressOf(form: FormDefinition, values: FormValues, stepIndex: 
 export function firstUnansweredStepIndex(
   state: ChoreographyState,
   form: FormDefinition,
-  countAsAnswered = -1
+  countAsAnswered = -1,
+  /** Look only at steps asked `when` an earlier answer says so. */
+  onlyConditional = false
 ): number {
   return form.steps.findIndex(
-    (step, i) => i !== countAsAnswered && stepApplies(form, step, state.values) && !isStepAnswered(state, form, step)
+    (step, i) =>
+      i !== countAsAnswered &&
+      (!onlyConditional || Boolean(step.askWhen)) &&
+      stepApplies(form, step, state.values) &&
+      !isStepAnswered(state, form, step)
   );
 }
 
@@ -246,6 +252,19 @@ export function missingRequiredLabels(
 /** Whether a box can be tapped to answer it there: any box, any time, except while Assisa is writing. */
 export function canTapAnyBox(phase: ChoreographyPhase): boolean {
   return phase !== 'performing' && phase !== 'confirmed';
+}
+
+/** The end of a table: "no", "that's all", "e don do", said to "Any other item?". It starts the reply, so
+ *  "No thanks" and "No o" count, but a word that only begins with the letters (a "Notebook") does not. */
+export function isAnotherDecline(input: string): boolean {
+  return /^(no|nah|nope|none|nothing|no more|that['’]?s all|that is all|no thanks|no thank you|e don do|na all|i no get(?: am| any| again)?)\b/i.test(
+    input.trim().replace(/^[\s"']+/, '')
+  );
+}
+
+/** A "yes" to "Any other item?" that does not say what it is: it is asked, never written. */
+export function isAnotherYes(input: string): boolean {
+  return /^(yes|yeah|yep|yup|sure|ok|okay|e get|i get|yes o|there is|na so)[\s.!,o]*$/i.test(input.trim());
 }
 
 /** "Skip", "pass", "I'd rather not say": the customer leaves this box for now. */
@@ -495,7 +514,9 @@ export function toggleTickFieldDirectly(
     phase: state.phase === 'choosing_correction' ? 'readback' : state.phase,
     lastErrorKey: null,
   };
-  return state.phase === 'asking' ? moveOnAfterTick(toggled, form, fieldId) : toggled;
+  if (state.phase === 'asking') return moveOnAfterTick(toggled, form, fieldId);
+  // From the read-back, a tick that makes a question apply asks it before going back.
+  return toggled.phase === 'readback' ? goToFirstUnanswered(toggled, form, -1, false, true) : toggled;
 }
 
 /**
@@ -519,10 +540,13 @@ export function goToFirstUnanswered(
   state: ChoreographyState,
   form: FormDefinition,
   countAsAnswered: number,
-  offer: boolean
+  offer: boolean,
+  /** Only to ask a conditional step that has come to apply; otherwise stay as the state is. */
+  onlyConditional = false
 ): ChoreographyState {
-  const next = firstUnansweredStepIndex(state, form, countAsAnswered);
+  const next = firstUnansweredStepIndex(state, form, countAsAnswered, onlyConditional);
   const step = form.steps[next];
+  if (!step && onlyConditional) return state;
   if (!step) {
     return {
       ...state,
@@ -741,6 +765,19 @@ export function submitCustomerInput(
       );
     }
 
+    // "Any other item?": a no ends the table, and a yes that names nothing is asked again, never written.
+    if (step.another) {
+      if (isAnotherDecline(trimmed)) {
+        return goToFirstUnanswered(
+          { ...state, skippedStepIds: [...state.skippedStepIds, step.id], lastErrorKey: null },
+          form,
+          -1,
+          false
+        );
+      }
+      if (isAnotherYes(trimmed)) return { ...state, lastErrorKey: 'which_one' };
+    }
+
     // A BVN or a NIN is exactly 11 digits, checked here on the device: anything else is asked again.
     const openBox = openBoxOfStep(state, form, step);
     const isOptional = step.fieldIds.every((id) => getFieldById(form, id)?.required === false);
@@ -858,7 +895,7 @@ export function completeCurrentAct(state: ChoreographyState, form: FormDefinitio
   if (state.returnTo) {
     const target = state.returnTo;
     if (target.phase === 'readback') {
-      return {
+      const back: ChoreographyState = {
         ...state,
         phase: 'readback',
         pendingActs: [],
@@ -868,6 +905,9 @@ export function completeCurrentAct(state: ChoreographyState, form: FormDefinitio
         correctionFieldId: null,
         returnTo: null,
       };
+      // A correction can make a question apply that was never asked (MasterCard changed to Others, an
+      // "Any other item?" now answered): ask it first, then the read-back comes back by itself.
+      return goToFirstUnanswered(back, form, -1, false, true);
     }
 
     // A box answered out of order (a tap on another box, then its answer): do not snap back
@@ -1002,6 +1042,7 @@ export function getAssisaCaption(
 function askedAgain(state: ChoreographyState, language: Language, question: string, step?: FormStep): string {
   const isPidgin = language === 'pcm';
   // A guess that was wrong: nothing was written, so the question is simply asked again.
+  if (state.lastErrorKey === 'which_one' && step?.another) return isPidgin ? step.another.askPcm : step.another.askEn;
   if (state.lastErrorKey === 'guess_rejected') return `${isPidgin ? 'No wahala.' : 'No problem.'} ${question}`;
   if (state.lastErrorKey !== 'not_understood') return question;
   const simpler = isPidgin ? step?.simplerPidgin ?? step?.simplerEn : step?.simplerEn;

@@ -43,6 +43,9 @@ export type FieldDef = {
    *  `filled`: the earlier detail must have been answered (the next row of a table is asked only
    *  when the row before it was filled in). */
   when?: { key: string; is?: string; filled?: true }
+  /** The first box of a later row of a table ("Any other item?"): the word that names a row, and whether it
+   *  is a person ("child"). A no to it ends the table. */
+  another?: { head: string; person: boolean }
   /** Where it is written on the real form (an uploaded form kept as page images). */
   place?: Place
   /** An uploaded form's question in Nigerian Pidgin, for a conversation in Pidgin (written after the

@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   completeCurrentAct,
+  getAssisaCaption,
   confirmReadback,
   createInitialChoreographyState,
   markCurrentActWriting,
@@ -14,7 +15,7 @@ import {
   toggleTickFieldDirectly,
   withoutStaleAnswers,
 } from '../choreography';
-import { confirmedForm } from '../understanding';
+import { applyResolved, confirmedForm, resolveAnswer } from '../understanding';
 import { fromHandedForm } from '../handedForm';
 import type { ChoreographyState } from '../../types/form';
 
@@ -87,11 +88,24 @@ describe('a step asked only for one answer of an earlier tick question', () => {
     expect(state.values.othersSpecify).toBe('Union card');
   });
 
-  it('is not sent on to staff when it does not apply', () => {
-    const state = { ...say(start(), 'Visa'), values: { 'card:Visa': true, othersSpecify: 'old', phone: '0803' } };
+  it('sends what the customer saw and confirmed: a box left on the page is sent', () => {
+    // The customer wrote beside Others out of turn while Visa is ticked, and confirmed the read-back as it was.
+    const state = { ...say(start(), 'Visa'), values: { 'card:Visa': true, othersSpecify: 'Union card', phone: '0803' } };
     const done = confirmReadback({ ...state, phase: 'readback' }, '2026-01-01T00:00:00Z', card);
     expect(done.phase).toBe('confirmed');
-    expect(confirmedForm(done, card)?.values).toEqual({ 'card:Visa': true, phone: '0803' });
+    expect(confirmedForm(done, card)?.values).toEqual({ 'card:Visa': true, othersSpecify: 'Union card', phone: '0803' });
+  });
+
+  it('a correction at the read-back that makes a step apply asks it, then goes back to the read-back', () => {
+    let state = say(say(start(), 'Mastercard'), '0803 412 8891');
+    expect(state.phase).toBe('readback');
+    // Mastercard is changed to Others by tapping its box: Others (specify) now applies and was never asked.
+    state = toggleTickFieldDirectly({ ...state, phase: 'choosing_correction' }, card, 'card:Others');
+    expect(state.phase).toBe('asking');
+    expect(card.steps[state.stepIndex].id).toBe('othersSpecify-step');
+    state = say(state, 'Union card');
+    expect(state.phase).toBe('readback');
+    expect(state.values.othersSpecify).toBe('Union card');
   });
 });
 
@@ -157,5 +171,68 @@ describe('a condition that arrives from the kiosk', () => {
     expect(form.steps[0].askWhen).toBeUndefined();
     expect(form.steps[1].askWhen).toEqual({ fieldId: 'a', filled: true });
     expect(form.steps[2].askWhen).toBeUndefined();
+  });
+});
+
+// "Any other item?": the first box of a later row of a table.
+const another = { askEn: 'What is the item?', askPcm: 'Wetin be the item?' };
+const rows = wire(
+  [text('item', 'Item 1', false, 0), text('itemTwo', 'Item 2', false, 30), text('itemThree', 'Item 3', false, 60), text('notes', 'Notes', false, 90)],
+  [
+    textStep('item'),
+    textStep('itemTwo', { askWhen: { fieldId: 'item', filled: true }, another }),
+    textStep('itemThree', { askWhen: { fieldId: 'itemTwo', filled: true }, another }),
+    textStep('notes'),
+  ],
+);
+
+describe('"Any other item?" read through the understanding path', () => {
+  const never = { understand: () => ({ value: 'Whatever the reader made of it' }), remote: () => Promise.resolve('Whatever the service made of it') };
+  const settle = (state: ChoreographyState) => {
+    let current = state;
+    for (let guard = 0; current.phase === 'performing' && guard < 50; guard++) current = completeCurrentAct(markCurrentActWriting(current, rows), rows);
+    return current;
+  };
+  const answer = async (state: ChoreographyState, words: string) => settle(applyResolved(state, rows, words, await resolveAnswer(state, rows, words, 'en', never)));
+  const atRow2 = async () => answer(createInitialChoreographyState(rows), 'Rice');
+
+  it('any way of saying no ends the table, and is never read or written', async () => {
+    for (const no of ['no', 'No o', 'nah', 'none', 'nothing', 'no more', "that's all", 'That is all', 'No thanks', 'e don do', 'nothing again', 'I no get again', 'na all']) {
+      const state = await atRow2();
+      expect(rows.steps[state.stepIndex].id).toBe('itemTwo-step');
+      const next = await answer(state, no);
+      expect(rows.steps[next.stepIndex].id, no).toBe('notes-step');
+      expect(next.values.itemTwo, no).toBeUndefined();
+    }
+  });
+
+  it('a bare yes asks what it is, in the row’s own word, and never loops on "I didn’t catch that"', async () => {
+    for (const yes of ['yes', 'Yes o', 'e get']) {
+      const state = await answer(await atRow2(), yes);
+      expect(rows.steps[state.stepIndex].id).toBe('itemTwo-step');
+      expect(state.values.itemTwo).toBeUndefined();
+      expect(getAssisaCaption(state, rows, 'en')).toBe('What is the item?');
+      expect(getAssisaCaption(state, rows, 'pcm')).toBe('Wetin be the item?');
+    }
+  });
+
+  it('an answer that names the thing is read as usual, and a word that only begins with "no" is one', async () => {
+    const state = await answer(await atRow2(), 'Notebooks');
+    expect(state.values.itemTwo).toBeDefined();
+    expect(rows.steps[state.stepIndex].id).toBe('itemThree-step');
+  });
+
+  it('the typed path agrees', () => {
+    const { say } = run(rows);
+    const state = say(say(createInitialChoreographyState(rows), 'Rice'), "that's all");
+    expect(rows.steps[state.stepIndex].id).toBe('notes-step');
+  });
+
+  it('a decline that arrives late, for the row it was said to, skips that row', async () => {
+    const state = await atRow2();
+    const resolved = await resolveAnswer(state, rows, 'no', 'en', never);
+    // The screen has moved on (the row was skipped by a tap on Skip) before the held answer is applied.
+    const moved = { ...state, stepIndex: 3 };
+    expect(applyResolved(moved, rows, 'no', resolved).skippedStepIds).toContain('itemTwo-step');
   });
 });
