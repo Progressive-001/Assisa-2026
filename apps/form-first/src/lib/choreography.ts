@@ -255,9 +255,10 @@ export function canTapAnyBox(phase: ChoreographyPhase): boolean {
 }
 
 /** The end of a table: "no", "that's all", "e don do", said to "Any other item?". It starts the reply, so
- *  "No thanks" and "No o" count, but a word that only begins with the letters (a "Notebook") does not. */
+ *  "No thanks" and "No o" count, but a word that only begins with the letters (a "Notebook") does not,
+ *  and neither does a number ("No. 5 shoes"). */
 export function isAnotherDecline(input: string): boolean {
-  return /^(no|nah|nope|none|nothing|no more|that['’]?s all|that is all|no thanks|no thank you|e don do|na all|i no get(?: am| any| again)?)\b/i.test(
+  return /^(no|nah|nope|none|nothing|no more|that['’]?s all|that is all|no thanks|no thank you|e don do|na all|i no get(?: am| any| again)?)\b(?![.\s]*\d)/i.test(
     input.trim().replace(/^[\s"']+/, '')
   );
 }

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   completeCurrentAct,
   getAssisaCaption,
+  isAnotherDecline,
   confirmReadback,
   createInitialChoreographyState,
   markCurrentActWriting,
@@ -234,5 +235,12 @@ describe('"Any other item?" read through the understanding path', () => {
     // The screen has moved on (the row was skipped by a tap on Skip) before the held answer is applied.
     const moved = { ...state, stepIndex: 3 };
     expect(applyResolved(moved, rows, 'no', resolved).skippedStepIds).toContain('itemTwo-step');
+  });
+});
+
+describe('what ends a table', () => {
+  it('takes a no as the end, but not an item that starts with "No."', () => {
+    for (const no of ['no', 'No, that is all', "that's all", 'No o', 'e don do']) expect(isAnotherDecline(no)).toBe(true);
+    for (const item of ['No. 5 shoes', 'No 2 pencils', 'Notebooks']) expect(isAnotherDecline(item)).toBe(false);
   });
 });
