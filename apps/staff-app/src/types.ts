@@ -39,8 +39,10 @@ export type FieldDef = {
   /** The same question in simpler words, for when the customer didn't understand it. */
   simpler?: string
   /** Asked only when an earlier detail has a certain answer (the account number for an account
-   *  the customer said they have); otherwise skipped. */
-  when?: { key: string; is: string }
+   *  the customer said they have); otherwise skipped. `is`: the answer must contain these words.
+   *  `filled`: the earlier detail must have been answered (the next row of a table is asked only
+   *  when the row before it was filled in). */
+  when?: { key: string; is?: string; filled?: true }
   /** Where it is written on the real form (an uploaded form kept as page images). */
   place?: Place
   /** An uploaded form's question in Nigerian Pidgin, for a conversation in Pidgin (written after the

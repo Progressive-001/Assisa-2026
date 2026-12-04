@@ -281,6 +281,87 @@ function rawField(v: unknown): RawField | undefined {
   }
 }
 
+// ── Tables: a grid of rows, asked one row at a time ──
+//
+// A form can print a row several times ("Item 1", "Qty 1", "Price 1", then "Item 2", "Qty 2"...). Asking
+// every row would use up the question limit before the rest of the form. So the first row is asked as
+// usual, and each row after it only when the row before it was filled in: its first question is
+// "Any other item? If so, what is it?", and a "no" passes over the rest of the table.
+
+/** Rows asked at most; the rest are left for the staff member. */
+const MAX_ROWS = 5
+/** A table has at least this many rows. Two ("Address line 1", "Address line 2") is not a table. */
+const MIN_ROWS = 3
+/** Details that repeat by number but are not rows of a table. */
+const NOT_A_ROW = /\b(line|address|phone|telephone|mobile|e ?mail|email)\b/
+/** The raw kinds of a box that can be asked as "Any other item?". */
+const WRITTEN_KINDS = new Set<RawField['kind']>(['text', 'longtext', 'name'])
+/** Words before a row number that do not name the row (a "Name 2" row is asked as "Any other entry?"). */
+const NOT_A_HEAD = new Set(['name', 'names', 'number', 'no', 'amount', 'date', 'detail', 'details', 'line', 'qty', 'price', 'total', 'the', 'for', 'and', 'with'])
+
+/** A label's row: "Item 3" is row 3 of the pattern "item #". Only a 1 or 2 digit number that is not first
+ *  (a leading number is the form's question number); a year or an ID is never a row. */
+function rowOf(label: string): { pattern: string; n: number; head: string } | undefined {
+  const parts = words(label).split(' ')
+  const numbers = parts.filter((p) => /^\d+$/.test(p))
+  if (numbers.length !== 1) return undefined
+  const at = parts.indexOf(numbers[0])
+  const n = Number(numbers[0])
+  if (at === 0 || numbers[0].length > 2 || n < 1) return undefined
+  return { pattern: parts.map((p, i) => (i === at ? '#' : p)).join(' '), n, head: parts[at - 1] }
+}
+
+/** The word that names a row ("item", "child"), for the question that asks for the next one. */
+function rowHead(label: string): string {
+  const head = rowOf(label)?.head ?? ''
+  return /^[a-z]{3,}$/.test(head) && !NOT_A_HEAD.has(head) && sayable(`Any other ${head}?`) ? head : 'entry'
+}
+
+/**
+ * The tables in one section, found from the labels alone. A table is a run of boxes, each named by a row
+ * number, where every name that repeats goes 1, 2, 3 ... with no gaps and none twice, at least three rows
+ * (so "Address line 1, 2" is not one). The section comes back with each table's boxes put row by row and
+ * the rows past the fifth left for staff, and the rows kept, to be asked one at a time later.
+ */
+function findTables(section: RawField[], left: LeftOut[]): { fields: RawField[]; tables: RawField[][][] } {
+  const candidate = (f: RawField) =>
+    f.who_fills === 'customer' &&
+    f.sensitive === 'none' &&
+    !['signature', 'photo', 'stamp', 'address', 'phone', 'email', 'account'].includes(f.kind) &&
+    !NOT_A_ROW.test(words(f.label)) &&
+    !SECRET.test(f.label) &&
+    !!rowOf(f.label)
+  const out: RawField[] = []
+  const tables: RawField[][][] = []
+  for (let i = 0; i < section.length; ) {
+    if (!candidate(section[i])) {
+      out.push(section[i++])
+      continue
+    }
+    let end = i
+    while (end < section.length && candidate(section[end])) end++
+    const run = section.slice(i, end)
+    i = end
+    const names = new Map<string, number[]>()
+    for (const f of run) {
+      const { pattern, n } = rowOf(f.label)!
+      names.set(pattern, [...(names.get(pattern) ?? []), n])
+    }
+    const whole = [...names.values()].every((ns) => ns.length >= MIN_ROWS && [...ns].sort((a, b) => a - b).every((n, k) => n === k + 1))
+    if (!whole) {
+      out.push(...run)
+      continue
+    }
+    const count = Math.max(...run.map((f) => rowOf(f.label)!.n))
+    const rows = Array.from({ length: count }, (_, k) => run.filter((f) => rowOf(f.label)!.n === k + 1))
+    for (const f of rows.slice(MAX_ROWS).flat()) left.push({ label: f.label, why: `A table asks at most ${MAX_ROWS} rows: this one was left for the staff member.` })
+    const kept = rows.slice(0, MAX_ROWS)
+    tables.push(kept)
+    out.push(...kept.flat())
+  }
+  return { fields: out, tables }
+}
+
 /**
  * The form Assisa can fill in, from what was read: the questions to ask, the boxes left out (and
  * why), and notes for staff. Not a form (nothing to ask the customer): the problems instead.
@@ -297,16 +378,25 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
   // Every box, read; then each put in its place on the page from what is printed there (layout.ts).
   const read = sectionsIn.map((s) => oneEach((Array.isArray(s.fields) ? s.fields : []).map(rawField).filter((f): f is RawField => !!f)))
   if (pageList.some((p) => p.layout)) anchorAll(read.flat(), pageList.map((p) => ({ layout: p.layout, ratio: p.h / p.w })))
+  // Tables: their boxes put row by row, and the rows past the fifth left for staff, before any limit is counted.
+  const left: LeftOut[] = []
+  const tables: RawField[][][] = []
+  for (const [si, section] of read.entries()) {
+    const found = findTables(section, left)
+    read[si] = found.fields
+    tables.push(...found.tables)
+  }
 
   const fields: FieldDef[] = []
   const sections: { title: string; keys: string[] }[] = []
-  const left: LeftOut[] = []
   const handwritten: string[] = []
   const notes: string[] = []
   const used = new Set<string>()
   // Which key each box became, by its label (for "only if" links between boxes).
   const keyByLabel = new Map<string, string>()
   const onlyIf: [FieldDef, { box: string; answer: string }][] = []
+  // The detail each box of the reading became, to find a table's boxes again.
+  const defOf = new Map<RawField, FieldDef>()
   let nameParts = 0
   // The printed label of the box the customer's name goes in ("Account Name"), to know it again.
   let namePrinted = ''
@@ -432,6 +522,7 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
         if (part) place.parts = [{ part, box: place.box }]
       }
       fields.push(def)
+      defOf.set(f, def)
       keys.push(key)
       keyByLabel.set(words(f.label), key)
       if (f.printed_text) keyByLabel.set(words(f.printed_text), keyByLabel.get(words(f.printed_text)) ?? key)
@@ -464,6 +555,30 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
     }
   }
 
+  // Tables: row 1 is asked as usual. Each row after it is asked only when the row before it was filled in,
+  // by "Any other item?"; a "no" there passes over the rest of that row and of the table.
+  const rowFirst = new Set<FieldDef>()
+  for (const table of tables) {
+    const rows = table.map((row) => row.flatMap((raw) => (defOf.has(raw) ? [{ raw, def: defOf.get(raw)! }] : [])))
+    for (let k = 1; k < rows.length; k++) {
+      const row = rows[k]
+      const before = rows[k - 1][0]?.def
+      const first = row[0]
+      // A row that holds a required box, or a box already tied to an answer, is always asked; so is a row
+      // whose first box is not something written ("Any other item?" would not fit it).
+      if (!before || !first || row.some((c) => c.def.required || c.def.when) || !WRITTEN_KINDS.has(first.raw.kind)) continue
+      const head = rowHead(first.raw.label)
+      first.def.question = `Any other ${head}? If so, what is it?`
+      first.def.simpler = `Is there another ${head}? You can say no.`
+      first.def.pcm = { question: `You get any other ${head}? If you get, wetin be am?`, simpler: `Another ${head} dey? You fit talk say no.` }
+      delete first.def.askFor
+      row.forEach((c, i) => {
+        c.def.when = { key: i === 0 ? before.key : first.def.key, filled: true }
+      })
+      rowFirst.add(first.def)
+    }
+  }
+
   // Every form asks the customer's name first: Assisa addresses them by it.
   if (!used.has('customerName')) {
     fields.unshift({ key: 'customerName', label: 'Full name', kind: 'text', route: 'ai', required: true, critical: false, question: 'May I have your full name, please?', simpler: 'What is your name?' })
@@ -471,13 +586,26 @@ export function normalise(raw: unknown, id: string, pageList: { w: number; h: nu
     else sections.push({ title: 'Details', keys: ['customerName'] })
   }
   // At most MAX_ASKED questions for the customer: a longer form is better filled in with staff.
-  let asked = 0
-  for (const f of [...fields]) {
-    if (f.route === 'staff-only') continue
-    if (++asked <= MAX_ASKED) continue
+  // A box that waits for an answer goes with the one it waited for (a table's later boxes), and a box asked
+  // only for one answer loses that condition: it cannot wait for a question that is no longer asked.
+  const cut = (f: FieldDef) => {
+    if (!fields.includes(f)) return
     fields.splice(fields.indexOf(f), 1)
     for (const s of sections) s.keys = s.keys.filter((k) => k !== f.key)
     left.push({ label: f.label, why: `Assisa asks at most ${MAX_ASKED} questions: this one was left for the staff member.` })
+    for (const d of [...fields]) {
+      if (d.when?.key !== f.key) continue
+      if (d.when.filled) cut(d)
+      else delete d.when
+    }
+  }
+  // A table's later rows count as one question each ("Any other item?"), not as every box in the row.
+  let asked = 0
+  for (const f of [...fields]) {
+    if (f.route === 'staff-only' || !fields.includes(f)) continue
+    if (f.when?.filled && !rowFirst.has(f)) continue
+    if (++asked <= MAX_ASKED) continue
+    cut(f)
   }
 
   const askable = fields.filter((f) => f.route !== 'staff-only' && f.key !== 'customerName')
@@ -569,6 +697,8 @@ export type FormEdit =
   | { identityRequired: boolean }
   | { key: string; place: Place }
 
+const withoutWhen = ({ when: _when, ...rest }: FieldDef): FieldDef => rest
+
 /** Apply one change from staff: the wording of a question, whether it is needed, removing it, the
  *  form's name, or the identity check. Never a detail's kind or privacy. Returns the problem if the
  *  change can't be made. */
@@ -615,7 +745,9 @@ export function applyEdit(form: Workflow, edit: unknown): { ok: true; form: Work
   }
   if (edit.remove === true) {
     if (key === 'customerName') return { ok: false, error: 'Assisa always asks the customer’s name' }
-    return { ok: true, form: { ...form, fields: form.fields.filter((f) => f.key !== key), sections: form.sections?.map((s) => ({ ...s, keys: s.keys.filter((k) => k !== key) })) } }
+    // A box that waited for the removed one is asked always, rather than waiting for nothing.
+    const rest = form.fields.filter((f) => f.key !== key).map((f) => (f.when?.key === key ? withoutWhen(f) : f))
+    return { ok: true, form: { ...form, fields: rest, sections: form.sections?.map((s) => ({ ...s, keys: s.keys.filter((k) => k !== key) })) } }
   }
   for (const part of ['question', 'simpler'] as const) {
     if (!(part in edit)) continue

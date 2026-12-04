@@ -58,7 +58,9 @@ export const reviewOrder = (form: Workflow): string[] =>
 export function notNeeded(def: FieldDef, values: Record<string, FieldValue | undefined>): boolean {
   if (!def.when) return false
   const v = values[def.when.key]
-  if (!v) return false
+  // "Filled": the row before was left empty, or never reached, so this one is not needed.
+  if (def.when.filled) return !v || !!v.skipped || !v.value.trim()
+  if (!v || def.when.is === undefined) return false
   if (v.skipped || !v.value) return true
   const plain = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `
   return !plain(v.value).includes(plain(def.when.is))
