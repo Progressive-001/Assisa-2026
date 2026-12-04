@@ -5,7 +5,7 @@
 // The screen hands over the boxes as they stand (by the box's id), which boxes were corrected, and
 // when the customer said yes. No conversation or transcript is ever in it, and none is made up here.
 
-import { formById } from '../../data/forms.ts'
+import { formById, notNeeded } from '../../data/forms.ts'
 import { addAudit, withValue } from '../request/requestOps.ts'
 import { needsDesk } from '../case/caseRules.ts'
 import { investigatesHere, kioskEnding } from '../case/investigateHere.ts'
@@ -99,7 +99,8 @@ function formatted(def: FieldDef, value: string): string {
  * The request the staff side shows: the blank kiosk request, with each detail the customer
  * confirmed, the corrected ones marked, and the confirmation as the customer made it. It is
  * confirmed in the version it holds, so what happens next is what happens after any confirmed form.
- * Optional details left empty are "not provided", as when a customer declined one.
+ * Optional details left empty are "not provided", as when a customer declined one. A detail that only
+ * applies after another answer, and did not apply, is left empty.
  */
 export function confirmedFromScreen(blank: AssistedRequest, form: Workflow, result: ScreenResult, choice: 'voice-or-text' | 'text-touch' = 'text-touch'): AssistedRequest {
   const answers = answersFor(form, result.values)
@@ -112,6 +113,9 @@ export function confirmedFromScreen(blank: AssistedRequest, form: Workflow, resu
     if (def.route === 'staff-only') continue
     const value = answers[def.key]
     if (value) r = withValue(r, def.key, { value, source: 'customer', ...(corrected.has(def.key) ? { corrected: true } : {}) }, 'Customer')
+    // A box that was not needed (the next row of a table when the row before it was empty, a write-in
+    // for an option that was not ticked) is empty, never "skipped by the customer".
+    else if (notNeeded(def, r.values)) continue
     else if (def.required === false || forStaff.has(def.key)) r = withValue(r, def.key, { value: '', source: 'customer', skipped: true }, 'Customer')
   }
   for (const def of form.fields) {

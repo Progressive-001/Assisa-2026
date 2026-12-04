@@ -89,6 +89,15 @@ export interface ConfirmedForm {
 /** How a customer gave their answers on this screen. */
 export type AnswerHow = 'voice' | 'text' | 'both';
 
+/** When a step is asked: `fieldId` is an earlier detail's id (for a group of tick boxes, the group's id).
+ *  `is`: its answer holds these words (for ticks, the words of a ticked option). `filled`: it has been
+ *  answered at all. A step whose condition is not met is passed over and its boxes stay empty. */
+export interface AskWhen {
+  fieldId: string;
+  is?: string;
+  filled?: boolean;
+}
+
 export interface FormStep {
   id: string;
   section: number;
@@ -104,6 +113,11 @@ export interface FormStep {
   /** The same question in simpler words, asked again when an answer was not understood. */
   simplerEn?: string;
   simplerPidgin?: string;
+  /** Asked only when this holds on the answers so far. Absent: always asked. */
+  askWhen?: AskWhen;
+  /** The first box of a later row of a table ("Any other item?"). A no (or "that's all") skips it and so ends
+   *  the table; a bare yes asks `askEn` / `askPcm` ("What is the item?") instead of being written. */
+  another?: { askEn: string; askPcm: string };
   parseAnswer: (rawInput: string, currentValues: FormValues) => Act[];
 }
 
@@ -196,7 +210,7 @@ export interface ChoreographyState {
   /** A guess waiting for the customer's yes: what Assisa heard, written only if they say yes. */
   check: PendingCheck | null;
   confirmedAt: string | null;
-  lastErrorKey: 'need_plain_yes' | 'required_missing' | 'not_understood' | 'guess_rejected' | null;
+  lastErrorKey: 'need_plain_yes' | 'required_missing' | 'not_understood' | 'guess_rejected' | 'which_one' | null;
 }
 
 export interface PendingCheck {

@@ -1,4 +1,4 @@
-import type { Act, FormDefinition, FormStep } from '../types/form';
+import type { Act, AskWhen, FormDefinition, FormStep } from '../types/form';
 
 /** Must match the kiosk's session-only form-first handover key in staff-app/features/guest/formFirst. */
 export const FORM_FIRST_HANDOFF_PREFIX = 'assisa.form-first.handoff.v1:';
@@ -40,6 +40,8 @@ interface WireStep {
   label?: string;
   simplerEn?: string;
   simplerPidgin?: string;
+  askWhen?: AskWhen;
+  another?: { askEn: string; askPcm: string };
   answer?:
     | { kind: 'text' }
     | { kind: 'choice'; multi: boolean; options: { label: string; fieldId: string }[] };
@@ -106,6 +108,16 @@ function parseFor(step: WireStep): FormStep['parseAnswer'] {
   };
 }
 
+/** A condition as it arrives, kept only when it is whole: an earlier detail, and what its answer must hold
+ *  (or that it was answered at all). Anything else means the step is simply always asked. */
+function askWhenOf(given: unknown): AskWhen | undefined {
+  if (!given || typeof given !== 'object') return undefined;
+  const { fieldId, is, filled } = given as Partial<Record<keyof AskWhen, unknown>>;
+  if (typeof fieldId !== 'string' || !fieldId) return undefined;
+  if (filled === true) return { fieldId, filled: true };
+  return typeof is === 'string' && is.trim() ? { fieldId, is } : undefined;
+}
+
 /**
  * A form handed over by the kiosk, ready for this app's choreography: every step gets its parser
  * back. A form that arrives with nothing to ask or nothing to write in is refused, so the caller can
@@ -116,7 +128,16 @@ export function fromHandedForm(wire: unknown): FormDefinition | null {
   const form = wire as WireForm;
   if (!Array.isArray(form.fields) || !form.fields.length) return null;
   if (!Array.isArray(form.steps) || !form.steps.length) return null;
-  const steps: FormStep[] = form.steps.map((s) => ({ ...s, parseAnswer: parseFor(s) }));
+  const steps: FormStep[] = form.steps.map((s) => {
+    const step: FormStep = { ...s, parseAnswer: parseFor(s) };
+    const askWhen = askWhenOf(s.askWhen);
+    if (askWhen) step.askWhen = askWhen;
+    else delete step.askWhen;
+    const another = s.another as Partial<Record<'askEn' | 'askPcm', unknown>> | undefined;
+    if (another && typeof another.askEn === 'string' && typeof another.askPcm === 'string') step.another = { askEn: another.askEn, askPcm: another.askPcm };
+    else delete step.another;
+    return step;
+  });
   // The introduction is kept only when it is whole: both languages, as words.
   const given = (form as { intro?: unknown }).intro as Partial<Record<'en' | 'pcm', unknown>> | undefined;
   const intro =

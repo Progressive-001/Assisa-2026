@@ -27,6 +27,7 @@ import {
   isSkipIntent,
   markCurrentActWriting,
   openBoxOfStep,
+  progressOf,
   slotOf,
   speechPlan,
 } from '../lib/choreography';
@@ -373,9 +374,10 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     if (state.phase === 'confirmed' || state.phase === 'readback' || state.phase === 'choosing_correction') {
       return 100;
     }
-    const total = Math.max(1, form.steps.length);
-    return (Math.min(state.stepIndex, total) / total) * 100;
-  }, [state.phase, state.stepIndex, form.steps.length]);
+    // Only the steps still to be asked count, and a table counts as its first row.
+    const { done, total } = progressOf(form, state.values, state.stepIndex);
+    return (Math.min(done, Math.max(1, total)) / Math.max(1, total)) * 100;
+  }, [state.phase, state.stepIndex, state.values, form]);
 
   // The latest state, and the answers in flight. An answer that arrives while another is being
   // understood is not dropped: it waits its turn, in the order given, and is tied to the question that

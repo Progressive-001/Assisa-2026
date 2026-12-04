@@ -119,6 +119,84 @@ export function slotOf(state: ChoreographyState, form: FormDefinition): string {
   }
 }
 
+const plainWords = (text: string) => ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+
+/** What an earlier detail was answered with, as words: what was written, or for a group of tick boxes
+ *  the words of the options ticked. Empty when it has not been answered. */
+function answerWords(form: FormDefinition, fieldId: string, values: FormValues): string {
+  const group = form.fields.filter((f) => f.tickGroup === fieldId);
+  if (group.length) {
+    return group
+      .filter((f) => values[f.id] === true)
+      .map((f) => f.tickOptionLabel ?? f.label)
+      .join(' ');
+  }
+  const value = values[fieldId];
+  return typeof value === 'string' ? value : '';
+}
+
+/**
+ * Does this step still apply? A step with no condition always does. One asked `when` an earlier answer
+ * holds certain words ("Others" ticked) or has been answered at all (the next row of a table) does not
+ * until it does: it is passed over, its boxes stay empty, and it is never counted as missing.
+ */
+export function stepApplies(form: FormDefinition, step: FormStep, values: FormValues): boolean {
+  const when = step.askWhen;
+  if (!when) return true;
+  const said = answerWords(form, when.fieldId, values);
+  if (when.filled) return said.trim().length > 0;
+  if (!when.is) return true;
+  return plainWords(said).includes(plainWords(when.is));
+}
+
+/** The boxes of the steps that do not apply on these answers. */
+function inapplicableFieldIds(form: FormDefinition, values: FormValues): Set<string> {
+  const ids = new Set<string>();
+  for (const step of form.steps) {
+    if (stepApplies(form, step, values)) continue;
+    for (const id of step.fieldIds) ids.add(id);
+  }
+  return ids;
+}
+
+/**
+ * The answers after a change, with those of steps that no longer apply taken out: the customer changed
+ * "Others" to "MasterCard", so what they wrote beside "Others" is not kept. Only a step that applied
+ * before the change and does not now is cleared: a box the customer chose to answer out of turn stays.
+ */
+export function withoutStaleAnswers(before: FormValues, after: FormValues, form: FormDefinition): FormValues {
+  let values = after;
+  // A cleared answer can make the next one stale (the rows of a table), so go on until nothing changes.
+  for (let pass = 0; pass < form.steps.length; pass++) {
+    let changed = false;
+    for (const step of form.steps) {
+      if (!step.askWhen || stepApplies(form, step, values) || !stepApplies(form, step, before)) continue;
+      for (const id of step.fieldIds) {
+        if (values[id] === undefined || values[id] === false || values[id] === '') continue;
+        values = { ...values };
+        delete values[id];
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  return values;
+}
+
+/** How far along the form is: the steps to ask, and how many of them are behind. A step that does not
+ *  apply is not counted, and a table counts as its first row (the rows after it are asked only if the
+ *  one before was filled in). */
+export function progressOf(form: FormDefinition, values: FormValues, stepIndex: number): { done: number; total: number } {
+  let done = 0;
+  let total = 0;
+  form.steps.forEach((step, i) => {
+    if (!stepApplies(form, step, values)) return;
+    total++;
+    if (i < stepIndex) done++;
+  });
+  return { done, total };
+}
+
 /**
  * The first step, from the top of the form, that is still unanswered; -1 when nothing is left.
  * `countAsAnswered` is a step that was just answered, whatever its boxes now hold.
@@ -126,9 +204,17 @@ export function slotOf(state: ChoreographyState, form: FormDefinition): string {
 export function firstUnansweredStepIndex(
   state: ChoreographyState,
   form: FormDefinition,
-  countAsAnswered = -1
+  countAsAnswered = -1,
+  /** Look only at steps asked `when` an earlier answer says so. */
+  onlyConditional = false
 ): number {
-  return form.steps.findIndex((step, i) => i !== countAsAnswered && !isStepAnswered(state, form, step));
+  return form.steps.findIndex(
+    (step, i) =>
+      i !== countAsAnswered &&
+      (!onlyConditional || Boolean(step.askWhen)) &&
+      stepApplies(form, step, state.values) &&
+      !isStepAnswered(state, form, step)
+  );
 }
 
 /** The name of the step's detail as the form prints it ("Date of birth"). */
@@ -150,8 +236,9 @@ export function missingRequiredLabels(
 ): string[] {
   const seen = new Set<string>();
   const missing: string[] = [];
+  const notAsked = inapplicableFieldIds(form, values);
   for (const field of form.fields) {
-    if (field.required !== true || forStaff.includes(field.id)) continue;
+    if (field.required !== true || forStaff.includes(field.id) || notAsked.has(field.id)) continue;
     const key = field.tickGroup ?? field.id;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -165,6 +252,20 @@ export function missingRequiredLabels(
 /** Whether a box can be tapped to answer it there: any box, any time, except while Assisa is writing. */
 export function canTapAnyBox(phase: ChoreographyPhase): boolean {
   return phase !== 'performing' && phase !== 'confirmed';
+}
+
+/** The end of a table: "no", "that's all", "e don do", said to "Any other item?". It starts the reply, so
+ *  "No thanks" and "No o" count, but a word that only begins with the letters (a "Notebook") does not,
+ *  and neither does a number ("No. 5 shoes"). */
+export function isAnotherDecline(input: string): boolean {
+  return /^(no|nah|nope|none|nothing|no more|that['’]?s all|that is all|no thanks|no thank you|e don do|na all|i no get(?: am| any| again)?)\b(?![.\s]*\d)/i.test(
+    input.trim().replace(/^[\s"']+/, '')
+  );
+}
+
+/** A "yes" to "Any other item?" that does not say what it is: it is asked, never written. */
+export function isAnotherYes(input: string): boolean {
+  return /^(yes|yeah|yep|yup|sure|ok|okay|e get|i get|yes o|there is|na so)[\s.!,o]*$/i.test(input.trim());
 }
 
 /** "Skip", "pass", "I'd rather not say": the customer leaves this box for now. */
@@ -404,7 +505,7 @@ export function toggleTickFieldDirectly(
 
   const toggled: ChoreographyState = {
     ...state,
-    values: nextValues,
+    values: withoutStaleAnswers(state.values, nextValues, form),
     animatedFieldIds: {
       ...state.animatedFieldIds,
       [fieldId]: (state.animatedFieldIds[fieldId] ?? 0) + 1,
@@ -414,7 +515,9 @@ export function toggleTickFieldDirectly(
     phase: state.phase === 'choosing_correction' ? 'readback' : state.phase,
     lastErrorKey: null,
   };
-  return state.phase === 'asking' ? moveOnAfterTick(toggled, form, fieldId) : toggled;
+  if (state.phase === 'asking') return moveOnAfterTick(toggled, form, fieldId);
+  // From the read-back, a tick that makes a question apply asks it before going back.
+  return toggled.phase === 'readback' ? goToFirstUnanswered(toggled, form, -1, false, true) : toggled;
 }
 
 /**
@@ -438,10 +541,13 @@ export function goToFirstUnanswered(
   state: ChoreographyState,
   form: FormDefinition,
   countAsAnswered: number,
-  offer: boolean
+  offer: boolean,
+  /** Only to ask a conditional step that has come to apply; otherwise stay as the state is. */
+  onlyConditional = false
 ): ChoreographyState {
-  const next = firstUnansweredStepIndex(state, form, countAsAnswered);
+  const next = firstUnansweredStepIndex(state, form, countAsAnswered, onlyConditional);
   const step = form.steps[next];
+  if (!step && onlyConditional) return state;
   if (!step) {
     return {
       ...state,
@@ -660,6 +766,19 @@ export function submitCustomerInput(
       );
     }
 
+    // "Any other item?": a no ends the table, and a yes that names nothing is asked again, never written.
+    if (step.another) {
+      if (isAnotherDecline(trimmed)) {
+        return goToFirstUnanswered(
+          { ...state, skippedStepIds: [...state.skippedStepIds, step.id], lastErrorKey: null },
+          form,
+          -1,
+          false
+        );
+      }
+      if (isAnotherYes(trimmed)) return { ...state, lastErrorKey: 'which_one' };
+    }
+
     // A BVN or a NIN is exactly 11 digits, checked here on the device: anything else is asked again.
     const openBox = openBoxOfStep(state, form, step);
     const isOptional = step.fieldIds.every((id) => getFieldById(form, id)?.required === false);
@@ -739,7 +858,7 @@ export function markCurrentActWriting(state: ChoreographyState, form: FormDefini
   const act = state.pendingActs[state.pendingActIndex];
   if (!act) return state;
 
-  const nextValues = applyActToValues(state.values, act, form);
+  const nextValues = withoutStaleAnswers(state.values, applyActToValues(state.values, act, form), form);
   return {
     ...state,
     writingFieldId: act[0],
@@ -777,7 +896,7 @@ export function completeCurrentAct(state: ChoreographyState, form: FormDefinitio
   if (state.returnTo) {
     const target = state.returnTo;
     if (target.phase === 'readback') {
-      return {
+      const back: ChoreographyState = {
         ...state,
         phase: 'readback',
         pendingActs: [],
@@ -787,6 +906,9 @@ export function completeCurrentAct(state: ChoreographyState, form: FormDefinitio
         correctionFieldId: null,
         returnTo: null,
       };
+      // A correction can make a question apply that was never asked (MasterCard changed to Others, an
+      // "Any other item?" now answered): ask it first, then the read-back comes back by itself.
+      return goToFirstUnanswered(back, form, -1, false, true);
     }
 
     // A box answered out of order (a tap on another box, then its answer): do not snap back
@@ -921,6 +1043,7 @@ export function getAssisaCaption(
 function askedAgain(state: ChoreographyState, language: Language, question: string, step?: FormStep): string {
   const isPidgin = language === 'pcm';
   // A guess that was wrong: nothing was written, so the question is simply asked again.
+  if (state.lastErrorKey === 'which_one' && step?.another) return isPidgin ? step.another.askPcm : step.another.askEn;
   if (state.lastErrorKey === 'guess_rejected') return `${isPidgin ? 'No wahala.' : 'No problem.'} ${question}`;
   if (state.lastErrorKey !== 'not_understood') return question;
   const simpler = isPidgin ? step?.simplerPidgin ?? step?.simplerEn : step?.simplerEn;

@@ -59,6 +59,10 @@ export type ScreenField = {
   placeholderSuggestion?: string
 }
 
+/** When a step is asked: `fieldId` is an earlier detail's key (or its tick group). `is`: its answer holds
+ *  these words (for ticks, a ticked option's words). `filled`: it was answered at all. */
+export type AskWhen = { fieldId: string; is?: string; filled?: true }
+
 export type ScreenStep = {
   id: string
   section: number
@@ -74,6 +78,12 @@ export type ScreenStep = {
   /** The same question in simpler words, asked again when an answer was not understood. */
   simplerEn?: string
   simplerPidgin?: string
+  /** Asked only when this condition holds on the answers so far. Otherwise the screen passes over it
+   *  and its box stays empty. Absent: always asked. */
+  askWhen?: AskWhen
+  /** The first box of a later row of a table ("Any other item?"): a no ends the table, and a bare yes is
+   *  answered with these lines ("What is the item?") instead of being written. */
+  another?: { askEn: string; askPcm: string }
   /** What the answer is written as. The screen turns this into the step's own parser
    *  (`parseAnswer`), which is the one part of a step that cannot travel as JSON. For a choice, each
    *  option's own tick box, so the answer ticks the square the option is printed beside. */
@@ -140,6 +150,9 @@ function cellFormatOf(f: FieldDef): CellFormat | undefined {
   return undefined
 }
 
+/** What an item box is offered, row by row. */
+const ITEM_SAMPLES = ['Rice, 50 kg bag', 'Vegetable oil, 5 litres', 'Sugar, 1 bag', 'Tomato paste, 12 tins', 'Spaghetti, 1 carton']
+
 /**
  * What the dock offers to press: the first option, or a made-up answer of the right shape. Never
  * empty — the dock's only way forward for a visitor who does not want to type is that button, so a
@@ -168,12 +181,18 @@ function suggestionOf(f: FieldDef, step: number, taken: ReadonlySet<string> = ne
     deliveryWords
       ? pick('Please call me before delivery.', 'Please leave it with the security desk.')
       : pick('Please call me if you need more details.', 'Please reach me by phone.')
-  if (f.kind === 'longtext') {
-    // The bank-dispute sentence only suits a box about a complaint.
-    return f.key === 'description' || /complain|dispute|happen|issue|problem|incident/.test(words)
-      ? 'Money left my account yesterday, but I did not make the payment.'
-      : note()
+  // The bank-dispute sentence only suits a long box about a complaint, and that test comes first.
+  if (f.kind === 'longtext' && (f.key === 'description' || /complain|dispute|happen|issue|problem|incident/.test(words))) {
+    return 'Money left my account yesterday, but I did not make the payment.'
   }
+  // An item, product or goods box is a thing to buy, even when the reader called it a long answer. Its
+  // quantity, price and notes are other boxes, and keep their own samples below.
+  if (/\b(item|items|product|products|goods)\b/.test(words) && !/\b(quantity|qty|price|amount|total|sub ?total|tax|fee|cost|discount|shipping|number of|no of|count|notes?|comments?|remarks?)\b/.test(words)) {
+    // "Item 2" is the second row of a table: each row gets a different thing.
+    const row = Number(/\b(\d{1,2})\b/.exec(f.label)?.[1])
+    return row >= 1 ? ITEM_SAMPLES[(row - 1) % ITEM_SAMPLES.length] : pick(...ITEM_SAMPLES)
+  }
+  if (f.kind === 'longtext') return note()
   // A question with no shape of its own: answer it in its own words, never with a "Yes" that would be
   // written into a box meant for a place or a name. An employer is a place of work, not a job.
   if (/employer|company|business|organi[sz]ation|workplace/.test(words)) return pick('Greenfield Pharmacy', 'Lagos Island Clinic')
@@ -190,7 +209,6 @@ function suggestionOf(f: FieldDef, step: number, taken: ReadonlySet<string> = ne
   if (/\b(price|amount|total|sub ?total|tax(?! ?(id|number|no\b))|shipping(?! ?(method|address|code))|discount(?! ?(code|coupon))|fee)\b/.test(words)) return '₦25,000'
   if (/\b(shipping|delivery) method\b/.test(words)) return 'Standard delivery'
   if (/\b(discount|promo|coupon) code\b/.test(words)) return 'SAVE10'
-  if (/\b(item|items|product|products|goods)\b/.test(words)) return 'Rice, 50 kg bag'
   if (/\b(zip|postcode|postal)\b/.test(words)) return '100001'
   if (/\b(order|invoice)\s*(no\b|number|num\b|id\b|#)/.test(words)) return 'ORD-10482'
   if (/\baddress\b/.test(words)) return other ? pick('7 Adeola Odeku St, Victoria Island, Lagos') : pick('18 Bode Thomas St, Surulere, Lagos', '24 Allen Ave, Ikeja, Lagos')
@@ -202,6 +220,23 @@ function suggestionOf(f: FieldDef, step: number, taken: ReadonlySet<string> = ne
   if (/\b(pin|password)\b/.test(words)) return '••••'
   // Never a placeholder ("Answer 12"): a believable place, which suits the boxes left (a branch, a town).
   return pick('Ikeja, Lagos', 'Yaba, Lagos', 'Lekki, Lagos', 'Abuja')
+}
+
+/** When a detail is asked, from the form's `when`: only a detail the screen asks can be waited for (the
+ *  customer's name, or a box left to staff, is not on the screen, so the question is simply asked). */
+function askWhen(f: FieldDef, askedKeys: ReadonlySet<string>): AskWhen | undefined {
+  const w = f.when
+  if (!w || w.key === 'customerName' || !askedKeys.has(w.key)) return undefined
+  if (w.filled) return { fieldId: w.key, filled: true }
+  return w.is ? { fieldId: w.key, is: w.is } : undefined
+}
+
+/** What is said when a visitor answers "Any other item?" with a yes that names nothing. */
+function anotherOf(f: FieldDef): { askEn: string; askPcm: string } | undefined {
+  if (!f.another) return undefined
+  const { head, person } = f.another
+  if (head === 'entry') return { askEn: 'What is it?', askPcm: 'Wetin be am?' }
+  return person ? { askEn: `Who is the ${head}?`, askPcm: `Who be the ${head}?` } : { askEn: `What is the ${head}?`, askPcm: `Wetin be the ${head}?` }
 }
 
 /** A long answer ("What happened, in the customer's words") is asked as a real question; the form
@@ -300,6 +335,7 @@ export function formFirstDefinition(
   const pageH = Math.round(pageSize?.h ?? A4_HEIGHT)
   // What the customer is asked, in the kiosk's order.
   const asked = form.fields.filter((f) => f.route !== 'staff-only' && (options.includeCustomerName || f.key !== 'customerName'))
+  const askedKeys = new Set(asked.map((f) => f.key))
   // The form's own pages. A form with none (a Word upload, nothing drawn) and no box anywhere has no page
   // of its own: its extra pages are the only pages. With a box but no page, one blank page holds it.
   const ownCount = pages.length || form.pages?.length || (asked.some((f) => f.place) ? 1 : 0)
@@ -438,8 +474,11 @@ export function formFirstDefinition(
         })
       }
       const offered = options.suggestions?.[f.key]
-      const suggested = options.noSuggestions ? '' : offered?.en ?? tickOptions[0] ?? suggestionOf(f, i, taken)
-      taken.add(suggested.toLowerCase())
+      const when = askWhen(f, askedKeys)
+      // "Any other item?": the one tap on offer is "No", so a visitor who taps through gets one row, not five.
+      const another = when?.filled ? anotherOf(f) : undefined
+      const suggested = options.noSuggestions ? '' : another ? 'No' : offered?.en ?? tickOptions[0] ?? suggestionOf(f, i, taken)
+      if (!another) taken.add(suggested.toLowerCase())
 
       steps.push({
         id: `${id}-step`,
@@ -450,6 +489,8 @@ export function formFirstDefinition(
         suggestionPidgin: options.noSuggestions ? '' : offered?.pcm ?? suggested,
         simplerEn: f.simpler,
         simplerPidgin: f.pcm?.simpler,
+        ...(when ? { askWhen: when } : {}),
+        ...(another ? { another } : {}),
         fieldIds: tickFieldIds.length ? tickFieldIds : [id],
         primaryFieldId: tickOptions.length ? `${id}:${tickOptions[0]}` : id,
         sensitive: f.spoken === 'omit',
@@ -491,6 +532,7 @@ export function formFirstDefinition(
     steps,
     drawings,
     // Counted from the questions the customer will really be asked (steps), never staff-only boxes.
-    intro: formIntro({ id: form.id, title: form.name, institution: form.institution, summary: form.summary }, steps.length),
+    // A table counts as its first row: the rows after it are only asked when the one before was filled in.
+    intro: formIntro({ id: form.id, title: form.name, institution: form.institution, summary: form.summary }, steps.filter((st) => !st.askWhen?.filled).length),
   } as ScreenForm
 }

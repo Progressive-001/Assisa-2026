@@ -22,6 +22,8 @@ import {
   isCheckNo,
   isCheckYes,
   isFieldFilled,
+  isAnotherDecline,
+  isAnotherYes,
   isOfferYes,
   isPlainNo,
   isPlainYes,
@@ -86,6 +88,8 @@ export function answerTarget(state: ChoreographyState, form: FormDefinition, raw
     if (state.resumeOffer && isOfferYes(text)) return null;
     const optional = step.fieldIds.every((id) => getFieldById(form, id)?.required === false);
     if (optional && isPlainNo(text)) return null;
+    // "Any other item?": a no, or a yes with nothing named, is for the screen's own rules, never read or sent on.
+    if (step.another && (isAnotherDecline(text) || isAnotherYes(text))) return null;
     return { field, step, correcting: false, offered: state.phase === 'asking' && state.resumeOffer };
   }
 
@@ -341,7 +345,7 @@ function applyElsewhere(
     const step = form.steps.find((s) => s.id === asked);
     if (!step || prev.skippedStepIds.includes(step.id)) return prev;
     const optional = step.fieldIds.every((id) => getFieldById(form, id)?.required === false);
-    const skips = isSkipIntent(raw) || (optional && isPlainNo(raw));
+    const skips = isSkipIntent(raw) || (optional && isPlainNo(raw)) || (!!step.another && isAnotherDecline(raw));
     return skips ? { ...prev, skippedStepIds: [...prev.skippedStepIds, step.id] } : prev;
   }
   if (resolved.kind !== 'read' || !resolved.reading || resolved.reading.unsure) return prev;
@@ -370,6 +374,8 @@ export function confirmedForm(
 ): ConfirmedForm | null {
   if (state.phase !== 'confirmed') return null;
   const values: ConfirmedForm['values'] = {};
+  // What the customer saw on the read-back and confirmed is what is sent. A box that stopped applying was
+  // already cleared when the answer it waited for changed.
   for (const field of form.fields) {
     if (!isFieldFilled(field, state.values)) continue;
     values[field.id] = field.type === 'tick' ? true : String(state.values[field.id]);

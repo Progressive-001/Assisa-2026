@@ -464,6 +464,21 @@ describe('the answer offered fits the box', () => {
     expect(offer('Item description')).toBe('Rice, 50 kg bag')
   })
 
+  it('offers an item for an item box the reader called a long answer, and a different one for each row', () => {
+    expect(offer('Item', { kind: 'longtext' })).toBe('Rice, 50 kg bag')
+    expect(offer('Goods', { kind: 'longtext' })).toBe('Rice, 50 kg bag')
+    expect(offer('Item 1')).toBe('Rice, 50 kg bag')
+    expect(offer('Item 2')).toBe('Vegetable oil, 5 litres')
+    expect(offer('Item 3', { kind: 'longtext' })).toBe('Sugar, 1 bag')
+    // Five rows, five different things.
+    expect(new Set([1, 2, 3, 4, 5].map((n) => offer(`Item ${n}`))).size).toBe(5)
+    // A tax, a price or a count of items is never an item.
+    expect(offer('Item 1 tax')).toBe('₦25,000')
+    expect(offer('Number of items')).toBe('2')
+    // A complaint's words still come first for a long box.
+    expect(offer('Item in dispute', { kind: 'longtext' })).toBe(dispute)
+  })
+
   it('does not offer money for a shipping method, a shipping address or a discount code', () => {
     for (const label of ['Shipping method', 'Shipping address', 'Discount code']) expect(offer(label)).not.toBe('₦25,000')
     expect(offer('Shipping method')).not.toBe('••••')
