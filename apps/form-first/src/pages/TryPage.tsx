@@ -34,7 +34,8 @@ import {
 import { REVEAL_S, boxName, isGovIdBox, isTypedOnlyBox, maskedDigits, typeItCaption } from '../lib/privateBox';
 import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/handedForm';
 import { screenAnswer } from '../lib/secrets';
-import { speakAsAssisa, stopSpeaking } from '../lib/speech';
+import { numberBoxes, numbersOn, type SpokenNumber } from '../lib/numbersVoice';
+import { playSound, speakAsAssisa, speakReadback, stopSpeaking } from '../lib/speech';
 import { answerProgress, handsFreeLine, typeThisOneLine, useHandsFree } from '../lib/useHandsFree';
 import { fellBackToCloud } from '../lib/autoListening';
 import { useAutoListening } from '../lib/useAutoListening';
@@ -48,7 +49,7 @@ import { usePrefersReducedMotion, useViewportSize } from './tryPage/useViewport'
 
 export type { TryPageProps };
 
-export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, listen = 'cloud', handsFree = false, onActivity }: TryPageProps = {}) {
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, listen = 'cloud', handsFree = false, numbersVoice, onActivity }: TryPageProps = {}) {
   const requestedFormId = useMemo(
     () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
     [selectedFormId]
@@ -87,6 +88,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const [inputValue, setInputValue] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  // She is saying a number back: nothing is recorded meanwhile, so her own digits never reach a listening service.
+  const [sayingNumber, setSayingNumber] = useState(false);
   const [isUnderstanding, setIsUnderstanding] = useState(false);
   // Speech was heard and its answer is not in yet (the recording is being turned into words, then understood).
   const [heardSpeech, setHeardSpeech] = useState(false);
@@ -309,10 +312,53 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   // on this screen (an upload), it does not apply to that form's boxes.
   const reader = understand && form.id === requestedFormId ? understand : undefined;
 
+  // The latest state, and the answers in flight. An answer that arrives while another is being
+  // understood is not dropped: it waits its turn, in the order given, and is tied to the question that
+  // was on the screen when it came.
+  const stateRef = useRef(state);
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  // Her recordings for numbers are fetched when a form that has such a box opens, before any number is given.
+  const saysNumbers = !silent && Boolean(numbersVoice) && numberBoxes(form).length > 0;
+  useEffect(() => {
+    if (saysNumbers && voiceOn) numbersVoice?.prepare(language);
+  }, [saysNumbers, voiceOn, numbersVoice, language]);
+  // The numbers already on the form, so that each is said back once, when it is written or changed.
+  const numbersSeen = useRef<{ form: FormDefinition; numbers: Map<string, SpokenNumber> } | null>(null);
+
   // Speak each open form question (and correction prompt) once, as the kiosk does. Do not read the
   // temporary built-in form while a selected form is still being handed over from the kiosk.
   useEffect(() => {
     const isQuestionPhase = state.phase === 'asking' || state.phase === 'correcting';
+    // A number just written is said back first, then the next question.
+    let numberSound: Float32Array | null = null;
+    if (numbersVoice && (isQuestionPhase || state.phase === 'readback')) {
+      const now = numbersOn(form, stateRef.current.values);
+      const seen = numbersSeen.current?.form === form ? numbersSeen.current.numbers : new Map<string, SpokenNumber>();
+      const fresh = [...now].filter(([id, n]) => seen.get(id)?.value !== n.value).map(([, n]) => n);
+      numbersSeen.current = { form, numbers: now };
+      if (fresh.length && !silent && voiceOn && handedFormSettled && !uploadError) numberSound = numbersVoice.sound(fresh, language);
+    }
+    const sayNumber = (next: () => void) => {
+      if (!numberSound) return next();
+      setSayingNumber(true);
+      setIsSpeaking(true);
+      playSound(numberSound, () => {
+        setSayingNumber(false);
+        next();
+      });
+    };
+    // The last box was a number: it is said back over the read-back, which asks nothing aloud.
+    if (numberSound && !isQuestionPhase) {
+      sayNumber(() => setIsSpeaking(false));
+      return () => {
+        stopSpeaking();
+        setSayingNumber(false);
+        setIsSpeaking(false);
+      };
+    }
     // Turned off: nothing is said, no voice service is asked and the browser's voice is not used.
     if (silent || !voiceOn || !handedFormSettled || !isQuestionPhase || uploadError || !spokenQuestion.trim()) return;
     // The customer reached for the mic during the introduction: the first question is on the screen, not said.
@@ -330,7 +376,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     const startedAt = Date.now();
     setVoiceError(null);
     setIsSpeaking(true);
-    speakAsAssisa(
+    const ask = () => speakAsAssisa(
       spokenQuestion,
       () => {
         if (!live) return;
@@ -353,13 +399,15 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       },
       onDeviceRef.current
     );
+    sayNumber(ask);
 
     return () => {
       live = false;
       stopSpeaking();
+      setSayingNumber(false);
       setIsSpeaking(false);
     };
-  }, [silent, voiceOn, handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, speakInCloud, uploadError, language, introActive, introReadMs, quietLine]);
+  }, [silent, voiceOn, handedFormSettled, state.phase, state.stepIndex, state.correctionFieldId, form, spokenQuestion, speakInCloud, uploadError, language, introActive, introReadMs, quietLine, numbersVoice]);
 
   // The introduction is only read (her voice is off, or it could not be said): it stays long enough to read, then the
   // first question comes. Never a dead end.
@@ -379,13 +427,6 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     return (Math.min(done, Math.max(1, total)) / Math.max(1, total)) * 100;
   }, [state.phase, state.stepIndex, state.values, form]);
 
-  // The latest state, and the answers in flight. An answer that arrives while another is being
-  // understood is not dropped: it waits its turn, in the order given, and is tied to the question that
-  // was on the screen when it came.
-  const stateRef = useRef(state);
-  useLayoutEffect(() => {
-    stateRef.current = state;
-  }, [state]);
   // Someone is at the screen (see `onActivity`). Held in a ref: the kiosk's function may change on every render.
   const activityRef = useRef(onActivity);
   useLayoutEffect(() => {
@@ -629,7 +670,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     listen: autoListen ? listenAtEnd : listenNow,
     onDeviceFailed: autoListen ? fellBackToCloud : undefined,
     // One recorder at a time: never while a tap-to-talk recording is open (it would be a second one).
-    eligible: questionOpen && !introActive && handedFormSettled && !handoffError && !uploadError && !isUnderstanding && !typedOnly && !isListening,
+    eligible: questionOpen && !introActive && handedFormSettled && !handoffError && !uploadError && !isUnderstanding && !typedOnly && !isListening && !(isSpeaking && sayingNumber),
     questionKey: `${form.id}|${slotOf(state, form)}`,
     // An answer was accepted when the form moved on or a box was written or changed; until then,
     // listens that were not answers are counted.
@@ -638,7 +679,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     // box to correct, and the ending have no question: no microphone is held.
     open: !introActive && (questionOpen || state.phase === 'performing'),
     typedOnly,
-    speaking: isSpeaking,
+    speaking: isSpeaking && !sayingNumber,
     typing: typed.length > 0,
     expect: expectOf(listenField, listenStep),
     line: spokenQuestion,
@@ -798,7 +839,22 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
           : getQuestionSpeechText(state, form, language);
 
     setVoiceError(null);
+    setSayingNumber(false);
     setIsSpeaking(true);
+    // Her recorded voice says the customer's own numbers; the device's voice says the rest, as it always did.
+    if (state.phase === 'readback' || state.phase === 'confirmed') {
+      const numbers = numbersOn(form, state.values);
+      const sound = numbers.size ? numbersVoice?.sound([...numbers.values()], language) : null;
+      if (sound) {
+        speakReadback(
+          buildPrivacySafeReadbackText(form, state.values, language, new Set(numbers.keys())),
+          sound,
+          () => setIsSpeaking(false),
+          onDeviceRef.current
+        );
+        return;
+      }
+    }
     // A read-back contains customer answers, so keep that strictly on the device. Questions use
     // the shared OpenAI voice service, and failures are shown rather than switching voices silently.
     // The introduction stays on the device in Bank Privacy Mode, as it does when said by itself.
@@ -821,7 +877,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       // The read-back holds the customer's answers: in Bank Privacy Mode only a voice on this device says it.
       onDeviceRef.current
     );
-  }, [isSpeaking, state, form, language, introActive, introText, speech.cloud, speech.text, voiceOn, onVoiceOnChange, silent, handedFormSettled, uploadError, privacyMode]);
+  }, [isSpeaking, state, form, language, introActive, introText, speech.cloud, speech.text, voiceOn, onVoiceOnChange, silent, handedFormSettled, uploadError, privacyMode, numbersVoice]);
 
   // Turn Assisa's voice off or on. Off, what she was saying stops at once; she goes on listening.
   const handleToggleVoice = useCallback(() => {

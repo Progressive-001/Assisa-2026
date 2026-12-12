@@ -4,6 +4,7 @@ import { formFirstChoice } from '../../features/guest/formFirst'
 import { closingFor, formFirstFacts, noticeChoiceOf, type ScreenResult } from '../../features/guest/formFirstEnd'
 import { checkFormFirstAnswer } from '../../features/guest/formFirstGuard'
 import '../../features/guest/formFirstListening'
+import { numbersVoice } from '../../features/guest/formFirstNumbers'
 import { understandFor } from '../../features/guest/formFirstUnderstand'
 import { formFilled, workflowFor } from '../../features/guest/formFirstWorkflow'
 import { exitUrl } from '../../features/guest/site'
@@ -158,6 +159,7 @@ export default function KioskDemo() {
             canFillAnother={demosLeft(spentDemos()) > 0}
             voiceOn={sound}
             onVoiceOnChange={(on) => setVoiceSettings({ sound: on })}
+            numbersVoice={numbersVoice}
             privacyMode={bankPrivacyMode()}
             listen={listen}
             handsFree

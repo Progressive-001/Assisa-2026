@@ -1135,12 +1135,15 @@ export function getCurrentSuggestion(
 export function buildPrivacySafeReadbackText(
   form: FormDefinition,
   values: FormValues,
-  language: Language
+  language: Language,
+  /** Boxes said in her recorded voice instead: left out here, so nothing is said twice. */
+  saidElsewhere: ReadonlySet<string> = new Set()
 ): string {
   const isPidgin = language === 'pcm';
   const parts: string[] = [];
 
   for (const field of form.fields) {
+    if (saidElsewhere.has(field.id)) continue;
     const val = values[field.id];
     if (val === undefined || val === '' || val === false) continue;
 
@@ -1175,6 +1178,7 @@ export function buildPrivacySafeReadbackText(
   }
 
   if (parts.length === 0) {
+    if (saidElsewhere.size) return '';
     return isPidgin
       ? 'Di form still empty. Just talk or tap to start.'
       : 'The form is ready. Just talk or tap an answer to begin.';

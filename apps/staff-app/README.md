@@ -742,7 +742,7 @@ files. The voice service is never asked for them.
   the first time. Lines already recorded are skipped, so running it again costs nothing.
   `npm run voice:record -- --list` only lists the lines. `-- --phrases` also records her frequent
   conversational lines (about 60), `-- --all` every fixed line in `docs/voice/phrases.csv`,
-  `-- --pieces` her 270 pieces for "Read it to me" (below). Then commit `public/voice`.
+  `-- --pieces` her 278 pieces for "Read it to me" (below). Then commit `public/voice`.
 - **When the voice changes** (`VOICE_VERSION` in `clipId.ts`), recordings made for the older voice are
   ignored until the command is run again, so an old voice is never played beside a new one.
 - **Now (26 Nov 2026):** the voice's direction changed (`assisa-voice-v6`: listening sounds,

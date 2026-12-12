@@ -17,6 +17,8 @@ let speechId = 0;
 // Whether the browser's own voice was ever asked to speak. When Assisa's voice is turned off it never
 // is, and then the browser's speech service is not touched at all, not even to cancel.
 let browserVoiceUsed = false;
+// Goes up each time she is stopped or starts something new: a part that was to follow is then dropped.
+let stops = 0;
 
 /** The browser's voices that speak on this device. A voice with `localService` false (Chrome's "Google UK English
  *  Female" is one) sends the text to be spoken to a server, so in Bank Privacy Mode it is never used. */
@@ -41,6 +43,7 @@ function pickConsistentVoice(localOnly = false): SpeechSynthesisVoice | null {
 }
 
 export function stopSpeaking(): void {
+  stops++;
   const active = activeSpeech;
   activeSpeech = null;
   active?.controller.abort();
@@ -81,6 +84,62 @@ function speakInBrowser(text: string, onEnd?: () => void, localOnly = false): bo
     onEnd?.();
     return false;
   }
+}
+
+/** Play her voice (24 kHz, mono) as the active speech. It throws if this device will not play it. */
+async function play(active: ActiveSpeech, samples: Float32Array<ArrayBuffer>): Promise<void> {
+  const context = new AudioContext({ sampleRate: 24_000 });
+  active.context = context;
+  await context.resume();
+  if (activeSpeech?.id !== active.id || active.controller.signal.aborted) {
+    await context.close();
+    return;
+  }
+  if (context.state !== 'running') throw new Error('Audio playback needs a tap on this device.');
+  const buffer = context.createBuffer(1, samples.length, 24_000);
+  buffer.copyToChannel(samples, 0);
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.connect(context.destination);
+  source.onended = () => {
+    if (activeSpeech?.id !== active.id) return;
+    activeSpeech = null;
+    void context.close().catch(() => {});
+    active.done();
+  };
+  active.source = source;
+  source.start();
+}
+
+function startSound(sound: Float32Array, onEnd?: () => void): void {
+  const active: ActiveSpeech = { id: ++speechId, controller: new AbortController(), done: () => onEnd?.() };
+  activeSpeech = active;
+  void play(active, new Float32Array(sound)).catch(() => {
+    // It can't be played here: what comes next must not wait for it. (The number is on the screen.)
+    if (activeSpeech?.id !== active.id) return;
+    activeSpeech = null;
+    void active.context?.close().catch(() => {});
+    active.done();
+  });
+}
+
+/** Play a sound already on this device (a number in her recorded voice). No request is made. `onEnd` is
+ *  called when it ends or can't be played, and not when it is stopped. */
+export function playSound(sound: Float32Array, onEnd?: () => void): void {
+  stopSpeaking();
+  startSound(sound, onEnd);
+}
+
+/** The read-back, all on this device: the words in the device's own voice, then the customer's numbers in
+ *  her recorded voice. Stopping her stops both. */
+export function speakReadback(text: string, numbers: Float32Array, onEnd?: () => void, localVoiceOnly = false): void {
+  stopSpeaking();
+  const at = stops;
+  const thenNumbers = () => {
+    if (stops === at) startSound(numbers, onEnd);
+  };
+  if (text) speakInBrowser(text, thenNumbers, localVoiceOnly);
+  else thenNumbers();
 }
 
 /** Read a question in OpenAI's voice via `/api/tts`. If that service is unavailable, report it
@@ -136,27 +195,7 @@ export function speakAsAssisa(
       for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768;
       if (!samples.length) throw new Error('The voice service returned empty audio.');
 
-      const context = new AudioContext({ sampleRate: 24_000 });
-      active.context = context;
-      await context.resume();
-      if (activeSpeech?.id !== id || active.controller.signal.aborted) {
-        await context.close();
-        return;
-      }
-      if (context.state !== 'running') throw new Error('Audio playback needs a tap on this device.');
-      const buffer = context.createBuffer(1, samples.length, 24_000);
-      buffer.copyToChannel(samples, 0);
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.connect(context.destination);
-      source.onended = () => {
-        if (activeSpeech?.id !== id) return;
-        activeSpeech = null;
-        void context.close().catch(() => {});
-        active.done();
-      };
-      active.source = source;
-      source.start();
+      await play(active, samples);
     } catch (error) {
       if (!active.controller.signal.aborted) {
         fail(error instanceof Error ? error.message : 'The OpenAI voice service is unavailable.');
