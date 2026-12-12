@@ -706,8 +706,8 @@ export default function ChatPanel({ request, locked = false, outbox, lead, help,
               new Promise<void>((done) => {
                 const show = window.setTimeout(() => reveal(next.id), 6000)
                 // Only a guard for a browser whose audio never starts or ends, so the conversation
-                // can't get stuck. Generous before she starts (a slow voice is waited for, asked for
-                // again, then given to the browser's voice); from when she starts, the time the line
+                // can't get stuck. Generous before she starts (a slow voice is waited for and asked for
+                // again); from when she starts, the time the line
                 // takes and more. It stops while she holds her breath.
                 let guardMs = 75000
                 let cap = window.setTimeout(done, guardMs)

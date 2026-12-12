@@ -3,7 +3,7 @@ import { BANK_FORM_DEFINITION, resolveFieldGeometry } from '../../data/bankForm'
 import {
   beginFieldCorrection,
   buildActTimeline,
-  buildPrivacySafeReadbackText,
+  buildReadbackText,
   completeCurrentAct,
   createInitialChoreographyState,
   enterChoosingCorrection,
@@ -283,13 +283,14 @@ describe('Assisa form-first choreography engine', () => {
     expect(state.values.bvn).toBe('22481905317');
 
     // Speech read-back must NEVER include the BVN digits
-    const spokenEn = buildPrivacySafeReadbackText(BANK_FORM_DEFINITION, state.values, 'en');
-    const spokenPcm = buildPrivacySafeReadbackText(BANK_FORM_DEFINITION, state.values, 'pcm');
+    const spokenEn = buildReadbackText(BANK_FORM_DEFINITION, state.values, 'en');
+    const spokenPcm = buildReadbackText(BANK_FORM_DEFINITION, state.values, 'pcm');
     expect(spokenEn).not.toContain('22481905317');
     expect(spokenPcm).not.toContain('22481905317');
-    // Read back as "ending 5317", never the whole number, and named by what it is.
-    expect(spokenEn).toContain('Your BVN is filled in, ending 5317.');
-    expect(spokenPcm).toContain('Your BVN don enter, e end for 5317.');
+    // Not even its last four: those are said from her recordings, on the device.
+    expect(spokenEn).toContain('Please check the BVN on the screen.');
+    expect(spokenPcm).toContain('Abeg check the BVN for the screen.');
+    expect(spokenEn + spokenPcm).not.toContain('5317');
 
     // Correcting BVN must NEVER echo BVN digits in caption
     const correctingBvn = beginFieldCorrection(state, BANK_FORM_DEFINITION, 'bvn');

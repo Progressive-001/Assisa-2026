@@ -18,7 +18,7 @@ type Capture = {
   stopped: boolean;
 };
 const captures: Capture[] = [];
-const said: Array<{ text: string; cloud: boolean; end?: () => void }> = [];
+const said: Array<{ text: string; end?: () => void }> = [];
 vi.mock('../../lib/voiceEngine', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/voiceEngine')>()),
   startVoiceCapture: (options: Capture) => {
@@ -28,8 +28,8 @@ vi.mock('../../lib/voiceEngine', async (importOriginal) => ({
   },
 }));
 vi.mock('../../lib/speech', () => ({
-  speakAsAssisa: (text: string, end?: () => void, _language?: string, cloud = true) => {
-    said.push({ text, end, cloud });
+  speakAsAssisa: (text: string, end?: () => void) => {
+    said.push({ text, end });
     return true;
   },
   stopSpeaking: () => undefined,
@@ -188,8 +188,8 @@ describe('listening on the tablet', () => {
     await finishSpeaking();
     await wait(100);
     expect(line()).toContain("Listening isn't available on this tablet; please type.");
-    // Said once, on the device, never in a paid voice.
-    expect(said.filter((s) => s.text.includes("Listening isn't available"))).toEqual([expect.objectContaining({ cloud: false })]);
+    // Said once.
+    expect(said.filter((s) => s.text.includes("Listening isn't available"))).toHaveLength(1);
     // No recording is ever opened, and a tap on the mic goes to the typing box.
     expect(captures).toHaveLength(0);
     await act(async () => {

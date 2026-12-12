@@ -350,7 +350,6 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
       setSaving(NOT_SAVING)
       setDutyState(undefined)
       clearForms()
-      window.speechSynthesis?.cancel()
       if (!staff || guest || !wasLoaded) {
         if (account) {
           void signOutOnServer().then((partly) => {
@@ -758,7 +757,6 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
    *  the server too, so no stranger's details are kept. */
   const wipe = useCallback<Store['wipe']>(
     (id) => {
-      window.speechSynthesis?.cancel()
       const r = latest.current.find((x) => x.id === id)
       if (!r) return
       // The kiosk demo saves nothing: off the screen at once.
@@ -877,7 +875,6 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
 
   const discard = useCallback(
     (id: string) => {
-      window.speechSynthesis?.cancel()
       const draft = latest.current.find((r) => r.id === id && r.status === 'draft')
       setRequests((all) => all.filter((r) => r.id !== id || r.status !== 'draft'))
       show({ name: 'dashboard' }, 'replace') // the draft is gone: not a page to go back to
@@ -901,7 +898,6 @@ export function StoreProvider({ children, guest = false, kiosk = false, addresse
         return e instanceof SaveError && e.status ? e.message : 'No connection. Nothing was deleted.'
       }
       // Gone from the server: gone from this screen too, and nothing of it is sent back.
-      window.speechSynthesis?.cancel()
       onServer.current.delete(id)
       refused.current.delete(id)
       setRequests((all) => all.filter((r) => r.id !== id))

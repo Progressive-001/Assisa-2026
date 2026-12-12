@@ -36,7 +36,7 @@ All optional. Without a prop, the screen does what it did before.
 | `confirmedLine` | The last line, when the kiosk knows the form did not go anywhere |
 | `onExit` | Leaving is a state change in the kiosk, not a page load |
 | `voiceOn`, `onVoiceOnChange` | Assisa's voice. Shared with the kiosk's voice setting (`sound`) so one choice rules both |
-| `numbersVoice` | Assisa's recorded voice for the customer's own BVN, NIN, phone and account number: each is said back by its last four when it is written, and again in "Read it to me". Joined on the device with no request. Without it, only "Read it to me" says them, in the device's voice |
+| `numbersVoice` | Assisa's recorded voice for the customer's own BVN, NIN, phone and account number: each is said back by its last four when it is written, and again in "Read it to me". Joined on the device with no request. Without it, they are only shown: "Read it to me" asks the customer to check them on the screen |
 | `privacyMode` | Show "Bank Privacy Mode" in the menu only when the app really is in it. Otherwise it says where the voice goes |
 | `listen` | `'cloud'` (default), `'on-device'`, or `'auto'` (the public demo: see "On this device if it can" below). The kiosk passes `'on-device'` whenever Bank Privacy Mode is on **or not known yet** (`useListenMode`, `mustStayOnDevice()`). Then the voice is turned into words on the tablet, and no audio and no words go to any service (see "Listening on the tablet" below) |
 | `onActivity` | Someone is at the screen: called while Assisa speaks (every few seconds, for two minutes at most), from the moment speech is heard until its answer is in (a recording being turned into words, then understood: every 5 s, two minutes at most for one answer), when speech is heard, an answer is heard or typed, a box is tapped, and when the read-back opens (`reading`). Never what was said. The kiosk uses it to tell a customer who walked away from one who is there |
@@ -87,9 +87,15 @@ only when this mode first needs it. In this mode:
 - **The standalone page** (`F/src/App.tsx`, `lib/standaloneMode.ts`) is a safety net: it asks the server first (nothing
   is drawn until it has answered) and is typing only (no microphone, no hosted understanding) when the server says
   Bank Privacy Mode or cannot be reached.
-- **Her voice.** In this mode the browser's voice (the read-back, "I heard ...", the device lines) uses only voices
-  with `localService === true` (`F/src/lib/speech.ts`). With none, nothing is said aloud and the caption shows.
-  The question lines go to `/api/tts` as before: they hold no customer words (`speechPlan`).
+- **Her voice.** Assisa has one voice everywhere: `/api/tts` and her own recordings. The browser's built-in voice is never
+  used (`apps/staff-app/tests/voice/noBrowserVoice.test.ts` fails if it comes back); when hers can't be had, the words are on the
+  screen. In this mode `/api/tts` says approved fixed lines only, so no answer is sent: a guess shows its value and
+  she says "Please look at the screen. Is that right?", and "Read it to me" says the customer's own numbers from her
+  recordings and asks them to check the rest on the screen. Her fixed lines for this screen are in
+  `apps/staff-app/src/features/voice/formLines.ts`, which the server's approved list reads too.
+- **Outside this mode** (`/try`), `/api/tts` also says the answers: names, dates, amounts, an address, an email. A
+  BVN, NIN, phone or account number, or any answer with a long number in it, is never sent to it
+  (`neverSentToVoice`, `F/src/lib/choreography.ts`).
 - **Own server only is sticky.** Every Bank-mode loader asks for it (`loadWhisper(true, true)`), and the listening
   thread keeps it for good once asked (`ownOnlyLatch`), even for a load already under way: it is read again at each
   attempt for a file, so a file in flight cannot fall back to Hugging Face.
@@ -168,8 +174,8 @@ and says so. "Done" returns to the welcome and clears the screen.
   ends. Whenever masking turns on or off, or the box changes, whatever was typed is cleared in the same
   render, so the digits are never drawn in a plain box. Masking starts when the BVN question is next, also
   while Assisa is still writing the answer before it and at "Shall we carry on from BVN?".
-- Assisa's voice can be turned off (an icon beside "Read it to me"). Off means no voice service is asked and
-  the browser's voice is not used: captions only. She still listens.
+- Assisa's voice can be turned off (an icon beside "Read it to me"). Off means no voice service is asked:
+  captions only. She still listens.
 
 ## Tests
 

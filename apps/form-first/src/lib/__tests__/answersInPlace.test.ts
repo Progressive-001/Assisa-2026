@@ -7,7 +7,7 @@ import {
   TICK_HOP_MS,
   beginFieldCorrection,
   buildActTimeline,
-  buildPrivacySafeReadbackText,
+  buildReadbackText,
   completeCurrentAct,
   confirmReadback,
   createInitialChoreographyState,
@@ -23,10 +23,10 @@ import {
   speechPlan,
   submitCustomerInput,
 } from '../choreography';
-import { GOV_ID_DIGITS, boxName, govIdDigits, isGovIdBox, maskedDigits, privateKind, privateReadback, typeItCaption } from '../privateBox';
+import { GOV_ID_DIGITS, boxName, govIdDigits, isGovIdBox, maskedDigits, privateKind, typeItCaption } from '../privateBox';
 import { applyResolved, confirmedForm, drainQueued, resolveAnswer, type AnswerTarget } from '../understanding';
 import { fieldOf, practiceForm, practiceReader, stepIndex } from './practiceForm';
-import type { AnswerUnderstander, ChoreographyState } from '../../types/form';
+import type { Act, AnswerUnderstander, ChoreographyState } from '../../types/form';
 
 const form = practiceForm;
 const read = vi.fn<AnswerUnderstander>(practiceReader);
@@ -330,15 +330,37 @@ describe('private boxes are named by what they are', () => {
     }
   });
 
-  it('is read back by what it is: "ending 1234" for numbers, "filled in privately" for the rest', () => {
-    const text = buildPrivacySafeReadbackText(form, { bvn: '22481905317', phone: '08031234567', accountNumber: '0123456789', email: 'a@b.ng', address: '12 Allen Avenue' }, 'en');
-    expect(text).toContain('Your BVN is filled in, ending 5317.');
-    expect(text).toContain('Your Phone number is filled in, ending 4567.');
-    expect(text).toContain('Your Account number is filled in, ending 6789.');
-    expect(text).toContain('Your Email address is filled in privately.');
-    expect(text).toContain('Your Home address is filled in privately.');
-    for (const secret of ['22481905317', '08031234567', '0123456789', 'a@b.ng', 'Allen']) expect(text).not.toContain(secret);
-    expect(privateReadback(fieldOf('bvn'), '22481905317', 'pcm')).toBe('Your BVN don enter, e end for 5317.');
+  it('a private number is never in the words sent to her voice: it is checked on the screen', () => {
+    const values = { bvn: '22481905317', phone: '08031234567', accountNumber: '0123456789', email: 'a@b.ng', address: '12 Allen Avenue' };
+    const text = buildReadbackText(form, values, 'en');
+    for (const name of ['BVN', 'Phone number', 'Account number']) expect(text).toContain(`Please check the ${name} on the screen.`);
+    for (const secret of ['5317', '4567', '6789']) expect(text).not.toContain(secret);
+    // An address and an email are said.
+    expect(text).toContain('12 Allen Avenue');
+    expect(text).toContain('a@b.ng');
+    expect(buildReadbackText(form, { bvn: '22481905317' }, 'pcm')).toBe('Abeg check the BVN for the screen.');
+    // Said from her recordings instead: not mentioned twice.
+    expect(buildReadbackText(form, values, 'en', new Set(['bvn', 'phone', 'accountNumber']))).not.toContain('Please check');
+  });
+
+  it('a phone or account box is known by what it is, not marked private and with only some of its digits', () => {
+    const plain = { ...fieldOf('address'), sensitive: false, kind: undefined, id: 'pdf_p1_f1' };
+    const said = (label: string, value: string, more = {}) => buildReadbackText({ ...form, fields: [{ ...plain, label, ...more }] }, { pdf_p1_f1: value }, 'en');
+    expect(said('Mobile Phone Number', '080355')).toBe('Please check the Mobile Phone Number on the screen.');
+    expect(said('Contact', '080355', { type: 'cells', cellFormat: 'phone' })).toBe('Please check the Contact on the screen.');
+    expect(said('Account number', '01234')).toBe('Please check the Account number on the screen.');
+    // Words are said, and so are an ordinary date and a large amount.
+    expect(said('Account name', 'Ada Obi')).toBe('Account name: Ada Obi.');
+    expect(said('Start date', '05/06/1990')).toBe('Start date: 5 June 1990.');
+    expect(said('Amount', '12500000', { type: 'cells', cellFormat: 'amount' })).toBe('Amount: 12,500,000 Naira.');
+  });
+
+  it('a long number in an ordinary box is not sent either, however it is spaced', () => {
+    for (const number of ['0803 123 4567', '080-3123-4567', 'A 0123456789', '0803,555,1234', '0803/555/1234', '0803 — 555 — 1234']) {
+      const text = buildReadbackText(form, { address: number }, 'en');
+      expect(text, number).not.toMatch(/\d/);
+      expect(text, number).toContain('on the screen');
+    }
   });
 });
 
@@ -398,7 +420,7 @@ describe('a BVN or NIN is typed, masked, checked here, and can be given to staff
       expect(getAssisaCaption(state, form, 'en')).not.toContain(eleven);
       expect(speechPlan(state, form, 'en').text).not.toContain(eleven);
     }
-    expect(speechPlan(at('bvn'), form, 'en')).toEqual({ text: 'Type your BVN; I’ll only say the last four digits.', cloud: true });
+    expect(speechPlan(at('bvn'), form, 'en')).toEqual({ text: 'Type your BVN; I’ll only say the last four digits.', shown: 'Type your BVN; I’ll only say the last four digits.' });
   });
 
   it('can be given to staff instead: the box stays empty, the form goes on, the form can still be confirmed', async () => {
@@ -430,25 +452,37 @@ describe('a BVN or NIN is typed, masked, checked here, and can be given to staff
 });
 
 describe('what is said aloud', () => {
-  it('the guess check is said in full, what Assisa heard included, and only on the device', async () => {
+  it('a guess is said in full, so that a customer who only listens can say yes or no', async () => {
     const guessing = await say(start(), 'monday');
     expect(getAssisaCaption(guessing, form, 'en')).toBe('I heard 05/06/1990. Is that right?');
-    // A customer who only listens hears the value, so can say yes or no to it.
-    expect(getQuestionSpeechText(guessing, form, 'en')).toBe('I heard 05/06/1990. Is that right?');
-    expect(getQuestionSpeechText(guessing, form, 'pcm')).toBe('I hear 05/06/1990. Na so?');
-    expect(speechPlan(guessing, form, 'en')).toEqual({ text: 'I heard 05/06/1990. Is that right?', cloud: false });
-    expect(speechPlan(guessing, form, 'pcm').cloud).toBe(false);
+    expect(speechPlan(guessing, form, 'en').text).toBe('I heard 5 June 1990. Is that right?');
+    expect(speechPlan(guessing, form, 'pcm').text).toBe('I hear 5 June 1990. Na so?');
   });
 
-  it('a line with any of the customer’s answers in it is on-device only', async () => {
+  it('in Bank Privacy Mode a guess is on the screen, and only a fixed line is said', async () => {
+    const guessing = await say(start(), 'monday');
+    expect(speechPlan(guessing, form, 'en', true)).toEqual({ text: 'Please look at the screen. Is that right?', shown: 'I heard 05/06/1990. Is that right?' });
+    // A question is the form's own wording: it is said, also when an answer ("no") is found inside its words.
+    const answered = { ...start(), values: { address: 'what', accountNumber: 'is' } };
+    expect(speechPlan(answered, form, 'en', true).text).toBe(getQuestionSpeechText(answered, form, 'en'));
+  });
+
+  it('a guess at a private number is never sent to her voice', async () => {
+    const guessing = await say(start(), 'monday');
+    const phone = { ...guessing, check: { ...guessing.check!, shown: '0803 123 4567', acts: [['phone', '08031234567']] as Act[] } };
+    expect(speechPlan(phone, form, 'en').text).toBe('Please look at the screen. Is that right?');
+  });
+
+  it('the read-back says which question a tick answers, once', () => {
+    const ticks = form.fields.filter((f) => f.type === 'tick');
+    const two = ticks.map((f) => ({ ...f, groupLabel: 'Services' })).slice(0, 2);
+    const text = buildReadbackText({ ...form, fields: two }, Object.fromEntries(two.map((f) => [f.id, true])), 'en');
+    expect(text).toBe(`Services: ${two.map((f) => `${f.tickOptionLabel ?? f.label}.`).join(' ')}`);
+  });
+
+  it('the read-back says a date in words', async () => {
     const answered = await say(start(), '5 june 1990');
-    // A line that repeats an answer is never sent to the cloud voice.
-    const repeats = { ...answered, values: { ...answered.values, address: 'Allen Avenue' } };
-    expect(speechPlan(repeats, form, 'en').cloud).toBe(true);
-    const sneaky = { ...repeats, values: { ...repeats.values, address: 'transaction date' } };
-    expect(speechPlan(sneaky, form, 'en').cloud).toBe(false);
-    // The read-back holds every answer: its text is never a cloud line (see TryPage).
-    expect(buildPrivacySafeReadbackText(form, answered.values, 'en')).toContain('05/06/1990');
+    expect(buildReadbackText(form, answered.values, 'en')).toContain('5 June 1990');
   });
 
   it('a confirmed form is for the form that was filled, in the language in use', async () => {

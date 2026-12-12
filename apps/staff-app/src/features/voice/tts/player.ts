@@ -85,15 +85,9 @@ export async function soundRunning(isCurrent: () => boolean, waitMs: number): Pr
   return true
 }
 
-// A voice played outside this page (the browser's own speech) says how loud it is here.
-let outside: () => number = () => 0
-export function setOutsideLevel(level: () => number) {
-  outside = level
-}
-
 /** How loud Assisa's voice is right now: 0 (silent) to 1. */
 export function speakingLevel(): number {
-  if (!meter || !wave || !sources.length || held) return held ? 0 : outside()
+  if (!meter || !wave || !sources.length || held) return 0
   meter.getFloatTimeDomainData(wave)
   let sum = 0
   for (let i = 0; i < wave.length; i++) sum += wave[i] * wave[i]

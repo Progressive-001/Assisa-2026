@@ -49,21 +49,18 @@ const controls = () => findAll(page?.output, FloatingControls)[0].props as unkno
 const stage = () => findAll(page?.output, FormStage)[0].props as unknown as Stage;
 
 const fetchMock = vi.fn();
-const spoken: string[] = [];
 const ttsTexts = () => fetchMock.mock.calls.filter(([url]) => url === '/api/tts').map(([, init]) => (JSON.parse(String((init as RequestInit).body)) as { text: string }).text);
 const otherCalls = () => fetchMock.mock.calls.filter(([url]) => url !== '/api/tts');
 
 beforeEach(() => {
   vi.useFakeTimers();
   fetchMock.mockReset();
-  spoken.length = 0;
   fetchMock.mockImplementation(async (url: string) => {
     if (url === '/api/tts') return { ok: false, status: 503, body: null, headers: new Headers() };
     if (url === '/api/demo/forms/other/form-first') return { ok: true, status: 200, json: async () => PRACTICE_WIRE };
     return { ok: true, status: 200, json: async () => ({ mock: true }) };
   });
   vi.stubGlobal('fetch', fetchMock);
-  vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; onend?: () => void; onerror?: () => void; rate = 1; pitch = 1; voice = null; constructor(text: string) { this.text = text; } });
   vi.stubGlobal('window', {
     matchMedia: (query: string) => ({ matches: /reduced-motion/.test(query), addEventListener: () => undefined, removeEventListener: () => undefined }),
     innerWidth: 1280,
@@ -75,7 +72,6 @@ beforeEach(() => {
     sessionStorage: { getItem: () => null, removeItem: () => undefined, setItem: () => undefined },
     setTimeout: (...args: Parameters<typeof setTimeout>) => globalThis.setTimeout(...args),
     clearTimeout: (id: Parameters<typeof clearTimeout>[0]) => globalThis.clearTimeout(id),
-    speechSynthesis: { getVoices: () => [], cancel: () => undefined, speak: (u: { text: string; onend?: () => void }) => { spoken.push(u.text); u.onend?.(); } },
   });
 });
 
@@ -212,12 +208,7 @@ describe('the kiosk is told once, with what was filled in and in which language'
 });
 
 describe('what is said aloud', () => {
-  it('no answer of the customer’s ever reaches the cloud voice; the guess check is said on the device, value included', async () => {
-    open({ understand: practiceReader, silent: false });
-    await flush();
-    expect(ttsTexts()).toEqual(['What is your date of birth?']);
-    await say('monday');
-    expect(controls().caption).toBe('I heard 05/06/1990. Is that right?');
+  const fillIn = async () => {
     await say('na so');
     for (const words of ['skip', 'skip', 'no', '12 Allen Avenue', '0803 123 4567', '0123456789']) await say(words);
     controls().onGiveToStaff?.();
@@ -225,22 +216,37 @@ describe('what is said aloud', () => {
     await say('I am a woman');
     await say('SMS and card please');
     expect(controls().phase).toBe('readback');
+  };
 
-    const cloud = ttsTexts();
-    expect(cloud.join('\n')).not.toContain('Is that right?');
-    // The whole line, value included, was spoken by the device's own voice.
-    expect(spoken).toContain('I heard 05/06/1990. Is that right?');
-    expect(cloud).toContain('Type your BVN; I’ll only say the last four digits.');
-    for (const answer of ['monday', '05/06/1990', '5 june', '12 Allen Avenue', 'Allen', '0803', '08031234567', '0123456789', 'woman', 'SMS and card']) {
-      expect(cloud.join('\n'), answer).not.toContain(answer);
-    }
-    // "Read it to me" holds every answer: it is said on the device, never by the cloud voice.
-    const callsBefore = ttsTexts().length;
+  it('in her voice: the guess, value included, and the read-back; never a private number', async () => {
+    open({ understand: practiceReader, silent: false });
+    await flush();
+    expect(ttsTexts()).toEqual(['What is your date of birth?']);
+    await say('monday');
+    expect(controls().caption).toBe('I heard 05/06/1990. Is that right?');
+    await fillIn();
+    expect(ttsTexts()).toContain('I heard 5 June 1990. Is that right?');
+    expect(ttsTexts()).toContain('Type your BVN; I’ll only say the last four digits.');
     controls().onReadToMe();
     await flush();
-    expect(ttsTexts()).toHaveLength(callsBefore);
-    expect(spoken.join(' ')).toContain('05/06/1990');
-    expect(spoken.join(' ')).not.toContain('08031234567');
+    expect(ttsTexts().at(-1)).toContain('5 June 1990');
+    expect(ttsTexts().at(-1)).toContain('12 Allen Avenue');
+    for (const number of ['0803', '08031234567', '4567', '0123456789', '6789']) expect(ttsTexts().join('\n'), number).not.toContain(number);
+  });
+
+  it('in Bank Privacy Mode no answer of the customer’s is ever sent to be said', async () => {
+    open({ understand: practiceReader, silent: false, privacyMode: true });
+    await flush();
+    await say('monday');
+    expect(controls().caption).toBe('I heard 05/06/1990. Is that right?');
+    expect(ttsTexts().at(-1)).toBe('Please look at the screen. Is that right?');
+    await fillIn();
+    controls().onReadToMe();
+    await flush();
+    expect(ttsTexts().at(-1)).toBe('Please check your details on the screen.');
+    for (const answer of ['monday', '05/06/1990', 'June', 'Allen', '0803', '4567', '6789', 'woman', 'SMS and card']) {
+      expect(ttsTexts().join('\n'), answer).not.toContain(answer);
+    }
   });
 });
 

@@ -85,19 +85,6 @@ export function notElevenCaption(field: FormField, language: Language): string {
     : `That isn’t ${GOV_ID_DIGITS} digits. Type your ${GOV_ID_DIGITS}-digit ${name} again; I’ll only say the last four.`;
 }
 
-/** What the read-back says for a private box: never the whole number or the whole address. */
-export function privateReadback(field: FormField, value: string, language: Language): string {
-  const kind = privateKind(field);
-  const name = boxName(field, language);
-  const digitsLeft = kind === 'bvn' || kind === 'nin' || kind === 'phone' || kind === 'account';
-  if (digitsLeft && lastFour(value).length === 4) {
-    return language === 'pcm'
-      ? `Your ${name} don enter, e end for ${lastFour(value)}.`
-      : `Your ${name} is filled in, ending ${lastFour(value)}.`;
-  }
-  return language === 'pcm' ? `Your ${name} don enter privately.` : `Your ${name} is filled in privately.`;
-}
-
 /** Put digits into the typed digits of a masked box, where the caret or the selection was: the box shows
  *  one bullet per digit, so its selection is the digits' own. Anything that is not a digit is left out,
  *  and the whole stays within `max` digits. `caret` is where the caret goes afterwards. */

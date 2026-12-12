@@ -19,7 +19,7 @@ type Capture = {
   stopped: boolean;
 };
 const captures: Capture[] = [];
-const said: Array<{ text: string; cloud: boolean; end?: () => void }> = [];
+const said: Array<{ text: string; end?: () => void }> = [];
 vi.mock('../../lib/voiceEngine', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/voiceEngine')>()),
   startVoiceCapture: (options: Capture) => {
@@ -29,8 +29,8 @@ vi.mock('../../lib/voiceEngine', async (importOriginal) => ({
   },
 }));
 vi.mock('../../lib/speech', () => ({
-  speakAsAssisa: (text: string, end?: () => void, _language?: string, cloud = true) => {
-    said.push({ text, end, cloud });
+  speakAsAssisa: (text: string, end?: () => void) => {
+    said.push({ text, end });
     return true;
   },
   stopSpeaking: () => undefined,

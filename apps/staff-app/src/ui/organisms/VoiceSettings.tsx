@@ -1,6 +1,5 @@
 import { REFUSED_SHORT } from '../../features/voice/refusal'
 import { useScrollLock } from '../../lib/smoothScroll'
-import { canBrowserSpeak } from '../../features/voice/tts/browserVoice'
 import { describeStatus, useStoreValue } from '../../features/voice/modelStatus'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { canBrowserListen } from '../../features/voice/stt/browserStt'
@@ -37,8 +36,8 @@ export default function VoiceSettings({ onPreview, onClose, onCompare }: Props) 
   const service = useStoreValue(voiceState)
   const whisper = useStoreValue(whisperStatus)
 
-  // Who speaks while a cloud voice can't: the free voice (the browser's own), if it has one.
-  const standIn = canBrowserSpeak ? 'The free voice on this laptop speaks until' : 'Messages show as text until'
+  // While a cloud voice can't speak, her words are on the screen.
+  const standIn = 'Messages show as text until'
   // A provider's state, in plain words.
   const statusOf = (p: Provider) => {
     if (service.configured === null) return 'Checking…'
