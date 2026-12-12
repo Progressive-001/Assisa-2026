@@ -61,6 +61,8 @@ vi.mock('../../../../staff-app/src/features/voice/stt/cloudStt', () => ({
 vi.mock('../../../../staff-app/src/features/privacy/bankMode', () => ({ mustStayOnDevice: () => false }));
 vi.mock('../../lib/speech', () => ({
   speakingLevel: () => 0,
+  isSounding: () => false,
+  onSoundChange: () => () => undefined,
   speakAsAssisa: () => true,
   stopSpeaking: () => {},
 }));

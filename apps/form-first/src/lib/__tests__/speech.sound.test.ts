@@ -1,7 +1,7 @@
 // Playing a sound already on the device (a number in her recorded voice): it ends once, a stop ends it for
 // good, and a device that blocks sound never leaves the form waiting.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { playSound, speakAsAssisa, speakingLevel, speakReadback, speechParts, stopSpeaking } from '../speech';
+import { isSounding, onSoundChange, playSound, speakAsAssisa, speakingLevel, speakReadback, speechParts, stopSpeaking } from '../speech';
 
 const SECOND = new Float32Array(24_000).fill(0.2);
 const sources: Array<{ onended?: () => void; start: () => void; stop: () => void }> = [];
@@ -48,6 +48,23 @@ describe('a sound on the device', () => {
     sources[0].onended?.();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('says when her voice is really heard: not while it is asked for, nor when it fails', async () => {
+    const told: boolean[] = [];
+    const off = onSoundChange(() => told.push(isSounding()));
+    speakAsAssisa('What is your surname?');
+    expect(isSounding()).toBe(false);
+    await settle();
+    expect(isSounding()).toBe(true);
+    sources[0].onended?.();
+    expect(isSounding()).toBe(false);
+    voice = async () => new Response('{}', { status: 503 });
+    told.length = 0;
+    speakAsAssisa('What is your first name?');
+    await settle();
+    off();
+    expect(told).not.toContain(true);
   });
 
   it('is measured only while it plays, for the voice bars', async () => {

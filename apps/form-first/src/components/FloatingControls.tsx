@@ -70,6 +70,12 @@ interface FloatingControlsProps {
   /** A calm line under the turn: why listening paused, or that this box is typed. */
   listenNote?: string | null;
   isSpeaking: boolean;
+  /** Her voice is coming out of the speaker now. */
+  isSounding: boolean;
+  /** Her voice is turned off, or could not be had for the last line. */
+  voiceOff: boolean;
+  /** The form's introduction is on the screen, before the first question. */
+  isIntro: boolean;
   isUnderstanding: boolean;
   voiceError: string | null;
   isUploadedPdf: boolean;
@@ -130,6 +136,9 @@ export function FloatingControls({
   micRefused,
   listenNote,
   isSpeaking,
+  isSounding,
+  voiceOff,
+  isIntro,
   isUnderstanding,
   voiceError,
   isUploadedPdf,
@@ -279,10 +288,14 @@ export function FloatingControls({
   };
   const shownValue = inputMasked ? (composingText ?? '•'.repeat(inputValue.length)) : inputValue;
 
-  const listeningLabel = isSpeaking
+  // With no voice, "Assisa is speaking" would be untrue: the introduction is there to be read.
+  const sheSpeaks = isSounding || (isSpeaking && !voiceOff);
+  const listeningLabel = sheSpeaks
     ? language === 'pcm'
       ? 'Assisa dey speak'
       : 'Assisa is speaking'
+    : isIntro
+      ? language === 'pcm' ? 'Abeg read this one first' : 'Please read this first'
     : isWriting
       ? language === 'pcm'
         ? 'Assisa dey write'
@@ -687,13 +700,13 @@ export function FloatingControls({
                 className="pointer-events-auto flex items-center gap-2 text-[13.5px] font-semibold tracking-[0.01em]"
                 style={{ color: voiceError ? '#b42318' : isWriting ? 'var(--ui-accent)' : 'var(--ui-text)' }}
               >
-                {handsFreeMic && listenOn && isListening && !isSpeaking && !isWriting && !isUnderstanding ? (
+                {handsFreeMic && listenOn && isListening && !sheSpeaks && !isWriting && !isUnderstanding ? (
                   <Mic data-testid="listening-mic" aria-hidden="true" className="h-[18px] w-[18px]" />
                 ) : null}
                 {/* Whoever's turn it is to talk: Assisa's own sound, or the customer's at the open microphone. */}
                 <VoiceBars
-                  loudness={isSpeaking ? speakingLevel : isListening && !isWriting && !isUnderstanding ? hearingLevel : undefined}
-                  color={isWriting || isSpeaking ? 'var(--ui-accent-line)' : 'var(--ui-text)'}
+                  loudness={sheSpeaks ? speakingLevel : isListening && !isWriting && !isUnderstanding ? hearingLevel : undefined}
+                  color={isWriting || sheSpeaks ? 'var(--ui-accent-line)' : 'var(--ui-text)'}
                 />
                 <span className="max-w-[min(80vw,520px)] text-balance">{voiceError ?? listeningLabel}</span>
               </div>

@@ -34,7 +34,7 @@ import { REVEAL_S, boxName, isGovIdBox, isTypedOnlyBox, maskedDigits, typeItCapt
 import { clearStoredHandoff, fromHandedForm, fromStoredHandoff } from '../lib/handedForm';
 import { screenAnswer } from '../lib/secrets';
 import { numberBoxes, numbersOn, type SpokenNumber } from '../lib/numbersVoice';
-import { playSound, speakAsAssisa, speakReadback, stopSpeaking } from '../lib/speech';
+import { isSounding, onSoundChange, playSound, speakAsAssisa, speakReadback, stopSpeaking } from '../lib/speech';
 import { answerProgress, handsFreeLine, typeThisOneLine, useHandsFree } from '../lib/useHandsFree';
 import { fellBackToCloud } from '../lib/autoListening';
 import { useAutoListening } from '../lib/useAutoListening';
@@ -123,6 +123,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const [tapListeningOff, setTapListeningOff] = useState(false);
   // The voice service did not answer: one calm line is shown, and the reason goes to the console only.
   const [voiceUnavailable, setVoiceUnavailable] = useState(false);
+  // Her voice is really heard now: the screen never says she is speaking when there is no sound.
+  const [sounding, setSounding] = useState(false);
+  useEffect(() => onSoundChange(() => setSounding(isSounding())), []);
   const [localVoiceOn, setLocalVoiceOn] = useState(true);
   const voiceOn = voiceOnProp ?? localVoiceOn;
   const [clickNonce, setClickNonce] = useState(0);
@@ -1058,6 +1061,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       micRefused={micRefused}
       listenNote={listenNote}
       isSpeaking={isSpeaking}
+      isSounding={sounding}
+      voiceOff={!voiceOn || voiceUnavailable}
+      isIntro={introActive}
       isUnderstanding={isUnderstanding}
       voiceError={voiceError}
       isUploadedPdf={form.kind === 'uploaded-pdf'}

@@ -20,6 +20,17 @@ type ActiveSpeech = {
 let activeSpeech: ActiveSpeech | null = null;
 let speechId = 0;
 
+const soundListeners = new Set<() => void>();
+const soundChanged = () => soundListeners.forEach((listener) => listener());
+
+/** Is her voice really coming out of the speaker now? Not while it is only asked for, or could not be had. */
+export const isSounding = (): boolean => Boolean(activeSpeech?.source);
+/** Be told when that changes. */
+export function onSoundChange(listener: () => void): () => void {
+  soundListeners.add(listener);
+  return () => void soundListeners.delete(listener);
+}
+
 export function stopSpeaking(): void {
   const active = activeSpeech;
   activeSpeech = null;
@@ -30,6 +41,7 @@ export function stopSpeaking(): void {
     // Already ended.
   }
   void active?.context?.close().catch(() => {});
+  soundChanged();
 }
 
 /** Measures how loud she is as she plays. */
@@ -68,10 +80,12 @@ async function play(active: ActiveSpeech, samples: Float32Array<ArrayBuffer>): P
     if (activeSpeech?.id !== active.id) return;
     activeSpeech = null;
     void context.close().catch(() => {});
+    soundChanged();
     active.done();
   };
   active.source = source;
   source.start();
+  soundChanged();
 }
 
 function startSound(sound: Float32Array, onEnd?: () => void): void {
@@ -169,6 +183,7 @@ function sayPart(text: string, rest: string[], onEnd: (() => void) | undefined, 
       // Not started, or already ended.
     }
     void active.context?.close().catch(() => {});
+    soundChanged();
     onUnavailable?.(reason);
     // The parts after it would fail too: the words are on the screen.
     onEnd?.();
