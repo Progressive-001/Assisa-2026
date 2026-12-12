@@ -343,8 +343,20 @@ describe('private boxes are named by what they are', () => {
     expect(buildReadbackText(form, values, 'en', new Set(['bvn', 'phone', 'accountNumber']))).not.toContain('Please check');
   });
 
+  it('a phone or account box is known by what it is, not marked private and with only some of its digits', () => {
+    const plain = { ...fieldOf('address'), sensitive: false, kind: undefined, id: 'pdf_p1_f1' };
+    const said = (label: string, value: string, more = {}) => buildReadbackText({ ...form, fields: [{ ...plain, label, ...more }] }, { pdf_p1_f1: value }, 'en');
+    expect(said('Mobile Phone Number', '080355')).toBe('Please check the Mobile Phone Number on the screen.');
+    expect(said('Contact', '080355', { type: 'cells', cellFormat: 'phone' })).toBe('Please check the Contact on the screen.');
+    expect(said('Account number', '01234')).toBe('Please check the Account number on the screen.');
+    // Words are said, and so are an ordinary date and a large amount.
+    expect(said('Account name', 'Ada Obi')).toBe('Account name: Ada Obi.');
+    expect(said('Start date', '05/06/1990')).toBe('Start date: 5 June 1990.');
+    expect(said('Amount', '12500000', { type: 'cells', cellFormat: 'amount' })).toBe('Amount: 12,500,000 Naira.');
+  });
+
   it('a long number in an ordinary box is not sent either, however it is spaced', () => {
-    for (const number of ['0803 123 4567', '080-3123-4567', 'A 0123456789']) {
+    for (const number of ['0803 123 4567', '080-3123-4567', 'A 0123456789', '0803,555,1234', '0803/555/1234', '0803 — 555 — 1234']) {
       const text = buildReadbackText(form, { address: number }, 'en');
       expect(text, number).not.toMatch(/\d/);
       expect(text, number).toContain('on the screen');

@@ -261,7 +261,12 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   // only: none of the customer's answers, and a fixed line in place of the form's own introduction.
   const fixedLinesOnly = privacyMode || onDevice;
   const speech = useMemo(() => speechPlan(state, form, language, fixedLinesOnly), [state, form, language, fixedLinesOnly]);
-  const spokenIntro = fixedLinesOnly ? formLine('intro', language) : introText;
+  // Her introduction is chosen once: learning a moment later that this is not Bank Privacy Mode must not stop her
+  // and start it again in other words.
+  const introKey = `${form.id}|${language}`;
+  const [introLine, setIntroLine] = useState({ key: '', text: '' });
+  const spokenIntro = introLine.key === introKey ? introLine.text : fixedLinesOnly ? formLine('intro', language) : introText;
+  if (introActive && introLine.key !== introKey) setIntroLine({ key: introKey, text: spokenIntro });
   const spokenQuestion = introActive ? spokenIntro : speech.text;
   // Two guesses in a row may be asked about in the same words: what is on the screen tells them apart.
   const lineShown = introActive ? introText : speech.shown;

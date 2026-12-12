@@ -113,6 +113,39 @@ describe('the read-back: the words, then the numbers', () => {
   });
 });
 
+describe('her voice never comes', () => {
+  it('a request that hangs is given up on, and the numbers on the device are still said', async () => {
+    voice = () => new Promise(() => undefined);
+    const unavailable = vi.fn();
+    const end = vi.fn();
+    speakReadback('Full name: Ada.', SECOND, end, 'en', unavailable);
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(unavailable).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(unavailable).toHaveBeenCalledTimes(1);
+    expect(sources).toHaveLength(1);
+    sources[0].onended?.();
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('a device that blocks sound and does not say so: the form goes on', async () => {
+    resume = () => new Promise(() => undefined);
+    const end = vi.fn();
+    speakAsAssisa('What is your surname?', end);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('stopped while waiting: nothing follows', async () => {
+    voice = () => new Promise(() => undefined);
+    const end = vi.fn();
+    speakAsAssisa('What is your surname?', end, 'en', end);
+    stopSpeaking();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(end).not.toHaveBeenCalled();
+  });
+});
+
 describe('a long text', () => {
   const long = Array.from({ length: 60 }, (_, i) => `Box ${i}: an answer of some length here.`).join(' ');
 

@@ -7,6 +7,9 @@ import { voiceHeaders } from './demoMark';
 /** The voice service takes this much at a time (MAX_TEXT, apps/staff-app/server/voiceProxy.ts). */
 const MOST_AT_ONCE = 1000;
 
+/** How long her voice is waited for before the words are left to the screen. */
+const WAIT_FOR_VOICE_MS = 20_000;
+
 type ActiveSpeech = {
   id: number;
   controller: AbortController;
@@ -131,12 +134,18 @@ function sayPart(text: string, rest: string[], onEnd: (() => void) | undefined, 
   const active: ActiveSpeech = {
     id,
     controller: new AbortController(),
-    done: () => (rest.length ? sayPart(rest[0], rest.slice(1), onEnd, language, onUnavailable) : onEnd?.()),
+    done: () => {
+      clearTimeout(guard);
+      if (rest.length) sayPart(rest[0], rest.slice(1), onEnd, language, onUnavailable);
+      else onEnd?.();
+    },
   };
   activeSpeech = active;
   const fail = (reason: string) => {
     if (activeSpeech?.id !== id || active.controller.signal.aborted) return;
+    clearTimeout(guard);
     activeSpeech = null;
+    active.controller.abort();
     try {
       active.source?.stop();
     } catch {
@@ -147,6 +156,9 @@ function sayPart(text: string, rest: string[], onEnd: (() => void) | undefined, 
     // The parts after it would fail too: the words are on the screen.
     onEnd?.();
   };
+
+  // A request that hangs, or a device that blocks sound without saying so, never leaves the form waiting.
+  let guard = setTimeout(() => fail('The voice service took too long.'), WAIT_FOR_VOICE_MS);
 
   void (async () => {
     try {
@@ -170,6 +182,8 @@ function sayPart(text: string, rest: string[], onEnd: (() => void) | undefined, 
       for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768;
       if (!samples.length) throw new Error('The voice service returned empty audio.');
 
+      clearTimeout(guard);
+      guard = setTimeout(() => fail('This device did not play the sound.'), (samples.length / 24_000) * 1000 + 2000);
       await play(active, samples);
     } catch (error) {
       if (!active.controller.signal.aborted) {

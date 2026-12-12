@@ -1133,15 +1133,25 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const datesInWords = (text: string) =>
   text.replace(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g, (date, day, month, year) => (MONTHS[Number(month) - 1] ? `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}` : date));
 
-/** A run of digits long enough to be a phone, account, card or ID number, however it is spaced. */
-const holdsLongNumber = (value: string) => /\d{7,}/.test(value.replace(/[\s().+-]/g, ''));
+/** A run of digits long enough to be a phone, account, card or ID number, whatever is put between them
+ *  (spaces, commas, slashes, dashes). A date is not one. */
+const holdsLongNumber = (value: string) =>
+  /\d{7,}/.test(value.replace(/\b\d{1,2}\/\d{1,2}\/\d{4}\b/g, ' date ').replace(/[^\p{L}\d]/gu, ''));
 
-/** A box whose answer is never sent to a voice service: a BVN, NIN, phone or account number, anything else
- *  the form marks private, and any other answer with a long number in it. An email and an address are said. */
+const isDateOrAmount = (field: FormField): boolean =>
+  (field.type === 'cells' && (field.cellFormat === 'date' || field.cellFormat === 'amount')) || field.kind === 'date' || field.kind === 'amount';
+
+/** A box whose answer is never sent to a voice service: a BVN, NIN, phone or account number (by what the box is,
+ *  also when the form does not mark it private, and however few digits are in it), anything else the form marks
+ *  private, and any other answer with a long number in it. An email and an address are said. */
 function neverSentToVoice(field: FormField, value: string): boolean {
-  if (field.type === 'tick' || (field.type === 'cells' && (field.cellFormat === 'date' || field.cellFormat === 'amount'))) return false;
+  if (field.type === 'tick') return false;
   const kind = privateKind(field);
-  return (kind !== null && kind !== 'email' && kind !== 'address') || holdsLongNumber(value);
+  if (kind !== null && kind !== 'email' && kind !== 'address') return true;
+  const looksLike = field.cellFormat === 'phone' || field.cellFormat === 'bvn' ? 'phone' : privateKind({ ...field, sensitive: true });
+  // "Account name" and "Account type" hold words, and are said.
+  if (looksLike !== 'email' && looksLike !== 'address' && looksLike !== 'other' && /\d/.test(value)) return true;
+  return !isDateOrAmount(field) && holdsLongNumber(value);
 }
 
 /**
@@ -1225,10 +1235,11 @@ export function speechPlan(
   const shown = getQuestionSpeechText(state, form, language);
   const check = state.phase === 'asking' || state.phase === 'correcting' ? state.check : null;
   if (!check) return { text: shown, shown };
-  const mayNotBeSent = fixedLinesOnly || holdsLongNumber(check.shown) || check.acts.some(([id, value]) => {
-    const field = getFieldById(form, id);
-    return field !== undefined && neverSentToVoice(field, String(value));
-  });
+  const guessed = check.acts.map(([id, value]) => ({ field: getFieldById(form, id), value: String(value) }));
+  const mayNotBeSent =
+    fixedLinesOnly ||
+    guessed.some(({ field, value }) => field !== undefined && neverSentToVoice(field, value)) ||
+    (holdsLongNumber(check.shown) && !(guessed.length > 0 && guessed.every(({ field }) => field !== undefined && isDateOrAmount(field))));
   return { text: mayNotBeSent ? formLine('isThatRight', language) : datesInWords(shown), shown };
 }
 

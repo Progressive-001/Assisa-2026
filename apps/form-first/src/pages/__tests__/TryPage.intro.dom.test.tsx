@@ -173,6 +173,14 @@ describe('the introduction', () => {
     expect(said[0].text).toBe('I’ll help you fill this form. I’ll ask one question at a time. Let’s start.');
   });
 
+  it('is not started again when the screen learns it is not in Bank Privacy Mode after all', async () => {
+    const page = open({ listen: 'on-device' });
+    await wait(100);
+    page.rerender(<TryPage formId="practice" initialForm={WITH_INTRO} localOnly understand={practiceReader} listen="cloud" />);
+    await wait(100);
+    expect(said).toHaveLength(1);
+  });
+
   it('gives way to the first question even when her voice never ends', async () => {
     open();
     await wait(100);
