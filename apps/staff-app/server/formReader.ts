@@ -263,46 +263,46 @@ export type FormRead = { ok: true; reading: Reading; usage?: Usage; pages: Page[
 /** Made-up usage of a plausible size, for practice mode: a page or two read, and the form described. */
 const practiceUsage = (model: string, files: Upload[]): Usage => ({ model, textIn: 1500 + files.length * 1800, textOut: 2600 })
 
-/** Read the uploaded form, front to back, and set up the form Assisa will fill in. */
-export async function readForm(o: { key?: string; model: string; mock: boolean; files: Upload[]; id: string }): Promise<FormRead> {
-  if (o.mock) {
-    // The synthetic account opening form, on its own two pages.
-    const pages = SAMPLE_PAGES.map((p) => ({ type: 'image/svg+xml', data: Buffer.from(p.svg, 'utf8'), w: p.w, h: p.h }))
-    return { ok: true, reading: normalise(SAMPLE_READING, o.id, pages.map(({ w, h }) => ({ w, h }))), usage: practiceUsage(o.model, o.files), pages, raw: SAMPLE_READING }
-  }
-  const pages = keptPages(o.files)
-  if (!o.key) return { ok: false, status: 503, error: 'Reading forms needs OPENAI_API_KEY in apps/staff-app/.env.local' }
-  const parts: Part[] = [{ type: 'input_text', text: 'Read this blank form, every page, front to back.' }]
-  for (const f of o.files) {
-    if (f.kind === 'pdf') parts.push({ type: 'input_file', filename: f.name.replace(/\.pdf$/i, '') + '.pdf', file_data: `data:application/pdf;base64,${f.data.toString('base64')}` })
-    else if (f.kind === 'image') parts.push({ type: 'input_image', image_url: `data:${f.type};base64,${f.data.toString('base64')}`, detail: 'high' })
-    else {
-      const text = docxText(f.data)
-      if (!text) return { ok: false, status: 422, error: 'The Word document couldn’t be opened. Please save it as PDF and upload that.' }
-      parts.push({ type: 'input_text', text: `The form, as written in a Word document (table cells are split by " | ", tick boxes are shown as ☐):\n\n${text}` })
+/** One call to the reader: the form as it described it, or why it couldn't (and what was spent). */
+type Call = { ok: true; raw: unknown; usage?: Usage } | { ok: false; status: number; error: string; detail?: string; usage?: Usage }
+
+/** How long to wait before asking again when the reader says it is busy (429). */
+const BUSY_WAIT_MS = 2000
+
+/** One call to the reader with these parts. `cacheKey` lets repeated instructions be cached; `retryBusy`
+ *  asks once more after a short wait when the reader is busy. The whole call ends inside `TIMEOUT_MS`. */
+async function readPart(parts: Part[], o: { key: string; model: string; maxTokens: number; cacheKey?: string; retryBusy?: boolean }): Promise<Call> {
+  const until = Date.now() + TIMEOUT_MS
+  const send = async () => {
+    // Some reasoning helps it keep a long form in order; if the model doesn't take that setting, try without.
+    let upstream: Response | null = null
+    for (const effort of ['low', null]) {
+      upstream = await fetch(OPENAI_RESPONSES, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${o.key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: o.model,
+          instructions: FORM_INSTRUCTIONS,
+          input: [{ role: 'user', content: parts }],
+          store: false,
+          // Room for a long form: its thinking counts too, and a reading cut off before its end can't be used.
+          max_output_tokens: o.maxTokens,
+          ...(o.cacheKey ? { prompt_cache_key: o.cacheKey } : {}),
+          ...(effort ? { reasoning: { effort } } : {}),
+          text: { format: { type: 'json_schema', name: 'blank_form', strict: true, schema: FORM_SCHEMA } },
+        }),
+        signal: AbortSignal.timeout(Math.max(1, until - Date.now())),
+      }).catch(() => null)
+      if (upstream?.status !== 400) break
+      const detail = await upstream.clone().text().catch(() => '')
+      if (!/reasoning|effort/i.test(detail)) break
     }
+    return upstream
   }
-  // Some reasoning helps it keep a long form in order; if the model doesn't take that setting, try without.
-  let upstream: Response | null = null
-  for (const effort of ['low', null]) {
-    upstream = await fetch(OPENAI_RESPONSES, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${o.key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: o.model,
-        instructions: FORM_INSTRUCTIONS,
-        input: [{ role: 'user', content: parts }],
-        store: false,
-        // Room for a long form: its thinking counts too, and a reading cut off before its end can't be used.
-        max_output_tokens: 24000,
-        ...(effort ? { reasoning: { effort } } : {}),
-        text: { format: { type: 'json_schema', name: 'blank_form', strict: true, schema: FORM_SCHEMA } },
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    }).catch(() => null)
-    if (upstream?.status !== 400) break
-    const detail = await upstream.clone().text().catch(() => '')
-    if (!/reasoning|effort/i.test(detail)) break
+  let upstream = await send()
+  if (o.retryBusy && upstream?.status === 429) {
+    await new Promise((done) => setTimeout(done, BUSY_WAIT_MS))
+    upstream = await send()
   }
   if (!upstream?.ok) {
     const status = upstream?.status ?? 0
@@ -322,7 +322,97 @@ export async function readForm(o: { key?: string; model: string; mock: boolean; 
     raw = null
   }
   if (raw === null) return { ok: false, status: 502, error: 'The form couldn’t be read just now. Please try again.', detail: `no form in the reply (${data.status ?? 'no status'})`, usage }
-  return { ok: true, reading: normalise(raw, o.id, pages.map(({ w, h, layout }) => ({ w, h, layout }))), usage, pages, raw }
+  return { ok: true, raw, usage }
+}
+
+/** What several calls used, added up (undefined when none reported anything). */
+function addUsage(list: (Usage | undefined)[]): Usage | undefined {
+  const used = list.filter((u): u is Usage => !!u)
+  if (!used.length) return undefined
+  const total: Usage = { model: used[0].model }
+  for (const u of used) for (const f of ['textIn', 'textCachedIn', 'textOut', 'audioIn', 'audioCachedIn', 'audioOut', 'seconds'] as const) if (u[f]) total[f] = (total[f] ?? 0) + u[f]!
+  return total
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const sameTitle = (a: unknown, b: unknown) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase()
+
+/** The readings of each page, in page order, made into one reading of the form. The form's name, who it is
+ *  from, whether it needs identity and the summary are page 1's. Every box gets the page it was read from.
+ *  A section that runs over a page break (same title, or none, at the top of the next page) stays one section. */
+function joinPages(pages: unknown[]): unknown {
+  const first = isObject(pages[0]) ? pages[0] : {}
+  const sections: { title?: unknown; fields: unknown[] }[] = []
+  const problems: unknown[] = Array.isArray(first.problems) ? [...first.problems] : []
+  let readable = first.readable !== false
+  pages.forEach((page, i) => {
+    const p = isObject(page) ? page : {}
+    // Page 1's problems stand; a later page adds its own only when it says it can't be read.
+    if (i > 0 && p.readable === false) {
+      readable = false
+      if (Array.isArray(p.problems)) problems.push(...p.problems)
+    }
+    for (const [at, section] of (Array.isArray(p.sections) ? p.sections : []).entries()) {
+      if (!isObject(section)) continue
+      const fields = (Array.isArray(section.fields) ? section.fields : []).map((f) => (isObject(f) ? { ...f, page: i + 1 } : f))
+      const last = sections[sections.length - 1]
+      if (i > 0 && at === 0 && last && (!String(section.title ?? '').trim() || sameTitle(section.title, last.title))) last.fields.push(...fields)
+      else sections.push({ ...section, fields })
+    }
+  })
+  return { ...first, readable, problems, sections }
+}
+
+/** Read the uploaded form, front to back, and set up the form Assisa will fill in. Two or more page images
+ *  are read one page to a call, all at once: one call for a long form can run out of time. */
+export async function readForm(o: { key?: string; model: string; mock: boolean; files: Upload[]; id: string }): Promise<FormRead> {
+  if (o.mock) {
+    // The synthetic account opening form, on its own two pages.
+    const pages = SAMPLE_PAGES.map((p) => ({ type: 'image/svg+xml', data: Buffer.from(p.svg, 'utf8'), w: p.w, h: p.h }))
+    return { ok: true, reading: normalise(SAMPLE_READING, o.id, pages.map(({ w, h }) => ({ w, h }))), usage: practiceUsage(o.model, o.files), pages, raw: SAMPLE_READING }
+  }
+  const pages = keptPages(o.files)
+  if (!o.key) return { ok: false, status: 503, error: 'Reading forms needs OPENAI_API_KEY in apps/staff-app/.env.local' }
+  const parts: Part[] = [{ type: 'input_text', text: 'Read this blank form, every page, front to back.' }]
+  for (const f of o.files) {
+    if (f.kind === 'pdf') parts.push({ type: 'input_file', filename: f.name.replace(/\.pdf$/i, '') + '.pdf', file_data: `data:application/pdf;base64,${f.data.toString('base64')}` })
+    else if (f.kind === 'image') parts.push({ type: 'input_image', image_url: `data:${f.type};base64,${f.data.toString('base64')}`, detail: 'high' })
+    else {
+      const text = docxText(f.data)
+      if (!text) return { ok: false, status: 422, error: 'The Word document couldn’t be opened. Please save it as PDF and upload that.' }
+      parts.push({ type: 'input_text', text: `The form, as written in a Word document (table cells are split by " | ", tick boxes are shown as ☐):\n\n${text}` })
+    }
+  }
+  const key = o.key
+  const sizes = () => pages.map(({ w, h, layout }) => ({ w, h, layout }))
+
+  // A PDF, a Word document or one photo: one call, as ever.
+  if (o.files.length < 2 || o.files.some((f) => f.kind !== 'image')) {
+    const one = await readPart(parts, { key, model: o.model, maxTokens: 24000 })
+    if (!one.ok) return one
+    return { ok: true, reading: normalise(one.raw, o.id, sizes()), usage: one.usage, pages, raw: one.raw }
+  }
+
+  // Page photos: one call to a page, all at once. Each is shown every page (so it knows the sections, names
+  // and earlier boxes) but describes only its own.
+  const count = o.files.length
+  const calls = await Promise.allSettled(
+    o.files.map((_, i) => {
+      const ask: Part = { type: 'input_text', text: `This form has ${count} pages, shown in order. Describe only the boxes on page ${i + 1} of ${count}, and give page ${i + 1} for each of them.` }
+      return readPart([ask, ...parts.slice(1)], { key, model: o.model, maxTokens: 12000, cacheKey: `form-${o.id}`, retryBusy: true })
+    }),
+  )
+  const done = calls.map((c): Call => (c.status === 'fulfilled' ? c.value : { ok: false, status: 502, error: 'The form couldn’t be read just now. Please try again.', detail: 'the call did not start' }))
+  // Every call that answered was paid for, even when another page failed.
+  const usage = addUsage(done.map((c) => c.usage))
+  const failed = done.findIndex((c) => !c.ok)
+  if (failed >= 0) {
+    const bad = done[failed] as Extract<Call, { ok: false }>
+    const busy = done.some((c) => !c.ok && c.status === 429)
+    return { ok: false, status: busy ? 429 : 502, error: bad.error, detail: `page ${failed + 1} of ${count}: ${bad.detail ?? ''}`.trim(), usage }
+  }
+  const raw = joinPages(done.map((c) => (c as Extract<Call, { ok: true }>).raw))
+  return { ok: true, reading: normalise(raw, o.id, sizes()), usage, pages, raw }
 }
 
 /** The real form's pages, when every file is a page image with its size and small enough to keep.
