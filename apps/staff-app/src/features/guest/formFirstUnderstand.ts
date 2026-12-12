@@ -15,6 +15,7 @@
 import type { FieldDef, Workflow } from '../../types.ts'
 import { LOW_CONFIDENCE } from '../../data/workflow.ts'
 import { isOtherPersonName, matchOption, nameFrom, parseAnswer, yesNo } from '../assistant/answers.ts'
+import { asksForState, stateAnswer, statesInAddress } from '../assistant/states.ts'
 import { accountIn, amountIn, date, emailIn, namedDay, phoneIn } from '../assistant/understand.ts'
 
 /** The part of a form-first box this needs to know (written out here, as formFirstForm.ts does, so
@@ -195,6 +196,8 @@ export function understandFor(form: Workflow | undefined) {
     if (def.key === 'customerName') return nameWritten(form, nameFrom(text))
     const written = parseAnswer(def, text)
     if (written === undefined) return null
-    return isOtherPersonName(def) ? nameWritten(form, written) : { value: written }
+    if (isOtherPersonName(def)) return nameWritten(form, written)
+    if (def.kind === 'address') return { value: statesInAddress(written) }
+    return { value: asksForState(box.label) ? stateAnswer(written) : written }
   }
 }

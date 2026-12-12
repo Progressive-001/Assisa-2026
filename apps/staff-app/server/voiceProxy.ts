@@ -35,6 +35,7 @@ import { approvedWithGenerated, converseMessage, replyKey } from './converse.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiVoice } from './voiceProfile.ts'
 import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
 import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/voice/codecs.ts'
+import { STATES } from '../src/features/assistant/states.ts'
 import { isApprovedLine, type FormWords } from '../src/features/privacy/approvedLines.ts'
 import { openaiInstructions, PIDGIN_STYLE, STYLES } from '../src/features/voice/instructions.ts'
 import { bankPrivacy, DEMO_OFF, guestDemoOpen, ON_DEVICE, privacyFromEnv } from './bankPrivacy.ts'
@@ -659,6 +660,8 @@ async function stt(keys: VoiceKeys, req: IncomingMessage, res: ServerResponse, o
     if (withHints) {
       form.append('languages[]', 'en')
       const words = [...names, ...KEYWORDS]
+      // So that "Osun" is not written as "Oshun" or "Ocean".
+      if (expect === 'general' || expect === 'address') words.push(...STATES)
       if (expect === 'name' || expect === 'email' || expect === 'general') words.push(...NIGERIAN_NAMES)
       if (expect === 'email') words.push(...EMAIL_WORDS)
       for (const k of [...new Set(words)]) form.append('keywords[]', k)
