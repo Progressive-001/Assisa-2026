@@ -1130,7 +1130,7 @@ export function getCurrentSuggestion(
 
 /**
  * Builds the spoken summary for "Read it to me" while strictly respecting
- * Bank Privacy Mode: NEVER reads sensitive fields (BVN) aloud.
+ * Bank Privacy Mode: a BVN, NIN, phone or account number only by its last four.
  */
 export function buildPrivacySafeReadbackText(
   form: FormDefinition,

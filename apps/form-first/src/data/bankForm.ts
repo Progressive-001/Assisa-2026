@@ -842,8 +842,8 @@ export const BANK_FORM_STEPS: FormStep[] = [
   {
     id: 'step_bvn',
     section: 2,
-    promptEn: "Share your 11-digit BVN. I'll keep it private and never read it aloud.",
-    promptPidgin: 'Give me your 11-digit BVN. I go keep am private, I no go call am loud.',
+    promptEn: "Share your 11-digit BVN. I'll keep it private.",
+    promptPidgin: 'Give me your 11-digit BVN. I go keep am private.',
     suggestionEn: '22481905317',
     suggestionPidgin: '22481905317',
     fieldIds: ['bvn'],

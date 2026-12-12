@@ -112,15 +112,24 @@ async function play(active: ActiveSpeech, samples: Float32Array<ArrayBuffer>): P
 }
 
 function startSound(sound: Float32Array, onEnd?: () => void): void {
-  const active: ActiveSpeech = { id: ++speechId, controller: new AbortController(), done: () => onEnd?.() };
-  activeSpeech = active;
-  void play(active, new Float32Array(sound)).catch(() => {
-    // It can't be played here: what comes next must not wait for it. (The number is on the screen.)
+  // It can't be played here: what comes next must not wait for it. (The number is on the screen.)
+  const giveUp = () => {
     if (activeSpeech?.id !== active.id) return;
-    activeSpeech = null;
-    void active.context?.close().catch(() => {});
+    stopSpeaking();
     active.done();
-  });
+  };
+  // A device that blocks sound may neither play it nor say so: the form never waits longer than the sound.
+  const guard = setTimeout(giveUp, (sound.length / 24_000) * 1000 + 2000);
+  const active: ActiveSpeech = {
+    id: ++speechId,
+    controller: new AbortController(),
+    done: () => {
+      clearTimeout(guard);
+      onEnd?.();
+    },
+  };
+  activeSpeech = active;
+  void play(active, new Float32Array(sound)).catch(giveUp);
 }
 
 /** Play a sound already on this device (a number in her recorded voice). No request is made. `onEnd` is

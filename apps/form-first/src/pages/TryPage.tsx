@@ -326,6 +326,11 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     if (saysNumbers && voiceOn) numbersVoice?.prepare(language);
   }, [saysNumbers, voiceOn, numbersVoice, language]);
   // The numbers already on the form, so that each is said back once, when it is written or changed.
+  // A recording the customer opened with a tap is still running: no number is said into it.
+  const tapRecording = useRef(isListening);
+  useLayoutEffect(() => {
+    tapRecording.current = isListening;
+  }, [isListening]);
   const numbersSeen = useRef<{ form: FormDefinition; numbers: Map<string, SpokenNumber> } | null>(null);
 
   // Speak each open form question (and correction prompt) once, as the kiosk does. Do not read the
@@ -339,7 +344,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       const seen = numbersSeen.current?.form === form ? numbersSeen.current.numbers : new Map<string, SpokenNumber>();
       const fresh = [...now].filter(([id, n]) => seen.get(id)?.value !== n.value).map(([, n]) => n);
       numbersSeen.current = { form, numbers: now };
-      if (fresh.length && !silent && voiceOn && handedFormSettled && !uploadError) numberSound = numbersVoice.sound(fresh, language);
+      if (fresh.length && !silent && voiceOn && handedFormSettled && !uploadError && !tapRecording.current) numberSound = numbersVoice.sound(fresh, language);
     }
     const sayNumber = (next: () => void) => {
       if (!numberSound) return next();

@@ -20,12 +20,25 @@ describe('the boxes she says', () => {
       field('b', 'Guarantor’s BVN'),
       field('c', 'Account number to credit', 'account'),
       field('d', 'Phone number', 'phone', { groupLabel: 'Next of kin' }),
+      field('e', 'Phone number (Next of kin)', 'phone'),
+      field('f', 'BVN (Guarantor)'),
     ])
       expect(kinds(f), f.label).toEqual([]);
   });
 
   it('two of the same kind: neither, as "your phone number" would not say which', () => {
     expect(kinds(field('a', 'Phone number', 'phone'), field('b', 'Mobile number', 'phone'), field('c', 'BVN'))).toEqual(['bvn']);
+  });
+
+  it('real labels: GSM, "BVN number", "Contact phone number", "(11 digits)"', () => {
+    for (const [label, kind] of [['GSM Number', 'phone'], ['Contact phone number', 'phone'], ['Phone No.', 'phone'], ['BVN Number', undefined], ['BVN (11 digits)', undefined]] as const)
+      expect(kinds(field('a', label, kind)), label).toHaveLength(1);
+  });
+
+  it('a next of kin’s number does not stop the customer’s own; an unclear second number does', () => {
+    const own = field('a', 'Phone number', 'phone');
+    expect(numberBoxes(form(own, field('b', 'Phone number (Next of kin)', 'phone')))).toEqual([{ id: 'a', kind: 'phone' }]);
+    expect(numberBoxes(form(own, field('b', 'Alternative phone number', 'phone')))).toEqual([]);
   });
 
   it('only a whole number', () => {
