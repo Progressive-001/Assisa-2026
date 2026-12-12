@@ -32,6 +32,18 @@ export function stopSpeaking(): void {
   void active?.context?.close().catch(() => {});
 }
 
+/** Measures how loud she is as she plays. */
+let meter: { node: AnalyserNode; wave: Float32Array<ArrayBuffer>; of: number } | null = null;
+
+/** How loud Assisa is right now: 0 (silent) to 1. */
+export function speakingLevel(): number {
+  if (!meter || !activeSpeech || meter.of !== activeSpeech.id) return 0;
+  meter.node.getFloatTimeDomainData(meter.wave);
+  let sum = 0;
+  for (const sample of meter.wave) sum += sample * sample;
+  return Math.min(1, Math.sqrt(sum / meter.wave.length) * 5);
+}
+
 /** Play her voice (24 kHz, mono) as the active speech. It throws if this device will not play it. */
 async function play(active: ActiveSpeech, samples: Float32Array<ArrayBuffer>): Promise<void> {
   const context = new AudioContext({ sampleRate: 24_000 });
@@ -47,6 +59,11 @@ async function play(active: ActiveSpeech, samples: Float32Array<ArrayBuffer>): P
   const source = context.createBufferSource();
   source.buffer = buffer;
   source.connect(context.destination);
+  // Listens in beside the speakers: the sound itself is untouched.
+  const node = context.createAnalyser();
+  node.fftSize = 1024;
+  source.connect(node);
+  meter = { node, wave: new Float32Array(node.fftSize), of: active.id };
   source.onended = () => {
     if (activeSpeech?.id !== active.id) return;
     activeSpeech = null;

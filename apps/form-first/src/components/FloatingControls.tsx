@@ -19,7 +19,10 @@ import {
   VolumeOff,
   VolumeX,
 } from 'lucide-react';
+import { hearingLevel } from '../../../staff-app/src/features/voice/level';
 import { GOV_ID_DIGITS, removeDigits, spliceDigits } from '../lib/privateBox';
+import { speakingLevel } from '../lib/speech';
+import { VoiceBars } from './VoiceBars';
 import type { ChoreographyPhase, Language, ThemeMode } from '../types/form';
 
 /** A BVN or NIN is eleven digits. */
@@ -86,27 +89,6 @@ interface FloatingControlsProps {
   /** After a finished form, another can be started. When false the button says Done and leaves. */
   canFillAnother?: boolean;
   onExit?: () => boolean;
-}
-
-function VoiceBars({ active, color }: { active: boolean; color: string }) {
-  const heights = [8, 14, 18, 12, 7];
-  const delays = ['0ms', '140ms', '280ms', '190ms', '90ms'];
-  return (
-    <span aria-hidden="true" className="inline-flex h-[18px] items-center gap-[2.5px]">
-      {heights.map((h, i) => (
-        <span
-          key={i}
-          className={`w-[2.5px] rounded-full ${active ? 'voice-bar' : ''}`}
-          style={{
-            height: h,
-            backgroundColor: color,
-            animationDelay: delays[i],
-            opacity: active ? 1 : 0.7,
-          }}
-        />
-      ))}
-    </span>
-  );
 }
 
 /**
@@ -706,10 +688,11 @@ export function FloatingControls({
                 style={{ color: voiceError ? '#b42318' : isWriting ? 'var(--ui-accent)' : 'var(--ui-text)' }}
               >
                 {handsFreeMic && listenOn && isListening && !isSpeaking && !isWriting && !isUnderstanding ? (
-                  <Mic data-testid="listening-mic" aria-hidden="true" className="h-[18px] w-[18px] motion-safe:animate-pulse" />
+                  <Mic data-testid="listening-mic" aria-hidden="true" className="h-[18px] w-[18px]" />
                 ) : null}
+                {/* Whoever's turn it is to talk: Assisa's own sound, or the customer's at the open microphone. */}
                 <VoiceBars
-                  active={isWriting || isListening || isSpeaking}
+                  loudness={isSpeaking ? speakingLevel : isListening && !isWriting && !isUnderstanding ? hearingLevel : undefined}
                   color={isWriting || isSpeaking ? 'var(--ui-accent-line)' : 'var(--ui-text)'}
                 />
                 <span className="max-w-[min(80vw,520px)] text-balance">{voiceError ?? listeningLabel}</span>

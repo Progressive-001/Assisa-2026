@@ -1,7 +1,7 @@
 // Playing a sound already on the device (a number in her recorded voice): it ends once, a stop ends it for
 // good, and a device that blocks sound never leaves the form waiting.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { playSound, speakAsAssisa, speakReadback, speechParts, stopSpeaking } from '../speech';
+import { playSound, speakAsAssisa, speakingLevel, speakReadback, speechParts, stopSpeaking } from '../speech';
 
 const SECOND = new Float32Array(24_000).fill(0.2);
 const sources: Array<{ onended?: () => void; start: () => void; stop: () => void }> = [];
@@ -19,6 +19,7 @@ beforeEach(() => {
     resume = () => resume();
     close = async () => undefined;
     createBuffer = () => ({ copyToChannel: () => undefined });
+    createAnalyser = () => ({ fftSize: 0, getFloatTimeDomainData: (wave: Float32Array) => wave.fill(0.1) });
     createBufferSource = () => {
       const source = { connect: () => undefined, start: vi.fn(), stop: vi.fn() };
       sources.push(source);
@@ -47,6 +48,15 @@ describe('a sound on the device', () => {
     sources[0].onended?.();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('is measured only while it plays, for the voice bars', async () => {
+    expect(speakingLevel()).toBe(0);
+    playSound(SECOND);
+    await settle();
+    expect(speakingLevel()).toBeCloseTo(0.5);
+    sources[0].onended?.();
+    expect(speakingLevel()).toBe(0);
   });
 
   it('blocked, with no answer from the device: the form goes on just after it would have ended', async () => {

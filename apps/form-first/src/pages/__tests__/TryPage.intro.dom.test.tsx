@@ -19,6 +19,7 @@ vi.mock('../../lib/voiceEngine', async (importOriginal) => ({
   },
 }));
 vi.mock('../../lib/speech', () => ({
+  speakingLevel: () => 0,
   speakAsAssisa: (text: string, end?: () => void) => {
     said.push({ text, end });
     return true;
