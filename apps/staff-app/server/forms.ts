@@ -133,7 +133,7 @@ export async function handleForms(deps: FormsDeps, access: Access, req: Incoming
       const fileName = (checked.files[0]?.name ?? 'Form').replace(/ page \d+\.jpg$/i, '').replace(/\.(pdf|docx|jpe?g|png|webp)$/i, '')
       if (!read.ok) {
         console.info(`[forms] read failed: ${read.status} ${read.detail?.replace(/\s+/g, ' ').slice(0, 200) ?? ''}`)
-        const why = read.detail?.startsWith('incomplete') ? 'Cut short: too long to finish' : read.status === 429 ? 'Too many readings at once' : read.usage ? 'No form in the reply' : 'No reply in time'
+        const why = read.reason === 'cut_short' ? 'Cut short: too long to finish' : read.status === 429 ? 'Too many readings at once' : read.reason === 'no_form' ? 'No form in the reply' : 'No reply in time'
         noted(false, fileName, read.usage, why)
         return json(res, read.status, { error: read.error })
       }
