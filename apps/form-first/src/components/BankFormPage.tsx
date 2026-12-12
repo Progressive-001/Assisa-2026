@@ -153,7 +153,7 @@ export function BankFormPage({ pageIndex, fields, activeSection }: BankFormPageP
             x={34}
             y={342}
             text="Bank Verification Number (BVN)"
-            sub="· 11 digits · Private (never spoken aloud)"
+            sub="· 11 digits · Kept private"
           />
           <FieldLabel x={34} y={399} text="Means of Identification" sub="(Tick one)" />
           <FieldLabel x={34} y={438} text="Identification Document Number" />

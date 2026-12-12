@@ -4,6 +4,7 @@
 //
 // What is read is what the screen shows, by the same masking (assistant/answers.ts: present):
 //   · phone, account number, transaction reference: the last four only ("ends in five, double zero, four");
+//   · BVN, NIN: the last four; all eleven only when `whole` is asked for (a customer on a headset);
 //   · amount: in full, in words ("two hundred and fifty thousand, five hundred naira");
 //   · date: the day, the date and the month ("Wednesday, the twenty-fifth of November"), and the year
 //     only when it isn't this year;
@@ -22,15 +23,16 @@ import { piecesOf, type PieceKey, type PieceLanguage } from './pieces.ts'
 export type Step = { piece: PieceKey; gap: number }
 export type Reading = { steps: Step[]; unsayable: string[] }
 
-export type DetailKind = 'phone' | 'account' | 'reference' | 'amount' | 'date' | 'name' | 'email' | 'address'
+export type DetailKind = 'bvn' | 'nin' | 'phone' | 'account' | 'reference' | 'amount' | 'date' | 'name' | 'email' | 'address'
 /** `value`: as stored (an amount "18500.50", a date "2026-11-25"). `shown`: as the screen shows it
- *  (an email "emmanuel.t••••@gmail.com"); only the email uses it. */
-export type Detail = { kind: DetailKind; value: string; shown?: string }
+ *  (an email "emmanuel.t••••@gmail.com"); only the email uses it.
+ *  `whole`: every digit of a BVN or NIN, not its last four; only they use it. */
+export type Detail = { kind: DetailKind; value: string; shown?: string; whole?: boolean }
 
 /** The gaps, in seconds: within a number ("two hundred"), after a thousand or a million (a comma),
- *  between digits or letters read one by one, between names, after the words before a detail, and
+ *  between digits or letters read one by one, between the groups of a whole BVN or NIN, between names, after the words before a detail, and
  *  between two details. */
-export const GAP = { word: 0.03, comma: 0.16, digit: 0.24, letter: 0.22, name: 0.55, lead: 0.2, detail: 0.65 } as const
+export const GAP = { word: 0.03, comma: 0.16, digit: 0.24, group: 0.5, letter: 0.22, name: 0.55, lead: 0.2, detail: 0.65 } as const
 
 const run = (pieces: PieceKey[], gap: number): Step[] => pieces.map((piece) => ({ piece, gap }))
 
@@ -131,6 +133,21 @@ const lastFour = (value: string, digitsOnly: boolean) => [...(digitsOnly ? value
 /** A run that starts with the words before it ("The amount is"). */
 const led = (lead: PieceKey, body: Step[]): Step[] => [{ piece: lead, gap: 0 }, ...(body.length ? [{ ...body[0], gap: GAP.lead }, ...body.slice(1)] : [])]
 
+/** A BVN or NIN: its last four, or all of it in three short groups (4, 3, 4), so it can be followed.
+ *  Anything that isn't eleven digits is not read. */
+function govIdSteps(value: string, whole: boolean, unsayable: string[]): Step[] {
+  const digits = value.replace(/\D/g, '')
+  if (digits.length !== 11) {
+    unsayable.push(value)
+    return []
+  }
+  if (!whole) return oneByOne(lastFour(digits, true), GAP.digit, unsayable)
+  return [digits.slice(0, 4), digits.slice(4, 7), digits.slice(7)].flatMap((group, i) => {
+    const said = oneByOne([group], GAP.digit, unsayable)
+    return i ? [{ ...said[0], gap: GAP.group }, ...said.slice(1)] : said
+  })
+}
+
 function amountSteps(value: string, unsayable: string[]): Step[] {
   const total = Math.round(Number(value.replace(/[₦,\s]/g, '')) * 100)
   const naira = Math.floor(total / 100)
@@ -206,10 +223,16 @@ function emailSteps(shown: string, unsayable: string[]): Step[] {
 }
 
 /** One detail, read the way the screen shows it. */
-export function detailReading({ kind, value, shown }: Detail, today = new Date()): Reading {
+export function detailReading({ kind, value, shown, whole = false }: Detail, today = new Date()): Reading {
   const unsayable: string[] = []
   let steps: Step[]
   switch (kind) {
+    case 'bvn':
+      steps = led(whole ? 'sayWholeBvn' : 'sayBvn', govIdSteps(value, whole, unsayable))
+      break
+    case 'nin':
+      steps = led(whole ? 'sayWholeNin' : 'sayNin', govIdSteps(value, whole, unsayable))
+      break
     case 'phone':
       steps = led('sayPhone', oneByOne(lastFour(value, true), GAP.digit, unsayable))
       break

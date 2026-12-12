@@ -40,7 +40,8 @@ export function staffLineId(language: PieceLanguage, voice: string): string {
   return clipId(PIECE_PROVIDER, voice, styleFor(said), '', language === 'pcm' ? 'pcm' : '', said)
 }
 
-async function fetchSound(id: string): Promise<Float32Array | undefined> {
+/** One recording, from the app's own files. */
+export async function fetchSound(id: string): Promise<Float32Array | undefined> {
   try {
     const res = await fetch(`/voice/${id}.pcm`)
     if (!res.ok || (res.headers.get('Content-Type') ?? '').includes('text/html')) return undefined

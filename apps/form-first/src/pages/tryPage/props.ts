@@ -1,6 +1,7 @@
 // What the form screen is given: its props, and what each one is for.
 import type { AnswerGuard } from '../../lib/secrets';
 import type { ListenPref } from '../../lib/onDeviceListening';
+import type { NumbersVoice } from '../../lib/numbersVoice';
 import type { AnswerUnderstander, ConfirmedForm, Language } from '../../types/form';
 
 export interface TryPageProps {
@@ -50,6 +51,10 @@ export interface TryPageProps {
   voiceOn?: boolean;
   /** The visitor turned Assisa's voice off or on from the form screen. */
   onVoiceOnChange?: (on: boolean) => void;
+  /** Her recorded voice for the customer's own numbers (BVN, NIN, phone, account). With it, she says a number
+   *  back by its last four as soon as it is on the form, and again in "Read it to me", made on the device with
+   *  no request. Without it, only "Read it to me" says them, in the device's own voice. */
+  numbersVoice?: NumbersVoice;
   /** The app really is in Bank Privacy Mode. Otherwise the menu says plainly where the voice goes. */
   privacyMode?: boolean;
   /** Where the customer's voice is turned into words. 'cloud' (the default): OpenAI. 'on-device' (the

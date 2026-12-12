@@ -347,9 +347,9 @@ describe('a BVN or NIN is typed, masked, checked here, and can be given to staff
 
   it('the caption says to type it and that it will not be said out loud', () => {
     const asking = at('bvn');
-    expect(getAssisaCaption(asking, form, 'en')).toBe('Type your BVN; I won’t say it out loud.');
-    expect(typeItCaption(fieldOf('bvn'), 'pcm')).toBe('Type your BVN; I no go call am loud.');
-    expect(getAssisaCaption(beginFieldCorrection(asking, form, 'bvn'), form, 'en')).toBe('Type your BVN; I won’t say it out loud.');
+    expect(getAssisaCaption(asking, form, 'en')).toBe('Type your BVN; I’ll only say the last four digits.');
+    expect(typeItCaption(fieldOf('bvn'), 'pcm')).toBe('Type your BVN; na only the last four digits I go call.');
+    expect(getAssisaCaption(beginFieldCorrection(asking, form, 'bvn'), form, 'en')).toBe('Type your BVN; I’ll only say the last four digits.');
     expect(boxName(fieldOf('bvn'), 'en')).toBe('BVN');
   });
 
@@ -369,7 +369,7 @@ describe('a BVN or NIN is typed, masked, checked here, and can be given to staff
       const state = await say(at('bvn'), bad);
       expect(state.values.bvn, bad).toBeUndefined();
       expect(state.lastErrorKey, bad).toBe('not_understood');
-      expect(getAssisaCaption(state, form, 'en'), bad).toBe('That isn’t 11 digits. Type your 11-digit BVN again; I won’t say it out loud.');
+      expect(getAssisaCaption(state, form, 'en'), bad).toBe('That isn’t 11 digits. Type your 11-digit BVN again; I’ll only say the last four.');
     }
     // The same check without the kiosk's reader (the plain path).
     const plain = submitCustomerInput(at('bvn'), form, '2248190531');
@@ -398,7 +398,7 @@ describe('a BVN or NIN is typed, masked, checked here, and can be given to staff
       expect(getAssisaCaption(state, form, 'en')).not.toContain(eleven);
       expect(speechPlan(state, form, 'en').text).not.toContain(eleven);
     }
-    expect(speechPlan(at('bvn'), form, 'en')).toEqual({ text: 'Type your BVN; I won’t say it out loud.', cloud: true });
+    expect(speechPlan(at('bvn'), form, 'en')).toEqual({ text: 'Type your BVN; I’ll only say the last four digits.', cloud: true });
   });
 
   it('can be given to staff instead: the box stays empty, the form goes on, the form can still be confirmed', async () => {

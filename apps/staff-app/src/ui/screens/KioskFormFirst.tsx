@@ -6,6 +6,7 @@ import { needsDesk } from '../../features/case/caseRules'
 import { noticeChoiceOf, type ScreenResult } from '../../features/guest/formFirstEnd'
 import { checkFormFirstAnswer } from '../../features/guest/formFirstGuard'
 import '../../features/guest/formFirstListening'
+import { numbersVoice } from '../../features/guest/formFirstNumbers'
 import { understandFor } from '../../features/guest/formFirstUnderstand'
 import { formFilled, workflowFor } from '../../features/guest/formFirstWorkflow'
 import { SEND_PATIENCE_MS, sentState } from '../../features/kiosk/sent'
@@ -238,6 +239,7 @@ export default function KioskFormFirst({ opened, onDone }: { opened: OpenedForm;
             onActivity={present}
             voiceOn={sound}
             onVoiceOnChange={(on) => setVoiceSettings({ sound: on })}
+            numbersVoice={numbersVoice}
             privacyMode={bankPrivacyMode()}
             listen={listen}
             handsFree

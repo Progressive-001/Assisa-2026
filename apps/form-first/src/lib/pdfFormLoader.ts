@@ -148,12 +148,12 @@ export async function loadUploadedPdfForm(file: File): Promise<FormDefinition> {
     id: `pdf_step_${idx + 1}`,
     section: field.section,
     promptEn: field.sensitive
-      ? `Share your ${field.label}. I'll keep it private and never read it aloud.`
+      ? `Share your ${field.label}. I'll keep it private.`
       : field.type === 'tick'
         ? `Should I tick "${field.label}"?`
         : `What should I write for ${field.label}?`,
     promptPidgin: field.sensitive
-      ? `Give me your ${field.label}. I no go call am loud.`
+      ? `Give me your ${field.label}. I go keep am private.`
       : field.type === 'tick'
         ? `Make I tick "${field.label}"?`
         : `Wetin make I write for ${field.label}?`,

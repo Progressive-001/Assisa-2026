@@ -69,20 +69,20 @@ export function maskedDigits(value: string): string {
   return `${'•'.repeat(Math.max(0, digits.length - 4))}${digits.slice(-4)}`;
 }
 
-/** The caption on a BVN or NIN box: typed, never said aloud. */
+/** The caption on a BVN or NIN box: typed, and only its last four are ever said back. */
 export function typeItCaption(field: FormField, language: Language): string {
   const name = boxName(field, language);
   return language === 'pcm'
-    ? `Type your ${name}; I no go call am loud.`
-    : `Type your ${name}; I won’t say it out loud.`;
+    ? `Type your ${name}; na only the last four digits I go call.`
+    : `Type your ${name}; I’ll only say the last four digits.`;
 }
 
 /** An answer in a BVN or NIN box that was not 11 digits. */
 export function notElevenCaption(field: FormField, language: Language): string {
   const name = boxName(field, language);
   return language === 'pcm'
-    ? `Dat one no be ${GOV_ID_DIGITS} digits. Type your ${GOV_ID_DIGITS}-digit ${name} again; I no go call am loud.`
-    : `That isn’t ${GOV_ID_DIGITS} digits. Type your ${GOV_ID_DIGITS}-digit ${name} again; I won’t say it out loud.`;
+    ? `Dat one no be ${GOV_ID_DIGITS} digits. Type your ${GOV_ID_DIGITS}-digit ${name} again; na only the last four I go call.`
+    : `That isn’t ${GOV_ID_DIGITS} digits. Type your ${GOV_ID_DIGITS}-digit ${name} again; I’ll only say the last four.`;
 }
 
 /** What the read-back says for a private box: never the whole number or the whole address. */

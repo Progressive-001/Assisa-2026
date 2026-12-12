@@ -102,7 +102,7 @@ const LABELS: { page: 1 | 2; text: string; sub?: string; x: number; y: number }[
   { page: 1, text: 'First Name', x: 304, y: 230 },
   { page: 1, text: 'Other / Middle Names', x: 34, y: 284 },
   { page: 1, text: 'Date of Birth', sub: '(DD / MM / YYYY)', x: 304, y: 284 },
-  { page: 1, text: 'Bank Verification Number (BVN)', sub: '· 11 digits · Private (never spoken aloud)', x: 34, y: 342 },
+  { page: 1, text: 'Bank Verification Number (BVN)', sub: '· 11 digits · Kept private', x: 34, y: 342 },
   { page: 1, text: 'Means of Identification', sub: '(Tick one)', x: 34, y: 399 },
   { page: 1, text: 'Identification Document Number', x: 34, y: 438 },
   // Page 1, section 3
@@ -376,7 +376,7 @@ function drawPage(n: number): string {
         'Meridian Trust Bank PLC processes your personal information strictly to open and operate your',
         'account, verify your identity against CBN / NIBSS registries, and meet statutory',
         'anti-money-laundering obligations. Assisa Bank Privacy Mode ensures your conversation is never',
-        'stored and your BVN is never read aloud. By signing below, I confirm that all details',
+        'stored and your BVN is kept private. By signing below, I confirm that all details',
         'entered on this form are true, accurate, and complete.',
       ], 'DATA PROTECTION & CUSTOMER DECLARATION (NDPA 2023)'),
     )

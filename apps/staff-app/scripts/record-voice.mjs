@@ -10,7 +10,7 @@
 //                                                details out, and other short standing lines: about 60)
 //   npm run voice:record -- --all                every fixed line in the phrase list (about 900:
 //                                                docs/voice/phrases.csv); only if you want them all
-//   npm run voice:record -- --pieces             also her pieces for "Read it to me" (270 short
+//   npm run voice:record -- --pieces             also her pieces for "Read it to me" (278 short
 //                                                clips: digits, number words, days, months, dates,
 //                                                letters, a few framing words; English and Pidgin),
 //                                                joined on the tablet so a customer's details are

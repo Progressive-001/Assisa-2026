@@ -230,7 +230,7 @@ describe('what is said aloud', () => {
     expect(cloud.join('\n')).not.toContain('Is that right?');
     // The whole line, value included, was spoken by the device's own voice.
     expect(spoken).toContain('I heard 05/06/1990. Is that right?');
-    expect(cloud).toContain('Type your BVN; I won’t say it out loud.');
+    expect(cloud).toContain('Type your BVN; I’ll only say the last four digits.');
     for (const answer of ['monday', '05/06/1990', '5 june', '12 Allen Avenue', 'Allen', '0803', '08031234567', '0123456789', 'woman', 'SMS and card']) {
       expect(cloud.join('\n'), answer).not.toContain(answer);
     }
@@ -295,7 +295,7 @@ describe('a BVN or NIN on the screen', () => {
   it('is typed (masked as typed), checked as 11 digits, never said, and can be given to staff', async () => {
     open({ understand: practiceReader });
     await toBvn();
-    expect(controls().caption).toBe('Type your BVN; I won’t say it out loud.');
+    expect(controls().caption).toBe('Type your BVN; I’ll only say the last four digits.');
     expect(controls().inputMasked).toBe(true);
     expect(controls().suggestion).toBe('22481905317');
     expect(controls().suggestionLabel).toBe('•••••••5317');
@@ -303,7 +303,7 @@ describe('a BVN or NIN on the screen', () => {
     // The microphone is not offered for it: cloud listening never hears it.
     await say('2248190531');
     expect(stage().values.bvn).toBeUndefined();
-    expect(controls().caption).toBe('That isn’t 11 digits. Type your 11-digit BVN again; I won’t say it out loud.');
+    expect(controls().caption).toBe('That isn’t 11 digits. Type your 11-digit BVN again; I’ll only say the last four.');
     await say('22481905317');
     expect(stage().values.bvn).toBe('22481905317');
     expect(otherCalls()).toHaveLength(0);
