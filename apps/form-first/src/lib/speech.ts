@@ -1,9 +1,11 @@
-/** Speech playback for the form-first pilot. Question audio must come from the staff app's
- * protected OpenAI voice endpoint; the browser voice is used only for private read-back text. */
+/** Speech playback for the form screen. Assisa has one voice: the staff app's protected voice service
+ * (`/api/tts`) and her own recordings. The browser's built-in voice is never used: when hers cannot be
+ * had, the words are on the screen. */
 
 import { voiceHeaders } from './demoMark';
 
-let cachedVoice: SpeechSynthesisVoice | null = null;
+/** The voice service takes this much at a time (MAX_TEXT, apps/staff-app/server/voiceProxy.ts). */
+const MOST_AT_ONCE = 1000;
 
 type ActiveSpeech = {
   id: number;
@@ -14,36 +16,8 @@ type ActiveSpeech = {
 };
 let activeSpeech: ActiveSpeech | null = null;
 let speechId = 0;
-// Whether the browser's own voice was ever asked to speak. When Assisa's voice is turned off it never
-// is, and then the browser's speech service is not touched at all, not even to cancel.
-let browserVoiceUsed = false;
-// Goes up each time she is stopped or starts something new: a part that was to follow is then dropped.
-let stops = 0;
-
-/** The browser's voices that speak on this device. A voice with `localService` false (Chrome's "Google UK English
- *  Female" is one) sends the text to be spoken to a server, so in Bank Privacy Mode it is never used. */
-export function localVoices(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
-  return voices.filter((voice) => voice.localService === true);
-}
-
-function pickConsistentVoice(localOnly = false): SpeechSynthesisVoice | null {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const all = window.speechSynthesis.getVoices();
-  const voices = localOnly ? localVoices(all) : all;
-  if (!voices.length) return localOnly ? null : cachedVoice;
-  if (cachedVoice && voices.some((voice) => voice.voiceURI === cachedVoice?.voiceURI)) return cachedVoice;
-
-  cachedVoice =
-    voices.find((voice) => /en-NG|en-GB/i.test(voice.lang) && /female|samantha|martha|serena|kate|google uk english female/i.test(voice.name)) ??
-    voices.find((voice) => /en-GB|en-NG/i.test(voice.lang)) ??
-    voices.find((voice) => /^en/i.test(voice.lang)) ??
-    voices[0] ??
-    null;
-  return cachedVoice;
-}
 
 export function stopSpeaking(): void {
-  stops++;
   const active = activeSpeech;
   activeSpeech = null;
   active?.controller.abort();
@@ -53,37 +27,6 @@ export function stopSpeaking(): void {
     // Already ended.
   }
   void active?.context?.close().catch(() => {});
-  if (browserVoiceUsed && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    browserVoiceUsed = false;
-    window.speechSynthesis.cancel();
-  }
-}
-
-function speakInBrowser(text: string, onEnd?: () => void, localOnly = false): boolean {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    onEnd?.();
-    return false;
-  }
-  try {
-    const voice = pickConsistentVoice(localOnly);
-    // On the device only, and no voice here speaks on the device: silent. The caption is on the screen.
-    if (localOnly && !voice) {
-      onEnd?.();
-      return false;
-    }
-    browserVoiceUsed = true;
-    const utterance = new SpeechSynthesisUtterance(text);
-    if (voice) utterance.voice = voice;
-    utterance.rate = 0.96;
-    utterance.pitch = 1;
-    utterance.onend = () => onEnd?.();
-    utterance.onerror = () => onEnd?.();
-    window.speechSynthesis.speak(utterance);
-    return true;
-  } catch {
-    onEnd?.();
-    return false;
-  }
 }
 
 /** Play her voice (24 kHz, mono) as the active speech. It throws if this device will not play it. */
@@ -139,35 +82,57 @@ export function playSound(sound: Float32Array, onEnd?: () => void): void {
   startSound(sound, onEnd);
 }
 
-/** The read-back, all on this device: the words in the device's own voice, then the customer's numbers in
- *  her recorded voice. Stopping her stops both. */
-export function speakReadback(text: string, numbers: Float32Array, onEnd?: () => void, localVoiceOnly = false): void {
-  stopSpeaking();
-  const at = stops;
-  const thenNumbers = () => {
-    if (stops === at) startSound(numbers, onEnd);
-  };
-  if (text) speakInBrowser(text, thenNumbers, localVoiceOnly);
-  else thenNumbers();
+/** A long text in parts the voice service takes whole, cut between sentences (or words, in a very long one). */
+export function speechParts(text: string, most = MOST_AT_ONCE): string[] {
+  const parts: string[] = [];
+  for (const sentence of text.trim().split(/(?<=[.!?])\s+/)) {
+    const pieces = sentence.length <= most ? [sentence] : sentence.match(new RegExp(`.{1,${most}}(?:\\s|$)|.{1,${most}}`, 'gs')) ?? [];
+    for (const piece of pieces.map((p) => p.trim()).filter(Boolean)) {
+      const last = parts[parts.length - 1];
+      if (last !== undefined && last.length + piece.length + 1 <= most) parts[parts.length - 1] = `${last} ${piece}`;
+      else parts.push(piece);
+    }
+  }
+  return parts;
 }
 
-/** Read a question in OpenAI's voice via `/api/tts`. If that service is unavailable, report it
- * instead of silently switching to a different browser voice. `cloud=false` is reserved for private
- * read-backs that contain customer answers and must stay on-device. `localVoiceOnly` (Bank Privacy Mode): the
- * browser's voice is used only if it is one that speaks on this device; otherwise nothing is said aloud. */
+/** The read-back: the words in her voice, then the customer's own numbers from her recordings on this device.
+ *  The numbers are said even when the words can't be. Stopping her stops both. */
+export function speakReadback(
+  text: string,
+  numbers: Float32Array | null,
+  onEnd?: () => void,
+  language: 'en' | 'pcm' = 'en',
+  onUnavailable?: (reason: string) => void
+): void {
+  speakAsAssisa(text, () => (numbers ? startSound(numbers, onEnd) : onEnd?.()), language, onUnavailable);
+}
+
+/** Say a line in her voice via `/api/tts`. If that service is unavailable it is reported, and nothing is
+ *  said: never another voice. What is passed here leaves the device, so never a BVN, NIN, phone or account
+ *  number (`speechPlan` and `buildReadbackText` see to it). `onEnd` is not called when she is stopped. */
 export function speakAsAssisa(
   text: string,
   onEnd?: () => void,
   language: 'en' | 'pcm' = 'en',
-  cloud = true,
-  onUnavailable?: (reason: string) => void,
-  localVoiceOnly = false
-): boolean {
+  onUnavailable?: (reason: string) => void
+): void {
   stopSpeaking();
-  if (!cloud) return speakInBrowser(text, onEnd, localVoiceOnly);
+  const [first, ...rest] = speechParts(text);
+  if (first === undefined) {
+    onEnd?.();
+    return;
+  }
+  sayPart(first, rest, onEnd, language, onUnavailable);
+}
 
+function sayPart(text: string, rest: string[], onEnd: (() => void) | undefined, language: 'en' | 'pcm', onUnavailable?: (reason: string) => void): void {
   const id = ++speechId;
-  const active: ActiveSpeech = { id, controller: new AbortController(), done: () => onEnd?.() };
+  const active: ActiveSpeech = {
+    id,
+    controller: new AbortController(),
+    done: () => (rest.length ? sayPart(rest[0], rest.slice(1), onEnd, language, onUnavailable) : onEnd?.()),
+  };
   activeSpeech = active;
   const fail = (reason: string) => {
     if (activeSpeech?.id !== id || active.controller.signal.aborted) return;
@@ -179,7 +144,8 @@ export function speakAsAssisa(
     }
     void active.context?.close().catch(() => {});
     onUnavailable?.(reason);
-    active.done();
+    // The parts after it would fail too: the words are on the screen.
+    onEnd?.();
   };
 
   void (async () => {
@@ -211,5 +177,4 @@ export function speakAsAssisa(
       }
     }
   })();
-  return true;
 }

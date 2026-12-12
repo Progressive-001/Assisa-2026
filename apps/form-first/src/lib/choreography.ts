@@ -1,12 +1,12 @@
 import { parseSingleFieldCorrection } from '../data/bankForm';
 import { screenAnswer, type AnswerGuard } from './secrets';
+import { formLine } from '../../../staff-app/src/features/voice/formLines';
 import {
   boxName,
   govIdDigits,
   isGovIdBox,
   notElevenCaption,
   privateKind,
-  privateReadback,
   typeItCaption,
 } from './privateBox';
 import type {
@@ -1059,9 +1059,8 @@ export function getQuestionSpeechText(
   form: FormDefinition,
   language: Language
 ): string {
-  // A guess waiting for a yes: the whole line is said, what Assisa heard included, so that a customer
-  // who only listens can say yes or no. It holds the customer's own answer, so `speechPlan` keeps it
-  // on the device: it is never sent to a voice service.
+  // A guess waiting for a yes: the whole line, what Assisa heard included, so that a customer who only
+  // listens can say yes or no. `speechPlan` decides how much of it her voice may say.
   const prompt = getAssisaCaption(state, form, language);
   if (state.phase !== 'asking' || state.resumeOffer) return prompt;
 
@@ -1128,53 +1127,77 @@ export function getCurrentSuggestion(
   return null;
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** Dates as a person says them: "05/06/1990" (day first, as the form writes them) as "5 June 1990". */
+const datesInWords = (text: string) =>
+  text.replace(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g, (date, day, month, year) => (MONTHS[Number(month) - 1] ? `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}` : date));
+
+/** A run of digits long enough to be a phone, account, card or ID number, however it is spaced. */
+const holdsLongNumber = (value: string) => /\d{7,}/.test(value.replace(/[\s().+-]/g, ''));
+
+/** A box whose answer is never sent to a voice service: a BVN, NIN, phone or account number, anything else
+ *  the form marks private, and any other answer with a long number in it. An email and an address are said. */
+function neverSentToVoice(field: FormField, value: string): boolean {
+  if (field.type === 'tick' || (field.type === 'cells' && (field.cellFormat === 'date' || field.cellFormat === 'amount'))) return false;
+  const kind = privateKind(field);
+  return (kind !== null && kind !== 'email' && kind !== 'address') || holdsLongNumber(value);
+}
+
 /**
- * Builds the spoken summary for "Read it to me" while strictly respecting
- * Bank Privacy Mode: a BVN, NIN, phone or account number only by its last four.
+ * The words of "Read it to me", for her voice (a service outside the device). A BVN, NIN, phone or account
+ * number is never in them: the customer's own are said from her recordings on the device (`saidElsewhere`),
+ * and any other is on the screen to check.
  */
-export function buildPrivacySafeReadbackText(
+export function buildReadbackText(
   form: FormDefinition,
   values: FormValues,
   language: Language,
-  /** Boxes said in her recorded voice instead: left out here, so nothing is said twice. */
+  /** Boxes said from her recordings instead: left out here, so nothing is said twice. */
   saidElsewhere: ReadonlySet<string> = new Set()
 ): string {
   const isPidgin = language === 'pcm';
   const parts: string[] = [];
+  let lastGroup: string | undefined;
 
   for (const field of form.fields) {
     if (saidElsewhere.has(field.id)) continue;
     const val = values[field.id];
     if (val === undefined || val === '' || val === false) continue;
 
-    if (field.sensitive && field.type !== 'tick') {
-      parts.push(privateReadback(field, String(val), language));
+    if (field.type === 'tick') {
+      if (val !== true) continue;
+      // "Debit card: Yes.", not a bare "Yes."; the question's name once, before its first answer.
+      const option = field.tickOptionLabel ?? field.label;
+      const group = field.groupLabel && field.groupLabel !== option && field.groupLabel !== lastGroup ? `${field.groupLabel}: ` : '';
+      lastGroup = field.groupLabel;
+      parts.push(`${group}${option}.`);
       continue;
     }
 
-    if (field.type === 'tick' && val === true) {
-      parts.push(`${field.tickOptionLabel ?? field.label}.`);
+    const text = String(val);
+    if (neverSentToVoice(field, text)) {
+      const name = boxName(field, language);
+      parts.push(isPidgin ? `Abeg check the ${name} for the screen.` : `Please check the ${name} on the screen.`);
       continue;
     }
 
     if (field.type === 'cells' && field.cellFormat === 'date') {
-      const d = String(val);
-      const formatted = d.length === 8 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d;
-      parts.push(`${field.label}: ${formatted}.`);
+      parts.push(`${field.label}: ${datesInWords(text.length === 8 ? `${text.slice(0, 2)}/${text.slice(2, 4)}/${text.slice(4)}` : text)}.`);
       continue;
     }
 
     if (field.type === 'cells' && field.cellFormat === 'amount') {
-      parts.push(`${field.label}: ${Number(val).toLocaleString()} Naira.`);
+      parts.push(`${field.label}: ${Number(text).toLocaleString()} Naira.`);
       continue;
     }
 
     if (field.type === 'signature') {
-      parts.push(isPidgin ? `Signed by ${val}.` : `Signed by ${val}.`);
+      parts.push(`Signed by ${text}.`);
       continue;
     }
 
-    parts.push(`${field.label}: ${val}.`);
+    parts.push(`${field.label}: ${datesInWords(text)}.`);
   }
 
   if (parts.length === 0) {
@@ -1187,37 +1210,26 @@ export function buildPrivacySafeReadbackText(
   return parts.join(' ');
 }
 
-/** The words the customer gave that are on the form now, so a spoken line can be checked for them. */
-function customerWords(state: ChoreographyState): string[] {
-  const words: string[] = [];
-  for (const value of Object.values(state.values)) {
-    if (typeof value === 'string' && value.trim().length >= 2) words.push(value.trim().toLowerCase());
-  }
-  if (state.check) {
-    words.push(state.check.shown.toLowerCase());
-    for (const [, value] of state.check.acts) if (typeof value === 'string' && value.trim().length >= 2) words.push(value.trim().toLowerCase());
-  }
-  for (const act of state.pendingActs) if (typeof act[1] === 'string' && act[1].trim().length >= 2) words.push(act[1].trim().toLowerCase());
-  return words;
-}
-
 /**
- * What to say aloud for the question on the screen, and which voice may say it. A line that holds any
- * of the customer's answers is spoken on the device only (`cloud: false`); every other line (a
- * question, with no answer in it) may use the cloud voice. The guess check ("I heard 28/11/2026. Is
- * that right?") is said in full, value included, and so only on the device.
+ * What her voice says for the line on the screen (`shown`). Every line is the form's own wording but one: a
+ * guess ("I heard 12 Allen Avenue. Is that right?"), which holds the customer's answer. It is said in full,
+ * except when the answer may not be sent to a voice service: a BVN, NIN, phone or account number, or any
+ * answer at all with `fixedLinesOnly` (Bank Privacy Mode). Then a fixed line asks them to look at it.
  */
 export function speechPlan(
   state: ChoreographyState,
   form: FormDefinition,
-  language: Language
-): { text: string; cloud: boolean } {
-  const text = getQuestionSpeechText(state, form, language);
-  const said = text.toLowerCase();
-  // A guess waiting for a yes always carries the customer's answer: on the device, whatever it is.
-  const guess = (state.phase === 'asking' || state.phase === 'correcting') && Boolean(state.check);
-  const holdsAnswer = guess || customerWords(state).some((word) => said.includes(word));
-  return { text, cloud: !holdsAnswer };
+  language: Language,
+  fixedLinesOnly = false
+): { text: string; shown: string } {
+  const shown = getQuestionSpeechText(state, form, language);
+  const check = state.phase === 'asking' || state.phase === 'correcting' ? state.check : null;
+  if (!check) return { text: shown, shown };
+  const mayNotBeSent = fixedLinesOnly || holdsLongNumber(check.shown) || check.acts.some(([id, value]) => {
+    const field = getFieldById(form, id);
+    return field !== undefined && neverSentToVoice(field, String(value));
+  });
+  return { text: mayNotBeSent ? formLine('isThatRight', language) : datesInWords(shown), shown };
 }
 
 /**

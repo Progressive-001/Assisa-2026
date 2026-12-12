@@ -33,7 +33,7 @@ export type ReadScreen = {
 
 /** A guard only: the longest one line may go on before the reading moves past it, so a voice that
  *  starts and never ends can't hold a screen for ever. Far longer than any line takes, even on a
- *  slow connection (the voice itself gives a line that doesn't come to the browser's voice sooner). */
+ *  slow connection. */
 export const stallFor = (text: string) => 45000 + text.length * 150
 
 export function useReadAloud(screen: ReadScreen) {

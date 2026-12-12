@@ -10,7 +10,7 @@ import { TryPage, type TryPageProps } from '../TryPage';
 
 type Capture = { onTranscript: (text: string) => void; onEnd: () => void };
 const captures: Capture[] = [];
-const said: Array<{ text: string; cloud: boolean; end?: () => void }> = [];
+const said: Array<{ text: string; end?: () => void }> = [];
 vi.mock('../../lib/voiceEngine', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/voiceEngine')>()),
   startVoiceCapture: (options: Capture) => {
@@ -19,8 +19,8 @@ vi.mock('../../lib/voiceEngine', async (importOriginal) => ({
   },
 }));
 vi.mock('../../lib/speech', () => ({
-  speakAsAssisa: (text: string, end?: () => void, _language?: string, cloud = true) => {
-    said.push({ text, end, cloud });
+  speakAsAssisa: (text: string, end?: () => void) => {
+    said.push({ text, end });
     return true;
   },
   stopSpeaking: () => undefined,
@@ -80,12 +80,11 @@ const finishSpeaking = async () => {
 };
 
 describe('the introduction', () => {
-  it('is the caption and is said first, once, by the cloud voice; then the first question', async () => {
+  it('is the caption and is said first, once; then the first question', async () => {
     open();
     await wait(100);
     expect(caption()).toContain(INTRO.en);
     expect(said.map((s) => s.text)).toEqual([INTRO.en]);
-    expect(said[0].cloud).toBe(true);
     await finishSpeaking();
     await wait(5000); // it stays long enough to read, even when her voice ends at once
     expect(caption()).toMatch(/date of birth/i);
@@ -167,11 +166,11 @@ describe('the introduction', () => {
     expect(said.length).toBeGreaterThan(1);
   });
 
-  it('is said on the device in Bank Privacy Mode (the cloud voice there says only approved lines)', async () => {
+  it('in Bank Privacy Mode is on the screen, and a fixed, approved line is said', async () => {
     open({ privacyMode: true });
     await wait(100);
-    expect(said[0].text).toBe(INTRO.en);
-    expect(said[0].cloud).toBe(false);
+    expect(caption()).toContain(INTRO.en);
+    expect(said[0].text).toBe('I’ll help you fill this form. I’ll ask one question at a time. Let’s start.');
   });
 
   it('gives way to the first question even when her voice never ends', async () => {

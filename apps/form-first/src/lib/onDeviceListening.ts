@@ -15,6 +15,7 @@
 // film), this mode simply has no listening and the screen turns to typing.
 
 import type { Language } from '../types/form';
+import { formLine } from '../../../staff-app/src/features/voice/formLines';
 import { autoWaitMs, cleanTranscript, onDeviceWaitMs, slowOnDevice, type SlowCount } from '../../../staff-app/src/features/voice/stt/onDevice';
 
 export type ListenMode = 'cloud' | 'on-device';
@@ -24,8 +25,7 @@ export type ListenMode = 'cloud' | 'on-device';
 export type ListenPref = ListenMode | 'auto';
 
 /** The one calm line when listening on this tablet cannot be used. */
-export const noListeningLine = (language: Language) =>
-  language === 'pcm' ? 'Listening no dey work for this tablet. Abeg type your answer.' : "Listening isn't available on this tablet; please type.";
+export const noListeningLine = (language: Language) => formLine('noListening', language);
 
 /** Shown while the model is still getting ready and a question is waiting to be heard. */
 export const gettingReadyLine = (language: Language) => (language === 'pcm' ? 'I dey get listening ready…' : 'Getting listening ready…');

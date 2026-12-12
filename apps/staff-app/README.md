@@ -129,8 +129,8 @@ Set in **Voice settings** (chat header), remembered on the laptop.
 every line Assisa shows, at the kiosk and in the demo (`/try`) alike.
 
 - **A slow voice is waited for, never given up on.** A screen's lines are fetched together and said
-  in order. A line that doesn't come is asked for again; after twenty seconds with nothing, the
-  browser's own voice says it; if the browser has none, she goes on waiting for her own. (The choice
+  in order. A line that doesn't come is asked for again; if it still doesn't come, the words are
+  on the screen. The browser's built-in voice is never used: Assisa has one voice, hers. (The choice
   screens used to give up after about six seconds and stay silent.)
 - **A noise doesn't make her start again.** When a voice starts while she talks, she holds her
   breath exactly where she is (the speaker is paused, nothing is thrown away). If it was only a noise

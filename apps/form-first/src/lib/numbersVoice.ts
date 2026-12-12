@@ -1,8 +1,8 @@
 // The customer's own numbers, said back in Assisa's recorded voice, on the device.
 //
 // Her recordings are the kiosk's (apps/staff-app, features/voice/readAloud): this screen carries none, and
-// is given a voice for them as a prop. Without one, or when it cannot say a number, the read-back is said as
-// before by the device's own voice.
+// is given a voice for them as a prop. Without one, or when it cannot say a number, the number is on the screen
+// to check: it is never sent to the voice service.
 
 import type { FormDefinition, FormField, FormValues, Language } from '../types/form';
 import { privateKind } from './privateBox';
@@ -18,7 +18,7 @@ export interface NumbersVoice {
 }
 
 /** Her recordings say "Your phone number": only for a box that is plainly the customer's own. A next of
- *  kin's number, or "account to debit", is not: the device's voice says those by their names. */
+ *  kin's number, or "account to debit", is not: those are on the screen to check. */
 const OWN: Record<NumberKind, RegExp> = {
   bvn: /^(?:bvn|bank verification number)(?: number| no)?$/,
   nin: /^(?:nin|national (?:id|identity|identification))(?: number| no)?$/,

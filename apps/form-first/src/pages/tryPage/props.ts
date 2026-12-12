@@ -46,14 +46,13 @@ export interface TryPageProps {
   /** Returning to the kiosk is a state change, not a browser navigation. */
   onExit?: () => void;
   /** Assisa's voice is on. The kiosk's own voice setting is passed here so that one choice rules both;
-   *  without it the screen keeps the choice itself. Off, she is silent (no voice service is asked and the
-   *  browser's voice is not used) and the screen is captions only. It never stops her listening. */
+   *  without it the screen keeps the choice itself. Off, she is silent (no voice service is asked) and the screen is captions only. It never stops her listening. */
   voiceOn?: boolean;
   /** The visitor turned Assisa's voice off or on from the form screen. */
   onVoiceOnChange?: (on: boolean) => void;
   /** Her recorded voice for the customer's own numbers (BVN, NIN, phone, account). With it, she says a number
    *  back by its last four as soon as it is on the form, and again in "Read it to me", made on the device with
-   *  no request. Without it, only "Read it to me" says them, in the device's own voice. */
+   *  no request. Without it, they are only shown on the screen. */
   numbersVoice?: NumbersVoice;
   /** The app really is in Bank Privacy Mode. Otherwise the menu says plainly where the voice goes. */
   privacyMode?: boolean;

@@ -23,7 +23,7 @@ type Capture = {
   stopped: boolean;
 };
 const captures: Capture[] = [];
-const said: Array<{ text: string; cloud: boolean; end?: () => void }> = [];
+const said: Array<{ text: string; end?: () => void }> = [];
 const stopped = vi.fn();
 vi.mock('../../lib/voiceEngine', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/voiceEngine')>()),
@@ -34,8 +34,8 @@ vi.mock('../../lib/voiceEngine', async (importOriginal) => ({
   },
 }));
 vi.mock('../../lib/speech', () => ({
-  speakAsAssisa: (text: string, end?: () => void, _language?: string, cloud = true) => {
-    said.push({ text, end, cloud });
+  speakAsAssisa: (text: string, end?: () => void) => {
+    said.push({ text, end });
     return true;
   },
   stopSpeaking: () => stopped(),
@@ -205,7 +205,7 @@ describe('silence, the cost cap, and the microphone refused', () => {
       c.onEnd();
     });
     expect(line()).toContain('Tap the mic or type your answer');
-    expect(said[said.length - 1]).toMatchObject({ text: 'Tap the mic or type your answer', cloud: false });
+    expect(said[said.length - 1]).toMatchObject({ text: 'Tap the mic or type your answer' });
     expect(mic().getAttribute('title')).toBe('Listening off');
     await wait(5000);
     expect(captures).toHaveLength(1);

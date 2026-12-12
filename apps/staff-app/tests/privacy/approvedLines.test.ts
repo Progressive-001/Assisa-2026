@@ -7,6 +7,7 @@ import { WORKFLOW } from '../../src/data/workflow'
 import { linesFor } from '../../src/features/language/lines'
 import { isApprovedLine, VOICE_SAMPLE } from '../../src/features/privacy/approvedLines'
 import { speakable } from '../../src/features/voice/speakable'
+import { FORM_LINES } from '../../src/features/voice/formLines'
 import { everyWelcomeLine } from '../../src/features/kiosk/welcomeSaid'
 import type { AssistedRequest, Workflow } from '../../src/types'
 
@@ -48,6 +49,10 @@ describe('approved lines: Assisa’s own fixed wording', () => {
     expect(isApprovedLine(EN.thankYouWhatHelp({ to: '' }))).toBe(true)
     expect(isApprovedLine(EN.cantHear({ guest: true }))).toBe(true)
     expect(isApprovedLine(EN.cantHear({ guest: false }))).toBe(true)
+  })
+
+  it('the form screen’s own fixed lines are approved, in both languages', () => {
+    for (const { en, pcm } of Object.values(FORM_LINES)) for (const line of [en, pcm]) expect(isApprovedLine(line), line).toBe(true)
   })
 
   it('the welcome is approved, at any time of day', () => {

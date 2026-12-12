@@ -17,7 +17,6 @@ import { clipId } from './tts/clipId'
 import { isShipped } from './tts/shipped'
 import { newSpeaker, pausePlayback, playChunk, resumePlayback, stopPlayback, voiceBusy } from './tts/player'
 import { PIECE_RATE, readAloudReady } from './readAloud/clips'
-import { canBrowserSpeak, freeVoiceBusy, pauseFreeVoice, resumeFreeVoice, speakFree, stopFreeVoice } from './tts/browserVoice'
 import type { VoiceSettings } from './types'
 import { mustStayOnDevice, privacyKnown } from '../privacy/bankMode'
 import type { FormWords } from '../privacy/approvedLines'
@@ -27,12 +26,11 @@ import { cleanTranscript, hearsOnDevice, onDeviceWaitMs, slowOnDevice, type Slow
 
 // One hook for the assistant's voice and ears.
 // - Speaking: the chosen cloud voice (OpenAI or Gemini); if it can't speak (not set up, offline, no
-//   credit or allowance left), the other one if it can, else the free voice (the browser's own: in
-//   Edge, Microsoft's Nigerian voices). Only with no voice at all is a message shown as text alone.
+//   credit or allowance left), the other one if it can. Otherwise the message is shown as text alone: the
+//   browser's built-in voice is never used, because it is not hers.
 //   In Bank Privacy Mode (tts/oneVoice.ts): ONE voice, hers, and only her approved fixed lines. A
 //   part with the customer's details in it is on the screen, and she says a safe line in its place
-//   ("Your phone number is on the screen."). The browser's own voice is never used there: if her
-//   voice can't speak, the message is shown as text only.
+//   ("Your phone number is on the screen.").
 // - Listening: OpenAI (accurate), the browser's speech service, or Whisper (private, on this laptop).
 //   In Bank Privacy Mode (features/privacy/bankMode.ts): Whisper only, on the device. Never OpenAI,
 //   and never the browser's speech service (in Chrome it sends the recording to Google). While the
@@ -200,10 +198,8 @@ export function useVoice() {
   const hush = useCallback(() => {
     run.current++
     stopPlayback(me)
-    stopFreeVoice(me)
     // Stopped while holding her breath: the speaker is free again.
     resumePlayback()
-    resumeFreeVoice()
     setSpeaking(false)
     // Whoever was waiting for this speech to end gets told now, so nothing stays stuck.
     const done = pendingDone.current
@@ -239,7 +235,7 @@ export function useVoice() {
       if (run.current !== token) return
       // One speaker for the whole page: while another part of the app is still talking (a screen being
       // read, the conversation), wait for it to finish. Never talk over it, and never cut it off.
-      for (let waited = 0; (voiceBusy(me) || freeVoiceBusy(me)) && waited < OTHER_VOICE_MS; waited += 100) {
+      for (let waited = 0; voiceBusy(me) && waited < OTHER_VOICE_MS; waited += 100) {
         await sleep(100)
         if (run.current !== token) return
       }
@@ -259,19 +255,6 @@ export function useVoice() {
       // A reply written for this moment is never kept, on the device or anywhere else.
       const keep = privateMode ? !sent.length : !!options.keep
 
-      // The free voice: the browser's own. It plays outside this page, where the microphone's echo
-      // cancelling can't take it out, so the customer can't cut in on it: listening waits until she
-      // has finished her line. Never in Bank Privacy Mode: there is one voice there, hers.
-      // True: it said the line (or was stopped). False: this browser has no voice that can say it.
-      const free = async (): Promise<boolean> => {
-        if (!canBrowserSpeak || privateMode) return false
-        if (alongEars.current && alongEars.current === stopEars.current) stopEars.current()
-        const result = await speakFree(said, () => run.current === token, begin, me)
-        if (result === 'failed') return false
-        if (result !== 'stopped') finished()
-        return true
-      }
-
       // The chosen voice, or the other cloud voice if only that one can speak now.
       let provider: Provider | undefined = canUse(settings.provider) ? settings.provider : (['openai', 'gemini'] as const).find(canUse)
       const language = options.language === 'pcm' ? 'pcm' : ''
@@ -282,8 +265,7 @@ export function useVoice() {
       if (run.current !== token) return
       if (!provider) {
         // No voice at all: shown as text only.
-        if (!(await free())) finished()
-        return
+        return finished()
       }
       const voice = provider
 
@@ -302,12 +284,8 @@ export function useVoice() {
         else if (result === 'failed' && !started && canUse(voice)) ({ result, played } = await play())
         else break
       }
-      // Still nothing from this voice (or the browser is holding its sound): the free voice says it.
-      if ((result === 'failed' || result === 'slow' || result === 'held') && run.current === token && !started) {
-        if (await free()) return
-        // The browser has no voice either. Hers was only slow: wait for it, rather than leave the line unsaid.
-        if (result === 'slow' && run.current === token) ({ result } = await play())
-      }
+      // Hers was only slow: wait for it, rather than leave the line unsaid.
+      if (result === 'slow' && run.current === token && !started) ({ result } = await play())
       if (result !== 'stopped') finished()
     },
     [hush, me, privateWords],
@@ -323,7 +301,7 @@ export function useVoice() {
       hush()
       const token = run.current
       // Never over another part of the app's voice.
-      for (let waited = 0; (voiceBusy(me) || freeVoiceBusy(me)) && waited < OTHER_VOICE_MS; waited += 100) {
+      for (let waited = 0; voiceBusy(me) && waited < OTHER_VOICE_MS; waited += 100) {
         await sleep(100)
         if (run.current !== token) return 'stopped'
       }
@@ -344,12 +322,10 @@ export function useVoice() {
    *  customer): nothing of the line is lost. `resume` carries on from the same word. */
   const pause = useCallback(() => {
     pausePlayback()
-    pauseFreeVoice()
     setSpeaking(false)
   }, [])
   const resume = useCallback(() => {
     resumePlayback()
-    resumeFreeVoice()
     if (pendingDone.current) setSpeaking(true)
   }, [])
 
@@ -525,9 +501,6 @@ export function useVoice() {
   const listenAlong = useCallback(
     (onFinal: OnHeard, hint: ListenOptions, along: Along) => {
       const toText = recordedListening(hint)
-      // The free voice plays outside the page, so the microphone hears it whole; her own words coming
-      // back are dropped after transcription (wordForWord). It used to keep the microphone shut while
-      // that voice talked, which made her impossible to interrupt at all on those browsers.
       if (!toText || stopEars.current) return false
       setError(null)
       setInterim('')
@@ -632,7 +605,6 @@ export function useVoice() {
     () => () => {
       run.current++
       stopPlayback(me)
-      stopFreeVoice(me)
       resumePlayback()
       stopEars.current?.()
     },

@@ -10,7 +10,6 @@ import { conversePayload } from '../../src/features/assistant/converse'
 import { bankPrivacyMode, mustStayOnDevice, setServerPrivacy } from '../../src/features/privacy/bankMode'
 import { isApprovedLine } from '../../src/features/privacy/approvedLines'
 import { oneVoiceSpeech } from '../../src/features/voice/tts/oneVoice'
-import * as browserVoice from '../../src/features/voice/tts/browserVoice'
 import { speakable } from '../../src/features/voice/speakable'
 import { cutInOn } from '../../src/features/voice/cutIn'
 import { FocusSession } from '../../src/features/voice/focus/session'
@@ -118,8 +117,6 @@ describe('§21, with Bank Privacy Mode on', () => {
     expect(cutInOn(hers, hers.at(-1)!, hers.at(-1)!)).toEqual({})
     const after = applyTurn(r, respond(r, 'I don’t have one.', undefined, { spoken: true }))
     expect(after.values.txnRef).toMatchObject({ skipped: true })
-    // With one voice (her Web Audio voice), the device voice that couldn't be cut in on is gone.
-    expect('hasInstalledVoice' in browserVoice).toBe(false)
   })
 
   it('5. Unknown name: shown as a candidate and confirmed by the customer; never silently corrected', async () => {

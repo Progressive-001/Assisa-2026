@@ -24,7 +24,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { endsLine, insideLine, isEcho, wordForWord } from '../../../staff-app/src/features/voice/echo';
 import { createMicSession, type MicSession } from '../../../staff-app/src/features/voice/stt/micRecorder';
 import type { ChoreographyState, Language } from '../types/form';
-import { noListeningLine, type ListenMode } from './onDeviceListening';
+import type { ListenMode } from './onDeviceListening';
+import { formLine } from '../../../staff-app/src/features/voice/formLines';
 import { startVoiceCapture } from './voiceEngine';
 
 /** A speech start this soon after she stopped is still in her echo tail: the last of her voice is still
@@ -68,14 +69,11 @@ export function answerProgress(state: ChoreographyState, formId: string): string
   return [formId, state.stepIndex, state.correctionFieldId ?? '', boxes, check, state.resumeOffer ? 'offer' : '', state.skippedStepIds.length, state.forStaffFieldIds.length].join('|');
 }
 
-/** The one calm line shown (and said, on the device) when listening pauses, and why. */
+/** The one calm line shown, and said in her voice, when listening pauses, and why. */
 export function handsFreeLine(pause: HandsFreePause, language: Language): string {
-  const pcm = language === 'pcm';
   // On-device listening cannot be used for the rest of the visit (Bank Privacy Mode): typing, never the cloud.
-  if (pause === 'device') return noListeningLine(language);
-  if (pause === 'silence') return pcm ? 'Tap the mic or type your answer make we continue' : 'Tap the mic or type your answer';
-  if (pause === 'cap') return pcm ? 'I don listen plenty. Tap the mic to talk, or type your answer.' : 'I have listened a lot. Tap the mic to talk, or type your answer.';
-  return pcm ? 'Microphone no dey work. Abeg type your answer.' : 'The microphone is off, so please type your answer.';
+  if (pause === 'device') return formLine('noListening', language);
+  return formLine(pause === 'silence' || pause === 'cap' ? pause : 'denied', language);
 }
 
 /** Shown on a box that is only ever typed. */

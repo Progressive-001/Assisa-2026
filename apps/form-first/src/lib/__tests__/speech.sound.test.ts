@@ -1,17 +1,17 @@
 // Playing a sound already on the device (a number in her recorded voice): it ends once, a stop ends it for
 // good, and a device that blocks sound never leaves the form waiting.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { playSound, speakReadback, stopSpeaking } from '../speech';
+import { playSound, speakAsAssisa, speakReadback, speechParts, stopSpeaking } from '../speech';
 
 const SECOND = new Float32Array(24_000).fill(0.2);
 const sources: Array<{ onended?: () => void; start: () => void; stop: () => void }> = [];
 let resume: () => Promise<void>;
-let utterance: { text: string; onend?: () => void } | undefined;
+const asked: string[] = [];
+let voice: () => Promise<Response>;
 
 beforeEach(() => {
   vi.useFakeTimers();
   sources.length = 0;
-  utterance = undefined;
   resume = async () => undefined;
   vi.stubGlobal('AudioContext', class {
     state = 'running';
@@ -25,20 +25,12 @@ beforeEach(() => {
       return source;
     };
   });
-  vi.stubGlobal('SpeechSynthesisUtterance', class {
-    text: string;
-    constructor(text: string) {
-      this.text = text;
-    }
-  });
-  const speechSynthesis = {
-    getVoices: () => [{ name: 'Local', lang: 'en-GB', voiceURI: 'l', localService: true }],
-    speak: (u: typeof utterance) => void (utterance = u),
-    // As browsers do: a cancelled line still says it ended.
-    cancel: () => utterance?.onend?.(),
-  };
-  vi.stubGlobal('speechSynthesis', speechSynthesis);
-  vi.stubGlobal('window', { speechSynthesis });
+  asked.length = 0;
+  voice = async () => new Response(new ArrayBuffer(480), { headers: { 'Content-Type': 'audio/l16; rate=24000' } });
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+    asked.push(JSON.parse(String(init.body)).text);
+    return voice();
+  }));
 });
 afterEach(() => {
   stopSpeaking();
@@ -92,18 +84,69 @@ describe('the read-back: the words, then the numbers', () => {
     const end = vi.fn();
     speakReadback('Full name: Ada.', SECOND, end);
     await settle();
-    expect(sources).toHaveLength(0);
-    utterance!.onend?.();
-    await settle();
+    expect(asked).toEqual(['Full name: Ada.']);
     expect(sources).toHaveLength(1);
     sources[0].onended?.();
+    await settle();
+    expect(sources).toHaveLength(2);
+    expect(end).not.toHaveBeenCalled();
+    sources[1].onended?.();
     expect(end).toHaveBeenCalledTimes(1);
   });
 
   it('stopped during the words: the numbers are not said', async () => {
     speakReadback('Full name: Ada.', SECOND);
-    stopSpeaking();
     await settle();
-    expect(sources).toHaveLength(0);
+    stopSpeaking();
+    sources[0].onended?.();
+    await settle();
+    expect(sources).toHaveLength(1);
+  });
+
+  it('her voice cannot be had: it is reported, and the numbers on the device are still said', async () => {
+    voice = async () => new Response('{}', { status: 503 });
+    const unavailable = vi.fn();
+    speakReadback('Full name: Ada.', SECOND, undefined, 'en', unavailable);
+    await settle();
+    expect(unavailable).toHaveBeenCalledTimes(1);
+    expect(sources).toHaveLength(1);
+  });
+});
+
+describe('a long text', () => {
+  const long = Array.from({ length: 60 }, (_, i) => `Box ${i}: an answer of some length here.`).join(' ');
+
+  it('is cut between sentences, with every word kept', () => {
+    const parts = speechParts(long, 300);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.every((part) => part.length <= 300 && part.endsWith('.'))).toBe(true);
+    expect(parts.join(' ')).toBe(long);
+    expect(speechParts('word '.repeat(100), 50).every((part) => part.length <= 50)).toBe(true);
+    expect(speechParts('  ')).toEqual([]);
+  });
+
+  it('is said part by part, and ends once', async () => {
+    const end = vi.fn();
+    speakAsAssisa(long, end);
+    await settle();
+    expect(asked).toHaveLength(1);
+    for (let i = 0; i < speechParts(long).length; i++) {
+      expect(end).not.toHaveBeenCalled();
+      sources[i].onended?.();
+      await settle();
+    }
+    expect(asked).toEqual(speechParts(long));
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails once: the parts after it are not asked for', async () => {
+    voice = async () => new Response('{}', { status: 503 });
+    const end = vi.fn();
+    const unavailable = vi.fn();
+    speakAsAssisa(long, end, 'en', unavailable);
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(unavailable).toHaveBeenCalledTimes(1);
+    expect(end).toHaveBeenCalledTimes(1);
   });
 });

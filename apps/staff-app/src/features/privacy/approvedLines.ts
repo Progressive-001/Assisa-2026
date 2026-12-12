@@ -19,6 +19,7 @@ import { WORKFLOW } from '../../data/workflow.ts'
 import type { FieldDef } from '../../types.ts'
 import { EN } from '../language/lines/en.ts'
 import { PCM } from '../language/lines/pcm.ts'
+import { FORM_LINES } from '../voice/formLines.ts'
 import { speakable } from '../voice/speakable.ts'
 
 /** A form's own wording: its name, and each question's label, wordings, hint and choices. */
@@ -130,6 +131,7 @@ function fixedLines(): Set<string> {
   const to = new Set<string>()
   for (const L of LANGUAGES) addAll(to, L, OWN)
   add(to, VOICE_SAMPLE)
+  addAll(to, FORM_LINES, {})
   for (const line of formLines(WORKFLOW)) to.add(line)
   fixed = to
   return to
