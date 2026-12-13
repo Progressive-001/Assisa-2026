@@ -60,6 +60,9 @@ vi.mock('../../../../staff-app/src/features/voice/stt/cloudStt', () => ({
 // The public demo's visitor: Bank Privacy Mode is never on, so listening is the cloud's (which is a fake here).
 vi.mock('../../../../staff-app/src/features/privacy/bankMode', () => ({ mustStayOnDevice: () => false }));
 vi.mock('../../lib/speech', () => ({
+  speakingLevel: () => 0,
+  isSounding: () => false,
+  onSoundChange: () => () => undefined,
   speakAsAssisa: () => true,
   stopSpeaking: () => {},
 }));

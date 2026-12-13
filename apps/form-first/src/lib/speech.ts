@@ -20,6 +20,17 @@ type ActiveSpeech = {
 let activeSpeech: ActiveSpeech | null = null;
 let speechId = 0;
 
+const soundListeners = new Set<() => void>();
+const soundChanged = () => soundListeners.forEach((listener) => listener());
+
+/** Is her voice really coming out of the speaker now? Not while it is only asked for, or could not be had. */
+export const isSounding = (): boolean => Boolean(activeSpeech?.source);
+/** Be told when that changes. */
+export function onSoundChange(listener: () => void): () => void {
+  soundListeners.add(listener);
+  return () => void soundListeners.delete(listener);
+}
+
 export function stopSpeaking(): void {
   const active = activeSpeech;
   activeSpeech = null;
@@ -30,6 +41,19 @@ export function stopSpeaking(): void {
     // Already ended.
   }
   void active?.context?.close().catch(() => {});
+  soundChanged();
+}
+
+/** Measures how loud she is as she plays. */
+let meter: { node: AnalyserNode; wave: Float32Array<ArrayBuffer>; of: number } | null = null;
+
+/** How loud Assisa is right now: 0 (silent) to 1. */
+export function speakingLevel(): number {
+  if (!meter || !activeSpeech || meter.of !== activeSpeech.id) return 0;
+  meter.node.getFloatTimeDomainData(meter.wave);
+  let sum = 0;
+  for (const sample of meter.wave) sum += sample * sample;
+  return Math.min(1, Math.sqrt(sum / meter.wave.length) * 5);
 }
 
 /** Play her voice (24 kHz, mono) as the active speech. It throws if this device will not play it. */
@@ -47,14 +71,21 @@ async function play(active: ActiveSpeech, samples: Float32Array<ArrayBuffer>): P
   const source = context.createBufferSource();
   source.buffer = buffer;
   source.connect(context.destination);
+  // Listens in beside the speakers: the sound itself is untouched.
+  const node = context.createAnalyser();
+  node.fftSize = 1024;
+  source.connect(node);
+  meter = { node, wave: new Float32Array(node.fftSize), of: active.id };
   source.onended = () => {
     if (activeSpeech?.id !== active.id) return;
     activeSpeech = null;
     void context.close().catch(() => {});
+    soundChanged();
     active.done();
   };
   active.source = source;
   source.start();
+  soundChanged();
 }
 
 function startSound(sound: Float32Array, onEnd?: () => void): void {
@@ -152,6 +183,7 @@ function sayPart(text: string, rest: string[], onEnd: (() => void) | undefined, 
       // Not started, or already ended.
     }
     void active.context?.close().catch(() => {});
+    soundChanged();
     onUnavailable?.(reason);
     // The parts after it would fail too: the words are on the screen.
     onEnd?.();

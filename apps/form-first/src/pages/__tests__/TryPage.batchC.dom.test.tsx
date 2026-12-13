@@ -421,6 +421,8 @@ describe('the notices are calm', () => {
     expect(notice.textContent).toBe('Voice is off right now. Read along on the form.');
     expect(document.body.textContent).not.toMatch(/OpenAI voice unavailable|practice mode/i);
     expect(screen.getByTestId('listening-line').textContent).not.toMatch(/unavailable|practice mode|OpenAI/i);
+    // She is silent, so the screen does not say that she is speaking.
+    expect(screen.getByTestId('listening-line').textContent).not.toMatch(/speaking/i);
     expect(info.mock.calls.some((call) => /voice unavailable/i.test(String(call[0])))).toBe(true);
     // Pidgin says it in Pidgin.
     await userEvent.setup({ delay: null }).click(screen.getByLabelText('Form details and Read it to me'));
