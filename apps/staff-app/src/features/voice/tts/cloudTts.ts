@@ -114,7 +114,11 @@ const clips = new Map<string, Clip>()
 
 // Lines saved on this device are kept under the voice's version (clipId.ts): when the voice's
 // direction changes, the older ones are deleted, so they aren't played beside freshly made ones.
-const CACHE = VOICE_VERSION
+// "checked": from December 2026 the server passes on only sound that is the line (readsTheLine.ts).
+// Lines saved before that may be the model's own words, so they are dropped, here and (by the
+// address) at the CDN. The recordings that ship with the app are not affected.
+const CHECKED = 'checked'
+const CACHE = `${VOICE_VERSION}-${CHECKED}`
 try {
   void caches.keys().then((names) => names.filter((n) => n.startsWith('assisa-voice-') && n !== CACHE).forEach((n) => void caches.delete(n)))
 } catch {
@@ -213,7 +217,7 @@ async function fill(clip: Clip, id: string, provider: Provider, text: string, st
     // can keep it: the next visitor gets it at once, and it costs nothing again.
     const res =
       keep && !generated.length && !pronounce && !/[\d@]/.test(text)
-        ? await fetch(`/api/tts?${new URLSearchParams({ provider, text, style, voice, codec, v: voiceVersion(language), ...(language ? { language } : {}) })}`, { headers: guestHeaders() })
+        ? await fetch(`/api/tts?${new URLSearchParams({ provider, text, style, voice, codec, v: `${voiceVersion(language)}-${CHECKED}`, ...(language ? { language } : {}) })}`, { headers: guestHeaders() })
         : await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders() }, body: JSON.stringify({ provider, text, style, voice, pronounce, codec, ...(language ? { language } : {}), ...(generated.length ? { generated } : {}) }) })
     if (!res.ok || !res.body) {
       if (res.status === 429) {

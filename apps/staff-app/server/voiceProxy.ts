@@ -33,7 +33,7 @@ import { linkKeyFrom, linkSecretFrom, memoryUsedLinks, usedLinksFromEnv, type Us
 import { DEFAULT_UNDERSTAND_MODEL, understandMessage } from './understand.ts'
 import { approvedWithGenerated, converseMessage, replyKey } from './converse.ts'
 import { DEFAULT_OPENAI_VOICE, OPENAI_TTS_MODEL, openaiVoice } from './voiceProfile.ts'
-import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
+import { OPENAI_REALTIME_MODEL, REALTIME_VOICES, NotTheLine, RealtimeError, speakRealtime } from './realtimeSpeech.ts'
 import { CODECS, decodeToPcm16, encoderFor, type Codec } from '../src/features/voice/codecs.ts'
 import { STATES } from '../src/features/assistant/states.ts'
 import { isApprovedLine, type FormWords } from '../src/features/privacy/approvedLines.ts'
@@ -367,7 +367,7 @@ const OLD_SPEECH_ENDS = Date.parse('2027-01-06T00:00:00Z')
 
 /** OpenAI's realtime voice (realtimeSpeech.ts). True if the line was spoken, or at least started:
  *  false (nothing sent yet) lets the caller try the old speech model instead. */
-async function speakOpenAIRealtime(keys: VoiceKeys, text: string, voice: string, instructions: string, res: ServerResponse, onUsage?: OnUsage): Promise<boolean> {
+async function speakOpenAIRealtime(keys: VoiceKeys, text: string, voice: string, instructions: string, whole: boolean, res: ServerResponse, onUsage?: OnUsage): Promise<boolean> {
   const started = Date.now()
   const spoke = REALTIME_VOICES.includes(voice) ? voice : DEFAULT_OPENAI_VOICE
   const stop = new AbortController()
@@ -375,9 +375,9 @@ async function speakOpenAIRealtime(keys: VoiceKeys, text: string, voice: string,
     if (!res.writableEnded) stop.abort() // the browser stopped listening
   })
   let first = true
-  try {
-    const said = await speakRealtime(
-      { key: keys.openai!, text, voice: spoke, instructions, url: keys.realtimeUrl },
+  const say = (firstAudioMs?: number) =>
+    speakRealtime(
+      { key: keys.openai!, text, voice: spoke, instructions, url: keys.realtimeUrl, whole, firstAudioMs },
       (pcm) => {
         if (first) {
           first = false
@@ -389,15 +389,29 @@ async function speakOpenAIRealtime(keys: VoiceKeys, text: string, voice: string,
       },
       stop.signal,
     )
-    res.end()
+  try {
+    const said = await say().catch((e: unknown) => {
+      if (!(e instanceof NotTheLine)) throw e
+      // It answered the line instead of reading it, and nobody heard it: asked once more.
+      onUsage?.(usageFromRealtime(OPENAI_REALTIME_MODEL, e.usage))
+      log('openai realtime speech', 'asked again', started, e.message)
+      // Both tries share 12 seconds: the form screen gives up at 20, and the other voice needs its turn.
+      return say(Math.max(2_000, 12_000 - (Date.now() - started)))
+    })
+    // It went on talking, or stopped part way: broken off, so the app and the CDN never keep this copy.
+    if (!said.complete) res.destroy()
+    else res.end()
     onUsage?.(usageFromRealtime(OPENAI_REALTIME_MODEL, said.usage))
     // Never the words: only whether the model read the line as written.
-    const note = [said.complete ? '' : 'cut short', said.sameWords === false ? 'its words differed from the line' : ''].filter(Boolean).join(', ')
+    const note = [said.wentOff ? 'stopped: it went on to say something else' : said.complete ? '' : 'cut short', said.sameWords === false ? 'its words differed from the line' : ''].filter(Boolean).join(', ')
     log('openai realtime speech', 'done', started, note)
     return true
   } catch (e) {
     const status = e instanceof RealtimeError ? e.status : 502
     log('openai realtime speech', status, started, e instanceof Error ? e.message : 'failed')
+    if (e instanceof NotTheLine) onUsage?.(usageFromRealtime(OPENAI_REALTIME_MODEL, e.usage))
+    // Nobody is listening any more: the other voice isn't asked (and paid) for it.
+    if (stop.signal.aborted) return true
     if (!first) {
       res.end()
       onUsage?.(undefined) // cut short: no usage report came
@@ -411,12 +425,12 @@ async function speakOpenAIRealtime(keys: VoiceKeys, text: string, voice: string,
   }
 }
 
-async function speakOpenAI(keys: VoiceKeys, text: string, style: string, voice: string, pronounce: string, language: string, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
+async function speakOpenAI(keys: VoiceKeys, text: string, style: string, voice: string, pronounce: string, language: string, whole: boolean, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage) {
   const key = keys.openai!
   // Assisa's voice profile (in Pidgin, a Pidgin accent), plus this line's feeling (tone.ts) and how to say its names.
   const instructions = openaiInstructions(style, pronounce, language)
   // The realtime voice first; until 6 January 2027, the old speech model if it fails to start.
-  if (keys.openaiSpeech !== 'speech' && (await speakOpenAIRealtime(keys, text, openaiVoice(voice), instructions, res, onUsage))) return
+  if (keys.openaiSpeech !== 'speech' && (await speakOpenAIRealtime(keys, text, openaiVoice(voice), instructions, whole, res, onUsage))) return
   const started = Date.now()
   const { upstream, voice: spoke } = await requestOpenAISpeech(key, text, voice, instructions)
   res.setHeader('X-TTS-Voice', spoke)
@@ -575,7 +589,7 @@ export const NOT_APPROVED = 'Bank Privacy Mode: only approved fixed lines are sa
 /** `privateForms`: Bank Privacy Mode for this caller, with the bank's published forms (their
  *  questions are fixed lines too); undefined outside it. */
 async function tts(keys: VoiceKeys, guest: boolean, req: IncomingMessage, res: ServerResponse, onUsage?: OnUsage, privateForms?: () => Promise<readonly FormWords[]>) {
-  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown; language?: unknown; generated?: unknown }
+  let input: { provider?: unknown; text?: unknown; style?: unknown; voice?: unknown; pronounce?: unknown; codec?: unknown; language?: unknown; generated?: unknown; whole?: unknown }
   const fixed = req.method === 'GET'
   if (fixed) {
     input = Object.fromEntries(new URL(req.url ?? '', 'http://local').searchParams)
@@ -620,7 +634,7 @@ async function tts(keys: VoiceKeys, guest: boolean, req: IncomingMessage, res: S
   }
   if (provider === 'openai') {
     if (!keys.openai) return json(res, 503, { error: 'OPENAI_API_KEY is not set in apps/staff-app/.env.local' })
-    return speakOpenAI(keys, text, style, voice, pronounce, language, req, res, onUsage)
+    return speakOpenAI(keys, text, style, voice, pronounce, language, input.whole === true, req, res, onUsage)
   }
   if (!keys.gemini) return json(res, 503, { error: 'GEMINI_API_KEY is not set in apps/staff-app/.env.local' })
   return speakGemini(keys.gemini, text, language === 'pcm' ? [PIDGIN_STYLE, style].filter(Boolean).join('; ') : style, voice, req, res)

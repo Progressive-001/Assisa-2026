@@ -359,8 +359,10 @@ describe('through the voice server', () => {
       const reply = (event: object) => socket.send(JSON.stringify(event))
       reply({ type: 'session.created' })
       socket.on('message', (data) => {
-        const event = JSON.parse(String(data)) as { type: string }
+        const event = JSON.parse(String(data)) as { type: string; item?: { content: { text: string }[] } }
         if (event.type === 'session.update') reply({ type: 'session.updated' })
+        // It says the line it was given: sound without its words is never passed on.
+        if (event.type === 'conversation.item.create') reply({ type: 'response.output_audio_transcript.delta', delta: /<line>(.*)<\/line>/s.exec(event.item?.content[0]?.text ?? '')?.[1] ?? '' })
         if (event.type === 'response.create') {
           reply({ type: 'response.output_audio.delta', delta: Buffer.from([1, 2, 3, 4]).toString('base64') })
           reply({ type: 'response.done', response: { status: 'completed', usage: { input_tokens: 600, output_tokens: 100, input_token_details: { text_tokens: 600, audio_tokens: 0 }, output_token_details: { text_tokens: 0, audio_tokens: 100 } } } })
