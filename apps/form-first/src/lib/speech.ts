@@ -197,7 +197,8 @@ function sayPart(text: string, rest: string[], onEnd: (() => void) | undefined, 
       const response = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...voiceHeaders() },
-        body: JSON.stringify({ provider: 'openai', voice: 'marin', codec: 'pcm', language, text }),
+        // `whole`: played only when all of it is here, so the server checks every word before sending any.
+        body: JSON.stringify({ provider: 'openai', voice: 'marin', codec: 'pcm', language, text, whole: true }),
         signal: active.controller.signal,
       });
       if (!response.ok || !response.body) throw new Error(`OpenAI voice service returned ${response.status}`);

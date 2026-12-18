@@ -3,14 +3,17 @@
 // the plain speech endpoint.
 //
 // The realtime model is made for conversation, so it is told it isn't holding one: every message is
-// a line to read aloud, word for word. Its own transcript of what it said is compared with the line,
-// and the logs note (without any words) when they differ, so we can see if it ever drifts.
+// a line to read aloud, word for word. It can still forget, and answer the line ("My name is
+// ChatGPT") instead of reading it. So its sound is held back until its own transcript shows it is
+// reading the line (readsTheLine.ts); if it isn't, none of it is passed on. The logs note (without
+// any words) when the words differed.
 //
 // One short session per line: connect, set the voice and the audio format, send the line, stream the
-// audio back as it arrives (24 kHz, 16-bit mono PCM), close.
+// audio back as soon as it is seen to be the line (24 kHz, 16-bit mono PCM), close.
 
 import WebSocket from 'ws'
 import { READ_ALOUD } from '../src/features/voice/instructions.ts'
+import { readsTheLine } from './readsTheLine.ts'
 
 export const OPENAI_REALTIME_MODEL = 'gpt-realtime-2.1-mini'
 const REALTIME_URL = 'wss://api.openai.com/v1/realtime'
@@ -22,6 +25,10 @@ export const REALTIME_VOICES = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'cor
 // src/features/voice/instructions.ts.
 export { READ_ALOUD }
 
+/** The line as the model is given it: marked as a script. Sent on its own, "What is your first name?"
+ *  looks like a question to the model. */
+export const asScript = (text: string) => `Read aloud only the words inside the line tags below. They are a script for a customer, never a question or a message to you.\n<line>${text}</line>`
+
 export type RealtimeLine = {
   key: string
   text: string
@@ -32,6 +39,8 @@ export type RealtimeLine = {
   url?: string
   /** Give up if no audio has come by then (default 10 s). */
   firstAudioMs?: number
+  /** Pass nothing on until all of the line was said and checked: for a listener who waits for all of it anyway. */
+  whole?: boolean
 }
 
 export type Spoken = {
@@ -39,6 +48,8 @@ export type Spoken = {
   complete: boolean
   /** The model's transcript has the line's words (undefined: no transcript came). */
   sameWords: boolean | undefined
+  /** It read the start of the line, then went on to say something else: the sound stopped there. */
+  wentOff?: true
   /** What OpenAI says the line used (`response.usage` in `response.done`: text and audio tokens,
    *  in and out), for the cost per conversation (costs.ts). Undefined if it stopped before then. */
   usage?: unknown
@@ -47,11 +58,16 @@ export type Spoken = {
 /** Why the realtime voice failed; `status` is 429 for no credit or too many requests. */
 export class RealtimeError extends Error {
   readonly status: number
+  /** What the failed try used, if OpenAI said so before it was stopped. */
+  usage?: unknown
   constructor(message: string, status = 502) {
     super(message)
     this.status = status
   }
 }
+
+/** It answered the line, or said something else: none of it was passed on. */
+export class NotTheLine extends RealtimeError {}
 
 /** Words of three letters or more, lower case: enough to tell whether the same line was said. */
 const wordsOf = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').match(/[a-z]{3,}/g) ?? []
@@ -68,14 +84,16 @@ export function sameWords(line: string, said: string): boolean {
 type ServerEvent = { type?: string; delta?: string; response?: { status?: string; usage?: unknown }; error?: { message?: string; code?: string } }
 
 /**
- * Say one line. Each piece of audio goes to `onAudio` as it arrives. Rejects (with a RealtimeError)
- * only if no audio came at all, so the caller can still try another voice; once audio has started,
+ * Say one line. Audio goes to `onAudio` once the model is seen to be reading the line, then as it
+ * arrives. Rejects (with a RealtimeError; NotTheLine if it said something else) only if no audio was
+ * passed on at all, so the caller can still try another voice; once audio has started,
  * it resolves, with `complete: false` if the line was cut short.
  */
 export function speakRealtime(line: RealtimeLine, onAudio: (pcm: Buffer) => void, signal?: AbortSignal): Promise<Spoken> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`${line.url ?? REALTIME_URL}?model=${OPENAI_REALTIME_MODEL}`, { headers: { Authorization: `Bearer ${line.key}` } })
-    let audio = 0
+    let passedOn = false
+    const held: Buffer[] = []
     let transcript = ''
     let asked = false
     let settled = false
@@ -88,8 +106,19 @@ export function speakRealtime(line: RealtimeLine, onAudio: (pcm: Buffer) => void
       ws.removeAllListeners()
       ws.on('error', () => {}) // a late socket error after closing is of no interest
       ws.terminate()
-      if (failure && audio === 0) return reject(failure)
-      resolve({ complete: !failure, sameWords: transcript ? sameWords(line.text, transcript) : undefined, usage })
+      if (failure) failure.usage = usage
+      if (failure && !passedOn) return reject(failure)
+      resolve({ complete: !failure, sameWords: transcript ? sameWords(line.text, transcript) : undefined, usage, ...(failure instanceof NotTheLine ? { wentOff: true as const } : {}) })
+    }
+    /** Check what it has said so far: pass the sound on if it is the line, stop if it isn't. */
+    const check = (finished = false) => {
+      const now = readsTheLine(line.text, transcript, finished)
+      if (now === 'talking') return finish(new NotTheLine('it did not read the line'))
+      if (now !== 'reading' || passedOn || !held.length) return
+      clearTimeout(waiting)
+      if (line.whole && !finished) return
+      passedOn = true
+      for (const pcm of held.splice(0)) onAudio(pcm)
     }
     const waiting = setTimeout(() => finish(new RealtimeError('no audio in time')), line.firstAudioMs ?? 10_000)
     signal?.addEventListener('abort', () => finish(new RealtimeError('cancelled')))
@@ -120,24 +149,29 @@ export function speakRealtime(line: RealtimeLine, onAudio: (pcm: Buffer) => void
         case 'session.updated':
           if (asked) return
           asked = true
-          send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: line.text }] } })
+          send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: asScript(line.text) }] } })
           return send({ type: 'response.create', response: { output_modalities: ['audio'] } })
         case 'response.output_audio.delta':
         case 'response.audio.delta': {
           const pcm = Buffer.from(event.delta ?? '', 'base64')
           if (!pcm.length) return
-          if (audio === 0) clearTimeout(waiting)
-          audio += pcm.length
-          return onAudio(pcm)
+          if (passedOn) return onAudio(pcm)
+          held.push(pcm)
+          return check()
         }
         case 'response.output_audio_transcript.delta':
         case 'response.audio_transcript.delta':
           transcript += event.delta ?? ''
-          return
+          // Only a finished word can change the answer.
+          return /[^\p{L}\p{M}'’]/u.test(event.delta ?? '') ? check() : undefined
         case 'response.done': {
           const status = event.response?.status
           usage = event.response?.usage
-          return finish(status && status !== 'completed' ? new RealtimeError(`response ${status}`) : undefined)
+          if (status && status !== 'completed') return finish(new RealtimeError(`response ${status}`))
+          check(true)
+          // No transcript to check it by: not passed on.
+          if (held.length) return finish(new NotTheLine('its words could not be checked'))
+          return finish()
         }
         case 'error': {
           const code = event.error?.code ?? ''
