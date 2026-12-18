@@ -1,7 +1,8 @@
 // The welcome: Assisa's hello, one tap to start in English or Pidgin, and the languages row.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { partOfDay } from '../../../features/assistant/agent'
 import { LANGUAGES_SOON } from '../../../features/kiosk/kiosk'
+import { noteTurn, startLanguage, type Turned } from '../../../features/kiosk/welcomeTurn'
 import { linesFor, type Language } from '../../../features/language/lines'
 import { formatTime } from '../../../lib/format'
 import PointTag from '../../atoms/PointTag'
@@ -22,7 +23,10 @@ const SOON = LANGUAGES_SOON.join(' · ')
  *  start, each button in its own language (the one on screen now is ringed). Few words: her hello,
  *  the two starts, and one quiet row under them. She says nothing here (a busy hall). The demo says it is
  *  one, and that its details are made up; there she says her hello aloud, in English and then in
- *  Pidgin (the words on screen are in the language she is speaking), and a speaker button says it again. */
+ *  Pidgin (the words on screen are in the language she is speaking), and a speaker button says it again.
+ *  The Start button is the same one across turns. A tap just after the screen turns starts in the language
+ *  the visitor was reading, not the new one (`startLanguage`), and the turns wait while the pointer is on
+ *  Start or it has the keyboard. */
 export function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, point = false, spent }: {
   onStart: (lang: Language) => void
   /** The demo, with both demos spent: said here, kindly, with when they are back (`backAt`) and the
@@ -41,9 +45,11 @@ export function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, poin
   const [turn, setTurn] = useState(0)
   // The language the customer chose on the switch: the screen stays in it.
   const [chosen, setChosen] = useState<Language>()
-  // The languages take turns, but not while she speaks, not once the customer has chosen, and not
-  // under a notice they are reading (the demos are spent).
-  const still = !!speaking || !!chosen || !!spent
+  // The pointer is on Start, or it has the keyboard: the screen holds its language.
+  const [held, setHeld] = useState(false)
+  // The languages take turns, but not while she speaks, not once the customer has chosen, not
+  // under a notice they are reading (the demos are spent), and not while they are on Start.
+  const still = !!speaking || !!chosen || !!spent || held
   useEffect(() => {
     if (still) return
     const t = window.setInterval(() => setTurn((n) => n + 1), 4000)
@@ -52,6 +58,24 @@ export function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, poin
   // The screen is in one language at a time, with one way to start, in that language: the one the
   // customer chose; else the one she is speaking (English, then Pidgin); else each in turn.
   const shown: Language = chosen ?? speaking ?? LANGS[turn % LANGS.length].id
+  // The language on screen before the last turn, and when it turned: a tap just after a turn is
+  // still meant for the words the visitor was reading. (The page's own clock: it never jumps.)
+  const turned = useRef<Turned>({ shown, at: 0 })
+  useEffect(() => {
+    turned.current = noteTurn(turned.current, shown, performance.now())
+  }, [shown])
+  const start = () => {
+    const now = performance.now()
+    // Noted again here: a tap can land in the moment after a turn is drawn and before it is noted.
+    const last = noteTurn(turned.current, shown, now)
+    onStart(startLanguage({ shown, before: last.before, turnedAt: last.at, now, chosen }))
+  }
+  // While the demos are spent Start is gone, and can't say the pointer left it: when it comes back,
+  // nothing is held.
+  const gone = !!spent
+  useEffect(() => {
+    if (gone) return () => setHeld(false)
+  }, [gone])
   const choose = (l: Language) => {
     setChosen(l)
     onChoose()
@@ -121,9 +145,20 @@ export function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, poin
               </div>
               {/* One way to start, in the language on screen. */}
               <div className="kb-starts">
-                <button key={shown} type="button" lang={shown} className={`kb-start${point ? ' is-pointed' : ''}`} onClick={() => onStart(shown)}>
+                <button
+                  type="button"
+                  lang={shown}
+                  className={`kb-start${point ? ' is-pointed' : ''}`}
+                  onClick={start}
+                  onPointerEnter={() => setHeld(true)}
+                  onPointerLeave={() => setHeld(false)}
+                  onFocus={() => setHeld(true)}
+                  onBlur={() => setHeld(false)}
+                >
                   {point && <PointTag text={T.pointTapHere} />}
-                  {T.kioskStartIn}
+                  <span key={shown} className="kb-start-words">
+                    {T.kioskStartIn}
+                  </span>
                   <Svg>{Icon.arrow}</Svg>
                 </button>
               </div>
