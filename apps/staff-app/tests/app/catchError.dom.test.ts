@@ -22,16 +22,13 @@ afterEach(() => {
 
 /** The form screen in a boundary, as the kiosk and the demo draw it. */
 const drawn = (Screen: ComponentType, onBack: () => void, onReload: () => void) =>
-  createElement(
-    CatchError,
-    {
-      fallback: (error: unknown) => {
-        const reload = isFailedLoad(error)
-        return createElement(WentWrong, { lang: 'en', reload, onBack: reload ? onReload : onBack })
-      },
+  createElement(CatchError, {
+    fallback: (error: unknown) => {
+      const reload = isFailedLoad(error)
+      return createElement(WentWrong, { lang: 'en', reload, onBack: reload ? onReload : onBack })
     },
-    createElement(Suspense, { fallback: 'Opening your form…' }, createElement(Screen)),
-  )
+    children: createElement(Suspense, { fallback: 'Opening your form…' }, createElement(Screen)),
+  })
 
 describe('the form screen fails', () => {
   it('shows the card with a way back when the screen throws', () => {
