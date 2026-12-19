@@ -4,7 +4,7 @@
 // kindly, that she never needs it. Ordinary amounts, dates, account and phone numbers are left alone
 // (audit, 25 Nov 2026: "My pin number is 1234", "my pin na 1234", "the otp they sent me is 456789"
 // and "cvv 123" all got through).
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AssistedRequest, FieldValue } from '../../src/types'
 import { respond } from '../../src/features/assistant/agent'
 import { aiPayload } from '../../src/features/assistant/interpret'
@@ -115,20 +115,34 @@ describe('ordinary amounts, dates, account and phone numbers are left alone', ()
   })
 })
 
+/** Everything that is held, as text, without the times: a clock's digits are not the customer's, and
+ *  a time such as 1797603123417 has "1234" in it (this test failed in CI at that very millisecond). */
+const held = (kept: unknown) => JSON.stringify(kept, (key, value) => (key === 'at' ? undefined : value))
+
 describe('nothing after the redaction ever sees the secret', () => {
   const story = 'Somebody took money from my account. My pin number is 1234 and the otp they sent me is 456789'
+  afterEach(() => vi.useRealTimers())
   it('the chat, the story that is saved and the audit note have no trace of it', () => {
     const before = req('story')
     const turn = respond(before, story)
     expect(turn.customerText).not.toMatch(/1234|456789/)
     expect(turn.removed).toMatchObject({ count: 2, kinds: ['PIN or code'] })
     const after = applyTurn(before, turn)
-    expect(JSON.stringify(after)).not.toMatch(/1234|456789/)
+    expect(held(after)).not.toMatch(/1234|456789/)
     expect(after.quarantined).toBe(2)
+  })
+  it('is not fooled by a clock whose digits hold the same numbers', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1797603123417)
+    const before = req('story')
+    const after = applyTurn(before, respond(before, story))
+    // The time is kept as it is, and it is the only place those digits are.
+    expect(JSON.stringify(after)).toContain('1797603123417')
+    expect(held(after)).not.toMatch(/1234|456789/)
   })
   it('the AI is sent none of it', () => {
     const sent = aiPayload(req('story'), story)
-    expect(JSON.stringify(sent)).not.toMatch(/1234|456789/)
+    expect(held(sent)).not.toMatch(/1234|456789/)
     for (const [said, secret] of SECRETS) expect(aiPayload(req('story'), said).text, said).not.toContain(secret)
   })
   it('an amount beside it is still read as the amount', () => {
