@@ -10,7 +10,8 @@ import { publishedForms } from '../../features/forms/formsApi'
 import type { DemoFacts } from '../../features/guest/feedback'
 import { DEMO_PERSON, limitsFor, loadDemoForms, questionsIn, useDemoForms } from '../../features/guest/demoForms'
 import { formFirstDefinition } from '../../features/guest/formFirstForm'
-import { SAMPLE_FORM, SAMPLE_PAGES, sampleFormWithPidgin } from '../../data/sampleForm'
+import { SAMPLE_FORM } from '../../data/sampleForm'
+import { REOPENS, reopens } from '../../features/guest/formAddress'
 import { formFirstSelectionHref, saveFormFirstHandoff } from '../../features/guest/formFirst'
 import { complaintHandover } from '../../features/guest/complaintHandover'
 import { keepSpent } from '../../features/guest/spent'
@@ -362,10 +363,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
         setScenario(undefined)
         return pick(f)
       }
-      if (f.id === 'sample-account-opening-v1') {
-        const drawings = SAMPLE_PAGES.map((page) => ({ kind: 'svg' as const, svg: page.svg }))
-        return handOver(f.id, formFirstDefinition(sampleFormWithPidgin(), drawings, undefined, { includeCustomerName: true, nameInParts: true }))
-      }
+      if (reopens(f.id)) return handOver(f.id, REOPENS[f.id]())
       return handOver(f.id)
     }
     setScenario(null)
