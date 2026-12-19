@@ -74,19 +74,23 @@ export function markOf(state: unknown): FormMark | undefined {
   }
 }
 
-/** What to do when the page loads. A form opens only if it reopens and a demo is left, or if this very
- *  entry was already marked spent for that form (a reload is the same demo). `clean`: the address names
- *  a form that does not open, so the caller takes `form` out of it. */
-export function onLoad({ search, state, demosLeft }: { search: string; state: unknown; demosLeft: number }): {
+/** What to do when the page loads. A form opens only if it reopens and a demo is left, or if the page
+ *  was reloaded on an entry already marked spent for that form (`sameDemo`: a reload of a form still
+ *  being filled is the same demo). Coming to that entry any other way (Back or Forward from another
+ *  page) is a new demo. `clean`: the address names a form that does not open, so the caller takes
+ *  `form` out of it. */
+export function onLoad({ search, state, demosLeft, reload = false }: { search: string; state: unknown; demosLeft: number; reload?: boolean }): {
   open?: { formId: string; language: Language }
   clean: boolean
+  sameDemo?: true
 } {
   const id = formInAddress(search)
   if (!id) return { clean: false }
   if (!reopens(id)) return { clean: true }
   const mark = markOf(state)
-  const sameDemo = mark?.spent === true && mark.assisaForm === id
-  if (demosLeft > 0 || sameDemo) return { open: { formId: id, language: mark?.language ?? 'en' }, clean: false }
+  const open = { formId: id, language: mark?.language ?? 'en' }
+  if (reload && mark?.spent === true && mark.assisaForm === id) return { open, clean: false, sameDemo: true }
+  if (demosLeft > 0) return { open, clean: false }
   return { clean: true }
 }
 
@@ -112,8 +116,7 @@ export function onPopstate({ search, state, openForm, demosLeft }: {
     if (openForm === id) return { do: 'nothing' }
     // Coming back to a form that was left is a new demo: only a reload is the same one. So the entry's
     // spent mark is not counted here.
-    const mark = markOf(state)
-    const load = onLoad({ search, state: mark ? { ...mark, spent: false } : state, demosLeft })
+    const load = onLoad({ search, state, demosLeft })
     return load.open ? { do: 'open', ...load.open } : { do: 'welcome', clean: true }
   }
   const named = markOf(state)?.assisaForm

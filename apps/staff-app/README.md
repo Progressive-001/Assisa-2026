@@ -252,7 +252,8 @@ then steps behind the counter as the bank's staff member, so they see both sides
   so a reload brings it back (blank, in the chosen language) and Forward reopens it. Other forms (the
   complaint with its situation, a visitor's own upload) cannot be rebuilt from an ID, so their address
   stays `/try` and a reload shows the welcome. Only the form's ID is ever in the address. A reload of a
-  form already answered in is the same demo, not a new one (`features/guest/formAddress.ts`). The branch
+  form still being filled is the same demo, not a new one; a finished form, or one reached again with
+  Back or Forward, is a new demo (`features/guest/formAddress.ts`). The branch
   kiosk (`/kiosk`) has none of this: a reload there goes back to the welcome on purpose.
 - **Situations:** Assisa's first question is which made-up situation to play: a transfer that didn't
   arrive, a double charge, an ATM that kept the cash, money they don't recognise, or their own words

@@ -208,3 +208,74 @@ describe('the seconds in the feedback are for one form only', () => {
     expect(second.endedAt - second.startedAt).toBe(40_000)
   })
 })
+
+describe('the history entry of an open form', () => {
+  const EXAMPLE = 'sample-account-opening-v1'
+  const spentEntry = { assisaForm: EXAMPLE, language: 'en', reopens: true, spent: true }
+  const at = (state: unknown, address: string) => window.history.replaceState(state, '', address)
+  const firstAnswer = () => click(screen.getByRole('button', { name: 'write the first answer' }))
+  /** How the browser says this page was reached ('reload', or 'navigate' for anything else). */
+  const reachedBy = (type: string) => {
+    Object.defineProperty(window.performance, 'getEntriesByType', { configurable: true, value: () => [{ type }] })
+  }
+  beforeEach(() => {
+    at(null, '/try')
+    reachedBy('navigate')
+  })
+  afterEach(() => at(null, '/try'))
+
+  it('is one entry for the form, marked with the form and the language and never with a word the visitor said', async () => {
+    const before = window.history.length
+    open()
+    await startAForm()
+    expect(window.history.length).toBe(before + 1)
+    expect(window.history.state).toMatchObject({ assisaForm: 'txn-complaint', reopens: false })
+    expect(Object.keys(window.history.state as object).sort()).toEqual(['assisaForm', 'language', 'reopens'])
+    // Only a form that can be built again from its ID goes in the address.
+    expect(window.location.search).toBe('')
+  })
+
+  it('is marked spent at the first answer, counts nothing at a second, and loses the mark at the yes', async () => {
+    open()
+    await startAForm()
+    await firstAnswer()
+    expect((window.history.state as { spent?: boolean }).spent).toBe(true)
+    await firstAnswer()
+    expect(spentDemos().demos).toBe(1)
+    await click(screen.getByRole('button', { name: 'say yes to the drawn form' }))
+    expect((window.history.state as { spent?: boolean }).spent).toBe(false)
+  })
+
+  it('opens again on a reload of a form still being filled, and spends nothing more', async () => {
+    noteDemoStarted()
+    noteDemoStarted()
+    at(spentEntry, `/try?form=${EXAMPLE}`)
+    reachedBy('reload')
+    open()
+    await screen.findByTestId('form-screen')
+    await firstAnswer()
+    expect(spentDemos().demos).toBe(2)
+    expect(window.history.state).toMatchObject({ assisaForm: EXAMPLE, spent: true, deepLink: true })
+  })
+
+  it('reached any other way is a new demo: with none left the welcome shows and the address is cleaned', async () => {
+    noteDemoStarted()
+    noteDemoStarted()
+    at(spentEntry, `/try?form=${EXAMPLE}`)
+    open()
+    await act(async () => {})
+    expect(screen.queryByTestId('form-screen')).toBeNull()
+    expect(window.location.search).toBe('')
+    expect(window.history.state).toBeNull()
+  })
+
+  it('reached any other way with a demo left, it opens and its first answer spends one', async () => {
+    noteDemoStarted()
+    at(spentEntry, `/try?form=${EXAMPLE}`)
+    open()
+    await screen.findByTestId('form-screen')
+    expect((window.history.state as { spent?: boolean }).spent).toBeUndefined()
+    await firstAnswer()
+    expect(spentDemos().demos).toBe(2)
+  })
+})

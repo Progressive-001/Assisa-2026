@@ -29,12 +29,14 @@ const FormFirstScreen = lazy(loadFormFirstScreen)
 
 /** What the page shows on its first draw: a form named in the address (and let in by `onLoad`) opens at
  *  once, so the welcome never draws first. Pure, so React's double call in development is harmless. */
-function firstDraw(): { clean: boolean; choice?: ReturnType<typeof formFirstChoice>; named?: string } {
+function firstDraw(): { clean: boolean; choice?: ReturnType<typeof formFirstChoice>; named?: string; sameDemo?: true } {
   if (typeof window === 'undefined') return { clean: false }
-  const load = onLoad({ search: window.location.search, state: window.history.state, demosLeft: demosLeft(spentDemos()) })
+  // Only a reload is the same demo: the browser says how this page was reached.
+  const reached = window.performance?.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined
+  const load = onLoad({ search: window.location.search, state: window.history.state, demosLeft: demosLeft(spentDemos()), reload: reached?.type === 'reload' })
   if (!load.open) return { clean: load.clean }
   const { formId, language } = load.open
-  return { clean: false, choice: formFirstChoice(formId, REOPENS[formId]!(), language), named: reopenedName(formId) }
+  return { clean: false, choice: formFirstChoice(formId, REOPENS[formId]!(), language), named: reopenedName(formId), sameDemo: load.sameDemo }
 }
 
 // "Try the demo" (…/try): the branch kiosk, Design B, in demo mode. No staff sign-in and no "Start
@@ -166,14 +168,17 @@ export default function KioskDemo() {
     window.history.pushState(mark, '', addressWithForm(pathname, search, mark.reopens ? choice.formId : undefined))
   }, [showWelcome])
 
-  // The address on first draw: take a form that cannot open out of it. A form opened from a link is
-  // marked, so a reload is known and leaving it does not go Back out of the demo.
+  // The address on first draw: take a form that cannot open out of it. A form opened by the page's own
+  // load (a link, a reload, Back or Forward from another page) is marked as one: leaving it changes this
+  // entry and does not go Back, which would load a whole page again or leave the demo. Its spent mark
+  // stays only on a reload; any other way in is a new demo, spent at its first answer.
   useEffect(() => {
     const { pathname, search } = window.location
     if (first.choice) startedAt.current = Date.now()
     if (first.clean) window.history.replaceState(null, '', addressWithForm(pathname, search))
-    else if (first.choice && markOf(window.history.state)?.assisaForm !== first.choice.formId) {
-      window.history.replaceState({ assisaForm: first.choice.formId, language: first.choice.language, reopens: true, deepLink: true } satisfies FormMark, '')
+    else if (first.choice) {
+      const mark: FormMark = { assisaForm: first.choice.formId, language: first.choice.language, reopens: true, deepLink: true }
+      window.history.replaceState(first.sameDemo ? { ...mark, spent: true } : mark, '')
     }
   }, [first])
 
@@ -207,6 +212,9 @@ export default function KioskDemo() {
     const id = form ? startKiosk({ formId: form.id, language, choice: noticeChoiceOf(result), filled: result }) : undefined
     const facts = formFirstFacts({ result, situation: situation.current, startedAt: startedAt.current, endedAt: Date.now() })
     setEnded({ id, language, facts })
+    // The demo is finished: a reload after this is not the same demo, so the entry's spent mark goes.
+    const mark = markOf(window.history.state)
+    if (mark?.spent) window.history.replaceState({ ...mark, spent: false }, '')
   }
 
   const made = ended?.id ? requests.find((r) => r.id === ended.id) : undefined

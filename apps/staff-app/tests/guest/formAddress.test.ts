@@ -78,13 +78,25 @@ describe('when the page loads', () => {
     expect(onLoad({ search, state: { assisaForm: EXAMPLE_FORM_ID, reopens: true }, demosLeft: 0 })).toEqual({ clean: true })
   })
 
-  it('opens it with none left when this entry was already spent for that form (a reload is the same demo)', () => {
+  it('opens it with none left when the page was reloaded on an entry already spent for that form (the same demo)', () => {
     const state = { assisaForm: EXAMPLE_FORM_ID, language: 'pcm', reopens: true, spent: true }
-    expect(onLoad({ search, state, demosLeft: 0 })).toEqual({ open: { formId: EXAMPLE_FORM_ID, language: 'pcm' }, clean: false })
+    expect(onLoad({ search, state, demosLeft: 0, reload: true })).toEqual({ open: { formId: EXAMPLE_FORM_ID, language: 'pcm' }, clean: false, sameDemo: true })
+  })
+
+  it('does not count a spent mark when the page was not reloaded (Back or Forward from another page is a new demo)', () => {
+    const state = { assisaForm: EXAMPLE_FORM_ID, language: 'pcm', reopens: true, spent: true }
+    expect(onLoad({ search, state, demosLeft: 0 })).toEqual({ clean: true })
+    expect(onLoad({ search, state, demosLeft: 1 })).toEqual({ open: { formId: EXAMPLE_FORM_ID, language: 'pcm' }, clean: false })
+  })
+
+  it('a reload of an entry that is not spent (the form was finished, or never answered) needs a demo left', () => {
+    const state = { assisaForm: EXAMPLE_FORM_ID, language: 'en', reopens: true }
+    expect(onLoad({ search, state, demosLeft: 0, reload: true })).toEqual({ clean: true })
+    expect(onLoad({ search, state, demosLeft: 1, reload: true })).toEqual({ open: { formId: EXAMPLE_FORM_ID, language: 'en' }, clean: false })
   })
 
   it('does not take a spent mark of another form', () => {
-    expect(onLoad({ search, state: { assisaForm: 'other', spent: true }, demosLeft: 0 })).toEqual({ clean: true })
+    expect(onLoad({ search, state: { assisaForm: 'other', spent: true }, demosLeft: 0, reload: true })).toEqual({ clean: true })
   })
 
   it('cleans an unknown ID and an upload-like ID', () => {
@@ -142,7 +154,7 @@ describe('Back and Forward', () => {
     const spent = { assisaForm: 'sample-account-opening-v1', language: 'en', reopens: true, spent: true }
     const search = '?form=sample-account-opening-v1'
     // A reload of that entry is the same demo, and opens with none left.
-    expect(onLoad({ search, state: spent, demosLeft: 0 }).open).toBeTruthy()
+    expect(onLoad({ search, state: spent, demosLeft: 0, reload: true }).open).toBeTruthy()
     // Forward to it, after leaving, does not.
     expect(onPopstate({ search, state: spent, openForm: null, demosLeft: 0 })).toEqual({ do: 'welcome', clean: true })
     expect(onPopstate({ search, state: spent, openForm: null, demosLeft: 1 })).toMatchObject({ do: 'open', formId: 'sample-account-opening-v1' })
