@@ -2,8 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clamp, computeCameraTarget, computePageLayout, computeReviewLayout, getFieldCursorScreenPoint } from '../../lib/camera';
 import { getFieldById } from '../../lib/choreography';
-import { fieldScreenRect, cursorTagSpot, printedWordZones } from '../../lib/cursorTag';
-import { TEXT_INK, fitInk, inkWidth, realFontMeasure } from '../../lib/ink';
+import { cursorTagSpot } from '../../lib/cursorTag';
 import type { ChoreographyState, FormDefinition, FormField } from '../../types/form';
 
 export function useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded }: {
@@ -127,32 +126,11 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
     return getFieldCursorScreenPoint(activeField, layout, camera);
   }, [activeField, layout, camera, isReadbackView]);
 
-  // Where the "Assisa pilot" tag sits beside the pointer: inside the box, in its empty part to the right
-  // of the pointer, or below the box once it has writing; never over the label row or an option's words.
+  // Where the "Assisa pilot" tag sits: on the bottom edge of the pointer, the same on every box.
   const cursorTag = useMemo(() => {
     if (!cursorPosition || !activeField) return undefined;
-    const box = fieldScreenRect(activeField, layout, camera);
-    const written = state.values[activeField.id];
-    let writing = 0;
-    if (typeof written === 'string' && written.length > 0) {
-      if (activeField.type === 'text') {
-        const options = TEXT_INK;
-        const fit = fitInk(written, activeField.w, activeField.h, options, realFontMeasure());
-        writing = fit.wrap ? box.w : (inkWidth(written, fit.fontSize, options, realFontMeasure()) + 8) * camera.scale;
-      } else {
-        // A paragraph, cells and a signature fill their box's width as far as the tag is concerned.
-        writing = box.w;
-      }
-    }
-    return cursorTagSpot({
-      tip: cursorPosition,
-      box,
-      tick: activeField.type === 'tick',
-      inkWidth: writing,
-      avoid: printedWordZones(form.fields, activeField.page, layout, camera),
-      viewport,
-    });
-  }, [activeField, cursorPosition, layout, camera, form.fields, state.values, viewport]);
+    return cursorTagSpot({ tip: cursorPosition, tick: activeField.type === 'tick', viewport });
+  }, [activeField, cursorPosition, viewport]);
 
   return { layout, activeField, camera, handleManualScroll, cursorPosition, cursorTag, isManualScroll };
 }

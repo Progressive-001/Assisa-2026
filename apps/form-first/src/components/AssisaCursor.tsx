@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import type { Point } from '../types/form';
 import { CURSOR_MOVE_MS } from '../lib/choreography';
-import type { TagSpot } from '../lib/cursorTag';
+import { arrowRect, type TagSpot } from '../lib/cursorTag';
 
 interface AssisaCursorProps {
   position: Point | null;
@@ -11,12 +11,9 @@ interface AssisaCursorProps {
   isWriting: boolean;
   centerInSmallBox?: boolean;
   immediate?: boolean;
-  /** Where the tag sits beside the pointer (see `cursorTagSpot`): never over the form's own words. */
+  /** Where the tag sits (see `cursorTagSpot`): on the pointer's bottom edge. */
   tag?: TagSpot;
 }
-
-/** Without a worked-out spot, the tag sits below the pointer. */
-const BELOW: TagSpot = { placement: 'below', left: -20, top: 18 };
 
 /**
  * The Assisa collaborator cursor.
@@ -33,11 +30,15 @@ export function AssisaCursor({
   isWriting,
   centerInSmallBox = false,
   immediate = false,
-  tag = BELOW,
+  tag,
 }: AssisaCursorProps) {
-  if (reducedMotion || !visible || !position) {
+  if (reducedMotion || !visible || !position || !tag) {
     return null;
   }
+
+  // The arrow as drawn, and the tag on its bottom edge.
+  const arrow = arrowRect(centerInSmallBox);
+  const spot = tag;
 
   const moveSeconds = immediate ? 0 : CURSOR_MOVE_MS / 1000;
 
@@ -72,7 +73,7 @@ export function AssisaCursor({
         className="block overflow-visible"
         style={{
           filter: 'drop-shadow(0 2px 5px rgba(8, 9, 10, 0.28))',
-          transform: `translate(${centerInSmallBox ? '-10px, -11px' : '-20px, -8px'}) scale(${isWriting ? 0.95 : 1})`,
+          transform: `translate(${arrow.x}px, ${arrow.y}px) scale(${isWriting ? 0.95 : 1})`,
           transition: 'transform 160ms ease',
         }}
       >
@@ -85,25 +86,24 @@ export function AssisaCursor({
         />
       </svg>
 
-      {/* The Assisa label, beside the pointer and never over form text: see cursorTagSpot. */}
-      {tag.placement !== 'hidden' && (
+      {/* The Assisa label, on the pointer's bottom edge: see cursorTagSpot. */}
       <div
         data-testid="assisa-cursor-tag"
-        data-placement={tag.placement}
+        data-placement={spot.placement}
         className="font-assisa-pill absolute inline-flex items-center whitespace-nowrap px-2 py-[2px] text-[12px] leading-[15px] tracking-[0.01em]"
         style={{
-          top: tag.top,
-          left: tag.left,
+          top: spot.top,
+          left: spot.left,
           backgroundColor: '#08090a',
           color: '#e4f222',
           border: '1px solid rgba(228, 242, 34, 0.38)',
-          borderRadius: '3px 9px 9px 9px',
+          // The square corner is the one that touches the arrow.
+          borderRadius: spot.placement === 'below' ? '3px 9px 9px 9px' : '9px 9px 9px 3px',
           boxShadow: '0 2px 6px rgba(8, 9, 10, 0.22)',
         }}
       >
         Assisa pilot
       </div>
-      )}
     </motion.div>
   );
 }
