@@ -14,6 +14,7 @@
 @import "./base/themes.css"; /* Dark and light themes */
 @import "./base/base.css"; /* Reset and text styles */
 @import "./base/controls.css"; /* Buttons, sign-in, theme switch */
+@import "./base/app-wrong.css"; /* The whole app failed: a message and Reload */
 @import "./console/shell.css"; /* Shell, panels, badges, table, inputs, alerts, request detail */
 @import "./console/saved.css"; /* Saving requests, loading shimmer, examples, a request's history */
 @import "./console/forms.css"; /* Forms: upload a blank form, check it, publish */

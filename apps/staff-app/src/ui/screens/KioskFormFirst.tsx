@@ -14,11 +14,14 @@ import { leftAlone } from '../../features/kiosk/stillThere'
 import { branchStaff, type KioskStaff } from '../../features/kiosk/kiosk'
 import { FORM_IDLE_MS, type OpenedForm } from '../../features/kiosk/openedForm'
 import { linesFor, type Language } from '../../features/language/lines'
+import { isFailedLoad, loadingCode } from '../../lib/failedLoad'
 import { bankPrivacyMode } from '../../features/privacy/bankMode'
 import { useListenMode } from '../../features/privacy/useListenMode'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
 import { KioskHelp, KioskSending, KioskUnsent } from '../molecules/KioskSend'
+import CatchError from '../organisms/CatchError'
 import { Away, Finish, StaffChoice } from './KioskB'
+import { WentWrong } from './kiosk/WentWrong'
 
 // The form screen (apps/form-first) on the branch kiosk, in the SAME React tree as the kiosk, so that the kiosk's
 // own settings reach it: the secret guard, the kiosk's reader of answers, the voice setting, and above all where the
@@ -39,7 +42,7 @@ import { Away, Finish, StaffChoice } from './KioskB'
 // after the customer said yes); several, the customer is asked; none, the form is left unassigned and the ending
 // says to go to the desk.
 
-const loadFormFirstScreen = () => import('../../../../form-first/src/pages/TryPage').then(({ TryPage }) => ({ default: TryPage }))
+const loadFormFirstScreen = loadingCode(() => import('../../../../form-first/src/pages/TryPage').then(({ TryPage }) => ({ default: TryPage })))
 const FormFirstScreen = lazy(loadFormFirstScreen)
 
 export default function KioskFormFirst({ opened, onDone }: { opened: OpenedForm; onDone: (language: Language) => void }) {
@@ -209,44 +212,55 @@ export default function KioskFormFirst({ opened, onDone }: { opened: OpenedForm;
       {/* Hidden behind "Are you still there?": the form stays in memory (the customer may be back), but nothing of
           it is on show, and nothing in it can be reached. */}
       <div data-testid="form-first-holder" style={showAway ? { visibility: 'hidden' } : undefined} aria-hidden={showAway || undefined} inert={showAway}>
-        <Suspense
-          fallback={
-            <div
-              role="status"
-              style={{
-                position: 'fixed',
-                inset: 0,
-                zIndex: 100,
-                display: 'grid',
-                placeItems: 'center',
-                background: '#08090a',
-                color: '#ffffff',
-                font: '500 16px/1.5 "IBM Plex Sans", system-ui, sans-serif',
-              }}
-            >
-              Opening your form…
-            </div>
-          }
+        <CatchError
+          fallback={(error) => {
+            const reload = isFailedLoad(error)
+            return (
+              <div className="kiosk kb kb-away-host">
+                <WentWrong lang={language} reload={reload} onBack={reload ? () => window.location.reload() : () => leave(ended?.language ?? opened.language)} />
+              </div>
+            )
+          }}
         >
-          <FormFirstScreen
-            key={opened.formId}
-            formId={opened.formId}
-            initialForm={opened.initialForm}
-            initialLanguage={opened.language}
-            guard={checkFormFirstAnswer}
-            understand={understand}
-            onConfirmed={confirmed}
-            onActivity={present}
-            voiceOn={sound}
-            onVoiceOnChange={(on) => setVoiceSettings({ sound: on })}
-            numbersVoice={numbersVoice}
-            privacyMode={bankPrivacyMode()}
-            listen={listen}
-            handsFree
-            confirmedLine={ended && !ended.id ? linesFor(ended.language).kioskNotSent : undefined}
-            onExit={() => leave(ended?.language ?? opened.language)}
-          />
-        </Suspense>
+          <Suspense
+            fallback={
+              <div
+                role="status"
+                style={{
+                  position: 'fixed',
+                  inset: 0,
+                  zIndex: 100,
+                  display: 'grid',
+                  placeItems: 'center',
+                  background: '#08090a',
+                  color: '#ffffff',
+                  font: '500 16px/1.5 "IBM Plex Sans", system-ui, sans-serif',
+                }}
+              >
+                Opening your form…
+              </div>
+            }
+          >
+            <FormFirstScreen
+              key={opened.formId}
+              formId={opened.formId}
+              initialForm={opened.initialForm}
+              initialLanguage={opened.language}
+              guard={checkFormFirstAnswer}
+              understand={understand}
+              onConfirmed={confirmed}
+              onActivity={present}
+              voiceOn={sound}
+              onVoiceOnChange={(on) => setVoiceSettings({ sound: on })}
+              numbersVoice={numbersVoice}
+              privacyMode={bankPrivacyMode()}
+              listen={listen}
+              handsFree
+              confirmedLine={ended && !ended.id ? linesFor(ended.language).kioskNotSent : undefined}
+              onExit={() => leave(ended?.language ?? opened.language)}
+            />
+          </Suspense>
+        </CatchError>
       </div>
       {showAway && (
         <div className="kiosk kb kb-away-host">

@@ -1,0 +1,21 @@
+/* The last resort when the whole app fails: a centred message and a Reload button, in the theme's colours. */
+.app-wrong {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  padding: 24px;
+  text-align: center;
+  background: var(--color-void);
+  color: var(--color-paper);
+}
+.app-wrong h1 {
+  font-size: 24px;
+  font-weight: 510;
+}
+/* A button big enough for a finger. */
+.app-wrong .primary {
+  min-height: 44px;
+  padding: 0 24px;
+}
