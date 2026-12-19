@@ -35,7 +35,11 @@
   gap: 12px;
 }
 /* The start comes in with its language (the words change, the button stays where it is). */
-.kb-start {
+.kb-start-words {
+  display: inline-block;
+}
+.kb-start-words,
+.kd-spent .kb-start {
   animation: kbStartIn 320ms ease both;
 }
 @keyframes kbStartIn {
@@ -110,7 +114,8 @@
   .kb-tile.is-said::after {
     animation: none;
   }
-  .kb-start {
+  .kb-start-words,
+  .kd-spent .kb-start {
     animation: none;
   }
   .kb-lang {
