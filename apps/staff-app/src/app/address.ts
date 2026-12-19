@@ -12,7 +12,8 @@
 // Only a page's name, the list's view and a request's or form's own ID are ever in an address: never
 // a customer's name, a number, or what was typed in the search box (the browser keeps addresses in
 // its history). The kiosk (/kiosk), the demo (/try) and approval links (/approve/…) are their own
-// doors, not addresses of the console.
+// doors, not addresses of the console. (The demo's open example form is named in its query,
+// /try?form=<id>: features/guest/formAddress.ts.)
 
 import type { View } from './store'
 
