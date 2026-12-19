@@ -569,6 +569,10 @@ export const EN = {
   kioskAway: 'Are you still there?',
   kioskAwaySub: 'Your form is hidden to keep it private.',
   kioskStillHere: 'I’m still here',
+  wentWrong: 'Something went wrong.',
+  wentWrongSub: 'Your form was not sent. Please start again.',
+  wentWrongBack: 'Back to the start',
+  wentWrongReload: 'Reload',
   kioskWiping: (v: { seconds: number }) => `Cleared in ${v.seconds} s`,
   kioskCleared: 'Cleared. Ready for the next customer.',
   /** Design B (one conversation): the welcome is Assisa's own greeting, and she asks each choice. */

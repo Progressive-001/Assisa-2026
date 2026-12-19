@@ -15,15 +15,17 @@ import type { Language } from '../../features/language/lines'
 import { bankPrivacyMode } from '../../features/privacy/bankMode'
 import { useListenMode } from '../../features/privacy/useListenMode'
 import { setVoiceSettings, useVoiceSettings } from '../../features/voice/settings'
+import { isFailedLoad, loadingCode } from '../../lib/failedLoad'
 import DemoEndedNote from '../molecules/DemoEndedNote'
+import CatchError from '../organisms/CatchError'
 import DemoFormEnd from './DemoFormEnd'
 import DemoOnboarding from './DemoOnboarding'
 import KioskB from './KioskB'
+import { WentWrong } from './kiosk/WentWrong'
 
 // The same form-first screen used by its standalone app, mounted as a normal React child here.
 // It is loaded only when a visitor chooses a form, so the kiosk's first paint stays small.
-const loadFormFirstScreen = () =>
-  import('../../../../form-first/src/pages/TryPage').then(({ TryPage }) => ({ default: TryPage }))
+const loadFormFirstScreen = loadingCode(() => import('../../../../form-first/src/pages/TryPage').then(({ TryPage }) => ({ default: TryPage })))
 const FormFirstScreen = lazy(loadFormFirstScreen)
 
 // "Try the demo" (…/try): the branch kiosk, Design B, in demo mode. No staff sign-in and no "Start
@@ -128,7 +130,16 @@ export default function KioskDemo() {
   }
   if (formId) {
     return (
-      <>
+      <CatchError
+        fallback={(error) => {
+          const reload = isFailedLoad(error)
+          return (
+            <div className="kiosk kb kb-away-host">
+              <WentWrong lang={formLanguage} reload={reload} onBack={reload ? () => window.location.reload() : returnToWelcome} />
+            </div>
+          )
+        }}
+      >
         <Suspense fallback={
           <div
             role="status"
@@ -169,7 +180,7 @@ export default function KioskDemo() {
         </Suspense>
         {/* A form that made no request ends here too: "Demo complete", and the feedback. */}
         {ended && !ended.id && <DemoEndedNote facts={ended.facts} lang={ended.language} />}
-      </>
+      </CatchError>
     )
   }
   return (
