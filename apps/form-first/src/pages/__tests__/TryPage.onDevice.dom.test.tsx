@@ -131,7 +131,7 @@ describe('the menu', () => {
     open({ listen: 'cloud' });
     await wait(100);
     await user.click(screen.getByLabelText('Form details and Read it to me'));
-    expect(screen.getByTestId('privacy-note').textContent).toContain('sent to OpenAI');
+    expect(screen.getByTestId('privacy-note').textContent).toContain('sent out only to be understood');
     expect(document.body.textContent).not.toContain('stays on this tablet');
   });
 

@@ -436,7 +436,7 @@ describe('the notices are calm', () => {
     const { unmount } = open();
     await wait(100);
     await user.click(screen.getByLabelText('Form details and Read it to me'));
-    expect(screen.getByTestId('privacy-note').textContent).toBe('Your voice is sent to OpenAI to be understood. Only the form’s answers are kept, never the conversation.');
+    expect(screen.getByTestId('privacy-note').textContent).toBe('Your words are sent out only to be understood. We keep the form’s answers, never the conversation.');
     expect(document.body.textContent).not.toContain('Bank Privacy Mode');
     unmount();
     open({ privacyMode: true });

@@ -195,7 +195,7 @@ export function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, poin
               )}
             </ul>
           )}
-          {demo && !spent && <PrivacyNote className="kd-privacy">Use made-up details only. We don’t save your conversation, but what you say is sent to OpenAI to be understood.</PrivacyNote>}
+          {demo && !spent && <PrivacyNote className="kd-privacy">Use made-up details only. Your words are sent out only to be understood. We don’t keep them.</PrivacyNote>}
         </div>
         <KioskWelcomeArt />
       </div>
