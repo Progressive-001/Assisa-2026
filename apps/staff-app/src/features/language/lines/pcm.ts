@@ -554,6 +554,8 @@ export const PCM: typeof EN = {
   demoTypeHint: 'Type your answer. Na details wey you make up only.',
   demoHear: 'Hear Assisa greet you',
   demoHearAgain: 'Hear am again',
+  demoTapOne: 'Tap one, make I start to write.',
+  demoPrivacy: 'Na details wey you make up only. We dey send your words out only make dem understand am. We no dey keep dem.',
   demoDetails: 'Details wey we make up',
   demoTapToSay: 'Tap am make I talk am',
   demoAsking: 'Assisa dey ask',

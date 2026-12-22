@@ -601,6 +601,28 @@
   right: 18px;
 }
 /* Buttons, sign-in, theme switch */
+/* The last resort when the whole app fails: a centred message and a Reload button, in the theme's colours. */
+.sk-scope .app-wrong {
+  min-height: var(--sk-height);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  padding: 24px;
+  text-align: center;
+  background: var(--color-void);
+  color: var(--color-paper);
+}
+.sk-scope .app-wrong h1 {
+  font-size: 24px;
+  font-weight: 510;
+}
+/* A button big enough for a finger. */
+.sk-scope .app-wrong .primary {
+  min-height: 44px;
+  padding: 0 24px;
+}
+/* The whole app failed: a message and Reload */
 /* Shell: a slim rail of places on the left (a tab bar on a phone), a top bar, the page centred */
 /* The page as wide as the website's homepage (apps/landing .wrap): up to 1712px, edges that grow with the screen */
 .sk-scope .shell {
@@ -13875,14 +13897,12 @@
 /* The kiosk's conversation (Design B), and the rating */
 /* The kiosk: one tap to start (in English or Pidgin), and Assisa reading each screen aloud. The
    choice she is saying lights up as she says it. Also here: the sound button in the top bar. */
-
 .sk-scope .kiosk {
   --kv-ink: #08090a;
   --kv-teal: #2bb5a3;
   --kv-teal-deep: #17806f;
   --kv-teal-wash: #f1faf8;
 }
-
 /* ── The welcome: the languages still to come ────────────── */
 .sk-scope .kb-wsoon {
   margin: 0;
@@ -13902,7 +13922,6 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-
 /* ── The welcome: her hello, then one way to start, in the language on screen ── */
 .sk-scope .kb-starts {
   display: flex;
@@ -13951,7 +13970,6 @@
   background: var(--kb-ink);
   color: var(--cust-primary);
 }
-
 /* ── The choice she is saying now ────────────────────────── */
 .sk-scope .kb-tile.is-said,
 .sk-scope .kr-pick.is-said {
@@ -13971,15 +13989,12 @@
   background: var(--kv-teal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M3 9v6h4l5 5V4L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Z'/%3E%3C/svg%3E") center / 14px no-repeat;
   animation: kvPulse 1.2s ease-in-out infinite;
 }
-
 /* ── The sound, in the top bar ───────────────────────────── */
-
 @keyframes kvPulse {
   50% {
     transform: scale(1.12);
   }
 }
-
 @container kiosk (max-width: 760px) {
   .sk-scope .kb-starts {
     width: 100%;
@@ -16084,3 +16099,581 @@
   }
 }
 /* The kiosk's welcome: her hello, and the form filling in beside it */
+/* The /try welcome (design F, "the form is waiting, and slides up"): the demo's first screen, on the
+   design system's dark surfaces. Assisa's hello, a large "What did you come for?", her wave, one pill
+   for each choice, one short line and the privacy note, and the bank's form waiting at the bottom
+   edge. The form is a drawing (aria-hidden). Only the demo at /try wears this: the branch kiosk's
+   welcome (kiosk-welcome.css) is unchanged. The colours are the system's own tokens; the sample
+   bank's navy is the colour of its printed form, not a brand colour. */
+
+/* ── The bar above it, on the same dark ───────────────────────── */
+.sk-scope .kb.is-peek {
+  background: var(--color-void);
+  color: var(--color-paper);
+}
+.sk-scope .kb.is-peek .kb-bar {
+  background: var(--color-void);
+  border-bottom: 1px solid var(--color-graphite);
+  box-shadow: none;
+}
+.sk-scope .kb.is-peek .kb-brand .kiosk-bank b {
+  color: var(--color-paper);
+}
+.sk-scope .kb.is-peek .kb-brand .kiosk-bank small {
+  color: var(--color-fog);
+}
+.sk-scope .kb.is-peek .kb-now {
+  display: none;
+}
+.sk-scope .kb.is-peek .kb-right {
+  border-left: 0;
+}
+.sk-scope .kb.is-peek .kd-pill {
+  border-color: transparent;
+  background: var(--color-graphite);
+  color: var(--color-bone);
+}
+.sk-scope .kb.is-peek .kd-pill:not(.is-started),
+.sk-scope .kb.is-peek .kd-pill.is-done {
+  border-color: transparent;
+  background: var(--color-graphite);
+}
+.sk-scope .kb.is-peek .kd-pill-of {
+  color: var(--color-fog);
+}
+.sk-scope .kb.is-peek .kb-tool {
+  border-color: var(--color-ash);
+  background: transparent;
+  color: var(--color-paper);
+}
+.sk-scope .kb.is-peek .kb-tool:hover {
+  border-color: var(--color-paper);
+}
+
+/* ── The welcome ──────────────────────────────────────────────── */
+.sk-scope .kiosk .kb-welcome.kd-peek {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-content: normal;
+  padding: 0;
+  overflow: hidden auto;
+  background: var(--color-void);
+  color: var(--color-paper);
+}
+.sk-scope .kd-peek::before,
+.sk-scope .kd-peek::after {
+  content: none;
+}
+.sk-scope .kd-peek.is-rising {
+  overflow: hidden;
+}
+.sk-scope .kp-langrow {
+  position: absolute;
+  top: 14px;
+  right: 40px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.sk-scope .kd-peek .kb-langs {
+  padding: 4px;
+  border-radius: 12px;
+  border-color: var(--color-graphite);
+  background: var(--color-obsidian);
+}
+.sk-scope .kd-peek .kb-lang {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 9px;
+  color: var(--color-mist);
+  font-size: 15px;
+}
+.sk-scope .kd-peek .kb-lang:hover {
+  color: var(--color-paper);
+}
+.sk-scope .kd-peek .kb-lang.is-on {
+  background: var(--color-paper);
+  color: var(--color-void);
+}
+.sk-scope .kd-peek .kb-lang:focus-visible,
+.sk-scope .kd-peek .kp-pill:focus-visible,
+.sk-scope .kd-peek .kd-hear:focus-visible,
+.sk-scope .kd-peek .kb-start:focus-visible {
+  outline: 3px solid var(--color-paper);
+  outline-offset: 3px;
+}
+.sk-scope .kd-peek .kb-wsoon {
+  margin: 0;
+  color: var(--color-ash);
+  font-size: 12px;
+}
+.sk-scope .kd-peek .kb-wsoon span {
+  border-color: var(--color-smoke);
+}
+.sk-scope .kp-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 36px;
+  width: 100%;
+  min-height: min-content;
+  padding: 60px 32px 0;
+  box-sizing: border-box;
+}
+.sk-scope .kp-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  width: 100%;
+  max-width: 1040px;
+  text-align: center;
+}
+.sk-scope .kp-greet {
+  margin: 0;
+  font-size: 21px;
+  color: var(--color-mist);
+  animation: kbRise 320ms ease both;
+}
+.sk-scope .kp-title {
+  margin: 0;
+  font-size: clamp(38px, 5vw, 68px);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+  animation: kbRise 320ms ease both;
+}
+.sk-scope .kp-title.is-small {
+  font-size: clamp(30px, 4vw, 48px);
+}
+
+/* Her wave, with the speaker that says her hello again beside it. */
+.sk-scope .kp-wvoice {
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 640px;
+}
+.sk-scope .kp-wave {
+  flex: 1;
+  min-width: 0;
+}
+.sk-scope .kp-wave .turn-line {
+  max-width: none;
+}
+.sk-scope .kp-wave .tl-face {
+  width: 40px;
+  height: 40px;
+}
+.sk-scope .kp-wave .tl-assisa {
+  border-radius: 12px;
+  background: var(--color-carbon);
+  color: var(--color-acid-lime);
+  box-shadow: inset 0 0 0 1px var(--color-graphite);
+}
+.sk-scope .kp-wave .tl-you {
+  background: var(--color-obsidian);
+  box-shadow: inset 0 0 0 1px var(--color-smoke);
+}
+.sk-scope .kp-wave .tl-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--color-graphite);
+}
+.sk-scope .kp-wave .turn-line.is-speaking .tl-dot {
+  background: rgba(228, 242, 34, calc(0.25 + var(--glow)));
+}
+.sk-scope .kp-wave .turn-line.is-speaking .tl-assisa .tl-ring {
+  border-color: var(--color-acid-lime);
+}
+.sk-scope .kd-peek .kd-hear {
+  width: 44px;
+  height: 44px;
+  border-width: 1px;
+  border-color: var(--color-smoke);
+  background: var(--color-obsidian);
+  color: var(--color-mist);
+}
+.sk-scope .kd-peek .kd-hear svg {
+  width: 20px;
+  height: 20px;
+}
+.sk-scope .kd-peek .kd-hear:hover {
+  border-color: var(--color-paper);
+  color: var(--color-paper);
+}
+.sk-scope .kd-peek .kb-wvoice.is-speaking .kd-hear {
+  border-color: var(--color-acid-lime);
+  background: transparent;
+  color: var(--color-acid-lime);
+}
+.sk-scope .kd-peek .kb-wvoice.is-speaking .kd-hear::after {
+  border-color: var(--color-acid-lime);
+}
+.sk-scope .kd-peek .kd-hear[data-tip]::before {
+  background: var(--color-bone);
+  color: var(--color-void);
+}
+
+/* One pill for each thing the demo offers. */
+.sk-scope .kp-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.sk-scope .kp-pill {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 0 26px 0 20px;
+  border-radius: 999px;
+  border: 1px solid var(--color-ash);
+  background: var(--color-carbon);
+  color: var(--color-paper);
+  font-size: 19px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.sk-scope .kp-pill svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--color-acid-lime);
+}
+.sk-scope .kp-pill:hover {
+  border-color: var(--color-paper);
+  background: var(--color-obsidian);
+}
+.sk-scope .kp-pill.is-upload {
+  border-style: dashed;
+  border-color: var(--color-fog);
+  background: transparent;
+}
+.sk-scope .kp-notes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  margin-top: 6px;
+}
+.sk-scope .kp-tap {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  color: var(--color-mist);
+}
+.sk-scope .kp-tap svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--color-acid-lime);
+}
+.sk-scope .kd-peek .kp-privacy {
+  max-width: 640px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-fog);
+}
+.sk-scope .kd-peek .kp-privacy a {
+  color: var(--color-mist);
+}
+/* Both demos used: said calmly, in the same place, with the one button on. */
+.sk-scope .kd-peek .kd-spent {
+  justify-items: center;
+  text-align: center;
+}
+.sk-scope .kd-peek .kd-spent p {
+  color: var(--color-mist);
+}
+.sk-scope .kd-peek .kb-start {
+  box-shadow: none;
+}
+
+/* ── The bank's form, waiting at the bottom edge ──────────────── */
+.sk-scope .kp-shelf {
+  position: relative;
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 290px;
+  overflow: hidden;
+}
+.sk-scope .kd-peek.is-rising .kp-shelf {
+  overflow: visible;
+}
+.sk-scope .kp-paper {
+  --kp-bank: #14254a;
+  --kp-scale: 1;
+  flex: none;
+  width: 100%;
+  max-width: 820px;
+  min-height: 760px;
+  box-sizing: border-box;
+  padding: 26px 32px 40px;
+  border-radius: 10px 10px 0 0;
+  background: var(--color-paper);
+  color: var(--color-void);
+  box-shadow: 0 -24px 80px -20px rgba(228, 242, 34, 0.22);
+  text-align: left;
+  transform-origin: 0 0;
+  transform: translateY(0) scale(var(--kp-scale));
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sk-scope .kd-peek.is-rising .kp-paper {
+  transform: translateY(calc(var(--kp-rise, 0px) * -1)) scale(var(--kp-scale));
+}
+.sk-scope .kd-peek.is-rising .kp-top {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 350ms ease, visibility 0s linear 350ms;
+}
+.sk-scope .kp-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.sk-scope .kp-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.sk-scope .kp-logo {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: var(--kp-bank);
+  color: var(--color-paper);
+  font-size: 20px;
+  font-weight: 600;
+}
+.sk-scope .kp-bank {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sk-scope .kp-bank b {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.sk-scope .kp-bank small {
+  font-size: 13px;
+  color: var(--color-smoke);
+}
+.sk-scope .kp-synth {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-coral-red);
+}
+.sk-scope .kp-band {
+  padding: 7px 12px;
+  background: var(--kp-bank);
+  color: var(--color-paper);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.sk-scope .kp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+.sk-scope .kp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sk-scope .kp-field > span,
+.sk-scope .kp-gender > span:first-child {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--color-smoke);
+}
+.sk-scope .kp-box {
+  position: relative;
+  height: 46px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-fog);
+}
+/* The box she is writing in: ringed, with her cursor and her tag. */
+.sk-scope .kp-box.is-now {
+  border: 2px solid var(--color-void);
+  background: #f7fbc4;
+}
+.sk-scope .kp-arrow,
+.sk-scope .kp-beam {
+  position: absolute;
+  overflow: visible;
+  filter: drop-shadow(0 2px 5px rgba(8, 9, 10, 0.28));
+}
+.sk-scope .kp-arrow {
+  left: 10px;
+  top: 9px;
+}
+.sk-scope .kp-beam {
+  left: 12px;
+  top: 8px;
+  display: none;
+}
+.sk-scope .kp-arrow path,
+.sk-scope .kp-beam path {
+  fill: var(--color-acid-lime);
+  stroke: var(--color-void);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.sk-scope .kp-tag {
+  position: absolute;
+  left: 18px;
+  top: 31px;
+  z-index: 1;
+  padding: 2px 8px;
+  border: 1px solid rgba(228, 242, 34, 0.38);
+  border-radius: 3px 9px 9px 9px;
+  background: var(--color-void);
+  color: var(--color-acid-lime);
+  font-size: 12px;
+  line-height: 15px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(8, 9, 10, 0.22);
+}
+.sk-scope .kd-peek.is-rising .kp-arrow {
+  display: none;
+}
+.sk-scope .kd-peek.is-rising .kp-beam {
+  display: block;
+}
+.sk-scope .kd-peek.is-rising .kp-tag {
+  left: 20px;
+  top: 36px;
+}
+.sk-scope .kp-gender {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+.sk-scope .kp-gender > span:not(:first-child) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.sk-scope .kp-gender i {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--color-fog);
+}
+
+/* ── A tablet (tall): the form shows more of itself ───────────── */
+@container kiosk (min-width: 700px) and (min-height: 1000px) {
+  .sk-scope .kp-shelf {
+    height: 540px;
+  }
+  .sk-scope .kp-title {
+    font-size: 60px;
+  }
+  .sk-scope .kp-main {
+    padding-top: 72px;
+  }
+  .sk-scope .kp-pill {
+    min-height: 64px;
+    padding: 0 20px 0 16px;
+    font-size: 17px;
+    white-space: nowrap;
+  }
+}
+
+/* ── A phone: the pills stacked, the form small (the whole width of it, tiny) ── */
+@container kiosk (max-width: 760px) {
+  .sk-scope .kp-langrow {
+    position: static;
+    align-items: center;
+    padding: 14px 20px 0;
+  }
+  .sk-scope .kp-soon {
+    display: none;
+  }
+  .sk-scope .kp-main {
+    gap: 28px;
+    padding: 24px 20px 0;
+  }
+  .sk-scope .kp-top {
+    gap: 16px;
+  }
+  .sk-scope .kp-greet {
+    font-size: 17px;
+  }
+  .sk-scope .kp-title {
+    font-size: 36px;
+  }
+  .sk-scope .kp-pills {
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+  }
+  .sk-scope .kp-pill {
+    width: 100%;
+    max-width: 340px;
+    min-height: 56px;
+    padding: 0 26px 0 20px;
+    justify-content: flex-start;
+    gap: 10px;
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  .sk-scope .kp-tap {
+    font-size: 15px;
+  }
+  .sk-scope .kd-peek .kp-privacy {
+    font-size: 13px;
+  }
+  .sk-scope .kp-shelf {
+    flex: none;
+    width: min(358px, 100%);
+    height: 215px;
+    margin: 0 auto;
+    border-radius: 6px 6px 0 0;
+  }
+  .sk-scope .kp-paper {
+    --kp-scale: 0.4711;
+    width: 760px;
+    max-width: none;
+    min-height: 1075px;
+    flex: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-scope .kp-paper,
+  .sk-scope .kd-peek.is-rising .kp-top {
+    transition: none;
+  }
+  .sk-scope .kp-greet,
+  .sk-scope .kp-title {
+    animation: none;
+  }
+}
+/* The /try welcome (design F): the pills, and the form waiting at the bottom */

@@ -58,6 +58,7 @@ import { initials, KIOSK_POINT_MS, reduceMotion, type Said, type Stage } from '.
 import { StaffChoice } from './kiosk/StaffChoice'
 import { usePaperFollow } from './kiosk/usePaperFollow'
 import { useSendState } from './kiosk/useSendState'
+import type { PeekChoice } from './kiosk/PeekWelcome'
 import { Welcome } from './kiosk/Welcome'
 
 // The screen's parts live in ./kiosk; these are re-exported so the imports elsewhere stay as they were.
@@ -162,10 +163,11 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
    * app: its camera, its cursor, its nine steps), whichever form it is — the bank's example, a
    * published one, or their own upload, just read. It is asked for there by id.
    */
-  const handOver = (formId?: string, initialForm?: unknown, situation?: string) => {
+  const handOver = (formId?: string, initialForm?: unknown, situation?: string, language: Language = lang) => {
     if (onOpenForm) {
       // What the feedback names: the situation's title, "Own words", or the form's title (our own list).
-      onOpenForm(formId, initialForm, lang, situation ?? (formId ? choices.find((c) => c.id === formId)?.name : undefined))
+      // (`language`: a pill on the /try welcome starts and hands over in one tap, before `lang` is set.)
+      onOpenForm(formId, initialForm, language, situation ?? (formId ? choices.find((c) => c.id === formId)?.name : undefined))
       return
     }
     const href = formFirstSelectionHref(formId)
@@ -234,11 +236,15 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
   const [welcomed, setWelcomed] = useState<Record<Language, boolean>>({ en: false, pcm: false })
   // She is saying it now (from her first word to her last; steady between her lines).
   const [greeting, setGreeting] = useState(false)
-  const sayWelcome = useCallback(() => {
+  const sayWelcome = useCallback((lang: Language = 'en') => {
     setHear((n) => n + 1)
-    setGreetLang('en')
+    setGreetLang(lang)
     setGreeting(true)
   }, [])
+  // The demo at /try (not the website's walkthrough of it) opens on the pills of design F.
+  const peek = !!demo && !demo.selfPlaying
+  // A pill on the welcome opened the file picker: she does not read the question over it.
+  const [quietAsk, setQuietAsk] = useState(false)
   const need = demo && request ? bankNeed(request) : undefined
   const ended = !!demo && (!!told || run.out)
 
@@ -265,6 +271,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
     setExplained(undefined)
     setGreeted(false)
     setScenario(undefined)
+    setQuietAsk(false)
   }, [])
   /** The customer finished or walked away: their form leaves the tablet, and the next customer comes. */
   const cleanSlate = useCallback(
@@ -354,7 +361,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
     setScenario(_s)
   }
   /** The demo's synthetic example form, filled with made-up details to answer with. */
-  const pickBankForm = (f: Workflow) => {
+  const pickBankForm = (f: Workflow, language?: Language) => {
     // The demo's selectable example is already in this bundle. Hand it over with its actual page
     // drawings rather than making the visitor wait for a second server lookup.
     if (demo) {
@@ -363,8 +370,8 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
         setScenario(undefined)
         return pick(f)
       }
-      if (reopens(f.id)) return handOver(f.id, REOPENS[f.id]())
-      return handOver(f.id)
+      if (reopens(f.id)) return handOver(f.id, REOPENS[f.id](), undefined, language)
+      return handOver(f.id, undefined, undefined, language)
     }
     setScenario(null)
     pick(f)
@@ -502,6 +509,40 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
     : scenario === null
       ? [T.demoOwnSaid]
       : []
+  // The /try welcome's pills, from the same choices as the tiles of the picking step. A tap does in
+  // one go what takes two steps: start in the language on screen, then what that tile does.
+  const peekChoices: PeekChoice[] | undefined = peek
+    ? [
+        ...bankForms.map((f): PeekChoice => ({
+          id: f.id,
+          kind: 'form',
+          label: () => f.name,
+          go: (l) => {
+            start(l)
+            pickBankForm(f, l)
+          },
+        })),
+        {
+          id: WORKFLOW.id,
+          kind: 'money',
+          label: (l) => linesFor(l).demoMoneyTitle,
+          go: (l) => {
+            start(l)
+            pickBankForm(WORKFLOW, l)
+          },
+        },
+        {
+          id: 'own',
+          kind: 'upload',
+          label: (l) => linesFor(l).demoOwnFormTitle,
+          go: (l) => {
+            start(l)
+            setQuietAsk(true)
+            askForOwnForm()
+          },
+        },
+      ]
+    : undefined
   const now: ReadScreen | undefined = away
     ? { key: 'away', lang, say: [T.kioskAway, T.kioskAwaySub] }
     : stage === 'welcome'
@@ -511,17 +552,22 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
             lang: greetLang,
             // Her welcome never changes, so it plays from a recording that ships with the app
             // (features/kiosk/welcomeSaid.ts, public/voice), not from the voice service.
-            say: welcomeSaid(greetLang, partOfDay()),
-            onLine: (text) => text === linesFor(greetLang).demoWelcomeSaid && pointAtNow('start'),
+            // On the /try welcome there is no Start to tap, so she leaves out the one line that says
+            // "Tap Start" (its recording stays as it is, unused there).
+            say: peek ? welcomeSaid(greetLang, partOfDay()).filter((text) => text !== linesFor(greetLang).demoWelcomeSaid) : welcomeSaid(greetLang, partOfDay()),
+            onLine: (text) => !peek && text === linesFor(greetLang).demoWelcomeSaid && pointAtNow('start'),
             onDone: (spoke) => {
               setWelcomed((w) => ({ ...w, [greetLang]: spoke }))
               // (The Start button is lit from the moment she says "Tap Start", below.)
               // Heard in English: now the same in Pidgin. Not heard (the sound is off), or both said: done.
-              if (spoke && greetLang === 'en') setGreetLang('pcm')
+              // (/try: the screen stays in the language on it, so she says her hello once, in that one.)
+              if (spoke && greetLang === 'en' && !peek) setGreetLang('pcm')
               else setGreeting(false)
             },
           }
         : undefined
+    : asking && demo && quietAsk
+      ? undefined
     : asking && demo
       ? {
           key: 'form',
@@ -823,7 +869,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
     : <KioskSending lang={lang} />
 
   return (
-    <div className={`kiosk kb${demo ? ' is-demo' : ''}`} onPointerDown={touch} onKeyDown={touch} onInput={touch} onWheel={touch}>
+    <div className={`kiosk kb${demo ? ' is-demo' : ''}${peek && stage === 'welcome' ? ' is-peek' : ''}`} onPointerDown={touch} onKeyDown={touch} onInput={touch} onWheel={touch}>
       {stage !== 'bank' && (
         <header className="kiosk-bar kb-bar">
           {/* Left: whose screen this is — the bank's name, and who is speaking for it. */}
@@ -873,7 +919,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
       )}
 
       <main className="kiosk-view kb-view">
-        {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} spent={spentOut ? { backAt: run.backAt, onNext: () => demo?.onGetStarted() } : undefined} />}
+        {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} peek={peekChoices} spent={spentOut ? { backAt: run.backAt, onNext: () => demo?.onGetStarted() } : undefined} />}
 
         {stage === 'thread' && !away && !helping && (
           <div className={`kb-body${formBeside ? ' has-form' : ''}${picking ? ' is-picking' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>

@@ -10,6 +10,7 @@ import PrivacyNote from '../../atoms/PrivacyNote'
 import TurnLine from '../../atoms/TurnLine'
 import KioskWelcomeArt from '../../molecules/KioskWelcomeArt'
 import { Icon } from './icons'
+import { PeekWelcome, type PeekChoice } from './PeekWelcome'
 import { Svg } from './Svg'
 
 const LANGS: { id: Language; native: string }[] = [
@@ -27,7 +28,7 @@ const SOON = LANGUAGES_SOON.join(' · ')
  *  The Start button is the same one across turns. A tap just after the screen turns starts in the language
  *  the visitor was reading, not the new one (`startLanguage`), and the turns wait while the pointer is on
  *  Start or it has the keyboard. */
-export function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, point = false, spent }: {
+type WelcomeProps = {
   onStart: (lang: Language) => void
   /** The demo, with both demos spent: said here, kindly, with when they are back (`backAt`) and the
    *  one thing to do meanwhile (`onNext`), in place of a Start that would lead to a locked box. */
@@ -38,10 +39,23 @@ export function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, poin
   /** The language she is saying her hello in now, if she is. */
   speaking?: Language
   heard: boolean
-  onHear: () => void
+  /** Hear her hello again (in the language on screen, on the /try welcome). */
+  onHear: (lang?: Language) => void
   /** The customer chose a language on the switch (she stops her hello: they have answered it). */
   onChoose: () => void
-}) {
+  /** The /try demo's welcome (design F): a pill for each choice, in place of Start and the turns. */
+  peek?: PeekChoice[]
+}
+
+/** The welcome: the demo at /try shows the pills (`peek`); the branch kiosk, and the website's
+ *  walkthrough, show the one Start button. */
+export function Welcome(props: WelcomeProps) {
+  const { peek, spent, speaking, heard, onHear, onChoose } = props
+  if (peek) return <PeekWelcome choices={peek} spent={spent} speaking={speaking} heard={heard} onHear={onHear} onChoose={onChoose} />
+  return <StartWelcome {...props} />
+}
+
+function StartWelcome({ onStart, demo, speaking, heard, onHear, onChoose, point = false, spent }: WelcomeProps) {
   const [turn, setTurn] = useState(0)
   // The language the customer chose on the switch: the screen stays in it.
   const [chosen, setChosen] = useState<Language>()

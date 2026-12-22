@@ -64,9 +64,10 @@ describe('the pill', () => {
 })
 
 describe('the first screen of the demo', () => {
-  it('with nothing spent: Start, and “2 free demos”', () => {
+  it('with nothing spent: the pills (no Start), and “2 free demos”', () => {
     const html = welcome()
-    expect(html).toContain(EN.kioskStartIn)
+    expect(html).toContain(EN.demoMoneyTitle)
+    expect(html).not.toContain(EN.kioskStartIn)
     expect(html).toContain('free demos')
     expect(html).not.toContain('kd-spent')
   })
@@ -94,10 +95,10 @@ describe('the first screen of the demo', () => {
     expect(html).toContain('>Pidgin</button>')
   })
 
-  it('with one spent: Start as usual, and “1 of 2 left” on the pill', () => {
+  it('with one spent: the pills as usual, and “1 of 2 left” on the pill', () => {
     startedForms(1)
     const html = welcome()
-    expect(html).toContain(EN.kioskStartIn)
+    expect(html).toContain(EN.demoMoneyTitle)
     expect(html).not.toContain('free demos')
     expect(html).toContain('of 2 left')
     expect(html).not.toContain('kd-spent')

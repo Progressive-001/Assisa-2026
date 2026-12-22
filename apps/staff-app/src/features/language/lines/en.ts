@@ -681,6 +681,9 @@ export const EN = {
   demoTypeHint: 'Type your answer. Made-up details only.',
   demoHear: 'Hear Assisa say hello',
   demoHearAgain: 'Hear it again',
+  // The /try welcome (screen only, never spoken): the one line under the choices, and the privacy note.
+  demoTapOne: 'Tap one, and I’ll start writing.',
+  demoPrivacy: 'Use made-up details only. Your words are sent out only to be understood. We don’t keep them.',
   demoDetails: 'Your made-up details',
   demoTapToSay: 'Tap to say it',
   demoAsking: 'Assisa is asking',
