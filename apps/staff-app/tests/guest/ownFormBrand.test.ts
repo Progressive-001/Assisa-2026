@@ -23,9 +23,12 @@ describe('the upload box follows the design system', () => {
   })
 
   it('keeps lime as a mark, never as a large fill behind white text', () => {
-    // Every place lime is used, it is either a plate's mark or the button's own fill with dark text.
-    const limeFills = block.match(/background:\s*var\(--cust-primary\)/g) ?? []
-    expect(limeFills).toHaveLength(1)
+    // Every place lime is a fill, it is small, and dark text sits on it: the button, the step that is
+    // happening now (a small pill), or the thin line that passes over the page being read. Never a wide wash.
+    const limeFills = block.match(/background(?:-color)?:\s*var\(--cust-primary\)/g) ?? []
+    expect(limeFills).toHaveLength(3)
+    const now = block.slice(block.indexOf('.kdo-steps li.is-now {'), block.indexOf('/* Done: the system'))
+    expect(now).toContain('var(--cust-primary-text)')
   })
 
   it('does not use the kiosk’s decorative teal for anything', () => {

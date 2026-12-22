@@ -14254,55 +14254,92 @@
 .sk-scope .kdo {
   grid-column: 1 / -1;
   display: grid;
-  gap: 12px;
-  padding: 18px;
-  border: 2px solid var(--cust-border);
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--cust-surface) 60%, #fff);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--kb-ink) 6%, transparent);
-  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  justify-items: center;
+  gap: 18px;
+  padding: 6px 0 0;
 }
 /* Dropping a file on it: plainly the place it will land. Solid ink, not a second colour. */
-.sk-scope .kdo.is-over {
+.sk-scope .kdo.is-over .kdo-zone {
   border-color: var(--kb-ink);
-  border-style: dashed;
-  background: color-mix(in srgb, var(--cust-primary) 10%, #fff);
-  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--kb-ink) 45%, transparent);
-  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--cust-primary) 10%, var(--cust-surface));
 }
 .sk-scope .kdo-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
 }
-/* The tile glyph, at the tile's size: ink square, lime mark. */
+.sk-scope .kdo-eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cust-text-secondary);
+}
+.sk-scope .kdo-title {
+  margin: 0;
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 590;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  color: var(--cust-text);
+}
+.sk-scope .kdo-lead {
+  margin: 0;
+  max-width: 520px;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--cust-text-secondary);
+}
+/* The white sheet the form is put on, with a dashed place to drop it. */
+.sk-scope .kdo-sheet {
+  display: flex;
+  width: 100%;
+  max-width: 820px;
+  min-height: 340px;
+  padding: 22px;
+  box-sizing: border-box;
+  border: 2px solid var(--cust-border);
+  border-radius: 14px;
+  background: #fff;
+}
+.sk-scope .kdo-zone {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px 24px;
+  border: 2px dashed color-mix(in srgb, var(--cust-text-secondary) 60%, transparent);
+  border-radius: 10px;
+  text-align: center;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+/* The tile glyph: ink circle, lime mark. */
 .sk-scope .kdo-plate {
   flex: none;
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
   background: var(--kb-ink);
   color: var(--cust-primary);
 }
 .sk-scope .kdo-plate svg {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
 }
-.sk-scope .kdo-text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.sk-scope .kdo-text b {
-  font-size: 17px;
+.sk-scope .kdo-drop {
+  margin: 0;
+  font-size: 26px;
   font-weight: 590;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   color: var(--cust-text);
 }
-.sk-scope .kdo-text small {
-  font-size: 14px;
+.sk-scope .kdo-or {
+  font-size: 15px;
   color: var(--cust-text-secondary);
 }
 /* The primary action: lime, dark text, exactly as `.kb-start`. The only solid colour on the screen,
@@ -14311,14 +14348,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  min-height: 48px;
-  padding: 0 22px;
+  gap: 10px;
+  min-height: 56px;
+  padding: 0 28px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 12px;
   background: var(--cust-primary);
   color: var(--cust-primary-text);
   font: inherit;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--cust-primary) 80%, #4a5200);
@@ -14337,19 +14375,32 @@
 }
 .sk-scope .kdo-open svg {
   flex: none;
-  width: 19px;
-  height: 19px;
-}
-.sk-scope .kdo-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
+  width: 22px;
+  height: 22px;
 }
 .sk-scope .kdo-hint {
+  margin: 4px 0 0;
+  max-width: 460px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--cust-text);
+}
+.sk-scope .kdo-blank {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0;
-  font-size: 13px;
+  max-width: 460px;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
   color: var(--cust-text-secondary);
+}
+.sk-scope .kdo-blank svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
 }
 .sk-scope .kdo-error {
   margin: 0;
@@ -14367,22 +14418,21 @@
   color: var(--cust-text);
   cursor: pointer;
 }
-/* While it is being read: the four steps, so a slow reading is plainly working, not stuck — the
-   same as the staff console's upload (a spinner, a running clock, numbered steps that tick off), so
-   the wait reads as the same wait. */
+/* While it is being read: the steps as small pills, and a page with a line passing over it, so a slow
+   reading is plainly working, not stuck. The spinner, the running clock and the numbered steps are the
+   staff console's upload, so the wait reads as the same wait. */
 .sk-scope .kdo-busy {
   grid-column: 1 / -1;
   display: grid;
-  gap: 4px;
-  padding: 18px;
-  border: 2px solid var(--cust-border);
-  border-radius: 20px;
-  background: var(--cust-canvas);
+  justify-items: center;
+  gap: 16px;
+  padding: 6px 0 0;
 }
 .sk-scope .kdo-busy-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
 }
 .sk-scope .kdo-spinner {
   flex: none;
@@ -14404,6 +14454,10 @@
     animation: none;
     border-top-color: var(--color-signal-teal);
   }
+  .sk-scope .kdo-scan-line {
+    animation: none;
+    top: 50%;
+  }
 }
 .sk-scope .kdo-clock {
   font-family: var(--font-mono);
@@ -14414,40 +14468,50 @@
   color: var(--cust-text);
 }
 .sk-scope .kdo-note {
-  margin: 6px 0 0;
+  margin: 0;
   font-size: 13px;
   color: var(--cust-text-secondary);
 }
 .sk-scope .kdo-name {
+  margin: 0;
   font-size: 14px;
   color: var(--cust-text-secondary);
   overflow-wrap: anywhere;
 }
 .sk-scope .kdo-steps {
-  margin: 10px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  gap: 7px;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--cust-text-secondary);
 }
+.sk-scope .kdo-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--cust-border);
+  border-radius: 999px;
+}
+/* Now: a small lime pill, dark text on it. */
 .sk-scope .kdo-steps li.is-now {
-  color: var(--cust-text);
+  border-color: transparent;
+  background-color: var(--cust-primary);
+  color: var(--cust-primary-text);
   font-weight: 590;
 }
 /* Done: the system's verified green. */
 .sk-scope .kdo-steps li.is-done {
   color: var(--color-pulse-green);
 }
-.sk-scope .kdo-steps li {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
 .sk-scope .kdo-steps li i {
   flex: none;
-  width: 1.1em;
+  min-width: 1.1em;
   font-style: normal;
   font-variant-numeric: tabular-nums;
   color: var(--cust-text-secondary);
@@ -14456,7 +14520,57 @@
   color: var(--color-pulse-green);
 }
 .sk-scope .kdo-steps li.is-now i {
-  color: var(--cust-text);
+  color: var(--cust-primary-text);
+}
+/* The page being read: a drawing only, with a line that passes over it. */
+.sk-scope .kdo-scan {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 560px;
+  padding: 18px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 2px solid var(--cust-border);
+  border-radius: 12px;
+  background: #fff;
+}
+.sk-scope .kdo-scan-bar {
+  height: 10px;
+  width: 38%;
+  background: var(--cust-border);
+}
+.sk-scope .kdo-scan-bar.is-wide {
+  width: 62%;
+  height: 14px;
+}
+.sk-scope .kdo-scan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+.sk-scope .kdo-scan-grid span {
+  height: 34px;
+  border: 1px solid var(--cust-border);
+}
+.sk-scope .kdo-scan-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background-color: var(--cust-primary);
+  box-shadow: 0 8px 22px 4px color-mix(in srgb, var(--cust-primary) 55%, transparent);
+  animation: kdo-scan 2.4s ease-in-out infinite alternate;
+}
+@keyframes kdo-scan {
+  from {
+    top: 0;
+  }
+  to {
+    top: calc(100% - 3px);
+  }
 }
 /* The welcome: the speaker that says Assisa's hello (again). Its sign alone, with its name on hover. */
 .sk-scope .kd-hear {

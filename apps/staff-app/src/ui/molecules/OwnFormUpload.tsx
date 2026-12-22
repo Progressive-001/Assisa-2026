@@ -92,17 +92,16 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
     return (
       <div className="kdo-busy" role="status" aria-live="polite">
         <div className="kdo-busy-head">
+          <span className="kdo-eyebrow">{T.demoOwnFormTitle}</span>
           {/* The same spinner as the staff console's upload, so a wait looks like the same wait. */}
           <span className="kdo-spinner" aria-hidden="true" />
-          <div>
-            <b>{T.demoOwnFormBusy}</b>
-            <p className="kdo-name">
-              {busy.name} ·{' '}
-              <span className="kdo-clock">
-                {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
-              </span>
-            </p>
-          </div>
+          <b className="kdo-title">{T.demoOwnFormBusy}</b>
+          <p className="kdo-name">
+            {busy.name} ·{' '}
+            <span className="kdo-clock">
+              {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+            </span>
+          </p>
         </div>
         <ol className="kdo-steps">
           {STEPS.map((label, i) => (
@@ -112,6 +111,18 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
             </li>
           ))}
         </ol>
+        {/* The page being read: a drawing only, with a line that passes over it. */}
+        <div className="kdo-scan" aria-hidden="true">
+          <span className="kdo-scan-bar is-wide" />
+          <span className="kdo-scan-bar" />
+          <span className="kdo-scan-grid">
+            <span />
+            <span />
+            <span />
+            <span />
+          </span>
+          <span className="kdo-scan-line" />
+        </div>
         <p className="kdo-note">{T.demoOwnFormSlow}</p>
       </div>
     )
@@ -128,24 +139,33 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
       onDrop={dropped}
     >
       <div className="kdo-head">
-        <span className="kdo-plate" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <path fill="currentColor" d="M12 3 7 8h3v6h4V8h3l-5-5ZM5 15v4h14v-4h2v6H3v-6h2Z" />
-          </svg>
-        </span>
-        <span className="kdo-text">
-          <b>{T.demoOwnFormTitle}</b>
-          <small>{T.demoOwnFormSub}</small>
-        </span>
+        <span className="kdo-eyebrow">{T.demoOwnFormTitle}</span>
+        <h2 className="kdo-title">{T.demoOwnFormHeading}</h2>
+        <p className="kdo-lead">{T.demoOwnFormLead}</p>
       </div>
-      <div className="kdo-foot">
-        <button type="button" className="kdo-open" onClick={() => input.current?.click()}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="currentColor" d="M12 3 7 8h3v6h4V8h3l-5-5ZM5 15v4h14v-4h2v6H3v-6h2Z" />
-          </svg>
-          <span>{T.demoOwnFormChoose}</span>
-        </button>
-        <p className="kdo-hint">{T.demoOwnFormTooBig}</p>
+      <div className="kdo-sheet">
+        <div className="kdo-zone">
+          <span className="kdo-plate" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path fill="currentColor" d="M12 3 7 8h3v6h4V8h3l-5-5ZM5 15v4h14v-4h2v6H3v-6h2Z" />
+            </svg>
+          </span>
+          <h3 className="kdo-drop">{T.demoOwnFormDrop}</h3>
+          <span className="kdo-or">{T.demoOwnFormOr}</span>
+          <button type="button" className="kdo-open" onClick={() => input.current?.click()}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M7 3h8l4 4v14H7V3Zm2 2v14h8V9h-4V5H9Z" />
+            </svg>
+            <span>{T.demoOwnFormChoose}</span>
+          </button>
+          <p className="kdo-hint">{T.demoOwnFormTypes}</p>
+          <p className="kdo-blank">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h6V8a3 3 0 0 0-6 0v2Z" />
+            </svg>
+            <span>{T.demoOwnFormBlank}</span>
+          </p>
+        </div>
       </div>
       <input
         ref={input}
