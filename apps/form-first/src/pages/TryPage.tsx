@@ -1040,8 +1040,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
           ? null
           : !voiceOn || voiceUnavailable
             ? language === 'pcm'
-              ? 'Voice no dey now. Read am for the form.'
-              : 'Voice is off right now. Read along on the form.'
+              ? 'Voice no dey. Read the question for the form.'
+              : 'Voice is off. Read the question on the form.'
             : null
       }
       privacyMode={privacyMode}

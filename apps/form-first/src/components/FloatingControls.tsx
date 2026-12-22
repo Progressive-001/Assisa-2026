@@ -6,18 +6,20 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  FileText,
   FileUp,
-  Info,
   Languages,
+  LogOut,
   Mic,
   MicOff,
-  Moon,
   RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
   Sun,
   Volume2,
   VolumeOff,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { hearingLevel } from '../../../staff-app/src/features/voice/level';
 import { GOV_ID_DIGITS, removeDigits, spliceDigits } from '../lib/privateBox';
@@ -27,6 +29,9 @@ import type { ChoreographyPhase, Language, ThemeMode } from '../types/form';
 
 /** A BVN or NIN is eleven digits. */
 const MASKED_LENGTH = GOV_ID_DIGITS;
+
+/** One row of the settings sheet. */
+const SHEET_ROW = 'flex min-h-[54px] w-full items-center gap-3.5 rounded-xl border-0 bg-transparent px-3 py-1 text-left text-[16px] font-medium no-underline';
 
 interface FloatingControlsProps {
   phase: ChoreographyPhase;
@@ -159,6 +164,15 @@ export function FloatingControls({
   onExit,
 }: FloatingControlsProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // Escape closes the sheet wherever the focus is (the form is dimmed behind it).
+  useEffect(() => {
+    if (!detailsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDetailsOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [detailsOpen]);
   const [leaving, setLeaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -314,7 +328,23 @@ export function FloatingControls({
               : language === 'pcm'
                 ? 'I dey listen… talk now'
                 : 'Listening… speak now'
-            : 'Your turn: just talk';
+            : language === 'pcm'
+              ? 'Tap the mic, or type am here…'
+              : 'Tap the mic, or type here…';
+  // What the bar says it is doing (it is the only place on the screen that says so).
+  const statusState = sheSpeaks
+    ? 'speaking'
+    : isIntro
+      ? 'intro'
+      : isWriting
+        ? 'writing'
+        : isUnderstanding
+          ? 'understanding'
+          : listenNote
+            ? 'note'
+            : isListening
+              ? 'listening'
+              : 'idle';
   // Hands-free: the mic button is the on/off switch, and says so.
   const handsFreeMic = listenOn !== undefined;
   const micLabel = micRefused ? 'Listening off: tap to try typing' : listenOn ? 'Listening on' : 'Listening off';
@@ -430,15 +460,31 @@ export function FloatingControls({
         }}
       />
 
+      {/* The form is dimmed behind the settings sheet (a tap on it closes the sheet; Escape and the X do too). */}
+      {detailsOpen && (
+        <div
+          aria-hidden="true"
+          data-testid="settings-scrim"
+          onClick={() => setDetailsOpen(false)}
+          className="settings-scrim fixed inset-0 z-[25]"
+          style={{ backgroundColor: 'rgba(8, 9, 10, 0.62)' }}
+        />
+      )}
+
       {/* BOTTOM FLOATING STACK (no background panel, soft screen-colour fade behind) */}
       <footer className="floating-fade-bottom pointer-events-none fixed bottom-0 left-0 right-0 z-30 px-4 pb-5 pt-16 sm:px-6 sm:pb-6">
         <div className="relative mx-auto flex max-w-[540px] flex-col items-center gap-2">
-          {/* Details ("i") popover menu — reveals "Read it to me", English/Pidgin, Theme, PDF upload, and exit */}
+          {/* The settings sheet: rises from the answer bar, as wide as the bar, with the form dimmed behind it
+              (the scrim, above). One row for each thing she can change; the privacy line is the last. */}
           {detailsOpen && (
             <div
               role="dialog"
-              aria-label={privacyMode || onDevice ? 'Form options and Bank Privacy details' : 'Form options and where your voice goes'}
-              className="pointer-events-auto mb-1 w-full max-w-[360px] rounded-2xl border p-3.5"
+              aria-label="Form settings"
+              data-testid="settings-sheet"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setDetailsOpen(false);
+              }}
+              className="settings-sheet pointer-events-auto mb-1 flex w-full flex-col rounded-[22px] border p-2.5"
               style={{
                 backgroundColor: 'var(--pill)',
                 borderColor: 'var(--pill-line)',
@@ -446,143 +492,155 @@ export function FloatingControls({
                 color: 'var(--ui-text)',
               }}
             >
-              <div className="mb-2.5 flex items-center justify-between border-b pb-2" style={{ borderColor: 'var(--pill-line)' }}>
-                {/* "Bank Privacy Mode" only when the app really is in it. Otherwise, plainly, where the voice goes. */}
-                <span
-                  data-testid="privacy-note"
-                  className={`flex items-center gap-1.5 text-[12px] font-semibold ${privacyMode && !onDevice ? 'uppercase tracking-[0.06em]' : 'leading-[1.3]'}`}
-                  style={{ color: 'var(--ui-dim)' }}
-                >
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-[#27a644]" />
-                  {onDevice
-                    ? language === 'pcm'
-                      ? 'Bank Privacy Mode: your voice dey stay for this tablet'
-                      : 'Bank Privacy Mode: your voice stays on this tablet'
-                    : privacyMode
-                    ? 'Bank Privacy Mode'
-                    : deviceVoice
-                    ? language === 'pcm'
-                      ? 'Your voice dey stay for this device. If this device no fit understand am, dem go send am out make dem understand am instead. Na only the words of your answer dem fit send; dem no keep the talk.'
-                      : "Your voice stays on this device. If this device can't understand it, it's sent out to be understood instead. Only the words of your answer may be sent; the conversation is never kept."
-                    : language === 'pcm'
-                      ? 'Dem dey send your words out only make dem understand am. Dem keep the form answers, dem no keep the talk.'
-                      : 'Your words are sent out only to be understood. We keep the form’s answers, never the conversation.'}
+              <div className="flex items-center justify-between pb-1.5 pl-3 pr-1 pt-1">
+                <span className="text-[13px] font-semibold tracking-[0.12em]" style={{ color: 'var(--ui-dim)' }}>
+                  SETTINGS
                 </span>
                 <button
                   type="button"
                   onClick={() => setDetailsOpen(false)}
-                  aria-label="Close details menu"
-                  className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full text-xs font-medium"
-                  style={{ color: 'var(--ui-dim)' }}
+                  aria-label="Close settings"
+                  className="flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full"
+                  style={{ color: 'var(--ui-text)', backgroundColor: 'var(--pill-line)', border: 0, appearance: 'none' }}
                 >
-                  Done
+                  <X className="h-[18px] w-[18px]" strokeWidth={2.2} />
                 </button>
               </div>
 
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center gap-1">
+              <div className={SHEET_ROW}>
+                {isSpeaking ? <VolumeX className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-accent)' }} /> : <Volume2 className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-accent)' }} />}
+                <span className="min-w-0 flex-1">{isSpeaking ? 'Stop reading' : 'Read it to me'}</span>
+                {voiceButton}
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={isSpeaking}
                   onClick={() => {
                     onReadToMe();
                     setDetailsOpen(false);
                   }}
                   aria-label={isSpeaking ? 'Stop reading form aloud' : 'Read it to me'}
-                  className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
+                  className="relative h-8 w-[52px] shrink-0 cursor-pointer rounded-full"
+                  style={{ backgroundColor: isSpeaking ? 'var(--ui-accent)' : 'var(--pill-line)', border: 0, appearance: 'none' }}
                 >
-                  <span className="flex items-center gap-2.5">
-                    {isSpeaking ? (
-                      <VolumeX className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
-                    ) : (
-                      <Volume2 className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
-                    )}
-                    <span>{isSpeaking ? 'Stop reading' : 'Read it to me'}</span>
-                  </span>
-                  <span className="text-[11px]" style={{ color: 'var(--ui-dim)' }}>
-                    Private numbers: last 4 only
-                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1 block h-6 w-6 rounded-full transition-all"
+                    style={{ right: isSpeaking ? 4 : 24, backgroundColor: isSpeaking ? 'var(--ui-send-fg)' : 'var(--ui-dim)' }}
+                  />
                 </button>
-                {voiceButton}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={onToggleLanguage}
-                  aria-label={`Switch language to ${language === 'en' ? 'Nigerian Pidgin' : 'English'}`}
-                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Languages className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
-                    <span>Language</span>
-                  </span>
-                  <span className="rounded-full px-2.5 py-0.5 text-[12px] font-semibold" style={{ color: 'var(--ui-accent)' }}>
-                    {language === 'en' ? 'English' : 'Pidgin'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onToggleTheme}
-                  aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
-                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
-                >
-                  <span className="flex items-center gap-2.5">
-                    {theme === 'light' ? (
-                      <Moon className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
-                    ) : (
-                      <Sun className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
-                    )}
-                    <span>Appearance</span>
-                  </span>
-                  <span className="text-[12px] font-semibold" style={{ color: 'var(--ui-dim)' }}>
-                    {theme === 'light' ? 'Light' : 'Dark'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  aria-label="Upload a PDF form"
-                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <FileUp className="h-4 w-4" style={{ color: 'var(--ui-accent)' }} />
-                    <span>Upload PDF form</span>
-                  </span>
-                  <span className="text-[11px]" style={{ color: 'var(--ui-dim)' }}>
-                    pdf.js
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onResetForm();
-                    setDetailsOpen(false);
-                  }}
-                  aria-label={isUploadedPdf ? 'Return to bank form' : 'Start over'}
-                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-[14px] font-medium transition-colors hover:bg-black/[0.04]"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <RotateCcw className="h-4 w-4" style={{ color: 'var(--ui-dim)' }} />
-                    <span>{isUploadedPdf ? 'Use Bank Form' : 'Reset form'}</span>
-                  </span>
-                </button>
-
-                <a
-                  href="/try"
-                  aria-label={leaving ? 'Returning to kiosk welcome' : 'Exit to kiosk welcome'}
-                  onClick={(event) => {
-                    setLeaving(true);
-                    if (onExit?.()) event.preventDefault();
-                  }}
-                  className="mt-1 flex min-h-[44px] w-full items-center justify-between rounded-xl border-t px-3 pt-1 text-[13px] font-medium transition-colors hover:bg-black/[0.04]"
-                  style={{ borderColor: 'var(--pill-line)', color: 'var(--ui-dim)' }}
-                >
-                  <span aria-live="polite">{leaving ? 'Returning…' : 'Exit'}</span>
-                  <ChevronRight className="h-4 w-4" />
-                </a>
               </div>
+
+              <button
+                type="button"
+                onClick={onToggleLanguage}
+                aria-label={`Switch language to ${language === 'en' ? 'Nigerian Pidgin' : 'English'}`}
+                className={`${SHEET_ROW} cursor-pointer hover:bg-[var(--pill-line)]`}
+              >
+                <Languages className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-accent)' }} />
+                <span className="min-w-0 flex-1">Language</span>
+                <span className="shrink-0 text-[15px]" style={{ color: 'var(--ui-dim)' }}>
+                  {language === 'en' ? 'English' : 'Pidgin'}
+                </span>
+                <ChevronRight className="h-[18px] w-[18px] shrink-0" style={{ color: 'var(--ui-dim)' }} />
+              </button>
+
+              <div className={SHEET_ROW}>
+                <Sun className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-accent)' }} />
+                <span className="min-w-0 flex-1">Appearance</span>
+                <span role="group" aria-label="Appearance" className="flex shrink-0 rounded-full border p-[3px]" style={{ borderColor: 'var(--pill-line)' }}>
+                  {(['dark', 'light'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={theme === mode}
+                      onClick={() => {
+                        if (theme !== mode) onToggleTheme();
+                      }}
+                      className="min-h-[38px] cursor-pointer rounded-full px-3.5 text-[14px] font-semibold"
+                      style={{
+                        border: 0,
+                        appearance: 'none',
+                        backgroundColor: theme === mode ? 'var(--ui-text)' : 'transparent',
+                        color: theme === mode ? 'var(--pill)' : 'var(--ui-dim)',
+                      }}
+                    >
+                      {mode === 'dark' ? 'Dark' : 'Light'}
+                    </button>
+                  ))}
+                </span>
+              </div>
+
+              <div aria-hidden="true" className="mx-3 my-1.5 h-px" style={{ backgroundColor: 'var(--pill-line)' }} />
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Upload your own form"
+                className={`${SHEET_ROW} cursor-pointer hover:bg-[var(--pill-line)]`}
+              >
+                <FileUp className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-accent)' }} />
+                <span className="min-w-0 flex-1">Upload your own form</span>
+                <ChevronRight className="h-[18px] w-[18px] shrink-0" style={{ color: 'var(--ui-dim)' }} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onResetForm();
+                  setDetailsOpen(false);
+                }}
+                aria-label={isUploadedPdf ? 'Return to bank form' : 'Start over'}
+                className={`${SHEET_ROW} cursor-pointer hover:bg-[var(--pill-line)]`}
+              >
+                {isUploadedPdf ? (
+                  <FileText className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-accent)' }} />
+                ) : (
+                  <RotateCcw className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-accent)' }} />
+                )}
+                <span className="min-w-0 flex-1">{isUploadedPdf ? 'Use the bank’s form' : 'Reset form'}</span>
+                {isUploadedPdf && <ChevronRight className="h-[18px] w-[18px] shrink-0" style={{ color: 'var(--ui-dim)' }} />}
+              </button>
+
+              {/* The way out of the form screen: there is no other one here, so it stays in the sheet. */}
+              <a
+                href="/try"
+                aria-label={leaving ? 'Returning to kiosk welcome' : 'Exit to kiosk welcome'}
+                onClick={(event) => {
+                  setLeaving(true);
+                  if (onExit?.()) event.preventDefault();
+                }}
+                className={`${SHEET_ROW} hover:bg-[var(--pill-line)]`}
+              >
+                <LogOut className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-dim)' }} />
+                <span className="min-w-0 flex-1" aria-live="polite">
+                  {leaving ? 'Returning…' : 'Exit'}
+                </span>
+              </a>
+
+              <div aria-hidden="true" className="mx-3 my-1.5 h-px" style={{ backgroundColor: 'var(--pill-line)' }} />
+
+              {/* "Bank Privacy Mode" only when the app really is in it. Otherwise, plainly, where the words go. */}
+              <p
+                data-testid="privacy-note"
+                className={`m-0 flex gap-3 px-3 pb-2.5 pt-2 text-[13px] ${privacyMode && !onDevice ? 'font-semibold uppercase tracking-[0.06em]' : 'leading-[1.5]'}`}
+                style={{ color: 'var(--ui-dim)' }}
+              >
+                <ShieldCheck className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#27a644]" />
+                {onDevice
+                  ? language === 'pcm'
+                    ? 'Bank Privacy Mode: your voice dey stay for this tablet'
+                    : 'Bank Privacy Mode: your voice stays on this tablet'
+                  : privacyMode
+                  ? 'Bank Privacy Mode'
+                  : deviceVoice
+                  ? language === 'pcm'
+                    ? 'Your voice dey stay for this device. If this device no fit understand am, dem go send am out make dem understand am instead. Na only the words of your answer dem fit send; dem no keep the talk.'
+                    : "Your voice stays on this device. If this device can't understand it, it's sent out to be understood instead. Only the words of your answer may be sent; the conversation is never kept."
+                  : language === 'pcm'
+                    ? 'Dem dey send your words out only make dem understand am. Dem keep the form answers, dem no keep the talk.'
+                    : 'Your words are sent out only to be understood. We keep the form’s answers, never the conversation.'}
+              </p>
             </div>
           )}
 
@@ -694,31 +752,15 @@ export function FloatingControls({
           {/* ACTIVE FORM-FILLING STACK: 1. Listening line, 2. Caveat 27px suggestion, 3. 58px Input pill */}
           {(phase === 'asking' || phase === 'performing' || phase === 'correcting') && (
             <>
-              {/* 1. Listening line */}
-              <div
-                data-testid="listening-line"
-                className="pointer-events-auto flex items-center gap-2 text-[13.5px] font-semibold tracking-[0.01em]"
-                style={{ color: voiceError ? '#b42318' : isWriting ? 'var(--ui-accent)' : 'var(--ui-text)' }}
-              >
-                {handsFreeMic && listenOn && isListening && !sheSpeaks && !isWriting && !isUnderstanding ? (
-                  <Mic data-testid="listening-mic" aria-hidden="true" className="h-[18px] w-[18px]" />
-                ) : null}
-                {/* Whoever's turn it is to talk: Assisa's own sound, or the customer's at the open microphone. */}
-                <VoiceBars
-                  loudness={sheSpeaks ? speakingLevel : isListening && !isWriting && !isUnderstanding ? hearingLevel : undefined}
-                  color={isWriting || sheSpeaks ? 'var(--ui-accent-line)' : 'var(--ui-text)'}
-                />
-                <span className="max-w-[min(80vw,520px)] text-balance">{voiceError ?? listeningLabel}</span>
-              </div>
-
-              {/* No voice: one calm line, never an alarm */}
+              {/* No voice: said once, as one small calm note above the bar, never an alarm */}
               {voiceNotice && (
                 <p
                   data-testid="voice-notice"
-                  className="pointer-events-auto m-0 max-w-[min(80vw,520px)] text-center text-[12.5px] leading-[1.3]"
-                  style={{ color: 'var(--ui-dim)' }}
+                  className="pointer-events-auto m-0 flex min-h-[36px] max-w-[min(90vw,460px)] items-center gap-2 rounded-full border px-3.5 py-1.5 text-[14px] leading-[1.3]"
+                  style={{ color: 'var(--ui-body, var(--ui-dim))', backgroundColor: 'var(--pill)', borderColor: 'var(--pill-line)' }}
                 >
-                  {voiceNotice}
+                  <VolumeOff aria-hidden="true" className="h-[18px] w-[18px] shrink-0" style={{ color: 'var(--ui-dim)' }} />
+                  <span>{voiceNotice}</span>
                 </p>
               )}
 
@@ -754,20 +796,25 @@ export function FloatingControls({
                     onTapSuggestion(suggestion);
                   }}
                   aria-label={`Use suggested answer: ${suggestionLabel ?? suggestion}`}
-                  className="font-hand pointer-events-auto inline-flex min-h-[44px] max-w-full cursor-pointer items-center gap-1 rounded-full px-3 text-[27px] leading-[1.15] transition-opacity hover:opacity-80 active:opacity-65"
-                  style={{ color: 'var(--ui-accent)', backgroundColor: 'transparent', border: 0, appearance: 'none' }}
+                  className="pointer-events-auto inline-flex min-h-[44px] max-w-full cursor-pointer items-center gap-2 rounded-full border px-4 text-[14px] font-medium transition-opacity hover:opacity-80 active:opacity-65"
+                  style={{ color: 'var(--ui-text)', backgroundColor: 'transparent', borderColor: 'var(--ui-dim)', appearance: 'none' }}
                 >
+                  <span className="shrink-0" style={{ color: 'var(--ui-dim)' }}>
+                    {language === 'pcm' ? 'Try am:' : 'Try:'}
+                  </span>
                   <span className="truncate">{suggestionLabel ?? suggestion}</span>
-                  <ChevronRight className="h-5 w-5 shrink-0 translate-y-[1px]" strokeWidth={2.2} />
+                  <ChevronRight className="h-4 w-4 shrink-0" style={{ color: 'var(--ui-accent)' }} strokeWidth={2.2} />
                 </button>
               )}
 
               {/* 3. Input pill (58px tall, fully rounded): Acid Lime mic (46px primary action), text box, details "i", send */}
               <form
                 onSubmit={handleSubmit}
-                className="form-input-pill pointer-events-auto flex h-[58px] w-full items-center gap-1.5 rounded-full border pl-[6px] pr-[6px]"
+                data-state={statusState}
+                className="form-input-pill pointer-events-auto relative flex h-[58px] w-full items-center gap-1.5 overflow-hidden rounded-full border pl-[6px] pr-[6px]"
                 style={{ backgroundColor: 'var(--pill)' }}
               >
+                {isWriting && <span aria-hidden="true" className="bar-run" />}
                 {/* Mic button (46px — ONE Acid Lime primary action per view, dark ink on top) */}
                 <button
                   type="button"
@@ -793,7 +840,9 @@ export function FloatingControls({
                   {handsFreeMic ? listenOn ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" /> : isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
                 </button>
 
-                {/* Visible compact text input */}
+                {/* The typing box, and over it (while it is empty) what is happening: the status lives in the
+                    bar itself, so nothing else on the screen has to say it. */}
+                <div className="relative flex min-w-0 flex-1 items-center">
                 <input
                   ref={inputRef}
                   type="text"
@@ -876,18 +925,30 @@ export function FloatingControls({
                   // sent when she has finished.
                   aria-busy={busy}
                   aria-label={inputMasked ? `${maskedName}, ${MASKED_LENGTH} digits` : 'Type your answer'}
-                  placeholder={
-                    isWriting
-                      ? language === 'pcm'
-                        ? 'Assisa dey write…'
-                        : 'Assisa is writing…'
-                      : language === 'pcm'
-                        ? 'Or type am here…'
-                        : 'Or type here…'
-                  }
-                  className={`h-[44px] min-w-0 flex-1 bg-transparent px-2 text-[15px] outline-none${inputMasked ? ' masked-input' : ''}`}
+                  className={`h-[44px] w-full min-w-0 flex-1 bg-transparent px-2 text-[15px] outline-none${inputMasked ? ' masked-input' : ''}`}
                   style={{ color: 'var(--ui-text)', opacity: 1, WebkitTextFillColor: 'var(--ui-text)' }}
                 />
+                <div
+                  data-testid="listening-line"
+                  data-state={statusState}
+                  className={`pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center gap-2.5 px-2 text-[15px]${inputValue === '' ? '' : ' invisible'}`}
+                  style={{
+                    color: voiceError ? '#b42318' : isWriting ? 'var(--ui-accent)' : statusState === 'idle' ? 'var(--ui-dim)' : 'var(--ui-text)',
+                    fontWeight: statusState === 'idle' ? 400 : 600,
+                  }}
+                >
+                  {isWriting ? (
+                    // The typing cursor, lime: she is writing into a box.
+                    <svg aria-hidden="true" width="14" height="24" viewBox="0 0 16 28" fill="none" className="shrink-0">
+                      <path d="M2 2H6.5C7.4 2 8 2.5 8 3.2C8 2.5 8.6 2 9.5 2H14V5H9.5V23H14V26H9.5C8.6 26 8 25.5 8 24.8C8 25.5 7.4 26 6.5 26H2V23H6.5V5H2Z" fill="currentColor" />
+                    </svg>
+                  ) : statusState === 'listening' || statusState === 'speaking' ? (
+                    // Whoever's turn it is to talk: Assisa's own sound, or the customer's at the open microphone.
+                    <VoiceBars loudness={sheSpeaks ? speakingLevel : hearingLevel} color="var(--ui-accent-line)" />
+                  ) : null}
+                  <span className="min-w-0 truncate">{voiceError ?? listeningLabel}</span>
+                </div>
+                </div>
 
                 {inputMasked && (
                   <span data-testid="masked-count" role="status" aria-live="polite" className="sr-only">
@@ -895,16 +956,16 @@ export function FloatingControls({
                   </span>
                 )}
 
-                {/* Details "i" icon button (reveals "Read it to me" and options) */}
+                {/* Settings (sliders) button: opens the sheet that rises from this bar */}
                 <button
                   type="button"
                   onClick={() => setDetailsOpen((prev) => !prev)}
-                  aria-label="Form details and Read it to me"
+                  aria-label="Settings"
                   aria-expanded={detailsOpen}
                   className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/[0.05]"
-                  style={{ color: 'var(--ui-text)', backgroundColor: 'transparent', border: 0, appearance: 'none' }}
+                  style={{ color: detailsOpen ? '#08090a' : 'var(--ui-text)', backgroundColor: detailsOpen ? '#e4f222' : 'transparent', border: 0, appearance: 'none' }}
                 >
-                  <Info className="h-[19px] w-[19px]" />
+                  <SlidersHorizontal className="h-[19px] w-[19px]" />
                 </button>
 
                 {/* Send button (44px+ hit target — Void + Acid Lime on light, Paper + Void on dark, NO blue) */}

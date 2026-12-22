@@ -130,7 +130,7 @@ const heard = async (c: Capture, text: string) => {
 const routeOf = (c: Capture) => (typeof c.listen === 'function' ? c.listen() : c.listen);
 const note = () => screen.getByTestId('privacy-note').textContent;
 const openMenu = async (user: ReturnType<typeof typist>) => {
-  await user.click(screen.getByLabelText('Form details and Read it to me'));
+  await user.click(screen.getByLabelText('Settings'));
 };
 const urls = () => fetchMock.mock.calls.map((call) => String(call[0]));
 
@@ -220,7 +220,7 @@ describe('the cloud first, then the device if it proves capable', () => {
         onTapChange: noop, onCancelChoosing: noop, onToggleLanguage: noop, onToggleTheme: noop, onUploadPdf: noop, onResetForm: noop,
       } as unknown as React.ComponentProps<typeof FloatingControls>;
       const view = render(<FloatingControls {...props} />);
-      await typist().click(screen.getByLabelText('Form details and Read it to me'));
+      await typist().click(screen.getByLabelText('Settings'));
       expect(note()).toBe(line);
       view.unmount();
     }

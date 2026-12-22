@@ -170,6 +170,52 @@
   box-shadow: var(--pill-shadow), 0 0 0 2px var(--ui-accent-tint);
 }
 
+/* The bar says what is happening: lime edge while she writes, a lime tint while she listens. */
+#assisa-form-first .form-input-pill[data-state="writing"] {
+  border-color: var(--ui-accent-line);
+}
+
+#assisa-form-first .form-input-pill[data-state="listening"] {
+  border-color: var(--ui-accent-line);
+  box-shadow: var(--pill-shadow), 0 0 0 2px var(--ui-accent-tint);
+}
+
+#assisa-form-first .form-input-pill .bar-run {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 0;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+#assisa-form-first .form-input-pill .bar-run::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: var(--ui-accent-line);
+  animation: assisa-bar-run 1.4s ease-in-out infinite;
+}
+
+@keyframes assisa-bar-run {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #assisa-form-first .form-input-pill .bar-run::after {
+    animation: none;
+    width: 100%;
+  }
+}
+
 .font-assisa-pill {
   font-family: "Bricolage Grotesque", system-ui, sans-serif;
   font-weight: 700;

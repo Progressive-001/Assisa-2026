@@ -123,14 +123,14 @@ describe('the menu', () => {
     const user = typist();
     const { unmount } = open({ listen: 'on-device', privacyMode: true });
     await wait(100);
-    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText('Settings'));
     expect(screen.getByTestId('privacy-note').textContent).toBe('Bank Privacy Mode: your voice stays on this tablet');
     unmount();
 
     // The cloud mode never says it, in either wording of the menu.
     open({ listen: 'cloud' });
     await wait(100);
-    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText('Settings'));
     expect(screen.getByTestId('privacy-note').textContent).toContain('sent out only to be understood');
     expect(document.body.textContent).not.toContain('stays on this tablet');
   });
@@ -139,7 +139,7 @@ describe('the menu', () => {
     const user = typist();
     open({ listen: 'on-device', privacyMode: true, initialLanguage: 'pcm' });
     await wait(100);
-    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText('Settings'));
     expect(screen.getByTestId('privacy-note').textContent).toBe('Bank Privacy Mode: your voice dey stay for this tablet');
   });
 });

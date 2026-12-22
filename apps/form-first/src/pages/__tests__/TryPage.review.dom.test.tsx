@@ -285,7 +285,7 @@ describe('the details menu after a finished form', () => {
   const finish = async (user: ReturnType<typeof typist>, props: Partial<TryPageProps>) => {
     open({ initialForm: TWO_PAGES, onConfirmed: () => undefined, ...props });
     await wait(100);
-    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText('Settings'));
     await toBvn(user);
     await user.click(screen.getByTestId('give-to-staff'));
     await wait(500);
@@ -295,7 +295,7 @@ describe('the details menu after a finished form', () => {
     await wait(500);
   };
   const openDetails = async () => {
-    expect(screen.getByRole('dialog', { name: /Form options/ })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Form settings' })).toBeTruthy();
   };
 
   it('"Reset form" starts another form when one is left, and counts it again', async () => {
