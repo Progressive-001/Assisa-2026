@@ -46,11 +46,11 @@ const store = (child: ReturnType<typeof createElement>) =>
 describe('choosing a situation is a question on its own', () => {
   it('shows the situations in the centre of the screen, with no form beside them', async () => {
     const { container } = render(store(createElement(KioskB, { demo: { onGetStarted: () => undefined }, onNext: () => undefined, onLeave: () => undefined, onOpenForm: () => undefined })))
-    // The welcome: one tap to start in English.
+    // The welcome: one tap on a pill starts it, in English.
     await act(async () => {
-      fireEvent.click(await screen.findByRole('button', { name: /start in english/i }))
+      fireEvent.click(await screen.findByRole('button', { name: linesFor('en').demoMoneyTitle }))
     })
-    // The demo has one form, the complaint, so "Start" goes straight to "Which made-up situation?".
+    // The demo has one form, the complaint, so the money pill goes straight to "Which made-up situation?".
     const situations = await screen.findByLabelText(linesFor('en').demoPick)
     const body = container.querySelector('.kb-body')
     expect(body?.classList.contains('is-picking')).toBe(true)

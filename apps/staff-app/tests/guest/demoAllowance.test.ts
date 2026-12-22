@@ -64,9 +64,9 @@ const click = async (el: HTMLElement) => {
   })
 }
 const pill = (container: HTMLElement) => container.querySelector('.kd-pill')?.textContent ?? ''
-/** From the welcome to the form screen: Start, then the first made-up situation. */
+/** From the welcome to the form screen: the money-problem pill, then the first made-up situation. */
 const startAForm = async () => {
-  await click(await screen.findByRole('button', { name: /start in english/i }))
+  await click(await screen.findByRole('button', { name: T.demoMoneyTitle }))
   const situations = await screen.findByLabelText(T.demoPick)
   await click(situations.querySelectorAll('button')[0] as HTMLElement)
   return screen.findByTestId('form-screen')
@@ -130,7 +130,7 @@ describe('one demo is one form started', () => {
     noteDemoStarted()
     const { container } = open()
     expect(container.querySelector('.kd-spent')).not.toBeNull()
-    expect(screen.queryByRole('button', { name: /start in english/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: T.demoMoneyTitle })).toBeNull()
     expect(screen.queryByTestId('form-screen')).toBeNull()
     expect(pill(container)).toContain('0of 2 left')
     expect(spentDemos().demos).toBe(2)
