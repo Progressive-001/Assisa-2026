@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clamp, computeCameraTarget, computePageLayout, computeReviewLayout, getFieldCursorScreenPoint } from '../../lib/camera';
 import { getFieldById } from '../../lib/choreography';
-import { cursorTagSpot } from '../../lib/cursorTag';
+import { cursorShape, cursorTagSpot } from '../../lib/cursorTag';
 import type { ChoreographyState, FormDefinition, FormField } from '../../types/form';
 
 export function useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded }: {
@@ -129,8 +129,9 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
   // Where the "Assisa pilot" tag sits: on the bottom edge of the pointer, the same on every box.
   const cursorTag = useMemo(() => {
     if (!cursorPosition || !activeField) return undefined;
-    return cursorTagSpot({ tip: cursorPosition, tick: activeField.type === 'tick', viewport });
-  }, [activeField, cursorPosition, viewport]);
+    const tick = activeField.type === 'tick';
+    return cursorTagSpot({ tip: cursorPosition, tick, shape: cursorShape({ writing: Boolean(state.writingFieldId), tick }), viewport });
+  }, [activeField, cursorPosition, viewport, state.writingFieldId]);
 
   return { layout, activeField, camera, handleManualScroll, cursorPosition, cursorTag, isManualScroll };
 }

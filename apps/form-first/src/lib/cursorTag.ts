@@ -23,6 +23,19 @@ export function arrowRect(onTick: boolean): Rect {
   return onTick ? { x: -10, y: -11, w: 20, h: 22 } : { x: -20, y: -8, w: 20, h: 22 };
 }
 
+/** The typing cursor (a capital "I", drawn 16 px wide and 28 px tall) as it sits while she writes in a
+ *  text box: centred on the box's point, side to side and up and down. */
+export function beamRect(): Rect {
+  return { x: -8, y: -14, w: 16, h: 28 };
+}
+
+/** Which shape her cursor is: the typing cursor while she writes into a text box, the arrow at every
+ *  other time (moving, waiting, ticking a box). */
+export type CursorShape = 'arrow' | 'beam';
+export function cursorShape(input: { writing: boolean; tick: boolean }): CursorShape {
+  return input.writing && !input.tick ? 'beam' : 'arrow';
+}
+
 export type TagPlacement = 'below' | 'above';
 
 /** Where the tag goes, as the offset of its top-left corner from the cursor's position. */
@@ -43,10 +56,12 @@ export function cursorTagSpot(input: {
   tip: Point;
   /** The pointer is on a tick box (its arrow is centred there). */
   tick: boolean;
+  /** Her cursor is the typing cursor (it has its own rectangle). The arrow when left out. */
+  shape?: CursorShape;
   viewport: { width: number; height: number };
 }): TagSpot {
-  const { tip, tick, viewport } = input;
-  const arrow = arrowRect(tick);
+  const { tip, tick, viewport, shape = 'arrow' } = input;
+  const arrow = shape === 'beam' ? beamRect() : arrowRect(tick);
   const x = Math.max(EDGE, Math.min(tip.x + arrow.x + TAG_INSET, viewport.width - EDGE - TAG_W));
   const left = x - tip.x;
   const bottomEdge = arrow.y + arrow.h;

@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import type { Point } from '../types/form';
 import { CURSOR_MOVE_MS } from '../lib/choreography';
-import { arrowRect, type TagSpot } from '../lib/cursorTag';
+import { arrowRect, beamRect, cursorShape, type TagSpot } from '../lib/cursorTag';
 
 interface AssisaCursorProps {
   position: Point | null;
@@ -36,8 +36,11 @@ export function AssisaCursor({
     return null;
   }
 
-  // The arrow as drawn, and the tag on its bottom edge.
+  // While she writes into a text box her cursor is the typing cursor; at every other time, the arrow.
+  const beam = cursorShape({ writing: isWriting, tick: centerInSmallBox }) === 'beam';
+  // The cursor as drawn, and the tag on its bottom edge.
   const arrow = arrowRect(centerInSmallBox);
+  const beamBox = beamRect();
   const spot = tag;
 
   const moveSeconds = immediate ? 0 : CURSOR_MOVE_MS / 1000;
@@ -65,26 +68,50 @@ export function AssisaCursor({
       )}
 
       {/* Rounded arrow silhouette traced from the supplied reference; the rest of the cursor styling is unchanged. */}
-      <svg
-        width="20"
-        height="22"
-        viewBox="24 12 68 68"
-        fill="none"
-        className="block overflow-visible"
-        style={{
-          filter: 'drop-shadow(0 2px 5px rgba(8, 9, 10, 0.28))',
-          transform: `translate(${arrow.x}px, ${arrow.y}px) scale(${isWriting ? 0.95 : 1})`,
-          transition: 'transform 160ms ease',
-        }}
-      >
-        <path
-          d="M31.1 13.1C27.5 12.1 24.2 15.6 25.4 19.1L41.3 73.2C42.8 78.4 46.2 81.1 50.1 80.1C53.1 79.3 55 77.1 56.1 73.2L62.1 52.1L85.8 43.8C89.7 42.4 92.3 39.7 92.1 36.1C91.9 32.8 89.8 30.4 86.3 29.3L31.1 13.1Z"
-          fill="#e4f222"
-          stroke="#08090a"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-      </svg>
+      {beam ? (
+        <svg
+          data-testid="assisa-cursor-beam"
+          width={beamBox.w}
+          height={beamBox.h}
+          viewBox="0 0 16 28"
+          fill="none"
+          className="block overflow-visible"
+          style={{
+            filter: 'drop-shadow(0 2px 5px rgba(8, 9, 10, 0.28))',
+            transform: `translate(${beamBox.x}px, ${beamBox.y}px)`,
+          }}
+        >
+          <path
+            d="M2 2H6.5C7.4 2 8 2.5 8 3.2C8 2.5 8.6 2 9.5 2H14V5H9.5V23H14V26H9.5C8.6 26 8 25.5 8 24.8C8 25.5 7.4 26 6.5 26H2V23H6.5V5H2Z"
+            fill="#e4f222"
+            stroke="#08090a"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ) : (
+        <svg
+          data-testid="assisa-cursor-arrow"
+          width="20"
+          height="22"
+          viewBox="24 12 68 68"
+          fill="none"
+          className="block overflow-visible"
+          style={{
+            filter: 'drop-shadow(0 2px 5px rgba(8, 9, 10, 0.28))',
+            transform: `translate(${arrow.x}px, ${arrow.y}px) scale(${isWriting ? 0.95 : 1})`,
+            transition: 'transform 160ms ease',
+          }}
+        >
+          <path
+            d="M31.1 13.1C27.5 12.1 24.2 15.6 25.4 19.1L41.3 73.2C42.8 78.4 46.2 81.1 50.1 80.1C53.1 79.3 55 77.1 56.1 73.2L62.1 52.1L85.8 43.8C89.7 42.4 92.3 39.7 92.1 36.1C91.9 32.8 89.8 30.4 86.3 29.3L31.1 13.1Z"
+            fill="#e4f222"
+            stroke="#08090a"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
 
       {/* The Assisa label, on the pointer's bottom edge: see cursorTagSpot. */}
       <div
