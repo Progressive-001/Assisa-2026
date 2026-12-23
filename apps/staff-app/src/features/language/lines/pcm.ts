@@ -566,6 +566,7 @@ export const PCM: typeof EN = {
   demoOwnFormRemove: (v) => `Remove page ${v.page}`,
   demoOwnFormAddPage: 'Add page',
   demoOwnFormReadMine: 'Read my form',
+  demoOwnFormSix: 'I keep the first 6 photos. One form fit get up to 6 pages for here.',
   demoOwnFormOrderNote: 'Up to 4 MB each. Blank pages only, abeg: nothing wey person details don dey on top.',
   demoOwnFormDone: (v) => `Your form · ${v.questions} questions`,
   demoOwnFormSpent: 'You don try your own form today. Tomorrow you go fit try another one, or use the example form now.',

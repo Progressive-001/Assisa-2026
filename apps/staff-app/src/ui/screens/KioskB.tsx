@@ -262,7 +262,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
   // can land on (which made-up situation; the upload of their own form).
   const darkStep = peek && (stage === 'welcome' || asking || picking)
   // The upload pill lands on the upload step alone (not on the list of tiles it sits under).
-  const ownOnly = peek && quietAsk && asking
+  const ownOnly = !!demo && quietAsk && asking
   // The demo is never counted with the branch's visits.
   const measure = useVisit('B', demo ? 'welcome' : stage === 'thread' ? (id ? stepOf('chat', request) : 'form') : stage === 'bank' ? 'welcome' : stage, { lang, how: howOf(request) })
 
@@ -318,7 +318,8 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
     // (Her recorded welcome says "You get two demos. Tap Start": not said when neither is true.)
     if (!demo || stage !== 'welcome' || hear || spentOut) return
     let live = true
-    const go = () => live && sayWelcome()
+    // (/try: in the language its welcome is showing. The branch kiosk: English first, as ever.)
+    const go = () => live && sayWelcome(peek ? greetLang : undefined)
     // A tap on a button is its own answer ("Start" goes on; the speaker says it).
     const touched = (e: Event) => {
       if (!(e.target instanceof Element && e.target.closest('button, a'))) go()
@@ -331,15 +332,17 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
       window.removeEventListener('pointerdown', touched)
       window.removeEventListener('keydown', touched)
     }
-  }, [demo, stage, hear, sayWelcome, spentOut])
+  }, [demo, stage, hear, sayWelcome, spentOut, peek, greetLang])
 
-  /** One tap on the welcome: the language, and straight on (to the form when there is only one). */
-  const start = (l: Language) => {
+  /** One tap on the welcome: the language, and straight on (to the form when there is only one).
+   *  A pill of the /try welcome has chosen already (`chosen`), so nothing is picked for it: with the
+   *  forms list still empty, "Upload your own form" must not turn into the money question. */
+  const start = (l: Language, chosen = false) => {
     setPoint(null)
     setLang(l)
     setStage('thread')
     if (welcomed[l]) setGreeted(true)
-    if (choices.length === 1) setForm(choices[0])
+    if (!chosen && choices.length === 1) setForm(choices[0])
   }
   /**
    * The language, changed from the menu at any point (the kiosk, and the demo of it). The words on
@@ -525,7 +528,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
           kind: 'form',
           label: () => f.name,
           go: (l) => {
-            start(l)
+            start(l, true)
             pickBankForm(f, l)
           },
         })),
@@ -534,7 +537,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
           kind: 'money',
           label: (l) => linesFor(l).demoMoneyTitle,
           go: (l) => {
-            start(l)
+            start(l, true)
             pickBankForm(WORKFLOW, l)
           },
         },
@@ -543,7 +546,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
           kind: 'upload',
           label: (l) => linesFor(l).demoOwnFormTitle,
           go: (l) => {
-            start(l)
+            start(l, true)
             setQuietAsk(true)
             askForOwnForm()
           },
@@ -723,7 +726,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
     </div>
   )
   // The demo's first question: a money problem, or the single synthetic account-opening example.
-  const ownUpload = <OwnFormUpload key="own-upload" lang={lang} open={openOwnForm} onRead={tookOwnForm} onSkip={peek ? reset : changeSituation} onBack={ownOnly ? reset : undefined} />
+  const ownUpload = <OwnFormUpload key="own-upload" lang={lang} open={openOwnForm} onRead={tookOwnForm} onSkip={peek ? reset : changeSituation} onBack={ownOnly ? (peek ? reset : () => setQuietAsk(false)) : undefined} />
   const cameForTiles = (
     <div key="t-form" className="kb-tiles kb-tiles-form" role="group" aria-label={T.kioskForm}>
       {tile(WORKFLOW.id, 0, () => pickBankForm(WORKFLOW), <>
@@ -740,8 +743,15 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
           <small>{T.demoFormExample({ questions: questionsIn(f) })}</small>
         </span>
       </>, ' kd-bankform'))}
-      {/* Their own document: the demo's promise, tested with a form the bank has never seen. */}
-      {ownUpload}
+      {/* Their own document: the demo's promise, tested with a form the bank has never seen. One tile
+          among the others here (the website's walkthrough); the upload step opens alone when it is tapped. */}
+      {tile('own', bankForms.length + 1, () => setQuietAsk(true), <>
+        <span className="kb-glyph"><Svg>{Icon.form}</Svg></span>
+        <span className="kd-own-text">
+          <b>{T.demoOwnFormTitle}</b>
+          <small>{T.demoOwnFormLead}</small>
+        </span>
+      </>, ' kd-own')}
     </div>
   )
   // Its second: the situations (the amount large, then what happened); their own words last, full width.
@@ -952,7 +962,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
       )}
 
       <main className="kiosk-view kb-view">
-        {(stage === 'welcome' || peekPicking) && <Welcome sits={peekSits} point={point === 'start'} onStart={start} demo={!!demo} speaking={peek ? (turn === 'speaking' ? (stage === 'welcome' ? greetLang : lang) : undefined) : greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} peek={peekChoices} langSlot={langSlot} demosLeft={run.demosLeft} spent={spentOut ? { backAt: run.backAt, onNext: () => demo?.onGetStarted() } : undefined} />}
+        {(stage === 'welcome' || peekPicking) && <Welcome sits={peekSits} startIn={greetLang} onLanguage={setGreetLang} point={point === 'start'} onStart={start} demo={!!demo} speaking={peek ? (turn === 'speaking' ? (stage === 'welcome' ? greetLang : lang) : undefined) : greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} peek={peekChoices} langSlot={langSlot} demosLeft={run.demosLeft} spent={spentOut ? { backAt: run.backAt, onNext: () => demo?.onGetStarted() } : undefined} />}
 
         {stage === 'thread' && !away && !helping && !peekPicking && (
           <div className={`kb-body${formBeside ? ' has-form' : ''}${picking ? ' is-picking' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>

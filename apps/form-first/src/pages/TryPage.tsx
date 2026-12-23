@@ -247,6 +247,13 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   // The page on screen: the one she is writing on, or one the customer looked at from the strip (until she moves on).
   const activePage = getFieldById(form, state.activeFieldId)?.page ?? null;
   const [peek, setPeek] = useState<{ page: number; at: string | null } | null>(null);
+  // A page looked at during the read-back has no box to be tied to, so it would stay for every later
+  // read-back: it is forgotten when the step changes.
+  const [peekPhase, setPeekPhase] = useState(state.phase);
+  if (peekPhase !== state.phase) {
+    setPeekPhase(state.phase);
+    if (peek) setPeek(null);
+  }
   const peekPage = peek && peek.at === state.activeFieldId ? peek.page : null;
   const fitPage = designFit ? clamp(peekPage ?? activePage ?? shownReviewPage, 0, Math.max(0, form.pageCount - 1)) : 0;
   const fit = useMemo(

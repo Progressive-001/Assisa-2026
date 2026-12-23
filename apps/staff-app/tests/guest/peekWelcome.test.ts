@@ -169,6 +169,27 @@ describe('the /try welcome', () => {
     expect(screen.getByRole('button', { name: EN.kioskStartIn })).toBeTruthy()
     expect(screen.queryByRole('button', { name: EN.demoMoneyTitle })).toBeNull()
   })
+
+  it('the website’s walkthrough offers the upload as one small tile, and opens the step alone when it is tapped', async () => {
+    const { container } = render(createElement(KioskB, { demo: { onGetStarted: () => {}, selfPlaying: true }, onNext: () => {}, onLeave: () => {}, onOpenForm: opened }))
+    await settle()
+    await act(async () => screen.getByRole('button', { name: EN.kioskStartIn }).click())
+    await settle()
+    const tiles = container.querySelector('.kb-tiles-form') as HTMLElement
+    const own = tiles.querySelector('.kb-tile.kd-own') as HTMLButtonElement
+    expect(own.textContent).toContain(EN.demoOwnFormTitle)
+    // Not the whole upload step (its heading and its sheet) under the tiles.
+    expect(tiles.querySelector('.kdo-sheet')).toBeNull()
+    expect(container.querySelector('.kdo-sheet')).toBeNull()
+    await act(async () => own.click())
+    await settle()
+    expect(container.querySelector('.kdo-sheet .kdo-open')).not.toBeNull()
+    expect(container.querySelector('.kb-tiles-form')).toBeNull()
+    // Back returns to the tiles, not to the welcome.
+    await act(async () => screen.getByRole('button', { name: EN.demoBack }).click())
+    await settle()
+    expect(container.querySelector('.kb-tiles-form .kb-tile.kd-own')).not.toBeNull()
+  })
 })
 
 describe('the /try welcome’s stylesheet (the colours and sizes a browser check found wrong)', () => {

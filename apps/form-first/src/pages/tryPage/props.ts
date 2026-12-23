@@ -77,7 +77,8 @@ export interface TryPageProps {
   onActivity?: (state?: { reading: boolean }) => void;
   /** The /try demo's own layout: the host's bar goes above the form screen, her line sits under it with "Back to the start",
    *  and the answer bar and settings sheet take the design's sizes (no progress strip, no fade over the form, no Exit in the
-   *  sheet). Without it the screen is as it always was (the branch kiosk, the landing film, `/form-first/try`). */
+   *  sheet). Without it the screen keeps its own layout (the branch kiosk, the landing film, `/form-first/try`); the answer bar's
+   *  states, the settings sheet's look and the label on the cursor's edge are the same on every screen. */
   topBar?: ReactNode | ((bar: TopBarContext) => ReactNode);
 }
 

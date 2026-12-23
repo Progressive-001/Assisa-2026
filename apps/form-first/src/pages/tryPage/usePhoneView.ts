@@ -118,6 +118,8 @@ export function usePhoneView({ space, pageKey, activeBox, activeKey, reducedMoti
       onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
         if (!spaceRef.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
         suppressClick.current = false;
+        // A first finger starts afresh: one that lifted where this page never heard of it is forgotten.
+        if (e.isPrimary) pointers.current.clear();
         pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         begin();
       },
@@ -147,7 +149,13 @@ export function usePhoneView({ space, pageKey, activeBox, activeKey, reducedMoti
       },
       onPointerUp: (e: PointerEvent<HTMLDivElement>) => {
         if (!pointers.current.delete(e.pointerId)) return;
-        if (gesture.current?.moved) suppressClick.current = true;
+        if (gesture.current?.moved) {
+          suppressClick.current = true;
+          // The tap a drag ends with comes at once or not at all: a later press (a key, a screen reader) is a real one.
+          window.setTimeout(() => {
+            suppressClick.current = false;
+          }, 350);
+        }
         if (pointers.current.size > 0) begin();
         else {
           gesture.current = null;

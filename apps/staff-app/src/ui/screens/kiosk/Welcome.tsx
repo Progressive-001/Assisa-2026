@@ -51,13 +51,16 @@ type WelcomeProps = {
   demosLeft?: number
   /** The /try welcome's second question, after "A money problem". */
   sits?: PeekSits
+  /** The /try welcome: the language it opens in (the one last chosen on it), and a change of it. */
+  startIn?: Language
+  onLanguage?: (l: Language) => void
 }
 
 /** The welcome: the demo at /try shows the pills (`peek`); the branch kiosk, and the website's
  *  walkthrough, show the one Start button. */
 export function Welcome(props: WelcomeProps) {
-  const { peek, spent, speaking, onChoose, langSlot, demosLeft, sits } = props
-  if (peek) return <PeekWelcome choices={peek} spent={spent} speaking={speaking} onChoose={onChoose} langSlot={langSlot} demosLeft={demosLeft} sits={sits} />
+  const { peek, spent, speaking, onChoose, langSlot, demosLeft, sits, startIn, onLanguage } = props
+  if (peek) return <PeekWelcome choices={peek} spent={spent} speaking={speaking} onChoose={onChoose} langSlot={langSlot} demosLeft={demosLeft} sits={sits} startIn={startIn} onLanguage={onLanguage} />
   return <StartWelcome {...props} />
 }
 

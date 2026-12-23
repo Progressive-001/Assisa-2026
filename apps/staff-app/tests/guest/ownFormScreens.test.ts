@@ -218,6 +218,26 @@ describe('several photos: put the pages in order first', () => {
     expect(reader.given).toEqual(['a.jpg', 'c.jpg', 'b.jpg'])
   })
 
+  it('keeps six photos at most, and says so', () => {
+    const { container } = show('en')
+    photos(container, ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg', 'f.jpg', 'g.jpg', 'h.jpg'])
+    expect(names(container)).toEqual(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg', 'f.jpg'])
+    expect(container.querySelector('.kdo.is-order [role="alert"]')?.textContent).toBe(linesFor('en').demoOwnFormSix)
+    // Six is not too many: nothing is said.
+    cleanup()
+    const { container: six } = show('en')
+    photos(six, ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg', 'f.jpg'])
+    expect(six.querySelector('.kdo.is-order [role="alert"]')).toBeNull()
+  })
+
+  it('says a photo is too big when it is chosen, before any order is set', () => {
+    const { container } = show('en')
+    fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, { target: { files: [photo('a.jpg'), photo('big.jpg', 5 * 1024 * 1024)] } })
+    expect(container.querySelector('.kdo.is-order')).toBeNull()
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(linesFor('en').demoOwnFormTooBig)
+    expect(reader.given).toEqual([])
+  })
+
   it('Back lets the photos go, and one file alone is read straight away', () => {
     const { container } = show('en')
     photos(container, ['a.jpg', 'b.jpg'])

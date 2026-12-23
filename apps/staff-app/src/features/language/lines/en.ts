@@ -692,6 +692,7 @@ export const EN = {
   demoOwnFormRemove: (v: { page: number }) => `Remove page ${v.page}`,
   demoOwnFormAddPage: 'Add a page',
   demoOwnFormReadMine: 'Read my form',
+  demoOwnFormSix: 'I kept the first 6 photos. A form can have up to 6 pages here.',
   demoOwnFormOrderNote: 'Up to 4 MB each. Blank pages only, please: nothing with a person’s details already on it.',
   demoOwnFormDone: (v: { questions: number }) => `Your form · ${v.questions} questions`,
   demoOwnFormSpent: 'You’ve tried your own form today. Tomorrow you can try another, or use the example form now.',

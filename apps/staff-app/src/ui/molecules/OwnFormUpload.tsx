@@ -120,7 +120,10 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
   const take = (chosen: File[]) => {
     if (busy || !chosen.length) return
     if (chosen.length > 1 && chosen.every((f) => f.type.startsWith('image/'))) {
-      setError(null)
+      // Checked now, not at "Read my form": an order she has set is never thrown away for a file's size.
+      if (chosen.some((f) => f.size > MAX_BYTES)) return setError(T.demoOwnFormTooBig)
+      // Six pages at most. The ones left out are said, never dropped without a word.
+      setError(chosen.length > MAX_PHOTOS ? T.demoOwnFormSix : null)
       return setOrder(chosen.slice(0, MAX_PHOTOS))
     }
     void upload(chosen)
@@ -306,6 +309,11 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
               <path d="M13 6l6 6-6 6" />
             </svg>
           </button>
+          {error && (
+            <p className="kdo-error" role="alert">
+              {error}
+            </p>
+          )}
           <p className="kdo-note">{T.demoOwnFormOrderNote}</p>
         </div>
         <input
@@ -319,7 +327,12 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
             const added = [...(e.target.files ?? [])]
             e.target.value = ''
             const have = new Set(order.map(fileKey))
-            setOrder([...order, ...added.filter((f) => !have.has(fileKey(f)))].slice(0, MAX_PHOTOS))
+            const fresh = added.filter((f) => !have.has(fileKey(f)))
+            const small = fresh.filter((f) => f.size <= MAX_BYTES)
+            const next = [...order, ...small]
+            // What could not be added is said: a photo over 4 MB, or more than six pages.
+            setError(small.length < fresh.length ? T.demoOwnFormTooBig : next.length > MAX_PHOTOS ? T.demoOwnFormSix : null)
+            setOrder(next.slice(0, MAX_PHOTOS))
           }}
         />
       </div>

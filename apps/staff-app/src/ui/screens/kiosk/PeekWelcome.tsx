@@ -3,7 +3,7 @@
 // edge. A tap on a pill starts in the language on screen and goes straight to what that choice does
 // (KioskB gives each pill its `go`); the form slides up first. Only the demo at /try shows this: the
 // branch kiosk's welcome (Welcome.tsx) is unchanged.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { partOfDay } from '../../../features/assistant/agent'
 import { linesFor, type Language } from '../../../features/language/lines'
@@ -111,7 +111,7 @@ export type PeekSits = {
   onLang: (l: Language) => void
 }
 
-export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demosLeft, sits }: {
+export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demosLeft, sits, startIn, onLanguage }: {
   choices: PeekChoice[]
   /** Both demos used: said here, kindly, with when they are back and the one thing to do meanwhile. */
   spent?: PeekSpent
@@ -125,9 +125,13 @@ export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demo
   demosLeft?: number
   /** The second question, when the first was answered "A money problem". */
   sits?: PeekSits
+  /** The language the welcome opens in: the one chosen on it before (it is drawn afresh on every way back). */
+  startIn?: Language
+  /** The visitor changed the language on the first question: her hello is said in it from then on. */
+  onLanguage?: (l: Language) => void
 }) {
   // The screen stays in English until the visitor chooses the other language on the switch.
-  const [chosen, setChosen] = useState<Language>()
+  const [chosen, setChosen] = useState<Language | undefined>(startIn)
   const [rising, setRising] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
@@ -136,11 +140,20 @@ export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demo
 
   /** The waiting form rises to where the next screen's own sheet is, and gives way to it there
    *  (riseBridge.ts). The words above it fade while it goes. */
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
   const rise = (go: () => void) => {
     if (rising) return
     if (!paper.current) return go()
     setRising(true)
-    riseTo(paper.current, go)
+    // If this screen is still here when the hand-over is over (the choice did not leave it), its
+    // words and its switch come back: a hidden welcome with nothing to tap is a dead end.
+    riseTo(paper.current, go, () => here.current && setRising(false))
   }
   const pick = (c: PeekChoice) => {
     if (rising) return
@@ -152,6 +165,7 @@ export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demo
   const choose = (l: Language) => {
     setChosen(l)
     // On the second question the conversation has a language already: the switch changes that one.
+    onLanguage?.(l)
     if (sits) return sits.onLang(l)
     onChoose()
   }

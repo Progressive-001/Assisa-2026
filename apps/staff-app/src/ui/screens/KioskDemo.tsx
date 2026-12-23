@@ -23,6 +23,7 @@ import DemoFormEnd from './DemoFormEnd'
 import DemoOnboarding from './DemoOnboarding'
 import KioskB from './KioskB'
 import { FormTopBar } from './kiosk/FormTopBar'
+import { cancelRise } from '../../lib/riseBridge'
 import { WentWrong } from './kiosk/WentWrong'
 
 // The same form-first screen used by its standalone app, mounted as a normal React child here.
@@ -121,6 +122,8 @@ export default function KioskDemo() {
   const now = useRef<{ stage: string; formId: string | null; madeId?: string; wipe: (id: string) => void }>({ stage, formId, wipe })
   // The welcome again, in this page only: the address and history are left as they are.
   const showWelcome = useCallback(() => {
+    // (Back pressed while the form was still rising: its cover must not lie over the welcome.)
+    cancelRise()
     setFormId(null)
     setInitialForm(undefined)
     setFormLanguage('en')

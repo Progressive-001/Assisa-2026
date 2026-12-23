@@ -34,13 +34,20 @@ type Spot = { left: number; top: number; width: number }
 
 let stop: (() => void) | null = null
 
+/** End a hand-over that is under way, at once: the visitor went back before it finished. */
+export const cancelRise = (): void => stop?.()
+
 /**
  * Carry `sheet` to the next screen's sheet. `go` swaps the screens (it is called once, when the
  * cover hides the swap). With reduced motion, in tests, or where a browser cannot animate, `go`
- * is simply called.
+ * is simply called. `after` is called when the hand-over is over, however it ended.
  */
-export function riseTo(sheet: HTMLElement, go: () => void): void {
-  if (import.meta.env.MODE === 'test' || reduceMotion() || typeof window.requestAnimationFrame !== 'function') return go()
+export function riseTo(sheet: HTMLElement, go: () => void, after?: () => void): void {
+  if (import.meta.env.MODE === 'test' || reduceMotion() || typeof window.requestAnimationFrame !== 'function') {
+    go()
+    after?.()
+    return
+  }
   stop?.()
 
   const from = sheet.getBoundingClientRect()
@@ -139,6 +146,7 @@ export function riseTo(sheet: HTMLElement, go: () => void): void {
     document.querySelectorAll('.kp-bridge-bar').forEach((e) => e.remove())
     if (sheet.isConnected) sheet.style.visibility = ''
     if (stop === end) stop = null
+    after?.()
   }
   stop = end
 
