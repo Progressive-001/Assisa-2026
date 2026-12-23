@@ -330,7 +330,10 @@ export class FocusedTurn {
     let customer = 0
     let other = 0
     let windows = 0
-    for (let at = 0; at + SHORT <= voiced.length; at += SHORT / 2) {
+    // (Half a window each step, written as a multiplication on purpose. The form screen's build can
+    // rename SHORT to `of` when it shrinks the code, and its own parser reads `of/2` as the start
+    // of a pattern and stops the build. `of*.5` it reads correctly.)
+    for (let at = 0; at + SHORT <= voiced.length; at += SHORT * 0.5) {
       const j = s.judge(printOf(voiced.slice(at, at + SHORT)))
       windows++
       if (j.who === 'customer') customer++
