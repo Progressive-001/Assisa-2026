@@ -3,9 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clamp, computeCameraTarget, computePageLayout, computeReviewLayout, getFieldCursorScreenPoint } from '../../lib/camera';
 import { getFieldById } from '../../lib/choreography';
 import { cursorShape, cursorTagSpot } from '../../lib/cursorTag';
+import { fitCameraTarget, fitLayout, type FitSpec } from '../../lib/fitCamera';
 import type { ChoreographyState, FormDefinition, FormField } from '../../types/form';
 
-export function useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded }: {
+export function useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded, fit = null }: {
   form: FormDefinition;
   state: ChoreographyState;
   viewport: { width: number; height: number };
@@ -16,6 +17,8 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
   fitWholeForm: boolean;
   showPager: boolean;
   embedded: boolean;
+  /** The /try layout: one page, fitted and centred, moved only up and down (lib/fitCamera.ts). */
+  fit?: FitSpec | null;
 }) {
   const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
   const [isManualScroll, setIsManualScroll] = useState(false);
@@ -23,10 +26,12 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
   // Layout & page-follow camera (only changes between acts/steps, never while typing/reading)
   const layout = useMemo(
     () =>
-      readablePage
-        ? computeReviewLayout(form, viewport.width, shownReviewPage)
-        : computePageLayout(form, viewport.width, viewport.height),
-    [form, viewport.width, viewport.height, readablePage, shownReviewPage]
+      fit
+        ? fitLayout(form, fit.width, fit.page)
+        : readablePage
+          ? computeReviewLayout(form, viewport.width, shownReviewPage)
+          : computePageLayout(form, viewport.width, viewport.height),
+    [form, viewport.width, viewport.height, readablePage, shownReviewPage, fit]
   );
 
   const activeField = useMemo(
@@ -51,7 +56,9 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
 
   const baseCamera = useMemo(
     () =>
-      computeCameraTarget({
+      fit
+        ? fitCameraTarget({ layout, viewportWidth: viewport.width, fit, activeField: isReadbackView ? null : activeField })
+        : computeCameraTarget({
         form,
         layout,
         viewportWidth: viewport.width,
@@ -78,6 +85,7 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
       readablePage,
       showPager,
       embedded,
+      fit,
     ]
   );
 
@@ -123,8 +131,10 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
   // Screen-space cursor position: translate + tip * scale
   const cursorPosition = useMemo(() => {
     if (!activeField || camera.scrollable || isReadbackView) return null;
+    // The page on screen is not the one she is writing on (a page was looked at from the strip): no pointer.
+    if (fit && activeField.page !== fit.page) return null;
     return getFieldCursorScreenPoint(activeField, layout, camera);
-  }, [activeField, layout, camera, isReadbackView]);
+  }, [activeField, layout, camera, isReadbackView, fit]);
 
   // Where the "Assisa pilot" tag sits: on the bottom edge of the pointer, the same on every box.
   const cursorTag = useMemo(() => {

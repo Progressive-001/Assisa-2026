@@ -38,6 +38,8 @@ const SHEET_ROW = 'flex min-h-[54px] w-full items-center gap-3.5 rounded-xl bord
 interface FloatingControlsProps {
   /** The /try demo's layout (see TryPage's `topBar`): the host's bar, her line under it, and the design's bar and sheet. */
   topBar?: ReactNode;
+  /** The /try layout: told how tall the host's bar and her line are together (the page starts under them). */
+  onHeadHeight?: (height: number) => void;
   phase: ChoreographyPhase;
   progressPercent: number;
   caption: string;
@@ -123,6 +125,7 @@ interface FloatingControlsProps {
  */
 export function FloatingControls({
   topBar,
+  onHeadHeight,
   phase,
   progressPercent,
   caption,
@@ -169,6 +172,18 @@ export function FloatingControls({
   onExit,
 }: FloatingControlsProps) {
   const designed = topBar !== undefined && topBar !== null;
+  // The bar and her line together: where the page may start. Told again whenever her line grows or the screen changes.
+  const headRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const head = headRef.current;
+    if (!designed || !head || !onHeadHeight) return;
+    const tell = () => onHeadHeight(Math.round(head.getBoundingClientRect().height));
+    tell();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(tell);
+    watch.observe(head);
+    return () => watch.disconnect();
+  }, [designed, onHeadHeight]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   // Escape closes the sheet wherever the focus is (the form is dimmed behind it).
   useEffect(() => {
@@ -437,7 +452,7 @@ export function FloatingControls({
     <>
       {designed && (
         // The host's bar, then her line under it: the lime "Assisa pilot", what she says, and the way back to the start.
-        <header className="pointer-events-auto fixed left-0 right-0 top-0 z-30" style={{ background: '#08090a', color: '#ffffff', fontFamily: DESIGN_FONT }}>
+        <header ref={headRef} className="pointer-events-auto fixed left-0 right-0 top-0 z-30" style={{ background: '#08090a', color: '#ffffff', fontFamily: DESIGN_FONT }}>
           {topBar}
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '10px 14px', padding: '14px 32px', textAlign: 'center' }}>
             <div aria-live="polite" data-testid="assisa-caption" style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, maxWidth: 'calc(100% - 180px)' }}>
@@ -446,7 +461,11 @@ export function FloatingControls({
               >
                 Assisa pilot
               </span>
-              <p title={caption} style={{ margin: 0, minWidth: 0, fontSize: 17, fontWeight: 600, color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {/* A short line is one line, as the board. A long one (her introduction) wraps to two, centred, so it can be read. */}
+              <p
+                title={caption}
+                style={{ margin: 0, minWidth: 0, fontSize: 17, lineHeight: 1.25, fontWeight: 600, color: '#ffffff', textAlign: 'center', textWrap: 'balance', maxWidth: 900, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' }}
+              >
                 {caption}
               </p>
             </div>

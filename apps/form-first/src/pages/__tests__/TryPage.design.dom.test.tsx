@@ -140,3 +140,83 @@ describe('the /try layout (topBar)', () => {
     expect(screen.getByLabelText('Send answer').className).toContain('h-[44px]');
   });
 });
+
+describe('the page and the strip of pages (topBar)', () => {
+  const screenSize = (width: number, height: number) => {
+    Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: height, configurable: true });
+  };
+  const bank = (props: Partial<TryPageProps> = {}) => render(<TryPage silent localOnly topBar={HOST_BAR} {...props} />);
+  afterEach(() => screenSize(1024, 768));
+
+  it('draws one page, 820 wide, in the design’s fit', async () => {
+    screenSize(1712, 1000);
+    bank();
+    await wait(100);
+    expect(document.querySelector('[data-stage-mode="fit"]')).not.toBeNull();
+    const sheets = screen.getAllByTestId('form-sheet');
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0].getAttribute('data-form-sheet')).toBe('1');
+    // Only page 1 is drawn, at the width of the design's paper.
+    expect(document.querySelectorAll('[data-form-page]')).toHaveLength(1);
+    const width = parseFloat(sheets[0].style.width);
+    const scale = /scale\(([\d.]+)\)/.exec(sheets[0].style.transform)?.[1];
+    expect(scale).toBeTruthy();
+    expect(width * Number(scale)).toBeCloseTo(820, 0);
+  });
+
+  it('a form of more than one page has a strip: page 1 is now and marked, page 2 is next, and a tap moves to it', async () => {
+    screenSize(1712, 1000);
+    const user = typist();
+    bank();
+    await wait(100);
+    const strip = screen.getByTestId('page-strip');
+    expect(strip.getAttribute('data-strip')).toBe('side');
+    expect(within(strip).getByText('Page 1')).toBeTruthy();
+    expect(within(strip).getByText('Now')).toBeTruthy();
+    expect(within(strip).getByText('Page 2')).toBeTruthy();
+    expect(within(strip).getByText('Next')).toBeTruthy();
+    expect(strip.querySelector('[aria-current="step"]')?.getAttribute('data-page-tab')).toBe('1');
+    await user.click(screen.getByLabelText('Show page 2'));
+    expect(strip.querySelector('[aria-current="step"]')?.getAttribute('data-page-tab')).toBe('2');
+    expect(screen.getAllByTestId('form-sheet').map((e) => e.getAttribute('data-form-sheet'))).toContain('2');
+    // She is still on page 1: it still says Now there.
+    expect(within(strip).getByText('Now')).toBeTruthy();
+  });
+
+  it('on a tablet the strip lies above the page', async () => {
+    screenSize(820, 1180);
+    bank();
+    await wait(100);
+    expect(screen.getByTestId('page-strip').getAttribute('data-strip')).toBe('tablet');
+  });
+
+  it('a form of one page has no strip', async () => {
+    screenSize(1712, 1000);
+    open();
+    await wait(100);
+    expect(screen.queryByTestId('page-strip')).toBeNull();
+  });
+
+  it('without topBar the screen is as it was: the camera, both pages, and no strip or sheet', async () => {
+    screenSize(1712, 1000);
+    render(<TryPage silent localOnly />);
+    await wait(100);
+    expect(document.querySelector('[data-stage-mode="camera"]')).not.toBeNull();
+    expect(document.querySelector('[data-stage-mode="fit"]')).toBeNull();
+    expect(screen.queryByTestId('page-strip')).toBeNull();
+    expect(screen.queryByTestId('form-sheet')).toBeNull();
+    expect(document.querySelectorAll('[data-form-page]').length).toBeGreaterThan(1);
+  });
+
+  it('a long line of hers wraps to two centred lines instead of being cut with an ellipsis', async () => {
+    open();
+    await wait(100);
+    const line = screen.getByTestId('assisa-caption').querySelector('p') as HTMLElement;
+    expect(line.style.textOverflow).toBe('');
+    expect(line.style.textAlign).toBe('center');
+    expect(line.style.webkitLineClamp || line.style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+    expect(line.style.fontSize).toBe('17px');
+    expect(line.style.fontWeight).toBe('600');
+  });
+});

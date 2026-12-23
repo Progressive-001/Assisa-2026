@@ -3,9 +3,11 @@ import '../index.css';
 import { AssisaCursor } from '../components/AssisaCursor';
 import { FloatingControls } from '../components/FloatingControls';
 import { FormStage } from '../components/FormStage';
+import { PageStrip } from '../components/PageStrip';
 import { ReviewPager } from '../components/ReviewPager';
 import { BANK_FORM_DEFINITION } from '../data/bankForm';
-import { REVIEW_TOP_CLEAR, STAGE_BOTTOM_CLEAR } from '../lib/camera';
+import { REVIEW_TOP_CLEAR, STAGE_BOTTOM_CLEAR, clamp } from '../lib/camera';
+import { FIT_TABLET_MAX, fitSpecFor } from '../lib/fitCamera';
 import {
   ACT_SETTLE_MS,
   actMoveMs,
@@ -213,7 +215,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     state.phase === 'confirmed';
   // At "Is this correct?" the page is read at a readable size, one at a time. The landing film (embedded
   // or fitting the whole form) keeps its whole-form view.
-  const reviewing = isReadbackView && !embedded && !fitWholeForm;
+  // The /try layout (`topBar`) shows one fitted page at a time, with its own strip of pages in place of the read-back's pager.
+  const designFit = topBar !== undefined && topBar !== null && !embedded && !fitWholeForm;
+  const reviewing = isReadbackView && !embedded && !fitWholeForm && !designFit;
   // The read-back opens on page 1, whole-form off. After "Change" (a box tapped there), it opens again on
   // the page of the box that was changed (set when the box was tapped).
   const [seenPhase, setSeenPhase] = useState(state.phase);
@@ -232,10 +236,38 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const showPager = reviewing && form.pageCount > 1;
   const shownReviewPage = Math.min(reviewPage, Math.max(0, form.pageCount - 1));
 
-  const { layout, activeField, camera, handleManualScroll, cursorPosition, cursorTag, isManualScroll } = useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded });
+  // How tall the bar and her line are together (measured by the controls): the page starts a fixed way under them.
+  const [headHeight, setHeadHeight] = useState<number | null>(null);
+  const tabletFit = viewport.width <= FIT_TABLET_MAX;
+  const headBottom = headHeight ?? (tabletFit ? 141 : 153);
+  // The page on screen: the one she is writing on, or one the customer looked at from the strip (until she moves on).
+  const activePage = getFieldById(form, state.activeFieldId)?.page ?? null;
+  const [peek, setPeek] = useState<{ page: number; at: string | null } | null>(null);
+  const peekPage = peek && peek.at === state.activeFieldId ? peek.page : null;
+  const fitPage = designFit ? clamp(peekPage ?? activePage ?? shownReviewPage, 0, Math.max(0, form.pageCount - 1)) : 0;
+  const fit = useMemo(
+    () => (designFit ? fitSpecFor({ viewportWidth: viewport.width, viewportHeight: viewport.height, headBottom, page: fitPage }) : null),
+    [designFit, viewport.width, viewport.height, headBottom, fitPage]
+  );
+
+  const { layout, activeField, camera, handleManualScroll, cursorPosition, cursorTag, isManualScroll } = useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded, fit });
+
+  // While one page slides away and the next slides in (0.8 s), her pointer waits for the page it is on.
+  const [seenFitPage, setSeenFitPage] = useState(fitPage);
+  const [sliding, setSliding] = useState(false);
+  if (seenFitPage !== fitPage) {
+    setSeenFitPage(fitPage);
+    setSliding(designFit && !reducedMotion);
+  }
+  useEffect(() => {
+    if (!sliding) return;
+    const timer = window.setTimeout(() => setSliding(false), 800);
+    return () => window.clearTimeout(timer);
+  }, [sliding, fitPage]);
 
   const cursorVisible =
     !reducedMotion &&
+    !sliding &&
     !isReadbackView &&
     !camera.scrollable &&
     Boolean(cursorPosition) &&
@@ -1002,14 +1034,30 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       canTapAny={canTapAnyBox(state.phase)}
       revealedFieldIds={revealedFieldIds}
       reducedMotion={reducedMotion}
-      onlyPage={readablePage ? shownReviewPage : null}
+      onlyPage={designFit ? fitPage : readablePage ? shownReviewPage : null}
       topInset={showPager ? REVIEW_TOP_CLEAR : 76}
       bottomInset={STAGE_BOTTOM_CLEAR}
       isManualScroll={isManualScroll}
       onManualScroll={handleManualScroll}
       onFieldTap={handleFieldTap}
+      fit={designFit}
     />
   );
+
+  // The pages of the form beside the page (a laptop) or above it (a tablet). Only when there is more than one page.
+  const stripEl =
+    designFit && fit && form.pageCount > 1 ? (
+      <PageStrip
+        key="strip"
+        pageCount={form.pageCount}
+        shown={fitPage}
+        active={isReadbackView ? form.pageCount : activePage ?? 0}
+        onShow={(page) => setPeek({ page, at: state.activeFieldId })}
+        tablet={tabletFit}
+        top={tabletFit ? headBottom : fit.restTop}
+        left={(viewport.width - fit.width) / 2 - 28 - 64}
+      />
+    ) : null;
 
   const pagerEl = showPager ? (
       <ReviewPager
@@ -1032,6 +1080,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       progressPercent={progressPercent}
       caption={caption}
       topBar={topBar}
+      onHeadHeight={designFit ? setHeadHeight : undefined}
       suggestion={suggestion}
       suggestionLabel={privateNow && suggestion && /^[\d\s]{8,}$/.test(suggestion) ? maskedDigits(suggestion) : undefined}
       inputMasked={inputMasked}
@@ -1149,7 +1198,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       {/* In the read-back, the page controls and Yes/Change come first in the tab order, then the boxes. */}
       {reviewing
         ? [pagerEl, controlsEl, stageEl, handoffEl, cursorEl]
-        : [stageEl, handoffEl, cursorEl, pagerEl, controlsEl]}
+        : [stageEl, stripEl, handoffEl, cursorEl, pagerEl, controlsEl]}
     </main>
   );
 }

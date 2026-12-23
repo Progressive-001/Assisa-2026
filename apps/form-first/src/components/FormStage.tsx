@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { STAGE_BOTTOM_CLEAR, type CameraTarget, type PageLayout } from '../lib/camera';
 import { AREA_INK, TEXT_INK, fitInk, realFontMeasure } from '../lib/ink';
 import { isGovIdBox, maskedDigits } from '../lib/privateBox';
@@ -33,6 +33,9 @@ interface FormStageProps {
   isManualScroll?: boolean;
   onManualScroll?: (deltaX: number, deltaY: number) => void;
   onFieldTap: (field: FormField) => void;
+  /** The /try layout: one page on a rounded sheet with a soft lime glow behind its top. When the page changes the old one
+   *  slides up and away and the next slides up in its place (not in reduced motion). */
+  fit?: boolean;
 }
 
 function renderCellCharacters(
@@ -152,6 +155,7 @@ export function FormStage({
   isManualScroll = false,
   onManualScroll,
   onFieldTap,
+  fit = false,
 }: FormStageProps) {
   const touchPointRef = useRef<{ x: number; y: number } | null>(null);
   const pages = Array.from({ length: form.pageCount }, (_, i) => i).filter((i) => onlyPage === null || i === onlyPage);
@@ -429,7 +433,7 @@ export function FormStage({
   return (
     <div
       data-testid="form-stage"
-      data-stage-mode="camera"
+      data-stage-mode={fit ? 'fit' : 'camera'}
       className="fixed inset-0 touch-none overflow-hidden"
       onWheel={(e) => {
         if (!onManualScroll) return;
@@ -455,25 +459,53 @@ export function FormStage({
         touchPointRef.current = null;
       }}
     >
-      <motion.div
-        style={{ transformOrigin: '0 0' }}
-        initial={false}
-        animate={{
-          x: camera.translateX,
-          y: camera.translateY,
-          scale: camera.scale,
-        }}
-        transition={
-          reducedMotion || isManualScroll
-            ? { duration: 0 }
-            : {
-                duration: 0.72,
-                ease: [0.22, 1, 0.36, 1],
-              }
-        }
-      >
-        {stageContent}
-      </motion.div>
+      {fit ? (
+        <AnimatePresence initial={false}>
+          <motion.div
+            key={onlyPage ?? 0}
+            data-testid="form-sheet"
+            data-form-sheet={(onlyPage ?? 0) + 1}
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              width: layout.worldWidth,
+              height: layout.worldHeight,
+              transformOrigin: '0 0',
+              borderRadius: '10px 10px 0 0',
+              boxShadow: '0 -24px 80px -20px rgba(228, 242, 34, 0.22)',
+              overflow: 'hidden',
+            }}
+            // A page that comes in rises from below; the one that goes out slides up and away (the design's .up and .leave).
+            initial={reducedMotion ? false : { x: camera.translateX, y: camera.translateY + 640, scale: camera.scale }}
+            animate={{ x: camera.translateX, y: camera.translateY, scale: camera.scale }}
+            exit={reducedMotion ? { opacity: 0, transition: { duration: 0 } } : { y: camera.translateY - 680, opacity: 0, transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] } }}
+            transition={reducedMotion || isManualScroll ? { duration: 0 } : { duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {stageContent}
+          </motion.div>
+        </AnimatePresence>
+      ) : (
+        <motion.div
+          style={{ transformOrigin: '0 0' }}
+          initial={false}
+          animate={{
+            x: camera.translateX,
+            y: camera.translateY,
+            scale: camera.scale,
+          }}
+          transition={
+            reducedMotion || isManualScroll
+              ? { duration: 0 }
+              : {
+                  duration: 0.72,
+                  ease: [0.22, 1, 0.36, 1],
+                }
+          }
+        >
+          {stageContent}
+        </motion.div>
+      )}
     </div>
   );
 }
