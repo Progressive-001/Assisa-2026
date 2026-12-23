@@ -900,7 +900,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
                 language, a staff member, and starting over (never how she is set up: that is the
                 staff's, in the console). The bar is then two facts a visitor can read in
                 one glance — what this is, and how many demos are left — and one place to go. */}
-            {stage !== 'welcome' && (
+            {stage !== 'welcome' && !darkStep && (
               <KioskMenu
                 lang={lang}
                 sound={sound}

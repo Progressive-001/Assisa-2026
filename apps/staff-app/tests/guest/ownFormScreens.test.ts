@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-// "Upload your own form": the screen that asks for the file, and the one shown while it is read, as designed
-// (Upload1 and Upload2). Only what is drawn is checked here; what happens to a file is in ownerOwnForm.test.ts.
-// No network: fetch is a stand-in, the reader is held, nothing is spent.
+// "Upload your own form": the three screens as designed (Upload 1, 2 and 3): the one that asks for the
+// file, the one shown while it is read, and "Your form is ready". Only what is drawn is checked here;
+// what happens to a file is in ownerOwnForm.test.ts. No network: fetch and the reader are stand-ins,
+// nothing is spent.
 import { createElement } from 'react'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,17 +12,26 @@ import { linesFor } from '../../src/features/language/lines'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
+// `held`: the reader never comes back, so the screen stays on "reading".
+const reader = vi.hoisted(() => ({ held: true, pages: 2 }))
+
 vi.mock('../../src/features/forms/prepare', () => ({
   ACCEPT: '.pdf',
   warmUp: () => {},
   closeReader: () => Promise.resolve(),
-  // Never settles: the screen stays on "reading".
-  prepare: () => new Promise(() => {}),
+  prepare: () => (reader.held ? new Promise(() => {}) : Promise.resolve({ ok: true, files: Array.from({ length: reader.pages }, (_, i) => ({ name: `p${i}`, type: 'image/png', data: 'x' })), layouts: Promise.resolve([]) })),
+}))
+vi.mock('../../src/features/guest/demoForms', () => ({
+  OwnFormError: class OwnFormError extends Error {},
+  readOwnForm: () => Promise.resolve({ form: { pages: Array.from({ length: reader.pages }, () => ({})) }, left: [] }),
+  placeOwnForm: (own: unknown) => Promise.resolve(own),
 }))
 
 import OwnFormUpload from '../../src/ui/molecules/OwnFormUpload'
 
 beforeEach(() => {
+  reader.held = true
+  reader.pages = 2
   forgetOwner()
   forgetSpent()
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ owner: false }) }) as unknown as Promise<Response>))
@@ -33,7 +43,8 @@ afterEach(() => {
   forgetSpent()
 })
 
-const show = (lang: 'en' | 'pcm') => render(createElement(OwnFormUpload, { lang, onRead: () => {}, onSkip: () => {} }))
+const show = (lang: 'en' | 'pcm', onRead: (...a: unknown[]) => void = () => {}) => render(createElement(OwnFormUpload, { lang, onRead, onSkip: () => {}, onBack: () => {} }))
+const give = (container: HTMLElement) => fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, { target: { files: [new File(['x'], 'my-form.pdf', { type: 'application/pdf' })] } })
 
 describe('the screen that asks for the form', () => {
   it('has the designed words, one Choose a file button, and no name of a service', () => {
@@ -43,6 +54,7 @@ describe('the screen that asks for the form', () => {
     for (const line of [T.demoOwnFormTitle, T.demoOwnFormHeading, T.demoOwnFormLead, T.demoOwnFormDrop, T.demoOwnFormTypes, T.demoOwnFormBlank]) expect(text).toContain(line)
     expect(container.querySelectorAll('.kdo-open')).toHaveLength(1)
     expect(container.querySelector('.kdo-open')?.textContent).toBe('Choose a file')
+    expect(container.querySelector('.kdo-backlink')?.textContent).toBe('Back')
     expect(container.querySelector('.kdo-sheet .kdo-zone')).not.toBeNull()
     expect(text).not.toMatch(/OpenAI|Gemini|—/)
   })
@@ -51,37 +63,92 @@ describe('the screen that asks for the form', () => {
     const { container } = show('pcm')
     const T = linesFor('pcm')
     const text = container.textContent ?? ''
-    for (const line of [T.demoOwnFormHeading, T.demoOwnFormLead, T.demoOwnFormDrop, T.demoOwnFormTypes, T.demoOwnFormBlank]) {
+    for (const line of [T.demoOwnFormHeading, T.demoOwnFormLead, T.demoOwnFormDrop, T.demoOwnFormTypes, T.demoOwnFormBlank, T.demoOwnFormChoosePhone, T.demoOwnFormPhotos, T.demoOwnFormTypesShort]) {
       expect(line.length).toBeGreaterThan(0)
       expect(text).toContain(line)
     }
+    for (const line of [T.demoOwnFormBusy, T.demoOwnFormCancel, T.demoOwnFormReady, T.demoOwnFormStart, T.demoOwnFormAnother, T.demoOwnFormReadyLead({ pages: 2 })]) expect(line.length).toBeGreaterThan(0)
   })
 
-  it('still opens the file chooser from the button', () => {
+  it('still opens the file chooser from the button, and the camera from the phone’s second button', () => {
     const { container } = show('en')
-    const input = container.querySelector('input[type=file]') as HTMLInputElement
-    const click = vi.spyOn(input, 'click')
+    const [file, camera] = [...container.querySelectorAll('input[type=file]')] as HTMLInputElement[]
+    const chose = vi.spyOn(file, 'click')
+    const snapped = vi.spyOn(camera, 'click')
     fireEvent.click(container.querySelector('.kdo-open') as HTMLButtonElement)
-    expect(click).toHaveBeenCalledTimes(1)
+    fireEvent.click(container.querySelector('.kdo-photos') as HTMLButtonElement)
+    expect(chose).toHaveBeenCalledTimes(1)
+    expect(snapped).toHaveBeenCalledTimes(1)
+    expect(camera.getAttribute('capture')).toBe('environment')
   })
 })
 
 describe('the screen shown while the form is read', () => {
-  it('keeps the steps, the clock and the wait line, as small pills with the first one now', async () => {
+  it('says "Reading your form.", with three chips (the first one now), the file’s name, and a way to cancel', async () => {
     const { container } = show('en')
-    const input = container.querySelector('input[type=file]') as HTMLInputElement
-    fireEvent.change(input, { target: { files: [new File(['x'], 'my-form.pdf', { type: 'application/pdf' })] } })
-    await waitFor(() => expect(container.querySelector('.kdo-busy')).not.toBeNull())
+    give(container)
+    await waitFor(() => expect(container.querySelector('.kdo.is-reading')).not.toBeNull())
     const T = linesFor('en')
-    const busy = container.querySelector('.kdo-busy') as HTMLElement
+    const busy = container.querySelector('.kdo.is-reading') as HTMLElement
     expect(busy.getAttribute('role')).toBe('status')
-    expect(busy.textContent).toContain(T.demoOwnFormBusy)
-    expect(busy.textContent).toContain('my-form.pdf')
-    expect(busy.textContent).toContain(T.demoOwnFormSlow)
-    expect(busy.querySelectorAll('.kdo-steps li')).toHaveLength(4)
-    expect(busy.querySelector('.kdo-steps li.is-now')?.textContent).toContain('Opening your form')
-    expect(busy.querySelector('.kdo-clock')?.textContent).toBe('0:00')
-    // The page being read is a drawing only.
-    expect(busy.querySelector('.kdo-scan')?.getAttribute('aria-hidden')).toBe('true')
+    expect(busy.querySelector('.kdo-title')?.textContent).toBe(T.demoOwnFormBusy)
+    expect(T.demoOwnFormBusy).toBe('Reading your form.')
+    expect(busy.querySelector('.kdo-file-name')?.textContent).toBe('my-form.pdf')
+    expect([...busy.querySelectorAll('.kdo-steps li')].map((li) => li.textContent)).toEqual(['Reading the pages', 'Finding the boxes', 'Writing the questions'])
+    expect(busy.querySelector('.kdo-steps li.is-now')?.textContent).toBe('Reading the pages')
+    // The page being read is a drawing only, with the line that passes down it; nothing is lit yet.
+    expect(busy.querySelector('.kdo-draw')?.getAttribute('aria-hidden')).toBe('true')
+    expect(busy.querySelector('.kdo-sheet .kdo-scan-line')).not.toBeNull()
+    expect(busy.querySelectorAll('.kdo-draw-grid .is-found')).toHaveLength(0)
+    // Not in the design: a spinner, a clock, or a line about how long it takes.
+    expect(busy.querySelector('.kdo-spinner, .kdo-clock, .kdo-note')).toBeNull()
+    // Cancel goes back to the first screen.
+    expect(busy.querySelector('.kdo-backlink')?.textContent).toBe(T.demoOwnFormCancel)
+    fireEvent.click(busy.querySelector('.kdo-backlink') as HTMLButtonElement)
+    expect(container.querySelector('.kdo.is-reading')).toBeNull()
+    expect(container.querySelector('.kdo-zone')).not.toBeNull()
+  })
+})
+
+describe('"Your form is ready"', () => {
+  it('waits for Start filling before it goes on, with every box lit and her cursor on the first', async () => {
+    reader.held = false
+    const onRead = vi.fn()
+    const { container } = show('en', onRead)
+    give(container)
+    await waitFor(() => expect(container.querySelector('.kdo.is-ready')).not.toBeNull())
+    const T = linesFor('en')
+    const ready = container.querySelector('.kdo.is-ready') as HTMLElement
+    expect(ready.querySelector('.kdo-title')?.textContent).toBe('Your form is ready.')
+    expect(ready.querySelector('.kdo-lead')?.textContent).toBe(T.demoOwnFormReadyLead({ pages: 2 }))
+    expect(ready.querySelector('.kdo-lead')?.textContent).toContain('both pages')
+    expect(ready.querySelector('.kdo-file-pages')?.textContent).toBe('Page 1 of 2')
+    expect(ready.querySelectorAll('.kdo-draw-grid .is-found')).toHaveLength(8)
+    expect(ready.querySelector('.kdo-draw-grid .kdo-tag')?.textContent).toBe('Assisa pilot')
+    expect(ready.querySelector('.kdo-scan-line')).toBeNull()
+    // Nothing goes on by itself.
+    expect(onRead).not.toHaveBeenCalled()
+    fireEvent.click(ready.querySelector('.kdo-open') as HTMLButtonElement)
+    expect(onRead).toHaveBeenCalledTimes(1)
+  })
+
+  it('"Choose another file" goes back to the first screen without starting', async () => {
+    reader.held = false
+    const onRead = vi.fn()
+    const { container } = show('en', onRead)
+    give(container)
+    await waitFor(() => expect(container.querySelector('.kdo.is-ready')).not.toBeNull())
+    expect(container.querySelector('.kdo-other')?.textContent).toBe('Choose another file')
+    fireEvent.click(container.querySelector('.kdo-other') as HTMLButtonElement)
+    expect(container.querySelector('.kdo.is-ready')).toBeNull()
+    expect(container.querySelector('.kdo-zone')).not.toBeNull()
+    expect(onRead).not.toHaveBeenCalled()
+  })
+
+  it('names the pages as they are: one page, two, or more', () => {
+    const T = linesFor('en')
+    expect(T.demoOwnFormReadyLead({ pages: 1 })).toContain('on your form.')
+    expect(T.demoOwnFormReadyLead({ pages: 2 })).toContain('on both pages.')
+    expect(T.demoOwnFormReadyLead({ pages: 3 })).toContain('on all 3 pages.')
   })
 })

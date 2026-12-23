@@ -3,6 +3,10 @@
 // "acid-lime is the ONLY primary-action colour" (design-system/tokens.css). Teal is reserved for
 // "pending / informational", and the kiosk's decorative teal is not the system's signal-teal at all.
 // This keeps the box on the tokens, so a later pass can't quietly wander off them again.
+//
+// Since the /try redesign (Dec 2026) the step sits on the dark page with a white sheet, as the
+// owner's design boards (Upload 1, 2 and 3): a done step is a quiet chip with a lime tick, and the
+// neutrals are the system's own greys.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
@@ -37,9 +41,11 @@ describe('the upload box follows the design system', () => {
     expect(block).not.toMatch(/#2bb5a3|#17806f|#e3f5f2|#02b8cc/i)
   })
 
-  it('says "done" in the system’s verified green, not a made-up one', () => {
-    const done = block.slice(block.indexOf('.kdo-steps li.is-done {'))
-    expect(done).toContain('var(--color-pulse-green)')
+  it('says "done" as the design does: a quiet chip with a lime tick, from the tokens', () => {
+    const done = block.slice(block.indexOf('.kdo-steps li.is-done {'), block.indexOf('/* The two buttons'))
+    expect(done).toContain('background: var(--color-graphite)')
+    expect(done).toContain('color: var(--cust-primary)')
+    expect(done).not.toMatch(/#[0-9a-f]{3,6}\b/i)
   })
 
   it('uses the system focus ring on light, never lime alone', () => {
@@ -51,7 +57,7 @@ describe('the upload box follows the design system', () => {
     expect(block).toContain('var(--ink-red)')
   })
 
-  it('takes its neutrals from the customer tokens', () => {
-    for (const token of ['--cust-border', '--cust-text', '--cust-text-secondary', '--cust-surface']) expect(block).toContain(`var(${token})`)
+  it('takes its neutrals from the tokens: the customer text colours, and the system’s greys', () => {
+    for (const token of ['--cust-text', '--cust-text-secondary', '--color-ash', '--color-fog', '--color-smoke', '--color-graphite']) expect(block).toContain(`var(${token})`)
   })
 })

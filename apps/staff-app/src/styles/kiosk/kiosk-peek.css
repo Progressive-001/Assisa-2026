@@ -33,9 +33,18 @@
 .kb.is-peek .kb-view {
   background: var(--color-void);
 }
+/* The upload step fills the screen under the bar: 36px above it, and its sheet runs to the foot. */
+.kb.is-peek .kb-stream:has(.kb-col.is-own) {
+  mask-image: none;
+}
 .kb.is-peek .kb-col.is-own {
   justify-content: flex-start;
-  max-width: 900px;
+  gap: 0;
+  max-width: none;
+  min-height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 36px 32px 0;
 }
 .kb.is-peek .kb-col.is-own::before {
   content: none;
@@ -45,13 +54,15 @@
 .kb.is-peek .kb-bar {
   position: relative;
   box-sizing: border-box;
-  /* As tall as the language switch needs, with 18px above and below it. */
-  min-height: 91px;
   gap: 16px;
   padding: 18px 40px;
   background: var(--color-void);
   border-bottom: 1px solid var(--color-graphite);
   box-shadow: none;
+}
+/* The welcome's bar is as tall as its language switch needs, with 18px above and below it. */
+.kb.is-peek .kb-bar:has(.kp-langslot) {
+  min-height: 91px;
 }
 /* The logo: a lime square with a dark A. */
 .kb.is-peek .kb-brand .kiosk-mark {
@@ -601,19 +612,15 @@
 }
 
 /* ── The upload step, on the dark ─────────────────────────────── */
-.kb.is-peek .kdo-spinner {
-  border-top-color: var(--color-acid-lime);
-}
+/* A problem, said in the red that reads on the dark page. */
 .kb.is-peek .kdo-error {
   color: var(--color-coral-red);
-}
-.kb.is-peek .kdo-sheet {
-  box-shadow: 0 -24px 80px -28px rgba(228, 242, 34, 0.22);
 }
 
 /* ── A tablet or a phone: no room for five languages in the middle of the bar ── */
 @media (max-width: 1000px) {
-  .kb.is-peek .kb-bar {
+  .kb.is-peek .kb-bar,
+  .kb.is-peek .kb-bar:has(.kp-langslot) {
     min-height: 0;
     gap: 8px;
     padding: 12px 40px;
@@ -697,6 +704,9 @@
 @media (max-width: 760px) {
   .kb.is-peek .kb-bar {
     padding: 12px 20px;
+  }
+  .kb.is-peek .kb-col.is-own {
+    padding: 16px 20px 0;
   }
   .kb.is-peek .kb-brand .kiosk-bank small {
     display: none;
