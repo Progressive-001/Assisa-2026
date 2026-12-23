@@ -14,6 +14,12 @@
 @import "@fontsource/ibm-plex-sans-condensed/700.css";
 @source "./";
 
+/* Tailwind's theme writes its own --font-sans on the whole page, over the design system's. The host
+   (the kiosk and /try) uses Inter, so the design system's list is named again here. */
+@theme {
+  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
 #assisa-form-first,
 #assisa-form-first[data-theme="light"] {
   /* Customer (light, accessible) — Assisa Design System v0.1 Hybrid Linear */
