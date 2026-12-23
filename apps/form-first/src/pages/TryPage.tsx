@@ -1066,6 +1066,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       onFieldTap={handleFieldTap}
       fit={designFit}
       frame={phoneFrame}
+      lightFrom={headBottom + (tabletFit && fit && !fit.phone && form.pageCount > 1 ? 86 : 0)}
       moveSeconds={fit?.phone ? phone.ease : undefined}
       gestures={fit?.phone ? phone.gestures : undefined}
     />

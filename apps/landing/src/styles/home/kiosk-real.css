@@ -17061,6 +17061,61 @@
 }
 
 /* ── The bank's form, waiting at the bottom edge ──────────────── */
+/* What holds the form and the light behind it. Its top edge is the form's top edge. */
+.sk-scope .kp-stand {
+  position: relative;
+  flex: none;
+  width: 100%;
+}
+/* The lime light behind the form. It is alive: two soft lights cross slowly behind the top edge,
+   one wide and one narrow, at different paces, so the glow drifts and breathes and never repeats
+   in a way the eye can follow. Only their place and strength change, so it costs the device little. */
+.sk-scope .kp-light {
+  position: absolute;
+  top: -120px;
+  left: 50%;
+  width: min(700px, 84%);
+  height: 240px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.sk-scope .kd-peek.is-rising .kp-light {
+  opacity: 0;
+}
+.sk-scope .kp-light i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(228, 242, 34, 0.3), rgba(228, 242, 34, 0.1) 55%, rgba(228, 242, 34, 0) 100%);
+  will-change: transform, opacity;
+  animation: kpLightDrift 9s ease-in-out infinite alternate;
+}
+.sk-scope .kp-light i + i {
+  right: 20%;
+  left: 20%;
+  animation: kpLightBreathe 6.5s ease-in-out infinite alternate;
+}
+@keyframes kpLightDrift {
+  from {
+    opacity: 0.55;
+    transform: translateX(-24%) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(24%) scale(1.1);
+  }
+}
+@keyframes kpLightBreathe {
+  from {
+    opacity: 0.35;
+    transform: translateX(30%) scale(0.8);
+  }
+  to {
+    opacity: 0.9;
+    transform: translateX(-30%) scale(1.15);
+  }
+}
 .sk-scope .kp-shelf {
   --kp-show: max(290px, 32vh);
   --kp-glow: 140px;
@@ -17532,6 +17587,10 @@
     transition: none;
   }
   .sk-scope .kp-paper {
+    animation: none;
+  }
+  /* The light stays, and stays still. */
+  .sk-scope .kp-light i {
     animation: none;
   }
   .sk-scope .kp-greet,

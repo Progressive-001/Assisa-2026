@@ -302,6 +302,30 @@ describe('a money problem: the second question is asked on the same screen', () 
   })
 })
 
+describe('the lime light behind the waiting form', () => {
+  const css = readFileSync(join(__dirname, '../../src/styles/kiosk/kiosk-peek.css'), 'utf8')
+  const screen = readFileSync(join(__dirname, '../../src/ui/screens/kiosk/PeekWelcome.tsx'), 'utf8')
+  const formCss = readFileSync(join(__dirname, '../../../form-first/src/index.css'), 'utf8')
+
+  it('is two soft lights that cross at different paces, so it is never still', () => {
+    expect(screen).toContain('className="kp-light"')
+    expect(css).toContain('animation: kpLightDrift 9s ease-in-out infinite alternate;')
+    expect(css).toContain('animation: kpLightBreathe 6.5s ease-in-out infinite alternate;')
+  })
+
+  it('moves the same way behind the page on the form screen', () => {
+    const steps = (text: string, name: string) => /{([\s\S]*?)\n}/.exec(text.slice(text.indexOf(`@keyframes ${name} {`)))?.[1].replace(/\s+/g, ' ').trim()
+    expect(steps(formCss, 'assisa-light-drift')).toBe(steps(css, 'kpLightDrift'))
+    expect(steps(formCss, 'assisa-light-breathe')).toBe(steps(css, 'kpLightBreathe'))
+    expect(steps(css, 'kpLightDrift')).toContain('translateX(24%)')
+  })
+
+  it('stays, and stays still, for a visitor who asked for less motion', () => {
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) {[\s\S]*\.kp-light i {\s*animation: none;/)
+    expect(formCss).toMatch(/prefers-reduced-motion: reduce\) {\s*\.assisa-form-light i {\s*animation: none;/)
+  })
+})
+
 describe('the hand-over to the next screen', () => {
   const css = readFileSync(join(__dirname, '../../src/styles/kiosk/kiosk-peek.css'), 'utf8')
   const code = readFileSync(join(__dirname, '../../src/lib/riseBridge.ts'), 'utf8')

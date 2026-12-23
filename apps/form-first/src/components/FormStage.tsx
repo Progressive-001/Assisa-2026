@@ -39,6 +39,9 @@ interface FormStageProps {
   /** A phone: the part of the screen that shows the page (the page itself when whole, the whole width when zoomed). What is
    *  outside it is not drawn, and the soft glow sits behind it. */
   frame?: { x: number; y: number; w: number; h: number } | null;
+  /** The /try layout: how far down the screen her line and the page buttons reach. The lime light behind the page
+   *  starts under them and comes in softly, so what sits above the page never cuts it off in a straight line. */
+  lightFrom?: number;
   /** How long a move of the page takes, in seconds: the zoom buttons are quick (0.2), a page following her is slower (0.8). */
   moveSeconds?: number;
   /** A phone's fingers on the page: pinch to zoom, drag to move. */
@@ -164,6 +167,7 @@ export function FormStage({
   onFieldTap,
   fit = false,
   frame = null,
+  lightFrom = 0,
   moveSeconds = 0.8,
   gestures,
 }: FormStageProps) {
@@ -440,6 +444,12 @@ export function FormStage({
 
   // Animated pan/zoom camera mode using `motion` (never transitions in reduced motion),
   // with direct mouse-wheel, trackpad, and touch-drag scrolling enabled at all times.
+  // Where the page's top edge is on the screen: the light sits behind it.
+  const light = frame
+    ? { x: frame.x, y: frame.y, w: frame.w, h: frame.h }
+    : { x: camera.translateX, y: camera.translateY, w: layout.worldWidth * camera.scale, h: layout.worldHeight * camera.scale };
+  const lightFade = `linear-gradient(to bottom, transparent ${Math.round(lightFrom)}px, #000 ${Math.round(lightFrom) + 56}px)`;
+
   return (
     <div
       data-testid="form-stage"
@@ -473,6 +483,42 @@ export function FormStage({
     >
       {fit ? (
         <>
+        {/* The lime light behind the page: the same two slow lights as on the welcome (index.css). */}
+        {/* It comes in softly under her line and the page buttons, however little room there is above the
+            page: the light is never cut off in a straight line. */}
+        <div
+          aria-hidden="true"
+          data-testid="form-light"
+          className="assisa-form-light"
+          style={{
+            maskImage: lightFade,
+            WebkitMaskImage: lightFade,
+          }}
+        >
+          {/* The page's own still glow. It is drawn here and not on the page, so it fades in under her line with
+              the rest of the light. */}
+          <span
+            style={{
+              position: 'absolute',
+              left: light.x,
+              top: light.y,
+              width: light.w,
+              height: light.h,
+              borderRadius: frame ? '6px 6px 0 0' : '10px 10px 0 0',
+              boxShadow: '0 -24px 80px -20px rgba(228, 242, 34, 0.22)',
+            }}
+          />
+          <div
+            style={{
+              left: light.x + (light.w - Math.min(700, light.w * 0.84)) / 2,
+              top: light.y - 120,
+              width: Math.min(700, light.w * 0.84),
+            }}
+          >
+            <i />
+            <i />
+          </div>
+        </div>
         {frame && (
           <div
             aria-hidden="true"
@@ -485,7 +531,6 @@ export function FormStage({
               height: frame.h,
               borderRadius: '6px 6px 0 0',
               background: '#23252a',
-              boxShadow: '0 -24px 80px -20px rgba(228, 242, 34, 0.22)',
               transition: reducedMotion ? 'none' : 'left 0.2s ease, top 0.2s ease, width 0.2s ease, height 0.2s ease',
             }}
           />
@@ -511,7 +556,6 @@ export function FormStage({
               height: layout.worldHeight,
               transformOrigin: '0 0',
               borderRadius: frame ? 0 : '10px 10px 0 0',
-              boxShadow: frame ? undefined : '0 -24px 80px -20px rgba(228, 242, 34, 0.22)',
               overflow: 'hidden',
             }}
             // A page that comes in rises from below; the one that goes out slides up and away (the design's .up and .leave).

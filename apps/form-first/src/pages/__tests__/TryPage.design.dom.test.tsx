@@ -184,6 +184,34 @@ describe('the page and the strip of pages (topBar)', () => {
     expect(within(strip).getByText('Now')).toBeTruthy();
   });
 
+  it('a lime light moves behind the page, and comes in softly under her line: never cut in a straight line', async () => {
+    screenSize(1712, 1000);
+    bank();
+    await wait(100);
+    const light = screen.getByTestId('form-light');
+    expect(light.getAttribute('aria-hidden')).toBe('true');
+    // Two lights that cross, and the page's own still glow with them (it is not on the page itself).
+    expect(light.querySelectorAll('i')).toHaveLength(2);
+    expect(light.querySelector('span')?.style.boxShadow).toContain('rgba(228, 242, 34');
+    expect(screen.getAllByTestId('form-sheet')[0].style.boxShadow).toBe('');
+    // It starts where her line ends (this test browser measures that as 0) and is whole 56px lower.
+    expect(light.style.maskImage).toBe('linear-gradient(to bottom, transparent 0px, #000 56px)');
+  });
+
+  it('on a tablet the light starts under the strip of pages', async () => {
+    screenSize(820, 1180);
+    bank();
+    await wait(100);
+    // 86px lower than her line: the height of the strip.
+    expect(screen.getByTestId('form-light').style.maskImage).toBe('linear-gradient(to bottom, transparent 86px, #000 142px)');
+  });
+
+  it('without topBar there is no light', async () => {
+    render(<TryPage silent localOnly />);
+    await wait(100);
+    expect(screen.queryByTestId('form-light')).toBeNull();
+  });
+
   it('on a tablet the strip lies above the page', async () => {
     screenSize(820, 1180);
     bank();

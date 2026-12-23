@@ -193,7 +193,13 @@ export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demo
   // The bank’s form, waiting at the bottom edge: a drawing, not a form to fill. It stays where it is
   // while the question above it changes, and rises when the visitor has chosen (riseBridge.ts).
   const shelf = (
-      <div className="kp-shelf" aria-hidden="true">
+      <div className="kp-stand" aria-hidden="true">
+        {/* The lime light behind the form: two soft lights that cross slowly, so it is never still. */}
+        <div className="kp-light">
+          <i />
+          <i />
+        </div>
+      <div className="kp-shelf">
       <div ref={paper} className="kp-paper">
         <div className="kp-sheet">
           <div className="kp-head">
@@ -248,6 +254,7 @@ export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demo
             ))}
           </div>
         </div>
+      </div>
       </div>
       </div>
   )
