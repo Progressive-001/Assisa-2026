@@ -59,8 +59,13 @@ export function cursorTagSpot(input: {
   /** Her cursor is the typing cursor (it has its own rectangle). The arrow when left out. */
   shape?: CursorShape;
   viewport: { width: number; height: number };
+  /** The cursor is drawn this many times larger (a phone's small page): the spot is in the cursor's own units, so it grows with it. */
+  scale?: number;
 }): TagSpot {
-  const { tip, tick, viewport, shape = 'arrow' } = input;
+  const { tick, shape = 'arrow' } = input;
+  const scale = input.scale && input.scale > 0 ? input.scale : 1;
+  const tip = { x: input.tip.x / scale, y: input.tip.y / scale };
+  const viewport = { width: input.viewport.width / scale, height: input.viewport.height / scale };
   const arrow = shape === 'beam' ? beamRect() : arrowRect(tick);
   const x = Math.max(EDGE, Math.min(tip.x + arrow.x + TAG_INSET, viewport.width - EDGE - TAG_W));
   const left = x - tip.x;

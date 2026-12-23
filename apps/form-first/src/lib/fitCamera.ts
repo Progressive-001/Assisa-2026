@@ -4,6 +4,7 @@
 import { resolveFieldGeometry } from '../data/bankForm';
 import type { FormDefinition, FormField } from '../types/form';
 import { clamp, type CameraTarget, type PageLayout } from './camera';
+import { PHONE_MAX_WIDTH, PHONE_TOP_GAP, phoneSpace, wholeView, type PhoneSpace } from './phoneZoom';
 
 /** The page is at most this wide (the design's paper). */
 export const FIT_MAX_WIDTH = 820;
@@ -28,11 +29,25 @@ export interface FitSpec {
   /** The visible band the box she is on is kept inside. */
   windowTop: number;
   windowBottom: number;
+  /** A phone (at most 760 wide): the whole page small, zoomed and moved by the customer (lib/phoneZoom.ts). Its space. */
+  phone?: PhoneSpace;
+}
+
+/** A page's own size in pixels. */
+export function pageSize(form: FormDefinition, page: number): { w: number; h: number } {
+  const pageCount = Math.max(1, form.pageCount);
+  const index = clamp(Math.round(page) || 0, 0, pageCount - 1);
+  const dims = form.pdfData?.pageDimensions[index];
+  return { w: dims?.width ?? form.pageWidth, h: dims?.height ?? form.pageHeight };
 }
 
 /** What the screen draws and where, for a screen of this size and a bar and line of this height. */
-export function fitSpecFor(options: { viewportWidth: number; viewportHeight: number; headBottom: number; page: number }): FitSpec {
+export function fitSpecFor(options: { viewportWidth: number; viewportHeight: number; headBottom: number; page: number; pageSize?: { w: number; h: number } }): FitSpec {
   const { viewportWidth, viewportHeight, headBottom, page } = options;
+  if (viewportWidth <= PHONE_MAX_WIDTH && options.pageSize) {
+    const phone = phoneSpace({ viewportWidth, viewportHeight, headBottom, pageW: options.pageSize.w, pageH: options.pageSize.h });
+    return { page, width: phone.pageW * phone.fitScale, restTop: headBottom + PHONE_TOP_GAP, windowTop: phone.top, windowBottom: phone.barTop, phone };
+  }
   const tablet = viewportWidth <= FIT_TABLET_MAX;
   const side = tablet ? 40 : 32;
   const width = Math.min(FIT_MAX_WIDTH, Math.max(280, viewportWidth - side * 2));
@@ -49,10 +64,7 @@ export function fitSpecFor(options: { viewportWidth: number; viewportHeight: num
 /** One page alone, its width fitted: the page keeps offset (0, 0), as the read-back's layout does. */
 export function fitLayout(form: FormDefinition, width: number, page: number): PageLayout {
   const pageCount = Math.max(1, form.pageCount);
-  const index = clamp(Math.round(page) || 0, 0, pageCount - 1);
-  const dims = form.pdfData?.pageDimensions[index];
-  const pageW = dims?.width ?? form.pageWidth;
-  const pageH = dims?.height ?? form.pageHeight;
+  const { w: pageW, h: pageH } = pageSize(form, page);
   const scale = width / pageW;
   return {
     isDesktop: true,
@@ -67,6 +79,11 @@ export function fitLayout(form: FormDefinition, width: number, page: number): Pa
 /** The page centred, and moved up only as far as the box she is on needs, with room to spare. */
 export function fitCameraTarget(options: { layout: PageLayout; viewportWidth: number; fit: FitSpec; activeField: FormField | null }): CameraTarget {
   const { layout, viewportWidth, fit, activeField } = options;
+  // A phone shows the whole page, and what the customer does with it moves it (lib/phoneZoom.ts): the box she is on never does.
+  if (fit.phone) {
+    const whole = wholeView(fit.phone);
+    return { scale: whole.scale, translateX: whole.tx, translateY: whole.ty, scrollable: false };
+  }
   const scale = layout.minScale;
   const translateX = (viewportWidth - layout.worldWidth * scale) / 2;
   let translateY = fit.restTop;

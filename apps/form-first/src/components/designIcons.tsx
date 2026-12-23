@@ -124,3 +124,12 @@ export const ShieldGlyph = ({ color }: { color: string }) => (
     <path d="M9 12l2 2 4-4" />
   </Glyph>
 );
+
+/** A hand: the small note under a phone's whole page ("Pinch to zoom. Drag to move."). */
+export const HandGlyph = () => (
+  <Glyph size={16} color="#e4f222">
+    <path d="M9 11V5a1.5 1.5 0 0 1 3 0v5" />
+    <path d="M12 10V8a1.5 1.5 0 0 1 3 0v3" />
+    <path d="M15 11v-1a1.5 1.5 0 0 1 3 0v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-2-4a1.4 1.4 0 0 1 2.4-1.4L9 15" />
+  </Glyph>
+);

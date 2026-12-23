@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef } from 'react';
+import { lazy, Suspense, useRef, type DOMAttributes } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { STAGE_BOTTOM_CLEAR, type CameraTarget, type PageLayout } from '../lib/camera';
 import { AREA_INK, TEXT_INK, fitInk, realFontMeasure } from '../lib/ink';
@@ -36,6 +36,13 @@ interface FormStageProps {
   /** The /try layout: one page on a rounded sheet with a soft lime glow behind its top. When the page changes the old one
    *  slides up and away and the next slides up in its place (not in reduced motion). */
   fit?: boolean;
+  /** A phone: the part of the screen that shows the page (the page itself when whole, the whole width when zoomed). What is
+   *  outside it is not drawn, and the soft glow sits behind it. */
+  frame?: { x: number; y: number; w: number; h: number } | null;
+  /** How long a move of the page takes, in seconds: the zoom buttons are quick (0.2), a page following her is slower (0.8). */
+  moveSeconds?: number;
+  /** A phone's fingers on the page: pinch to zoom, drag to move. */
+  gestures?: Pick<DOMAttributes<HTMLDivElement>, 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onWheel' | 'onClickCapture'>;
 }
 
 function renderCellCharacters(
@@ -156,6 +163,9 @@ export function FormStage({
   onManualScroll,
   onFieldTap,
   fit = false,
+  frame = null,
+  moveSeconds = 0.8,
+  gestures,
 }: FormStageProps) {
   const touchPointRef = useRef<{ x: number; y: number } | null>(null);
   const pages = Array.from({ length: form.pageCount }, (_, i) => i).filter((i) => onlyPage === null || i === onlyPage);
@@ -435,10 +445,12 @@ export function FormStage({
       data-testid="form-stage"
       data-stage-mode={fit ? 'fit' : 'camera'}
       className="fixed inset-0 touch-none overflow-hidden"
+      data-phone-frame={frame ? 'true' : undefined}
       onWheel={(e) => {
         if (!onManualScroll) return;
         onManualScroll(-e.deltaX, -e.deltaY);
       }}
+      {...gestures}
       onTouchStart={(e) => {
         if (e.touches.length === 1) {
           touchPointRef.current = {
@@ -460,6 +472,32 @@ export function FormStage({
       }}
     >
       {fit ? (
+        <>
+        {frame && (
+          <div
+            aria-hidden="true"
+            data-testid="phone-frame"
+            style={{
+              position: 'absolute',
+              left: frame.x,
+              top: frame.y,
+              width: frame.w,
+              height: frame.h,
+              borderRadius: '6px 6px 0 0',
+              background: '#23252a',
+              boxShadow: '0 -24px 80px -20px rgba(228, 242, 34, 0.22)',
+              transition: reducedMotion ? 'none' : 'left 0.2s ease, top 0.2s ease, width 0.2s ease, height 0.2s ease',
+            }}
+          />
+        )}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            clipPath: frame ? `inset(${frame.y}px calc(100% - ${frame.x + frame.w}px) calc(100% - ${frame.y + frame.h}px) ${frame.x}px round 6px 6px 0 0)` : undefined,
+            transition: frame && !reducedMotion ? 'clip-path 0.2s ease' : undefined,
+          }}
+        >
         <AnimatePresence initial={false}>
           <motion.div
             key={onlyPage ?? 0}
@@ -472,19 +510,21 @@ export function FormStage({
               width: layout.worldWidth,
               height: layout.worldHeight,
               transformOrigin: '0 0',
-              borderRadius: '10px 10px 0 0',
-              boxShadow: '0 -24px 80px -20px rgba(228, 242, 34, 0.22)',
+              borderRadius: frame ? 0 : '10px 10px 0 0',
+              boxShadow: frame ? undefined : '0 -24px 80px -20px rgba(228, 242, 34, 0.22)',
               overflow: 'hidden',
             }}
             // A page that comes in rises from below; the one that goes out slides up and away (the design's .up and .leave).
             initial={reducedMotion ? false : { x: camera.translateX, y: camera.translateY + 640, scale: camera.scale }}
             animate={{ x: camera.translateX, y: camera.translateY, scale: camera.scale }}
             exit={reducedMotion ? { opacity: 0, transition: { duration: 0 } } : { y: camera.translateY - 680, opacity: 0, transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] } }}
-            transition={reducedMotion || isManualScroll ? { duration: 0 } : { duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+            transition={reducedMotion || isManualScroll ? { duration: 0 } : { duration: moveSeconds, ease: [0.22, 1, 0.36, 1] }}
           >
             {stageContent}
           </motion.div>
         </AnimatePresence>
+        </div>
+        </>
       ) : (
         <motion.div
           style={{ transformOrigin: '0 0' }}

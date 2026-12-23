@@ -4,8 +4,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FormTopBar } from '../../src/ui/screens/kiosk/FormTopBar'
 
 afterEach(cleanup)
@@ -24,6 +24,21 @@ describe('the bar above the form screen', () => {
     expect(exit.textContent).toBe('Exit')
     // No language switch in it.
     expect(container.querySelector('.kb-langs, .kp-langslot, .kp-langpick')).toBeNull()
+  })
+
+  it('on a tablet or a phone keeps the language button in the bar (the one the welcome has), showing the form’s language and changing it', () => {
+    const onLanguageChange = vi.fn()
+    const { container } = render(createElement(FormTopBar, { demosLeft: 2, language: 'en', onLanguageChange }))
+    // Drawn for every width; the stylesheet shows it from 1000px down (the bar's wide layout has no room for it).
+    expect(container.querySelector('.kp-langslot.is-step .kp-langpick')).not.toBeNull()
+    const select = screen.getByRole('combobox', { name: 'Language' }) as HTMLSelectElement
+    expect(select.value).toBe('en')
+    fireEvent.change(select, { target: { value: 'pcm' } })
+    expect(onLanguageChange).toHaveBeenCalledWith('pcm')
+    // It sits before the demos pill and Exit, as the boards have it.
+    const bar = container.querySelector('.kb-bar') as HTMLElement
+    const order = [...bar.children].map((child) => child.className)
+    expect(order.findIndex((c) => String(c).includes('kp-langslot'))).toBeLessThan(order.findIndex((c) => String(c).includes('kd-pill')))
   })
 
   it('counts down as demos are spent', () => {

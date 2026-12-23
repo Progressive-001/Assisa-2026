@@ -13,6 +13,8 @@ interface AssisaCursorProps {
   immediate?: boolean;
   /** Where the tag sits (see `cursorTagSpot`): on the pointer's bottom edge. */
   tag?: TagSpot;
+  /** How much larger than its own size the cursor is drawn: more than 1 on a phone's small page, so it stays finger-sized. */
+  scale?: number;
 }
 
 /**
@@ -31,6 +33,7 @@ export function AssisaCursor({
   centerInSmallBox = false,
   immediate = false,
   tag,
+  scale = 1,
 }: AssisaCursorProps) {
   if (reducedMotion || !visible || !position || !tag) {
     return null;
@@ -50,8 +53,9 @@ export function AssisaCursor({
       aria-hidden="true"
       data-testid="assisa-cursor"
       className="pointer-events-none fixed left-0 top-0 z-40 select-none"
-      initial={{ x: position.x, y: position.y, opacity: 0, scale: 0.9 }}
-      animate={{ x: position.x, y: position.y, opacity: 1, scale: 1 }}
+      style={{ transformOrigin: '0 0' }}
+      initial={{ x: position.x, y: position.y, opacity: 0, scale: 0.9 * scale }}
+      animate={{ x: position.x, y: position.y, opacity: 1, scale }}
       transition={{
         x: { duration: moveSeconds, ease: [0.22, 1, 0.36, 1] },
         y: { duration: moveSeconds, ease: [0.65, 0, 0.35, 1] },
@@ -127,6 +131,10 @@ export function AssisaCursor({
           // The square corner is the one that touches the arrow.
           borderRadius: spot.placement === 'below' ? '3px 9px 9px 9px' : '9px 9px 9px 3px',
           boxShadow: '0 2px 6px rgba(8, 9, 10, 0.22)',
+          // A larger pointer (a phone's small page) keeps its label the size it always is: only the
+          // pointer has to be easy to find. It shrinks back about the corner that touches the pointer.
+          transform: scale === 1 ? undefined : `scale(${1 / scale})`,
+          transformOrigin: spot.placement === 'below' ? '0 0' : '0 100%',
         }}
       >
         Assisa pilot

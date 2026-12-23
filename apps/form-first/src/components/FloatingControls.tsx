@@ -40,6 +40,9 @@ interface FloatingControlsProps {
   topBar?: ReactNode;
   /** The /try layout: told how tall the host's bar and her line are together (the page starts under them). */
   onHeadHeight?: (height: number) => void;
+  /** A phone (760 wide or less, the /try layout): her line under the bank's bar is the board's PhoneFill, with no "Back to the start"
+   *  (Exit is in the bar), and the answer bar and the settings sheet take the PhoneMenu board's margins. */
+  phone?: boolean;
   phase: ChoreographyPhase;
   progressPercent: number;
   caption: string;
@@ -126,6 +129,7 @@ interface FloatingControlsProps {
 export function FloatingControls({
   topBar,
   onHeadHeight,
+  phone = false,
   phase,
   progressPercent,
   caption,
@@ -454,8 +458,12 @@ export function FloatingControls({
         // The host's bar, then her line under it: the lime "Assisa pilot", what she says, and the way back to the start.
         <header ref={headRef} className="pointer-events-auto fixed left-0 right-0 top-0 z-30" style={{ background: '#08090a', color: '#ffffff', fontFamily: DESIGN_FONT }}>
           {topBar}
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '10px 14px', padding: '14px 32px', textAlign: 'center' }}>
-            <div aria-live="polite" data-testid="assisa-caption" style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, maxWidth: 'calc(100% - 180px)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: phone ? '8px 14px' : '10px 14px', padding: phone ? '14px 20px 12px' : '14px 32px', textAlign: 'center' }}>
+            <div
+              aria-live="polite"
+              data-testid="assisa-caption"
+              style={phone ? { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, minWidth: 0, width: '100%' } : { display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, maxWidth: 'calc(100% - 180px)' }}
+            >
               <span
                 style={{ flex: 'none', fontSize: 12, lineHeight: '15px', padding: '3px 9px', borderRadius: 999, background: '#08090a', color: '#e4f222', border: '1px solid rgba(228, 242, 34, 0.5)' }}
               >
@@ -464,11 +472,12 @@ export function FloatingControls({
               {/* A short line is one line, as the board. A long one (her introduction) wraps to two, centred, so it can be read. */}
               <p
                 title={caption}
-                style={{ margin: 0, minWidth: 0, fontSize: 17, lineHeight: 1.25, fontWeight: 600, color: '#ffffff', textAlign: 'center', textWrap: 'balance', maxWidth: 900, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' }}
+                style={{ margin: 0, minWidth: 0, fontSize: phone ? 16 : 17, lineHeight: 1.25, fontWeight: 600, color: '#ffffff', textAlign: 'center', textWrap: 'balance', maxWidth: 900, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' }}
               >
                 {caption}
               </p>
             </div>
+            {!phone && (
             <a
               href="/try"
               data-testid="back-to-start"
@@ -480,6 +489,7 @@ export function FloatingControls({
             >
               Back to the start
             </a>
+            )}
           </div>
         </header>
       )}
@@ -568,11 +578,11 @@ export function FloatingControls({
       <footer
         className={
           designed
-            ? `pointer-events-none fixed bottom-0 left-0 right-0 ${detailsOpen ? 'z-[46]' : 'z-30'} px-6 pb-[22px]`
+            ? `pointer-events-none fixed bottom-0 left-0 right-0 ${detailsOpen ? 'z-[46]' : 'z-30'} ${phone ? 'px-4 pb-4' : 'px-6 pb-[22px]'}`
             : `floating-fade-bottom pointer-events-none fixed bottom-0 left-0 right-0 ${detailsOpen ? 'z-[46]' : 'z-30'} px-4 pb-5 pt-16 sm:px-6 sm:pb-6`
         }
       >
-        <div className={designed ? 'relative mx-auto flex max-w-[460px] flex-col items-center gap-3' : 'relative mx-auto flex max-w-[540px] flex-col items-center gap-2'}>
+        <div className={designed ? `relative mx-auto flex max-w-[460px] flex-col items-center ${phone ? 'gap-[10px]' : 'gap-3'}` : 'relative mx-auto flex max-w-[540px] flex-col items-center gap-2'}>
           {/* The settings sheet: rises from the answer bar, as wide as the bar, with the form dimmed behind it
               (the scrim, above). One row for each thing she can change; the privacy line is the last. */}
           {detailsOpen && designed && (
@@ -590,6 +600,7 @@ export function FloatingControls({
               }}
               onClose={() => setDetailsOpen(false)}
               privacyNote={privacyText}
+              wide={phone}
             />
           )}
           {detailsOpen && !designed && (
@@ -926,7 +937,7 @@ export function FloatingControls({
                 className={designed ? 'pointer-events-auto relative flex w-full items-center overflow-hidden' : 'form-input-pill pointer-events-auto relative flex h-[58px] w-full items-center gap-1.5 overflow-hidden rounded-full border pl-[6px] pr-[6px]'}
                 style={
                   designed
-                    ? { gap: 10, boxSizing: 'border-box', maxWidth: 460, padding: '6px 8px', borderRadius: 999, background: '#08090a', border: `1px solid ${barBorder}`, boxShadow: '0 12px 40px rgba(8, 9, 10, 0.45)', fontFamily: DESIGN_FONT, color: '#ffffff' }
+                    ? { gap: phone ? 6 : 10, boxSizing: 'border-box', maxWidth: 460, padding: '6px 8px', borderRadius: 999, background: '#08090a', border: `1px solid ${barBorder}`, boxShadow: '0 12px 40px rgba(8, 9, 10, 0.45)', fontFamily: DESIGN_FONT, color: '#ffffff' }
                     : { backgroundColor: 'var(--pill)' }
                 }
               >

@@ -49,9 +49,11 @@ export interface SettingsSheetProps {
   onClose: () => void;
   /** The one privacy line. */
   privacyNote: string;
+  /** A phone: the sheet is 4px wider each side than the answer bar (the PhoneMenu board: 12px from the screen's edges). */
+  wide?: boolean;
 }
 
-export function SettingsSheet({ language, theme, voiceOn, onToggleVoice, onToggleLanguage, onToggleTheme, onUpload, onUseBankForm, onClose, privacyNote }: SettingsSheetProps) {
+export function SettingsSheet({ language, theme, voiceOn, onToggleVoice, onToggleLanguage, onToggleTheme, onUpload, onUseBankForm, onClose, privacyNote, wide = false }: SettingsSheetProps) {
   return (
     <div
       role="dialog"
@@ -59,8 +61,8 @@ export function SettingsSheet({ language, theme, voiceOn, onToggleVoice, onToggl
       data-testid="settings-sheet"
       className="settings-sheet pointer-events-auto"
       style={{
-        width: '100%',
-        maxWidth: 460,
+        width: wide ? 'calc(100% + 8px)' : '100%',
+        maxWidth: wide ? 468 : 460,
         boxSizing: 'border-box',
         padding: 10,
         borderRadius: 22,

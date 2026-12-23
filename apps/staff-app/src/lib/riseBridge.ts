@@ -71,10 +71,10 @@ export function riseTo(sheet: HTMLElement, go: () => void): void {
   const at: Spot = { left: from.left, top: from.top, width: from.width }
   const speed: Spot = { left: 0, top: 0, width: 0 }
   // Until the next screen is there: where the form screen puts its page. 116px under the bar on a
-  // wide screen, 158px on a tablet or a phone (her line has a row of its own there). Aiming at the
-  // right place from the start means the sheet only ever goes up: it never passes its place and
-  // comes back down.
-  const under = matchMedia('(max-width: 1000px)').matches ? 158 : 116
+  // wide screen, 158px on a tablet and 151px on a phone (her line has a row of its own there, and a
+  // phone's page buttons sit above the page). Aiming at the right place from the start means the
+  // sheet only ever goes up: it never passes its place and comes back down.
+  const under = matchMedia('(max-width: 760px)').matches ? 151 : matchMedia('(max-width: 1000px)').matches ? 158 : 116
   let aim: Spot = { left: from.left, top: Math.min(from.top, bar() + under), width: from.width }
   const place = () => {
     copy.style.left = `${at.left}px`
@@ -170,7 +170,11 @@ export function riseTo(sheet: HTMLElement, go: () => void): void {
         const r = next.getBoundingClientRect()
         steady = found && Math.abs(found.top - r.top) < 0.5 && Math.abs(found.left - r.left) < 0.5 && Math.abs(found.width - r.width) < 0.5 ? steady + 1 : 0
         found = r
-        aim = { left: r.left, top: r.top, width: r.width }
+        // A page that is still being laid out can sit a little higher for a moment, until her line
+        // above it is drawn and pushes it down. So the sheet goes higher than it was aimed only once
+        // the page has stayed put: it never rises past its place and sinks back.
+        const settled = r.top >= aim.top - 0.5 || steady >= 12
+        aim = { left: r.left, top: settled ? r.top : aim.top, width: r.width }
       }
       // The next screen is drawn (its sheet is there) and it has a bar of its own again.
       if (held) {
@@ -198,7 +202,8 @@ export function riseTo(sheet: HTMLElement, go: () => void): void {
     if (!leaving && wentAt) {
       const waited = now - wentAt
       // The real sheet is there, it has stopped moving, and the copy is exactly over it.
-      if ((found && steady >= 6 && !moving && waited >= 250) || waited > GIVE_UP_MS) leave()
+      const over = !!found && Math.abs(found.top - at.top) < 1 && Math.abs(found.left - at.left) < 1
+      if ((over && steady >= 6 && !moving && waited >= 250) || waited > GIVE_UP_MS) leave()
     }
     frame = requestAnimationFrame(tick)
   }

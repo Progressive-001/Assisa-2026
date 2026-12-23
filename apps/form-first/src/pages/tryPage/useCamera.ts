@@ -4,9 +4,10 @@ import { clamp, computeCameraTarget, computePageLayout, computeReviewLayout, get
 import { getFieldById } from '../../lib/choreography';
 import { cursorShape, cursorTagSpot } from '../../lib/cursorTag';
 import { fitCameraTarget, fitLayout, type FitSpec } from '../../lib/fitCamera';
+import type { View } from '../../lib/phoneZoom';
 import type { ChoreographyState, FormDefinition, FormField } from '../../types/form';
 
-export function useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded, fit = null }: {
+export function useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded, fit = null, phoneView = null }: {
   form: FormDefinition;
   state: ChoreographyState;
   viewport: { width: number; height: number };
@@ -19,6 +20,8 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
   embedded: boolean;
   /** The /try layout: one page, fitted and centred, moved only up and down (lib/fitCamera.ts). */
   fit?: FitSpec | null;
+  /** A phone: the page as the customer has zoomed and moved it (lib/phoneZoom.ts). The whole page when left out. */
+  phoneView?: View | null;
 }) {
   const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
   const [isManualScroll, setIsManualScroll] = useState(false);
@@ -90,13 +93,14 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
   );
 
   const camera = useMemo(() => {
+    if (fit?.phone && phoneView) return { scale: phoneView.scale, translateX: phoneView.tx, translateY: phoneView.ty, scrollable: false };
     if (baseCamera.scrollable) return baseCamera;
     return {
       ...baseCamera,
       translateX: baseCamera.translateX + scrollOffset.x,
       translateY: baseCamera.translateY + scrollOffset.y,
     };
-  }, [baseCamera, scrollOffset]);
+  }, [baseCamera, scrollOffset, fit, phoneView]);
 
   const handleManualScroll = useCallback(
     (deltaX: number, deltaY: number) => {
@@ -128,6 +132,9 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
     [baseCamera, layout.worldWidth, layout.worldHeight, viewport.width, viewport.height]
   );
 
+  // On a phone's small page her cursor is drawn larger, so it stays the size of a finger: as large as the page is small.
+  const cursorScale = fit?.phone ? clamp(1 / camera.scale, 1, 2.2) : 1;
+
   // Screen-space cursor position: translate + tip * scale
   const cursorPosition = useMemo(() => {
     if (!activeField || camera.scrollable || isReadbackView) return null;
@@ -140,8 +147,8 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
   const cursorTag = useMemo(() => {
     if (!cursorPosition || !activeField) return undefined;
     const tick = activeField.type === 'tick';
-    return cursorTagSpot({ tip: cursorPosition, tick, shape: cursorShape({ writing: Boolean(state.writingFieldId), tick }), viewport });
-  }, [activeField, cursorPosition, viewport, state.writingFieldId]);
+    return cursorTagSpot({ tip: cursorPosition, tick, shape: cursorShape({ writing: Boolean(state.writingFieldId), tick }), viewport, scale: cursorScale });
+  }, [activeField, cursorPosition, viewport, state.writingFieldId, cursorScale]);
 
-  return { layout, activeField, camera, handleManualScroll, cursorPosition, cursorTag, isManualScroll };
+  return { layout, activeField, camera, handleManualScroll, cursorPosition, cursorTag, cursorScale, isManualScroll };
 }

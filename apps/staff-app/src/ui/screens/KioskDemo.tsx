@@ -286,7 +286,7 @@ export default function KioskDemo() {
             handsFree
             confirmedLine={ended && !ended.id ? closingFor(undefined, ended.language).line : undefined}
             onExit={returnToWelcome}
-            topBar={<FormTopBar demosLeft={demosLeft(spentDemos())} />}
+            topBar={({ language, onLanguageChange }) => <FormTopBar demosLeft={demosLeft(spentDemos())} language={language} onLanguageChange={onLanguageChange} />}
           />
         </Suspense>
         {/* A form that made no request ends here too: "Demo complete", and the feedback. */}
