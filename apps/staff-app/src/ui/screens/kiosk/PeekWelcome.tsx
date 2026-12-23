@@ -39,6 +39,33 @@ const LANGS_SOON = [
 export const SLIDE_MS = 700
 const slideMs = () => (reduceMotion() || import.meta.env.MODE === 'test' ? 0 : SLIDE_MS)
 
+/**
+ * A phone or a tablet's language button: the language on show with a small arrow, and the list
+ * opens on a tap. The welcome draws it in the bar, and so does every dark step after it.
+ */
+export function LangPick({ value, onChange, soon }: { value: Language; onChange: (l: Language) => void; soon: string }) {
+  return (
+    <span className="kp-langpick">
+      <span aria-hidden="true">{LANGS.find((l) => l.id === value)?.native}</span>
+      <select aria-label="Language" value={value} onChange={(e) => onChange(e.target.value as Language)}>
+        {LANGS.map((l) => (
+          <option key={l.id} value={l.id} lang={l.id}>
+            {l.native}
+          </option>
+        ))}
+        {LANGS_SOON.map((l) => (
+          <option key={l.id} value={l.id} lang={l.id} disabled>
+            {`${l.native}: ${soon}`}
+          </option>
+        ))}
+      </select>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 9l6 6 6-6" />
+      </svg>
+    </span>
+  )
+}
+
 /** The pill's sign: a form, a card, or an arrow up. */
 const PILL_ICON = {
   form: (
@@ -126,24 +153,7 @@ export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demo
           </button>
         ))}
       </div>
-      <span className="kp-langpick">
-        <span aria-hidden="true">{LANGS.find((l) => l.id === shown)?.native}</span>
-        <select aria-label="Language" value={shown} onChange={(e) => choose(e.target.value as Language)}>
-          {LANGS.map((l) => (
-            <option key={l.id} value={l.id} lang={l.id}>
-              {l.native}
-            </option>
-          ))}
-          {LANGS_SOON.map((l) => (
-            <option key={l.id} value={l.id} lang={l.id} disabled>
-              {`${l.native}: ${T.kioskSoon}`}
-            </option>
-          ))}
-        </select>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M6 9l6 6 6-6" />
-        </svg>
-      </span>
+      <LangPick value={shown} onChange={choose} soon={T.kioskSoon} />
     </>
   )
 

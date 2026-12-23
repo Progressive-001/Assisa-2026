@@ -61,7 +61,7 @@
   box-shadow: none;
 }
 /* The welcome's bar is as tall as its language switch needs, with 18px above and below it. */
-.kb.is-peek .kb-bar:has(.kp-langslot) {
+.kb.is-peek .kb-bar:has(.kp-langslot:not(.is-step)) {
   min-height: 91px;
 }
 /* The logo: a lime square with a dark A. */
@@ -161,6 +161,10 @@
   top: 50%;
   z-index: 2;
   transform: translate(-50%, -50%);
+}
+/* After the welcome: only a phone or a tablet keeps the language in the bar. */
+.kp-langslot.is-step {
+  display: none;
 }
 /* (Drawn here only where no bar holds it.) */
 .kp-langrow {
@@ -620,7 +624,7 @@
 /* ── A tablet or a phone: no room for five languages in the middle of the bar ── */
 @media (max-width: 1000px) {
   .kb.is-peek .kb-bar,
-  .kb.is-peek .kb-bar:has(.kp-langslot) {
+  .kb.is-peek .kb-bar:has(.kp-langslot:not(.is-step)) {
     min-height: 0;
     gap: 8px;
     padding: 12px 40px;
@@ -657,6 +661,9 @@
     position: static;
     order: 2;
     transform: none;
+  }
+  .kp-langslot.is-step {
+    display: block;
   }
   .kb.is-peek .kb-right {
     order: 3;
@@ -702,7 +709,8 @@
 
 /* ── A phone: the pills stacked, the form small (the whole width of it, tiny) ── */
 @media (max-width: 760px) {
-  .kb.is-peek .kb-bar {
+  .kb.is-peek .kb-bar,
+  .kb.is-peek .kb-bar:has(.kp-langslot:not(.is-step)) {
     padding: 12px 20px;
   }
   .kb.is-peek .kb-col.is-own {

@@ -58,7 +58,7 @@ import { initials, KIOSK_POINT_MS, reduceMotion, type Said, type Stage } from '.
 import { StaffChoice } from './kiosk/StaffChoice'
 import { usePaperFollow } from './kiosk/usePaperFollow'
 import { useSendState } from './kiosk/useSendState'
-import type { PeekChoice } from './kiosk/PeekWelcome'
+import { LangPick, type PeekChoice } from './kiosk/PeekWelcome'
 import { Welcome } from './kiosk/Welcome'
 
 // The screen's parts live in ./kiosk; these are re-exported so the imports elsewhere stay as they were.
@@ -893,6 +893,12 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
           {/* The demo's budget sits on its own, away from the bank's name: it is the one number a
               visitor needs to understand before they start, so it gets its own space and a word. */}
           {peek && stage === 'welcome' && <div className="kp-langslot" ref={setLangSlot} />}
+          {/* After the welcome a phone or a tablet keeps its language button in the bar (the design's boards). */}
+          {darkStep && stage !== 'welcome' && (
+            <div className="kp-langslot is-step">
+              <LangPick value={lang} onChange={changeLanguage} soon={T.kioskSoon} />
+            </div>
+          )}
           {demo && <DemoClock demosLeft={run.demosLeft} backAt={run.backAt} plain={peek} />}
           <span className="kb-right">
             {stage === 'welcome' && <Now />}
