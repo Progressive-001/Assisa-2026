@@ -17067,6 +17067,24 @@
   flex: none;
   width: 100%;
 }
+/* The form's own still glow. It is drawn on the stand and not on the form, because the form sits in
+   a box that clips it: the glow would be cut off in a straight line at the form's sides. */
+.sk-scope .kp-stand::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: min(820px, 100%);
+  border-radius: 10px 10px 0 0;
+  box-shadow: 0 -24px 80px -20px rgba(228, 242, 34, 0.22);
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.sk-scope .kd-peek.is-rising .kp-stand::before {
+  opacity: 0;
+}
 /* The lime light behind the form. It is alive: two soft lights cross slowly behind the top edge,
    one wide and one narrow, at different paces, so the glow drifts and breathes and never repeats
    in a way the eye can follow. Only their place and strength change, so it costs the device little. */
@@ -17149,7 +17167,6 @@
   border-radius: 10px 10px 0 0;
   background: var(--color-paper);
   color: var(--color-void);
-  box-shadow: 0 -24px 80px -20px rgba(228, 242, 34, 0.22);
   text-align: left;
   transform-origin: 0 0;
   transform: scale(var(--kp-scale));
@@ -17182,6 +17199,8 @@
   transform: none;
   pointer-events: none;
   animation: none;
+  /* The glow goes up with it. */
+  box-shadow: 0 -24px 80px -20px rgba(228, 242, 34, 0.22);
 }
 /* It keeps what is drawn on it all the way up, so the visitor is never left looking at a blank
    sheet while the next screen is built. Then the real sheet shows through, in the same place. */
@@ -17565,6 +17584,10 @@
     border-radius: 6px 6px 0 0;
     background: var(--color-graphite);
     box-shadow: 0 -24px 80px -20px rgba(228, 242, 34, 0.22);
+  }
+  /* (On a phone the glow is on the small frame itself, just above.) */
+  .sk-scope .kp-stand::before {
+    display: none;
   }
   .sk-scope .kp-paper {
     --kp-scale: 0.4711;
