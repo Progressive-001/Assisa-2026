@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { linesFor, type Language } from '../../features/language/lines'
 import { ACCEPT, prepare, warmUp, closeReader } from '../../features/forms/prepare'
 import { loadOwner, useOwner } from '../../features/guest/owner'
@@ -13,6 +13,7 @@ import { OwnFormError, placeOwnForm, readOwnForm, type OwnForm } from '../../fea
 //
 // Three steps, each with the same heading above a white sheet that runs to the foot of the screen:
 // put the form on the page, watch it being read, then "Your form is ready" with one button to start.
+// Several photos get one more step before the reading: each page as a numbered tile, to put in order.
 //
 // What it will not do: add the document to the institution's forms (it never touches that list), or
 // show it to anyone else. Each form belongs to one visitor (server/guestForms.ts), is read once a
@@ -22,6 +23,12 @@ import { OwnFormError, placeOwnForm, readOwnForm, type OwnForm } from '../../fea
 /** What she is doing while the form is read, in the order it happens. */
 const STEPS = ['Reading the pages', 'Finding the boxes', 'Writing the questions']
 const MAX_BYTES = 4 * 1024 * 1024
+/** As many photos as the reader takes (features/forms/prepare.ts): one for each page. */
+const MAX_PHOTOS = 6
+/** A page with no picture to show: grey lines, as wide as these (in hundredths). */
+const BARS = [60, 100, 100, 45, 100, 100, 70, 100]
+const fileKey = (f: File) => `${f.name}:${f.size}:${f.lastModified}`
+const sizeOf = (bytes: number) => (bytes >= 104858 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
 /** The drawn page's eight boxes: how wide each printed label is. */
 const LABELS = [70, 86, 132, 104, 118, 54, 96, 140]
 
@@ -38,6 +45,14 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
   const [busy, setBusy] = useState<{ name: string; step: number; pages: number } | null>(null)
   /** The form is read: held here until the visitor taps "Start filling". */
   const [ready, setReady] = useState<{ name: string; own: OwnForm; pages: Pages; count: number } | null>(null)
+  /** Several photos, held here while the visitor puts the pages in the order she should read them. */
+  const [order, setOrder] = useState<File[] | null>(null)
+  const more = useRef<HTMLInputElement>(null)
+  /** The page being dragged to a new place. */
+  const [held, setHeld] = useState<number | null>(null)
+  // A small picture of each photo. (A browser that can't make one shows grey lines.)
+  const thumbs = useMemo(() => (order && typeof URL.createObjectURL === 'function' ? order.map((f) => URL.createObjectURL(f)) : []), [order])
+  useEffect(() => () => thumbs.forEach((u) => URL.revokeObjectURL(u)), [thumbs])
   // Each reading has a number: one that was cancelled, or replaced, is not acted on when it comes back.
   const run = useRef(0)
   const [spent, setSpent] = useState(false)
@@ -61,6 +76,7 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
 
   const upload = async (chosen: File[]) => {
     if (busy || !chosen.length) return
+    setOrder(null)
     setError(null)
     const tooBig = chosen.find((f) => f.size > MAX_BYTES)
     if (tooBig) return setError(T.demoOwnFormTooBig)
@@ -99,9 +115,20 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
     }
   }
 
+  /** What was chosen: several photos are put in order first, anything else is read straight away. */
+  const take = (chosen: File[]) => {
+    if (busy || !chosen.length) return
+    if (chosen.length > 1 && chosen.every((f) => f.type.startsWith('image/'))) {
+      setError(null)
+      return setOrder(chosen.slice(0, MAX_PHOTOS))
+    }
+    void upload(chosen)
+  }
+
   /** Back to the first step: what was being read, or was read, is let go. */
   const again = () => {
     run.current += 1
+    setOrder(null)
     setBusy(null)
     setReady(null)
     setError(null)
@@ -110,7 +137,7 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
   const dropped = (e: DragEvent) => {
     e.preventDefault()
     setOver(false)
-    if (!busy && !ready) void upload([...e.dataTransfer.files])
+    if (!busy && !ready && !order) take([...e.dataTransfer.files])
   }
 
   const back = (label: string, go: () => void) => (
@@ -192,6 +219,108 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
           )}
         </div>
         {page(busy.name, busy.pages, found, undefined, busy.step)}
+      </div>
+    )
+  }
+
+  if (order) {
+    const move = (from: number, to: number) => {
+      if (to < 0 || to >= order.length || from === to) return
+      const next = [...order]
+      const [held] = next.splice(from, 1)
+      next.splice(to, 0, held)
+      setOrder(next)
+    }
+    const remove = (i: number) => {
+      const next = order.filter((_, k) => k !== i)
+      if (next.length) setOrder(next)
+      else again()
+    }
+    return (
+      <div className="kdo is-order">
+        <div className="kdo-top">
+          {back(T.demoBack, again)}
+          {head(T.demoOwnFormOrderTitle({ pages: order.length }), <p className="kdo-lead">{T.demoOwnFormOrderLead}</p>)}
+        </div>
+        <div className="kdo-sheet is-order">
+          <ol className="kdo-pages">
+            {order.map((f, i) => (
+              <li
+                key={fileKey(f)}
+                className={held === i ? 'is-held' : undefined}
+                draggable
+                onDragStart={() => setHeld(i)}
+                onDragEnd={() => setHeld(null)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  if (held !== null) move(held, i)
+                  setHeld(null)
+                }}
+              >
+                <div className="kdo-thumb" aria-hidden="true">
+                  {thumbs[i] ? <img src={thumbs[i]} alt="" draggable={false} /> : BARS.map((width, k) => <i key={k} style={{ width: `${width}%` }} />)}
+                  <span className="kdo-num">{i + 1}</span>
+                </div>
+                <div className="kdo-page-name">
+                  <b>{T.demoOwnFormPageN({ page: i + 1 })}</b>
+                  <span>{`${f.name} · ${sizeOf(f.size)}`}</span>
+                </div>
+                <div className="kdo-page-tools">
+                  <button type="button" aria-label={T.demoOwnFormEarlier({ page: i + 1 })} disabled={i === 0} onClick={() => move(i, i - 1)}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
+                      <path d="M15 6l-6 6 6 6" />
+                    </svg>
+                  </button>
+                  <button type="button" aria-label={T.demoOwnFormLater({ page: i + 1 })} disabled={i === order.length - 1} onClick={() => move(i, i + 1)}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
+                  </button>
+                  <button type="button" aria-label={T.demoOwnFormRemove({ page: i + 1 })} onClick={() => remove(i)}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
+                      <path d="M6 6l12 12" />
+                      <path d="M18 6L6 18" />
+                    </svg>
+                  </button>
+                </div>
+              </li>
+            ))}
+            {order.length < MAX_PHOTOS && (
+              <li className="kdo-add">
+                <button type="button" onClick={() => more.current?.click()}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
+                    <path d="M12 5v14" />
+                    <path d="M5 12h14" />
+                  </svg>
+                  {T.demoOwnFormAddPage}
+                </button>
+              </li>
+            )}
+          </ol>
+          <button type="button" className="kdo-open" onClick={() => void upload(order)}>
+            <span>{T.demoOwnFormReadMine}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
+              <path d="M5 12h14" />
+              <path d="M13 6l6 6-6 6" />
+            </svg>
+          </button>
+          <p className="kdo-note">{T.demoOwnFormOrderNote}</p>
+        </div>
+        <input
+          ref={more}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          hidden
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            const added = [...(e.target.files ?? [])]
+            e.target.value = ''
+            const have = new Set(order.map(fileKey))
+            setOrder([...order, ...added.filter((f) => !have.has(fileKey(f)))].slice(0, MAX_PHOTOS))
+          }}
+        />
       </div>
     )
   }
@@ -305,7 +434,7 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
         onChange={(e) => {
           const chosen = [...(e.target.files ?? [])]
           e.target.value = ''
-          void upload(chosen)
+          take(chosen)
         }}
       />
       <input
@@ -319,7 +448,7 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
         onChange={(e) => {
           const chosen = [...(e.target.files ?? [])]
           e.target.value = ''
-          void upload(chosen)
+          take(chosen)
         }}
       />
     </div>

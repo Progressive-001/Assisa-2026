@@ -13,13 +13,13 @@ import { linesFor } from '../../src/features/language/lines'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 // `held`: the reader never comes back, so the screen stays on "reading".
-const reader = vi.hoisted(() => ({ held: true, pages: 2 }))
+const reader = vi.hoisted(() => ({ held: true, pages: 2, given: [] as string[] }))
 
 vi.mock('../../src/features/forms/prepare', () => ({
   ACCEPT: '.pdf',
   warmUp: () => {},
   closeReader: () => Promise.resolve(),
-  prepare: () => (reader.held ? new Promise(() => {}) : Promise.resolve({ ok: true, files: Array.from({ length: reader.pages }, (_, i) => ({ name: `p${i}`, type: 'image/png', data: 'x' })), layouts: Promise.resolve([]) })),
+  prepare: (chosen: File[]) => ((reader.given = chosen.map((f) => f.name)), reader.held ? new Promise(() => {}) : Promise.resolve({ ok: true, files: Array.from({ length: reader.pages }, (_, i) => ({ name: `p${i}`, type: 'image/png', data: 'x' })), layouts: Promise.resolve([]) })),
 }))
 vi.mock('../../src/features/guest/demoForms', () => ({
   OwnFormError: class OwnFormError extends Error {},
@@ -32,6 +32,7 @@ import OwnFormUpload from '../../src/ui/molecules/OwnFormUpload'
 beforeEach(() => {
   reader.held = true
   reader.pages = 2
+  reader.given = []
   forgetOwner()
   forgetSpent()
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ owner: false }) }) as unknown as Promise<Response>))
@@ -150,5 +151,89 @@ describe('"Your form is ready"', () => {
     expect(T.demoOwnFormReadyLead({ pages: 1 })).toContain('on your form.')
     expect(T.demoOwnFormReadyLead({ pages: 2 })).toContain('on both pages.')
     expect(T.demoOwnFormReadyLead({ pages: 3 })).toContain('on all 3 pages.')
+  })
+})
+
+describe('several photos: put the pages in order first', () => {
+  const photo = (name: string, size = 1200) => new File([new Uint8Array(size)], name, { type: 'image/jpeg', lastModified: 1 })
+  const photos = (container: HTMLElement, names: string[]) => fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, { target: { files: names.map((n) => photo(n)) } })
+  const names = (container: HTMLElement) => [...container.querySelectorAll('.kdo-pages li:not(.kdo-add) .kdo-page-name span')].map((e) => (e.textContent ?? '').split(' · ')[0])
+
+  it('shows each photo as a numbered page, and reads nothing yet', () => {
+    const { container } = show('en')
+    photos(container, ['a.jpg', 'b.jpg', 'c.jpg'])
+    const T = linesFor('en')
+    expect(container.querySelector('.kdo.is-order')).not.toBeNull()
+    expect(container.querySelector('.kdo-title')?.textContent).toBe('Three pages. Is this the right order?')
+    expect(container.textContent).toContain(T.demoOwnFormOrderLead)
+    expect(container.textContent).toContain(T.demoOwnFormOrderNote)
+    expect([...container.querySelectorAll('.kdo-num')].map((e) => e.textContent)).toEqual(['1', '2', '3'])
+    expect(names(container)).toEqual(['a.jpg', 'b.jpg', 'c.jpg'])
+    expect(container.querySelector('.kdo-add button')?.textContent).toBe('Add a page')
+    expect(container.querySelector('.kdo-sheet.is-order .kdo-open')?.textContent).toBe('Read my form')
+    expect(reader.given).toEqual([])
+    expect(container.textContent).not.toMatch(/OpenAI|Gemini|—/)
+  })
+
+  it('moves a page earlier or later, and the first and last cannot go further', () => {
+    const { container } = show('en')
+    photos(container, ['a.jpg', 'b.jpg', 'c.jpg'])
+    const tool = (label: string) => container.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement
+    expect(tool('Move page 1 earlier').disabled).toBe(true)
+    expect(tool('Move page 3 later').disabled).toBe(true)
+    fireEvent.click(tool('Move page 3 earlier'))
+    expect(names(container)).toEqual(['a.jpg', 'c.jpg', 'b.jpg'])
+    fireEvent.click(tool('Move page 1 later'))
+    expect(names(container)).toEqual(['c.jpg', 'a.jpg', 'b.jpg'])
+  })
+
+  it('removes a page, and removing the last one goes back to the first screen', () => {
+    const { container } = show('en')
+    photos(container, ['a.jpg', 'b.jpg'])
+    fireEvent.click(container.querySelector('button[aria-label="Remove page 1"]') as HTMLButtonElement)
+    expect(names(container)).toEqual(['b.jpg'])
+    expect(container.querySelector('.kdo-title')?.textContent).toBe('One page. Shall I read it?')
+    fireEvent.click(container.querySelector('button[aria-label="Remove page 1"]') as HTMLButtonElement)
+    expect(container.querySelector('.kdo.is-order')).toBeNull()
+    expect(container.querySelector('.kdo-zone')).not.toBeNull()
+  })
+
+  it('adds a page at the end, never the same photo twice, and no more than six', () => {
+    const { container } = show('en')
+    photos(container, ['a.jpg', 'b.jpg'])
+    const more = () => container.querySelector('.kdo.is-order > input[type=file]') as HTMLInputElement
+    fireEvent.change(more(), { target: { files: [photo('b.jpg'), photo('c.jpg')] } })
+    expect(names(container)).toEqual(['a.jpg', 'b.jpg', 'c.jpg'])
+    fireEvent.change(more(), { target: { files: ['d', 'e', 'f', 'g'].map((n) => photo(`${n}.jpg`)) } })
+    expect(names(container)).toHaveLength(6)
+    expect(container.querySelector('.kdo-add')).toBeNull()
+  })
+
+  it('"Read my form" reads the pages in the order shown', async () => {
+    const { container } = show('en')
+    photos(container, ['a.jpg', 'b.jpg', 'c.jpg'])
+    fireEvent.click(container.querySelector('button[aria-label="Move page 3 earlier"]') as HTMLButtonElement)
+    fireEvent.click(container.querySelector('.kdo-sheet.is-order .kdo-open') as HTMLButtonElement)
+    await waitFor(() => expect(container.querySelector('.kdo.is-reading')).not.toBeNull())
+    expect(reader.given).toEqual(['a.jpg', 'c.jpg', 'b.jpg'])
+  })
+
+  it('Back lets the photos go, and one file alone is read straight away', () => {
+    const { container } = show('en')
+    photos(container, ['a.jpg', 'b.jpg'])
+    fireEvent.click(container.querySelector('.kdo-backlink') as HTMLButtonElement)
+    expect(container.querySelector('.kdo.is-order')).toBeNull()
+    expect(container.querySelector('.kdo-zone')).not.toBeNull()
+    give(container)
+    expect(container.querySelector('.kdo.is-order')).toBeNull()
+    expect(reader.given).toEqual(['my-form.pdf'])
+  })
+
+  it('has every line in Pidgin too', () => {
+    const T = linesFor('pcm')
+    for (const line of [T.demoOwnFormOrderTitle({ pages: 1 }), T.demoOwnFormOrderTitle({ pages: 3 }), T.demoOwnFormOrderLead, T.demoOwnFormPageN({ page: 1 }), T.demoOwnFormEarlier({ page: 2 }), T.demoOwnFormLater({ page: 2 }), T.demoOwnFormRemove({ page: 2 }), T.demoOwnFormAddPage, T.demoOwnFormReadMine, T.demoOwnFormOrderNote]) {
+      expect(line.length).toBeGreaterThan(0)
+      expect(line).not.toContain('—')
+    }
   })
 })

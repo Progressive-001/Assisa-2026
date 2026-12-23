@@ -243,6 +243,7 @@ a.kb-tool {
   --kdo-faint: #c9c9c2;
   --kdo-chip: #f0f0ec;
   --kdo-lit: #f7fbc4;
+  --kdo-zone: #fafaf7;
   grid-column: 1 / -1;
   flex: 1;
   display: flex;
@@ -460,6 +461,167 @@ a.kb-tool {
   flex-direction: column;
   gap: 16px;
   padding: 28px 32px 0;
+}
+/* Several photos: each page as a numbered tile, in the order she will read them. */
+/* (It grows with its pages, and the screen scrolls: a phone shows two to a row.) */
+.kdo.is-order,
+.kdo-sheet.is-order {
+  flex: 1 0 auto;
+}
+.kdo-sheet.is-order {
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding: 36px 32px 28px;
+}
+.kdo-pages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kdo-pages li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 156px;
+}
+.kdo-pages li.is-held {
+  opacity: 0.5;
+}
+.kdo-thumb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  height: 172px;
+  box-sizing: border-box;
+  padding: 16px 14px;
+  border: 1px solid var(--color-fog);
+  background: var(--color-paper);
+  cursor: grab;
+}
+.kdo-thumb i {
+  height: 6px;
+  background: var(--kdo-faint);
+}
+.kdo-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.kdo-num {
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--color-void);
+  color: var(--cust-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+.kdo-page-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kdo-page-name b {
+  font-size: 14px;
+  line-height: 17px;
+  font-weight: 600;
+}
+.kdo-page-name span {
+  overflow: hidden;
+  color: var(--kdo-quiet);
+  font-size: 13px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kdo-page-tools {
+  display: flex;
+  gap: 6px;
+}
+.kdo-page-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--kdo-faint);
+  border-radius: 10px;
+  background: var(--color-paper);
+  color: var(--color-void);
+  cursor: pointer;
+}
+.kdo-page-tools button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.kdo-page-tools svg {
+  width: 18px;
+  height: 18px;
+}
+.kdo-add button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 172px;
+  box-sizing: border-box;
+  border: 2px dashed var(--color-fog);
+  border-radius: 10px;
+  background: var(--kdo-zone);
+  color: var(--color-void);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.kdo-add svg {
+  width: 24px;
+  height: 24px;
+}
+.kdo-sheet.is-order .kdo-open {
+  gap: 10px;
+  min-height: 56px;
+  font-size: 18px;
+}
+.kdo-note {
+  margin: 0;
+  color: var(--kdo-quiet);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+.kdo-page-tools button:focus-visible,
+.kdo-add button:focus-visible {
+  outline: 3px solid var(--cust-focus);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .kdo-sheet.is-order {
+    padding: 28px 16px 24px;
+  }
+  .kdo-pages {
+    gap: 22px 14px;
+    width: 100%;
+  }
+  .kdo-pages li {
+    width: calc(50% - 7px);
+  }
 }
 /* Step one: the dashed place the form is dropped on. */
 .kdo-zone {
