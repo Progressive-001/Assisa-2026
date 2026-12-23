@@ -22,6 +22,7 @@ import CatchError from '../organisms/CatchError'
 import DemoFormEnd from './DemoFormEnd'
 import DemoOnboarding from './DemoOnboarding'
 import KioskB from './KioskB'
+import { FormTopBar } from './kiosk/FormTopBar'
 import { WentWrong } from './kiosk/WentWrong'
 
 // The same form-first screen used by its standalone app, mounted as a normal React child here.
@@ -285,6 +286,7 @@ export default function KioskDemo() {
             handsFree
             confirmedLine={ended && !ended.id ? closingFor(undefined, ended.language).line : undefined}
             onExit={returnToWelcome}
+            topBar={<FormTopBar demosLeft={demosLeft(spentDemos())} />}
           />
         </Suspense>
         {/* A form that made no request ends here too: "Demo complete", and the feedback. */}

@@ -209,6 +209,52 @@
   }
 }
 
+.design-wave-bar {
+  display: block;
+  transform-origin: center;
+  animation: assisa-design-beat 1s ease-in-out infinite;
+}
+
+@keyframes assisa-design-beat {
+  50% {
+    transform: scaleY(0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design-wave-bar {
+    animation: none;
+  }
+}
+
+/* The /try design's answer bar: while she writes, a 90px lime line runs along the bottom edge of the bar. */
+.design-bar-run {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 90px;
+  height: 2px;
+  background: #e4f222;
+  pointer-events: none;
+  animation: assisa-design-bar-run 1.6s linear infinite;
+}
+
+@keyframes assisa-design-bar-run {
+  from {
+    transform: translateX(-90px);
+  }
+  to {
+    transform: translateX(460px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design-bar-run {
+    animation: none;
+    width: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #assisa-form-first .form-input-pill .bar-run::after {
     animation: none;

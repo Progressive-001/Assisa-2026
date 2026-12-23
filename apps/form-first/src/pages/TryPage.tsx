@@ -49,7 +49,7 @@ import { usePrefersReducedMotion, useViewportSize } from './tryPage/useViewport'
 
 export type { TryPageProps };
 
-export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, listen = 'cloud', handsFree = false, numbersVoice, onActivity }: TryPageProps = {}) {
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, listen = 'cloud', handsFree = false, numbersVoice, onActivity, topBar }: TryPageProps = {}) {
   const requestedFormId = useMemo(
     () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
     [selectedFormId]
@@ -1031,6 +1031,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       phase={state.phase}
       progressPercent={progressPercent}
       caption={caption}
+      topBar={topBar}
       suggestion={suggestion}
       suggestionLabel={privateNow && suggestion && /^[\d\s]{8,}$/.test(suggestion) ? maskedDigits(suggestion) : undefined}
       inputMasked={inputMasked}
@@ -1043,8 +1044,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
           ? null
           : !voiceOn || voiceUnavailable
             ? language === 'pcm'
-              ? 'Voice no dey. Read the question for the form.'
-              : 'Voice is off. Read the question on the form.'
+              ? topBar ? 'Voice no dey. Read the question for top.' : 'Voice no dey. Read the question for the form.'
+              : topBar ? 'Voice is off. Read the question at the top.' : 'Voice is off. Read the question on the form.'
             : null
       }
       privacyMode={privacyMode}

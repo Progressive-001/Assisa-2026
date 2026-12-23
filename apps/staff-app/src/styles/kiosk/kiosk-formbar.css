@@ -1,0 +1,15 @@
+/* The bar above the form screen at /try. It is the welcome's bar (kiosk-peek.css) in a box of its own, so
+   it only has to stop being a whole screen: the kiosk's frame is a full-height column, this is one bar. */
+.kb.is-peek.kf-top {
+  display: block;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  font-size: 16px;
+}
+/* 18px above and below the 44px Exit, and the hairline under it: 81px. The welcome's bar is taller
+   because the language switch is in it. */
+.kb.is-peek.kf-top .kb-bar {
+  min-height: 0;
+  gap: 16px;
+}
