@@ -194,9 +194,8 @@ export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demo
   // while the question above it changes, and rises when the visitor has chosen (riseBridge.ts).
   const shelf = (
       <div className="kp-stand" aria-hidden="true">
-        {/* The lime light behind the form: two soft lights that cross slowly, so it is never still. */}
+        {/* The lime light around the form: an edge of light that travels round it, so it is never still. */}
         <div className="kp-light">
-          <i />
           <i />
         </div>
       <div className="kp-shelf">

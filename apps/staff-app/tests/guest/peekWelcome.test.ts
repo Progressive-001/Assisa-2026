@@ -306,23 +306,26 @@ describe('the lime light behind the waiting form', () => {
   const css = readFileSync(join(__dirname, '../../src/styles/kiosk/kiosk-peek.css'), 'utf8')
   const screen = readFileSync(join(__dirname, '../../src/ui/screens/kiosk/PeekWelcome.tsx'), 'utf8')
   const formCss = readFileSync(join(__dirname, '../../../form-first/src/index.css'), 'utf8')
+  /** The colours of the light, as one rule draws them. */
+  const light = (text: string, rule: string) => /background: (conic-gradient\([^;]*);/.exec(text.slice(text.indexOf(`${rule} {`)))?.[1]
 
-  it('is two soft lights that cross at different paces, so it is never still', () => {
+  it('is one edge of light that travels round the form, so it is never still and never lights one side only', () => {
     expect(screen).toContain('className="kp-light"')
-    expect(css).toContain('animation: kpLightDrift 9s ease-in-out infinite alternate;')
-    expect(css).toContain('animation: kpLightBreathe 6.5s ease-in-out infinite alternate;')
+    expect(css).toContain('animation: kpLightTurn 14s linear infinite;')
+    expect(css).toMatch(/@keyframes kpLightTurn {\s*to {\s*transform: rotate\(360deg\);/)
+    // Two bright parts, opposite each other: as one goes down the far side, the other comes up the near side.
+    expect(light(css, '.kp-light i')).toContain('50deg')
+    expect(light(css, '.kp-light i')).toContain('230deg')
   })
 
-  it('moves the same way behind the page on the form screen', () => {
-    const steps = (text: string, name: string) => /{([\s\S]*?)\n}/.exec(text.slice(text.indexOf(`@keyframes ${name} {`)))?.[1].replace(/\s+/g, ' ').trim()
-    expect(steps(formCss, 'assisa-light-drift')).toBe(steps(css, 'kpLightDrift'))
-    expect(steps(formCss, 'assisa-light-breathe')).toBe(steps(css, 'kpLightBreathe'))
-    expect(steps(css, 'kpLightDrift')).toContain('translateX(24%)')
+  it('is the same light round the page on the form screen', () => {
+    expect(light(formCss, '.assisa-form-light i')).toBe(light(css, '.kp-light i'))
+    expect(formCss).toContain('animation: assisa-light-turn 14s linear infinite;')
   })
 
-  it('stays, and stays still, for a visitor who asked for less motion', () => {
-    expect(css).toMatch(/prefers-reduced-motion: reduce\) {[\s\S]*\.kp-light i {\s*animation: none;/)
-    expect(formCss).toMatch(/prefers-reduced-motion: reduce\) {\s*\.assisa-form-light i {\s*animation: none;/)
+  it('stays, and stays still on the top edge, for a visitor who asked for less motion', () => {
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) {[\s\S]*\.kp-light i {\s*animation: none;\s*transform: rotate\(-50deg\);/)
+    expect(formCss).toMatch(/prefers-reduced-motion: reduce\) {\s*\.assisa-form-light i {\s*animation: none;\s*transform: rotate\(-50deg\);/)
   })
 })
 

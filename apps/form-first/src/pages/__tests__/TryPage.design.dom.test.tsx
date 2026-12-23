@@ -184,14 +184,14 @@ describe('the page and the strip of pages (topBar)', () => {
     expect(within(strip).getByText('Now')).toBeTruthy();
   });
 
-  it('a lime light moves behind the page, and comes in softly under her line: never cut in a straight line', async () => {
+  it('a lime light travels round the page, and comes in softly under her line: never cut in a straight line', async () => {
     screenSize(1712, 1000);
     bank();
     await wait(100);
     const light = screen.getByTestId('form-light');
     expect(light.getAttribute('aria-hidden')).toBe('true');
-    // Two lights that cross, and the page's own still glow with them (it is not on the page itself).
-    expect(light.querySelectorAll('i')).toHaveLength(2);
+    // One edge of light that turns, and the page's own still glow with it (it is not on the page itself).
+    expect(light.querySelectorAll('i')).toHaveLength(1);
     expect(light.querySelector('span')?.style.boxShadow).toContain('rgba(228, 242, 34');
     expect(screen.getAllByTestId('form-sheet')[0].style.boxShadow).toBe('');
     // It starts where her line ends (this test browser measures that as 0) and is whole 56px lower.

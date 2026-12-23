@@ -490,15 +490,19 @@
 .kd-peek.is-rising .kp-stand::before {
   opacity: 0;
 }
-/* The lime light behind the form. It is alive: two soft lights cross slowly behind the top edge,
-   one wide and one narrow, at different paces, so the glow drifts and breathes and never repeats
-   in a way the eye can follow. Only their place and strength change, so it costs the device little. */
+/* The lime light around the form. It is alive: a bright edge of light hugs the form and travels
+   round it, up one side, across the top and down the other, and fades away down the sides. It
+   always keeps the form's shape, so the form is never lit from one side. Only a turn is animated,
+   so it costs the device little. */
 .kp-light {
   position: absolute;
-  top: -120px;
+  top: -12px;
+  bottom: 0;
   left: 50%;
-  width: min(700px, 84%);
-  height: 240px;
+  width: calc(min(820px, 100%) + 24px);
+  border-radius: 20px 20px 0 0;
+  overflow: hidden;
+  filter: blur(18px);
   transform: translateX(-50%);
   pointer-events: none;
   transition: opacity 120ms ease;
@@ -508,35 +512,20 @@
 }
 .kp-light i {
   position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(228, 242, 34, 0.3), rgba(228, 242, 34, 0.1) 55%, rgba(228, 242, 34, 0) 100%);
-  will-change: transform, opacity;
-  animation: kpLightDrift 9s ease-in-out infinite alternate;
+  top: 210px;
+  left: 50%;
+  width: 1300px;
+  height: 1300px;
+  margin: -650px 0 0 -650px;
+  background: conic-gradient(rgba(228, 242, 34, 0) 0deg, rgba(228, 242, 34, 0.6) 50deg, rgba(228, 242, 34, 0) 120deg, rgba(228, 242, 34, 0) 180deg, rgba(228, 242, 34, 0.6) 230deg, rgba(228, 242, 34, 0) 300deg, rgba(228, 242, 34, 0) 360deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
+  will-change: transform;
+  animation: kpLightTurn 14s linear infinite;
 }
-.kp-light i + i {
-  right: 20%;
-  left: 20%;
-  animation: kpLightBreathe 6.5s ease-in-out infinite alternate;
-}
-@keyframes kpLightDrift {
-  from {
-    opacity: 0.55;
-    transform: translateX(-24%) scale(0.9);
-  }
+@keyframes kpLightTurn {
   to {
-    opacity: 1;
-    transform: translateX(24%) scale(1.1);
-  }
-}
-@keyframes kpLightBreathe {
-  from {
-    opacity: 0.35;
-    transform: translateX(30%) scale(0.8);
-  }
-  to {
-    opacity: 0.9;
-    transform: translateX(-30%) scale(1.15);
+    transform: rotate(360deg);
   }
 }
 .kp-shelf {
@@ -1017,9 +1006,10 @@
   .kp-paper {
     animation: none;
   }
-  /* The light stays, and stays still. */
+  /* The light stays, and stays still, on the top edge. */
   .kp-light i {
     animation: none;
+    transform: rotate(-50deg);
   }
   .kp-greet,
   .kp-title {

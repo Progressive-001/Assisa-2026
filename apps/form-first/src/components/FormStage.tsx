@@ -483,7 +483,7 @@ export function FormStage({
     >
       {fit ? (
         <>
-        {/* The lime light behind the page: the same two slow lights as on the welcome (index.css). */}
+        {/* The lime light around the page: the same travelling edge of light as on the welcome (index.css). */}
         {/* It comes in softly under her line and the page buttons, however little room there is above the
             page: the light is never cut off in a straight line. */}
         <div
@@ -508,14 +508,16 @@ export function FormStage({
               boxShadow: '0 -24px 80px -20px rgba(228, 242, 34, 0.22)',
             }}
           />
+          {/* The edge of light that travels round the page: a little larger than the page, and blurred. */}
           <div
             style={{
-              left: light.x + (light.w - Math.min(700, light.w * 0.84)) / 2,
-              top: light.y - 120,
-              width: Math.min(700, light.w * 0.84),
+              left: light.x - 12,
+              top: light.y - 12,
+              width: light.w + 24,
+              height: light.h + 12,
+              borderRadius: '20px 20px 0 0',
             }}
           >
-            <i />
             <i />
           </div>
         </div>
