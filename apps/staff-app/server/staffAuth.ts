@@ -12,7 +12,9 @@
 // and look into the form it is filling in, and nothing else. It can't list or open the branch's
 // requests, approve or decline, publish forms or use any staff page; the server refuses each of
 // those for a kiosk session (requests.ts, cases.ts, forms.ts, staffDuty.ts). "Who am I" says so
-// (`kiosk: true`), and keeping the session alive never widens it.
+// (`kiosk: true`), and keeping the session alive never widens it. A kiosk sign-in may also say a
+// private headset is in use ({ kiosk: true, headset: true }); "who am I" then says `headset: true`.
+// It is part of the signed session, and never set for a console sign-in.
 //
 // Settings (Vercel's Environment Variables, or .env.local on a laptop):
 //   STAFF_ACCOUNTS          the accounts (see staffAccounts.ts; `npm run staff:add` writes it)
@@ -160,7 +162,7 @@ export type OnSignIn = (account: StaffAccount) => Promise<void>
 async function signIn(auth: StaffAuth, counters: Counters, req: IncomingMessage, res: ServerResponse, onSignIn?: OnSignIn) {
   if (!auth.ready) return json(res, 503, { error: NOT_READY })
   if (!/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) return json(res, 415, { error: 'Send JSON' })
-  let input: { email?: unknown; password?: unknown; kiosk?: unknown }
+  let input: { email?: unknown; password?: unknown; kiosk?: unknown; headset?: unknown }
   try {
     input = JSON.parse((await readBody(req, 4096)).toString('utf8') || '{}')
   } catch {
@@ -199,11 +201,13 @@ async function signIn(auth: StaffAuth, counters: Counters, req: IncomingMessage,
   }
   // Signing in on the kiosk's tablet isn't being at the desk, and gives a limited session.
   const kiosk = input.kiosk === true
+  // A headset only counts on the kiosk's tablet, and only when the sign-in says exactly `true`.
+  const headset = kiosk && input.headset === true
   if (!kiosk) await onSignIn?.(account).catch(() => console.warn('[staff] couldn’t note who is on duty'))
-  const note = newSession(account.email, account.password, Date.now(), kiosk)
+  const note = newSession(account.email, account.password, Date.now(), kiosk, headset)
   res.setHeader('Set-Cookie', sessionCookie(req, signSession(note, auth.secrets[0]), cookieSeconds(note)))
-  console.info(`[staff] signed in (${kiosk ? 'kiosk' : account.role})`)
-  return json(res, 200, { staff: publicOf(account), idleMs: IDLE_MS, ...(kiosk ? { kiosk: true } : {}) })
+  console.info(`[staff] signed in (${kiosk ? (headset ? 'kiosk, headset' : 'kiosk') : account.role})`)
+  return json(res, 200, { staff: publicOf(account), idleMs: IDLE_MS, ...(kiosk ? { kiosk: true } : {}), ...(headset ? { headset: true } : {}) })
 }
 
 /** Handles /api/staff/sign-in, /sign-out and /me. False: not one of these (or demo sign-in).
@@ -228,7 +232,7 @@ export function handleStaffAuth(auth: StaffAuth | undefined, counters: Counters,
       // Activity: the idle clock starts again.
       const note = touched(who.note)
       res.setHeader('Set-Cookie', sessionCookie(req, signSession(note, auth.secrets[0]), cookieSeconds(note)))
-      return json(res, 200, { mode: 'accounts', ready: true, signedIn: true, staff: publicOf(who.account), idleMs: IDLE_MS, approvalLimit, ...(who.note.k ? { kiosk: true } : {}) })
+      return json(res, 200, { mode: 'accounts', ready: true, signedIn: true, staff: publicOf(who.account), idleMs: IDLE_MS, approvalLimit, ...(who.note.k ? { kiosk: true } : {}), ...(who.note.k && who.note.h ? { headset: true } : {}) })
     }
     if (req.method !== 'POST') return json(res, 405, { error: 'POST only' })
     if (crossSite(req)) return json(res, 403, { error: 'Not allowed' })
