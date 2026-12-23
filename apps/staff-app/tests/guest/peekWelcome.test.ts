@@ -309,8 +309,9 @@ describe('the hand-over to the next screen', () => {
   it('covers the page while the next screen is built, and carries the sheet over it', () => {
     expect(css).toContain('.kp-bridge-cover {')
     expect(css).toContain('.kp-bridge-sheet {')
-    // What was drawn fades as it rises, so two different drawings are never seen at once.
-    expect(css).toContain('.kp-bridge-sheet.is-blank > * {')
+    // The sheet keeps what is drawn on it all the way up: the visitor never looks at a blank sheet.
+    expect(css).not.toContain('is-blank')
+    expect(code).not.toContain('is-blank')
   })
 
   it('finds the next screen’s own sheet, and never moves with reduced motion', () => {

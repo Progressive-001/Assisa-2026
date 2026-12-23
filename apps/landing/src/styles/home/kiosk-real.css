@@ -16662,14 +16662,14 @@
 /* The bar never jumps. When a choice is made its language switch fades and the bar settles to the
    height every later screen gives it, before the screens swap: so the bar is the same bar after. */
 .sk-scope .kb.is-peek .kb-bar {
-  transition: min-height 200ms ease;
+  transition: min-height 120ms ease;
 }
 .sk-scope .kb.is-peek:has(.kd-peek.is-rising) .kb-bar:has(.kp-langslot:not(.is-step)) {
   min-height: 0;
 }
 .sk-scope .kb.is-peek:has(.kd-peek.is-rising) .kp-langslot {
   opacity: 0;
-  transition: opacity 180ms ease;
+  transition: opacity 110ms ease;
 }
 /* The logo: a lime square with a dark A. */
 .sk-scope .kb.is-peek .kb-brand .kiosk-mark {
@@ -17110,7 +17110,7 @@
   z-index: 300;
   background: var(--color-void);
   opacity: 0;
-  transition: opacity 220ms ease;
+  transition: opacity 120ms ease;
 }
 .sk-scope .kp-bridge-cover.is-on {
   opacity: 1;
@@ -17128,18 +17128,12 @@
   pointer-events: none;
   animation: none;
 }
-/* What was drawn on it fades as it rises: a clean sheet arrives, and the real form shows on it. */
-.sk-scope .kp-bridge-sheet > * {
-  transition: opacity 300ms ease 100ms;
-}
-.sk-scope .kp-bridge-sheet.is-blank > * {
-  opacity: 0;
-}
-/* The real sheet shows through, in the same place. */
+/* It keeps what is drawn on it all the way up, so the visitor is never left looking at a blank
+   sheet while the next screen is built. Then the real sheet shows through, in the same place. */
 .sk-scope .kp-bridge-cover.is-leaving,
 .sk-scope .kp-bridge-sheet.is-leaving {
   opacity: 0;
-  transition: opacity 380ms ease;
+  transition: opacity 140ms ease;
 }
 /* The bar, held where it is while the next screen is built under it: it is the same bar on both
    sides, so it must not blink out and back. */
@@ -17169,7 +17163,7 @@
 .sk-scope .kd-peek.is-rising .kp-top {
   opacity: 0;
   visibility: hidden;
-  transition: opacity 200ms ease, visibility 0s linear 200ms;
+  transition: opacity 120ms ease, visibility 0s linear 120ms;
 }
 .sk-scope .kp-sheet {
   display: flex;

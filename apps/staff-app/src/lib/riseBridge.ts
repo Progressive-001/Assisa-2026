@@ -6,8 +6,9 @@
 // screen is built underneath, and then gives way to the real one in the same place.
 //
 // How: the sheet is copied onto a cover that lies over the page below the bar, so it outlives the
-// screen it came from when the app swaps screens. What is drawn on it fades as it rises, so a clean
-// sheet arrives and the real form shows on it: two different drawings are never seen at once. The
+// screen it came from when the app swaps screens. It keeps what is drawn on it all the way up, so
+// the visitor is never left looking at a blank sheet, however long the next screen takes to build.
+// When the real form is ready underneath, the copy gives way to it in a split second. The
 // copy moves on a spring, not a timed curve,
 // because where it is going is only known once the next screen has been laid out, and a spring
 // takes a new target in mid-flight without a jolt. Nothing here listens, speaks or spends.
@@ -18,15 +19,20 @@ const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(pre
 const TARGET = '[data-form-sheet], [data-rise-target]'
 /** What the copy needs from the screen it left: colours and type that were set on its parents. */
 const KEEP = ['--cust-primary', '--cust-primary-text', '--cust-text', '--cust-text-secondary', '--cust-border', '--cust-surface', '--cust-focus', '--kp-quiet', '--kdo-quiet', '--kdo-faint', '--kdo-chip', '--kdo-lit', '--kdo-zone']
-/** A spring that settles in about half a second with no bounce. */
-const STIFF = 170
-const DAMP = 26
+/** A spring that settles in about a quarter of a second with no bounce: the whole hand-over is over
+ *  in a split second, so the visitor is never left looking at a blank sheet. */
+const STIFF = 420
+const DAMP = 41
 /** The words above the sheet fade under the cover for this long before the screens swap. */
-const COVER_MS = 220
+const COVER_MS = 120
 /** The real sheet takes this long to show through the copy. */
-const LEAVE_MS = 380
-/** The cover lifts first, so the paper stays white while the screen around it comes in; then the copy goes. */
-const SHEET_AFTER_MS = 240
+const LEAVE_MS = 140
+/** The cover lifts a moment first, so the paper stays white while the screen around it comes in; then the copy goes. */
+const SHEET_AFTER_MS = 40
+/** How many frames the next screen's sheet must hold still before the copy gives way to it. */
+const STEADY = 3
+/** The soonest the copy gives way after the screens swap. */
+const AT_LEAST_MS = 120
 /** A next screen that never shows a sheet: the cover lifts anyway. */
 const GIVE_UP_MS = 2500
 
@@ -82,7 +88,18 @@ export function riseTo(sheet: HTMLElement, go: () => void, after?: () => void): 
   // phone's page buttons sit above the page). Aiming at the right place from the start means the
   // sheet only ever goes up: it never passes its place and comes back down.
   const under = matchMedia('(max-width: 760px)').matches ? 151 : matchMedia('(max-width: 1000px)').matches ? 158 : 116
-  let aim: Spot = { left: from.left, top: Math.min(from.top, bar() + under), width: from.width }
+  // The bar settles a little shorter as the choice is made, and the page sits under the settled
+  // bar. So the aim follows the shortest bar on show until the next screen's own sheet is found:
+  // the sheet goes to its place in one move, with no second small step at the end.
+  let lowest = bar()
+  const settledBar = () => {
+    for (const e of document.querySelectorAll('.kb-bar')) {
+      const r = e.getBoundingClientRect()
+      if (r.height > 0) lowest = Math.min(lowest, r.bottom)
+    }
+    return lowest
+  }
+  let aim: Spot = { left: from.left, top: Math.min(from.top, settledBar() + under), width: from.width }
   const place = () => {
     copy.style.left = `${at.left}px`
     copy.style.top = `${at.top}px`
@@ -95,7 +112,6 @@ export function riseTo(sheet: HTMLElement, go: () => void, after?: () => void): 
   // (Read once, so the browser draws the cover clear before it starts to fade in.)
   void cover.offsetWidth
   cover.classList.add('is-on')
-  copy.classList.add('is-blank')
 
   let frame = 0
   let last = performance.now()
@@ -168,9 +184,12 @@ export function riseTo(sheet: HTMLElement, go: () => void, after?: () => void): 
 
   const tick = (now: number) => {
     if (done) return
-    const dt = Math.min(0.034, Math.max(0.001, (now - last) / 1000))
+    // The real time since the last frame, so a slow device shows the same quick rise in fewer
+    // frames, never a slower one.
+    const passed = Math.min(0.12, Math.max(0.001, (now - last) / 1000))
     last = now
 
+    if (!found) aim.top = Math.min(from.top, settledBar() + under)
     if (wentAt) {
       cover.style.top = `${bar()}px`
       const next = [...document.querySelectorAll<HTMLElement>(TARGET)].find((e) => e !== copy && !copy.contains(e) && e !== sheet && !sheet.contains(e) && e.getBoundingClientRect().width > 0)
@@ -181,7 +200,7 @@ export function riseTo(sheet: HTMLElement, go: () => void, after?: () => void): 
         // A page that is still being laid out can sit a little higher for a moment, until her line
         // above it is drawn and pushes it down. So the sheet goes higher than it was aimed only once
         // the page has stayed put: it never rises past its place and sinks back.
-        const settled = r.top >= aim.top - 0.5 || steady >= 12
+        const settled = r.top >= aim.top - 4 || steady >= 4
         aim = { left: r.left, top: settled ? r.top : aim.top, width: r.width }
       }
       // The next screen is drawn (its sheet is there) and it has a bar of its own again.
@@ -194,10 +213,15 @@ export function riseTo(sheet: HTMLElement, go: () => void, after?: () => void): 
     }
 
     let moving = false
+    // (Worked out in small steps, so the spring stays true however long the frame took.)
+    const steps = Math.ceil(passed / 0.008)
+    const dt = passed / steps
     for (const key of ['left', 'top', 'width'] as const) {
-      const pull = STIFF * (aim[key] - at[key]) - DAMP * speed[key]
-      speed[key] += pull * dt
-      at[key] += speed[key] * dt
+      for (let i = 0; i < steps; i++) {
+        const pull = STIFF * (aim[key] - at[key]) - DAMP * speed[key]
+        speed[key] += pull * dt
+        at[key] += speed[key] * dt
+      }
       if (Math.abs(aim[key] - at[key]) > 0.5 || Math.abs(speed[key]) > 8) moving = true
     }
     if (!moving) {
@@ -211,7 +235,7 @@ export function riseTo(sheet: HTMLElement, go: () => void, after?: () => void): 
       const waited = now - wentAt
       // The real sheet is there, it has stopped moving, and the copy is exactly over it.
       const over = !!found && Math.abs(found.top - at.top) < 1 && Math.abs(found.left - at.left) < 1
-      if ((over && steady >= 6 && !moving && waited >= 250) || waited > GIVE_UP_MS) leave()
+      if ((over && steady >= STEADY && !moving && waited >= AT_LEAST_MS) || waited > GIVE_UP_MS) leave()
     }
     frame = requestAnimationFrame(tick)
   }
