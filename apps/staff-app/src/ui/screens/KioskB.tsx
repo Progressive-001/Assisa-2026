@@ -887,13 +887,13 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
             <span className="kiosk-mark" aria-hidden="true">A</span>
             <span className="kiosk-bank">
               <b>{demo ? 'Sandbox Bank' : session?.branch}</b>
-              <small>{demo ? 'Demo · Assisa helps you fill the form' : 'Assisa'}</small>
+              <small>{peek ? 'Demo. Assisa helps you fill the form' : demo ? 'Demo · Assisa helps you fill the form' : 'Assisa'}</small>
             </span>
           </span>
           {/* The demo's budget sits on its own, away from the bank's name: it is the one number a
               visitor needs to understand before they start, so it gets its own space and a word. */}
           {peek && stage === 'welcome' && <div className="kp-langslot" ref={setLangSlot} />}
-          {demo && <DemoClock demosLeft={run.demosLeft} backAt={run.backAt} />}
+          {demo && <DemoClock demosLeft={run.demosLeft} backAt={run.backAt} plain={peek} />}
           <span className="kb-right">
             {stage === 'welcome' && <Now />}
             {/* Everything that is not the conversation is behind the three dots: the sound, the
@@ -930,7 +930,7 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
       )}
 
       <main className="kiosk-view kb-view">
-        {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} peek={peekChoices} langSlot={langSlot} spent={spentOut ? { backAt: run.backAt, onNext: () => demo?.onGetStarted() } : undefined} />}
+        {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} peek={peekChoices} langSlot={langSlot} demosLeft={run.demosLeft} spent={spentOut ? { backAt: run.backAt, onNext: () => demo?.onGetStarted() } : undefined} />}
 
         {stage === 'thread' && !away && !helping && (
           <div className={`kb-body${formBeside ? ' has-form' : ''}${picking ? ' is-picking' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>

@@ -6,10 +6,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { partOfDay } from '../../../features/assistant/agent'
-import { LANGUAGES_SOON } from '../../../features/kiosk/kiosk'
 import { linesFor, type Language } from '../../../features/language/lines'
 import { formatTime } from '../../../lib/format'
 import PrivacyNote from '../../atoms/PrivacyNote'
+import { demosLeftLine } from './DemoClock'
 import { Icon } from './icons'
 import { reduceMotion } from './shared'
 import { Svg } from './Svg'
@@ -28,7 +28,12 @@ const LANGS: { id: Language; native: string }[] = [
   { id: 'en', native: 'English' },
   { id: 'pcm', native: 'Pidgin' },
 ]
-const SOON = LANGUAGES_SOON.join(' · ')
+/** In the switch as the design has them, but not built yet: greyed, and they do nothing. */
+const LANGS_SOON = [
+  { id: 'yo', native: 'Yorùbá' },
+  { id: 'ig', native: 'Igbo' },
+  { id: 'ha', native: 'Hausa' },
+]
 
 /** How long the form takes to slide up before the app goes on. None with reduced motion, nor in tests. */
 export const SLIDE_MS = 700
@@ -65,19 +70,18 @@ const WAVE = 'M-15 22H200C210 22 212 8 220 8S230 36 238 36S248 3 256 3S266 41 27
 
 const OTHER_BOXES = ['FIRST NAME', 'OTHER NAMES (OPTIONAL)', 'DATE OF BIRTH', 'STATE OF ORIGIN', 'BVN']
 
-export function PeekWelcome({ choices, spent, speaking, heard, onHear, onChoose, langSlot }: {
+export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demosLeft }: {
   choices: PeekChoice[]
   /** Both demos used: said here, kindly, with when they are back and the one thing to do meanwhile. */
   spent?: PeekSpent
   /** The language she is saying her hello in now, if she is. */
   speaking?: Language
-  heard: boolean
-  /** Hear her hello again, in the language on screen. */
-  onHear: (lang: Language) => void
   /** The visitor answered her (a language or a pill): she stops her hello. */
   onChoose: () => void
   /** Where the English / Pidgin switch goes: the top bar (the slot KioskB keeps there). Until there is one (the first draw, or no bar), the switch is drawn here. */
   langSlot?: HTMLElement | null
+  /** How many demos are left: said under the notes on a phone, where the bar has no room for it. */
+  demosLeft?: number
 }) {
   // The screen stays in English until the visitor chooses the other language on the switch.
   const [chosen, setChosen] = useState<Language>()
@@ -106,14 +110,41 @@ export function PeekWelcome({ choices, spent, speaking, heard, onHear, onChoose,
     onChoose()
   }
   const hello = `${T.kioskGood({ partOfDay: partOfDay() })} ${T.kioskIAm}`
+  // A wide screen: every language side by side, in the middle of the bar. A phone or a tablet: one
+  // button that opens the list (the design's "English" with its small arrow).
   const switcher = (
-    <div className="kb-langs" role="group" aria-label="Language">
-      {LANGS.map((l) => (
-        <button key={l.id} type="button" lang={l.id} className={`kb-lang${shown === l.id ? ' is-on' : ''}`} aria-pressed={shown === l.id} onClick={() => choose(l.id)}>
-          {l.native}
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="kb-langs" role="group" aria-label="Language">
+        {LANGS.map((l) => (
+          <button key={l.id} type="button" lang={l.id} className={`kb-lang${shown === l.id ? ' is-on' : ''}`} aria-pressed={shown === l.id} onClick={() => choose(l.id)}>
+            {l.native}
+          </button>
+        ))}
+        {LANGS_SOON.map((l) => (
+          <button key={l.id} type="button" lang={l.id} className="kb-lang is-soon" disabled title={T.kioskSoon} aria-label={`${l.native}: ${T.kioskSoon}`}>
+            {l.native}
+          </button>
+        ))}
+      </div>
+      <span className="kp-langpick">
+        <span aria-hidden="true">{LANGS.find((l) => l.id === shown)?.native}</span>
+        <select aria-label="Language" value={shown} onChange={(e) => choose(e.target.value as Language)}>
+          {LANGS.map((l) => (
+            <option key={l.id} value={l.id} lang={l.id}>
+              {l.native}
+            </option>
+          ))}
+          {LANGS_SOON.map((l) => (
+            <option key={l.id} value={l.id} lang={l.id} disabled>
+              {`${l.native}: ${T.kioskSoon}`}
+            </option>
+          ))}
+        </select>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </span>
+    </>
   )
 
   return (
@@ -143,15 +174,10 @@ export function PeekWelcome({ choices, spent, speaking, heard, onHear, onChoose,
               <h1 key={shown} className="kp-title">
                 {T.kioskForm}
               </h1>
-              <div className={`kb-wvoice kp-wvoice${speaking ? ' is-speaking' : ''}`}>
-                <div className="kp-wave" aria-hidden="true">
-                  <svg viewBox="-17 0 560 44" fill="none" focusable="false">
-                    <path d={WAVE} stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </div>
-                <button type="button" className={`kd-hear${heard ? ' is-heard' : ''}`} onClick={() => onHear(shown)} aria-label={heard ? T.demoHearAgain : T.demoHear} data-tip={heard ? T.demoHearAgain : T.demoHear}>
-                  <Svg>{Icon.sound}</Svg>
-                </button>
+              <div className={`kp-wave${speaking ? ' is-speaking' : ''}`} aria-hidden="true">
+                <svg viewBox="-17 0 560 44" fill="none" focusable="false">
+                  <path d={WAVE} stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               </div>
               <div className="kp-pills" role="group" aria-label={T.kioskForm}>
                 {choices.map((c) => (
@@ -165,15 +191,16 @@ export function PeekWelcome({ choices, spent, speaking, heard, onHear, onChoose,
               </div>
               <div className="kp-notes">
                 <p className="kp-tap">
-                  <Svg>{Icon.mic}</Svg>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="9" y="3" width="6" height="11" rx="3" />
+                    <path d="M5 11a7 7 0 0 0 14 0" />
+                    <path d="M12 18v3" />
+                  </svg>
                   {T.demoTapOne}
                 </p>
-                <PrivacyNote className="kd-privacy kp-privacy">{T.demoPrivacy}</PrivacyNote>
-                <p className="kb-wsoon kp-soon">
-                  <Svg>{Icon.globe}</Svg>
-                  {SOON}
-                  <span>{T.kioskSoon}</span>
-                </p>
+                {/* The design's one line, with no link under the pills. */}
+                <PrivacyNote className="kd-privacy kp-privacy" href="">{T.demoPrivacy}</PrivacyNote>
+                {demosLeft !== undefined && <span className="kp-demos">{demosLeftLine(demosLeft)}</span>}
               </div>
             </div>
 
@@ -194,6 +221,7 @@ export function PeekWelcome({ choices, spent, speaking, heard, onHear, onChoose,
                   <div className="kp-field">
                     <span>SURNAME</span>
                     <div className="kp-box is-now">
+                      <div className="kp-hand">
                       <svg className="kp-arrow" width="20" height="22" viewBox="24 12 68 68" fill="none">
                         <path d="M31.1 13.1C27.5 12.1 24.2 15.6 25.4 19.1L41.3 73.2C42.8 78.4 46.2 81.1 50.1 80.1C53.1 79.3 55 77.1 56.1 73.2L62.1 52.1L85.8 43.8C89.7 42.4 92.3 39.7 92.1 36.1C91.9 32.8 89.8 30.4 86.3 29.3L31.1 13.1Z" />
                       </svg>
@@ -201,6 +229,7 @@ export function PeekWelcome({ choices, spent, speaking, heard, onHear, onChoose,
                         <path d="M2 2H6.5C7.4 2 8 2.5 8 3.2C8 2.5 8.6 2 9.5 2H14V5H9.5V23H14V26H9.5C8.6 26 8 25.5 8 24.8C8 25.5 7.4 26 6.5 26H2V23H6.5V5H2Z" />
                       </svg>
                       <span className="kp-tag">Assisa pilot</span>
+                      </div>
                     </div>
                   </div>
                   {OTHER_BOXES.map((label) => (
@@ -223,7 +252,7 @@ export function PeekWelcome({ choices, spent, speaking, heard, onHear, onChoose,
                 </div>
                 <div className="kp-band">B. CONTACT DETAILS</div>
                 <div className="kp-grid">
-                  {['PHONE NUMBER', 'EMAIL ADDRESS (OPTIONAL)'].map((label) => (
+                  {['PHONE NUMBER', 'EMAIL ADDRESS (OPTIONAL)', 'HOME ADDRESS', 'CITY OR TOWN'].map((label) => (
                     <div key={label} className="kp-field">
                       <span>{label}</span>
                       <div className="kp-box" />

@@ -16247,6 +16247,8 @@
    the form is put on, the menu) stay white, and give their own words the customer tokens' light values
    back (design-system/tokens.css), so their text is dark on white as on the design's sheets. */
 .sk-scope .kb.is-peek {
+  /* The design's quiet grey for small words on the dark: a step lighter than fog, so it reads. */
+  --kp-quiet: #a3a8b0;
   --cust-text: var(--color-paper);
   --cust-text-secondary: var(--color-mist);
   --cust-border: var(--color-smoke);
@@ -16278,12 +16280,21 @@
 
 /* ── The bar above it, on the same dark ───────────────────────── */
 .sk-scope .kb.is-peek .kb-bar {
+  position: relative;
+  box-sizing: border-box;
+  /* As tall as the language switch needs, with 18px above and below it. */
+  min-height: 91px;
+  gap: 16px;
+  padding: 18px 40px;
   background: var(--color-void);
   border-bottom: 1px solid var(--color-graphite);
   box-shadow: none;
 }
 /* The logo: a lime square with a dark A. */
 .sk-scope .kb.is-peek .kb-brand .kiosk-mark {
+  flex: none;
+  width: 36px;
+  height: 36px;
   border-radius: 8px;
   background: var(--color-acid-lime);
   box-shadow: none;
@@ -16292,38 +16303,62 @@
   font-size: 18px;
   font-weight: 600;
 }
+.sk-scope .kb.is-peek .kb-brand .kiosk-bank {
+  gap: 2px;
+  line-height: normal;
+}
 .sk-scope .kb.is-peek .kb-brand .kiosk-bank b {
   color: var(--color-paper);
+  font-size: 15px;
+  line-height: normal;
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 .sk-scope .kb.is-peek .kb-brand .kiosk-bank small {
-  color: var(--color-fog);
+  color: var(--kp-quiet);
+  font-size: 13px;
+  line-height: normal;
 }
 .sk-scope .kb.is-peek .kb-now {
   display: none;
 }
+/* The counter and Exit sit together at the right, 12px apart. */
 .sk-scope .kb.is-peek .kb-right {
+  gap: 12px;
+  margin-left: -4px;
+  padding-left: 0;
   border-left: 0;
 }
 .sk-scope .kb.is-peek .kd-pill {
-  border-color: transparent;
+  min-height: 0;
+  margin-left: auto;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
   background: var(--color-graphite);
+  box-shadow: none;
   color: var(--color-bone);
-}
-.sk-scope .kb.is-peek .kd-pill:not(.is-started),
-.sk-scope .kb.is-peek .kd-pill.is-done {
-  border-color: transparent;
-  background: var(--color-graphite);
-}
-.sk-scope .kb.is-peek .kd-pill-of {
-  color: var(--color-fog);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: normal;
 }
 .sk-scope .kb.is-peek .kb-tool {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
   border-color: var(--color-ash);
   background: transparent;
   color: var(--color-paper);
+  font-size: 14px;
+  font-weight: 500;
 }
 .sk-scope .kb.is-peek .kb-tool:hover {
   border-color: var(--color-paper);
+}
+/* Exit is the word alone. */
+.sk-scope .kb.is-peek .kd-exit svg {
+  display: none;
 }
 
 /* ── The welcome ──────────────────────────────────────────────── */
@@ -16336,6 +16371,7 @@
   overflow: hidden auto;
   background: var(--color-void);
   color: var(--color-paper);
+  line-height: normal;
 }
 .sk-scope .kd-peek::before,
 .sk-scope .kd-peek::after {
@@ -16344,10 +16380,7 @@
 .sk-scope .kd-peek.is-rising {
   overflow: hidden;
 }
-/* The English / Pidgin switch: in the bar, centred (the bar is positioned for it). */
-.sk-scope .kb.is-peek .kb-bar {
-  position: relative;
-}
+/* The language switch: in the bar, centred. */
 .sk-scope .kp-langslot {
   position: absolute;
   left: 50%;
@@ -16362,6 +16395,9 @@
   padding: 14px 20px 0;
 }
 .sk-scope .kb.is-peek .kb-langs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
   padding: 4px;
   border-radius: 12px;
   border: 1px solid var(--color-graphite);
@@ -16370,11 +16406,14 @@
 .sk-scope .kb.is-peek .kb-lang {
   min-height: 44px;
   padding: 0 18px;
+  border: 0;
   border-radius: 9px;
   background: transparent;
+  box-shadow: none;
   color: var(--color-mist);
   font-size: 15px;
   font-weight: 500;
+  white-space: nowrap;
 }
 .sk-scope .kb.is-peek .kb-lang:hover {
   color: var(--color-paper);
@@ -16384,34 +16423,53 @@
   color: var(--color-void);
   font-weight: 600;
 }
+/* Not built yet: there as the design has them, greyed, and they do nothing. */
+.sk-scope .kb.is-peek .kb-lang.is-soon,
+.sk-scope .kb.is-peek .kb-lang.is-soon:hover {
+  color: var(--color-ash);
+  cursor: default;
+}
+/* A phone or a tablet: one button with the language on show and a small arrow; the list opens on a tap. */
+.sk-scope .kp-langpick {
+  position: relative;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 10px 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-smoke);
+  background: var(--color-obsidian);
+  color: var(--color-paper);
+  font-size: 14px;
+  font-weight: 600;
+}
+.sk-scope .kp-langpick svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.sk-scope .kp-langpick select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
 .sk-scope .kb.is-peek .kb-lang:focus-visible,
 .sk-scope .kd-peek .kp-pill:focus-visible,
-.sk-scope .kd-peek .kd-hear:focus-visible,
 .sk-scope .kd-peek .kb-start:focus-visible,
 .sk-scope .kb.is-peek .kdo-open:focus-visible,
 .sk-scope .kb.is-peek .kdo-backlink:focus-visible {
   outline: 3px solid var(--color-paper);
   outline-offset: 3px;
 }
-/* "More languages soon": one small quiet line, with its small globe. */
-.sk-scope .kd-peek .kb-wsoon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--color-fog);
-  font-size: 12px;
-}
-.sk-scope .kd-peek .kb-wsoon svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-}
-.sk-scope .kd-peek .kb-wsoon span {
-  padding: 1px 8px;
-  border: 1px solid var(--color-smoke);
-  border-radius: 999px;
+.sk-scope .kp-langpick:focus-within {
+  outline: 3px solid var(--color-paper);
+  outline-offset: 3px;
 }
 .sk-scope .kp-main {
   flex: 1;
@@ -16435,7 +16493,7 @@
   text-align: center;
 }
 .sk-scope .kp-greet {
-  margin: 0;
+  margin: 0 0 -10px;
   font-size: 21px;
   color: var(--color-mist);
   animation: kbRise 320ms ease both;
@@ -16453,17 +16511,9 @@
   font-size: clamp(30px, 4vw, 48px);
 }
 
-/* Her wave, with the speaker that says her hello again beside it. */
-.sk-scope .kp-wvoice {
-  flex-wrap: nowrap;
-  justify-content: center;
-  gap: 14px;
-  width: 100%;
-  max-width: 640px;
-}
+/* Her wave: the lime line, between the question and the pills. */
 .sk-scope .kp-wave {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
   max-width: 560px;
   color: var(--color-acid-lime);
 }
@@ -16474,7 +16524,7 @@
   overflow: visible;
 }
 /* It moves gently, only while she is speaking. */
-.sk-scope .kp-wvoice.is-speaking .kp-wave svg {
+.sk-scope .kp-wave.is-speaking svg {
   transform-origin: 50% 50%;
   animation: kpWave 1.1s ease-in-out infinite alternate;
 }
@@ -16485,34 +16535,6 @@
   to {
     transform: scaleY(0.72);
   }
-}
-.sk-scope .kd-peek .kd-hear {
-  width: 44px;
-  height: 44px;
-  border-width: 1px;
-  border-color: var(--color-smoke);
-  background: var(--color-obsidian);
-  color: var(--color-mist);
-}
-.sk-scope .kd-peek .kd-hear svg {
-  width: 20px;
-  height: 20px;
-}
-.sk-scope .kd-peek .kd-hear:hover {
-  border-color: var(--color-paper);
-  color: var(--color-paper);
-}
-.sk-scope .kd-peek .kb-wvoice.is-speaking .kd-hear {
-  border-color: var(--color-acid-lime);
-  background: transparent;
-  color: var(--color-acid-lime);
-}
-.sk-scope .kd-peek .kb-wvoice.is-speaking .kd-hear::after {
-  border-color: var(--color-acid-lime);
-}
-.sk-scope .kd-peek .kd-hear[data-tip]::before {
-  background: var(--color-bone);
-  color: var(--color-void);
 }
 
 /* One pill for each thing the demo offers. */
@@ -16575,9 +16597,20 @@
 }
 .sk-scope .kd-peek .kp-privacy {
   max-width: 640px;
+  margin: 0;
   font-size: 14px;
   line-height: 1.5;
-  color: var(--color-fog);
+  color: var(--kp-quiet);
+}
+/* How many demos are left: under the notes on a phone only (the bar says it everywhere else). */
+.sk-scope .kp-demos {
+  display: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--color-graphite);
+  color: var(--color-bone);
+  font-size: 13px;
+  font-weight: 500;
 }
 .sk-scope .kd-peek .kp-privacy a {
   color: var(--color-mist);
@@ -16596,20 +16629,29 @@
 
 /* ── The bank's form, waiting at the bottom edge ──────────────── */
 .sk-scope .kp-shelf {
+  --kp-show: max(290px, 32vh);
+  --kp-glow: 140px;
   position: relative;
   flex: none;
   display: flex;
   justify-content: center;
+  box-sizing: border-box;
   width: 100%;
-  height: 290px;
+  /* How much of the form shows, plus room above it for its glow (the clip would cut the glow off). */
+  height: calc(var(--kp-show) + var(--kp-glow));
+  margin-top: calc(var(--kp-glow) * -1);
+  padding-top: var(--kp-glow);
   overflow: hidden;
+  pointer-events: none;
 }
 .sk-scope .kd-peek.is-rising .kp-shelf {
   overflow: visible;
 }
 .sk-scope .kp-paper {
   --kp-bank: #14254a;
+  --kp-stamp: #b3261e;
   --kp-scale: 1;
+  line-height: normal;
   flex: none;
   width: 100%;
   max-width: 820px;
@@ -16676,7 +16718,7 @@
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: var(--color-coral-red);
+  color: var(--kp-stamp);
 }
 .sk-scope .kp-band {
   padding: 7px 12px;
@@ -16714,6 +16756,12 @@
   border: 2px solid var(--color-void);
   background: #f7fbc4;
 }
+.sk-scope .kp-hand {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
 .sk-scope .kp-arrow,
 .sk-scope .kp-beam {
   position: absolute;
@@ -16735,6 +16783,15 @@
   stroke: var(--color-void);
   stroke-width: 1.6;
   stroke-linejoin: round;
+}
+.sk-scope .kp-beam path {
+  stroke-width: 1.4;
+}
+.sk-scope .kp-beam path {
+  stroke-width: 1.4;
+}
+.sk-scope .kp-beam path {
+  stroke-width: 1.4;
 }
 .sk-scope .kp-tag {
   position: absolute;
@@ -16791,43 +16848,123 @@
   box-shadow: 0 -24px 80px -28px rgba(228, 242, 34, 0.22);
 }
 
-/* ── A tablet (tall): the form shows more of itself ───────────── */
-@container kiosk (min-width: 700px) and (min-height: 1000px) {
-  .sk-scope .kp-shelf {
-    height: 540px;
+/* ── A tablet or a phone: no room for five languages in the middle of the bar ── */
+@container kiosk (max-width: 1000px) {
+  .sk-scope .kb.is-peek .kb-bar {
+    min-height: 0;
+    gap: 8px;
+    padding: 12px 40px;
+  }
+  /* The form's drawing on a small screen: no stamp and no gender row, as the design's boards. */
+  .sk-scope .kp-synth,
+  .sk-scope .kp-gender {
+    display: none;
+  }
+  .sk-scope .kp-sheet {
+    gap: 14px;
+  }
+  .sk-scope .kp-logo {
+    width: 34px;
+    height: 34px;
+    font-size: 17px;
+  }
+  .sk-scope .kp-bank small {
+    font-size: 12px;
+  }
+  .sk-scope .kb.is-peek .kb-brand {
+    gap: 10px;
+  }
+  .sk-scope .kb.is-peek .kb-brand .kiosk-mark {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+  /* The counter, the language button, then Exit, 8px apart. */
+  .sk-scope .kb.is-peek .kd-pill {
+    order: 1;
+  }
+  .sk-scope .kp-langslot {
+    position: static;
+    order: 2;
+    transform: none;
+  }
+  .sk-scope .kb.is-peek .kb-right {
+    order: 3;
+    gap: 8px;
+    margin-left: 0;
+  }
+  .sk-scope .kb.is-peek .kb-langs {
+    display: none;
+  }
+  .sk-scope .kp-langpick {
+    display: flex;
+  }
+  .sk-scope .kb.is-peek .kb-tool {
+    padding: 0 14px;
+  }
+}
+
+/* ── A tablet: the form shows more of itself ──────────────────── */
+@container kiosk (min-width: 761px) and (max-width: 1000px) {
+  .sk-scope .kp-main {
+    gap: 28px;
+    padding: 72px 40px 0;
   }
   .sk-scope .kp-title {
     font-size: 60px;
+    line-height: 1.06;
   }
-  .sk-scope .kp-main {
-    padding-top: 72px;
+  .sk-scope .kp-notes {
+    margin-top: 4px;
   }
   .sk-scope .kp-pill {
-    min-height: 64px;
+    gap: 10px;
     padding: 0 20px 0 16px;
     font-size: 17px;
     white-space: nowrap;
   }
 }
-
-/* ── A phone: the pills stacked, the form small (the whole width of it, tiny) ── */
-@container kiosk (max-width: 1000px) {
-  /* Not room to centre it: it sits beside the demos left and Exit. */
-  .sk-scope .kp-langslot {
-    position: static;
-    margin-left: auto;
-    transform: none;
+@container kiosk (min-width: 761px) and (max-width: 1000px) and (min-height: 1000px) {
+  .sk-scope .kp-shelf {
+    --kp-show: 540px;
   }
 }
 
+/* ── A phone: the pills stacked, the form small (the whole width of it, tiny) ── */
 @container kiosk (max-width: 760px) {
-  .sk-scope .kb.is-peek .kb-lang {
-    min-height: 40px;
-    padding: 0 12px;
-    font-size: 14px;
+  .sk-scope .kb.is-peek .kb-bar {
+    padding: 12px 20px;
   }
-  .sk-scope .kp-soon {
+  .sk-scope .kb.is-peek .kb-brand .kiosk-bank small {
     display: none;
+  }
+  /* The bank's name and the word Exit stay, however narrow the phone. */
+  .sk-scope .kb.is-peek .kb-bar .kiosk-mark,
+  .sk-scope .kb.is-peek .kb-bar .kiosk-bank {
+    display: grid;
+  }
+  .sk-scope .kb.is-peek .kb-bar .kd-exit span {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  /* The counter moves under the notes; the language button takes the right, beside Exit. */
+  .sk-scope .kb.is-peek .kd-pill {
+    display: none;
+  }
+  .sk-scope .kp-langslot {
+    margin-left: auto;
+  }
+  .sk-scope .kb.is-peek .kb-right {
+    margin-left: auto;
+  }
+  .sk-scope .kp-langslot + .kd-pill + .kb-right {
+    margin-left: 0;
+  }
+  .sk-scope .kp-demos {
+    display: inline-block;
   }
   .sk-scope .kp-main {
     gap: 28px;
@@ -16837,10 +16974,12 @@
     gap: 16px;
   }
   .sk-scope .kp-greet {
+    margin-bottom: -8px;
     font-size: 17px;
   }
   .sk-scope .kp-title {
     font-size: 36px;
+    line-height: 1.06;
   }
   .sk-scope .kp-pills {
     flex-direction: column;
@@ -16858,6 +16997,10 @@
     font-size: 17px;
     white-space: nowrap;
   }
+  .sk-scope .kp-notes {
+    gap: 10px;
+    margin-top: 4px;
+  }
   .sk-scope .kp-tap {
     font-size: 15px;
   }
@@ -16866,10 +17009,14 @@
   }
   .sk-scope .kp-shelf {
     flex: none;
+    justify-content: flex-start;
     width: min(358px, 100%);
     height: 215px;
     margin: 0 auto;
+    padding-top: 0;
     border-radius: 6px 6px 0 0;
+    background: var(--color-graphite);
+    box-shadow: 0 -24px 80px -20px rgba(228, 242, 34, 0.22);
   }
   .sk-scope .kp-paper {
     --kp-scale: 0.4711;
@@ -16877,11 +17024,16 @@
     max-width: none;
     min-height: 1075px;
     flex: none;
+    box-shadow: none;
+  }
+  /* Her cursor and tag, finger-sized on the small form. */
+  .sk-scope .kp-hand {
+    transform: scale(2.123);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sk-scope .kp-wvoice.is-speaking .kp-wave svg {
+  .sk-scope .kp-wave.is-speaking svg {
     animation: none;
   }
   .sk-scope .kp-paper,

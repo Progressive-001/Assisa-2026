@@ -47,13 +47,15 @@ type WelcomeProps = {
   peek?: PeekChoice[]
   /** The /try welcome's switch is drawn in the top bar, in this slot (until there is one, it is drawn in the welcome). */
   langSlot?: HTMLElement | null
+  /** The /try welcome on a phone says how many demos are left under its notes (the bar has no room). */
+  demosLeft?: number
 }
 
 /** The welcome: the demo at /try shows the pills (`peek`); the branch kiosk, and the website's
  *  walkthrough, show the one Start button. */
 export function Welcome(props: WelcomeProps) {
-  const { peek, spent, speaking, heard, onHear, onChoose, langSlot } = props
-  if (peek) return <PeekWelcome choices={peek} spent={spent} speaking={speaking} heard={heard} onHear={onHear} onChoose={onChoose} langSlot={langSlot} />
+  const { peek, spent, speaking, onChoose, langSlot, demosLeft } = props
+  if (peek) return <PeekWelcome choices={peek} spent={spent} speaking={speaking} onChoose={onChoose} langSlot={langSlot} demosLeft={demosLeft} />
   return <StartWelcome {...props} />
 }
 

@@ -106,6 +106,14 @@ describe('the /try welcome', () => {
     expect(container.querySelectorAll('[role="group"][aria-label="Language"]')).toHaveLength(1)
     expect(container.querySelector('.kp-wave svg path')).not.toBeNull()
     expect(container.querySelector('.turn-line')).toBeNull()
+    // The design's switch has five languages: the three not built yet are there, greyed, and do nothing.
+    expect([...bar.querySelectorAll('.kb-lang')].map((b) => b.textContent)).toEqual(['English', 'Pidgin', 'Yorùbá', 'Igbo', 'Hausa'])
+    expect(bar.querySelectorAll('.kb-lang.is-soon:disabled')).toHaveLength(3)
+    // Nothing the design does not have: no speaker, no coming-soon row, no link under the pills.
+    expect(container.querySelector('.kd-hear')).toBeNull()
+    expect(container.querySelector('.kb-wsoon')).toBeNull()
+    expect(container.querySelector('.kp-privacy a')).toBeNull()
+    expect(bar.querySelector('.kd-pill')?.textContent).toBe('2 of 2 demos left')
   })
 
   it('never leaves the welcome by itself: only a pill (or the switch) moves it on', async () => {
@@ -169,8 +177,16 @@ describe('the /try welcome’s stylesheet (the colours and sizes a browser check
     expect(rule('.kp-title')).toContain('color: var(--color-paper)')
   })
 
-  it('keeps the coming-soon globe small', () => {
-    expect(rule('.kd-peek .kb-wsoon svg')).toMatch(/width: 14px/)
+  it('greys the languages that are not built yet, and has no coming-soon row or speaker', () => {
+    expect(css).toContain('.kb.is-peek .kb-lang.is-soon,')
+    expect(css).not.toContain('kb-wsoon')
+    expect(css).not.toContain('kd-hear')
+  })
+
+  it('gives a phone or a tablet one language button in place of the five', () => {
+    const small = css.slice(css.indexOf('@media (max-width: 1000px)'))
+    expect(small).toMatch(/\.kb\.is-peek \.kb-langs \{\s+display: none;/)
+    expect(small).toMatch(/\.kp-langpick \{\s+display: flex;/)
   })
 
   it('gives the logo its lime tile with a dark A', () => {
@@ -180,7 +196,7 @@ describe('the /try welcome’s stylesheet (the colours and sizes a browser check
   })
 
   it('moves her line only while she speaks, and not at all with reduced motion', () => {
-    expect(css).toContain('.kp-wvoice.is-speaking .kp-wave svg {')
-    expect(css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))).toContain('.kp-wvoice.is-speaking .kp-wave svg')
+    expect(css).toContain('.kp-wave.is-speaking svg {')
+    expect(css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))).toContain('.kp-wave.is-speaking svg')
   })
 })
