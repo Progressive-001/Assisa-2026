@@ -31,7 +31,7 @@ import type { ChoreographyPhase, Language, ThemeMode } from '../types/form';
 const MASKED_LENGTH = GOV_ID_DIGITS;
 
 /** One row of the settings sheet. */
-const SHEET_ROW = 'flex min-h-[54px] w-full items-center gap-3.5 rounded-xl border-0 bg-transparent px-3 py-1 text-left text-[16px] font-medium no-underline';
+const SHEET_ROW = 'flex min-h-[54px] w-full items-center gap-3.5 rounded-xl border-0 bg-transparent px-3 py-1 text-left text-[16px] font-medium text-[color:var(--ui-text)] no-underline';
 
 interface FloatingControlsProps {
   phase: ChoreographyPhase;
@@ -345,6 +345,8 @@ export function FloatingControls({
             : isListening
               ? 'listening'
               : 'idle';
+  // Idle, or a plain note: said quietly, as a placeholder is. What is happening is said in full colour.
+  const quietState = statusState === 'idle' || statusState === 'note';
   // Hands-free: the mic button is the on/off switch, and says so.
   const handsFreeMic = listenOn !== undefined;
   const micLabel = micRefused ? 'Listening off: tap to try typing' : listenOn ? 'Listening on' : 'Listening off';
@@ -466,13 +468,13 @@ export function FloatingControls({
           aria-hidden="true"
           data-testid="settings-scrim"
           onClick={() => setDetailsOpen(false)}
-          className="settings-scrim fixed inset-0 z-[25]"
+          className="settings-scrim fixed inset-0 z-[45]"
           style={{ backgroundColor: 'rgba(8, 9, 10, 0.62)' }}
         />
       )}
 
       {/* BOTTOM FLOATING STACK (no background panel, soft screen-colour fade behind) */}
-      <footer className="floating-fade-bottom pointer-events-none fixed bottom-0 left-0 right-0 z-30 px-4 pb-5 pt-16 sm:px-6 sm:pb-6">
+      <footer className={`floating-fade-bottom pointer-events-none fixed bottom-0 left-0 right-0 ${detailsOpen ? 'z-[46]' : 'z-30'} px-4 pb-5 pt-16 sm:px-6 sm:pb-6`}>
         <div className="relative mx-auto flex max-w-[540px] flex-col items-center gap-2">
           {/* The settings sheet: rises from the answer bar, as wide as the bar, with the form dimmed behind it
               (the scrim, above). One row for each thing she can change; the privacy line is the last. */}
@@ -510,7 +512,6 @@ export function FloatingControls({
               <div className={SHEET_ROW}>
                 {isSpeaking ? <VolumeX className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-accent)' }} /> : <Volume2 className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-accent)' }} />}
                 <span className="min-w-0 flex-1">{isSpeaking ? 'Stop reading' : 'Read it to me'}</span>
-                {voiceButton}
                 <button
                   type="button"
                   role="switch"
@@ -530,6 +531,15 @@ export function FloatingControls({
                   />
                 </button>
               </div>
+
+              {/* Her voice has its own row, named: the round button was a bare glyph beside the other switch. */}
+              {onToggleVoice && (
+                <div className={SHEET_ROW}>
+                  {voiceOn ? <AudioLines className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-accent)' }} /> : <VolumeOff className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-accent)' }} />}
+                  <span className="min-w-0 flex-1">{language === 'pcm' ? 'Assisa voice' : 'Assisa’s voice'}</span>
+                  {voiceButton}
+                </div>
+              )}
 
               <button
                 type="button"
@@ -612,7 +622,7 @@ export function FloatingControls({
                 }}
                 className={`${SHEET_ROW} hover:bg-[var(--pill-line)]`}
               >
-                <LogOut className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-dim)' }} />
+                <LogOut className="h-5 w-5 shrink-0" style={{ color: 'var(--ui-accent)' }} />
                 <span className="min-w-0 flex-1" aria-live="polite">
                   {leaving ? 'Returning…' : 'Exit'}
                 </span>
@@ -933,8 +943,8 @@ export function FloatingControls({
                   data-state={statusState}
                   className={`pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center gap-2.5 px-2 text-[15px]${inputValue === '' ? '' : ' invisible'}`}
                   style={{
-                    color: voiceError ? '#b42318' : isWriting ? 'var(--ui-accent)' : statusState === 'idle' ? 'var(--ui-dim)' : 'var(--ui-text)',
-                    fontWeight: statusState === 'idle' ? 400 : 600,
+                    color: voiceError ? '#b42318' : isWriting ? 'var(--ui-accent)' : quietState ? 'var(--ui-dim)' : 'var(--ui-text)',
+                    fontWeight: quietState ? 400 : 600,
                   }}
                 >
                   {isWriting ? (
@@ -946,7 +956,7 @@ export function FloatingControls({
                     // Whoever's turn it is to talk: Assisa's own sound, or the customer's at the open microphone.
                     <VoiceBars loudness={sheSpeaks ? speakingLevel : hearingLevel} color="var(--ui-accent-line)" />
                   ) : null}
-                  <span className="min-w-0 truncate">{voiceError ?? listeningLabel}</span>
+                  <span className="line-clamp-2 min-w-0 text-[14px] leading-[1.2] sm:text-[15px]">{voiceError ?? listeningLabel}</span>
                 </div>
                 </div>
 

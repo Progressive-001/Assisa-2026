@@ -666,6 +666,7 @@ export const EN = {
   demoOwnFormChoose: 'Choose a file',
   demoOwnFormSlow: 'Up to a minute for a long form. You can stay here while it works.',
   /** The upload screen's own words (screen only, never spoken). */
+  demoBack: 'Back',
   demoOwnFormHeading: 'Put your form on the page.',
   demoOwnFormLead: 'I’ll read it, find the boxes, and fill it with you as you talk.',
   demoOwnFormDrop: 'Drop your form here',

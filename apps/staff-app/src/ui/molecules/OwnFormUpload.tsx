@@ -19,7 +19,7 @@ import { OwnFormError, placeOwnForm, readOwnForm, type OwnForm } from '../../fea
 const STEPS = ['Opening your form', 'Finding the lines, boxes and tick squares', 'Working out each question', 'Ready']
 const MAX_BYTES = 4 * 1024 * 1024
 
-export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang: Language; open?: number; onRead: (own: OwnForm, pages: Array<{ type: string; data: string; preview?: string }>) => void; onSkip: () => void }) {
+export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }: { lang: Language; open?: number; onRead: (own: OwnForm, pages: Array<{ type: string; data: string; preview?: string }>) => void; onSkip: () => void; onBack?: () => void }) {
   const T = linesFor(lang)
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
@@ -138,6 +138,14 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip }: { lang
       onDragLeave={() => setOver(false)}
       onDrop={dropped}
     >
+      {onBack && (
+        <button type="button" className="kdo-backlink" onClick={onBack}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M15 6l-6 6 6 6" />
+          </svg>
+          {T.demoBack}
+        </button>
+      )}
       <div className="kdo-head">
         <span className="kdo-eyebrow">{T.demoOwnFormTitle}</span>
         <h2 className="kdo-title">{T.demoOwnFormHeading}</h2>

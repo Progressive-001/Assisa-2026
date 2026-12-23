@@ -540,6 +540,7 @@ export const PCM: typeof EN = {
   demoOwnFormTitle: 'Upload your own form',
   demoOwnFormChoose: 'Choose file',
   demoOwnFormSlow: 'E fit take up to one minute for long form. You can stay here while e dey work.',
+  demoBack: 'Go back',
   demoOwnFormHeading: 'Put your form for this page.',
   demoOwnFormLead: 'I go read am, find the boxes, and fill am as you dey talk.',
   demoOwnFormDrop: 'Drop your form here',

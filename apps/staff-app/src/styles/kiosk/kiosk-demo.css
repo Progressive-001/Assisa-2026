@@ -256,6 +256,28 @@ a.kb-tool {
   border-color: var(--kb-ink);
   background: color-mix(in srgb, var(--cust-primary) 10%, var(--cust-surface));
 }
+/* "Back", over the heading: out of the step, to the welcome. */
+.kdo-backlink {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--cust-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cust-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.kdo-backlink svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
 .kdo-head {
   display: grid;
   justify-items: center;

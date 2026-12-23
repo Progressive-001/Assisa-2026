@@ -4,12 +4,12 @@
 // (KioskB gives each pill its `go`); the form slides up first. Only the demo at /try shows this: the
 // branch kiosk's welcome (Welcome.tsx) is unchanged.
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { partOfDay } from '../../../features/assistant/agent'
 import { LANGUAGES_SOON } from '../../../features/kiosk/kiosk'
 import { linesFor, type Language } from '../../../features/language/lines'
 import { formatTime } from '../../../lib/format'
 import PrivacyNote from '../../atoms/PrivacyNote'
-import TurnLine from '../../atoms/TurnLine'
 import { Icon } from './icons'
 import { reduceMotion } from './shared'
 import { Svg } from './Svg'
@@ -60,9 +60,12 @@ const PILL_ICON = {
   ),
 } as const
 
+/** Her line: flat, with the wave in the middle (the design's own path). */
+const WAVE = 'M-15 22H200C210 22 212 8 220 8S230 36 238 36S248 3 256 3S266 41 274 41S284 12 292 12S300 30 308 30S316 22 326 22H541'
+
 const OTHER_BOXES = ['FIRST NAME', 'OTHER NAMES (OPTIONAL)', 'DATE OF BIRTH', 'STATE OF ORIGIN', 'BVN']
 
-export function PeekWelcome({ choices, spent, speaking, heard, onHear, onChoose }: {
+export function PeekWelcome({ choices, spent, speaking, heard, onHear, onChoose, langSlot }: {
   choices: PeekChoice[]
   /** Both demos used: said here, kindly, with when they are back and the one thing to do meanwhile. */
   spent?: PeekSpent
@@ -73,6 +76,8 @@ export function PeekWelcome({ choices, spent, speaking, heard, onHear, onChoose 
   onHear: (lang: Language) => void
   /** The visitor answered her (a language or a pill): she stops her hello. */
   onChoose: () => void
+  /** Where the English / Pidgin switch goes: the top bar (the slot KioskB keeps there). Until there is one (the first draw, or no bar), the switch is drawn here. */
+  langSlot?: HTMLElement | null
 }) {
   // The screen stays in English until the visitor chooses the other language on the switch.
   const [chosen, setChosen] = useState<Language>()
@@ -101,23 +106,19 @@ export function PeekWelcome({ choices, spent, speaking, heard, onHear, onChoose 
     onChoose()
   }
   const hello = `${T.kioskGood({ partOfDay: partOfDay() })} ${T.kioskIAm}`
+  const switcher = (
+    <div className="kb-langs" role="group" aria-label="Language">
+      {LANGS.map((l) => (
+        <button key={l.id} type="button" lang={l.id} className={`kb-lang${shown === l.id ? ' is-on' : ''}`} aria-pressed={shown === l.id} onClick={() => choose(l.id)}>
+          {l.native}
+        </button>
+      ))}
+    </div>
+  )
 
   return (
     <div ref={root} className={`kb-welcome kd-peek${rising ? ' is-rising' : ''}`}>
-      <div className="kp-langrow">
-        <div className="kb-langs" role="group" aria-label="Language">
-          {LANGS.map((l) => (
-            <button key={l.id} type="button" lang={l.id} className={`kb-lang${shown === l.id ? ' is-on' : ''}`} aria-pressed={shown === l.id} onClick={() => choose(l.id)}>
-              {l.native}
-            </button>
-          ))}
-        </div>
-        <p className="kb-wsoon kp-soon">
-          <Svg>{Icon.globe}</Svg>
-          {SOON}
-          <span>{T.kioskSoon}</span>
-        </p>
-      </div>
+      {langSlot ? createPortal(switcher, langSlot) : <div className="kp-langrow">{switcher}</div>}
 
       <div className="kp-main">
         {spent ? (
@@ -144,7 +145,9 @@ export function PeekWelcome({ choices, spent, speaking, heard, onHear, onChoose 
               </h1>
               <div className={`kb-wvoice kp-wvoice${speaking ? ' is-speaking' : ''}`}>
                 <div className="kp-wave" aria-hidden="true">
-                  <TurnLine state={speaking ? 'speaking' : 'waiting'} label={T.kioskForm} onTap={() => {}} disabled />
+                  <svg viewBox="-17 0 560 44" fill="none" focusable="false">
+                    <path d={WAVE} stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 </div>
                 <button type="button" className={`kd-hear${heard ? ' is-heard' : ''}`} onClick={() => onHear(shown)} aria-label={heard ? T.demoHearAgain : T.demoHear} data-tip={heard ? T.demoHearAgain : T.demoHear}>
                   <Svg>{Icon.sound}</Svg>
@@ -166,6 +169,11 @@ export function PeekWelcome({ choices, spent, speaking, heard, onHear, onChoose 
                   {T.demoTapOne}
                 </p>
                 <PrivacyNote className="kd-privacy kp-privacy">{T.demoPrivacy}</PrivacyNote>
+                <p className="kb-wsoon kp-soon">
+                  <Svg>{Icon.globe}</Svg>
+                  {SOON}
+                  <span>{T.kioskSoon}</span>
+                </p>
               </div>
             </div>
 

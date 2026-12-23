@@ -14263,6 +14263,28 @@
   border-color: var(--kb-ink);
   background: color-mix(in srgb, var(--cust-primary) 10%, var(--cust-surface));
 }
+/* "Back", over the heading: out of the step, to the welcome. */
+.sk-scope .kdo-backlink {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--cust-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cust-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sk-scope .kdo-backlink svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
 .sk-scope .kdo-head {
   display: grid;
   justify-items: center;
@@ -16220,15 +16242,55 @@
    welcome (kiosk-welcome.css) is unchanged. The colours are the system's own tokens; the sample
    bank's navy is the colour of its printed form, not a brand colour. */
 
-/* ── The bar above it, on the same dark ───────────────────────── */
+/* ── The dark steps: the welcome, and the two a pill can land on ──
+   The page's own words take the dark surface's neutrals; the cards drawn on it (the situations, the sheet
+   the form is put on, the menu) stay white, and give their own words the customer tokens' light values
+   back (design-system/tokens.css), so their text is dark on white as on the design's sheets. */
 .sk-scope .kb.is-peek {
+  --cust-text: var(--color-paper);
+  --cust-text-secondary: var(--color-mist);
+  --cust-border: var(--color-smoke);
+  --cust-surface: var(--color-obsidian);
+  --cust-focus: var(--color-paper);
   background: var(--color-void);
   color: var(--color-paper);
 }
+.sk-scope .kb.is-peek .kb-tile,
+.sk-scope .kb.is-peek .kb-menu,
+.sk-scope .kb.is-peek .kdo-sheet,
+.sk-scope .kb.is-peek .kdo-scan {
+  --cust-text: #101418;
+  --cust-text-secondary: #3f4750;
+  --cust-border: #d8dde3;
+  --cust-surface: #f6f7f9;
+  --cust-focus: #0b5fff;
+}
+.sk-scope .kb.is-peek .kb-view {
+  background: var(--color-void);
+}
+.sk-scope .kb.is-peek .kb-col.is-own {
+  justify-content: flex-start;
+  max-width: 900px;
+}
+.sk-scope .kb.is-peek .kb-col.is-own::before {
+  content: none;
+}
+
+/* ── The bar above it, on the same dark ───────────────────────── */
 .sk-scope .kb.is-peek .kb-bar {
   background: var(--color-void);
   border-bottom: 1px solid var(--color-graphite);
   box-shadow: none;
+}
+/* The logo: a lime square with a dark A. */
+.sk-scope .kb.is-peek .kb-brand .kiosk-mark {
+  border-radius: 8px;
+  background: var(--color-acid-lime);
+  box-shadow: none;
+  color: var(--color-void);
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 600;
 }
 .sk-scope .kb.is-peek .kb-brand .kiosk-bank b {
   color: var(--color-paper);
@@ -16282,50 +16344,74 @@
 .sk-scope .kd-peek.is-rising {
   overflow: hidden;
 }
-.sk-scope .kp-langrow {
-  position: absolute;
-  top: 14px;
-  right: 40px;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
+/* The English / Pidgin switch: in the bar, centred (the bar is positioned for it). */
+.sk-scope .kb.is-peek .kb-bar {
+  position: relative;
 }
-.sk-scope .kd-peek .kb-langs {
+.sk-scope .kp-langslot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+}
+/* (Drawn here only where no bar holds it.) */
+.sk-scope .kp-langrow {
+  display: flex;
+  justify-content: center;
+  padding: 14px 20px 0;
+}
+.sk-scope .kb.is-peek .kb-langs {
   padding: 4px;
   border-radius: 12px;
-  border-color: var(--color-graphite);
+  border: 1px solid var(--color-graphite);
   background: var(--color-obsidian);
 }
-.sk-scope .kd-peek .kb-lang {
+.sk-scope .kb.is-peek .kb-lang {
   min-height: 44px;
   padding: 0 18px;
   border-radius: 9px;
+  background: transparent;
   color: var(--color-mist);
   font-size: 15px;
+  font-weight: 500;
 }
-.sk-scope .kd-peek .kb-lang:hover {
+.sk-scope .kb.is-peek .kb-lang:hover {
   color: var(--color-paper);
 }
-.sk-scope .kd-peek .kb-lang.is-on {
+.sk-scope .kb.is-peek .kb-lang.is-on {
   background: var(--color-paper);
   color: var(--color-void);
+  font-weight: 600;
 }
-.sk-scope .kd-peek .kb-lang:focus-visible,
+.sk-scope .kb.is-peek .kb-lang:focus-visible,
 .sk-scope .kd-peek .kp-pill:focus-visible,
 .sk-scope .kd-peek .kd-hear:focus-visible,
-.sk-scope .kd-peek .kb-start:focus-visible {
+.sk-scope .kd-peek .kb-start:focus-visible,
+.sk-scope .kb.is-peek .kdo-open:focus-visible,
+.sk-scope .kb.is-peek .kdo-backlink:focus-visible {
   outline: 3px solid var(--color-paper);
   outline-offset: 3px;
 }
+/* "More languages soon": one small quiet line, with its small globe. */
 .sk-scope .kd-peek .kb-wsoon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   margin: 0;
-  color: var(--color-ash);
+  color: var(--color-fog);
   font-size: 12px;
 }
+.sk-scope .kd-peek .kb-wsoon svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
 .sk-scope .kd-peek .kb-wsoon span {
-  border-color: var(--color-smoke);
+  padding: 1px 8px;
+  border: 1px solid var(--color-smoke);
+  border-radius: 999px;
 }
 .sk-scope .kp-main {
   flex: 1;
@@ -16356,6 +16442,7 @@
 }
 .sk-scope .kp-title {
   margin: 0;
+  color: var(--color-paper);
   font-size: clamp(38px, 5vw, 68px);
   line-height: 1.04;
   letter-spacing: -0.03em;
@@ -16377,34 +16464,27 @@
 .sk-scope .kp-wave {
   flex: 1;
   min-width: 0;
-}
-.sk-scope .kp-wave .turn-line {
-  max-width: none;
-}
-.sk-scope .kp-wave .tl-face {
-  width: 40px;
-  height: 40px;
-}
-.sk-scope .kp-wave .tl-assisa {
-  border-radius: 12px;
-  background: var(--color-carbon);
+  max-width: 560px;
   color: var(--color-acid-lime);
-  box-shadow: inset 0 0 0 1px var(--color-graphite);
 }
-.sk-scope .kp-wave .tl-you {
-  background: var(--color-obsidian);
-  box-shadow: inset 0 0 0 1px var(--color-smoke);
+.sk-scope .kp-wave svg {
+  display: block;
+  width: 100%;
+  height: 44px;
+  overflow: visible;
 }
-.sk-scope .kp-wave .tl-dot {
-  width: 7px;
-  height: 7px;
-  background: var(--color-graphite);
+/* It moves gently, only while she is speaking. */
+.sk-scope .kp-wvoice.is-speaking .kp-wave svg {
+  transform-origin: 50% 50%;
+  animation: kpWave 1.1s ease-in-out infinite alternate;
 }
-.sk-scope .kp-wave .turn-line.is-speaking .tl-dot {
-  background: rgba(228, 242, 34, calc(0.25 + var(--glow)));
-}
-.sk-scope .kp-wave .turn-line.is-speaking .tl-assisa .tl-ring {
-  border-color: var(--color-acid-lime);
+@keyframes kpWave {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0.72);
+  }
 }
 .sk-scope .kd-peek .kd-hear {
   width: 44px;
@@ -16700,6 +16780,17 @@
   border: 1px solid var(--color-fog);
 }
 
+/* ── The upload step, on the dark ─────────────────────────────── */
+.sk-scope .kb.is-peek .kdo-spinner {
+  border-top-color: var(--color-acid-lime);
+}
+.sk-scope .kb.is-peek .kdo-error {
+  color: var(--color-coral-red);
+}
+.sk-scope .kb.is-peek .kdo-sheet {
+  box-shadow: 0 -24px 80px -28px rgba(228, 242, 34, 0.22);
+}
+
 /* ── A tablet (tall): the form shows more of itself ───────────── */
 @container kiosk (min-width: 700px) and (min-height: 1000px) {
   .sk-scope .kp-shelf {
@@ -16720,11 +16811,20 @@
 }
 
 /* ── A phone: the pills stacked, the form small (the whole width of it, tiny) ── */
-@container kiosk (max-width: 760px) {
-  .sk-scope .kp-langrow {
+@container kiosk (max-width: 1000px) {
+  /* Not room to centre it: it sits beside the demos left and Exit. */
+  .sk-scope .kp-langslot {
     position: static;
-    align-items: center;
-    padding: 14px 20px 0;
+    margin-left: auto;
+    transform: none;
+  }
+}
+
+@container kiosk (max-width: 760px) {
+  .sk-scope .kb.is-peek .kb-lang {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 14px;
   }
   .sk-scope .kp-soon {
     display: none;
@@ -16781,6 +16881,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .sk-scope .kp-wvoice.is-speaking .kp-wave svg {
+    animation: none;
+  }
   .sk-scope .kp-paper,
   .sk-scope .kd-peek.is-rising .kp-top {
     transition: none;

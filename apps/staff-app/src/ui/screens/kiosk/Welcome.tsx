@@ -45,13 +45,15 @@ type WelcomeProps = {
   onChoose: () => void
   /** The /try demo's welcome (design F): a pill for each choice, in place of Start and the turns. */
   peek?: PeekChoice[]
+  /** The /try welcome's switch is drawn in the top bar, in this slot (until there is one, it is drawn in the welcome). */
+  langSlot?: HTMLElement | null
 }
 
 /** The welcome: the demo at /try shows the pills (`peek`); the branch kiosk, and the website's
  *  walkthrough, show the one Start button. */
 export function Welcome(props: WelcomeProps) {
-  const { peek, spent, speaking, heard, onHear, onChoose } = props
-  if (peek) return <PeekWelcome choices={peek} spent={spent} speaking={speaking} heard={heard} onHear={onHear} onChoose={onChoose} />
+  const { peek, spent, speaking, heard, onHear, onChoose, langSlot } = props
+  if (peek) return <PeekWelcome choices={peek} spent={spent} speaking={speaking} heard={heard} onHear={onHear} onChoose={onChoose} langSlot={langSlot} />
   return <StartWelcome {...props} />
 }
 

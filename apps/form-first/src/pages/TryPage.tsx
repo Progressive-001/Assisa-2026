@@ -746,11 +746,14 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     : !handsFree || silent
       ? gettingReady ? gettingReadyLine(language) : null
       : hf.pause
-        ? handsFreeLine(hf.pause, language)
+        ? // The mic is simply off after a quiet moment: she said so aloud, and the bar says "Tap the mic, or type here…".
+          hf.pause === 'silence'
+          ? null
+          : handsFreeLine(hf.pause, language)
         : typedOnly && questionOpen
           ? typeThisOneLine(language)
           : handsFreeBusy && !hf.on
-            ? handsFreeLine('silence', language)
+            ? null
             : gettingReady ? gettingReadyLine(language) : null;
   // The model could not be had: said once, aloud, as a pause by itself is (hands-free says its
   // own when it finds out by trying).

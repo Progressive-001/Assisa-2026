@@ -2,6 +2,8 @@
 // The /try welcome (design F): a pill for each choice the demo offers, in place of the Start button.
 // A tap on a pill starts in the language on screen and does what the tile did, in one go. The real
 // kiosk screen, with the store and the voice stood in for: nothing is sent, nothing is spent.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { createElement } from 'react'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -96,9 +98,89 @@ describe('the /try welcome', () => {
     expect(opened.mock.calls[0][2]).toBe('pcm')
   })
 
+  it('keeps the switch in the top bar, and draws her line as the design’s lime wave, not the dotted strip', async () => {
+    const { container } = render(createElement(KioskB, { demo: { onGetStarted: () => {} }, onNext: () => {}, onLeave: () => {}, onOpenForm: opened }))
+    await settle()
+    const bar = container.querySelector('.kb-bar') as HTMLElement
+    expect(bar.querySelector('.kp-langslot [role="group"][aria-label="Language"]')).not.toBeNull()
+    expect(container.querySelectorAll('[role="group"][aria-label="Language"]')).toHaveLength(1)
+    expect(container.querySelector('.kp-wave svg path')).not.toBeNull()
+    expect(container.querySelector('.turn-line')).toBeNull()
+  })
+
+  it('never leaves the welcome by itself: only a pill (or the switch) moves it on', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    try {
+      await show()
+      for (let i = 0; i < 12; i++) await act(async () => vi.advanceTimersByTimeAsync(10_000))
+      expect(opened).not.toHaveBeenCalled()
+      expect(screen.getByRole('heading', { name: EN.kioskForm })).toBeTruthy()
+      expect(pill(EN.demoMoneyTitle)).toBeTruthy()
+      expect(screen.queryByRole('group', { name: EN.demoPick })).toBeNull()
+      // The switch changes the language on screen and nothing else.
+      await act(async () => screen.getByRole('button', { name: 'Pidgin' }).click())
+      await act(async () => vi.advanceTimersByTimeAsync(60_000))
+      expect(screen.getByRole('heading', { name: PCM.kioskForm })).toBeTruthy()
+      expect(opened).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a money problem lands on the situations, still in the dark look', async () => {
+    const { container } = render(createElement(KioskB, { demo: { onGetStarted: () => {} }, onNext: () => {}, onLeave: () => {}, onOpenForm: opened }))
+    await settle()
+    await act(async () => pill(EN.demoMoneyTitle).click())
+    await settle()
+    expect(screen.getByRole('group', { name: EN.demoPick })).toBeTruthy()
+    expect(container.querySelector('.kb')?.classList.contains('is-peek')).toBe(true)
+  })
+
+  it('the upload pill lands on the upload step alone, in the dark look, with a way back to the welcome', async () => {
+    const { container } = render(createElement(KioskB, { demo: { onGetStarted: () => {} }, onNext: () => {}, onLeave: () => {}, onOpenForm: opened }))
+    await settle()
+    await act(async () => pill(EN.demoOwnFormTitle).click())
+    await settle()
+    const root = container.querySelector('.kb') as HTMLElement
+    expect(root.classList.contains('is-peek')).toBe(true)
+    expect(container.querySelector('.kdo-sheet .kdo-open')).not.toBeNull()
+    // Not the list of tiles it sits under, and not her question or the "your turn" line.
+    expect(container.querySelector('.kb-tiles-form')).toBeNull()
+    expect(container.querySelector('.kb-dock')).toBeNull()
+    expect(screen.queryByText(EN.demoMoneyTitle)).toBeNull()
+    await act(async () => screen.getByRole('button', { name: EN.demoBack }).click())
+    await settle()
+    expect(screen.getByRole('heading', { name: EN.kioskForm })).toBeTruthy()
+    expect(pill(EN.demoMoneyTitle)).toBeTruthy()
+  })
+
   it('the website’s walkthrough keeps its Start button', async () => {
     await show({ selfPlaying: true })
     expect(screen.getByRole('button', { name: EN.kioskStartIn })).toBeTruthy()
     expect(screen.queryByRole('button', { name: EN.demoMoneyTitle })).toBeNull()
+  })
+})
+
+describe('the /try welcome’s stylesheet (the colours and sizes a browser check found wrong)', () => {
+  const css = readFileSync(join(__dirname, '..', '..', 'src', 'styles', 'kiosk', 'kiosk-peek.css'), 'utf8').replace(/\r\n/g, '\n')
+  const rule = (selector: string) => css.slice(css.indexOf(`${selector} {`), css.indexOf('}', css.indexOf(`${selector} {`)))
+
+  it('says "What did you come for?" in white, on the dark', () => {
+    expect(rule('.kp-title')).toContain('color: var(--color-paper)')
+  })
+
+  it('keeps the coming-soon globe small', () => {
+    expect(rule('.kd-peek .kb-wsoon svg')).toMatch(/width: 14px/)
+  })
+
+  it('gives the logo its lime tile with a dark A', () => {
+    const logo = rule('.kb.is-peek .kb-brand .kiosk-mark')
+    expect(logo).toContain('background: var(--color-acid-lime)')
+    expect(logo).toContain('color: var(--color-void)')
+  })
+
+  it('moves her line only while she speaks, and not at all with reduced motion', () => {
+    expect(css).toContain('.kp-wvoice.is-speaking .kp-wave svg {')
+    expect(css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))).toContain('.kp-wvoice.is-speaking .kp-wave svg')
   })
 })

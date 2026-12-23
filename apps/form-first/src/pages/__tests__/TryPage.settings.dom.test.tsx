@@ -150,3 +150,44 @@ describe('the answer bar', () => {
     expect(screen.getByTestId('listening-line').className).not.toContain('invisible');
   });
 });
+
+describe('what a browser check found wrong', () => {
+  it('draws the sheet and its dim layer above Assisa’s cursor, and the Exit row like the others', async () => {
+    const user = typist();
+    open();
+    await wait(100);
+    await user.click(screen.getByLabelText('Settings'));
+    // The cursor is drawn at z-40: the dim layer and the sheet's footer are above it.
+    expect(screen.getByTestId('settings-scrim').className).toContain('z-[45]');
+    expect((screen.getByTestId('settings-sheet').closest('footer') as HTMLElement).className).toContain('z-[46]');
+    const exit = within(sheet()).getByLabelText('Exit to kiosk welcome');
+    expect(exit.className).toContain('text-[color:var(--ui-text)]');
+    expect(exit.className).toContain('no-underline');
+    await user.click(screen.getByLabelText('Close settings'));
+    expect((typingBox().closest('footer') as HTMLElement).className).toContain('z-30');
+  });
+
+  it('names the voice switch in a row of its own, so it is not a bare glyph beside "Read it to me"', async () => {
+    const user = typist();
+    open();
+    await wait(100);
+    await user.click(screen.getByLabelText('Settings'));
+    const toggle = screen.getByTestId('voice-toggle');
+    const row = toggle.parentElement as HTMLElement;
+    expect(row.textContent).toContain('Assisa’s voice');
+    // Not in the "Read it to me" row.
+    expect(within(sheet()).getByRole('switch', { name: 'Read it to me' }).parentElement).not.toBe(row);
+  });
+
+  it('says the bar’s idle words like a placeholder: quiet, normal weight, and free to wrap', async () => {
+    open();
+    await wait(100);
+    const line = screen.getByTestId('listening-line');
+    if (line.getAttribute('data-state') === 'idle') {
+      expect(line.style.fontWeight).toBe('400');
+      expect(line.textContent).toBe('Tap the mic, or type here…');
+    }
+    expect(line.querySelector('span')?.className).toContain('line-clamp-2');
+    expect(line.querySelector('span')?.className).not.toContain('truncate');
+  });
+});
