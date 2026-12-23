@@ -3,6 +3,7 @@ import { linesFor, type Language } from '../../features/language/lines'
 import { ACCEPT, prepare, warmUp, closeReader } from '../../features/forms/prepare'
 import { loadOwner, useOwner } from '../../features/guest/owner'
 import { OwnFormError, placeOwnForm, readOwnForm, type OwnForm } from '../../features/guest/demoForms'
+import { riseTo } from '../../lib/riseBridge'
 
 // "Upload your own form", in "Try the demo".
 //
@@ -151,7 +152,7 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
 
   /** The uploaded page as a drawing: its name, then bars and boxes, with the first `found` boxes lit. */
   const page = (name: string, count: number, found: number, extra?: ReactNode, step?: number) => (
-    <div className="kdo-sheet is-page" data-step={step}>
+    <div className="kdo-sheet is-page" data-step={step} data-rise-target>
       <div className="kdo-file">
         <span className="kdo-file-name">
           <svg viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
@@ -242,7 +243,7 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
           {back(T.demoBack, again)}
           {head(T.demoOwnFormOrderTitle({ pages: order.length }), <p className="kdo-lead">{T.demoOwnFormOrderLead}</p>)}
         </div>
-        <div className="kdo-sheet is-order">
+        <div className="kdo-sheet is-order" data-rise-target>
           <ol className="kdo-pages">
             {order.map((f, i) => (
               <li
@@ -335,7 +336,17 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
             <>
               <p className="kdo-lead">{T.demoOwnFormReadyLead({ pages: ready.count })}</p>
               <div className="kdo-actions">
-                <button type="button" className="kdo-open" onClick={() => onRead(ready.own, ready.pages)}>
+                <button
+                  type="button"
+                  className="kdo-open"
+                  onClick={(e) => {
+                    // Their page rises to where the form screen puts it, and the real form shows on it (riseBridge.ts).
+                    const sheet = e.currentTarget.closest('.kdo')?.querySelector<HTMLElement>('.kdo-sheet')
+                    const go = () => onRead(ready.own, ready.pages)
+                    if (sheet) riseTo(sheet, go)
+                    else go()
+                  }}
+                >
                   <span>{T.demoOwnFormStart}</span>
                   <svg viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
                     <path d="M5 12h14" />
@@ -388,7 +399,7 @@ export default function OwnFormUpload({ lang, open = 0, onRead, onSkip, onBack }
           </button>
         )}
       </div>
-      <div className="kdo-sheet">
+      <div className="kdo-sheet" data-rise-target>
         <div className="kdo-zone">
           <span className="kdo-plate" aria-hidden="true">
             <svg viewBox="0 0 24 24" {...stroke}>

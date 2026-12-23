@@ -10,7 +10,7 @@ import PrivacyNote from '../../atoms/PrivacyNote'
 import TurnLine from '../../atoms/TurnLine'
 import KioskWelcomeArt from '../../molecules/KioskWelcomeArt'
 import { Icon } from './icons'
-import { PeekWelcome, type PeekChoice } from './PeekWelcome'
+import { PeekWelcome, type PeekChoice, type PeekSits } from './PeekWelcome'
 import { Svg } from './Svg'
 
 const LANGS: { id: Language; native: string }[] = [
@@ -49,13 +49,15 @@ type WelcomeProps = {
   langSlot?: HTMLElement | null
   /** The /try welcome on a phone says how many demos are left under its notes (the bar has no room). */
   demosLeft?: number
+  /** The /try welcome's second question, after "A money problem". */
+  sits?: PeekSits
 }
 
 /** The welcome: the demo at /try shows the pills (`peek`); the branch kiosk, and the website's
  *  walkthrough, show the one Start button. */
 export function Welcome(props: WelcomeProps) {
-  const { peek, spent, speaking, onChoose, langSlot, demosLeft } = props
-  if (peek) return <PeekWelcome choices={peek} spent={spent} speaking={speaking} onChoose={onChoose} langSlot={langSlot} demosLeft={demosLeft} />
+  const { peek, spent, speaking, onChoose, langSlot, demosLeft, sits } = props
+  if (peek) return <PeekWelcome choices={peek} spent={spent} speaking={speaking} onChoose={onChoose} langSlot={langSlot} demosLeft={demosLeft} sits={sits} />
   return <StartWelcome {...props} />
 }
 

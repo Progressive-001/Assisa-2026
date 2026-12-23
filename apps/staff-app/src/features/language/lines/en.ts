@@ -708,6 +708,8 @@ export const EN = {
   demoHearAgain: 'Hear it again',
   // The /try welcome (screen only, never spoken): the one line under the choices, and the privacy note.
   demoTapOne: 'Tap one, and I’ll start writing.',
+  demoSayOrTap: 'I’m listening. Say it, or tap one.',
+  demoComplaintPaper: 'Customer Complaint Form',
   demoPrivacy: 'Use made-up details only. Your words are sent out only to be understood. We don’t keep them.',
   demoDetails: 'Your made-up details',
   demoTapToSay: 'Tap to say it',

@@ -45,11 +45,13 @@ describe('the demo’s colours', () => {
   })
 
   it('keeps lime to actions, never as a large decorative fill', () => {
-    // The two places lime fills a shape are the demos bar/dot and the primary buttons.
+    // Where lime fills a shape in the demo: the demos bar and its dot, the primary buttons, the tick
+    // and the bank's mark at the end, and on "Upload your own form" the step being done now and the
+    // 3px line that passes down the page while it is read (the /try design, Dec 2026).
     const limeFills = [...demo.matchAll(/background:\s*(?:var\(--cust-primary\)|var\(--color-acid-lime\))/g)]
     const limeBars = [...kiosk.matchAll(/background:\s*(?:var\(--cust-primary\)|var\(--color-acid-lime\))/g)]
     // A handful, each a control — not a palette sprayed over the screen.
-    expect(limeFills.length).toBeLessThanOrEqual(6)
+    expect(limeFills.length).toBeLessThanOrEqual(8)
     expect(limeBars.length).toBeLessThanOrEqual(8)
   })
 

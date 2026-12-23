@@ -52,10 +52,13 @@ describe('choosing a situation is a question on its own', () => {
     })
     // The demo has one form, the complaint, so the money pill goes straight to "Which made-up situation?".
     const situations = await screen.findByLabelText(linesFor('en').demoPick)
-    const body = container.querySelector('.kb-body')
-    expect(body?.classList.contains('is-picking')).toBe(true)
+    // Since the /try design (Dec 2026) the question is asked on the welcome's own screen: the words
+    // change, the form goes on waiting below, and there is no conversation column yet.
+    expect(situations.classList.contains('kp-pills')).toBe(true)
+    expect(container.querySelector('.kd-peek .kp-shelf')).not.toBeNull()
+    expect(container.querySelector('.kb-body')).toBeNull()
+    expect(container.querySelector('.kp-chosen')?.textContent).toContain(linesFor('en').demoMoneyTitle)
     // The paper and its strip appear only once a situation is chosen.
-    expect(body?.classList.contains('has-form')).toBe(false)
     expect(container.querySelector('aside.kb-form')).toBeNull()
     expect(container.querySelector('.kb-form-page')).toBeNull()
     // The four made-up situations are the answer to the question, and the visitor's own words a fifth.

@@ -58,7 +58,7 @@ import { initials, KIOSK_POINT_MS, reduceMotion, type Said, type Stage } from '.
 import { StaffChoice } from './kiosk/StaffChoice'
 import { usePaperFollow } from './kiosk/usePaperFollow'
 import { useSendState } from './kiosk/useSendState'
-import { LangPick, type PeekChoice } from './kiosk/PeekWelcome'
+import { LangPick, type PeekChoice, type PeekSits } from './kiosk/PeekWelcome'
 import { Welcome } from './kiosk/Welcome'
 
 // The screen's parts live in ./kiosk; these are re-exported so the imports elsewhere stay as they were.
@@ -837,6 +837,22 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
   // (the form is on the form screen, once a situation is picked).
   const formBeside = !!form && !picking
   const turn: LiveState = reader.speaking ? 'speaking' : reader.listening ? (reader.hearing ? 'hearing' : 'listening') : 'waiting'
+  // The /try demo asks its second question (which made-up situation) on the welcome's own screen:
+  // the words change, and the form that waits below is the one that rises when they choose.
+  const peekPicking = peek && picking
+  const peekSits: PeekSits | undefined = peekPicking
+    ? {
+        lang,
+        onLang: changeLanguage,
+        title: T.demoPick,
+        chosen: T.demoMoneyTitle,
+        change: T.kioskChange,
+        onChange: reset,
+        note: turn === 'listening' || turn === 'hearing' ? T.demoSayOrTap : T.demoTapOne,
+        paper: T.demoComplaintPaper,
+        items: [...SCENARIOS.map((sc) => ({ id: sc.id, amount: sc.amount, label: titleFor(sc, lang), go: () => pickSituation(sc) })), { id: 'own', label: T.demoOwnTitle, go: () => pickSituation(null) }],
+      }
+    : undefined
   const turnLabel = turn === 'speaking' ? T.liveSpeaking : turn === 'hearing' ? T.liveHearing : turn === 'listening' ? T.kioskListening : asking || picking || stage === 'staff' ? T.kioskYourTurn : T.kioskStarting
   const dock = (
     <div className="kb-dock">
@@ -892,9 +908,9 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
           </span>
           {/* The demo's budget sits on its own, away from the bank's name: it is the one number a
               visitor needs to understand before they start, so it gets its own space and a word. */}
-          {peek && stage === 'welcome' && <div className="kp-langslot" ref={setLangSlot} />}
+          {peek && (stage === 'welcome' || peekPicking) && <div className="kp-langslot" ref={setLangSlot} />}
           {/* After the welcome a phone or a tablet keeps its language button in the bar (the design's boards). */}
-          {darkStep && stage !== 'welcome' && (
+          {darkStep && stage !== 'welcome' && !peekPicking && (
             <div className="kp-langslot is-step">
               <LangPick value={lang} onChange={changeLanguage} soon={T.kioskSoon} />
             </div>
@@ -936,9 +952,9 @@ export default function KioskB({ onLeave, onNext, demo, onOpenForm }: { onLeave:
       )}
 
       <main className="kiosk-view kb-view">
-        {stage === 'welcome' && <Welcome point={point === 'start'} onStart={start} demo={!!demo} speaking={greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} peek={peekChoices} langSlot={langSlot} demosLeft={run.demosLeft} spent={spentOut ? { backAt: run.backAt, onNext: () => demo?.onGetStarted() } : undefined} />}
+        {(stage === 'welcome' || peekPicking) && <Welcome sits={peekSits} point={point === 'start'} onStart={start} demo={!!demo} speaking={peek ? (turn === 'speaking' ? (stage === 'welcome' ? greetLang : lang) : undefined) : greeting ? greetLang : undefined} heard={hear > 0} onHear={sayWelcome} onChoose={() => setGreeting(false)} peek={peekChoices} langSlot={langSlot} demosLeft={run.demosLeft} spent={spentOut ? { backAt: run.backAt, onNext: () => demo?.onGetStarted() } : undefined} />}
 
-        {stage === 'thread' && !away && !helping && (
+        {stage === 'thread' && !away && !helping && !peekPicking && (
           <div className={`kb-body${formBeside ? ' has-form' : ''}${picking ? ' is-picking' : ''}${paperUp ? ' is-form-open' : ''}${pinned ? ' is-pinned' : ''}${seenUpTo ? ' kd-returned' : ''}`}>
             <div className="kb-thread">
               {request ? (

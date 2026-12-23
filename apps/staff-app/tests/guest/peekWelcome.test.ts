@@ -24,6 +24,8 @@ import { WORKFLOW } from '../../src/data/workflow'
 import { EN } from '../../src/features/language/lines/en'
 import { PCM } from '../../src/features/language/lines/pcm'
 import KioskB from '../../src/ui/screens/KioskB'
+import { STRAIGHT, voiceLevel, wavePath } from '../../src/lib/herWave'
+import { HerWave } from '../../src/ui/screens/kiosk/HerWave'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const settle = async () => {
@@ -195,8 +197,103 @@ describe('the /try welcome’s stylesheet (the colours and sizes a browser check
     expect(logo).toContain('color: var(--color-void)')
   })
 
-  it('moves her line only while she speaks, and not at all with reduced motion', () => {
-    expect(css).toContain('.kp-wave.is-speaking svg {')
-    expect(css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))).toContain('.kp-wave.is-speaking svg')
+  it('draws her line straight while she is silent, and as waves only while she speaks', () => {
+    // Silent: exactly a straight line, whatever the moment.
+    expect(wavePath(0, 0)).toBe(STRAIGHT)
+    expect(wavePath(0, 3.7)).toBe(STRAIGHT)
+    expect(STRAIGHT).toBe('M0 22H560')
+    // Speaking: it leaves the middle, it starts and ends on the middle, and it moves with time.
+    const ys = (d: string) => d.split(/[ML]/).filter(Boolean).map((p) => Number(p.split(' ')[1]))
+    const spoken = ys(wavePath(1, 0.4))
+    expect(Math.max(...spoken.map((y) => Math.abs(y - 22)))).toBeGreaterThan(8)
+    expect(Math.max(...spoken.map((y) => Math.abs(y - 22)))).toBeLessThanOrEqual(22)
+    expect(spoken[0]).toBe(22)
+    expect(spoken.at(-1)).toBeCloseTo(22, 1)
+    expect(wavePath(1, 0.4)).not.toBe(wavePath(1, 0.5))
+    // While she speaks the waves never sink to nothing.
+    for (let t = 0; t < 12; t += 0.07) expect(voiceLevel(t)).toBeGreaterThanOrEqual(0.25)
+    // Nothing in the stylesheet moves the line: it is drawn from whether she is speaking.
+    expect(css).not.toContain('kpWave')
+  })
+
+  it('shows the straight line on the welcome before she has said a word', async () => {
+    const { container } = render(createElement(HerWave, { speaking: false }))
+    expect(container.querySelector('.kp-wave path')?.getAttribute('d')).toBe(STRAIGHT)
+    expect(container.querySelector('.kp-wave')?.classList.contains('is-speaking')).toBe(false)
+    const { container: talking } = render(createElement(HerWave, { speaking: true }))
+    await settle()
+    expect(talking.querySelector('.kp-wave path')?.getAttribute('d')).not.toBe(STRAIGHT)
+  })
+})
+
+describe('a money problem: the second question is asked on the same screen', () => {
+  const money = async () => {
+    await show()
+    await act(async () => pill(EN.demoMoneyTitle).click())
+    await settle()
+  }
+
+  it('changes the words and keeps the form waiting below', async () => {
+    await money()
+    const group = screen.getByRole('group', { name: EN.demoPick })
+    expect(group.classList.contains('is-sits')).toBe(true)
+    // The four situations, each with its amount, then their own words.
+    expect(group.querySelectorAll('button')).toHaveLength(5)
+    expect(group.querySelectorAll('.kp-amt')).toHaveLength(4)
+    expect(group.textContent).toContain(EN.demoOwnTitle)
+    expect(document.querySelector('.kp-title')?.textContent).toBe(EN.demoPick)
+    // The same waiting form, named as the one a money problem fills.
+    expect(document.querySelector('.kp-shelf .kp-paper')).not.toBeNull()
+    expect(document.querySelector('.kp-bank small')?.textContent).toBe(EN.demoComplaintPaper)
+    // No conversation column, and no name of a service. The language switch stays in the bar, so the
+    // bar is the same bar on both questions.
+    expect(document.querySelector('.kb-body')).toBeNull()
+    expect(document.querySelectorAll('.kb-bar .kp-langslot .kb-langs')).toHaveLength(1)
+    expect(document.body.textContent).not.toMatch(/OpenAI|Gemini|—/)
+  })
+
+  it('says a tap starts it when she is not listening', async () => {
+    await money()
+    expect(document.querySelector('.kp-notes')?.textContent).toContain(EN.demoTapOne)
+  })
+
+  it('"Change" goes back to the first question', async () => {
+    await money()
+    await act(async () => (document.querySelector('.kp-chosen') as HTMLButtonElement).click())
+    await settle()
+    expect(screen.queryByRole('group', { name: EN.demoPick })).toBeNull()
+    expect(pill(EN.demoMoneyTitle)).toBeTruthy()
+    expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('a situation opens the complaint form once, with its made-up details', async () => {
+    await money()
+    const first = screen.getByRole('group', { name: EN.demoPick }).querySelector('button') as HTMLButtonElement
+    await act(async () => first.click())
+    await settle()
+    expect(opened).toHaveBeenCalledTimes(1)
+    expect(opened.mock.calls[0][0]).toBe(WORKFLOW.id)
+    expect(opened.mock.calls[0][1]).toBeTruthy()
+  })
+
+  it('has its new lines in Pidgin too', () => {
+    for (const line of [PCM.demoSayOrTap, PCM.demoComplaintPaper]) expect(line.length).toBeGreaterThan(0)
+  })
+})
+
+describe('the hand-over to the next screen', () => {
+  const css = readFileSync(join(__dirname, '../../src/styles/kiosk/kiosk-peek.css'), 'utf8')
+  const code = readFileSync(join(__dirname, '../../src/lib/riseBridge.ts'), 'utf8')
+
+  it('covers the page while the next screen is built, and carries the sheet over it', () => {
+    expect(css).toContain('.kp-bridge-cover {')
+    expect(css).toContain('.kp-bridge-sheet {')
+    // What was drawn fades as it rises, so two different drawings are never seen at once.
+    expect(css).toContain('.kp-bridge-sheet.is-blank > * {')
+  })
+
+  it('finds the next screen’s own sheet, and never moves with reduced motion', () => {
+    expect(code).toContain('[data-form-sheet], [data-rise-target]')
+    expect(code).toContain('reduceMotion()')
   })
 })

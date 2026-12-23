@@ -14251,6 +14251,7 @@
   --kdo-faint: #c9c9c2;
   --kdo-chip: #f0f0ec;
   --kdo-lit: #f7fbc4;
+  --kdo-zone: #fafaf7;
   grid-column: 1 / -1;
   flex: 1;
   display: flex;
@@ -14465,6 +14466,167 @@
   flex-direction: column;
   gap: 16px;
   padding: 28px 32px 0;
+}
+/* Several photos: each page as a numbered tile, in the order she will read them. */
+/* (It grows with its pages, and the screen scrolls: a phone shows two to a row.) */
+.sk-scope .kdo.is-order,
+.sk-scope .kdo-sheet.is-order {
+  flex: 1 0 auto;
+}
+.sk-scope .kdo-sheet.is-order {
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding: 36px 32px 28px;
+}
+.sk-scope .kdo-pages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sk-scope .kdo-pages li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 156px;
+}
+.sk-scope .kdo-pages li.is-held {
+  opacity: 0.5;
+}
+.sk-scope .kdo-thumb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  height: 172px;
+  box-sizing: border-box;
+  padding: 16px 14px;
+  border: 1px solid var(--color-fog);
+  background: var(--color-paper);
+  cursor: grab;
+}
+.sk-scope .kdo-thumb i {
+  height: 6px;
+  background: var(--kdo-faint);
+}
+.sk-scope .kdo-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sk-scope .kdo-num {
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--color-void);
+  color: var(--cust-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+.sk-scope .kdo-page-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sk-scope .kdo-page-name b {
+  font-size: 14px;
+  line-height: 17px;
+  font-weight: 600;
+}
+.sk-scope .kdo-page-name span {
+  overflow: hidden;
+  color: var(--kdo-quiet);
+  font-size: 13px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sk-scope .kdo-page-tools {
+  display: flex;
+  gap: 6px;
+}
+.sk-scope .kdo-page-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--kdo-faint);
+  border-radius: 10px;
+  background: var(--color-paper);
+  color: var(--color-void);
+  cursor: pointer;
+}
+.sk-scope .kdo-page-tools button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.sk-scope .kdo-page-tools svg {
+  width: 18px;
+  height: 18px;
+}
+.sk-scope .kdo-add button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 172px;
+  box-sizing: border-box;
+  border: 2px dashed var(--color-fog);
+  border-radius: 10px;
+  background: var(--kdo-zone);
+  color: var(--color-void);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sk-scope .kdo-add svg {
+  width: 24px;
+  height: 24px;
+}
+.sk-scope .kdo-sheet.is-order .kdo-open {
+  gap: 10px;
+  min-height: 56px;
+  font-size: 18px;
+}
+.sk-scope .kdo-note {
+  margin: 0;
+  color: var(--kdo-quiet);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+.sk-scope .kdo-page-tools button:focus-visible,
+.sk-scope .kdo-add button:focus-visible {
+  outline: 3px solid var(--cust-focus);
+  outline-offset: 3px;
+}
+@container kiosk (max-width: 760px) {
+  .sk-scope .kdo-sheet.is-order {
+    padding: 28px 16px 24px;
+  }
+  .sk-scope .kdo-pages {
+    gap: 22px 14px;
+    width: 100%;
+  }
+  .sk-scope .kdo-pages li {
+    width: calc(50% - 7px);
+  }
 }
 /* Step one: the dashed place the form is dropped on. */
 .sk-scope .kdo-zone {
@@ -16497,6 +16659,18 @@
 .sk-scope .kb.is-peek .kb-bar:has(.kp-langslot:not(.is-step)) {
   min-height: 91px;
 }
+/* The bar never jumps. When a choice is made its language switch fades and the bar settles to the
+   height every later screen gives it, before the screens swap: so the bar is the same bar after. */
+.sk-scope .kb.is-peek .kb-bar {
+  transition: min-height 200ms ease;
+}
+.sk-scope .kb.is-peek:has(.kd-peek.is-rising) .kb-bar:has(.kp-langslot:not(.is-step)) {
+  min-height: 0;
+}
+.sk-scope .kb.is-peek:has(.kd-peek.is-rising) .kp-langslot {
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
 /* The logo: a lime square with a dark A. */
 .sk-scope .kb.is-peek .kb-brand .kiosk-mark {
   flex: none;
@@ -16734,19 +16908,7 @@
   height: 44px;
   overflow: visible;
 }
-/* It moves gently, only while she is speaking. */
-.sk-scope .kp-wave.is-speaking svg {
-  transform-origin: 50% 50%;
-  animation: kpWave 1.1s ease-in-out infinite alternate;
-}
-@keyframes kpWave {
-  from {
-    transform: scaleY(1);
-  }
-  to {
-    transform: scaleY(0.72);
-  }
-}
+/* Straight while she is silent, waves while she speaks: HerWave.tsx draws it, frame by frame. */
 
 /* One pill for each thing the demo offers. */
 .sk-scope .kp-pills {
@@ -16784,6 +16946,66 @@
   border-style: dashed;
   border-color: var(--color-fog);
   background: transparent;
+}
+/* The second question (a money problem): what they chose, with the way back to it. */
+.sk-scope .kp-top.is-sits {
+  gap: 18px;
+  animation: kbRise 320ms ease both;
+}
+/* (Two even lines, never one word left alone on the second.) */
+.sk-scope .kp-top.is-sits .kp-title {
+  text-wrap: balance;
+}
+.sk-scope .kp-chosen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: -4px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--color-smoke);
+  background: var(--color-obsidian);
+  color: var(--color-paper);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sk-scope .kp-chosen svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--color-acid-lime);
+}
+.sk-scope .kp-chosen b {
+  margin-left: 4px;
+  padding-left: 10px;
+  border-left: 1px solid var(--color-smoke);
+  color: var(--color-acid-lime);
+  font-size: 14px;
+  font-weight: 500;
+}
+.sk-scope .kp-chosen:hover {
+  border-color: var(--color-paper);
+}
+.sk-scope .kp-chosen:focus-visible {
+  outline: 3px solid var(--color-paper);
+  outline-offset: 3px;
+}
+/* Each situation: the amount in lime, then what happened. Two to a row. */
+.sk-scope .kp-pills.is-sits {
+  max-width: 760px;
+}
+.sk-scope .kp-pill.kp-sit {
+  min-height: 56px;
+  font-size: 17px;
+}
+.sk-scope .kp-amt {
+  color: var(--color-acid-lime);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 500;
 }
 .sk-scope .kp-notes {
   display: flex;
@@ -16875,16 +17097,79 @@
   box-shadow: 0 -24px 80px -20px rgba(228, 242, 34, 0.22);
   text-align: left;
   transform-origin: 0 0;
-  transform: translateY(0) scale(var(--kp-scale));
-  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: scale(var(--kp-scale));
 }
-.sk-scope .kd-peek.is-rising .kp-paper {
-  transform: translateY(calc(var(--kp-rise, 0px) * -1)) scale(var(--kp-scale));
+
+/* ── The hand-over to the next screen (riseBridge.ts) ─────────── */
+/* A cover over the page below the bar: the next screen is built under it, out of sight. */
+.sk-scope .kp-bridge-cover {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 300;
+  background: var(--color-void);
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+.sk-scope .kp-bridge-cover.is-on {
+  opacity: 1;
+}
+/* The sheet the visitor was looking at, carried to where the next screen's sheet is. */
+.sk-scope .kp-bridge-sheet {
+  position: absolute;
+  z-index: 301;
+  flex: none;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  transform: none;
+  pointer-events: none;
+  animation: none;
+}
+/* What was drawn on it fades as it rises: a clean sheet arrives, and the real form shows on it. */
+.sk-scope .kp-bridge-sheet > * {
+  transition: opacity 300ms ease 100ms;
+}
+.sk-scope .kp-bridge-sheet.is-blank > * {
+  opacity: 0;
+}
+/* The real sheet shows through, in the same place. */
+.sk-scope .kp-bridge-cover.is-leaving,
+.sk-scope .kp-bridge-sheet.is-leaving {
+  opacity: 0;
+  transition: opacity 380ms ease;
+}
+/* The bar, held where it is while the next screen is built under it: it is the same bar on both
+   sides, so it must not blink out and back. */
+.sk-scope .kb.is-peek.kf-top.kp-bridge-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 302;
+  pointer-events: none;
+}
+.sk-scope .kb.is-peek.kf-top.kp-bridge-bar.is-leaving {
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+/* Arriving (the first visit, and every way back to the start): the form comes up from the foot of
+   the screen to where it waits. The same direction it leaves in. */
+.sk-scope .kp-paper {
+  animation: kpArrive 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes kpArrive {
+  from {
+    opacity: 0;
+    transform: translateY(72px) scale(var(--kp-scale));
+  }
 }
 .sk-scope .kd-peek.is-rising .kp-top {
   opacity: 0;
   visibility: hidden;
-  transition: opacity 350ms ease, visibility 0s linear 350ms;
+  transition: opacity 200ms ease, visibility 0s linear 200ms;
 }
 .sk-scope .kp-sheet {
   display: flex;
@@ -17247,12 +17532,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sk-scope .kp-wave.is-speaking svg {
-    animation: none;
-  }
   .sk-scope .kp-paper,
-  .sk-scope .kd-peek.is-rising .kp-top {
+  .sk-scope .kd-peek.is-rising .kp-top,
+  .sk-scope .kb.is-peek .kb-bar {
     transition: none;
+  }
+  .sk-scope .kp-paper {
+    animation: none;
   }
   .sk-scope .kp-greet,
   .sk-scope .kp-title {

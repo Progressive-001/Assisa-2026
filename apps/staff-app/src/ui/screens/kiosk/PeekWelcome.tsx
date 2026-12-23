@@ -3,7 +3,7 @@
 // edge. A tap on a pill starts in the language on screen and goes straight to what that choice does
 // (KioskB gives each pill its `go`); the form slides up first. Only the demo at /try shows this: the
 // branch kiosk's welcome (Welcome.tsx) is unchanged.
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { partOfDay } from '../../../features/assistant/agent'
 import { linesFor, type Language } from '../../../features/language/lines'
@@ -11,7 +11,8 @@ import { formatTime } from '../../../lib/format'
 import PrivacyNote from '../../atoms/PrivacyNote'
 import { demosLeftLine } from './DemoClock'
 import { Icon } from './icons'
-import { reduceMotion } from './shared'
+import { riseTo } from '../../../lib/riseBridge'
+import { HerWave } from './HerWave'
 import { Svg } from './Svg'
 
 /** One pill: a thing the demo offers. `go` starts in the language and does what the tile did. */
@@ -35,9 +36,6 @@ const LANGS_SOON = [
   { id: 'ha', native: 'Hausa' },
 ]
 
-/** How long the form takes to slide up before the app goes on. None with reduced motion, nor in tests. */
-export const SLIDE_MS = 700
-const slideMs = () => (reduceMotion() || import.meta.env.MODE === 'test' ? 0 : SLIDE_MS)
 
 /**
  * A phone or a tablet's language button: the language on show with a small arrow, and the list
@@ -93,15 +91,31 @@ const PILL_ICON = {
 } as const
 
 /** Her line: flat, with the wave in the middle (the design's own path). */
-const WAVE = 'M-15 22H200C210 22 212 8 220 8S230 36 238 36S248 3 256 3S266 41 274 41S284 12 292 12S300 30 308 30S316 22 326 22H541'
 
 const OTHER_BOXES = ['FIRST NAME', 'OTHER NAMES (OPTIONAL)', 'DATE OF BIRTH', 'STATE OF ORIGIN', 'BVN']
 
-export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demosLeft }: {
+/** The welcome's second question, after "A money problem": which made-up situation. */
+export type PeekSits = {
+  title: string
+  /** What they chose first, and the word that takes them back to it. */
+  chosen: string
+  change: string
+  onChange: () => void
+  /** One quiet line under the pills: that she is listening, or that a tap starts. */
+  note: string
+  /** The form that waits below, by name. */
+  paper: string
+  items: { id: string; amount?: string; label: string; go: () => void }[]
+  /** The language the conversation is in by now, and how the switch in the bar changes it. */
+  lang: Language
+  onLang: (l: Language) => void
+}
+
+export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demosLeft, sits }: {
   choices: PeekChoice[]
   /** Both demos used: said here, kindly, with when they are back and the one thing to do meanwhile. */
   spent?: PeekSpent
-  /** The language she is saying her hello in now, if she is. */
+  /** The language she is speaking in now, if she is: her line makes waves only then. */
   speaking?: Language
   /** The visitor answered her (a language or a pill): she stops her hello. */
   onChoose: () => void
@@ -109,31 +123,36 @@ export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demo
   langSlot?: HTMLElement | null
   /** How many demos are left: said under the notes on a phone, where the bar has no room for it. */
   demosLeft?: number
+  /** The second question, when the first was answered "A money problem". */
+  sits?: PeekSits
 }) {
   // The screen stays in English until the visitor chooses the other language on the switch.
   const [chosen, setChosen] = useState<Language>()
   const [rising, setRising] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
-  const timer = useRef<number | undefined>(undefined)
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-  const shown: Language = chosen ?? 'en'
+  const shown: Language = sits?.lang ?? chosen ?? 'en'
   const T = linesFor(shown)
 
+  /** The waiting form rises to where the next screen's own sheet is, and gives way to it there
+   *  (riseBridge.ts). The words above it fade while it goes. */
+  const rise = (go: () => void) => {
+    if (rising) return
+    if (!paper.current) return go()
+    setRising(true)
+    riseTo(paper.current, go)
+  }
   const pick = (c: PeekChoice) => {
     if (rising) return
     onChoose()
-    const ms = slideMs()
-    if (!ms) return c.go(shown)
-    // The form rises to just under the bar while the words above it fade, then the app goes on.
-    const here = paper.current?.getBoundingClientRect().top ?? 0
-    const top = root.current?.getBoundingClientRect().top ?? 0
-    root.current?.style.setProperty('--kp-rise', `${Math.max(0, here - top - 72)}px`)
-    setRising(true)
-    timer.current = window.setTimeout(() => c.go(shown), ms)
+    // A money problem has a second question: the words change, and the form waits where it is.
+    if (c.kind === 'money') return c.go(shown)
+    rise(() => c.go(shown))
   }
   const choose = (l: Language) => {
     setChosen(l)
+    // On the second question the conversation has a language already: the switch changes that one.
+    if (sits) return sits.onLang(l)
     onChoose()
   }
   const hello = `${T.kioskGood({ partOfDay: partOfDay() })} ${T.kioskIAm}`
@@ -157,6 +176,68 @@ export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demo
     </>
   )
 
+  // The bank’s form, waiting at the bottom edge: a drawing, not a form to fill. It stays where it is
+  // while the question above it changes, and rises when the visitor has chosen (riseBridge.ts).
+  const shelf = (
+      <div className="kp-shelf" aria-hidden="true">
+      <div ref={paper} className="kp-paper">
+        <div className="kp-sheet">
+          <div className="kp-head">
+            <span className="kp-logo">S</span>
+            <span className="kp-bank">
+              <b>SANDBOX BANK PLC</b>
+              <small>{sits?.paper ?? 'Account Opening Form: Individual'}</small>
+            </span>
+            <em className="kp-synth">SYNTHETIC: NOT A REAL BANK FORM</em>
+          </div>
+          <div className="kp-band">A. PERSONAL DETAILS</div>
+          <div className="kp-grid">
+            <div className="kp-field">
+              <span>SURNAME</span>
+              <div className="kp-box is-now">
+                <div className="kp-hand">
+                <svg className="kp-arrow" width="20" height="22" viewBox="24 12 68 68" fill="none">
+                  <path d="M31.1 13.1C27.5 12.1 24.2 15.6 25.4 19.1L41.3 73.2C42.8 78.4 46.2 81.1 50.1 80.1C53.1 79.3 55 77.1 56.1 73.2L62.1 52.1L85.8 43.8C89.7 42.4 92.3 39.7 92.1 36.1C91.9 32.8 89.8 30.4 86.3 29.3L31.1 13.1Z" />
+                </svg>
+                <svg className="kp-beam" width="16" height="28" viewBox="0 0 16 28" fill="none">
+                  <path d="M2 2H6.5C7.4 2 8 2.5 8 3.2C8 2.5 8.6 2 9.5 2H14V5H9.5V23H14V26H9.5C8.6 26 8 25.5 8 24.8C8 25.5 7.4 26 6.5 26H2V23H6.5V5H2Z" />
+                </svg>
+                <span className="kp-tag">Assisa pilot</span>
+                </div>
+              </div>
+            </div>
+            {OTHER_BOXES.map((label) => (
+              <div key={label} className="kp-field">
+                <span>{label}</span>
+                <div className="kp-box" />
+              </div>
+            ))}
+          </div>
+          <div className="kp-gender">
+            <span>GENDER</span>
+            <span>
+              <i />
+              Male
+            </span>
+            <span>
+              <i />
+              Female
+            </span>
+          </div>
+          <div className="kp-band">B. CONTACT DETAILS</div>
+          <div className="kp-grid">
+            {['PHONE NUMBER', 'EMAIL ADDRESS (OPTIONAL)', 'HOME ADDRESS', 'CITY OR TOWN'].map((label) => (
+              <div key={label} className="kp-field">
+                <span>{label}</span>
+                <div className="kp-box" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      </div>
+  )
+
   return (
     <div ref={root} className={`kb-welcome kd-peek${rising ? ' is-rising' : ''}`}>
       {langSlot ? createPortal(switcher, langSlot) : <div className="kp-langrow">{switcher}</div>}
@@ -175,20 +256,57 @@ export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demo
               </button>
             </div>
           </div>
+        ) : sits ? (
+          <>
+            {/* A money problem: the same screen asks its second question, and the form waits below. */}
+            <div key="sits" className="kp-top is-sits" lang={shown}>
+              <button type="button" className="kp-chosen" onClick={sits.onChange}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  {PILL_ICON.money}
+                </svg>
+                <span>{sits.chosen}</span>
+                <b>{sits.change}</b>
+              </button>
+              <h1 className="kp-title is-small">{sits.title}</h1>
+              <HerWave speaking={!!speaking} />
+              <div className="kp-pills is-sits" role="group" aria-label={sits.title}>
+                {sits.items.map((s) => (
+                  <button key={s.id} type="button" className={`kp-pill kp-sit${s.amount ? '' : ' is-upload'}`} onClick={() => rise(s.go)}>
+                    {s.amount ? (
+                      <em className="kp-amt">{s.amount}</em>
+                    ) : (
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M4 20l4-1L19 8l-3-3L5 16z" />
+                        <path d="M14 7l3 3" />
+                      </svg>
+                    )}
+                    <span>{s.label}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="kp-notes">
+                <p className="kp-tap">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="9" y="3" width="6" height="11" rx="3" />
+                    <path d="M5 11a7 7 0 0 0 14 0" />
+                    <path d="M12 18v3" />
+                  </svg>
+                  {sits.note}
+                </p>
+              </div>
+            </div>
+            {shelf}
+          </>
         ) : (
           <>
-            <div className="kp-top" lang={shown}>
+            <div key="what" className="kp-top" lang={shown}>
               <p key={`${shown}-hello`} className="kp-greet">
                 {hello}
               </p>
               <h1 key={shown} className="kp-title">
                 {T.kioskForm}
               </h1>
-              <div className={`kp-wave${speaking ? ' is-speaking' : ''}`} aria-hidden="true">
-                <svg viewBox="-17 0 560 44" fill="none" focusable="false">
-                  <path d={WAVE} stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </div>
+              <HerWave speaking={!!speaking} />
               <div className="kp-pills" role="group" aria-label={T.kioskForm}>
                 {choices.map((c) => (
                   <button key={c.id} type="button" className={`kp-pill${c.kind === 'upload' ? ' is-upload' : ''}`} onClick={() => pick(c)}>
@@ -214,64 +332,7 @@ export function PeekWelcome({ choices, spent, speaking, onChoose, langSlot, demo
               </div>
             </div>
 
-            {/* The bank's form, waiting at the bottom edge: a drawing, not a form to fill. */}
-            <div className="kp-shelf" aria-hidden="true">
-            <div ref={paper} className="kp-paper">
-              <div className="kp-sheet">
-                <div className="kp-head">
-                  <span className="kp-logo">S</span>
-                  <span className="kp-bank">
-                    <b>SANDBOX BANK PLC</b>
-                    <small>Account Opening Form: Individual</small>
-                  </span>
-                  <em className="kp-synth">SYNTHETIC: NOT A REAL BANK FORM</em>
-                </div>
-                <div className="kp-band">A. PERSONAL DETAILS</div>
-                <div className="kp-grid">
-                  <div className="kp-field">
-                    <span>SURNAME</span>
-                    <div className="kp-box is-now">
-                      <div className="kp-hand">
-                      <svg className="kp-arrow" width="20" height="22" viewBox="24 12 68 68" fill="none">
-                        <path d="M31.1 13.1C27.5 12.1 24.2 15.6 25.4 19.1L41.3 73.2C42.8 78.4 46.2 81.1 50.1 80.1C53.1 79.3 55 77.1 56.1 73.2L62.1 52.1L85.8 43.8C89.7 42.4 92.3 39.7 92.1 36.1C91.9 32.8 89.8 30.4 86.3 29.3L31.1 13.1Z" />
-                      </svg>
-                      <svg className="kp-beam" width="16" height="28" viewBox="0 0 16 28" fill="none">
-                        <path d="M2 2H6.5C7.4 2 8 2.5 8 3.2C8 2.5 8.6 2 9.5 2H14V5H9.5V23H14V26H9.5C8.6 26 8 25.5 8 24.8C8 25.5 7.4 26 6.5 26H2V23H6.5V5H2Z" />
-                      </svg>
-                      <span className="kp-tag">Assisa pilot</span>
-                      </div>
-                    </div>
-                  </div>
-                  {OTHER_BOXES.map((label) => (
-                    <div key={label} className="kp-field">
-                      <span>{label}</span>
-                      <div className="kp-box" />
-                    </div>
-                  ))}
-                </div>
-                <div className="kp-gender">
-                  <span>GENDER</span>
-                  <span>
-                    <i />
-                    Male
-                  </span>
-                  <span>
-                    <i />
-                    Female
-                  </span>
-                </div>
-                <div className="kp-band">B. CONTACT DETAILS</div>
-                <div className="kp-grid">
-                  {['PHONE NUMBER', 'EMAIL ADDRESS (OPTIONAL)', 'HOME ADDRESS', 'CITY OR TOWN'].map((label) => (
-                    <div key={label} className="kp-field">
-                      <span>{label}</span>
-                      <div className="kp-box" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            </div>
+            {shelf}
           </>
         )}
       </div>
