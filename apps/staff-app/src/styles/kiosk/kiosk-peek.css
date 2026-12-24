@@ -482,7 +482,7 @@
   left: 50%;
   width: min(820px, 100%);
   border-radius: 10px 10px 0 0;
-  box-shadow: 0 -24px 80px -20px rgba(228, 242, 34, 0.22);
+  box-shadow: 0 -24px 80px -20px rgba(228, 242, 34, 0.12);
   transform: translateX(-50%);
   pointer-events: none;
   transition: opacity 120ms ease;
@@ -493,7 +493,8 @@
 /* The lime light around the form. It is alive: a bright edge of light hugs the form and travels
    round it, up one side, across the top and down the other, and fades away down the sides. It
    always keeps the form's shape, so the form is never lit from one side. Only a turn is animated,
-   so it costs the device little. */
+   so it costs the device little. On the welcome it is at half strength: the question above is what
+   the visitor reads first, and the form only waits. The form screen keeps the full light. */
 .kp-light {
   position: absolute;
   top: -12px;
@@ -502,6 +503,7 @@
   width: calc(min(820px, 100%) + 24px);
   border-radius: 20px 20px 0 0;
   overflow: hidden;
+  opacity: 0.5;
   filter: blur(18px);
   transform: translateX(-50%);
   pointer-events: none;
@@ -977,7 +979,7 @@
     padding-top: 0;
     border-radius: 6px 6px 0 0;
     background: var(--color-graphite);
-    box-shadow: 0 -24px 80px -20px rgba(228, 242, 34, 0.22);
+    box-shadow: 0 -24px 80px -20px rgba(228, 242, 34, 0.12);
   }
   /* (On a phone the glow is on the small frame itself, just above.) */
   .kp-stand::before {

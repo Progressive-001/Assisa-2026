@@ -323,6 +323,13 @@ describe('the lime light behind the waiting form', () => {
     expect(formCss).toContain('animation: assisa-light-turn 14s linear infinite;')
   })
 
+  it('is dimmer on the welcome than on the form screen: half strength, and gone while the form rises', () => {
+    expect(css).toMatch(/\.kp-light {[^}]*opacity: 0\.5;/)
+    expect(css).toMatch(/\.kd-peek\.is-rising \.kp-light {\s*opacity: 0;/)
+    // The form screen's own light is not turned down.
+    expect(formCss.slice(formCss.indexOf('.assisa-form-light {'), formCss.indexOf('.assisa-form-light i {'))).not.toContain('opacity: 0.5')
+  })
+
   it('stays, and stays still on the top edge, for a visitor who asked for less motion', () => {
     expect(css).toMatch(/prefers-reduced-motion: reduce\) {[\s\S]*\.kp-light i {\s*animation: none;\s*transform: rotate\(-50deg\);/)
     expect(formCss).toMatch(/prefers-reduced-motion: reduce\) {\s*\.assisa-form-light i {\s*animation: none;\s*transform: rotate\(-50deg\);/)
