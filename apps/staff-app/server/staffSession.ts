@@ -35,6 +35,9 @@ export type SessionNote = {
    *  Part of the signed note, so the tablet can't drop it; only a new sign-in with the password
    *  gives a full session. */
   k?: true
+  /** The kiosk's tablet has a private headset in use. Set only at a kiosk sign-in with the staff
+   *  password. Part of the signed note, so the tablet can't add it. */
+  h?: true
 }
 
 const b64 = (data: Buffer | string) => Buffer.from(data).toString('base64url')
@@ -43,8 +46,16 @@ const mac = (body: string, secret: string) => createHmac('sha256', secret).updat
 /** A short fingerprint of a password hash (not reversible, and not the hash). */
 export const passwordFingerprint = (hash: string) => createHash('sha256').update(hash).digest('base64url').slice(0, 12)
 
-export function newSession(email: string, passwordHash: string, now = Date.now(), kiosk = false): SessionNote {
-  return { sid: randomBytes(16).toString('base64url'), e: email, pw: passwordFingerprint(passwordHash), iat: now, seen: now, ...(kiosk ? { k: true as const } : {}) }
+export function newSession(email: string, passwordHash: string, now = Date.now(), kiosk = false, headset = false): SessionNote {
+  return {
+    sid: randomBytes(16).toString('base64url'),
+    e: email,
+    pw: passwordFingerprint(passwordHash),
+    iat: now,
+    seen: now,
+    ...(kiosk ? { k: true as const } : {}),
+    ...(kiosk && headset ? { h: true as const } : {}),
+  }
 }
 
 /** What a kiosk session's requests are marked with: its own session, without giving the session's id away. */
@@ -77,6 +88,7 @@ export function readSession(token: string | undefined, secrets: string[], now = 
   }
   if (typeof note.e !== 'string' || typeof note.sid !== 'string' || !Number.isFinite(note.iat) || !Number.isFinite(note.seen)) return { ok: false, reason: 'tampered' }
   if (note.k !== undefined && note.k !== true) return { ok: false, reason: 'tampered' }
+  if (note.h !== undefined && (note.h !== true || note.k !== true)) return { ok: false, reason: 'tampered' }
   if (now - note.iat > MAX_SESSION_MS || note.iat > now + 60_000) return { ok: false, reason: 'expired' }
   if (now - note.seen > IDLE_MS) return { ok: false, reason: 'idle' }
   return { ok: true, note }

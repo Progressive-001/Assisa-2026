@@ -85,7 +85,13 @@ describe('the kiosk’s session', () => {
   const signIn = async (email: string, extra: Record<string, unknown> = {}) => {
     const res = await fetch(`${base}/api/staff/sign-in`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: PASSWORD, ...extra }) })
     expect(res.status).toBe(200)
-    return { cookie: String(res.headers.get('set-cookie')).split(';')[0], body: (await res.json()) as { kiosk?: boolean } }
+    return { cookie: String(res.headers.get('set-cookie')).split(';')[0], body: (await res.json()) as { kiosk?: boolean; headset?: boolean } }
+  }
+  const whoAmI = async (cookie: string) => (await (await as(cookie, '/api/staff/me')).json()) as { signedIn: boolean; kiosk?: boolean; headset?: boolean }
+  const noteOf = (cookie: string) => {
+    const check = readSession(cookie.slice(cookie.indexOf('=') + 1), [SECRET])
+    if (!check.ok) throw new Error('The session was not accepted')
+    return check.note
   }
   const as = (cookie: string, path: string, init: RequestInit = {}) => fetch(`${base}${path}`, { ...init, headers: { 'Content-Type': 'application/json', Cookie: cookie } })
   const send = (cookie: string, method: string, path: string, body?: unknown) => as(cookie, path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
@@ -178,6 +184,79 @@ describe('the kiosk’s session', () => {
       expect(readSession(`${body}.${signature}`, [SECRET]).ok).toBe(true)
       // And a mark that isn't exactly "kiosk" is refused, not read as a full session.
       expect(readSession(signSession({ ...note, k: 'no' as unknown as true }, SECRET), [SECRET])).toEqual({ ok: false, reason: 'tampered' })
+    })
+  })
+
+  describe('the headset flag', () => {
+    it('a kiosk sign-in that says a headset is in use is told so, and "who am I" says so too', async () => {
+      const signed = await signIn('n.musa@examplebank.com', { kiosk: true, headset: true })
+      expect(signed.body).toMatchObject({ kiosk: true, headset: true })
+      expect(await whoAmI(signed.cookie)).toMatchObject({ signedIn: true, kiosk: true, headset: true })
+      expect(noteOf(signed.cookie)).toMatchObject({ k: true, h: true })
+    })
+
+    it('a kiosk sign-in without it has no headset, in either answer', async () => {
+      const signed = await signIn('n.musa@examplebank.com', { kiosk: true })
+      expect(signed.body.kiosk).toBe(true)
+      expect(signed.body.headset).toBeUndefined()
+      expect((await whoAmI(signed.cookie)).headset).toBeUndefined()
+      expect(noteOf(signed.cookie).h).toBeUndefined()
+    })
+
+    it('a console sign-in that sends it gets no headset, and its note has no "h"', async () => {
+      const signed = await signIn('a.johnson@examplebank.com', { headset: true })
+      expect(signed.body.headset).toBeUndefined()
+      expect((await whoAmI(signed.cookie)).headset).toBeUndefined()
+      expect(noteOf(signed.cookie).h).toBeUndefined()
+    })
+
+    it('only exactly true counts: "true", 1, "yes" and null do not set it', async () => {
+      for (const headset of ['true', 1, 'yes', null]) {
+        const signed = await signIn('n.musa@examplebank.com', { kiosk: true, headset })
+        expect(signed.body.headset).toBeUndefined()
+        expect((await whoAmI(signed.cookie)).headset).toBeUndefined()
+        expect(noteOf(signed.cookie).h).toBeUndefined()
+      }
+    })
+
+    it('newSession sets the headset only for a kiosk', () => {
+      expect(newSession('n.musa@examplebank.com', 'hash', Date.now(), true, true)).toMatchObject({ k: true, h: true })
+      expect(newSession('n.musa@examplebank.com', 'hash', Date.now(), true).h).toBeUndefined()
+      expect(newSession('n.musa@examplebank.com', 'hash', Date.now(), false, true).h).toBeUndefined()
+      expect(newSession('n.musa@examplebank.com', 'hash', Date.now(), false, true).k).toBeUndefined()
+    })
+
+    it('a signed note with "h" but no "k", or an "h" that is not true, is refused', () => {
+      const note = newSession('n.musa@examplebank.com', 'hash', Date.now(), true, true)
+      expect(readSession(signSession(note, SECRET), [SECRET]).ok).toBe(true)
+      const { k: _k, ...noKiosk } = note
+      expect(readSession(signSession(noKiosk, SECRET), [SECRET])).toEqual({ ok: false, reason: 'tampered' })
+      expect(readSession(signSession({ ...note, h: 'yes' as unknown as true }, SECRET), [SECRET])).toEqual({ ok: false, reason: 'tampered' })
+      expect(readSession(signSession({ ...note, h: false as unknown as true }, SECRET), [SECRET])).toEqual({ ok: false, reason: 'tampered' })
+    })
+
+    it('a tablet can’t add the headset to its own session: the signature no longer fits', () => {
+      const note = newSession('n.musa@examplebank.com', 'hash', Date.now(), true)
+      const [body, signature] = signSession(note, SECRET).split('.')
+      expect(readSession(`${body}.${signature}`, [SECRET]).ok).toBe(true)
+      const forged = `${Buffer.from(JSON.stringify({ ...note, h: true })).toString('base64url')}.${signature}`
+      expect(readSession(forged, [SECRET])).toEqual({ ok: false, reason: 'tampered' })
+    })
+
+    it('a headset kiosk is still a kiosk: it can’t read the list of requests', async () => {
+      const signed = await signIn('n.musa@examplebank.com', { kiosk: true, headset: true })
+      expect((await as(signed.cookie, '/api/requests')).status).toBe(403)
+    })
+
+    it('keeping the session alive keeps the headset', async () => {
+      const note = newSession('n.musa@examplebank.com', 'hash', Date.now(), true, true)
+      expect(touched(note).h).toBe(true)
+      // The cookie the server sends back on "who am I" still carries it.
+      const signed = await signIn('n.musa@examplebank.com', { kiosk: true, headset: true })
+      const res = await as(signed.cookie, '/api/staff/me')
+      const renewed = String(res.headers.get('set-cookie')).split(';')[0]
+      expect(noteOf(renewed)).toMatchObject({ k: true, h: true })
+      expect((await whoAmI(renewed)).headset).toBe(true)
     })
   })
 

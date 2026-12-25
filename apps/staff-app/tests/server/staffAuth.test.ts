@@ -314,6 +314,15 @@ describe('without staff accounts (a laptop, the current demo deployment)', () =>
       demo.server.close()
     }
   })
+  it('"who am I" never says there is a headset', async () => {
+    const demo = await startApi({})
+    try {
+      const me = (await (await fetch(`${demo.base}/api/staff/me`)).json()) as { headset?: boolean }
+      expect(me.headset).toBeUndefined()
+    } finally {
+      demo.server.close()
+    }
+  })
   it('with accounts set but no secret, sign-in is closed and says so', async () => {
     const closed = await startApi({ STAFF_ACCOUNTS: JSON.stringify(accounts), ALLOWED_STAFF_DOMAINS: 'examplebank.com' })
     try {
