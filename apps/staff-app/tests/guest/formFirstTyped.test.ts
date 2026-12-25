@@ -158,7 +158,7 @@ describe('the complaint form, typed answer by answer', () => {
     expect(box('accountNumber')).toBe('')
     // The offered answer is one tap away; until it is tapped nothing of it is written.
     const offered = screen.getByTestId('suggested-answer')
-    expect(offered.textContent).toBe('3019283746')
+    expect(offered.textContent).toBe('Try:3019283746')
     await typist.click(offered)
     await wait(7000)
     expect(box('accountNumber')).toBe('3019283746')

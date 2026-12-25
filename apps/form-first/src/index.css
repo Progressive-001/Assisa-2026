@@ -14,6 +14,12 @@
 @import "@fontsource/ibm-plex-sans-condensed/700.css";
 @source "./";
 
+/* Tailwind's theme writes its own --font-sans on the whole page, over the design system's. The host
+   (the kiosk and /try) uses Inter, so the design system's list is named again here. */
+@theme {
+  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
 #assisa-form-first,
 #assisa-form-first[data-theme="light"] {
   /* Customer (light, accessible) — Assisa Design System v0.1 Hybrid Linear */
@@ -170,6 +176,98 @@
   box-shadow: var(--pill-shadow), 0 0 0 2px var(--ui-accent-tint);
 }
 
+/* The bar says what is happening: lime edge while she writes, a lime tint while she listens. */
+#assisa-form-first .form-input-pill[data-state="writing"] {
+  border-color: var(--ui-accent-line);
+}
+
+#assisa-form-first .form-input-pill[data-state="listening"] {
+  border-color: var(--ui-accent-line);
+  box-shadow: var(--pill-shadow), 0 0 0 2px var(--ui-accent-tint);
+}
+
+#assisa-form-first .form-input-pill .bar-run {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 0;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+#assisa-form-first .form-input-pill .bar-run::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: var(--ui-accent-line);
+  animation: assisa-bar-run 1.4s ease-in-out infinite;
+}
+
+@keyframes assisa-bar-run {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.design-wave-bar {
+  display: block;
+  transform-origin: center;
+  animation: assisa-design-beat 1s ease-in-out infinite;
+}
+
+@keyframes assisa-design-beat {
+  50% {
+    transform: scaleY(0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design-wave-bar {
+    animation: none;
+  }
+}
+
+/* The /try design's answer bar: while she writes, a 90px lime line runs along the bottom edge of the bar. */
+.design-bar-run {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 90px;
+  height: 2px;
+  background: #e4f222;
+  pointer-events: none;
+  animation: assisa-design-bar-run 1.6s linear infinite;
+}
+
+@keyframes assisa-design-bar-run {
+  from {
+    transform: translateX(-90px);
+  }
+  to {
+    transform: translateX(460px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design-bar-run {
+    animation: none;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #assisa-form-first .form-input-pill .bar-run::after {
+    animation: none;
+    width: 100%;
+  }
+}
+
 .font-assisa-pill {
   font-family: "Bricolage Grotesque", system-ui, sans-serif;
   font-weight: 700;
@@ -252,6 +350,45 @@
 }
 
 /* Expanding click ring for Assisa cursor on tick boxes */
+/* The lime light around the form's page on /try (FormStage.tsx). It is alive: a bright edge of light
+   hugs the page and travels round it, up one side, across the top and down the other, and fades
+   away down the sides. Only a turn is animated, so it costs the device little. */
+.assisa-form-light {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.assisa-form-light > div {
+  position: absolute;
+  overflow: hidden;
+  filter: blur(18px);
+}
+.assisa-form-light i {
+  position: absolute;
+  top: 210px;
+  left: 50%;
+  width: 1300px;
+  height: 1300px;
+  margin: -650px 0 0 -650px;
+  background: conic-gradient(rgba(228, 242, 34, 0) 0deg, rgba(228, 242, 34, 0.6) 50deg, rgba(228, 242, 34, 0) 120deg, rgba(228, 242, 34, 0) 180deg, rgba(228, 242, 34, 0.6) 230deg, rgba(228, 242, 34, 0) 300deg, rgba(228, 242, 34, 0) 360deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
+  will-change: transform;
+  animation: assisa-light-turn 14s linear infinite;
+}
+@keyframes assisa-light-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assisa-form-light i {
+    animation: none;
+    transform: rotate(-50deg);
+  }
+}
+
 @keyframes assisa-click-ring {
   0% {
     transform: translate(-50%, -50%) scale(0.25);

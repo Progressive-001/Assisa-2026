@@ -2,10 +2,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clamp, computeCameraTarget, computePageLayout, computeReviewLayout, getFieldCursorScreenPoint } from '../../lib/camera';
 import { getFieldById } from '../../lib/choreography';
-import { cursorTagSpot } from '../../lib/cursorTag';
+import { cursorShape, cursorTagSpot } from '../../lib/cursorTag';
+import { fitCameraTarget, fitLayout, type FitSpec } from '../../lib/fitCamera';
+import type { View } from '../../lib/phoneZoom';
 import type { ChoreographyState, FormDefinition, FormField } from '../../types/form';
 
-export function useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded }: {
+export function useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded, fit = null, phoneView = null }: {
   form: FormDefinition;
   state: ChoreographyState;
   viewport: { width: number; height: number };
@@ -16,6 +18,10 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
   fitWholeForm: boolean;
   showPager: boolean;
   embedded: boolean;
+  /** The /try layout: one page, fitted and centred, moved only up and down (lib/fitCamera.ts). */
+  fit?: FitSpec | null;
+  /** A phone: the page as the customer has zoomed and moved it (lib/phoneZoom.ts). The whole page when left out. */
+  phoneView?: View | null;
 }) {
   const [scrollOffset, setScrollOffset] = useState({ x: 0, y: 0 });
   const [isManualScroll, setIsManualScroll] = useState(false);
@@ -23,10 +29,12 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
   // Layout & page-follow camera (only changes between acts/steps, never while typing/reading)
   const layout = useMemo(
     () =>
-      readablePage
-        ? computeReviewLayout(form, viewport.width, shownReviewPage)
-        : computePageLayout(form, viewport.width, viewport.height),
-    [form, viewport.width, viewport.height, readablePage, shownReviewPage]
+      fit
+        ? fitLayout(form, fit.width, fit.page)
+        : readablePage
+          ? computeReviewLayout(form, viewport.width, shownReviewPage)
+          : computePageLayout(form, viewport.width, viewport.height),
+    [form, viewport.width, viewport.height, readablePage, shownReviewPage, fit]
   );
 
   const activeField = useMemo(
@@ -51,7 +59,9 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
 
   const baseCamera = useMemo(
     () =>
-      computeCameraTarget({
+      fit
+        ? fitCameraTarget({ layout, viewportWidth: viewport.width, fit, activeField: isReadbackView ? null : activeField })
+        : computeCameraTarget({
         form,
         layout,
         viewportWidth: viewport.width,
@@ -78,17 +88,19 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
       readablePage,
       showPager,
       embedded,
+      fit,
     ]
   );
 
   const camera = useMemo(() => {
+    if (fit?.phone && phoneView) return { scale: phoneView.scale, translateX: phoneView.tx, translateY: phoneView.ty, scrollable: false };
     if (baseCamera.scrollable) return baseCamera;
     return {
       ...baseCamera,
       translateX: baseCamera.translateX + scrollOffset.x,
       translateY: baseCamera.translateY + scrollOffset.y,
     };
-  }, [baseCamera, scrollOffset]);
+  }, [baseCamera, scrollOffset, fit, phoneView]);
 
   const handleManualScroll = useCallback(
     (deltaX: number, deltaY: number) => {
@@ -120,17 +132,23 @@ export function useCamera({ form, state, viewport, readablePage, shownReviewPage
     [baseCamera, layout.worldWidth, layout.worldHeight, viewport.width, viewport.height]
   );
 
+  // On a phone's small page her cursor is drawn larger, so it stays the size of a finger: as large as the page is small.
+  const cursorScale = fit?.phone ? clamp(1 / camera.scale, 1, 2.2) : 1;
+
   // Screen-space cursor position: translate + tip * scale
   const cursorPosition = useMemo(() => {
     if (!activeField || camera.scrollable || isReadbackView) return null;
+    // The page on screen is not the one she is writing on (a page was looked at from the strip): no pointer.
+    if (fit && activeField.page !== fit.page) return null;
     return getFieldCursorScreenPoint(activeField, layout, camera);
-  }, [activeField, layout, camera, isReadbackView]);
+  }, [activeField, layout, camera, isReadbackView, fit]);
 
   // Where the "Assisa pilot" tag sits: on the bottom edge of the pointer, the same on every box.
   const cursorTag = useMemo(() => {
     if (!cursorPosition || !activeField) return undefined;
-    return cursorTagSpot({ tip: cursorPosition, tick: activeField.type === 'tick', viewport });
-  }, [activeField, cursorPosition, viewport]);
+    const tick = activeField.type === 'tick';
+    return cursorTagSpot({ tip: cursorPosition, tick, shape: cursorShape({ writing: Boolean(state.writingFieldId), tick }), viewport, scale: cursorScale });
+  }, [activeField, cursorPosition, viewport, state.writingFieldId, cursorScale]);
 
-  return { layout, activeField, camera, handleManualScroll, cursorPosition, cursorTag, isManualScroll };
+  return { layout, activeField, camera, handleManualScroll, cursorPosition, cursorTag, cursorScale, isManualScroll };
 }

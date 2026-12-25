@@ -3,9 +3,13 @@ import '../index.css';
 import { AssisaCursor } from '../components/AssisaCursor';
 import { FloatingControls } from '../components/FloatingControls';
 import { FormStage } from '../components/FormStage';
+import { PageStrip } from '../components/PageStrip';
+import { PhoneControls } from '../components/PhoneControls';
 import { ReviewPager } from '../components/ReviewPager';
-import { BANK_FORM_DEFINITION } from '../data/bankForm';
-import { REVIEW_TOP_CLEAR, STAGE_BOTTOM_CLEAR } from '../lib/camera';
+import { BANK_FORM_DEFINITION, resolveFieldGeometry } from '../data/bankForm';
+import { REVIEW_TOP_CLEAR, STAGE_BOTTOM_CLEAR, clamp } from '../lib/camera';
+import { FIT_TABLET_MAX, fitSpecFor, pageSize } from '../lib/fitCamera';
+import { frameFor, mapFor } from '../lib/phoneZoom';
 import {
   ACT_SETTLE_MS,
   actMoveMs,
@@ -45,11 +49,12 @@ import type { AnswerHow, ChoreographyState, FormDefinition, FormField, FormStep,
 import { formLine } from '../../../staff-app/src/features/voice/formLines';
 import type { TryPageProps } from './tryPage/props';
 import { useCamera } from './tryPage/useCamera';
+import { usePhoneView } from './tryPage/usePhoneView';
 import { usePrefersReducedMotion, useViewportSize } from './tryPage/useViewport';
 
 export type { TryPageProps };
 
-export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, listen = 'cloud', handsFree = false, numbersVoice, onActivity }: TryPageProps = {}) {
+export function TryPage({ formId: selectedFormId, initialForm: handedFormData, initialLanguage = 'en', embedded = false, silent = false, fitWholeForm = false, localOnly = false, guard, understand, onConfirmed, onFormStarted, onNewForm, canFillAnother = true, confirmedLine, onExit, voiceOn: voiceOnProp, onVoiceOnChange, privacyMode = false, listen = 'cloud', handsFree = false, numbersVoice, onActivity, topBar }: TryPageProps = {}) {
   const requestedFormId = useMemo(
     () => selectedFormId ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('form') ?? ''),
     [selectedFormId]
@@ -78,6 +83,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     createInitialChoreographyState(initialHandedForm ?? BANK_FORM_DEFINITION)
   );
   const [language, setLanguage] = useState<Language>(initialLanguage);
+  const topBarNode = typeof topBar === 'function' ? topBar({ language, onLanguageChange: setLanguage }) : topBar;
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'light';
     const params = new URLSearchParams(window.location.search);
@@ -213,7 +219,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     state.phase === 'confirmed';
   // At "Is this correct?" the page is read at a readable size, one at a time. The landing film (embedded
   // or fitting the whole form) keeps its whole-form view.
-  const reviewing = isReadbackView && !embedded && !fitWholeForm;
+  // The /try layout (`topBar`) shows one fitted page at a time, with its own strip of pages in place of the read-back's pager.
+  const designFit = topBar !== undefined && topBar !== null && !embedded && !fitWholeForm;
+  const reviewing = isReadbackView && !embedded && !fitWholeForm && !designFit;
   // The read-back opens on page 1, whole-form off. After "Change" (a box tapped there), it opens again on
   // the page of the box that was changed (set when the box was tapped).
   const [seenPhase, setSeenPhase] = useState(state.phase);
@@ -232,12 +240,60 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
   const showPager = reviewing && form.pageCount > 1;
   const shownReviewPage = Math.min(reviewPage, Math.max(0, form.pageCount - 1));
 
-  const { layout, activeField, camera, handleManualScroll, cursorPosition, cursorTag, isManualScroll } = useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded });
+  // How tall the bar and her line are together (measured by the controls): the page starts a fixed way under them.
+  const [headHeight, setHeadHeight] = useState<number | null>(null);
+  const tabletFit = viewport.width <= FIT_TABLET_MAX;
+  const headBottom = headHeight ?? (tabletFit ? 141 : 153);
+  // The page on screen: the one she is writing on, or one the customer looked at from the strip (until she moves on).
+  const activePage = getFieldById(form, state.activeFieldId)?.page ?? null;
+  const [peek, setPeek] = useState<{ page: number; at: string | null } | null>(null);
+  // A page looked at during the read-back has no box to be tied to, so it would stay for every later
+  // read-back: it is forgotten when the step changes.
+  const [peekPhase, setPeekPhase] = useState(state.phase);
+  if (peekPhase !== state.phase) {
+    setPeekPhase(state.phase);
+    if (peek) setPeek(null);
+  }
+  const peekPage = peek && peek.at === state.activeFieldId ? peek.page : null;
+  const fitPage = designFit ? clamp(peekPage ?? activePage ?? shownReviewPage, 0, Math.max(0, form.pageCount - 1)) : 0;
+  const fit = useMemo(
+    () => (designFit ? fitSpecFor({ viewportWidth: viewport.width, viewportHeight: viewport.height, headBottom, page: fitPage, pageSize: pageSize(form, fitPage) }) : null),
+    [designFit, viewport.width, viewport.height, headBottom, fitPage, form]
+  );
+
+  // A phone (760 wide or less) shows the whole page, small; the customer pinches to zoom and drags to move (lib/phoneZoom.ts).
+  const boxNow = getFieldById(form, state.activeFieldId);
+  const boxOnPage = boxNow && boxNow.page === fitPage && !isReadbackView ? resolveFieldGeometry(boxNow).rect : null;
+  const phone = usePhoneView({ space: fit?.phone ?? null, pageKey: fitPage, activeBox: boxOnPage, activeKey: state.activeFieldId, reducedMotion });
+  const phoneFrame = fit?.phone && phone.view ? frameFor(fit.phone, phone.view) : null;
+
+  const { layout, activeField, camera, handleManualScroll, cursorPosition, cursorTag, cursorScale, isManualScroll } = useCamera({ form, state, viewport, readablePage, shownReviewPage, isReadbackView, reducedMotion, fitWholeForm, showPager, embedded, fit, phoneView: phone.view });
+  // Zoomed in, her pointer is only shown while the box it is on is inside the page's frame and above the answer bar.
+  const pointerInFrame =
+    !fit?.phone ||
+    !cursorPosition ||
+    !phoneFrame ||
+    (cursorPosition.x >= phoneFrame.x && cursorPosition.x <= phoneFrame.x + phoneFrame.w && cursorPosition.y >= phoneFrame.y && cursorPosition.y <= fit.phone.barTop - 24);
+
+  // While one page slides away and the next slides in (0.8 s), her pointer waits for the page it is on.
+  const [seenFitPage, setSeenFitPage] = useState(fitPage);
+  const [sliding, setSliding] = useState(false);
+  if (seenFitPage !== fitPage) {
+    setSeenFitPage(fitPage);
+    setSliding(designFit && !reducedMotion);
+  }
+  useEffect(() => {
+    if (!sliding) return;
+    const timer = window.setTimeout(() => setSliding(false), 800);
+    return () => window.clearTimeout(timer);
+  }, [sliding, fitPage]);
 
   const cursorVisible =
     !reducedMotion &&
+    !sliding &&
     !isReadbackView &&
     !camera.scrollable &&
+    pointerInFrame &&
     Boolean(cursorPosition) &&
     (state.phase === 'asking' || state.phase === 'performing' || state.phase === 'correcting');
 
@@ -746,11 +802,14 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
     : !handsFree || silent
       ? gettingReady ? gettingReadyLine(language) : null
       : hf.pause
-        ? handsFreeLine(hf.pause, language)
+        ? // The mic is simply off after a quiet moment: she said so aloud, and the bar says "Tap the mic, or type here…".
+          hf.pause === 'silence'
+          ? null
+          : handsFreeLine(hf.pause, language)
         : typedOnly && questionOpen
           ? typeThisOneLine(language)
           : handsFreeBusy && !hf.on
-            ? handsFreeLine('silence', language)
+            ? null
             : gettingReady ? gettingReadyLine(language) : null;
   // The model could not be had: said once, aloud, as a pause by itself is (hands-free says its
   // own when it finds out by trying).
@@ -999,14 +1058,58 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       canTapAny={canTapAnyBox(state.phase)}
       revealedFieldIds={revealedFieldIds}
       reducedMotion={reducedMotion}
-      onlyPage={readablePage ? shownReviewPage : null}
+      onlyPage={designFit ? fitPage : readablePage ? shownReviewPage : null}
       topInset={showPager ? REVIEW_TOP_CLEAR : 76}
       bottomInset={STAGE_BOTTOM_CLEAR}
       isManualScroll={isManualScroll}
-      onManualScroll={handleManualScroll}
+      onManualScroll={fit?.phone ? undefined : handleManualScroll}
       onFieldTap={handleFieldTap}
+      fit={designFit}
+      frame={phoneFrame}
+      lightFrom={headBottom + (tabletFit && fit && !fit.phone && form.pageCount > 1 ? 86 : 0)}
+      moveSeconds={fit?.phone ? phone.ease : undefined}
+      gestures={fit?.phone ? phone.gestures : undefined}
     />
   );
+
+  // The pages of the form beside the page (a laptop) or above it (a tablet). Only when there is more than one page.
+  const stripEl =
+    designFit && fit && !fit.phone && form.pageCount > 1 ? (
+      <PageStrip
+        key="strip"
+        pageCount={form.pageCount}
+        shown={fitPage}
+        active={isReadbackView ? form.pageCount : activePage ?? 0}
+        onShow={(page) => setPeek({ page, at: state.activeFieldId })}
+        tablet={tabletFit}
+        top={tabletFit ? headBottom : fit.restTop}
+        left={(viewport.width - fit.width) / 2 - 28 - 64}
+      />
+    ) : null;
+
+  // A phone: the pages and the zoom buttons above the page, the small note under it, the map in the corner once it is zoomed.
+  // The small note shares its place under the page with the "Try:" chip and the "Voice is off" note: it waits for them.
+  const phoneVoiceNote = !silent && (!voiceOn || voiceUnavailable);
+  const phoneEl =
+    designFit && fit?.phone && phone.view && phoneFrame ? (
+      <PhoneControls
+        key="phone"
+        language={language}
+        pageCount={form.pageCount}
+        shown={fitPage}
+        onShowPage={(page) => setPeek({ page, at: state.activeFieldId })}
+        whole={phone.whole}
+        onZoomIn={phone.zoomIn}
+        onZoomOut={phone.zoomOut}
+        onWhole={phone.showWhole}
+        top={headBottom}
+        left={fit.phone.left}
+        width={fit.phone.right - fit.phone.left}
+        noteTop={phoneFrame.y + phoneFrame.h + 10}
+        showNote={!suggestion && !phoneVoiceNote}
+        map={phone.whole ? null : mapFor(fit.phone, phone.view)}
+      />
+    ) : null;
 
   const pagerEl = showPager ? (
       <ReviewPager
@@ -1028,6 +1131,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       phase={state.phase}
       progressPercent={progressPercent}
       caption={caption}
+      topBar={topBarNode}
+      onHeadHeight={designFit ? setHeadHeight : undefined}
+      phone={Boolean(fit?.phone)}
       suggestion={suggestion}
       suggestionLabel={privateNow && suggestion && /^[\d\s]{8,}$/.test(suggestion) ? maskedDigits(suggestion) : undefined}
       inputMasked={inputMasked}
@@ -1040,8 +1146,8 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
           ? null
           : !voiceOn || voiceUnavailable
             ? language === 'pcm'
-              ? 'Voice no dey now. Read am for the form.'
-              : 'Voice is off right now. Read along on the form.'
+              ? topBar ? 'Voice no dey. Read the question for top.' : 'Voice no dey. Read the question for the form.'
+              : topBar ? 'Voice is off. Read the question at the top.' : 'Voice is off. Read the question on the form.'
             : null
       }
       privacyMode={privacyMode}
@@ -1128,8 +1234,9 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       clickNonce={clickNonce}
       isWriting={Boolean(state.writingFieldId)}
       centerInSmallBox={activeField?.type === 'tick'}
-      immediate={isManualScroll}
+      immediate={isManualScroll || (Boolean(fit?.phone) && phone.ease < 0.5)}
       tag={cursorTag}
+      scale={cursorScale}
     />
   );
 
@@ -1145,7 +1252,7 @@ export function TryPage({ formId: selectedFormId, initialForm: handedFormData, i
       {/* In the read-back, the page controls and Yes/Change come first in the tab order, then the boxes. */}
       {reviewing
         ? [pagerEl, controlsEl, stageEl, handoffEl, cursorEl]
-        : [stageEl, handoffEl, cursorEl, pagerEl, controlsEl]}
+        : [stageEl, stripEl, phoneEl, handoffEl, cursorEl, pagerEl, controlsEl]}
     </main>
   );
 }

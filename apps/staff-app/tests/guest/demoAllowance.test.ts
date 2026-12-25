@@ -64,9 +64,9 @@ const click = async (el: HTMLElement) => {
   })
 }
 const pill = (container: HTMLElement) => container.querySelector('.kd-pill')?.textContent ?? ''
-/** From the welcome to the form screen: Start, then the first made-up situation. */
+/** From the welcome to the form screen: the money-problem pill, then the first made-up situation. */
 const startAForm = async () => {
-  await click(await screen.findByRole('button', { name: /start in english/i }))
+  await click(await screen.findByRole('button', { name: T.demoMoneyTitle }))
   const situations = await screen.findByLabelText(T.demoPick)
   await click(situations.querySelectorAll('button')[0] as HTMLElement)
   return screen.findByTestId('form-screen')
@@ -75,7 +75,7 @@ const startAForm = async () => {
 describe('one demo is one form started', () => {
   it('opening a form spends nothing: the first answer written does, once', async () => {
     const { container } = open()
-    expect(pill(container)).toContain('2free demos')
+    expect(pill(container)).toContain('2 of 2 demos left')
     await startAForm()
     expect(spentDemos().demos).toBe(0)
     await click(screen.getByRole('button', { name: 'write the first answer' }))
@@ -84,7 +84,7 @@ describe('one demo is one form started', () => {
     // Leaving the form: back at the welcome, with one left, and nothing more spent.
     await click(screen.getByRole('button', { name: 'leave the form' }))
     expect(spentDemos().demos).toBe(1)
-    expect(pill(container)).toContain('1of 2 left')
+    expect(pill(container)).toContain('1 of 2 demos left')
   })
 
   it('leaving a form before any answer (or one that failed to open) spends nothing', async () => {
@@ -92,7 +92,7 @@ describe('one demo is one form started', () => {
     await startAForm()
     await click(screen.getByRole('button', { name: 'leave the form' }))
     expect(spentDemos().demos).toBe(0)
-    expect(pill(container)).toContain('2free demos')
+    expect(pill(container)).toContain('2 of 2 demos left')
   })
 
   it('finishing a form (a yes, then Done) spends nothing more', async () => {
@@ -130,9 +130,9 @@ describe('one demo is one form started', () => {
     noteDemoStarted()
     const { container } = open()
     expect(container.querySelector('.kd-spent')).not.toBeNull()
-    expect(screen.queryByRole('button', { name: /start in english/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: T.demoMoneyTitle })).toBeNull()
     expect(screen.queryByTestId('form-screen')).toBeNull()
-    expect(pill(container)).toContain('0of 2 left')
+    expect(pill(container)).toContain('0 of 2 demos left')
     expect(spentDemos().demos).toBe(2)
   })
 

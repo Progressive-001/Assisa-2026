@@ -41,3 +41,5 @@
 @import "./kiosk/kiosk-voice.css"; /* The kiosk's one-tap start, and Assisa reading each screen aloud */
 @import "./kiosk/kiosk-demo.css"; /* "Try the demo": the kiosk in demo mode, and the bank's side */
 @import "./kiosk/kiosk-welcome.css"; /* The kiosk's welcome: her hello, and the form filling in beside it */
+@import "./kiosk/kiosk-peek.css"; /* The /try welcome (design F): the pills, and the form waiting at the bottom */
+@import "./kiosk/kiosk-formbar.css"; /* The bar above the form screen at /try */

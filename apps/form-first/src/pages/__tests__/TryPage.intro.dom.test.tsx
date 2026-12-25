@@ -219,7 +219,7 @@ describe('the introduction', () => {
     await finishSpeaking();
     await wait(5000);
     expect(caption()).toMatch(/date of birth/i);
-    fireEvent.click(screen.getByLabelText('Form details and Read it to me'));
+    fireEvent.click(screen.getByLabelText('Settings'));
     fireEvent.click(screen.getByLabelText(/Start over|Return to bank form/));
     await wait(100);
     expect(caption()).toContain(INTRO.en);

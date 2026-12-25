@@ -201,7 +201,7 @@ export function startVoiceCapture(options: CaptureOptions): SpeechRecognitionHan
         }
         options.onUnavailable?.(
           error instanceof ListeningUnavailable
-            ? 'OpenAI listening is unavailable right now. Please type your answer or try the microphone again.'
+            ? 'Listening is unavailable right now. Please type your answer or try the microphone again.'
             : 'I could not transcribe that recording. Please try again or type your answer.'
         );
       }

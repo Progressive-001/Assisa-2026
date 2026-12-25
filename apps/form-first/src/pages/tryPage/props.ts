@@ -1,4 +1,5 @@
 // What the form screen is given: its props, and what each one is for.
+import type { ReactNode } from 'react';
 import type { AnswerGuard } from '../../lib/secrets';
 import type { ListenPref } from '../../lib/onDeviceListening';
 import type { NumbersVoice } from '../../lib/numbersVoice';
@@ -74,4 +75,16 @@ export interface TryPageProps {
    *  slowly and quietly there). The kiosk uses it to tell a customer who walked away from one who is there: it
    *  never carries what was said or written. */
   onActivity?: (state?: { reading: boolean }) => void;
+  /** The /try demo's own layout: the host's bar goes above the form screen, her line sits under it with "Back to the start",
+   *  and the answer bar and settings sheet take the design's sizes (no progress strip, no fade over the form, no Exit in the
+   *  sheet). Without it the screen keeps its own layout (the branch kiosk, the landing film, `/form-first/try`); the answer bar's
+   *  states, the settings sheet's look and the label on the cursor's edge are the same on every screen. */
+  topBar?: ReactNode | ((bar: TopBarContext) => ReactNode);
+}
+
+/** What the form screen tells the host's bar, so a language button in the bar (a tablet or a phone) shows the language on
+ *  the form and changes it. */
+export interface TopBarContext {
+  language: Language;
+  onLanguageChange: (language: Language) => void;
 }

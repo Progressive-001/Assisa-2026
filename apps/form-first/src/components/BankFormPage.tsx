@@ -223,8 +223,8 @@ export function BankFormPage({ pageIndex, fields, activeSection }: BankFormPageP
             <p className="m-0">
               Meridian Trust Bank PLC processes your personal information strictly to open and
               operate your account, verify your identity against CBN / NIBSS registries, and meet
-              statutory anti-money-laundering obligations. Your voice is sent to OpenAI to be
-              understood. Only the form&apos;s answers are kept, never the conversation. By signing below, I
+              statutory anti-money-laundering obligations. Your words are sent out only to be
+              understood. We keep the form&apos;s answers, never the conversation. By signing below, I
               confirm that all details entered on this form are true, accurate, and complete.
             </p>
           </div>

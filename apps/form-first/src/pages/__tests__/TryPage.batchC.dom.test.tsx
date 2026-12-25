@@ -359,9 +359,9 @@ describe('Assisa’s voice can be turned off', () => {
     await wait(300);
     noVoice();
     await answer(user, '5 june 1990');
-    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText('Settings'));
     expect(screen.getByTestId('voice-toggle').getAttribute('aria-label')).toBe('Turn Assisa’s voice on');
-    expect(screen.getByTestId('voice-notice').textContent).toBe('Voice is off right now. Read along on the form.');
+    expect(screen.getByTestId('voice-notice').textContent).toBe('Voice is off. Read the question on the form.');
     await wait(300);
     // Still on the screen: captions only.
     expect(caption()).toMatch(/transaction date/i);
@@ -374,7 +374,7 @@ describe('Assisa’s voice can be turned off', () => {
     open({ silent: false, onVoiceOnChange: changed });
     await wait(300);
     expect(tts().length).toBeGreaterThan(0);
-    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText('Settings'));
     const toggle = screen.getByTestId('voice-toggle');
     expect(toggle.getAttribute('title')).toBe('Turn Assisa’s voice off');
     await user.click(toggle);
@@ -382,7 +382,7 @@ describe('Assisa’s voice can be turned off', () => {
     expect(screen.getByTestId('voice-toggle').getAttribute('title')).toBe('Turn Assisa’s voice on');
     fetchMock.mockClear();
     speechCalls.length = 0;
-    await user.click(screen.getByText('Done'));
+    await user.click(screen.getByLabelText('Close settings'));
     await answer(user, '5 june 1990');
     await answer(user, 'skip');
     noVoice();
@@ -403,11 +403,11 @@ describe('"Read it to me" while the voice is off', () => {
     render(<Muted />);
     await wait(300);
     expect(tts()).toHaveLength(0);
-    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText('Settings'));
     await user.click(screen.getByLabelText('Read it to me'));
     await wait(500);
     expect(tts()).toHaveLength(1);
-    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText('Settings'));
     expect(screen.getByTestId('voice-toggle').getAttribute('title')).toBe('Turn Assisa’s voice off');
   });
 });
@@ -418,30 +418,30 @@ describe('the notices are calm', () => {
     open({ silent: false });
     await wait(500);
     const notice = screen.getByTestId('voice-notice');
-    expect(notice.textContent).toBe('Voice is off right now. Read along on the form.');
+    expect(notice.textContent).toBe('Voice is off. Read the question on the form.');
     expect(document.body.textContent).not.toMatch(/OpenAI voice unavailable|practice mode/i);
     expect(screen.getByTestId('listening-line').textContent).not.toMatch(/unavailable|practice mode|OpenAI/i);
     // She is silent, so the screen does not say that she is speaking.
     expect(screen.getByTestId('listening-line').textContent).not.toMatch(/speaking/i);
     expect(info.mock.calls.some((call) => /voice unavailable/i.test(String(call[0])))).toBe(true);
     // Pidgin says it in Pidgin.
-    await userEvent.setup({ delay: null }).click(screen.getByLabelText('Form details and Read it to me'));
+    await userEvent.setup({ delay: null }).click(screen.getByLabelText('Settings'));
     await userEvent.setup({ delay: null }).click(screen.getByLabelText(/Switch language to Nigerian Pidgin/));
     await wait(500);
-    expect(screen.getByTestId('voice-notice').textContent).toBe('Voice no dey now. Read am for the form.');
+    expect(screen.getByTestId('voice-notice').textContent).toBe('Voice no dey. Read the question for the form.');
   });
 
   it('the menu says "Bank Privacy Mode" only in privacy mode; otherwise where the voice goes', async () => {
     const user = typist();
     const { unmount } = open();
     await wait(100);
-    await user.click(screen.getByLabelText('Form details and Read it to me'));
-    expect(screen.getByTestId('privacy-note').textContent).toBe('Your voice is sent to OpenAI to be understood. Only the form’s answers are kept, never the conversation.');
+    await user.click(screen.getByLabelText('Settings'));
+    expect(screen.getByTestId('privacy-note').textContent).toBe('Your words are sent out only to be understood. We keep the form’s answers, never the conversation.');
     expect(document.body.textContent).not.toContain('Bank Privacy Mode');
     unmount();
     open({ privacyMode: true });
     await wait(100);
-    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText('Settings'));
     expect(screen.getByTestId('privacy-note').textContent).toBe('Bank Privacy Mode');
   });
 });
@@ -535,7 +535,7 @@ describe('a refused recording still counts as given by voice', () => {
       listening[0].onTranscript('5 june 1990');
     });
     await wait(300);
-    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText('Settings'));
     await user.click(screen.getByLabelText(/Start over|Return to bank form/));
     await wait(500);
     await answer(user, '5 june 1990');
@@ -616,7 +616,7 @@ describe('with no props it is the screen it always was', () => {
     // Its question is spoken in the cloud voice (the practice build answers 503, so one calm line shows).
     expect(tts().length).toBeGreaterThan(0);
     // The voice switch is there, on, and the menu is the same menu.
-    await userEvent.setup({ delay: null }).click(screen.getByLabelText('Form details and Read it to me'));
+    await userEvent.setup({ delay: null }).click(screen.getByLabelText('Settings'));
     expect(screen.getByTestId('voice-toggle').getAttribute('title')).toBe('Turn Assisa’s voice off');
     expect(screen.getByLabelText('Read it to me')).toBeTruthy();
     expect(screen.getByLabelText(/Switch language to/)).toBeTruthy();

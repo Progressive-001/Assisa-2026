@@ -39,8 +39,16 @@ describe('the visitor’s upload screen', () => {
     const { container } = render(createElement(OwnFormUpload, { lang: 'en', onRead, onSkip: () => {} }))
     const input = container.querySelector('input[type=file]') as HTMLInputElement
     fireEvent.change(input, { target: { files: [new File(['x'], 'f.pdf', { type: 'application/pdf' })] } })
-    await waitFor(() => expect(onRead).toHaveBeenCalled())
+    // The form is placed while the screen says "Reading your form"; it is handed on at "Start filling".
+    const start = await waitFor(() => {
+      const b = container.querySelector('.kdo.is-ready .kdo-open') as HTMLButtonElement | null
+      if (!b) throw new Error('not ready yet')
+      return b
+    })
     expect(demoForms.placeOwnForm).toHaveBeenCalledTimes(1)
+    expect(onRead).not.toHaveBeenCalled()
+    fireEvent.click(start)
+    expect(onRead).toHaveBeenCalledTimes(1)
     const given = onRead.mock.calls[0][0] as { form: Workflow }
     // The box found on the page, not where the reader guessed.
     expect(form.fields.find((f) => f.key === 'phone')?.place?.box).toEqual({ x: 0.5, y: 0.6, w: 0.3, h: 0.03 })

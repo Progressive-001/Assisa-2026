@@ -65,11 +65,11 @@ function fakeModel(initial: 'idle' | 'loading' | 'ready' | 'error') {
 }
 
 const DEVICE_LINE =
-  "Your voice stays on this device. If this device can't understand it, it's sent to OpenAI instead. Only the words of your answer may be sent to be understood; the conversation is never kept.";
-const CLOUD_LINE = 'Your voice is sent to OpenAI to be understood. Only the form’s answers are kept, never the conversation.';
+  "Your voice stays on this device. If this device can't understand it, it's sent out to be understood instead. Only the words of your answer may be sent; the conversation is never kept.";
+const CLOUD_LINE = 'Your words are sent out only to be understood. We keep the form’s answers, never the conversation.';
 const DEVICE_LINE_PCM =
-  'Your voice dey stay for this device. If this device no fit understand am, dem go send am go OpenAI instead. Na only the words of your answer dem fit send make e understand am; dem no keep the talk.';
-const CLOUD_LINE_PCM = 'Dem send your voice go OpenAI make e understand am. Dem keep only the form answers, dem no keep the talk.';
+  'Your voice dey stay for this device. If this device no fit understand am, dem go send am out make dem understand am instead. Na only the words of your answer dem fit send; dem no keep the talk.';
+const CLOUD_LINE_PCM = 'Dem dey send your words out only make dem understand am. Dem keep the form answers, dem no keep the talk.';
 
 const fetchMock = vi.fn();
 beforeEach(() => {
@@ -130,7 +130,7 @@ const heard = async (c: Capture, text: string) => {
 const routeOf = (c: Capture) => (typeof c.listen === 'function' ? c.listen() : c.listen);
 const note = () => screen.getByTestId('privacy-note').textContent;
 const openMenu = async (user: ReturnType<typeof typist>) => {
-  await user.click(screen.getByLabelText('Form details and Read it to me'));
+  await user.click(screen.getByLabelText('Settings'));
 };
 const urls = () => fetchMock.mock.calls.map((call) => String(call[0]));
 
@@ -220,7 +220,7 @@ describe('the cloud first, then the device if it proves capable', () => {
         onTapChange: noop, onCancelChoosing: noop, onToggleLanguage: noop, onToggleTheme: noop, onUploadPdf: noop, onResetForm: noop,
       } as unknown as React.ComponentProps<typeof FloatingControls>;
       const view = render(<FloatingControls {...props} />);
-      await typist().click(screen.getByLabelText('Form details and Read it to me'));
+      await typist().click(screen.getByLabelText('Settings'));
       expect(note()).toBe(line);
       view.unmount();
     }

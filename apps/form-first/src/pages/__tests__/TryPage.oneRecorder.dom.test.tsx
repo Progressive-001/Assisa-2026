@@ -215,7 +215,7 @@ describe('the microphone, once per form', () => {
     expect(h.sessions).toHaveLength(1);
     expect(h.sessions[0].release).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(screen.getByLabelText('Form details and Read it to me'));
+      fireEvent.click(screen.getByLabelText('Settings'));
     });
     await act(async () => {
       fireEvent.click(screen.getByLabelText('Exit to kiosk welcome'));

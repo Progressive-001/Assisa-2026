@@ -10,6 +10,7 @@ import PrivacyNote from '../../atoms/PrivacyNote'
 import TurnLine from '../../atoms/TurnLine'
 import KioskWelcomeArt from '../../molecules/KioskWelcomeArt'
 import { Icon } from './icons'
+import { PeekWelcome, type PeekChoice, type PeekSits } from './PeekWelcome'
 import { Svg } from './Svg'
 
 const LANGS: { id: Language; native: string }[] = [
@@ -27,7 +28,7 @@ const SOON = LANGUAGES_SOON.join(' · ')
  *  The Start button is the same one across turns. A tap just after the screen turns starts in the language
  *  the visitor was reading, not the new one (`startLanguage`), and the turns wait while the pointer is on
  *  Start or it has the keyboard. */
-export function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, point = false, spent }: {
+type WelcomeProps = {
   onStart: (lang: Language) => void
   /** The demo, with both demos spent: said here, kindly, with when they are back (`backAt`) and the
    *  one thing to do meanwhile (`onNext`), in place of a Start that would lead to a locked box. */
@@ -38,10 +39,32 @@ export function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, poin
   /** The language she is saying her hello in now, if she is. */
   speaking?: Language
   heard: boolean
-  onHear: () => void
+  /** Hear her hello again (in the language on screen, on the /try welcome). */
+  onHear: (lang?: Language) => void
   /** The customer chose a language on the switch (she stops her hello: they have answered it). */
   onChoose: () => void
-}) {
+  /** The /try demo's welcome (design F): a pill for each choice, in place of Start and the turns. */
+  peek?: PeekChoice[]
+  /** The /try welcome's switch is drawn in the top bar, in this slot (until there is one, it is drawn in the welcome). */
+  langSlot?: HTMLElement | null
+  /** The /try welcome on a phone says how many demos are left under its notes (the bar has no room). */
+  demosLeft?: number
+  /** The /try welcome's second question, after "A money problem". */
+  sits?: PeekSits
+  /** The /try welcome: the language it opens in (the one last chosen on it), and a change of it. */
+  startIn?: Language
+  onLanguage?: (l: Language) => void
+}
+
+/** The welcome: the demo at /try shows the pills (`peek`); the branch kiosk, and the website's
+ *  walkthrough, show the one Start button. */
+export function Welcome(props: WelcomeProps) {
+  const { peek, spent, speaking, onChoose, langSlot, demosLeft, sits, startIn, onLanguage } = props
+  if (peek) return <PeekWelcome choices={peek} spent={spent} speaking={speaking} onChoose={onChoose} langSlot={langSlot} demosLeft={demosLeft} sits={sits} startIn={startIn} onLanguage={onLanguage} />
+  return <StartWelcome {...props} />
+}
+
+function StartWelcome({ onStart, demo, speaking, heard, onHear, onChoose, point = false, spent }: WelcomeProps) {
   const [turn, setTurn] = useState(0)
   // The language the customer chose on the switch: the screen stays in it.
   const [chosen, setChosen] = useState<Language>()
@@ -195,7 +218,7 @@ export function Welcome({ onStart, demo, speaking, heard, onHear, onChoose, poin
               )}
             </ul>
           )}
-          {demo && !spent && <PrivacyNote className="kd-privacy">Use made-up details only. We don’t save your conversation, but what you say is sent to OpenAI to be understood.</PrivacyNote>}
+          {demo && !spent && <PrivacyNote className="kd-privacy">Use made-up details only. Your words are sent out only to be understood. We don’t keep them.</PrivacyNote>}
         </div>
         <KioskWelcomeArt />
       </div>

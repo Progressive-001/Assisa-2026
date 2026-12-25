@@ -64,10 +64,11 @@ describe('the pill', () => {
 })
 
 describe('the first screen of the demo', () => {
-  it('with nothing spent: Start, and “2 free demos”', () => {
+  it('with nothing spent: the pills (no Start), and “2 of 2 demos left”', () => {
     const html = welcome()
-    expect(html).toContain(EN.kioskStartIn)
-    expect(html).toContain('free demos')
+    expect(html).toContain(EN.demoMoneyTitle)
+    expect(html).not.toContain(EN.kioskStartIn)
+    expect(html).toContain('2 of 2 demos left')
     expect(html).not.toContain('kd-spent')
   })
 
@@ -78,7 +79,7 @@ describe('the first screen of the demo', () => {
     // The truth, up front: no "2 free demos", and no Start that leads to a locked box.
     expect(html).not.toContain('free demos')
     expect(html).not.toContain(EN.kioskStartIn)
-    expect(html).toContain('<b>0</b>')
+    expect(html).toContain('0 of 2 demos left')
     // Said in a sentence, with the time (an hour after their last answer).
     expect(html).toContain(EN.demoSpent({ time: formatTime(at + HOUR) }))
     // Not a dead end: one button on, and the way out is still in the bar.
@@ -94,12 +95,12 @@ describe('the first screen of the demo', () => {
     expect(html).toContain('>Pidgin</button>')
   })
 
-  it('with one spent: Start as usual, and “1 of 2 left” on the pill', () => {
+  it('with one spent: the pills as usual, and “1 of 2 demos left” on the pill', () => {
     startedForms(1)
     const html = welcome()
-    expect(html).toContain(EN.kioskStartIn)
+    expect(html).toContain(EN.demoMoneyTitle)
     expect(html).not.toContain('free demos')
-    expect(html).toContain('of 2 left')
+    expect(html).toContain('1 of 2 demos left')
     expect(html).not.toContain('kd-spent')
   })
 

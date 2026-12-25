@@ -207,7 +207,8 @@ describe('silence, the cost cap, and the microphone refused', () => {
       c.onSilence?.();
       c.onEnd();
     });
-    expect(line()).toContain('Tap the mic or type your answer');
+    // The bar says it plainly; she said the longer line aloud (below), which is unchanged.
+    expect(line()).toContain('Tap the mic, or type here…');
     expect(said[said.length - 1]).toMatchObject({ text: 'Tap the mic or type your answer' });
     expect(mic().getAttribute('title')).toBe('Listening off');
     await wait(5000);
@@ -229,7 +230,7 @@ describe('silence, the cost cap, and the microphone refused', () => {
       c.onSilence?.();
       c.onEnd();
     });
-    expect(line()).toContain('Tap the mic or type your answer make we continue');
+    expect(line()).toContain('Tap the mic, or type am here…');
   });
 
   it('a refused microphone is said once, never asked for again, and typing carries on', async () => {

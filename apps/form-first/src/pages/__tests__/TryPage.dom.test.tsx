@@ -240,7 +240,7 @@ describe('a tick never sends focus to the typing box', () => {
     await wait(100);
     await user.click(typingBox());
     await user.keyboard('half an ans');
-    const details = screen.getByLabelText('Form details and Read it to me');
+    const details = screen.getByLabelText('Settings');
     await user.click(details);
     const tick = screen.getByLabelText('Tick Male');
     await user.click(tick);
@@ -253,7 +253,7 @@ describe('a tick never sends focus to the typing box', () => {
     const user = typist();
     open();
     await wait(100);
-    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText('Settings'));
     await user.click(screen.getByLabelText(/^Edit Home address/));
     await wait(100);
     expect(document.activeElement).toBe(typingBox());
@@ -309,7 +309,7 @@ describe('after a suggestion is tapped, the next typed answer goes to the typing
     const user = typist();
     open();
     await wait(100);
-    await user.click(screen.getByLabelText('Form details and Read it to me'));
+    await user.click(screen.getByLabelText('Settings'));
     await user.click(screen.getByTestId('suggested-answer'));
     expect(document.activeElement).toBe(typingBox());
     await wait(6000);
